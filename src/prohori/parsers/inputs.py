@@ -19,7 +19,7 @@ import hashlib
 import zlib
 from collections.abc import Iterator
 from pathlib import Path
-from typing import BinaryIO, Protocol, cast
+from typing import BinaryIO, cast
 
 from prohori.parsers.base import ConvertedInput, LineSource, Utf16Lines, is_utf16
 from prohori.parsers.cloudtrail_file import CHUNK, JsonRecordLines, Readable, sniff
@@ -34,14 +34,10 @@ class InputError(ValueError):
     """An input that cannot be read: a missing extra, corrupt compressed data."""
 
 
-class _Stream(Protocol):
-    def read(self, size: int = -1, /) -> bytes: ...
-
-
 class _Tee:
     """Reads a stream and counts and hashes every byte read."""
 
-    def __init__(self, stream: _Stream) -> None:
+    def __init__(self, stream: Readable) -> None:
         self._stream = stream
         self._hash = hashlib.sha256()
         self.count = 0
