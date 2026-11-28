@@ -7,6 +7,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-28
+
+More log sources. Prohori now reads network sensors, Windows hosts, the systemd journal and AWS
+CloudTrail, with 24 new rules measured on three new simulator scenarios, and converts Sigma rules
+for the subset its engine can express.
+
+### Highlights
+
+- **Network sensors:** Suricata `eve.json` and Zeek `conn.log`, with six network rules (ADR-0044).
+- **Windows:** Security events in every common export layout and native `.evtx` files (the new
+  `evtx` extra), Sysmon events, and the first host-activity fields (`process`, `file`,
+  `registry`, `destination`, `dns`); six Windows rules and four host rules (ADR-0045, ADR-0046).
+- **The systemd journal**, read with the same message parsers as `auth.log`.
+- **AWS CloudTrail** trail files (gzip, record by record with bounded memory), Event history,
+  CloudWatch Logs and EventBridge; eight cloud rules; every log command reads gzip-compressed
+  files (ADR-0047).
+- **Sigma importer:** `prohori rules import-sigma` converts Sigma rules and lists every rule it
+  cannot convert faithfully with the reason; 1,815 of SigmaHQ's 3,164 rules convert (ADR-0048).
+- **Three new simulator scenarios** (`windows-signin`, `windows-intrusion`, `aws-intrusion`):
+  every default run is caught by its expected rules; the held-out results, misses included, are
+  in docs/SIMULATOR.md. The new network, Windows, host and AWS rules are `experimental` or
+  `test` until they have run against real logs.
+
 ### Added
 
 - **Sigma rule importer.** `prohori rules import-sigma PATH... --out DIR` converts Sigma rules
@@ -839,7 +862,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/UtshaBasak/Prohori/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/UtshaBasak/Prohori/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/UtshaBasak/Prohori/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/UtshaBasak/Prohori/compare/v0.3.0...v1.0.0

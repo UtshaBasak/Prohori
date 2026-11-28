@@ -144,8 +144,8 @@ when the labels of a log are loaded but the log was never replayed.
 (seed 1), with the example suppressions (`samples/suppressions.yml`): 10,451 events, 181 alerts
 (one of them suppressed: the planned admin grant) and 79 incidents. CI builds the models on that
 warehouse and checks that `rule_precision` equals the simulator's own rule evaluation for the
-same runs with the same suppressions, alert for alert. The models gave (rules of 1.2 in
-progress; the Windows scenarios were added in steps 34 and 34b, the AWS one in step 35):
+same runs with the same suppressions, alert for alert. The models gave (rules of 1.2;
+the Windows and AWS scenarios are new in 1.2):
 
 | Rule | Alerts | True positives | Precision | Suppressed |
 | ------ | -------: | ---------------: | ----------: | ---------: |
