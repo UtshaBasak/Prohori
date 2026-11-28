@@ -129,9 +129,12 @@ class TestCommands:
             ("domain", 0),
             ("url", 1),
         ]
-        assert run("intel", "remove", "phish")[0] == ExitCode.OK
-        assert run("intel", "remove", "phish")[0] == 1
-        assert run("intel", "lookup", "login-bank.example")[0] == ExitCode.OK
+        codes = [
+            run("intel", "remove", "phish")[0],
+            run("intel", "remove", "phish")[0],
+            run("intel", "lookup", "login-bank.example")[0],
+        ]
+        assert codes == [ExitCode.OK, 1, ExitCode.OK]
 
     def test_import_errors(self) -> None:
         code, _, err = run(

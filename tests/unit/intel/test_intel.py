@@ -246,7 +246,8 @@ class TestStore:
         _save(other, "c2", ListType.IP, b"192.0.2.2\n")
         assert store.lookup_ip("192.0.2.1") == []
         assert store.lookup_ip("192.0.2.2")
-        assert other.remove("c2") is True
+        removed = other.remove("c2")
+        assert removed is True
         assert store.lookup_ip("192.0.2.2") == []
 
     def test_entries_not_matching_the_metadata_match_nothing(self, tmp_path: Path) -> None:
