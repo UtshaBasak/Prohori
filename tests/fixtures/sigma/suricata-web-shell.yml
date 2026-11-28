@@ -1,0 +1,14 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: Suricata web shell signature
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111110
+status: experimental
+description: An alert whose signature mentions a web shell.
+author: Prohori tests
+logsource:
+  product: suricata
+  category: alert
+detection:
+  selection:
+    alert.signature|contains: 'web shell'
+  condition: selection
+level: high

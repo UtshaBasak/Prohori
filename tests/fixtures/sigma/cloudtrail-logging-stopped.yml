@@ -1,0 +1,20 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: CloudTrail trail stopped
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111106
+status: test
+description: StopLogging or DeleteTrail.
+author: Prohori tests
+tags:
+  - attack.defense_impairment
+  - attack.t1685.002
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName:
+      - StopLogging
+      - DeleteTrail
+  condition: selection
+level: high

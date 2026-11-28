@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Sigma rule importer.** `prohori rules import-sigma PATH... --out DIR` converts Sigma rules
+  for the subset Prohori's engine can express: field names and logsources from a data table
+  (Linux auth, web servers, Windows Security, Sysmon and process creation, CloudTrail, Zeek,
+  Suricata), the text, regular-expression, CIDR, comparison, `all`, `cased`, `exists` and
+  `windash` modifiers, `1 of`/`all of`, keyword searches and `count() by` aggregations. Every
+  rule that is not converted is listed with the reason, and every converted rule is validated.
+  Converted rules keep the author, id, references and the Detection Rule License; Prohori ships
+  no Sigma rules (ADR-0048).
+- Sysmon process creation keeps `Product` (`extra.product`).
 - **Network sensor logs.** Two parsers: `suricata_eve` for Suricata's `eve.json` (alert, http,
   dns, tls, ssh and flow records; Suricata 7 layout and 8's DNS version 3) and `zeek_conn` for
   Zeek's `conn.log` (tab-separated with a `#fields` header, or Zeek JSON; Zeek 6 and 7). Both

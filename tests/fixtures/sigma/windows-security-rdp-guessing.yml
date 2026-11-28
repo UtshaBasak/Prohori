@@ -1,0 +1,16 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: Remote desktop password guessing from one address
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111102
+status: experimental
+description: Failed remote-desktop sign-ins from one address.
+author: Prohori tests
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4625
+    LogonType: 10
+  timeframe: 5m
+  condition: selection | count() by IpAddress > 4
+level: medium

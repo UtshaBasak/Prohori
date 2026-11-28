@@ -18,7 +18,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori simulate SCENARIO`](#prohori-simulate) | Write a labelled attack scenario |
 | [`prohori score FLOWS --model NAME`](#prohori-score) | Score a CSV of network flows with a saved model (`ml` extra) |
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
-| `prohori rules list` / `validate` / `test` | Show, check and test detection rules ([RULES.md](RULES.md)) |
+| `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
 ## Formats
@@ -128,6 +128,12 @@ to the summary on standard error.
 prohori rules validate --suppressions samples/suppressions.yml
 prohori detect app.jsonl --suppressions samples/suppressions.yml
 ```
+
+`prohori rules import-sigma PATH... --out DIR` converts Sigma rules (files or directories) for
+the subset Prohori supports and writes one rule file each; every rule not converted is listed
+with its reason, and `-f json` writes the same as JSON. Existing files in `DIR` are kept unless
+`--force`. Exit codes: `0` at least one rule converted, `1` none, `2` invalid usage. See
+[RULES.md](RULES.md#importing-sigma-rules).
 
 `--models` (also on `incidents` and `triage`) adds the anomaly detectors: source IPs whose
 five-minute windows are unusual for the log get `low` alerts with `detector_kind: model`. The

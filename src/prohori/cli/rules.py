@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori rules``: list and validate detection rules."""
+"""``prohori rules``: list, validate, test and import detection rules."""
 
 import json
 from pathlib import Path
@@ -17,12 +17,13 @@ from prohori.cli.suppressions import detector_ids
 from prohori.parsers import sanitize
 from prohori.rules import RuleReport, builtin_rules_dir, load_rules
 from prohori.rules.loader import LocatedError
+from prohori.rules.sigma import import_rules
 from prohori.rules.testing import run_rule_tests
 from prohori.suppress import SuppressionFileError, load_suppressions
 
 rules_app = typer.Typer(
     name="rules",
-    help="List, validate and test detection rules.",
+    help="List, validate, test and import (Sigma) detection rules.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -226,4 +227,55 @@ def run_tests_command(
         summary = f"{len(reports) - len(failed)} passed, {len(failed)} failed"
         typer.echo(summary if reports else "No rule files found.")
     if failed:
+        raise typer.Exit(ExitCode.INVALID_RULES)
+
+
+@rules_app.command("import-sigma")
+def import_sigma_command(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            metavar="PATH...",
+            help="Sigma rule files or directories (searched recursively).",
+            show_default=False,
+        ),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", "-o", help="Directory for the converted rules.", show_default=False),
+    ],
+    force: Annotated[
+        bool, typer.Option(help="Overwrite converted rules already in the output directory.")
+    ] = False,
+    output: FormatOption = OutputFormat.TABLE,
+) -> None:
+    """Convert Sigma rules to Prohori rules, for the subset Prohori can express.
+
+    Every rule that is not converted is listed with the reason; nothing is translated loosely.
+    Converted rules keep the Sigma rule's author and id and name the Detection Rule License
+    1.1. Use them with --rules OUT on detect, incidents and triage.
+
+    Exit codes: 0 at least one rule converted, 1 none converted, 2 invalid usage.
+    """
+    missing = [str(p) for p in paths if not p.exists()]
+    if missing:
+        raise typer.BadParameter(f"not found: {', '.join(missing)}", param_hint="PATH")
+    if out.exists() and not out.is_dir():
+        raise typer.BadParameter(f"not a directory: {out}", param_hint="--out")
+    results = import_rules(paths, out, force=force)
+    converted = [r for r in results if r.converted]
+    if output is OutputFormat.JSON:
+        typer.echo(json.dumps([r.as_dict() for r in results], indent=2))
+    else:
+        # Plain lines, safe to grep; Sigma files are untrusted, so control characters go.
+        for result in results:
+            if result.converted:
+                typer.echo(sanitize(f"CONVERTED {result.source} -> {result.output}"))
+            else:
+                typer.echo(sanitize(f"SKIPPED   {result.source}: {result.reason}"))
+            for note in result.notes if result.converted else ():
+                typer.echo(sanitize(f"  note: {note}"))
+        summary = f"{len(converted)} converted, {len(results) - len(converted)} skipped"
+        typer.echo(summary if results else "No Sigma rule files found.")
+    if not converted:
         raise typer.Exit(ExitCode.INVALID_RULES)

@@ -1,0 +1,30 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: Encoded PowerShell started by an Office application
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111101
+status: test
+description: PowerShell with an encoded command whose parent is Word or Excel.
+author: Prohori tests
+date: 2026-11-28
+tags:
+  - attack.execution
+  - attack.t1059.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_image:
+    Image|endswith: '\powershell.exe'
+  selection_cli:
+    CommandLine|contains:
+      - ' -enc '
+      - ' -EncodedCommand '
+  selection_parent:
+    ParentImage|endswith:
+      - '\WINWORD.EXE'
+      - '\EXCEL.EXE'
+  filter_agent:
+    ParentImage|endswith: '\ConfigAgent\agent.exe'
+  condition: all of selection_* and not 1 of filter_*
+falsepositives:
+  - Office add-ins that run PowerShell
+level: high

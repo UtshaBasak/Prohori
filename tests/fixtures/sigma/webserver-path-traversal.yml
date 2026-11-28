@@ -1,0 +1,13 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: Path traversal in the query string
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111104
+status: test
+description: A query string with ../ sequences.
+author: Prohori tests
+logsource:
+  category: webserver
+detection:
+  selection:
+    c-uri-query|contains: '../'
+  condition: selection
+level: high
