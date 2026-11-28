@@ -162,7 +162,10 @@ def test_every_dag_runs_in_the_stack(monkeypatch: pytest.MonkeyPatch) -> None:
             capture=True,
         )
         assert json.loads(digests.stdout)["events"] == _rows(dsn, "raw.events")
-        assert _run("prohori_enrichment_refresh") == {"refresh_cache": "success"}
+        assert _run("prohori_enrichment_refresh") == {
+            "update_intel": "success",
+            "refresh_cache": "success",
+        }
         # No dataset in data/ on CI: training is skipped and so are the steps after it.
         nightly = _run("prohori_nightly_evaluation")
         if not (ROOT / "data" / "raw" / "unsw-nb15").is_dir():

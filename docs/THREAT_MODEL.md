@@ -48,7 +48,9 @@ anything outside its own output.
 2. **Rule, mapping, model and dataset files.** Supplied by the user, possibly copied from
    elsewhere.
 3. **Outside services.** Enrichment providers and Gemini receive data from Prohori and send
-   answers back; the answers are untrusted.
+   answers back; the answers are untrusted. Downloaded blocklists are untrusted too: fixed
+   HTTPS URLs, no redirects, size caps, format and count checks, and a failed or malformed
+   download never replaces a stored list (`intel/update.py`).
 4. **Output consumers.** Browsers, Markdown viewers, spreadsheets and terminals render what
    Prohori writes.
 5. **The Docker stack's network.** Services talk over a Compose network and publish ports on

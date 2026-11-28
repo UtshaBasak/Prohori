@@ -21,6 +21,7 @@ change, so check them again before relying on them.
 - [The container image on GitHub Packages](#the-container-image-on-github-packages)
 - [Sample data](#sample-data)
 - [Sigma rules](#sigma-rules)
+- [Threat-intel blocklists](#threat-intel-blocklists)
 
 ## MITRE ATT&CK
 
@@ -207,3 +208,34 @@ datasets in `tests/fixtures/ml/` are synthetic too.
   Prohori. A converted rule keeps the author (in `author` and in its title, so alerts name
   them), the Sigma rule's id and references, and the licence's link. The converter is Prohori's
   own code; pySigma (LGPL-2.1) is not used (ADR-0048).
+
+## Threat-intel blocklists
+
+Downloaded only by `prohori intel update`, to the user's machine, and never shipped or passed on
+by Prohori (its tests use synthetic lists in the same formats). Checked **2026-11-29**.
+
+- **abuse.ch Feodo Tracker** (`feodo`):
+  <https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt>. Terms:
+  <https://abuse.ch/terms-of-use/> (last updated 2026-10-21). Section 3.4: Feodo Tracker is "free
+  to use without limitations according to Creative Commons principles (CC0)", "for both
+  commercial and non-commercial purposes", served "on best effort". Section 2.1 says access to
+  the abuse.ch platforms "is provided only to" authenticated users; the Feodo file downloads
+  without an account or key, and Prohori sends none. The terms forbid using the data to train AI
+  models without consent; Prohori does not.
+- **Spamhaus DROP** (`spamhaus-drop`): <https://www.spamhaus.org/drop/drop_v4.json> and
+  `drop_v6.json`. Terms: <https://www.spamhaus.org/drop/terms/> and the DROP FAQ. "The DROP Lists
+  are provided to you free of charge subject to these Terms." The content "is protected by
+  copyright and database right" and no licence to it is granted, so Prohori never redistributes
+  it. Downloads: the FAQ asks for automated downloads "at least one hour apart" and elsewhere for
+  no more than one a day; Prohori waits 23 hours. "When used in a product, credit must be given
+  to Spamhaus Project, and the date and (c) text should remain with the file and data": the
+  copyright line and date are stored with the list and shown with every match. The terms also
+  forbid using the Spamhaus name in marketing or commercial material.
+- **Phishing.Database** (`phishing-database`, not downloaded by default):
+  <https://github.com/Phishing-Database/Phishing.Database>, file `phishing-domains-ACTIVE.txt`.
+  MIT licence (Mitchell Krog, Nissar Chababy and contributors). The project asks for false
+  positives to be reported as GitHub issues.
+- **Not used:** OpenPhish's community feed (its terms forbid use for detection and automation
+  without written consent); abuse.ch URLhaus and ThreatFox exports (they need an account key, and
+  commercial use needs a paid subscription; import your own export if your use is allowed).
+- A listing is evidence, not proof: see [ENRICHMENT.md](ENRICHMENT.md#threat-intel-blocklists).

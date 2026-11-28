@@ -65,7 +65,7 @@ breakdown always adds up to the score.
 | Each further distinct rule | +10, at most +30 |
 | A sign-in succeeded after failed attempts from the same IP or for the same account (or `PRH-AUTH-003` fired) | +20 |
 | A sensitive change: `account.password.changed`, `account.bkash.changed`, `account.2fa.disabled`, `admin.role.granted` (or `PRH-ACCT-001` / `PRH-ADMIN-001` fired) | +15 |
-| Reputation of the worst IP address: abuse confidence >= 75 (+15) or >= 25 (+8); >= 3 vendors flag it as malicious (+15) or at least one (+8); Tor exit node (+5) | at most +20 |
+| Reputation of the worst IP address: abuse confidence >= 75 (+15) or >= 25 (+8); >= 3 vendors flag it as malicious (+15) or at least one (+8); Tor exit node (+5); on a stored blocklist (+15, or +8 when the list's data is more than 7 days from the incident's last event) | at most +20 |
 | Spread: each source IP and each account after the first | +5, at most +15 |
 | Novelty: a sign-in from an IP not seen before for an account that signed in earlier | +10 |
 | Novelty: a sign-in with a client not seen before for the account | +5 |

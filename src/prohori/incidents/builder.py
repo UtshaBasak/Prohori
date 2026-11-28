@@ -9,11 +9,12 @@ between runs.)
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TypeVar
 
 from prohori.enrich import Enricher, EnrichmentReport, parse_ip
 from prohori.enrich.enricher import NOT_PUBLIC_NOTE
+from prohori.enrich.intel import IntelProvider
 from prohori.incidents.attack import map_attack
 from prohori.incidents.events import EventContext
 from prohori.incidents.grouping import (
@@ -24,7 +25,7 @@ from prohori.incidents.grouping import (
 )
 from prohori.incidents.novelty import SIGNIN_SUCCESS_ACTIONS, Novelty, NoveltyStatus
 from prohori.incidents.runbooks import RuleGuidance, load_guidance
-from prohori.incidents.scoring import Score, score_incident
+from prohori.incidents.scoring import BLOCKLIST_CURRENT, Score, blocklist_age, score_incident
 from prohori.incidents.summary import EventSummary
 from prohori.rules import CompiledRule
 from prohori.schema import (
@@ -144,7 +145,7 @@ class IncidentBuilder:
         score = score_incident(alerts, events, group.keys, enrichment, novelty, withheld)
         mapping = map_attack(tag for a in alerts for tag in a.attack)
         limitations = [
-            *self._enrichment_limitations(ips, reports, skipped),
+            *self._enrichment_limitations(ips, reports, skipped, last_seen),
             *self._event_limitations(events, missing),
             *_novelty_limitations(novelty),
             *(
@@ -303,7 +304,11 @@ class IncidentBuilder:
         ]
 
     def _enrichment_limitations(
-        self, ips: Sequence[str], reports: dict[str, EnrichmentReport], skipped: set[str]
+        self,
+        ips: Sequence[str],
+        reports: dict[str, EnrichmentReport],
+        skipped: set[str],
+        last_seen: datetime,
     ) -> list[str]:
         if not ips:
             return []
@@ -311,10 +316,16 @@ class IncidentBuilder:
             return ["Enrichment not run: IP reputation and location were not considered"]
         notes = [f"Enrichment: {note}" for note in self.enricher.setup_notes]
         if self.enricher.offline:
-            notes.append(
-                "Enrichment offline: only bundled demo data, local GeoLite2 data and cached "
-                "answers were used"
-            )
+            if _uses_blocklists(self.enricher):
+                notes.append(
+                    "Enrichment offline: only bundled demo data, local GeoLite2 data, stored "
+                    "blocklists and cached answers were used"
+                )
+            else:
+                notes.append(
+                    "Enrichment offline: only bundled demo data, local GeoLite2 data and cached "
+                    "answers were used"
+                )
         demo = [ip for ip in ips if ip in reports and _has_provider(reports[ip], OFFLINE_PROVIDER)]
         if demo:
             notes.append(
@@ -327,6 +338,7 @@ class IncidentBuilder:
                     for note in reports[ip].notes
                     if note != NOT_PUBLIC_NOTE and not note.endswith("(offline)")
                 )
+        notes.extend(_blocklist_limitations(ips, reports, last_seen))
         late = [ip for ip in ips if ip in skipped]
         if late:
             notes.append(
@@ -390,6 +402,30 @@ def _applies(action: str, events: Sequence[EventSummary]) -> bool:
     if action.startswith(APP_ONLY_PREFIX):
         return any(not _is_ssh(e) for e in events)
     return True
+
+
+def _uses_blocklists(enricher: Enricher) -> bool:
+    """Whether the enricher reads stored IP blocklists (it always has the provider)."""
+    return any(isinstance(p, IntelProvider) and p.available for p in enricher.providers)
+
+
+def _blocklist_limitations(
+    ips: Sequence[str], reports: dict[str, EnrichmentReport], last_seen: datetime
+) -> list[str]:
+    notes: list[str] = []
+    for ip in ips:
+        report = reports.get(ip)
+        for result in report.indicator.enrichment if report is not None else ():
+            age = blocklist_age(result, last_seen)
+            if age is None or abs(age) <= BLOCKLIST_CURRENT:
+                continue
+            when = "before" if age > BLOCKLIST_CURRENT else "after"
+            notes.append(
+                f"Blocklist data for {ip} ({result.data.get('listed_in')}) dates from "
+                f"{abs(age).days} days {when} this activity: the listing may not describe the "
+                "address at the time"
+            )
+    return notes
 
 
 def _has_provider(report: EnrichmentReport, provider: str) -> bool:

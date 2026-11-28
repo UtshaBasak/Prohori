@@ -22,6 +22,7 @@ from prohori.enrich.addresses import IPAddress, canonical, is_public, parse_ip
 from prohori.enrich.cache import Clock, EnrichmentCache, utc_now
 from prohori.enrich.config import EnrichSettings
 from prohori.enrich.geolite import GeoLiteProvider
+from prohori.enrich.intel import IntelProvider
 from prohori.enrich.offline import OfflineProvider
 from prohori.enrich.provider import (
     BudgetExhaustedError,
@@ -33,6 +34,7 @@ from prohori.enrich.provider import (
 )
 from prohori.enrich.ratelimit import DailyBudget, Sleep, TokenBucket
 from prohori.enrich.virustotal import VirusTotalProvider
+from prohori.intel.store import IntelStore, IntelStoreError
 from prohori.schema import EnrichmentResult, Indicator, IndicatorType
 from prohori.schema.types import Text
 
@@ -165,13 +167,20 @@ def build_enricher(
 ) -> Enricher:
     """Create an enricher with every provider the settings enable.
 
-    Offline runs add the bundled fixture and never open a network connection. Problems with a
-    single provider (such as a missing GeoLite2 file) become setup notes instead of errors.
+    Offline runs add the bundled fixture and never open a network connection. Stored
+    blocklists (``prohori intel update``) are read online and offline; the provider is always
+    there, so lists downloaded while a stage runs are found, and without lists it finds
+    nothing. Problems with a single provider (such as a missing GeoLite2 file) become setup
+    notes instead of errors.
     """
     providers: list[Provider] = []
     notes: list[str] = []
     if offline:
         providers.append(OfflineProvider())
+    store = IntelStore(settings.intel_directory)
+    notes.extend(f"intel: {m}" for m in store.metas() if isinstance(m, IntelStoreError))
+    intel = IntelProvider(store)
+    providers.append(intel)
     if settings.geolite2_city_db or settings.geolite2_asn_db:
         try:
             providers.append(GeoLiteProvider(settings.geolite2_city_db, settings.geolite2_asn_db))
@@ -199,10 +208,11 @@ def build_enricher(
                 sleep=sleep,
             )
         )
-    if not providers:
+    if not [p for p in providers if p is not intel] and not intel.available:
         notes.append(
             "no providers configured: set ABUSEIPDB_API_KEY, VIRUSTOTAL_API_KEY or "
-            "GEOLITE2_CITY_DB (see docs/ENRICHMENT.md), or use --offline for demo data"
+            "GEOLITE2_CITY_DB, or run prohori intel update (see docs/ENRICHMENT.md), or use "
+            "--offline for demo data"
         )
     return Enricher(
         providers, cache, offline=offline, read_cache=read_cache, clock=clock, setup_notes=notes

@@ -287,5 +287,5 @@ def refresh_enrichment(enricher: Enricher, addresses: Sequence[str]) -> RefreshR
         addresses=len(addresses),
         looked_up=looked_up,
         purged=purged,
-        providers=[p.name for p in enricher.providers],
+        providers=[p.name for p in enricher.providers if p.available],
     )

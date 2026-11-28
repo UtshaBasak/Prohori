@@ -1,0 +1,6 @@
+# Synthetic phishing domains for tests (reserved names only)
+login-bank.example
+Pay.Example.Test.
+0.0.0.0 hosts-style.example
+192.0.2.44
+sites.example.org

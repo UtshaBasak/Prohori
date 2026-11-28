@@ -22,6 +22,7 @@ ENV_VARS: dict[str, str] = {
     "GEOLITE2_CITY_DB": "Path to GeoLite2-City.mmdb or GeoLite2-Country.mmdb",
     "GEOLITE2_ASN_DB": "Path to GeoLite2-ASN.mmdb",
     "PROHORI_CACHE_PATH": "SQLite cache file (default: the per-user cache directory)",
+    "PROHORI_INTEL_DIR": "Stored blocklists (default: an intel directory next to the cache file)",
     "PROHORI_CACHE_TTL_HOURS": "How long cached answers stay valid, in hours (default 24)",
     "ABUSEIPDB_DAILY_LIMIT": "AbuseIPDB requests per UTC day (default 1000)",
     "VIRUSTOTAL_DAILY_LIMIT": "VirusTotal requests per UTC day (default 500)",
@@ -89,11 +90,18 @@ class EnrichSettings:
     geolite2_city_db: Path | None = None
     geolite2_asn_db: Path | None = None
     cache_path: Path = field(default_factory=default_cache_path)
+    #: Where ``prohori intel update`` stores lists; ``None`` means next to the cache file.
+    intel_dir: Path | None = None
     cache_ttl: timedelta = timedelta(hours=24)
     abuseipdb_daily_limit: int = 1000
     virustotal_daily_limit: int = 500
     virustotal_per_minute: int = 4
     http_timeout: float = 10.0
+
+    @property
+    def intel_directory(self) -> Path:
+        """The directory of stored blocklists."""
+        return self.intel_dir or self.cache_path.parent / "intel"
 
     @classmethod
     def load(
@@ -112,6 +120,7 @@ class EnrichSettings:
             geolite2_city_db=_path(values, "GEOLITE2_CITY_DB"),
             geolite2_asn_db=_path(values, "GEOLITE2_ASN_DB"),
             cache_path=_path(values, "PROHORI_CACHE_PATH") or default_cache_path(),
+            intel_dir=_path(values, "PROHORI_INTEL_DIR"),
             cache_ttl=timedelta(hours=_positive(values, "PROHORI_CACHE_TTL_HOURS", 24)),
             abuseipdb_daily_limit=_count(values, "ABUSEIPDB_DAILY_LIMIT", 1000),
             virustotal_daily_limit=_count(values, "VIRUSTOTAL_DAILY_LIMIT", 500),
