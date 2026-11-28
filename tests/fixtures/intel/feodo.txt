@@ -1,0 +1,12 @@
+################################################################
+# abuse.ch Feodo Tracker Botnet C2 IP Blocklist (recommended)  #
+# Last updated: 2026-11-20 08:00:00 UTC                        #
+#                                                              #
+# Terms Of Use: https://feodotracker.abuse.ch/blocklist/       #
+################################################################
+#
+# DstIP
+192.0.2.10
+198.51.100.23
+203.0.113.7
+# END 3 entries

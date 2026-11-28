@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Offline threat-intel blocklists.** `prohori intel update` downloads abuse.ch Feodo Tracker
+  and Spamhaus DROP (and Phishing.Database's phishing domains by name) from fixed URLs, with no
+  redirects, size caps, truncation checks and each publisher's minimum interval; `prohori intel
+  list`, `lookup`, `import` (your own IP, domain or URL lists) and `remove`. The new `intel`
+  enrichment provider reads the stored lists offline: a listed address earns +15 reputation
+  points, +8 when the list's data is more than 7 days from the activity, with a limitation. The
+  Airflow enrichment job downloads the lists named in `PROHORI_INTEL_LISTS`. Each list's terms
+  are in docs/LICENSES.md (ADR-0049).
+
 ## [1.2.0] - 2026-11-28
 
 More log sources. Prohori now reads network sensors, Windows hosts, the systemd journal and AWS

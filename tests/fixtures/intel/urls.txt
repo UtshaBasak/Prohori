@@ -1,0 +1,3 @@
+# Synthetic URLs for tests
+HTTP://Phish.Example:80/login?next=1#frag
+https://drop.example.test/payload.bin

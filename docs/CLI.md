@@ -2,7 +2,8 @@
 
 Every command has `--help`. Commands that read a log file also read standard input when the
 file is `-`. Nothing uses the network unless you configure API keys and ask for it
-(`prohori enrich` without `--offline`, or `--online` for `incidents` and `triage`).
+(`prohori enrich` without `--offline`, or `--online` for `incidents` and `triage`), apart from
+`prohori intel update`, which downloads threat-intel blocklists when you run it.
 
 | Command | What it does |
 | --------- | -------------- |
@@ -15,6 +16,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori explain INCIDENT`](#prohori-explain) | Explain an incident with an LLM (opt-in, redacted; `llm` extra) |
 | [`prohori ask "QUESTION"`](#prohori-ask) | Answer a question from ATT&CK and the runbooks, optionally about an incident |
 | [`prohori enrich IP...`](#prohori-enrich) | Look up IP addresses |
+| [`prohori intel ...`](#prohori-intel) | Threat-intel blocklists: `update` (downloads), `list`, `lookup`, `import`, `remove` |
 | [`prohori simulate SCENARIO`](#prohori-simulate) | Write a labelled attack scenario |
 | [`prohori score FLOWS --model NAME`](#prohori-score) | Score a CSV of network flows with a saved model (`ml` extra) |
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
@@ -157,6 +159,23 @@ See [REPORTS.md](REPORTS.md).
 
 Looks up IP addresses: `--offline`, `--format table|json`, `--no-cache`, `--env-file`.
 See [ENRICHMENT.md](ENRICHMENT.md).
+
+## `prohori intel`
+
+```bash
+prohori intel update [LIST...] [-f json]    # download (default: feodo, spamhaus-drop)
+prohori intel list [-f json]                # built-in lists, terms, what is stored and its age
+prohori intel lookup VALUE... [-f json]     # IP addresses, domains or URLs, offline
+prohori intel import FILE --name NAME --type ip|domain|url [--category TEXT] [--match-subdomains]
+prohori intel remove NAME
+```
+
+All take `--dir DIR` (default `PROHORI_INTEL_DIR`, else `intel` next to the enrichment cache)
+and `--env-file`. `update` is the only one that uses the network; a list downloaded sooner than
+its publisher allows is skipped. Exit codes: `update` 0 every list updated or skipped, 1 a list
+failed (the stored one is kept); `lookup` 0 nothing listed, 3 something listed; `import` 0, or 2
+for a file that is not a list of that type; `remove` 1 when there is no such list; 2 invalid
+usage everywhere. See [ENRICHMENT.md](ENRICHMENT.md#threat-intel-blocklists).
 
 ## `prohori explain`
 

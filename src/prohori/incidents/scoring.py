@@ -8,7 +8,7 @@ the score and a report can explain it line by line. ``docs/INCIDENTS.md`` has th
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from prohori.incidents.novelty import (
     SIGNIN_FAILURE_ACTIONS,
@@ -31,6 +31,11 @@ ABUSE_MEDIUM, ABUSE_MEDIUM_POINTS = 25, 8
 MALICIOUS_HIGH, MALICIOUS_HIGH_POINTS = 3, 15
 MALICIOUS_LOW_POINTS = 8  # at least one vendor
 TOR_POINTS = 5
+#: An address on a stored blocklist (prohori intel update); fewer points when the list's data
+#: is more than BLOCKLIST_CURRENT away from the activity, either way.
+BLOCKLIST_POINTS = 15
+BLOCKLIST_STALE_POINTS = 8
+BLOCKLIST_CURRENT = timedelta(days=7)
 REPUTATION_CAP = 20
 SPREAD_POINTS = 5  # per source IP or account after the first
 SPREAD_CAP = 15
@@ -53,7 +58,7 @@ SENSITIVE_ACTIONS = frozenset(
     }
 )
 #: How providers are named in reasons.
-_PROVIDER_NAMES = {"offline": "bundled demo data"}
+_PROVIDER_NAMES = {"offline": "bundled demo data", "intel": "stored blocklists"}
 #: Rules whose alerts always involve a sensitive action.
 SENSITIVE_RULES = frozenset({"PRH-ACCT-001", "PRH-ADMIN-001"})
 
@@ -84,8 +89,49 @@ def _number(data: Mapping[str, object], key: str) -> int | None:
     return int(value)
 
 
-def reputation(ip: str, results: Sequence[EnrichmentResult]) -> tuple[int, str]:
-    """Points and a reason for one IP address's reputation (0 and "" when nothing is known)."""
+def blocklist_age(result: EnrichmentResult, at: datetime) -> timedelta | None:
+    """How far a blocklist answer's data is from ``at`` (negative if it is newer), or ``None``.
+
+    Only answers from the ``intel`` provider carry a list date (``list_as_of``).
+    """
+    value = result.data.get("list_as_of")
+    if result.provider != "intel" or not isinstance(value, str):
+        return None
+    try:
+        as_of = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return at - as_of if as_of.tzinfo is not None else None
+
+
+def _blocklist(results: Sequence[EnrichmentResult], at: datetime | None) -> tuple[int, str]:
+    listed = [r for r in results if r.provider == "intel" and r.data.get("listed_in")]
+    if not listed:
+        return 0, ""
+    names = ", ".join(sorted({str(r.data["listed_in"]) for r in listed}))
+    credits = sorted({str(c) for r in listed if (c := r.data.get("list_credit"))})
+    if credits:  # some publishers' terms ask for the credit to stay with the data
+        names += f" [{'; '.join(credits)}]"
+    ages = [a for r in listed if at is not None and (a := blocklist_age(r, at)) is not None]
+    stale = [a for a in ages if abs(a) > BLOCKLIST_CURRENT]
+    if not stale:
+        return BLOCKLIST_POINTS, f"on blocklist {names}"
+    days = max(abs(a).days for a in stale)
+    when = "older" if any(a > BLOCKLIST_CURRENT for a in stale) else "newer"
+    return (
+        BLOCKLIST_STALE_POINTS,
+        f"on blocklist {names} (list data {days} days {when} than the activity)",
+    )
+
+
+def reputation(
+    ip: str, results: Sequence[EnrichmentResult], at: datetime | None = None
+) -> tuple[int, str]:
+    """Points and a reason for one IP address's reputation (0 and "" when nothing is known).
+
+    ``at`` (the incident's last activity) dates blocklist answers: a list whose data is more than
+    :data:`BLOCKLIST_CURRENT` away from it earns fewer points.
+    """
     abuse = max(
         (n for r in results if (n := _number(r.data, "abuse_score")) is not None), default=None
     )
@@ -110,6 +156,10 @@ def reputation(ip: str, results: Sequence[EnrichmentResult]) -> tuple[int, str]:
     if tor:
         points += TOR_POINTS
         evidence.append("Tor exit node")
+    listed_points, listed = _blocklist(results, at)
+    if listed_points:
+        points += listed_points
+        evidence.append(listed)
     if not points:
         return 0, ""
     providers = ", ".join(sorted({_PROVIDER_NAMES.get(r.provider, r.provider) for r in results}))
@@ -182,15 +232,16 @@ def score_incident(
     if sensitive or sensitive_rules:
         what = ", ".join(sensitive) if sensitive else ", ".join(sensitive_rules)
         components.append((f"Sensitive account or admin change: {what}", SENSITIVE_ACTION_POINTS))
+    last_seen = max(a.last_seen for a in alerts)
     best = max(
-        (reputation(ip, results) for ip, results in sorted(enrichment.items())),
+        (reputation(ip, results, last_seen) for ip, results in sorted(enrichment.items())),
         key=lambda item: item[0],
         default=(0, ""),
     )
     if best[0]:
         components.append((best[1], best[0]))
     for ip, (entry, results) in sorted((withheld or {}).items()):
-        points, reason = reputation(ip, results)
+        points, reason = reputation(ip, results, last_seen)
         if points:
             components.append(
                 (f"Not counted ({points} points): {reason}; allow-listed by {entry!r}", 0)

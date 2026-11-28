@@ -27,6 +27,11 @@ RESULT_KEYS: dict[str, str] = {
     "suspicious": "Number of security vendors flagging the address as suspicious (VirusTotal)",
     "is_tor": "Known Tor exit node (AbuseIPDB)",
     "usage_type": "Kind of network, such as Data Center or ISP (AbuseIPDB)",
+    "listed_in": "Stored blocklists that list the address (intel)",
+    "list_category": "What each of those lists lists (intel)",
+    "list_entry": "The list entry that matched, an address or a network (intel)",
+    "list_as_of": "Date of the oldest matching list's data (intel)",
+    "list_credit": "The credit the lists' publishers ask to keep with the data (intel)",
 }
 
 ProviderData = dict[str, JsonScalar]
@@ -75,6 +80,11 @@ class Provider(ABC):
         Raises:
             ProviderError: if the lookup failed; the failure is reported, never cached.
         """
+
+    @property
+    def available(self) -> bool:
+        """Whether the provider has anything to answer from (always, for most providers)."""
+        return True
 
     def retrieved_at(self, now: datetime) -> datetime:
         """When the data returned by :meth:`lookup` was retrieved (``now`` for live lookups)."""

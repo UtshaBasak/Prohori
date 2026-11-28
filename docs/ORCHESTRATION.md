@@ -27,7 +27,7 @@ uv run prohori pipeline down                  # stops Airflow too
 | `prohori_data_quality` | Hourly | `dbt build` (the marts behind the Detection quality dashboard, with the 68 checks), then `dbt source freshness` on the events |
 | `prohori_nightly_evaluation` | 02:00 UTC | Retrains the cleaned UNSW-NB15 flow models with one seed, loads the results into the warehouse and **fails if recall dropped** below `min_recall` |
 | `prohori_incident_digest` | 06:00 UTC | Writes a digest of the last 24 hours (incidents by severity, the top incidents, alerts per rule, dead letters) as Markdown and JSON |
-| `prohori_enrichment_refresh` | 03:30 UTC | Removes expired answers from the incident stage's enrichment cache and looks up again the public addresses seen in the last week |
+| `prohori_enrichment_refresh` | 03:30 UTC | Downloads the blocklists named in `PROHORI_INTEL_LISTS` (none by default; for example `feodo spamhaus-drop`), and removes expired answers from the incident stage's enrichment cache and looks up again the public addresses seen in the last week. The lists are stored next to the cache, where the incident stage reads them |
 
 Each task runs a Prohori command, so the same jobs work without Airflow:
 
@@ -35,7 +35,7 @@ Each task runs a Prohori command, so the same jobs work without Airflow:
 | ----- | --------- |
 | Digest | `prohori pipeline digest --hours 24 [--out FILE] [-f json]` |
 | Recall gate | `prohori pipeline check-recall results/ml_unsw-nb15.json --min-recall 0.62` |
-| Enrichment refresh | `prohori pipeline refresh-enrichment --days 7 [--online]` |
+| Enrichment refresh | `prohori intel update [LIST...]` and `prohori pipeline refresh-enrichment --days 7 [--online]` |
 | Marts and checks | `uv run dbt build --project-dir pipeline/dbt --profiles-dir pipeline/dbt --target postgres` |
 
 They read the stack's warehouse with `--postgres` (or `PROHORI_POSTGRES_DSN`), or the lite-mode

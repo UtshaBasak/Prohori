@@ -292,6 +292,10 @@ services:
       # Only if you set them: enrichment then looks addresses up online.
       ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
       VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      # Blocklists the daily enrichment job downloads, such as "feodo spamhaus-drop" (see
+      # 'prohori intel list'); empty: none. Stored next to the cache, where the incident stage
+      # reads them.
+      PROHORI_INTEL_LISTS: ${PROHORI_INTEL_LISTS:-}
     ports:
       - "127.0.0.1:${PROHORI_AIRFLOW_PORT:-18080}:8080"
     volumes:

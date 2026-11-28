@@ -2430,3 +2430,53 @@ addresses, failed console sign-ins). The rest were skipped with a reason, mostly
 without a Prohori parser (1,114) and Windows Security fields Prohori does not map (124). The
 converted rules are not reviewed one by one and are experimental by nature; the docs say to test
 them on one's own logs. Correlation rules, `near`, base64 modifiers and `fieldref` are follow-ups.
+
+## ADR-0049: Offline threat-intel blocklists, downloaded only on request
+
+- **Date:** 2026-11-29
+- **Status:** Accepted
+
+**Context.** Step 37 adds free IP reputation without API keys: published blocklists, downloaded
+by an explicit command and read offline. Each list's terms decide whether it can be used.
+
+**Decision.**
+
+- **Lists.** abuse.ch Feodo Tracker (the "recommended" IP list; CC0 under section 3.4 of the
+  abuse.ch terms) and Spamhaus DROP (IPv4 and IPv6 JSON; free of charge under its terms) are
+  downloaded by default. Phishing.Database's active phishing domains (MIT, about 11 MB) is
+  available by name. Left out: OpenPhish's community feed (its terms forbid use for "security
+  operations, threat intelligence, detection" and "automation" without written consent); the
+  abuse.ch URLhaus and ThreatFox exports (they need an account key, and commercial use needs a
+  paid subscription; a user with a key can import an export); Phishing.Database's 65 MB links
+  list (URL lists are supported through `prohori intel import`).
+- **The network is used only by `prohori intel update`.** URLs are fixed in code, redirects are
+  refused, files are size-capped after decompression, and each list has a minimum interval from
+  its publisher (Spamhaus: one download a day, so 23 hours; Feodo: 5 minutes). A download that
+  fails or does not parse never replaces a stored list; truncation is detected from the files'
+  own counts.
+- **Storage.** Normalised entries plus a metadata file with the retrieval time, the publisher's
+  date, the copyright line and the entries' SHA-256, both replaced atomically; readers check the
+  hash. Entries are matched as integers (a set for single addresses, merged ranges searched with
+  `bisect` for networks) rather than `ipaddress` objects, and the text entries are dropped once
+  the matcher is built, so a large list is held once. Lists are
+  loaded per type on first use and reloaded when their metadata changes, so the streaming
+  incident stage sees the daily update.
+- **The provider is always present** and finds nothing without lists, so a stage started before
+  the first download still sees the lists; incidents, reasons and limitations are unchanged
+  when no lists are stored.
+- **Scoring.** +15 for a listed address, +8 when the list's data is more than 7 days from the
+  incident's last event, inside the existing reputation cap of 20, with a limitation. The age is
+  judged against the activity, not the clock, as suppression expiry is (ADR-0043), so rebuilt
+  incidents score the same. The reason carries the credit the publisher asks for.
+- **Domains and URLs** are stored and looked up (`prohori intel lookup`) but not yet scored:
+  incidents have no domain indicators until the endpoint steps (53, 65) add them.
+- **Airflow.** The enrichment refresh DAG runs `prohori intel update` for the lists named in
+  `PROHORI_INTEL_LISTS` (empty by default: the stack downloads nothing unless asked), as a task
+  independent of the cache refresh.
+
+**Consequences.** Users get key-free reputation for botnet C2 servers and hijacked networks.
+abuse.ch's terms say access to its platforms is for "Authenticated Users" (section 2.1) while
+also saying Feodo Tracker is free to use without limitations under CC0 (section 3.4); the Feodo
+file downloads without a key, and LICENSES.md records both. The Feodo list was empty but for one
+entry when checked (botnet takedowns), so its value today is small; Spamhaus DROP carries most of
+the signal.

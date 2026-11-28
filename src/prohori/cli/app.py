@@ -15,6 +15,7 @@ from prohori.cli.detect import detect_command
 from prohori.cli.enrich import enrich_command
 from prohori.cli.explain import ask_command, explain_command
 from prohori.cli.incidents import incidents_command
+from prohori.cli.intel import intel_app
 from prohori.cli.parse import parse_command
 from prohori.cli.pipeline import pipeline_app
 from prohori.cli.report import report_command
@@ -86,6 +87,7 @@ app.command("score")(score_command)
 app.command("triage")(triage_command)
 app.command("demo")(demo_command)
 app.add_typer(rules_app)
+app.add_typer(intel_app)
 app.add_typer(pipeline_app)
 
 
