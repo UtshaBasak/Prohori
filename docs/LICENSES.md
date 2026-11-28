@@ -20,6 +20,7 @@ change, so check them again before relying on them.
 - [Pipeline software (Docker stack and the `pipeline` extra)](#pipeline-software-docker-stack-and-the-pipeline-extra)
 - [The container image on GitHub Packages](#the-container-image-on-github-packages)
 - [Sample data](#sample-data)
+- [Sigma rules](#sigma-rules)
 
 ## MITRE ATT&CK
 
@@ -194,3 +195,15 @@ Prohori's own licence; the components above keep theirs.
 All sample logs and the offline enrichment fixture are synthetic and use documentation address
 ranges (RFC 5737, RFC 3849). Organisation names in the fixture are fictional. The ML fixture
 datasets in `tests/fixtures/ml/` are synthetic too.
+
+## Sigma rules
+
+- **Used for:** `prohori rules import-sigma` converts Sigma rules a user supplies.
+- **Terms:** the SigmaHQ rules are under the Detection Rule License (DRL) 1.1,
+  <https://github.com/SigmaHQ/Detection-Rule-License> (checked **2026-11-28**). Sharing rules,
+  modified or not, must keep the author, a link to the rule or rule set and the licence; messages
+  based on matches must keep the author.
+- **Prohori ships:** no Sigma rules. Its test fixtures are Sigma-format rules written for
+  Prohori. A converted rule keeps the author (in `author` and in its title, so alerts name
+  them), the Sigma rule's id and references, and the licence's link. The converter is Prohori's
+  own code; pySigma (LGPL-2.1) is not used (ADR-0048).

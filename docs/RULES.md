@@ -713,6 +713,76 @@ changing their own settings) is the main source of false positives, and nothing 
 tells an owner from an attacker, so the example does not suppress it. A suppression that relies
 on the simulator's attacker network would look better and mean nothing.
 
+## Importing Sigma rules
+
+`prohori rules import-sigma PATH... --out DIR` converts [Sigma](https://sigmahq.io/) rules
+(files or directories, searched recursively) into Prohori rules, for the subset Prohori's
+engine can express, and writes one file per converted rule. Every rule that is not converted is
+listed with the reason: nothing is translated loosely. Use the result like any other rules:
+
+```bash
+prohori rules import-sigma ~/sigma/rules --out my-sigma-rules
+prohori rules validate my-sigma-rules
+prohori detect Security.evtx --rules my-sigma-rules
+```
+
+Prohori ships no Sigma rules. The SigmaHQ rules are under the
+[Detection Rule License (DRL) 1.1](https://github.com/SigmaHQ/Detection-Rule-License); import
+your own copy. A converted rule keeps what the licence asks for: the author (in `author` and in
+the title, so every alert names them), the Sigma rule's id and references, and a link to the
+licence in `references` and in the file's header.
+
+**What converts.** Prohori's rule language started from Sigma, so a selection means the same:
+every key of a mapping must match, any mapping of a list, any value of a list; `*` and `?` are
+wildcards with the same escapes; comparison ignores case; `null` matches a missing field. The
+importer translates what differs:
+
+| Sigma | Prohori |
+| ----- | ------- |
+| A field name (`Image`, `c-uri`, `eventName`, ...) | the event field of the logsource's table below; a field not in it makes the rule skipped |
+| `logsource` | the rule's `logsource`, plus a `logsource_filter` selection where needed (`event.action: process.created` for `process_creation`) |
+| `\|contains`, `\|startswith`, `\|endswith` | the same, with escapes removed; a value with a wildcard becomes a plain glob (`*value*`), since Prohori's operators take literal text |
+| `\|re` (case-sensitive in Sigma) | `\|re\|cased`; `\|re\|i` becomes `\|re`; `\|re\|m` and `\|re\|s` become inline flags. Patterns must suit RE2 (no look-around or back-references) |
+| `\|all`, `\|cidr`, `\|exists`, `\|gt`, `\|gte`, `\|lt`, `\|lte`, `\|cased` | the same (`\|cased` is refused on fields Prohori normalises: `host`, `http.method`, `process.integrity_level`, `destination.domain`) |
+| `\|windash` | every value written with `-`, `/`, en dash, em dash and horizontal bar before an option |
+| An empty value `''` | `null` or `''`: Prohori stores most empty fields as missing |
+| Keywords (a list of values without a field) | `raw` contains, where the logsource allows it (Linux auth logs) |
+| `1 of selection_*`, `all of them` | written out as `or`/`and` over the Sigma rule's own selections, before the filter is added |
+| A list of conditions | joined with `or` |
+| `\| count() by field > N` with `timeframe` | an `aggregate` block (`count_gte: N+1`; `>=` gives `N`); `count(f) by x` becomes a distinct count |
+| `level` | `severity` (`informational` becomes `low`) |
+| `status: deprecated` or `unsupported` | not imported |
+
+**What is skipped, with the reason:** logsources and fields not in the tables; the modifiers
+`base64`, `base64offset`, `wide`/`utf16*`, `expand` and `fieldref`; `N of` other than 1;
+aggregations other than `count() by`, `near`, correlation rules and rule collections; Windows
+rules whose event ids Prohori's parsers never read (such as 4698); and rules whose converted
+form does not validate (more than 512 values in one field, a pattern RE2 cannot compile). ATT&CK
+tags in a valid format are kept; tags that are not verified against ATT&CK v20 (renamed or
+revoked techniques, `attack.defense_evasion`) are listed as notes, and tags Prohori cannot
+store (`attack.g0001`) are left out. Selections the condition does not use are left out with a
+note, as Prohori refuses unused selections.
+
+**Logsources.** The mapping is data, in `src/prohori/rules/sigma_logsources.yml`; adding a
+logsource is adding an entry there.
+
+| Sigma logsource | Prohori parsers | Notes |
+| --------------- | --------------- | ----- |
+| `linux` / `auth`, `sshd`, `sudo` | `auth_log`, `journald` | keywords only; only lines the parsers turn into events are searched |
+| `webserver` | `access_log`, `suricata_eve` (HTTP) | the query string is in `extra.query` by default and inside `http.path` with `--keep-query` |
+| `windows` / `security` | `windows_security` | event ids the parser reads; `TargetUserName` is refused for group-membership events (4728, 4732, 4756), where it names the group |
+| `windows` / `process_creation`, `network_connection`, `dns_query`, `file_event`, `file_delete`, `image_load`, `process_access`, `create_remote_thread`, `registry_set`, `registry_event`, `registry_add`, `registry_delete` | `windows_security` and `sysmon` (Sysmon, and 4688 for process creation) | Sysmon's `User` is not mapped: Prohori splits it into `user.name` and `extra.user_domain` |
+| `aws` / `cloudtrail` | `cloudtrail` | `requestParameters` and `responseElements` are not mapped (except `ConsoleLogin`); an AWS service in `sourceIPAddress` is in `extra.source_service` |
+| `zeek` / `conn` | `zeek_conn` | |
+| `suricata` / `alert` | `suricata_eve` | |
+
+On the SigmaHQ rule set of 2026-11-28 (commit `ddf1d4f`, 3,164 rules), 1,815 rules converted and
+every converted rule validated; the rest were skipped with a reason, most often a logsource
+Prohori has no parser for (1,114 rules: PowerShell script logs, Linux and macOS process
+creation, Windows system logs, auditd, Azure, ...) and fields of Windows Security events
+Prohori does not map (124). Converted rules have not been reviewed one by one: like any
+imported rules, test them on your own logs before relying on them.
+
 ## Rule tests
 
 Every rule `<name>.yml` needs a fixture file `<name>.tests.yml` next to it, with at least one

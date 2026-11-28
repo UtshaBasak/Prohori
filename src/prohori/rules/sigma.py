@@ -1,0 +1,809 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Convert Sigma rules to Prohori rules, for the subset Prohori's engine can express.
+
+Prohori's rule language started from Sigma, so most of a Sigma rule carries over: selections
+(all keys of a mapping must match, any mapping of a list, any value of a list), wildcards and
+their escapes, case-insensitive comparison, ``1 of`` / ``all of``, ``null``. What differs, and is
+translated here:
+
+* **Field names and logsources** come from :file:`sigma_logsources.yml`. A field that is not in
+  the logsource's table makes the rule skipped: a field is never guessed.
+* ``|contains``, ``|startswith`` and ``|endswith`` take literal text in Prohori, but wildcards
+  and escapes in Sigma; a value with a wildcard becomes a plain glob (``*value*``).
+* ``|re`` is case-sensitive in Sigma and not in Prohori, so it becomes ``|re|cased`` (``|re|i``
+  becomes ``|re``; ``|re|m`` and ``|re|s`` become inline flags).
+* Quantifiers (``1 of selection_*``, ``all of them``) are expanded into ``or``/``and`` over the
+  Sigma rule's own selections before a logsource filter is added, so ``them`` never includes it.
+* ``| count() by field > N`` with a ``timeframe`` becomes an ``aggregate`` block.
+* Keyword lists search the original line (``raw|contains``) where the logsource allows it.
+
+Everything else is reported, never mistranslated: the rule is skipped with the reason. Sigma
+rules are licensed under the Detection Rule License 1.1; a converted rule keeps the author (in
+its title too, so alerts name it), the Sigma rule's id and references, and a link to the
+licence.
+"""
+
+import fnmatch
+import hashlib
+import re
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from functools import cache
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from prohori.parsers.sysmon import SYSMON_EVENT_IDS
+from prohori.parsers.windows import SUPPORTED_EVENT_IDS
+from prohori.rules.attack import is_verified
+from prohori.rules.compiler import compile_rule
+from prohori.rules.loader import RuleLoadError, format_path, load_yaml, read_yaml_file
+from prohori.rules.matching import has_wildcards
+from prohori.schema import ATTACK_TAG_PATTERN
+
+DRL_URL = "https://github.com/SigmaHQ/Detection-Rule-License/blob/main/LICENSE.Detection.Rules.md"
+#: Name of the selection that holds a logsource's filter.
+FILTER_NAME = "logsource_filter"
+#: Most Sigma files read from one directory.
+MAX_FILES = 20_000
+MAX_CONDITION_LENGTH = 1_000
+
+_STATUS = {"stable": "stable", "test": "test", "experimental": "experimental"}
+_LEVEL = {
+    "informational": "low",
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    "critical": "critical",
+}
+_TEXT_OPERATORS = {"contains", "startswith", "endswith"}
+_PASSED_OPERATORS = {"cidr", "exists", "gt", "gte", "lt", "lte"}
+_REGEX_FLAGS = {"i", "m", "s"}
+_FLAGS = {"all", "cased"}
+#: ``|windash``: a dash or slash that starts a command-line option, and what it may be written as.
+_DASH_RE = re.compile(r"(?<![\w])[-/](?=\w)")
+_DASHES = ("-", "/", "\u2013", "\u2014", "\u2015")  # hyphen, slash, en dash, em dash, bar
+#: Event fields Prohori normalises (lower case, upper case or a canonical form): ``|cased``
+#: comparisons on them would not mean what the Sigma rule means.
+_NORMALISED = frozenset(
+    {
+        "host",
+        "http.method",
+        "process.integrity_level",
+        "destination.domain",
+        "source.host",
+        "extra.transport",
+        "event.outcome",
+    }
+)
+_URL_RE = re.compile(r"^https?://\S+$")
+_TAG_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]*$")
+_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_CONDITION_KEYWORDS = frozenset({"and", "or", "not", "of", "them", "1", "any", "all"})
+_TOKEN_RE = re.compile(r"\s*(\(|\)|[^\s()]+)")
+_AGGREGATE_RE = re.compile(
+    r"^count\(\s*(?P<field>[^()\s]*)\s*\)\s*(?:by\s+(?P<by>[^<>=]+?))?\s*"
+    r"(?P<op>>=|<=|==|>|<|=)\s*(?P<n>\d{1,6})$",
+    re.IGNORECASE,
+)
+_DURATION_RE = re.compile(r"^(\d{1,6})([smhd])$")
+_UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
+class Skip(Exception):  # noqa: N818 - a control-flow signal, not an error condition
+    """The rule cannot be converted faithfully; the message says why."""
+
+
+# ---------------------------------------------------------------------- mappings
+
+
+@dataclass(frozen=True)
+class LogsourceMapping:
+    """One entry of :file:`sigma_logsources.yml`."""
+
+    name: str
+    match: Mapping[str, str]
+    logsource: Mapping[str, str]
+    fields: Mapping[str, str]
+    filter: Mapping[str, Any] = field(default_factory=dict)
+    keywords: str | None = None
+    event_ids: frozenset[int] | None = None
+    unmapped_for_events: Mapping[str, frozenset[int]] = field(default_factory=dict)
+    values: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    #: (Sigma fields the note is about, or empty for every rule; the note).
+    notes: tuple[tuple[frozenset[str], str], ...] = ()
+
+    def applies_to(self, logsource: Mapping[str, Any]) -> bool:
+        wanted = {key: str(value).lower() for key, value in self.match.items()}
+        given = {
+            key: str(logsource[key]).lower()
+            for key in ("product", "category", "service")
+            if logsource.get(key) is not None
+        }
+        return wanted == given
+
+    def target(self, sigma_field: str) -> str | None:
+        if sigma_field in self.fields:
+            return self.fields[sigma_field]
+        lowered = {key.lower(): value for key, value in self.fields.items()}
+        return lowered.get(sigma_field.lower())
+
+
+_EVENT_ID_SETS = {
+    "windows_security": frozenset(SUPPORTED_EVENT_IDS),
+    "sysmon": frozenset(SYSMON_EVENT_IDS),
+}
+
+
+@cache
+def load_mappings() -> tuple[LogsourceMapping, ...]:
+    """The packaged logsource mappings."""
+    text = resources.files("prohori.rules").joinpath("sigma_logsources.yml").read_text("utf-8")
+    data = yaml.safe_load(text)
+    mappings = []
+    for entry in data["logsources"]:
+        event_ids = entry.get("event_ids")
+        mappings.append(
+            LogsourceMapping(
+                name=entry["name"],
+                match=entry["match"],
+                logsource=entry.get("logsource") or {},
+                fields=entry.get("fields") or {},
+                filter=entry.get("filter") or {},
+                keywords=entry.get("keywords"),
+                event_ids=_EVENT_ID_SETS[event_ids] if event_ids else None,
+                unmapped_for_events={
+                    key: frozenset(ids)
+                    for key, ids in (entry.get("unmapped_for_events") or {}).items()
+                },
+                values=entry.get("values") or {},
+                notes=tuple(_note(note) for note in entry.get("notes") or ()),
+            )
+        )
+    return tuple(mappings)
+
+
+def _note(note: object) -> tuple[frozenset[str], str]:
+    if isinstance(note, Mapping):
+        return frozenset(note.get("fields") or ()), " ".join(str(note["text"]).split())
+    return frozenset(), " ".join(str(note).split())
+
+
+# ---------------------------------------------------------------------- results
+
+
+@dataclass
+class Conversion:
+    """The outcome for one Sigma rule: a Prohori rule document, or the reason it was skipped."""
+
+    source: str
+    sigma_id: str | None = None
+    title: str | None = None
+    rule_id: str | None = None
+    document: dict[str, Any] | None = None
+    reason: str | None = None
+    notes: list[str] = field(default_factory=list)
+    output: Path | None = None
+
+    @property
+    def converted(self) -> bool:
+        return self.document is not None and self.reason is None
+
+    @property
+    def rule(self) -> dict[str, Any]:
+        """The converted rule document (raises for a skipped rule)."""
+        if self.document is None:
+            msg = f"{self.source} was not converted: {self.reason}"
+            raise ValueError(msg)
+        return self.document
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "source": self.source,
+            "sigma_id": self.sigma_id,
+            "title": self.title,
+            "converted": self.converted,
+            "rule_id": self.rule_id,
+            "output": str(self.output) if self.output else None,
+            "reason": self.reason,
+            "notes": self.notes,
+        }
+
+
+# ---------------------------------------------------------------------- values
+
+
+def _sigma_tokens(value: str) -> list[str | None]:
+    """A Sigma string as literal characters and wildcards (``None`` for ``*``, ``""`` for ``?``).
+
+    ``\\`` escapes ``*``, ``?`` and ``\\``; any other backslash is literal.
+    """
+    tokens: list[str | None] = []
+    index = 0
+    while index < len(value):
+        char = value[index]
+        if char == "\\" and index + 1 < len(value) and value[index + 1] in "*?\\":
+            tokens.append(value[index + 1])
+            index += 2
+            continue
+        tokens.append(None if char == "*" else "" if char == "?" else char)
+        index += 1
+    return tokens
+
+
+def _literal(value: str) -> str:
+    """The text a Sigma value without wildcards stands for."""
+    return "".join(token for token in _sigma_tokens(value) if token)
+
+
+def _glob(value: str, *, before: bool, after: bool) -> str:
+    """A Prohori glob for a Sigma value, with ``*`` added before and/or after it."""
+    tokens = _sigma_tokens(value)
+    parts = ["*"] if before and (not tokens or tokens[0] is not None) else []
+    for piece in tokens:
+        if piece is None:
+            parts.append("*")
+        elif piece == "":
+            parts.append("?")
+        else:
+            parts.append("\\" + piece if piece in "*?\\" else piece)
+    if after and (not tokens or tokens[-1] is not None):
+        parts.append("*")
+    return "".join(parts)
+
+
+# ---------------------------------------------------------------------- selections
+
+
+@dataclass
+class _Context:
+    mapping: LogsourceMapping
+    notes: list[str]
+    event_ids: set[int] = field(default_factory=set)
+    used_fields: set[str] = field(default_factory=set)
+
+
+def _convert_key(key: str, raw: object, context: _Context) -> tuple[str, object]:
+    """One ``Field|modifiers: values`` entry."""
+    sigma_field, *modifiers = key.split("|")
+    modifiers = [m.lower() for m in modifiers]
+    unknown = [
+        m
+        for m in modifiers
+        if m not in _TEXT_OPERATORS | _PASSED_OPERATORS | _FLAGS | _REGEX_FLAGS | {"re", "windash"}
+    ]
+    if unknown:
+        raise Skip(f"modifier {'|'.join(unknown)} is not supported")
+    values = raw if isinstance(raw, list) else [raw]
+    if not values:
+        raise Skip(f"{sigma_field}: empty list of values")
+    if sigma_field == "":
+        if context.mapping.keywords != "raw":
+            raise Skip(f"keyword searches are not supported for {context.mapping.name}")
+        target = "raw"
+    else:
+        found = context.mapping.target(sigma_field)
+        if found is None:
+            raise Skip(f"field {sigma_field} is not mapped for {context.mapping.name}")
+        target = found
+        context.used_fields.add(sigma_field)
+    if "windash" in modifiers:
+        values = _windash(values, key)
+    operators = [m for m in modifiers if m in _TEXT_OPERATORS | _PASSED_OPERATORS | {"re"}]
+    if len(operators) > 1:
+        raise Skip(f"{key}: more than one operator modifier")
+    operator = operators[0] if operators else None
+    flags = [m for m in modifiers if m in _FLAGS]
+    regex_flags = [m for m in modifiers if m in _REGEX_FLAGS]
+    if regex_flags and operator != "re":
+        raise Skip(f"{key}: regular-expression flags without |re")
+    if "cased" in flags and target in _NORMALISED:
+        raise Skip(f"{key}: Prohori normalises {target}, so a case-sensitive match differs")
+    if sigma_field.lower() == "eventid":
+        for value in values:
+            if isinstance(value, int) and not isinstance(value, bool):
+                context.event_ids.add(value)
+            elif isinstance(value, str) and value.strip().isdigit():
+                context.event_ids.add(int(value.strip()))
+    translation = {k.lower(): v for k, v in context.mapping.values.get(sigma_field, {}).items()}
+    if translation:
+        values = [
+            translation.get(v.lower(), v) if isinstance(v, str) and operator is None else v
+            for v in values
+        ]
+
+    suffix = list(flags)
+    if operator == "re":
+        return _regex_key(target, values, regex_flags, suffix)
+    if operator in _TEXT_OPERATORS:
+        return _text_key(target, operator, values, suffix)
+    if operator in _PASSED_OPERATORS:
+        if any(isinstance(v, str) and len(v) > 1024 for v in values):
+            raise Skip(f"{key}: value longer than 1024 characters")
+        return "|".join([target, operator, *suffix]), _one_or_many(values)
+    # Plain values: Sigma and Prohori read wildcards and escapes the same way. An empty string
+    # matches an empty field in Sigma; Prohori stores most empty fields as missing (null).
+    converted: list[object] = []
+    for value in values:
+        if value == "":
+            if "all" in flags:
+                raise Skip(f"{key}: an empty value with |all")
+            converted.extend([None, ""])
+            context.notes.append(f"{sigma_field}: an empty value also matches a missing field")
+        elif isinstance(value, list | dict):
+            raise Skip(f"{key}: nested values are not supported")
+        else:
+            converted.append(value)
+    return "|".join([target, *suffix]), _one_or_many(converted)
+
+
+def _windash(values: Sequence[object], key: str) -> list[object]:
+    """Every value written with each of the dashes Windows programs accept for an option."""
+    if "|re" in key.lower():
+        raise Skip(f"{key}: windash with a regular expression")
+    variants: list[object] = []
+    for value in values:
+        if not isinstance(value, str):
+            raise Skip(f"{key}: windash needs text values")
+        for dash in _DASHES:
+            variant = _DASH_RE.sub(dash, value)
+            if variant not in variants:
+                variants.append(variant)
+    return variants
+
+
+def _regex_key(
+    target: str, values: Sequence[object], regex_flags: list[str], suffix: list[str]
+) -> tuple[str, object]:
+    patterns = []
+    inline = "".join(f for f in ("m", "s") if f in regex_flags)
+    for value in values:
+        if not isinstance(value, str):
+            raise Skip(f"{target}: a regular expression must be a string")
+        patterns.append(f"(?{inline}){value}" if inline else value)
+    cased = [] if "i" in regex_flags or "cased" in suffix else ["cased"]
+    return "|".join([target, "re", *suffix, *cased]), _one_or_many(patterns)
+
+
+def _text_key(
+    target: str, operator: str, values: Sequence[object], suffix: list[str]
+) -> tuple[str, object]:
+    texts = []
+    for value in values:
+        if isinstance(value, bool) or value is None or isinstance(value, list | dict):
+            raise Skip(f"{target}|{operator}: needs text values")
+        texts.append(str(value))
+    if any(has_wildcards(text) for text in texts):
+        # Prohori's contains/startswith/endswith take literal text: use plain globs instead.
+        before = operator in {"contains", "endswith"}
+        after = operator in {"contains", "startswith"}
+        globs = [_glob(text, before=before, after=after) for text in texts]
+        return "|".join([target, *suffix]), _one_or_many(globs)
+    literals = [_literal(text) for text in texts]
+    if any(text == "" for text in literals):
+        raise Skip(f"{target}|{operator}: an empty value matches everything")
+    return "|".join([target, operator, *suffix]), _one_or_many(literals)
+
+
+def _one_or_many(values: Sequence[object]) -> object:
+    return values[0] if len(values) == 1 else list(values)
+
+
+def _convert_selection(name: str, raw: object, context: _Context) -> object:
+    if isinstance(raw, Mapping):
+        return _convert_mapping(name, raw, context)
+    if isinstance(raw, list) and raw and all(isinstance(item, Mapping) for item in raw):
+        return [_convert_mapping(name, item, context) for item in raw]
+    if isinstance(raw, str | int) or (
+        isinstance(raw, list) and raw and all(isinstance(item, str | int) for item in raw)
+    ):
+        key, value = _convert_key("|contains", raw, context)
+        return {key: value}
+    raise Skip(f"selection {name}: unsupported form")
+
+
+def _convert_mapping(name: str, raw: Mapping[Any, Any], context: _Context) -> dict[str, object]:
+    if not raw:
+        raise Skip(f"selection {name} is empty")
+    converted: dict[str, object] = {}
+    for key, value in raw.items():
+        if not isinstance(key, str):
+            raise Skip(f"selection {name}: field names must be text")
+        if key.startswith("|"):  # a keyword with modifiers ("|all": [...])
+            key = key if "contains" in key else "|contains" + key
+        new_key, new_value = _convert_key(key, value, context)
+        if new_key in converted:
+            raise Skip(f"selection {name}: two Sigma fields map to {new_key}")
+        converted[new_key] = new_value
+    return converted
+
+
+# ---------------------------------------------------------------------- condition
+
+
+def _tokens(text: str) -> list[str]:
+    tokens = []
+    position = 0
+    while position < len(text):
+        match = _TOKEN_RE.match(text, position)
+        if match is None:
+            break
+        tokens.append(match.group(1))
+        position = match.end()
+        if not text[position:].strip():
+            break
+    return tokens
+
+
+def _expand(text: str, names: Sequence[str]) -> str:
+    """The condition with every quantifier written out over ``names``."""
+    tokens = _tokens(text)
+    out: list[str] = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        lowered = token.lower()
+        if (
+            lowered in {"1", "any", "all"}
+            and index + 2 < len(tokens)
+            and tokens[index + 1].lower() == "of"
+        ):
+            target = tokens[index + 2]
+            chosen = list(names) if target.lower() == "them" else fnmatch.filter(names, target)
+            if not chosen:
+                raise Skip(f"no selection matches {target!r} in the condition")
+            joiner = " and " if lowered == "all" else " or "
+            out.append("(" + joiner.join(chosen) + ")")
+            index += 3
+            continue
+        if lowered.isdigit() and index + 1 < len(tokens) and tokens[index + 1].lower() == "of":
+            raise Skip(f"'{token} of' is not supported (only '1 of' and 'all of')")
+        if lowered in {"and", "or", "not", "(", ")"}:
+            out.append(lowered)
+        elif token in names:
+            out.append(token)
+        else:
+            raise Skip(f"the condition names {token!r}, which is not a selection")
+        index += 1
+    return " ".join(out).replace("( ", "(").replace(" )", ")")
+
+
+def _duration(value: object) -> str:
+    match = _DURATION_RE.match(str(value).strip()) if value is not None else None
+    if match is None:
+        raise Skip(f"timeframe {value!r} is not supported (use s, m, h or d)")
+    seconds = int(match[1]) * _UNIT_SECONDS[match[2]]
+    if not 1 <= seconds <= 7 * 86400:
+        raise Skip("timeframe must be between 1s and 7d")
+    return f"{match[1]}{match[2]}"
+
+
+def _aggregate(text: str, timeframe: object, context: _Context) -> dict[str, Any]:
+    match = _AGGREGATE_RE.match(text.strip())
+    if match is None:
+        raise Skip(f"aggregation {text.strip()!r} is not supported (only count() by)")
+    if not match["by"]:
+        raise Skip("count() without 'by' is not supported")
+    if timeframe is None:
+        raise Skip("count() needs a timeframe")
+    group_by = []
+    for name in (part.strip() for part in match["by"].split(",")):
+        target = context.mapping.target(name)
+        if target is None or target == "raw":
+            raise Skip(f"field {name} is not mapped for {context.mapping.name}")
+        group_by.append(target)
+    number = int(match["n"])
+    operator = match["op"]
+    if operator == ">":
+        threshold = number + 1
+    elif operator == ">=":
+        threshold = number
+    else:
+        raise Skip(f"count() {operator} N is not supported (only > and >=)")
+    spec: dict[str, Any] = {"group_by": group_by, "window": _duration(timeframe)}
+    if match["field"]:
+        counted = context.mapping.target(match["field"])
+        if counted is None:
+            raise Skip(f"field {match['field']} is not mapped for {context.mapping.name}")
+        if threshold < 2:
+            raise Skip("count(field) needs a threshold of at least 2 distinct values")
+        spec["distinct"] = {"field": counted, "gte": threshold}
+    else:
+        if threshold < 1:
+            raise Skip("count() needs a threshold of at least 1")
+        spec["count_gte"] = threshold
+    return spec
+
+
+# ---------------------------------------------------------------------- whole rules
+
+
+def _rule_id(sigma_id: str | None, title: str) -> str:
+    if sigma_id:
+        digest = re.sub(r"[^0-9a-fA-F]", "", sigma_id)[:32].upper()
+        if len(digest) == 32:  # a UUID, as Sigma rules use
+            return f"SIGMA-{digest}"
+    return "SIGMA-" + hashlib.sha256((sigma_id or title).encode()).hexdigest()[:12].upper()
+
+
+def _text_list(value: object, limit: int, length: int) -> list[str]:
+    items = value if isinstance(value, list) else [value] if value else []
+    return [str(item)[:length] for item in items if isinstance(item, str | int)][:limit]
+
+
+def _tags(value: object, notes: list[str]) -> list[str]:
+    kept: list[str] = []
+    dropped: list[str] = []
+    unverified: list[str] = []
+    for tag in _text_list(value, 64, 200):
+        tag = tag.lower()
+        if (
+            not _TAG_RE.match(tag)
+            or len(tag) > 64
+            or (tag.startswith("attack.") and not re.match(ATTACK_TAG_PATTERN, tag))
+        ):
+            dropped.append(tag)
+            continue
+        if tag.startswith("attack.") and not is_verified(tag):
+            unverified.append(tag)
+        if tag not in kept:
+            kept.append(tag)
+    if dropped:
+        notes.append(f"tags left out: {', '.join(dropped)}")
+    if unverified:
+        notes.append(
+            "ATT&CK tags kept but not verified against ATT&CK v20 (they may be renamed or "
+            f"revoked): {', '.join(unverified)}"
+        )
+    return kept[:32]
+
+
+def convert_rule(document: object, source: str = "") -> Conversion:
+    """Convert one parsed Sigma rule. Never raises: problems become a skip reason."""
+    result = Conversion(source=source)
+    try:
+        _convert(document, result)
+    except Skip as exc:
+        result.document = None
+        result.reason = str(exc)
+    except (ValueError, TypeError, KeyError, RecursionError) as exc:  # malformed input
+        result.document = None
+        result.reason = f"malformed Sigma rule: {type(exc).__name__}"
+    return result
+
+
+def _convert(document: object, result: Conversion) -> None:
+    if not isinstance(document, Mapping):
+        raise Skip("not a Sigma rule (a YAML mapping)")
+    if "correlation" in document:
+        raise Skip("correlation rules are not supported")
+    if "action" in document:
+        raise Skip("rule collections are not supported")
+    sigma_id = document.get("id")
+    result.sigma_id = str(sigma_id)[:64] if isinstance(sigma_id, str) else None
+    title = document.get("title")
+    if not isinstance(title, str) or not title.strip():
+        raise Skip("the rule has no title")
+    result.title = " ".join(title.split())[:200]
+    status = str(document.get("status", "experimental")).lower()
+    if status not in _STATUS:
+        raise Skip(f"status {status!r} rules are not imported")
+    level = str(document.get("level", "medium")).lower()
+    if level not in _LEVEL:
+        raise Skip(f"unknown level {level!r}")
+    logsource = document.get("logsource")
+    if not isinstance(logsource, Mapping):
+        raise Skip("the rule has no logsource")
+    mapping = next((m for m in load_mappings() if m.applies_to(logsource)), None)
+    if mapping is None:
+        shown = ", ".join(
+            f"{k}: {logsource[k]}" for k in ("product", "category", "service") if k in logsource
+        )
+        raise Skip(f"no mapping for logsource {{{shown}}}")
+    detection = document.get("detection")
+    if not isinstance(detection, Mapping) or "condition" not in detection:
+        raise Skip("the rule has no detection condition")
+
+    notes = result.notes
+    context = _Context(mapping, notes)
+    names = [str(k) for k in detection if k not in {"condition", "timeframe"}]
+    selections: dict[str, object] = {}
+    for name in names:
+        if not _NAME_RE.match(name) or name.lower() in _CONDITION_KEYWORDS:
+            raise Skip(f"selection name {name!r} is not supported")
+        selections[name] = _convert_selection(name, detection[name], context)
+
+    raw_condition = detection["condition"]
+    conditions = raw_condition if isinstance(raw_condition, list) else [raw_condition]
+    if not conditions or not all(isinstance(c, str) for c in conditions):
+        raise Skip("the condition must be text")
+    if any("|" in c for c in conditions) and len(conditions) > 1:
+        raise Skip("several conditions with an aggregation are not supported")
+    expression, _, aggregation = conditions[0].partition("|")
+    if len(conditions) > 1:
+        expression = " or ".join(f"({c})" for c in conditions)
+    if re.search(r"\bnear\b", aggregation, re.IGNORECASE):
+        raise Skip("'near' is not supported")
+    condition = _expand(expression, names)
+    used = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", condition)) & set(names)
+    for name in names:
+        if name not in used:
+            del selections[name]
+            notes.append(f"selection {name} is not used by the condition and was left out")
+
+    _check_event_ids(context)
+    detection_out: dict[str, Any] = {}
+    if mapping.filter:
+        filter_name = FILTER_NAME
+        while filter_name in selections:
+            filter_name += "_"
+        detection_out[filter_name] = dict(mapping.filter)
+        condition = f"{filter_name} and ({condition})"
+    detection_out.update(selections)
+    if aggregation.strip():
+        detection_out["aggregate"] = _aggregate(aggregation, detection.get("timeframe"), context)
+        condition = f"({condition}) and aggregate"
+    elif "timeframe" in detection:
+        notes.append("timeframe is ignored: the rule has no aggregation")
+    if len(condition) > MAX_CONDITION_LENGTH:
+        raise Skip(f"the condition is longer than {MAX_CONDITION_LENGTH} characters once expanded")
+    detection_out["condition"] = condition
+
+    for about, note in mapping.notes:
+        if not about or about & context.used_fields:
+            notes.append(note)
+    author = " ".join(str(document.get("author", "")).split())[:200] or None
+    shown_title = f"{result.title} (Sigma, by {author})" if author else f"{result.title} (Sigma)"
+    description = " ".join(str(document.get("description", "")).split())
+    origin = f"Converted from the Sigma rule {result.sigma_id or result.title!r}"
+    references = [r for r in _text_list(document.get("references"), 31, 500) if _URL_RE.match(r)]
+    rule: dict[str, Any] = {
+        "id": _rule_id(result.sigma_id, result.title),
+        "title": shown_title[:200],
+        "status": _STATUS[status],
+        "severity": _LEVEL[level],
+        "description": (
+            f"{description} {origin}, licensed under the Detection Rule License 1.1."
+        ).strip()[:4000],
+    }
+    if author:
+        rule["author"] = author
+    tags = _tags(document.get("tags"), notes)
+    if tags:
+        rule["tags"] = tags
+    if mapping.logsource:
+        rule["logsource"] = dict(mapping.logsource)
+    rule["detection"] = detection_out
+    falsepositives = _text_list(document.get("falsepositives"), 32, 500)
+    if falsepositives:
+        rule["falsepositives"] = falsepositives
+    rule["references"] = [*references, DRL_URL]
+    result.rule_id = rule["id"]
+
+    compiled = compile_rule(rule)
+    if compiled.errors:
+        first = compiled.errors[0]
+        where = format_path(first.path)
+        raise Skip(
+            f"the converted rule is not valid: {where + ': ' if where else ''}{first.message}"
+        )
+    result.document = rule
+
+
+def _check_event_ids(context: _Context) -> None:
+    mapping = context.mapping
+    ids = context.event_ids
+    if mapping.event_ids is not None and ids:
+        read = ids & mapping.event_ids
+        if not read:
+            shown = ", ".join(str(i) for i in sorted(ids))
+            raise Skip(f"event ids {shown} are not read by Prohori's Windows parsers")
+        if read != ids:
+            unread = ", ".join(str(i) for i in sorted(ids - read))
+            context.notes.append(f"event ids {unread} are not read, so those parts never match")
+    for sigma_field, events in mapping.unmapped_for_events.items():
+        if sigma_field in context.used_fields and (not ids or ids & events):
+            shown = ", ".join(str(i) for i in sorted(events))
+            raise Skip(f"{sigma_field} means something else in events {shown} in Prohori's mapping")
+
+
+# ---------------------------------------------------------------------- files
+
+
+def to_yaml(conversion: Conversion) -> str:
+    """The converted rule as a YAML file, with a header naming its source and licence."""
+    if conversion.document is None:
+        msg = "nothing to write: the rule was not converted"
+        raise ValueError(msg)
+    header = [
+        f"# Converted by prohori rules import-sigma from {conversion.source}",
+        f"# Sigma rule: {conversion.sigma_id or '-'}, {conversion.title}",
+        "# Licensed under the Detection Rule License (DRL) 1.1:",
+        f"# {DRL_URL}",
+    ]
+    header.extend(f"# Note: {note}" for note in conversion.notes)
+    body = yaml.safe_dump(
+        conversion.document,
+        sort_keys=False,
+        allow_unicode=True,
+        width=100,
+        default_flow_style=False,
+    )
+    text = "\n".join(_safe_comment(line) for line in header) + "\n" + body
+    data, _ = load_yaml(text)
+    if data != conversion.document:
+        msg = "the converted rule does not read back as written"
+        raise ValueError(msg)
+    return text
+
+
+def _safe_comment(line: str) -> str:
+    return " ".join(line.replace("\r", " ").split("\n"))
+
+
+def discover(paths: Iterable[Path]) -> Iterator[Path]:
+    """Sigma rule files: the given files, and ``*.yml`` / ``*.yaml`` under given directories."""
+    count = 0
+    for path in paths:
+        files = (
+            sorted(
+                p for p in path.rglob("*") if p.is_file() and p.suffix.lower() in {".yml", ".yaml"}
+            )
+            if path.is_dir()
+            else [path]
+        )
+        for file in files:
+            count += 1
+            if count > MAX_FILES:
+                return
+            yield file
+
+
+def convert_file(file: Path, source: str | None = None) -> Conversion:
+    """Read and convert one Sigma rule file."""
+    name = source or file.name
+    try:
+        document, _ = read_yaml_file(file)
+    except RuleLoadError as exc:
+        return Conversion(source=name, reason=f"cannot read the file: {exc}")
+    return convert_rule(document, name)
+
+
+def import_rules(paths: Sequence[Path], out: Path, *, force: bool = False) -> list[Conversion]:
+    """Convert every Sigma rule under ``paths`` and write the converted ones to ``out``.
+
+    A rule whose output file exists is skipped unless ``force``; two rules with the same id
+    are written once (the first).
+    """
+    out.mkdir(parents=True, exist_ok=True)
+    results: list[Conversion] = []
+    seen: dict[str, str] = {}
+    for file in discover(paths):
+        base = next((p for p in paths if p.is_dir() and file.is_relative_to(p)), None)
+        source = file.relative_to(base).as_posix() if base else file.name
+        conversion = convert_file(file, source)
+        results.append(conversion)
+        if not conversion.converted or conversion.rule_id is None:
+            continue
+        if conversion.rule_id in seen:
+            conversion.reason = f"same rule id as {seen[conversion.rule_id]}"
+            conversion.document = None
+            continue
+        target = out / f"{conversion.rule_id.lower()}.yml"
+        if target.exists() and not force:
+            conversion.reason = f"{target.name} exists in the output directory (use --force)"
+            conversion.document = None
+            continue
+        try:
+            text = to_yaml(conversion)
+        except (ValueError, RuleLoadError) as exc:
+            conversion.reason = str(exc)
+            conversion.document = None
+            continue
+        target.write_text(text, encoding="utf-8", newline="\n")
+        conversion.output = target
+        seen[conversion.rule_id] = conversion.source
+    return results

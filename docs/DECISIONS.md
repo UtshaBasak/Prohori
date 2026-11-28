@@ -2384,3 +2384,49 @@ and are still caught by PRH-AWS-004 and 005. PRH-AWS-003 is not scored: the atta
 the root password. The enumeration alert groups by identity, and the stolen key's user also has
 a benign reporting job, so that alert does not link to the rest of the intrusion's incident.
 `pipeline replay` now reads `.evtx`, UTF-16 and compressed files too.
+
+## ADR-0048: A Sigma importer of Prohori's own, for the subset the engine can express
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+
+**Context.** Step 36 lets users reuse community Sigma rules. Prohori's rule language started
+from Sigma (ADR-0009), so most of a Sigma rule maps directly, but field names, logsources and a
+few semantics differ. The plan asked whether to use pySigma.
+
+**Decision.**
+
+- **No pySigma.** pySigma 2.1 is LGPL-2.1 and pulls in google-re2, jq, diskcache, requests,
+  jinja2 and pyparsing; Prohori would still need its own backend and field mappings, and a
+  second rule model to keep in step with its own. The converter is about 800 lines of Prohori
+  code using PyYAML, which Prohori already depends on, and reads Sigma files with the rule
+  loader's limits (one document, no aliases, 128 KiB).
+- **Never translate loosely.** A rule is converted only when every part means the same in
+  Prohori; otherwise it is skipped with the reason. Fields come from a per-logsource table kept
+  as data (`sigma_logsources.yml`), and a field missing from it skips the rule. Fields whose
+  meaning differs in Prohori stay unmapped (Sysmon `User`, which Prohori splits into user and
+  domain; `TargetUserName` in group-membership events, which names the group; CloudTrail
+  `requestParameters`), and Windows rules whose event ids no Prohori parser reads are skipped
+  rather than converted into rules that can never fire.
+- **Semantics translated:** Sigma's `|contains`, `|startswith` and `|endswith` take wildcards and
+  escapes, Prohori's take literal text, so a value with a wildcard becomes a plain glob and
+  escapes are removed otherwise; Sigma's `|re` is case-sensitive, so it becomes `|re|cased`;
+  quantifiers are expanded over the Sigma rule's own selections before a logsource filter is
+  added, so `all of them` never includes the filter; an empty value also matches a missing
+  field; `|windash` is written out; `count() by` with a timeframe becomes an aggregate.
+- **Licence.** SigmaHQ rules are under the Detection Rule License 1.1, so Prohori ships none;
+  its tests use Sigma-format rules written for Prohori. A converted rule keeps the author (also
+  in the title, so alerts based on its matches name them, as the licence asks), the Sigma id and
+  references and a link to the licence. Ids are `SIGMA-` and the Sigma UUID's 32 hex digits.
+- **Every output validated twice:** the document is compiled before it is written, and the
+  written YAML is read back with Prohori's loader and compared, so YAML 1.1 surprises (`yes`,
+  `~`, `0x...`) cannot change a value.
+- **Sysmon `Product` is kept** (`extra.product`), as 46 SigmaHQ rules use it.
+
+**Consequences.** On the SigmaHQ rule set of 2026-11-28 (commit `ddf1d4f`, 3,164 rules), 1,815
+converted and validated, none crashed the converter, and converted rules fired on the samples
+as their titles say (Office child processes, `comsvcs.dll` dumps, failed sign-ins from public
+addresses, failed console sign-ins). The rest were skipped with a reason, mostly logsources
+without a Prohori parser (1,114) and Windows Security fields Prohori does not map (124). The
+converted rules are not reviewed one by one and are experimental by nature; the docs say to test
+them on one's own logs. Correlation rules, `near`, base64 modifiers and `fieldref` are follow-ups.

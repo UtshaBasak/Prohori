@@ -1,0 +1,16 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: Telnet or FTP connection
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111107
+status: experimental
+description: A connection to a clear-text remote access port.
+author: Prohori tests
+logsource:
+  product: zeek
+  service: conn
+detection:
+  selection:
+    id.resp_p:
+      - 21
+      - 23
+  condition: selection
+level: low

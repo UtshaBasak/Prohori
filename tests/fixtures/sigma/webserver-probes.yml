@@ -1,0 +1,19 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: Probes for configuration files and database tools
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111103
+status: test
+description: Requests for files that should never be public.
+author: Prohori tests
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method: GET
+    c-uri|contains:
+      - '/.env'
+      - '/.git/'
+      - '/phpmyadmin'
+  condition: selection
+references:
+  - https://example.org/web-probes
+level: medium

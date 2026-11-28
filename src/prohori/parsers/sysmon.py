@@ -166,6 +166,7 @@ def sysmon_fields(event_id: int, data: Mapping[str, str]) -> dict[str, Any]:
                 "original_file_name": _value(data, "OriginalFileName"),
                 "description": _value(data, "Description"),
                 "company": _value(data, "Company"),
+                "product": _value(data, "Product"),
                 "logon_id": _value(data, "LogonId"),
                 "hashes": _value(data, "Hashes"),
             }

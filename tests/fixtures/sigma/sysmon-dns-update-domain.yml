@@ -1,0 +1,15 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: Lookup of an update domain by PowerShell
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111108
+status: test
+description: PowerShell resolving a name under example.net.
+author: Prohori tests
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    Image|endswith: '\powershell.exe'
+    QueryName|endswith: '.example.net'
+  condition: selection
+level: medium

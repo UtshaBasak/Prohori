@@ -1,0 +1,14 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: SSH password tried for an account that does not exist
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111105
+status: test
+description: sshd logged a failed password for an invalid user.
+author: Prohori tests
+logsource:
+  product: linux
+  service: sshd
+detection:
+  keywords:
+    - 'Failed password for invalid user'
+  condition: keywords
+level: low

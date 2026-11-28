@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+#
+# How `prohori rules import-sigma` maps a Sigma rule's logsource and field names to Prohori.
+#
+# Each entry applies when the Sigma rule's `product`, `category` and `service` are exactly the
+# entry's `match` (a key the entry leaves out must be absent from the rule too). `logsource` is
+# the Prohori rule's logsource, `filter` field conditions every converted rule gets as well, and
+# `fields` the Sigma field names Prohori can read, each with the event field it maps to. A field
+# that is not listed makes the rule skipped, with the reason: a rule is never converted with a
+# field whose meaning differs. `event_ids` (Windows) lists the event ids the parsers read; a rule
+# whose EventID values are all outside it can never fire and is skipped. `keywords: raw` lets
+# keyword searches match the original line. `notes` are printed with every rule converted
+# through the entry (or, with `fields`, with rules that use one of those fields).
+#
+# Adding a logsource is adding an entry here; docs/RULES.md#importing-sigma-rules explains it.
+
+logsources:
+  - name: linux-auth
+    match: {product: linux, service: auth}
+    parsers: [auth_log, journald]
+    logsource: {}
+    keywords: raw
+    fields: {}
+    notes:
+      - Only lines the auth_log and journald parsers turn into events (sshd sign-ins, sudo, PAM)
+        are seen; keywords for other messages never match. The rule does not check which
+        parser read the event, so in the pipeline it also searches other logs' lines.
+
+  - name: linux-sshd
+    match: {product: linux, service: sshd}
+    parsers: [auth_log, journald]
+    logsource: {log_source: sshd}
+    keywords: raw
+    fields: {}
+    notes:
+      - Only sshd lines the auth_log and journald parsers turn into events are seen; keywords
+        for other sshd messages never match.
+
+  - name: linux-sudo
+    match: {product: linux, service: sudo}
+    parsers: [auth_log, journald]
+    logsource: {log_source: sudo}
+    keywords: raw
+    fields: {}
+
+  - name: webserver
+    match: {category: webserver}
+    parsers: [access_log, suricata_eve]
+    logsource: {category: web}
+    fields:
+      c-ip: source.ip
+      cs-method: http.method
+      sc-status: http.status
+      c-uri: http.path
+      cs-uri: http.path
+      c-uri-stem: http.path
+      cs-uri-stem: http.path
+      c-uri-query: extra.query
+      cs-uri-query: extra.query
+      c-useragent: user_agent
+      cs-user-agent: user_agent
+      cs-referer: extra.referer
+      cs-bytes: http.bytes
+      sc-bytes: http.bytes
+    notes:
+      - fields: [c-uri, cs-uri, c-uri-query, cs-uri-query]
+        text: Prohori keeps the query string out of http.path by default (it goes to
+          extra.query); with --keep-query it stays in http.path and extra.query is empty. Rules
+          on c-uri see the path only by default.
+
+  - name: windows-security
+    match: {product: windows, service: security}
+    parsers: [windows_security]
+    logsource: {log_source: windows-security}
+    event_ids: windows_security
+    fields:
+      EventID: extra.event_id
+      Channel: extra.channel
+      Computer: host
+      IpAddress: source.ip
+      WorkstationName: extra.workstation
+      LogonType: extra.logon_type
+      AuthenticationPackageName: extra.auth_package
+      TargetUserName: user.name
+      TargetUserSid: user.id
+      PrivilegeList: extra.privileges
+      MemberName: extra.member_name
+      MemberSid: extra.member_sid
+      TargetSid: extra.group_sid
+    # Group-membership events name the group in TargetUserName; Prohori keeps it in
+    # extra.group_name and puts the account that made the change in user.name.
+    unmapped_for_events:
+      TargetUserName: [4728, 4732, 4756]
+      TargetUserSid: [4728, 4732, 4756]
+
+  - name: windows-process-creation
+    match: {product: windows, category: process_creation}
+    parsers: [windows_security, sysmon]
+    logsource: {category: process}
+    filter: {event.action: process.created}
+    fields:
+      Image: process.executable
+      CommandLine: process.command_line
+      ParentImage: process.parent.executable
+      ParentCommandLine: process.parent.command_line
+      ProcessId: process.pid
+      ParentProcessId: process.parent.pid
+      IntegrityLevel: process.integrity_level
+      OriginalFileName: extra.original_file_name
+      CurrentDirectory: extra.current_directory
+      Description: extra.description
+      Company: extra.company
+      Product: extra.product
+      Hashes: extra.hashes
+      LogonId: extra.logon_id
+      Computer: host
+    notes:
+      - fields: [OriginalFileName, Hashes, Description, Company, Product]
+        text: Windows 4688 events have no OriginalFileName, Hashes, Description, Company or
+          Product; rules on them match Sysmon events only.
+
+  - name: windows-network-connection
+    match: {product: windows, category: network_connection}
+    parsers: [windows_security, sysmon]
+    logsource: {category: network}
+    filter: {event.action: network.connection}
+    fields:
+      Image: process.executable
+      ProcessId: process.pid
+      DestinationIp: destination.ip
+      DestinationPort: destination.port
+      DestinationHostname: destination.domain
+      SourceIp: source.ip
+      SourcePort: extra.source_port
+      Protocol: extra.transport
+      Initiated: extra.initiated
+      Computer: host
+
+  - name: windows-dns-query
+    match: {product: windows, category: dns_query}
+    parsers: [windows_security, sysmon]
+    logsource: {category: dns}
+    filter: {event.action: dns.query}
+    fields:
+      Image: process.executable
+      QueryName: dns.question
+      QueryStatus: extra.query_status
+      QueryResults: extra.query_results
+      Computer: host
+
+  - name: windows-file-event
+    match: {product: windows, category: file_event}
+    parsers: [windows_security, sysmon]
+    logsource: {category: file}
+    filter: {event.action: file.created}
+    fields:
+      Image: process.executable
+      TargetFilename: file.path
+      Computer: host
+
+  - name: windows-file-delete
+    match: {product: windows, category: file_delete}
+    parsers: [windows_security, sysmon]
+    logsource: {category: file}
+    filter: {event.action: file.deleted}
+    fields:
+      Image: process.executable
+      TargetFilename: file.path
+      Computer: host
+
+  - name: windows-image-load
+    match: {product: windows, category: image_load}
+    parsers: [windows_security, sysmon]
+    logsource: {category: process}
+    filter: {event.action: process.image_loaded}
+    fields:
+      Image: process.executable
+      ImageLoaded: file.path
+      Signed: extra.signed
+      Signature: extra.signature
+      SignatureStatus: extra.signature_status
+      Hashes: extra.hashes
+      Computer: host
+
+  - name: windows-process-access
+    match: {product: windows, category: process_access}
+    parsers: [windows_security, sysmon]
+    logsource: {category: process}
+    filter: {event.action: process.accessed}
+    fields:
+      SourceImage: process.executable
+      TargetImage: extra.target_image
+      GrantedAccess: extra.granted_access
+      CallTrace: extra.call_trace
+      Computer: host
+
+  - name: windows-create-remote-thread
+    match: {product: windows, category: create_remote_thread}
+    parsers: [windows_security, sysmon]
+    logsource: {category: process}
+    filter: {event.action: process.remote_thread_created}
+    fields:
+      SourceImage: process.executable
+      TargetImage: extra.target_image
+      StartModule: extra.start_module
+      StartFunction: extra.start_function
+      Computer: host
+
+  - name: windows-registry-set
+    match: {product: windows, category: registry_set}
+    parsers: [windows_security, sysmon]
+    logsource: {category: registry}
+    filter: {event.action: registry.value_set}
+    fields:
+      Image: process.executable
+      TargetObject: registry.path
+      Details: registry.data
+      Computer: host
+
+  - name: windows-registry-event
+    match: {product: windows, category: registry_event}
+    parsers: [windows_security, sysmon]
+    logsource: {category: registry}
+    fields:
+      Image: process.executable
+      TargetObject: registry.path
+      Details: registry.data
+      NewName: extra.new_name
+      Computer: host
+
+  - name: windows-registry-add
+    match: {product: windows, category: registry_add}
+    parsers: [windows_security, sysmon]
+    logsource: {category: registry}
+    filter: {event.action: [registry.key_created, registry.value_created]}
+    fields:
+      Image: process.executable
+      TargetObject: registry.path
+      Computer: host
+
+  - name: windows-registry-delete
+    match: {product: windows, category: registry_delete}
+    parsers: [windows_security, sysmon]
+    logsource: {category: registry}
+    filter: {event.action: [registry.key_deleted, registry.value_deleted]}
+    fields:
+      Image: process.executable
+      TargetObject: registry.path
+      Computer: host
+
+  - name: aws-cloudtrail
+    match: {product: aws, service: cloudtrail}
+    parsers: [cloudtrail]
+    logsource: {log_source: aws-cloudtrail}
+    fields:
+      eventSource: cloud.service
+      eventName: extra.event_name
+      eventType: extra.event_type
+      errorCode: extra.error_code
+      errorMessage: extra.error_message
+      sourceIPAddress: source.ip
+      userAgent: user_agent
+      awsRegion: cloud.region
+      recipientAccountId: cloud.account_id
+      readOnly: extra.read_only
+      userIdentity.type: extra.identity_type
+      userIdentity.arn: user.id
+      userIdentity.invokedBy: extra.invoked_by
+      userIdentity.accessKeyId: extra.access_key_id
+      userIdentity.sessionContext.sessionIssuer.userName: extra.session_issuer
+      additionalEventData.MFAUsed: extra.mfa_used
+      responseElements.ConsoleLogin: event.outcome
+    # Values Prohori stores differently: an AWS service named in sourceIPAddress is in
+    # extra.source_service, and ConsoleLogin's Success/Failure is event.outcome success/failure.
+    values:
+      responseElements.ConsoleLogin: {Success: success, Failure: failure}
+    notes:
+      - fields: [sourceIPAddress]
+        text: sourceIPAddress matches addresses only; an AWS service written there (such as
+          ec2.amazonaws.com) is in extra.source_service.
+
+  - name: zeek-conn
+    match: {product: zeek, service: conn}
+    parsers: [zeek_conn]
+    logsource: {log_source: zeek}
+    fields:
+      id.orig_h: source.ip
+      id.orig_p: extra.source_port
+      id.resp_h: destination.ip
+      id.resp_p: destination.port
+      proto: extra.transport
+      service: extra.app_protocol
+      duration: extra.duration
+      orig_bytes: extra.bytes_out
+      resp_bytes: extra.bytes_in
+      orig_pkts: extra.packets_out
+      resp_pkts: extra.packets_in
+      conn_state: extra.conn_state
+      history: extra.history
+      uid: extra.uid
+
+  - name: suricata-alert
+    match: {product: suricata, category: alert}
+    parsers: [suricata_eve]
+    logsource: {log_source: suricata}
+    filter: {event.action: ids.alert}
+    fields:
+      src_ip: source.ip
+      dest_ip: destination.ip
+      dest_port: destination.port
+      src_port: extra.source_port
+      proto: extra.transport
+      alert.signature: extra.signature
+      alert.signature_id: extra.signature_id
+      alert.category: extra.alert_category
+      alert.severity: extra.alert_severity
+      alert.action: extra.alert_action
