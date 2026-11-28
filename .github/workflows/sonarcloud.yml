@@ -46,6 +46,6 @@ jobs:
           uv run --no-sync --no-build pytest --cov --cov-report=xml -q -p no:cacheprovider
           --deselect tests/unit/test_licensing.py::test_no_runtime_dependency_has_a_strong_copyleft_or_non_commercial_licence
       - name: SonarQube Cloud scan
-        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
