@@ -138,7 +138,7 @@ Generated from `results/rules_eval.json`, simulator address model 2: the frozen 
 
 Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (1.1 rules, step 28b (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (now).
 
-Scenarios added after the baselines were frozen are left out of this comparison, so its totals stay comparable: `aws-intrusion`, `windows-intrusion`, `windows-signin` (see the per-scenario results in docs/SIMULATOR.md).
+Scenarios added after the baselines were frozen are left out of this comparison, so its totals stay comparable: `aws-intrusion`, `impossible-travel`, `windows-intrusion`, `windows-signin` (see the per-scenario results in docs/SIMULATOR.md).
 
 For reference, the same comparison on address model 1 (frozen, not comparable with the table above: the simulator's background was different):
 
@@ -651,6 +651,12 @@ allow_ips:
     reason: Weekly authorised scan
     owner: it-ops
     expires: 2026-12-31
+allow_asns:                                    # from 1.3
+  - id: company-vpn
+    asns: [64510]                              # autonomous system numbers
+    reason: Company VPN with exit points in several countries
+    owner: it-ops
+    expires: 2027-06-30
 ```
 
 `samples/suppressions.yml` is a working example for the simulated shop. Check a file with
@@ -687,6 +693,12 @@ alert's id does not depend on suppressions.
 events all come from the listed addresses (`source.ip`), and also withholds those addresses'
 reputation points from incident scores: the breakdown shows a 0-point line, "Not counted (N
 points): Reputation of ... allow-listed by 'vuln-scanner'", so the exception stays visible.
+
+**Allow-listed networks** (from 1.3). An `allow_asns` entry silences no alert. Sign-ins from its
+autonomous systems are left out of the account-baseline checks (impossible travel, new country or
+network; see [INCIDENTS.md](INCIDENTS.md#account-baselines)), judged on the day of the incident's
+last event like every entry, and the incident names the entry. `allow_ips` addresses are left out
+of those checks too.
 
 **Warnings.** An entry past its `expires` day is reported on every run ("expired on ...; it no
 longer applies to new alerts: review it, then renew or delete it"); so is an entry naming a rule

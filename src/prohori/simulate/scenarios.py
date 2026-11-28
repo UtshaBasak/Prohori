@@ -22,12 +22,14 @@ Where attackers come from (address model 2, fixed before any rule was scored on 
   scanning and injection: one address.
 """
 
+import ipaddress
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Final
 
 from prohori.simulate import formats
-from prohori.simulate.addresses import HOSTILE, IPV6, AddressPool
+from prohori.simulate.addresses import CUSTOMER_NETWORKS, HOSTILE, IPV6, AddressPool
 from prohori.simulate.background import (
     BROWSERS,
     RequestIds,
@@ -406,6 +408,99 @@ def account_takeover(rec: Recorder, pool: AddressPool, p: Params, variant: str) 
             ),
             attack,
         )
+
+
+def _same_network(pool: AddressPool, address: str) -> str:
+    """Another address in ``address``'s documentation /24, or another /48 for IPv6."""
+    if ":" in address:
+        return pool.take_v6_network()
+    return pool.take(str(ipaddress.ip_network(f"{address}/24", strict=False)))
+
+
+def _other_network(pool: AddressPool, address: str) -> str:
+    """An address in a benign IPv4 /24 other than ``address``'s."""
+    home = None if ":" in address else str(ipaddress.ip_network(f"{address}/24", strict=False))
+    return pool.take(next(n for n in CUSTOMER_NETWORKS if n != home))
+
+
+def impossible_travel(rec: Recorder, pool: AddressPool, p: Params, variant: str) -> None:
+    """A phished password used from far away soon after the owner signed in at home.
+
+    ``heldout`` signs in through a residential proxy in the owner's country but another network;
+    ``heldout2`` through one in the owner's own network, which no location check can see.
+    """
+    ids = RequestIds("req")
+    people = population(rec, pool, _int(p, "users"))
+    app_background(rec, people, ids, _int(p, "duration"), p["noise"])
+    victim = people.accounts[-1]
+    home = people.homes[victim]
+    client, agent = people.clients[victim]
+    user = user_fields(victim)
+    start = p["attack_at"]
+    owner_at = rec.at(start - 30 + rec.rng.uniform(0, 5))  # the owner, at home: benign
+    rec.add(
+        owner_at,
+        formats.app(
+            owner_at,
+            "auth.signin.success",
+            "authentication",
+            "success",
+            ip=home,
+            request_id=ids.next(),
+            client=client,
+            user_agent=agent,
+            user=user,
+        ),
+    )
+    if variant == "default":
+        source = pool.take(HOSTILE)
+    elif variant == "heldout":
+        source = _other_network(pool, home)
+    else:
+        source = _same_network(pool, home)
+    attack = rec.attack(
+        Attack(
+            id="impossible-travel-1",
+            kind="impossible-travel",
+            description="A phished password used from far away, then the payout number changed",
+            expected_rules=("PRH-ACCT-001",),
+            sources=(source,),
+            accounts=(victim,),
+        )
+    )
+    signed_in = rec.at(start + rec.rng.uniform(0, 2))
+    rec.add(
+        signed_in,
+        formats.app(
+            signed_in,
+            "auth.signin.success",
+            "authentication",
+            "success",
+            ip=source,
+            request_id=ids.next(),
+            user_agent=BROWSERS[1],
+            user=user,
+        ),
+        attack,
+    )
+    changed = signed_in + timedelta(minutes=2.5)
+    rec.add(
+        changed,
+        formats.app(
+            changed,
+            "account.bkash.changed",
+            "account",
+            "success",
+            ip=source,
+            request_id=ids.next(),
+            user_agent=BROWSERS[1],
+            method="PATCH",
+            route="/api/account",
+            user=user,
+            severity="high",
+        ),
+        attack,
+    )
 
 
 def admin_misuse(rec: Recorder, pool: AddressPool, p: Params, variant: str) -> None:
@@ -933,6 +1028,24 @@ SCENARIOS: Final[dict[str, Scenario]] = {
             },
             {"default": "2026-10-24T12:00:00Z", "heldout": "2026-10-24T12:00:00Z"},
             account_takeover,
+        ),
+        Scenario(
+            "impossible-travel",
+            "A phished password used from another continent half an hour after the owner signed "
+            "in at home, then the payout number changed",
+            "app_json",
+            ".jsonl",
+            {
+                "default": {**_APP, "attack_at": 90},
+                "heldout": {**_APP, "attack_at": 90},
+                "heldout2": {**_APP, "attack_at": 90},
+            },
+            {
+                "default": "2026-10-24T08:00:00Z",
+                "heldout": "2026-10-24T08:00:00Z",
+                "heldout2": "2026-10-24T08:00:00Z",
+            },
+            impossible_travel,
         ),
         Scenario(
             "web-scanning",

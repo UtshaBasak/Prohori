@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from prohori.incidents.baselines import MAX_SPEED_KMH, BaselineCheck
 from prohori.incidents.novelty import (
     SIGNIN_FAILURE_ACTIONS,
     SIGNIN_SUCCESS_ACTIONS,
@@ -41,6 +42,12 @@ SPREAD_POINTS = 5  # per source IP or account after the first
 SPREAD_CAP = 15
 NEW_IP_POINTS = 10
 NEW_CLIENT_POINTS = 5
+#: Account baselines (incidents/baselines.py), together at most BASELINE_CAP.
+IMPOSSIBLE_TRAVEL_POINTS = 15
+NEW_COUNTRY_POINTS = 8
+NEW_NETWORK_POINTS = 5  # only when the country is not new
+UNUSUAL_HOUR_POINTS = 5
+BASELINE_CAP = 20
 MAX_SCORE = 100
 
 #: Score bands; the incident is never less severe than its most severe alert.
@@ -198,6 +205,7 @@ def score_incident(
     enrichment: Mapping[str, Sequence[EnrichmentResult]],
     novelty: Sequence[Novelty],
     withheld: Mapping[str, tuple[str, Sequence[EnrichmentResult]]] | None = None,
+    baseline: BaselineCheck | None = None,
 ) -> Score:
     """Score one incident. ``enrichment`` maps the incident's IP addresses to provider results.
 
@@ -259,6 +267,8 @@ def score_incident(
             )
         )
     components.extend(_novelty_components(novelty))
+    if baseline is not None:
+        components.extend(_baseline_components(baseline))
     total = sum(points for _, points in components)
     if total > MAX_SCORE:
         components.append((f"Capped at {MAX_SCORE}", MAX_SCORE - total))
@@ -293,3 +303,67 @@ def _novelty_components(novelty: Sequence[Novelty]) -> list[tuple[str, int]]:
             )
         )
     return components
+
+
+def _duration(minutes: float) -> str:
+    if minutes < 1:
+        return f"{minutes * 60:.0f} s"
+    return f"{minutes:.0f} min" if minutes < 120 else f"{minutes / 60:.1f} h"
+
+
+def _baseline_components(check: BaselineCheck) -> list[tuple[str, int]]:
+    found: list[tuple[str, int]] = []
+    travel = check.travel
+    if travel is not None:
+        where = f" ({travel.to_country})" if travel.to_country else ""
+        before = f" ({travel.from_country})" if travel.from_country else ""
+        speed = (
+            f"{travel.speed_kmh:,.0f} km/h" if travel.speed_kmh is not None else "no time at all"
+        )
+        when = f"{_duration(travel.minutes)} after" if travel.minutes > 0 else "at the same time as"
+        found.append(
+            (
+                f"Impossible travel for {travel.account}: sign-in from {travel.ip}{where} "
+                f"{when} a sign-in {travel.distance_km:,.0f} km away{before}; at least "
+                f"{travel.effective_km:,.0f} km after {travel.uncertainty_km:,.0f} km of location "
+                f"uncertainty, {speed} (threshold {MAX_SPEED_KMH:,.0f} km/h)",
+                IMPOSSIBLE_TRAVEL_POINTS,
+            )
+        )
+    place = check.new_place
+    if place is not None:
+        earlier = ", ".join(place.earlier)
+        if place.kind == "country":
+            found.append(
+                (
+                    f"Sign-in to {place.account} from {place.ip} in {place.value}, a country none "
+                    f"of its earlier sign-ins came from ({earlier})",
+                    NEW_COUNTRY_POINTS,
+                )
+            )
+        else:
+            found.append(
+                (
+                    f"Sign-in to {place.account} from {place.ip} on network {place.value}, new "
+                    f"for the account (earlier: {earlier})",
+                    NEW_NETWORK_POINTS,
+                )
+            )
+    hour = check.unusual_hour
+    if hour is not None:
+        found.append(
+            (
+                f"Sign-in to {hour.account} at {hour.hour:02d}:00-{hour.hour:02d}:59 UTC: none of "
+                f"its {hour.earlier} earlier sign-ins were within an hour of that time",
+                UNUSUAL_HOUR_POINTS,
+            )
+        )
+    capped: list[tuple[str, int]] = []
+    used = 0
+    for reason, points in found:
+        kept = min(points, BASELINE_CAP - used)
+        used += kept
+        if kept < points:
+            reason += f" ({points} points, account baselines capped at {BASELINE_CAP})"
+        capped.append((reason, kept))
+    return capped

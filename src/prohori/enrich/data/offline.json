@@ -105,5 +105,89 @@
       "is_tor": false,
       "usage_type": "Data Center/Web Hosting/Transit"
     }
+  },
+  "_locations_comment": "Approximate synthetic locations for sign-in comparisons (impossible travel, new country or network): exact addresses first, then the most specific network. Never shown in reports.",
+  "locations": {
+    "203.0.113.7": {
+      "country": "NL",
+      "asn": 64501,
+      "latitude": 52.3676,
+      "longitude": 4.9041,
+      "accuracy_km": 20
+    },
+    "198.51.100.23": {
+      "country": "US",
+      "asn": 64502,
+      "latitude": 39.0438,
+      "longitude": -77.4874,
+      "accuracy_km": 20
+    },
+    "198.51.100.9": {
+      "country": "DE",
+      "asn": 64503,
+      "latitude": 50.1109,
+      "longitude": 8.6821,
+      "accuracy_km": 20
+    },
+    "198.51.100.40": {
+      "country": "BD",
+      "asn": 64504,
+      "latitude": 23.8103,
+      "longitude": 90.4125,
+      "accuracy_km": 20
+    },
+    "192.0.2.10": {
+      "country": "BD",
+      "asn": 64505,
+      "latitude": 23.8103,
+      "longitude": 90.4125,
+      "accuracy_km": 20
+    },
+    "192.0.2.50": {
+      "country": "CN",
+      "asn": 64506,
+      "latitude": 22.5431,
+      "longitude": 114.0579,
+      "accuracy_km": 20
+    },
+    "192.0.2.77": {
+      "country": "BD",
+      "asn": 64505,
+      "latitude": 22.3569,
+      "longitude": 91.7832,
+      "accuracy_km": 20
+    },
+    "2001:db8:abcd::17": {
+      "country": "RU",
+      "asn": 64507
+    },
+    "192.0.2.0/24": {
+      "latitude": 23.8103,
+      "longitude": 90.4125,
+      "accuracy_km": 100,
+      "country": "BD",
+      "asn": 64505
+    },
+    "198.51.100.0/24": {
+      "latitude": 23.8103,
+      "longitude": 90.4125,
+      "accuracy_km": 100,
+      "country": "BD",
+      "asn": 64504
+    },
+    "203.0.113.0/24": {
+      "latitude": 52.3676,
+      "longitude": 4.9041,
+      "accuracy_km": 100,
+      "country": "NL",
+      "asn": 64501
+    },
+    "2001:db8::/32": {
+      "latitude": 23.8103,
+      "longitude": 90.4125,
+      "accuracy_km": 100,
+      "country": "BD",
+      "asn": 64508
+    }
   }
 }

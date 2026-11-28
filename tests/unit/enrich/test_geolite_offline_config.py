@@ -42,7 +42,9 @@ class FakeReader:
     def city(self, ip: str) -> Any:
         self._check(ip)
         return SimpleNamespace(
-            country=SimpleNamespace(iso_code="BD"), city=SimpleNamespace(name="Dhaka")
+            country=SimpleNamespace(iso_code="BD"),
+            city=SimpleNamespace(name="Dhaka"),
+            location=SimpleNamespace(latitude=23.81, longitude=90.41, accuracy_radius=20),
         )
 
     def country(self, ip: str) -> Any:
@@ -217,3 +219,52 @@ class TestSettings:
         text = example.read_text(encoding="utf-8")
         for name in ENV_VARS:
             assert f"{name}=" in text, name
+
+
+class TestLocate:
+    def test_geolite_city_and_asn(self, tmp_path: Path) -> None:
+        dbs = [tmp_path / "GeoLite2-City.mmdb", tmp_path / "GeoLite2-ASN.mmdb"]
+        for db in dbs:
+            db.write_bytes(b"")
+        provider = GeoLiteProvider(*dbs, reader_factory=FakeReader)
+        location = provider.locate(ip_address("8.8.8.8"))
+        assert location is not None
+        assert (location.latitude, location.longitude, location.accuracy_km) == (23.81, 90.41, 20)
+        assert (location.country, location.asn) == ("BD", 64500)
+        assert provider.locate(ip_address("10.0.0.1")) is None
+
+    def test_geolite_country_database_has_no_point(self, tmp_path: Path) -> None:
+        db = tmp_path / "GeoLite2-Country.mmdb"
+        db.write_bytes(b"")
+        provider = GeoLiteProvider(db, reader_factory=lambda p: FakeReader(p, "GeoLite2-Country"))
+        location = provider.locate(ip_address("8.8.8.8"))
+        assert location is not None
+        assert location.country == "BD"
+        assert not location.has_point
+
+    def test_geolite_errors_are_provider_errors(self, tmp_path: Path) -> None:
+        db = tmp_path / "GeoLite2-City.mmdb"
+        db.write_bytes(b"")
+        provider = GeoLiteProvider(db, reader_factory=FakeReader)
+        with pytest.raises(ProviderError, match="GeoLite2 lookup failed"):
+            provider.locate(ip_address("1.2.3.4"))
+
+    def test_offline_exact_then_network(self) -> None:
+        provider = OfflineProvider()
+        exact = provider.locate(ip_address("192.0.2.50"))
+        network = provider.locate(ip_address("192.0.2.99"))
+        assert exact is not None
+        assert network is not None
+        assert (exact.country, exact.accuracy_km) == ("CN", 20)
+        assert (network.country, network.asn, network.accuracy_km) == ("BD", 64505, 100)
+        assert provider.locate(ip_address("10.0.0.1")) is None
+
+    def test_offline_locations_match_lookup_countries(self) -> None:
+        provider = OfflineProvider()
+        for address in provider.addresses():
+            found = provider.lookup(ip_address(address))
+            location = provider.locate(ip_address(address))
+            assert found is not None
+            assert location is not None
+            assert location.country == found.get("country"), address
+            assert location.asn == found.get("asn"), address

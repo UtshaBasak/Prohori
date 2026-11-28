@@ -103,6 +103,45 @@ class AllowIpDocument(_Common):
     addresses: Annotated[list[Network], Field(min_length=1, max_length=MAX_ADDRESSES)]
 
 
+class AllowAsnDocument(_Common):
+    """Networks (autonomous systems) whose sign-ins are known to come from many places, such as
+    a company VPN: they never count as travel or as a new country or network for an account."""
+
+    asns: Annotated[
+        list[Annotated[int, Field(ge=1, le=4_294_967_295)]],
+        Field(min_length=1, max_length=MAX_ADDRESSES),
+    ]
+
+
+@dataclass(frozen=True)
+class AsnEntry:
+    """A compiled ``allow_asns`` entry; it never suppresses an alert."""
+
+    id: str
+    asns: frozenset[int]
+    reason: str
+    owner: str
+    expires: date
+
+    def in_force(self, when: datetime) -> bool:
+        """Whether the entry applies to something that happened at ``when`` (UTC days)."""
+        return when.astimezone(UTC).date() <= self.expires
+
+    def expired(self, today: date) -> bool:
+        return today > self.expires
+
+
+def compile_allow_asns(document: AllowAsnDocument) -> AsnEntry:
+    """An ``allow_asns`` entry."""
+    return AsnEntry(
+        id=document.id,
+        asns=frozenset(document.asns),
+        reason=document.reason,
+        owner=document.owner,
+        expires=document.expires,
+    )
+
+
 @dataclass(frozen=True)
 class Entry:
     """A compiled entry: covers some detectors, matches events, in force until ``expires``."""

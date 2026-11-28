@@ -136,7 +136,7 @@ def test_every_dag_runs_in_the_stack(monkeypatch: pytest.MonkeyPatch) -> None:
         _check_login()
         assert _json(_airflow("dags", "list-import-errors", "-o", "json")) == []
 
-        # Backfill all eleven scenarios into the empty stack, then build the marts.
+        # Backfill all twelve scenarios into the empty stack, then build the marts.
         states = _run("prohori_backfill", '{"start": "2026-10-20T06:00:00Z"}', timeout=2400)
         assert set(states.values()) == {"success"}
         dsn = stack.default_dsn()

@@ -12,10 +12,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TypeVar
 
-from prohori.enrich import Enricher, EnrichmentReport, parse_ip
+from prohori.enrich import Enricher, EnrichmentReport, ProviderError, parse_ip
 from prohori.enrich.enricher import NOT_PUBLIC_NOTE
 from prohori.enrich.intel import IntelProvider
+from prohori.enrich.location import Location, Locator
 from prohori.incidents.attack import map_attack
+from prohori.incidents.baselines import BaselineCheck, check_baseline, summarise
 from prohori.incidents.events import EventContext
 from prohori.incidents.grouping import (
     DEFAULT_GAP,
@@ -42,6 +44,8 @@ from prohori.schema import (
 from prohori.suppress import NO_SUPPRESSIONS, Suppressions
 
 OFFLINE_PROVIDER = "offline"
+#: Sign-ins to an incident's accounts this long before its first event are checked too.
+SIGNIN_LOOKBACK = timedelta(minutes=30)
 
 T = TypeVar("T")
 
@@ -58,6 +62,7 @@ class IncidentSettings:
     max_lookups: int = 100  # distinct IP addresses enriched per run
     max_actions: int = 15
     max_limitations: int = 25
+    max_locations: int = 2000  # distinct addresses located per run for the account baselines
 
 
 class IncidentBuilder:
@@ -86,6 +91,13 @@ class IncidentBuilder:
         self.enricher = enricher
         self.settings = settings or IncidentSettings()
         self.suppressions = suppressions
+        self._locations: dict[str, Location | None] = {}
+        self._locate_limited = False
+        self._locators = [
+            p
+            for p in (enricher.providers if enricher is not None else ())
+            if isinstance(p, Locator)
+        ]
 
     def build(self, alerts: Iterable[Alert]) -> list[Incident]:
         groups = group_alerts(
@@ -142,12 +154,14 @@ class IncidentBuilder:
             if ip in reports
         }
         novelty = self._novelty(events)
-        score = score_incident(alerts, events, group.keys, enrichment, novelty, withheld)
+        baseline = self._baselines(events, last_seen)
+        score = score_incident(alerts, events, group.keys, enrichment, novelty, withheld, baseline)
         mapping = map_attack(tag for a in alerts for tag in a.attack)
         limitations = [
             *self._enrichment_limitations(ips, reports, skipped, last_seen),
             *self._event_limitations(events, missing),
             *_novelty_limitations(novelty),
+            *self._baseline_limitations(baseline),
             *(
                 f"{ip} was seen with {n} accounts and is treated as shared (NAT, proxy or VPN): "
                 "it does not link further alerts"
@@ -168,7 +182,7 @@ class IncidentBuilder:
             score_breakdown=score.components,
             first_seen=min(a.first_seen for a in alerts),
             last_seen=max(a.last_seen for a in alerts),
-            entities=self._entities(group, events),
+            entities=self._entities(group, events, _named_ips(baseline)),
             alerts=alerts,
             timeline=self._timeline(alerts, events),
             indicators=self._indicators(ips, reports, events),
@@ -204,8 +218,87 @@ class IncidentBuilder:
                 results.setdefault((result.account, result.ip, result.client), result)
         return list(results.values())
 
+    # ------------------------------------------------------------------ account baselines
+
+    def _locate(self, ip: str) -> Location | None:
+        """Where ``ip`` probably is, from local providers only (never an online service)."""
+        if ip in self._locations:
+            return self._locations[ip]
+        if len(self._locations) >= self.settings.max_locations:
+            self._locate_limited = True
+            return None
+        found: Location | None = None
+        try:
+            address = parse_ip(ip)
+        except ValueError:
+            address = None
+        for locator in self._locators if address is not None else ():
+            try:
+                location = locator.locate(address)  # type: ignore[arg-type]
+            except ProviderError:
+                continue
+            if location is not None and (found is None or location.has_point):
+                found = location
+                if location.has_point:
+                    break
+        self._locations[ip] = found
+        return found
+
+    def _baselines(
+        self, events: Sequence[EventSummary], last_seen: datetime
+    ) -> BaselineCheck | None:
+        if self.context is None:
+            return None
+
+        def allowed(ip: str, location: Location | None) -> str | None:
+            entry = self.suppressions.allowed_ip(ip, last_seen)
+            if entry is not None:
+                return entry.id
+            if location is not None and location.asn is not None:
+                asn = self.suppressions.allowed_asn(location.asn, last_seen)
+                if asn is not None:
+                    return asn.id
+            return None
+
+        # Every sign-in to the incident's accounts from shortly before its first event to its
+        # last, not only the sign-ins in its alerts: a sequence rule may have matched the
+        # owner's sign-in and the attacker's change, leaving the attacker's sign-in out.
+        accounts = sorted({e.account for e in events if e.account is not None})
+        if not events or not accounts:
+            return None
+        start = events[0].timestamp - SIGNIN_LOOKBACK
+        end = events[-1].timestamp
+        checks = []
+        for account in accounts[: self.settings.max_entity_values]:
+            for at, ip in self.context.history.signins(account, start, end):
+                baseline = self.context.history.baseline(account, at, ip or None)
+                if baseline is not None:
+                    checks.append(check_baseline(baseline, self._locate, allowed))
+        return summarise(checks) if checks else None
+
+    def _baseline_limitations(self, check: BaselineCheck | None) -> list[str]:
+        if check is None:
+            return []
+        notes: list[str] = []
+        if check.unlocated:
+            notes.append(
+                "Travel and network checks were partial: some public sign-in addresses have no "
+                "local location data (GeoLite2 or the bundled offline data)"
+            )
+        if self._locate_limited:
+            notes.append(
+                f"Location limit of {self.settings.max_locations} addresses per run reached: "
+                "later travel and network checks were skipped"
+            )
+        if check.allowed:
+            notes.append(
+                "Travel and network checks left out addresses allow-listed by "
+                + ", ".join(repr(a) for a in check.allowed)
+            )
+        return notes
+
     def _entities(
-        self, group: AlertGroup, events: Sequence[EventSummary]
+        self, group: AlertGroup, events: Sequence[EventSummary], named: Sequence[str] = ()
     ) -> dict[str, tuple[str, ...]]:
         values: dict[str, set[str]] = {}
         for alert in group.alerts:
@@ -228,6 +321,9 @@ class IncidentBuilder:
                 for field, found in pairs:
                     if found is not None:
                         capped.setdefault(field, set()).add(found)
+        # Addresses the account-baseline reasons name (a sign-in outside the alerts' events).
+        for ip in named:
+            capped.setdefault("source.ip", set()).add(ip)
         return {f: tuple(sorted(v)) for f, v in sorted(capped.items())}
 
     def _timeline(
@@ -407,6 +503,14 @@ def _applies(action: str, events: Sequence[EventSummary]) -> bool:
 def _uses_blocklists(enricher: Enricher) -> bool:
     """Whether the enricher reads stored IP blocklists (it always has the provider)."""
     return any(isinstance(p, IntelProvider) and p.available for p in enricher.providers)
+
+
+def _named_ips(check: BaselineCheck | None) -> list[str]:
+    """The sign-in addresses the account-baseline reasons name."""
+    if check is None:
+        return []
+    found = (check.travel, check.new_place, check.unusual_hour)
+    return [item.ip for item in found if item is not None and item.ip is not None]
 
 
 def _blocklist_limitations(

@@ -110,7 +110,8 @@ Enterprise ATT&CK v20.0.
 | +20 | Reputation of \[ip:c8d22eac1e\]: abuse confidence 97; 9 vendors flag it as malicious (from bundled demo data) |
 | +10 | Sign-in to \[user:fb05937cd0\] from \[ip:c8d22eac1e\], an IP not seen for this account before (1 earlier IP) |
 | +5 | Sign-in to \[user:fb05937cd0\] with client web, not seen for this account before |
-| -40 | Capped at 100 |
+| +8 | Sign-in to \[user:fb05937cd0\] from \[ip:c8d22eac1e\] in NL, a country none of its earlier sign-ins came from (BD) |
+| -48 | Capped at 100 |
 | **100** | **Total** |
 
 ## Recommended actions

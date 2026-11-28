@@ -21,10 +21,13 @@ from prohori.rules.matching import RuleError
 from prohori.suppress.entries import (
     ANY_RULE,
     MAX_ENTRIES,
+    AllowAsnDocument,
     AllowIpDocument,
+    AsnEntry,
     Entry,
     EntryDocument,
     compile_allow,
+    compile_allow_asns,
     compile_entry,
 )
 
@@ -34,6 +37,7 @@ class _File(BaseModel):
 
     suppressions: Annotated[list[object], Field(max_length=MAX_ENTRIES)] = []
     allow_ips: Annotated[list[object], Field(max_length=MAX_ENTRIES)] = []
+    allow_asns: Annotated[list[object], Field(max_length=MAX_ENTRIES)] = []
 
 
 def utc_today() -> date:
@@ -56,14 +60,21 @@ class Suppressions:
 
     entries: tuple[Entry, ...]
     file: Path | None = None
+    #: ``allow_asns`` entries: networks left out of account sign-in comparisons.
+    asn_entries: tuple[AsnEntry, ...] = ()
 
     def __bool__(self) -> bool:
-        return bool(self.entries)
+        return bool(self.entries) or bool(self.asn_entries)
 
-    def expired(self, today: date | None = None) -> list[Entry]:
+    def expired(self, today: date | None = None) -> list[Entry | AsnEntry]:
         """Entries past their ``expires`` day (UTC): they no longer apply to new alerts."""
         day = today or utc_today()
-        return [e for e in self.entries if e.expired(day)]
+        found: list[Entry | AsnEntry] = [e for e in self.entries if e.expired(day)]
+        return found + [e for e in self.asn_entries if e.expired(day)]
+
+    def allowed_asn(self, asn: int, when: datetime) -> AsnEntry | None:
+        """The ``allow_asns`` entry in force at ``when`` that lists ``asn``, if any."""
+        return next((e for e in self.asn_entries if e.in_force(when) and asn in e.asns), None)
 
     def unknown_rules(self, detector_ids: Iterable[str]) -> list[tuple[Entry, str]]:
         """Rules named by an entry that are not loaded (a typo would silence nothing)."""
@@ -107,16 +118,22 @@ def _pydantic(exc: ValidationError, prefix: tuple[str | int, ...]) -> list[RuleE
     ]
 
 
-def parse_suppressions(document: object) -> tuple[tuple[Entry, ...], list[RuleError]]:
+def parse_suppressions(
+    document: object,
+) -> tuple[tuple[Entry, ...], tuple[AsnEntry, ...], list[RuleError]]:
     """Validate and compile a parsed suppressions document."""
     if not isinstance(document, Mapping):
-        return (), [RuleError((), "a suppressions file must be a YAML mapping")]
+        return (), (), [RuleError((), "a suppressions file must be a YAML mapping")]
     try:
         top = _File.model_validate(document)
     except ValidationError as exc:
-        return (), _pydantic(exc, ())
-    if not top.suppressions and not top.allow_ips:
-        return (), [RuleError((), "add at least one entry under suppressions or allow_ips")]
+        return (), (), _pydantic(exc, ())
+    if not top.suppressions and not top.allow_ips and not top.allow_asns:
+        return (
+            (),
+            (),
+            [RuleError((), "add at least one entry under suppressions, allow_ips or allow_asns")],
+        )
     errors: list[RuleError] = []
     entries: list[Entry] = []
     for index, raw in enumerate(top.suppressions):
@@ -134,12 +151,18 @@ def parse_suppressions(document: object) -> tuple[tuple[Entry, ...], list[RuleEr
             entries.append(compile_allow(AllowIpDocument.model_validate(raw)))
         except ValidationError as exc:
             errors.extend(_pydantic(exc, ("allow_ips", index)))
+    asns: list[AsnEntry] = []
+    for index, raw in enumerate(top.allow_asns):
+        try:
+            asns.append(compile_allow_asns(AllowAsnDocument.model_validate(raw)))
+        except ValidationError as exc:
+            errors.extend(_pydantic(exc, ("allow_asns", index)))
     seen: set[str] = set()
-    for entry in entries:
-        if entry.id in seen:
-            errors.append(RuleError((), f"duplicate entry id {entry.id!r}"))
-        seen.add(entry.id)
-    return tuple(entries), errors
+    for entry_id in [e.id for e in entries] + [e.id for e in asns]:
+        if entry_id in seen:
+            errors.append(RuleError((), f"duplicate entry id {entry_id!r}"))
+        seen.add(entry_id)
+    return tuple(entries), tuple(asns), errors
 
 
 def load_suppressions(file: Path) -> Suppressions:
@@ -153,7 +176,7 @@ def load_suppressions(file: Path) -> Suppressions:
         document, lines = read_yaml_file(file)
     except RuleLoadError as exc:
         raise SuppressionFileError(file, [LocatedError(exc.line, "", str(exc))]) from None
-    entries, errors = parse_suppressions(document)
+    entries, asns, errors = parse_suppressions(document)
     if errors:
         raise SuppressionFileError(file, [locate(e, lines) for e in errors])
-    return Suppressions(entries, file)
+    return Suppressions(entries, file, asns)
