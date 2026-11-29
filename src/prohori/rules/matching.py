@@ -28,7 +28,19 @@ from prohori.schema import Event, JsonScalar, get_field, is_valid_path
 
 #: Operator modifiers; at most one per key.
 OPERATORS = frozenset(
-    {"contains", "startswith", "endswith", "re", "cidr", "gt", "gte", "lt", "lte", "exists"}
+    {
+        "contains",
+        "startswith",
+        "endswith",
+        "re",
+        "cidr",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "exists",
+        "fieldref",
+    }
 )
 #: Flag modifiers that combine with an operator.
 FLAGS = frozenset({"all", "cased", "urldecode"})
@@ -65,6 +77,9 @@ class FieldMatcher:
     require_all: bool
     urldecode: bool = False
     tz: tzinfo = UTC
+    #: ``fieldref``: the fields whose values this field must equal (any of them, or all).
+    references: tuple[str, ...] = ()
+    cased: bool = False
 
     def matches(self, event: Event) -> bool:
         value = (
@@ -72,10 +87,21 @@ class FieldMatcher:
             if self.field in TIME_FIELDS
             else get_field(event, self.field)
         )
+        if self.references:
+            text = _text(value, self.cased)
+            if text is None:
+                return False
+            found = (_text(get_field(event, ref), self.cased) == text for ref in self.references)
+            return all(found) if self.require_all else any(found)
         return self.matches_value(value)
 
     def matches_value(self, value: JsonScalar) -> bool:
-        """Whether one field value (already looked up) matches, with the same modifiers."""
+        """Whether one field value (already looked up) matches, with the same modifiers.
+
+        A ``fieldref`` matcher needs the whole event and never matches a lone value.
+        """
+        if self.references:
+            return False
         if self.urldecode and isinstance(value, str):
             value = url_decode(value)
         if self.require_all:
@@ -325,6 +351,8 @@ def compile_field(
     if not values:
         errors.append(RuleError(path, "empty list of values"))
         return None
+    if operator == "fieldref":
+        return _fieldref(field, values, modifiers, path, errors, tz)
     if len(values) > MAX_VALUES:
         errors.append(RuleError(path, f"more than {MAX_VALUES} values"))
         return None
@@ -344,6 +372,34 @@ def compile_field(
     if len(errors) > before:
         return None
     return FieldMatcher(field, tuple(predicates), require_all, urldecode, tz)
+
+
+def _fieldref(
+    field: str,
+    values: Sequence[object],
+    modifiers: Sequence[str],
+    path: Path,
+    errors: list[RuleError],
+    tz: tzinfo,
+) -> FieldMatcher | None:
+    """``field|fieldref: other.field``: the field equals another field of the same event."""
+    if "urldecode" in modifiers or field in TIME_FIELDS:
+        errors.append(RuleError(path, "'fieldref' compares plain values of event fields"))
+        return None
+    references: list[str] = []
+    for value in values:
+        if not isinstance(value, str) or not is_valid_path(value):
+            errors.append(RuleError(path, f"'fieldref' needs field names, not {value!r}"))
+            return None
+        references.append(value)
+    return FieldMatcher(
+        field,
+        (),
+        "all" in modifiers and len(references) > 1,
+        tz=tz,
+        references=tuple(references),
+        cased="cased" in modifiers,
+    )
 
 
 def compile_selection(

@@ -174,8 +174,26 @@ class CloudInfo(BaseModel):
     service: ShortText | None = None
 
 
-#: Event fields added in 1.2, left out of the JSON when unset so older events are unchanged.
-OPTIONAL_GROUPS = ("process", "file", "registry", "destination", "dns", "cloud")
+class ScriptInfo(BaseModel):
+    """A script that ran (`script.*`, since 1.3): a PowerShell script block or module call."""
+
+    model_config = MODEL_CONFIG
+
+    #: The script's text (a script block, or a module call's payload), at most 8,192
+    #: characters; longer text is cut.
+    text: RawText | None = None
+    #: The script block's id: a long block is logged in parts that share it.
+    block_id: ShortText | None = None
+    #: Which part of the block this is (from 1) and how many there are.
+    part: Annotated[int, Field(ge=0)] | None = None
+    parts: Annotated[int, Field(ge=0)] | None = None
+    #: The script file, when it came from one.
+    path: Text | None = None
+
+
+#: Event fields added in 1.2 and 1.3, left out of the JSON when unset so older events are
+#: unchanged.
+OPTIONAL_GROUPS = ("process", "file", "registry", "destination", "dns", "cloud", "script")
 
 
 def _unset(value: object) -> bool:
@@ -208,6 +226,7 @@ class Event(BaseModel):
     destination: Annotated[DestinationInfo | None, Field(exclude_if=_unset)] = None
     dns: Annotated[DnsInfo | None, Field(exclude_if=_unset)] = None
     cloud: Annotated[CloudInfo | None, Field(exclude_if=_unset)] = None
+    script: Annotated[ScriptInfo | None, Field(exclude_if=_unset)] = None
     raw: RawText
     extra: Annotated[dict[ShortText, BoundedScalar], Field(max_length=MAX_EXTRA_KEYS)] = {}
 

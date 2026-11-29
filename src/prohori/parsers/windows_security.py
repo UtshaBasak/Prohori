@@ -55,6 +55,10 @@ _NAIVE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$")
 _FORBIDDEN_XML = ("<!DOCTYPE", "<!ENTITY")
 
 
+#: A syslog line carrying a Sysmon for Linux event: ``... sysmon: <Event>...</Event>``.
+_SYSLOG_XML_RE = re.compile(r"^[^<]*?\bsysmon(?:\[\d+\])?:\s*(<Event\b.*)$", re.IGNORECASE)
+
+
 @register
 class WindowsSecurityParser(LineParser):
     """Parse exported Windows Security events (JSON Lines or XML) into events.
@@ -87,6 +91,8 @@ class WindowsSecurityParser(LineParser):
 
     def parse_line(self, line: str, number: int, source: str) -> Event | None:
         stripped = line.strip()
+        if self._xml is None and (found := _SYSLOG_XML_RE.match(stripped)) is not None:
+            stripped = found.group(1)  # Sysmon for Linux writes each event to syslog as XML
         if self._xml is not None or stripped.startswith("<"):
             return self._xml_line(stripped, number, source)
         record = load_json_object(stripped)

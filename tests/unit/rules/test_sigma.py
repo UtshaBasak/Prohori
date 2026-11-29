@@ -24,6 +24,7 @@ from prohori.rules.compiler import CompiledRule, compile_rule
 from prohori.rules.sigma import (
     DRL_URL,
     Conversion,
+    convert_documents,
     convert_file,
     convert_rule,
     import_rules,
@@ -452,7 +453,7 @@ def test_count_by_becomes_an_aggregate() -> None:
         ("selection | count() by IpAddress > 9", "1M", "timeframe"),
         ("selection | count() by IpAddress > 9", "30d", "between 1s and 7d"),
         ("selection | max(LogonType) by IpAddress > 9", "5m", "only count() by"),
-        ("selection | near other", "5m", "'near' is not supported"),
+        ("selection | near other", "5m", "'near' is deprecated in Sigma"),
         ("2 of selection*", None, "'2 of' is not supported"),
         ("1 of nothing_*", None, "no selection matches"),
         ("selection and missing", None, "not a selection"),
@@ -472,9 +473,10 @@ def test_unsupported_conditions(condition: str, timeframe: str | None, reason: s
 @pytest.mark.parametrize(
     ("document", "reason"),
     [
-        (sigma({"CommandLine|base64offset|contains": "IEX"}), "modifier base64offset"),
-        (sigma({"CommandLine|fieldref": "Image"}), "modifier fieldref"),
-        (sigma({"CommandLine|wide|base64": "x"}), "modifier wide|base64"),
+        (sigma({"CommandLine|base64offset|contains": "IE*"}), "without wildcards"),
+        (sigma({"CommandLine|fieldref|contains": "Image"}), "fieldref with contains"),
+        (sigma({"CommandLine|wide|contains": "x"}), "not supported together"),
+        (sigma({"CommandLine|base64|wide": "x"}), "UTF-16 encoding after base64"),
         (sigma({"CommandLine|expand": "%x%"}), "modifier expand"),
         (sigma({"User": "NT AUTHORITY\\SYSTEM"}), "field User is not mapped"),
         (
@@ -622,7 +624,9 @@ def test_arbitrary_input_never_raises(detection: object, logsource: object) -> N
 def test_unreadable_and_multi_document_files(tmp_path: Path) -> None:
     two = tmp_path / "two.yml"
     two.write_text("title: a\n---\ntitle: b\n", encoding="utf-8")
-    assert "cannot read the file" in (convert_file(two).reason or "")
+    # From 1.3 every document of a file is converted (correlation rules keep their rules there).
+    assert [r.source for r in convert_documents(two)] == ["two.yml#1", "two.yml#2"]
+    assert convert_file(two).reason == "the rule has no logsource"
     bad = tmp_path / "bad.yml"
     bad.write_bytes(b"\xff\xfe")
     assert "cannot read the file" in (convert_file(bad).reason or "")
@@ -672,3 +676,147 @@ def test_command_errors_and_duplicates(tmp_path: Path) -> None:
     none = runner.invoke(app, ["rules", "import-sigma", str(empty), "-o", str(tmp_path / "o2")])
     assert none.exit_code == ExitCode.INVALID_RULES
     assert "No Sigma rule files found." in none.stdout
+
+
+# ---------------------------------------------------------------------- 1.3: encodings, fieldref
+
+
+def test_base64_and_base64offset() -> None:
+    rule = converted(sigma({"CommandLine|base64offset|contains": "http://"})).rule
+    assert rule["detection"]["selection"] == {
+        "process.command_line|contains": ["aHR0cDovL", "h0dHA6Ly", "odHRwOi8v"]
+    }
+    plain = converted(sigma({"CommandLine|base64": "hello"})).rule
+    assert plain["detection"]["selection"] == {"process.command_line": "aGVsbG8="}
+
+
+def test_wide_before_base64offset() -> None:
+    rule = converted(sigma({"CommandLine|wide|base64offset|contains": "Report"})).rule
+    values = rule["detection"]["selection"]["process.command_line|contains"]
+    assert values[0] == "UgBlAHAAbwByAHQA"  # "Report" as UTF-16LE, base64
+    assert len(values) == 3
+    for encoding, first in (("utf16be", "AFIAZQBwAG8AcgB0"), ("utf16", "//5SAGUAcABvAHIAdA")):
+        found = converted(sigma({f"CommandLine|{encoding}|base64offset|contains": "Report"}))
+        assert found.rule["detection"]["selection"]["process.command_line|contains"][0] == first
+
+
+def test_fieldref() -> None:
+    rule = converted(sigma({"ParentImage|fieldref": "Image"})).rule
+    assert rule["detection"]["selection"] == {
+        "process.parent.executable|fieldref": "process.executable"
+    }
+    outcome = compiled(converted(sigma({"ParentImage|fieldref": "Image"})))
+    assert outcome is not None
+    assert "is not mapped" in skipped(sigma({"ParentImage|fieldref": "NoSuchField"}))
+
+
+# ---------------------------------------------------------------------- 1.3: correlation rules
+
+BASE = """title: Failed sign-in
+id: 5f0c7a1e-0000-4000-8000-0000000000a1
+name: failed_logon
+status: test
+level: low
+logsource: {product: windows, service: security}
+detection:
+  selection:
+    EventID: 4625
+  condition: selection
+"""
+SUCCESS = """title: Successful sign-in
+id: 5f0c7a1e-0000-4000-8000-0000000000a2
+name: good_logon
+status: test
+level: low
+logsource: {product: windows, service: security}
+detection:
+  selection:
+    EventID: 4624
+  condition: selection
+"""
+
+
+def _file(tmp_path: Path, *documents: str) -> Path:
+    file = tmp_path / "correlation.yml"
+    file.write_text("\n---\n".join(documents), encoding="utf-8")
+    return file
+
+
+def _correlation(kind: str, rules: str, condition: str, extra: str = "") -> str:
+    return f"""title: Many failed sign-ins
+id: 5f0c7a1e-0000-4000-8000-0000000000c1
+status: test
+level: high
+correlation:
+  type: {kind}
+  rules: {rules}
+  group-by: [IpAddress]
+  timespan: 10m
+  condition: {condition}
+{extra}"""
+
+
+def test_event_count_correlation(tmp_path: Path) -> None:
+    results = convert_documents(
+        _file(tmp_path, BASE, _correlation("event_count", "[failed_logon]", "{gte: 20}"))
+    )
+    assert [r.converted for r in results] == [True, True]
+    rule = results[1].rule
+    assert results[1].source == "correlation.yml#2"
+    assert rule["detection"]["aggregate"] == {
+        "group_by": ["source.ip"],
+        "window": "10m",
+        "count_gte": 20,
+    }
+    assert rule["detection"]["condition"].endswith(") and aggregate")
+    assert rule["severity"] == "high"
+
+
+def test_value_count_correlation(tmp_path: Path) -> None:
+    corr = _correlation("value_count", "failed_logon", "{gt: 9, field: TargetUserName}")
+    (_, result) = convert_documents(_file(tmp_path, BASE, corr))
+    assert result.rule["detection"]["aggregate"]["distinct"] == {"field": "user.name", "gte": 10}
+
+
+def test_temporal_ordered_correlation_and_generate_false(tmp_path: Path) -> None:
+    hidden = BASE.replace("level: low", "level: low\ngenerate: false")
+    corr = _correlation("temporal_ordered", "[failed_logon, good_logon]", "{gte: 2}")
+    first, second, third = convert_documents(_file(tmp_path, hidden, SUCCESS, corr))
+    assert not first.converted
+    assert first.reason == "generate: false (used only by correlation rules)"
+    assert second.converted
+    rule = third.rule
+    assert rule["detection"]["sequence"]["steps"] == [
+        {"selection": "step1"},
+        {"selection": "step2"},
+    ]
+    assert rule["detection"]["condition"] == "sequence"
+    assert compile_rule(rule).rule is not None
+
+
+@pytest.mark.parametrize(
+    ("correlation", "reason"),
+    [
+        (_correlation("temporal", "[failed_logon, good_logon]", "{gte: 2}"), "unordered temporal"),
+        (_correlation("event_count", "[missing]", "{gte: 2}"), "is not in the same file"),
+        (_correlation("event_count", "[failed_logon, good_logon]", "{gte: 2}"), "several rules"),
+        (_correlation("event_count", "[failed_logon]", "{lte: 2}"), "only gte or gt"),
+        (_correlation("value_count", "[failed_logon]", "{gte: 5, field: Nope}"), "not mapped"),
+        (_correlation("sum", "[failed_logon]", "{gte: 2}"), "is not supported"),
+    ],
+)
+def test_correlations_skipped_with_a_reason(tmp_path: Path, correlation: str, reason: str) -> None:
+    result = convert_documents(_file(tmp_path, BASE, SUCCESS, correlation))[-1]
+    assert not result.converted
+    assert reason in (result.reason or "")
+
+
+def test_a_correlation_alone_needs_its_rules() -> None:
+    document = {"title": "x", "correlation": {"type": "event_count"}}
+    assert "same file" in skipped(document)
+
+
+def test_too_many_documents(tmp_path: Path) -> None:
+    file = _file(tmp_path, *[BASE] * 21)
+    (result,) = convert_documents(file)
+    assert "more than 20 YAML documents" in (result.reason or "")

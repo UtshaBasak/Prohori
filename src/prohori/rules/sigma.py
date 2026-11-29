@@ -24,6 +24,8 @@ its title too, so alerts name it), the Sigma rule's id and references, and a lin
 licence.
 """
 
+import base64
+import codecs
 import fnmatch
 import hashlib
 import re
@@ -40,7 +42,7 @@ from prohori.parsers.sysmon import SYSMON_EVENT_IDS
 from prohori.parsers.windows import SUPPORTED_EVENT_IDS
 from prohori.rules.attack import is_verified
 from prohori.rules.compiler import compile_rule
-from prohori.rules.loader import RuleLoadError, format_path, load_yaml, read_yaml_file
+from prohori.rules.loader import MAX_RULE_BYTES, RuleLoadError, format_path, load_yaml
 from prohori.rules.matching import has_wildcards
 from prohori.schema import ATTACK_TAG_PATTERN
 
@@ -63,6 +65,8 @@ _TEXT_OPERATORS = {"contains", "startswith", "endswith"}
 _PASSED_OPERATORS = {"cidr", "exists", "gt", "gte", "lt", "lte"}
 _REGEX_FLAGS = {"i", "m", "s"}
 _FLAGS = {"all", "cased"}
+#: Encodings applied to a value before it is compared, in the order written (from 1.3).
+_ENCODERS = {"wide", "utf16le", "utf16be", "utf16", "base64", "base64offset"}
 #: ``|windash``: a dash or slash that starts a command-line option, and what it may be written as.
 _DASH_RE = re.compile(r"(?<![\w])[-/](?=\w)")
 _DASHES = ("-", "/", "\u2013", "\u2014", "\u2015")  # hyphen, slash, en dash, em dash, bar
@@ -135,6 +139,7 @@ class LogsourceMapping:
 _EVENT_ID_SETS = {
     "windows_security": frozenset(SUPPORTED_EVENT_IDS),
     "sysmon": frozenset(SYSMON_EVENT_IDS),
+    "windows_system": frozenset({7045, 104}),
 }
 
 
@@ -187,6 +192,11 @@ class Conversion:
     reason: str | None = None
     notes: list[str] = field(default_factory=list)
     output: Path | None = None
+    #: The converted rule before any ``generate: false`` (kept for correlation rules) and the
+    #: logsource mapping it used.
+    base: dict[str, Any] | None = field(default=None, repr=False)
+    mapping: "LogsourceMapping | None" = field(default=None, repr=False)
+    names: tuple[str, ...] = ()
 
     @property
     def converted(self) -> bool:
@@ -273,7 +283,13 @@ def _convert_key(key: str, raw: object, context: _Context) -> tuple[str, object]
     unknown = [
         m
         for m in modifiers
-        if m not in _TEXT_OPERATORS | _PASSED_OPERATORS | _FLAGS | _REGEX_FLAGS | {"re", "windash"}
+        if m
+        not in _TEXT_OPERATORS
+        | _PASSED_OPERATORS
+        | _FLAGS
+        | _REGEX_FLAGS
+        | _ENCODERS
+        | {"re", "windash", "fieldref"}
     ]
     if unknown:
         raise Skip(f"modifier {'|'.join(unknown)} is not supported")
@@ -292,6 +308,11 @@ def _convert_key(key: str, raw: object, context: _Context) -> tuple[str, object]
         context.used_fields.add(sigma_field)
     if "windash" in modifiers:
         values = _windash(values, key)
+    if "fieldref" in modifiers:
+        return _fieldref_key(target, modifiers, values, key, context)
+    if _ENCODERS & set(modifiers):
+        values = _encode(values, [m for m in modifiers if m in _ENCODERS], key)
+        modifiers = [m for m in modifiers if m not in _ENCODERS]
     operators = [m for m in modifiers if m in _TEXT_OPERATORS | _PASSED_OPERATORS | {"re"}]
     if len(operators) > 1:
         raise Skip(f"{key}: more than one operator modifier")
@@ -338,6 +359,71 @@ def _convert_key(key: str, raw: object, context: _Context) -> tuple[str, object]
         else:
             converted.append(value)
     return "|".join([target, *suffix]), _one_or_many(converted)
+
+
+def _fieldref_key(
+    target: str, modifiers: list[str], values: Sequence[object], key: str, context: _Context
+) -> tuple[str, object]:
+    """``Field|fieldref: OtherField``: the two fields of the event are equal."""
+    others = [m for m in modifiers if m not in {"fieldref", "cased"}]
+    if others:
+        raise Skip(f"{key}: fieldref with {'|'.join(others)} is not supported (only equality)")
+    references = []
+    for value in values:
+        if not isinstance(value, str):
+            raise Skip(f"{key}: fieldref needs field names")
+        found = context.mapping.target(value)
+        if found is None:
+            raise Skip(f"field {value} is not mapped for {context.mapping.name}")
+        context.used_fields.add(value)
+        references.append(found)
+    suffix = ["cased"] if "cased" in modifiers else []
+    return "|".join([target, "fieldref", *suffix]), _one_or_many(references)
+
+
+def _encode(values: Sequence[object], encoders: list[str], key: str) -> list[object]:
+    """Apply Sigma's text encodings in order: UTF-16 (``wide``), then base64 or base64offset.
+
+    A UTF-16 encoding alone would compare bytes Prohori never stores (fields are decoded
+    text), so it must be followed by a base64 encoding.
+    """
+    base = [e for e in encoders if e in {"base64", "base64offset"}]
+    wide = [e for e in encoders if e not in {"base64", "base64offset"}]
+    if len(base) != 1 or len(wide) > 1:
+        raise Skip(f"{key}: these encodings are not supported together")
+    if wide and encoders.index(wide[0]) > encoders.index(base[0]):
+        raise Skip(f"{key}: a UTF-16 encoding after base64 is not supported")
+    encoded: list[object] = []
+    for value in values:
+        if not isinstance(value, str) or has_wildcards(value):
+            raise Skip(f"{key}: base64 needs plain text values without wildcards")
+        data = _unicode(_literal(value), wide[0] if wide else None)
+        if base[0] == "base64":
+            encoded.append(base64.b64encode(data).decode("ascii"))
+        else:
+            encoded.extend(_base64_offsets(data))
+    return list(dict.fromkeys(encoded))
+
+
+def _unicode(text: str, encoding: str | None) -> bytes:
+    if encoding in {"wide", "utf16le"}:
+        return text.encode("utf-16-le")
+    if encoding == "utf16be":
+        return text.encode("utf-16-be")
+    if encoding == "utf16":
+        return codecs.BOM_UTF16_LE + text.encode("utf-16-le")
+    return text.encode("utf-8")
+
+
+def _base64_offsets(data: bytes) -> list[str]:
+    """The three base64 forms of ``data`` at each byte offset, without the bytes that depend on
+    its neighbours (Sigma's ``base64offset``)."""
+    starts = (0, 2, 3)
+    ends = (None, -3, -2)
+    return [
+        base64.b64encode(b" " * i + data)[starts[i] : ends[(len(data) + i) % 3]].decode("ascii")
+        for i in range(3)
+    ]
 
 
 def _windash(values: Sequence[object], key: str) -> list[object]:
@@ -579,7 +665,7 @@ def _convert(document: object, result: Conversion) -> None:
     if not isinstance(document, Mapping):
         raise Skip("not a Sigma rule (a YAML mapping)")
     if "correlation" in document:
-        raise Skip("correlation rules are not supported")
+        raise Skip("a correlation rule needs the rules it names in the same file")
     if "action" in document:
         raise Skip("rule collections are not supported")
     sigma_id = document.get("id")
@@ -626,7 +712,7 @@ def _convert(document: object, result: Conversion) -> None:
     if len(conditions) > 1:
         expression = " or ".join(f"({c})" for c in conditions)
     if re.search(r"\bnear\b", aggregation, re.IGNORECASE):
-        raise Skip("'near' is not supported")
+        raise Skip("'near' is deprecated in Sigma; write it as a temporal_ordered correlation rule")
     condition = _expand(expression, names)
     used = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", condition)) & set(names)
     for name in names:
@@ -682,6 +768,10 @@ def _convert(document: object, result: Conversion) -> None:
         rule["falsepositives"] = falsepositives
     rule["references"] = [*references, DRL_URL]
     result.rule_id = rule["id"]
+    result.mapping = mapping
+    result.names = tuple(
+        str(document[k]) for k in ("name", "id") if isinstance(document.get(k), str)
+    )
 
     compiled = compile_rule(rule)
     if compiled.errors:
@@ -691,6 +781,10 @@ def _convert(document: object, result: Conversion) -> None:
             f"the converted rule is not valid: {where + ': ' if where else ''}{first.message}"
         )
     result.document = rule
+    result.base = rule
+    if document.get("generate") is False:
+        result.document = None
+        result.reason = "generate: false (used only by correlation rules)"
 
 
 def _check_event_ids(context: _Context) -> None:
@@ -763,13 +857,229 @@ def discover(paths: Iterable[Path]) -> Iterator[Path]:
 
 
 def convert_file(file: Path, source: str | None = None) -> Conversion:
-    """Read and convert one Sigma rule file."""
+    """Read and convert one Sigma rule file (its first rule; see :func:`convert_documents`)."""
+    return convert_documents(file, source)[0]
+
+
+def convert_documents(file: Path, source: str | None = None) -> list[Conversion]:
+    """Read and convert every rule of a Sigma file.
+
+    A file may hold several YAML documents (at most :data:`MAX_DOCUMENTS`), so that a
+    correlation rule and the rules it names are kept together; correlation rules are resolved
+    against the other rules of the same file.
+    """
     name = source or file.name
     try:
-        document, _ = read_yaml_file(file)
-    except RuleLoadError as exc:
-        return Conversion(source=name, reason=f"cannot read the file: {exc}")
-    return convert_rule(document, name)
+        data = file.read_bytes()
+        if len(data) > MAX_RULE_BYTES:
+            raise RuleLoadError(f"file larger than {MAX_RULE_BYTES} bytes")
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return [Conversion(source=name, reason="cannot read the file: file is not valid UTF-8")]
+    except (OSError, RuleLoadError) as exc:
+        return [Conversion(source=name, reason=f"cannot read the file: {exc}")]
+    parts = [part for part in _DOCUMENT_RE.split(text) if part.strip()]
+    if len(parts) > MAX_DOCUMENTS:
+        return [Conversion(source=name, reason=f"more than {MAX_DOCUMENTS} YAML documents")]
+    documents: list[object] = []
+    for part in parts or [text]:
+        try:
+            documents.append(load_yaml(part)[0])
+        except RuleLoadError as exc:
+            return [Conversion(source=name, reason=f"cannot read the file: {exc}")]
+    labels = [name if len(documents) == 1 else f"{name}#{i + 1}" for i in range(len(documents))]
+    results = [
+        convert_rule(d, label)
+        for d, label in zip(documents, labels, strict=True)
+        if not (isinstance(d, Mapping) and "correlation" in d)
+    ]
+    for document, label in zip(documents, labels, strict=True):
+        if isinstance(document, Mapping) and "correlation" in document:
+            results.append(convert_correlation(document, results, label))
+    return results
+
+
+#: Most YAML documents one Sigma file may hold.
+MAX_DOCUMENTS = 20
+_DOCUMENT_RE = re.compile(r"(?m)^---[ \t\r]*$")
+#: Sigma correlation conditions Prohori can express: at least (gte) or more than (gt) N.
+_CORRELATION_TYPES = {"event_count", "value_count", "temporal_ordered"}
+
+
+def convert_correlation(
+    document: Mapping[Any, Any], bases: Sequence[Conversion], source: str = ""
+) -> Conversion:
+    """Convert a Sigma correlation rule whose rules are among ``bases``. Never raises."""
+    result = Conversion(source=source)
+    try:
+        _correlate(document, bases, result)
+    except Skip as exc:
+        result.document = None
+        result.reason = str(exc)
+    except (ValueError, TypeError, KeyError, RecursionError) as exc:
+        result.document = None
+        result.reason = f"malformed Sigma correlation rule: {type(exc).__name__}"
+    return result
+
+
+def _correlate(
+    document: Mapping[Any, Any], bases: Sequence[Conversion], result: Conversion
+) -> None:
+    correlation = document.get("correlation")
+    if not isinstance(correlation, Mapping):
+        raise Skip("the correlation is not a mapping")
+    sigma_id = document.get("id")
+    result.sigma_id = str(sigma_id)[:64] if isinstance(sigma_id, str) else None
+    title = document.get("title")
+    if not isinstance(title, str) or not title.strip():
+        raise Skip("the rule has no title")
+    result.title = " ".join(title.split())[:200]
+    kind = str(correlation.get("type", ""))
+    if kind == "temporal":
+        raise Skip(
+            "unordered temporal correlation has no Prohori equivalent (use temporal_ordered)"
+        )
+    if kind not in _CORRELATION_TYPES:
+        raise Skip(f"correlation type {kind!r} is not supported")
+    refs = correlation.get("rules")
+    refs = [refs] if isinstance(refs, str) else refs
+    if not isinstance(refs, list) or not refs or not all(isinstance(r, str) for r in refs):
+        raise Skip("the correlation names no rules")
+    found: list[Conversion] = []
+    for ref in refs:
+        base = next((b for b in bases if ref in b.names and b.base is not None), None)
+        if base is None:
+            raise Skip(f"rule {ref!r} is not in the same file or was not converted")
+        found.append(base)
+    mappings = {b.mapping.name for b in found if b.mapping is not None}
+    if len(mappings) != 1 or found[0].mapping is None:
+        raise Skip("the correlated rules read different logsources")
+    mapping = found[0].mapping
+    group_by: list[str] = []
+    names = correlation.get("group-by", [])
+    for name in [names] if isinstance(names, str) else names:
+        target = mapping.target(str(name))
+        if target is None or target == "raw":
+            raise Skip(f"field {name} is not mapped for {mapping.name}")
+        group_by.append(target)
+    window = _duration(correlation.get("timespan"))
+    threshold = _threshold(correlation.get("condition"), kind)
+    if kind == "temporal_ordered":
+        if not group_by:
+            raise Skip("a temporal_ordered correlation needs group-by")
+        detection = _ordered(found, group_by, window)
+    else:
+        if len(found) != 1:
+            raise Skip(f"{kind} over several rules is not supported (only one)")
+        base_detection = dict(found[0].base["detection"])  # type: ignore[index]
+        if "aggregate" in base_detection:
+            raise Skip("the correlated rule already has an aggregation")
+        if not group_by:
+            raise Skip(f"{kind} without group-by is not supported")
+        spec: dict[str, Any] = {"group_by": group_by, "window": window}
+        if kind == "event_count":
+            spec["count_gte"] = threshold
+        else:
+            field_name = _dict_value(correlation.get("condition"), "field")
+            counted = mapping.target(str(field_name)) if field_name else None
+            if counted is None or counted == "raw":
+                raise Skip(f"value_count field {field_name!r} is not mapped for {mapping.name}")
+            if threshold < 2:
+                raise Skip("value_count needs a threshold of at least 2 distinct values")
+            spec["distinct"] = {"field": counted, "gte": threshold}
+        condition = base_detection.pop("condition")
+        detection = {
+            **base_detection,
+            "aggregate": spec,
+            "condition": f"({condition}) and aggregate",
+        }
+    level = str(document.get("level", found[0].base.get("severity", "medium"))).lower()  # type: ignore[union-attr]
+    status = str(document.get("status", "experimental")).lower()
+    if status not in _STATUS:
+        raise Skip(f"status {status!r} rules are not imported")
+    author = " ".join(str(document.get("author", "")).split())[:200] or None
+    shown_title = f"{result.title} (Sigma, by {author})" if author else f"{result.title} (Sigma)"
+    description = " ".join(str(document.get("description", "")).split())
+    origin = f"Converted from the Sigma correlation rule {result.sigma_id or result.title!r}"
+    references = [r for r in _text_list(document.get("references"), 31, 500) if _URL_RE.match(r)]
+    rule: dict[str, Any] = {
+        "id": _rule_id(result.sigma_id, result.title),
+        "title": shown_title[:200],
+        "status": _STATUS[status],
+        "severity": _LEVEL.get(level, found[0].base.get("severity", "medium")),  # type: ignore[union-attr]
+        "description": (
+            f"{description} {origin}, licensed under the Detection Rule License 1.1."
+        ).strip()[:4000],
+    }
+    if author:
+        rule["author"] = author
+    tags = _tags(document.get("tags"), result.notes)
+    if tags:
+        rule["tags"] = tags
+    if mapping.logsource:
+        rule["logsource"] = dict(mapping.logsource)
+    rule["detection"] = detection
+    rule["references"] = [*references, DRL_URL]
+    result.rule_id = rule["id"]
+    compiled = compile_rule(rule)
+    if compiled.errors:
+        first = compiled.errors[0]
+        where = format_path(first.path)
+        raise Skip(
+            f"the converted rule is not valid: {where + ': ' if where else ''}{first.message}"
+        )
+    result.document = rule
+
+
+def _dict_value(value: object, key: str) -> object:
+    return value.get(key) if isinstance(value, Mapping) else None
+
+
+def _threshold(condition: object, kind: str) -> int:
+    """The count a correlation needs: ``gte: N`` or ``gt: N``."""
+    if condition is None and kind == "temporal_ordered":
+        return 0
+    if not isinstance(condition, Mapping):
+        raise Skip("the correlation has no condition")
+    operators = [k for k in condition if k != "field"]
+    if operators == ["gte"] and isinstance(condition["gte"], int):
+        return int(condition["gte"])
+    if operators == ["gt"] and isinstance(condition["gt"], int):
+        return int(condition["gt"]) + 1
+    raise Skip(f"correlation condition {dict(condition)!r} is not supported (only gte or gt)")
+
+
+def _ordered(found: Sequence[Conversion], group_by: list[str], window: str) -> dict[str, Any]:
+    """A sequence of the correlated rules' selections, in order."""
+    detection: dict[str, Any] = {}
+    steps = []
+    for index, base in enumerate(found, start=1):
+        base_detection = base.base["detection"]  # type: ignore[index]
+        condition = str(base_detection["condition"]).strip()
+        match = re.fullmatch(
+            rf"(?:({FILTER_NAME}_*) and \()?([A-Za-z_][A-Za-z0-9_]*)\)?", condition
+        )
+        if match is None or (match.group(1) is None) != (not condition.endswith(")")):
+            raise Skip("temporal_ordered needs rules whose condition is a single selection")
+        selection = base_detection[match.group(2)]
+        if match.group(1):
+            extra = base_detection[match.group(1)]
+            groups = selection if isinstance(selection, list) else [selection]
+            selection = [{**extra, **group} for group in groups]
+            if len(selection) == 1:
+                selection = selection[0]
+        name = f"step{index}"
+        detection[name] = selection
+        steps.append({"selection": name})
+    detection["sequence"] = {"by": group_by, "within": window, "steps": steps}
+    detection["condition"] = "sequence"
+    return detection
+
+
+def _source(file: Path, paths: Sequence[Path]) -> str:
+    """How ``file`` is named in the results: relative to the directory given, if any."""
+    base = next((p for p in paths if p.is_dir() and file.is_relative_to(p)), None)
+    return file.relative_to(base).as_posix() if base else file.name
 
 
 def import_rules(paths: Sequence[Path], out: Path, *, force: bool = False) -> list[Conversion]:
@@ -781,10 +1091,12 @@ def import_rules(paths: Sequence[Path], out: Path, *, force: bool = False) -> li
     out.mkdir(parents=True, exist_ok=True)
     results: list[Conversion] = []
     seen: dict[str, str] = {}
-    for file in discover(paths):
-        base = next((p for p in paths if p.is_dir() and file.is_relative_to(p)), None)
-        source = file.relative_to(base).as_posix() if base else file.name
-        conversion = convert_file(file, source)
+    found = (
+        conversion
+        for file in discover(paths)
+        for conversion in convert_documents(file, _source(file, paths))
+    )
+    for conversion in found:
         results.append(conversion)
         if not conversion.converted or conversion.rule_id is None:
             continue

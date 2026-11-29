@@ -249,3 +249,60 @@ class TestWildcard:
 def test_backslash_semantics(expected: str, value: str, matches: bool) -> None:
     selection = compile_ok({"extra.path": expected})
     assert selection.matches(event(extra={"path": value})) is matches
+
+
+class TestFieldref:
+    def test_equal_fields(self) -> None:
+        same = event(user={"name": "Admin", "id": "admin"})
+        other = event(user={"name": "admin", "id": "root"})
+        selection = compile_ok({"user.name|fieldref": "user.id"})
+        assert selection.matches(same)  # case-insensitive by default
+        assert not selection.matches(other)
+        assert not compile_ok({"user.name|fieldref|cased": "user.id"}).matches(same)
+        assert not selection.matches(event())  # both missing: no match
+
+    def test_any_or_all_of_several_fields(self) -> None:
+        both = event(user={"name": "x", "id": "x"}, extra={"actor": "x"})
+        one = event(user={"name": "x", "id": "x"}, extra={"actor": "y"})
+        anyof = compile_ok({"user.name|fieldref": ["user.id", "extra.actor"]})
+        allof = compile_ok({"user.name|fieldref|all": ["user.id", "extra.actor"]})
+        assert anyof.matches(one)
+        assert allof.matches(both)
+        assert not allof.matches(one)
+
+    def test_a_lone_value_never_matches(self) -> None:
+        (matcher,) = compile_ok({"user.name|fieldref": "user.id"}).groups[0]
+        assert not matcher.matches_value("admin")
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            {"user.name|fieldref": "not a field"},
+            {"user.name|fieldref": 3},
+            {"user.name|fieldref|urldecode": "user.id"},
+            {"time.hour|fieldref": "user.id"},
+        ],
+    )
+    def test_invalid(self, raw: object) -> None:
+        assert compile_errors(raw)
+
+
+def test_fieldref_in_a_suppressions_file(tmp_path: Any) -> None:
+    from pathlib import Path
+
+    from prohori.suppress import load_suppressions
+
+    file = Path(tmp_path) / "s.yml"
+    file.write_text(
+        "suppressions:\n"
+        "  - id: self-change\n"
+        "    rule: PRH-ACCT-001\n"
+        "    match: {user.name|fieldref: extra.actor}\n"
+        "    reason: The account changed its own settings\n"
+        "    owner: tests\n"
+        "    expires: 2027-01-01\n",
+        encoding="utf-8",
+    )
+    (entry,) = load_suppressions(file).entries
+    assert entry.matches(event(user={"name": "a"}, extra={"actor": "A"}))
+    assert not entry.matches_values({"user.name": "a"})  # entities alone cannot compare

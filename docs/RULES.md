@@ -483,6 +483,7 @@ flags `all`, `cased` and `urldecode`.
 | `cidr` | IP address inside a network, for example `203.0.113.0/24` or `2001:db8::/32` |
 | `gt`, `gte`, `lt`, `lte` | Numeric comparison; non-numeric field values never match |
 | `exists` | `true`: the field is set; `false`: it is missing |
+| `fieldref` | From 1.3: the field equals another field of the same event, named as the value (`process.parent.executable\|fieldref: process.executable`); with a list, any of them (all with `all`). Never matches when the field is missing. In a suppressions file it needs the events: an alert decided by its entities alone never matches it |
 | `all` (flag) | Every listed value must match (needs at least two values) |
 | `cased` (flag) | Case-sensitive comparison |
 | `urldecode` (flag) | Percent-decode the value first (`%27` becomes `'`, `+` a space), repeatedly for double encoding (at most three rounds). Only with equality, `contains`, `startswith`, `endswith` and `re` |
@@ -767,6 +768,9 @@ importer translates what differs:
 | `\|re` (case-sensitive in Sigma) | `\|re\|cased`; `\|re\|i` becomes `\|re`; `\|re\|m` and `\|re\|s` become inline flags. Patterns must suit RE2 (no look-around or back-references) |
 | `\|all`, `\|cidr`, `\|exists`, `\|gt`, `\|gte`, `\|lt`, `\|lte`, `\|cased` | the same (`\|cased` is refused on fields Prohori normalises: `host`, `http.method`, `process.integrity_level`, `destination.domain`) |
 | `\|windash` | every value written with `-`, `/`, en dash, em dash and horizontal bar before an option |
+| `\|base64`, `\|base64offset`, with `\|wide` / `\|utf16le` / `\|utf16be` / `\|utf16` before them (from 1.3) | the encoded values, written out: `base64offset` gives the three forms Sigma's definition gives, so `\|base64offset\|contains` matches the text at any offset. A UTF-16 encoding without a base64 one is skipped (fields hold decoded text) |
+| `\|fieldref` (from 1.3) | Prohori's `\|fieldref` with the other field mapped too; only plain equality |
+| Correlation rules (from 1.3, in the same file as the rules they name) | `event_count` becomes an `aggregate` with `count_gte`, `value_count` one with a distinct count, `temporal_ordered` a `sequence` of the rules' selections; `group-by` and `timespan` as in the rules; `generate: false` rules are used but not written |
 | An empty value `''` | `null` or `''`: Prohori stores most empty fields as missing |
 | Keywords (a list of values without a field) | `raw` contains, where the logsource allows it (Linux auth logs) |
 | `1 of selection_*`, `all of them` | written out as `or`/`and` over the Sigma rule's own selections, before the filter is added |
@@ -775,9 +779,13 @@ importer translates what differs:
 | `level` | `severity` (`informational` becomes `low`) |
 | `status: deprecated` or `unsupported` | not imported |
 
-**What is skipped, with the reason:** logsources and fields not in the tables; the modifiers
-`base64`, `base64offset`, `wide`/`utf16*`, `expand` and `fieldref`; `N of` other than 1;
-aggregations other than `count() by`, `near`, correlation rules and rule collections; Windows
+**What is skipped, with the reason:** logsources and fields not in the tables; the modifier
+`expand`; `\|fieldref` combined with another operator; `N of` other than 1; aggregations other
+than `count() by`; `near` (deprecated in Sigma: write it as a `temporal_ordered` correlation);
+correlation rules over rules in other files, unordered `temporal` correlations (no Prohori
+equivalent), `event_count` or `value_count` over several rules, conditions other than `gte` or
+`gt`, and `temporal_ordered` over rules whose condition is more than one selection; rule
+collections; Windows
 rules whose event ids Prohori's parsers never read (such as 4698); and rules whose converted
 form does not validate (more than 512 values in one field, a pattern RE2 cannot compile). ATT&CK
 tags in a valid format are kept; tags that are not verified against ATT&CK v20 (renamed or
@@ -794,19 +802,22 @@ logsource is adding an entry there.
 | `webserver` | `access_log`, `suricata_eve` (HTTP) | the query string is in `extra.query` by default and inside `http.path` with `--keep-query` |
 | `windows` / `security` | `windows_security` | event ids the parser reads; `TargetUserName` is refused for group-membership events (4728, 4732, 4756), where it names the group |
 | `windows` / `process_creation`, `network_connection`, `dns_query`, `file_event`, `file_delete`, `image_load`, `process_access`, `create_remote_thread`, `registry_set`, `registry_event`, `registry_add`, `registry_delete` | `windows_security` and `sysmon` (Sysmon, and 4688 for process creation) | Sysmon's `User` is not mapped: Prohori splits it into `user.name` and `extra.user_domain` |
+| `windows` / `ps_script`, `ps_module` | `windows_security` (PowerShell 4104 and 4103, from 1.3) | `ScriptBlockText` and `Payload` are `script.text`, at most 8,192 characters of each part; a script block logged in several parts is matched part by part |
+| `windows` / `system` | `windows_security` (System log 7045 and 104, from 1.3) | other System events are not read, and rules on them are skipped with their event ids |
+| `linux` / `process_creation` | `sysmon` (Sysmon for Linux event 1, from 1.3) | auditd is not read |
 | `azure` / `activitylogs` | `azure_activity` | `operationName`, `resourceId`, `category`, `resultType` and the caller's address are mapped (from 1.3) |
 | `gcp` / `gcp.audit` | `gcp_audit` | the method, service and resource names (from 1.3); `authorizationInfo` and `logName` are not mapped |
 | `aws` / `cloudtrail` | `cloudtrail` | `requestParameters` and `responseElements` are not mapped (except `ConsoleLogin`); an AWS service in `sourceIPAddress` is in `extra.source_service` |
 | `zeek` / `conn` | `zeek_conn` | |
 | `suricata` / `alert` | `suricata_eve` | |
 
-On the SigmaHQ rule set of 2026-11-28 (commit `ddf1d4f`, 3,164 rules), 1,860 rules converted
-(1,815 in 1.2; the Azure Activity and Google Cloud logsources added 45 in 1.3) and every
-converted rule validated; the rest were skipped with a reason, most often a logsource Prohori
-has no parser for (1,063 rules: PowerShell script logs, Linux and macOS process creation,
-Windows system logs, auditd, Entra ID, ...) and fields of Windows Security events
-Prohori does not map (124). Converted rules have not been reviewed one by one: like any
-imported rules, test them on your own logs before relying on them.
+On the SigmaHQ rule set of 2026-11-28 (commit `ddf1d4f`, 3,164 rules), 2,225 rules convert
+(1,815 in 1.2; in 1.3 the Azure Activity, Google Cloud, PowerShell, Windows System and Linux
+process logsources and the encoding and `fieldref` modifiers added the rest) and every converted
+rule validates; the rest are skipped with a reason, most often a logsource Prohori has no parser
+for (679 rules: macOS process creation, auditd, Entra ID, proxies, Okta, ...) and
+fields of Windows Security events Prohori does not map (124). Converted rules have not been
+reviewed one by one: like any imported rules, test them on your own logs before relying on them.
 
 ## Rule tests
 
