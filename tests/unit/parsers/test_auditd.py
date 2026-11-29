@@ -106,13 +106,15 @@ def test_enriched_format_node_prefix_and_syslog() -> None:
 
 
 def test_unknown_architecture_keeps_the_number_and_long_arguments_join() -> None:
-    lines = [
+    syscall_line = (
         "type=SYSCALL msg=audit(1792850600.000:950): arch=40000028 syscall=11 success=yes "
-        'exit=0 a0=1 items=1 ppid=1 pid=3 auid=0 uid=0 comm="sh" exe="/bin/sh"',
+        'exit=0 a0=1 items=1 ppid=1 pid=3 auid=0 uid=0 comm="sh" exe="/bin/sh"'
+    )
+    execve_line = (
         'type=EXECVE msg=audit(1792850600.000:950): argc=2 a0="sh" a1_len=6 a1[0]=616263 '
-        'a1[1]="def"',
-    ]
-    syscall, execve = parse(*lines)[0]
+        'a1[1]="def"'
+    )
+    syscall, execve = parse(syscall_line, execve_line)[0]
     assert syscall.extra["syscall"] == "11"
     assert execve.extra["a1"] == "abcdef"
 
