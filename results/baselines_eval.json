@@ -1,0 +1,651 @@
+{
+  "format": "prohori.baselines-eval/1",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "scenarios": [
+    "account-takeover",
+    "admin-misuse",
+    "aws-intrusion",
+    "credential-stuffing",
+    "impossible-travel",
+    "injection",
+    "password-spraying",
+    "ssh-bruteforce",
+    "token-reuse",
+    "web-scanning",
+    "windows-intrusion",
+    "windows-signin"
+  ],
+  "signals": [
+    "impossible_travel",
+    "new_country",
+    "new_network",
+    "unusual_hour"
+  ],
+  "variants": {
+    "default": {
+      "account-takeover": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 46,
+        "attack_incidents_with": {
+          "impossible_travel": 5,
+          "new_country": 5,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 1,
+          "unusual_hour": 0
+        }
+      },
+      "admin-misuse": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 75,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 1,
+          "unusual_hour": 1
+        }
+      },
+      "aws-intrusion": {
+        "runs": 5,
+        "attack_incidents": 9,
+        "benign_incidents": 8,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "credential-stuffing": {
+        "runs": 5,
+        "attack_incidents": 21,
+        "benign_incidents": 53,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 2,
+          "unusual_hour": 0
+        }
+      },
+      "impossible-travel": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 49,
+        "attack_incidents_with": {
+          "impossible_travel": 5,
+          "new_country": 5,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 1,
+          "new_country": 0,
+          "new_network": 2,
+          "unusual_hour": 0
+        }
+      },
+      "injection": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "password-spraying": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 48,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 3,
+          "unusual_hour": 0
+        }
+      },
+      "ssh-bruteforce": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "token-reuse": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 60,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 1,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "web-scanning": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "windows-intrusion": {
+        "runs": 5,
+        "attack_incidents": 10,
+        "benign_incidents": 15,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "windows-signin": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      }
+    },
+    "heldout": {
+      "account-takeover": {
+        "runs": 5,
+        "attack_incidents": 7,
+        "benign_incidents": 46,
+        "attack_incidents_with": {
+          "impossible_travel": 6,
+          "new_country": 5,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 3,
+          "unusual_hour": 0
+        }
+      },
+      "admin-misuse": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 78,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 5,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 3
+        }
+      },
+      "aws-intrusion": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 8,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "credential-stuffing": {
+        "runs": 5,
+        "attack_incidents": 39,
+        "benign_incidents": 46,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 1,
+          "new_country": 1,
+          "new_network": 3,
+          "unusual_hour": 0
+        }
+      },
+      "impossible-travel": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 41,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 5,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "injection": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "password-spraying": {
+        "runs": 5,
+        "attack_incidents": 25,
+        "benign_incidents": 39,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "ssh-bruteforce": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "token-reuse": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 58,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 1,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "web-scanning": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "windows-intrusion": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 15,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "windows-signin": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      }
+    },
+    "heldout2": {
+      "account-takeover": {
+        "runs": 5,
+        "attack_incidents": 6,
+        "benign_incidents": 45,
+        "attack_incidents_with": {
+          "impossible_travel": 6,
+          "new_country": 5,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 1,
+          "unusual_hour": 0
+        }
+      },
+      "admin-misuse": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 77,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 5,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "aws-intrusion": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 8,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "credential-stuffing": {
+        "runs": 5,
+        "attack_incidents": 37,
+        "benign_incidents": 45,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 1,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "impossible-travel": {
+        "runs": 5,
+        "attack_incidents": 2,
+        "benign_incidents": 49,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "injection": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "password-spraying": {
+        "runs": 5,
+        "attack_incidents": 0,
+        "benign_incidents": 46,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 2,
+          "unusual_hour": 0
+        }
+      },
+      "ssh-bruteforce": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "token-reuse": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 43,
+        "attack_incidents_with": {
+          "impossible_travel": 1,
+          "new_country": 1,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 1,
+          "new_country": 1,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "web-scanning": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "windows-intrusion": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 15,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "windows-signin": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 0,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      }
+    }
+  },
+  "caveat": "Synthetic results with synthetic locations: the bundled offline data places the customers' networks in Bangladesh and the attackers' provider in the Netherlands. They show that the checks work as specified and where they cannot see an attack (a proxy in the victim's country or network), not how often real geolocation is wrong."
+}

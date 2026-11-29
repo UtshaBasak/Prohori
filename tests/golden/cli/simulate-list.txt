@@ -31,6 +31,13 @@
 |                     |                  |                            | sources=2 / 30            |
 |                     |                  |                            | users=40                  |
 +---------------------+------------------+----------------------------+---------------------------+
+| impossible-travel   | app_json         | A phished password used    | attack_at=90              |
+|                     |                  | from another continent     | duration=180              |
+|                     |                  | half an hour after the     | noise=3                   |
+|                     |                  | owner signed in at home,   | users=40                  |
+|                     |                  | then the payout number     |                           |
+|                     |                  | changed                    |                           |
++---------------------+------------------+----------------------------+---------------------------+
 | injection           | access_log       | SQL injection, cross-site  | attack_at=45              |
 |                     |                  | scripting and path         | attempts=18               |
 |                     |                  | traversal in query strings | duration=120              |

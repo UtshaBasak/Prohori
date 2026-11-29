@@ -6,7 +6,14 @@ See ``docs/RULES.md`` (the file format and the semantics) and ADR-0043.
 """
 
 from prohori.suppress.apply import MAX_LISTED, MAX_TRACKED_EVENTS, Suppressor
-from prohori.suppress.entries import ANY_RULE, AllowIpDocument, Entry, EntryDocument
+from prohori.suppress.entries import (
+    ANY_RULE,
+    AllowAsnDocument,
+    AllowIpDocument,
+    AsnEntry,
+    Entry,
+    EntryDocument,
+)
 from prohori.suppress.loader import (
     NO_SUPPRESSIONS,
     SuppressionFileError,
@@ -20,7 +27,9 @@ __all__ = [
     "MAX_LISTED",
     "MAX_TRACKED_EVENTS",
     "NO_SUPPRESSIONS",
+    "AllowAsnDocument",
     "AllowIpDocument",
+    "AsnEntry",
     "Entry",
     "EntryDocument",
     "SuppressionFileError",

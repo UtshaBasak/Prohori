@@ -133,6 +133,40 @@ def test_allow_ips_need_valid_addresses(tmp_path: Path) -> None:
     assert any("invalid IP address or network" in e for e in _errors(tmp_path, text))
 
 
+def test_allow_asns(tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+
+    from prohori.suppress import load_suppressions
+
+    text = (
+        "allow_asns:\n  - {id: company-vpn, asns: [64510, 64511], reason: VPN exits abroad, "
+        "owner: it, expires: 2027-01-01}\n"
+    )
+    file = tmp_path / "s.yml"
+    file.write_text(text, encoding="utf-8")
+    loaded = load_suppressions(file)
+    assert loaded  # an allow_asns-only file is a valid file
+    assert loaded.entries == ()
+    entry = loaded.allowed_asn(64511, datetime(2026, 12, 1, tzinfo=UTC))
+    assert entry is not None
+    assert entry.id == "company-vpn"
+    assert loaded.allowed_asn(64511, datetime(2027, 1, 2, tzinfo=UTC)) is None  # expired then
+    assert loaded.allowed_asn(64501, datetime(2026, 12, 1, tzinfo=UTC)) is None
+    assert any(
+        "company-vpn" in w
+        for w in loaded.warnings([], today=datetime(2027, 2, 1, tzinfo=UTC).date())
+    )
+
+
+def test_allow_asns_are_checked(tmp_path: Path) -> None:
+    bad = (
+        "allow_asns:\n  - {id: vpn, asns: [0], reason: VPN exits, owner: it, expires: 2027-01-01}\n"
+    )
+    assert any("allow_asns[0].asns[0]" in e for e in _errors(tmp_path, bad))
+    duplicate = ENTRY + bad.replace("id: vpn", "id: office-grants").replace("[0]", "[64510]")
+    assert any("duplicate entry id 'office-grants'" in e for e in _errors(tmp_path, duplicate))
+
+
 def test_a_file_that_is_not_yaml_or_too_big(tmp_path: Path) -> None:
     assert any("invalid YAML" in e for e in _errors(tmp_path, "suppressions: [\n"))
     assert any("larger than" in e for e in _errors(tmp_path, "#" * 200_000))

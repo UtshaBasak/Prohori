@@ -141,15 +141,15 @@ when the labels of a log are loaded but the log was never replayed.
 ## Results on the simulator
 
 `scripts/build_lite_warehouse.py` builds a warehouse from every scenario's default variant
-(seed 1), with the example suppressions (`samples/suppressions.yml`): 10,451 events, 181 alerts
-(one of them suppressed: the planned admin grant) and 79 incidents. CI builds the models on that
+(seed 1), with the example suppressions (`samples/suppressions.yml`): 11,035 events, 190 alerts
+(one of them suppressed: the planned admin grant) and 88 incidents. CI builds the models on that
 warehouse and checks that `rule_precision` equals the simulator's own rule evaluation for the
 same runs with the same suppressions, alert for alert. The models gave (rules of 1.2;
-the Windows and AWS scenarios are new in 1.2):
+the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3):
 
 | Rule | Alerts | True positives | Precision | Suppressed |
 | ------ | -------: | ---------------: | ----------: | ---------: |
-| PRH-ACCT-001 | 60 | 2 | 0.03 | 0 |
+| PRH-ACCT-001 | 69 | 3 | 0.04 | 0 |
 | PRH-ADMIN-001 | 1 | 1 | 1.00 | 1 |
 | PRH-ADMIN-002, AUTH-001, AUTH-002, AUTH-003, AUTH-007, SESS-001, SSH-001, WEB-001 to WEB-004 | 95 | 95 | 1.00 | 0 |
 | PRH-WIN-001 to WIN-004 | 7 | 7 | 1.00 | 0 |
@@ -165,6 +165,7 @@ the Windows and AWS scenarios are new in 1.2):
 | admin-misuse | yes | 229 s |
 | aws-intrusion | yes | 24 s |
 | credential-stuffing | yes | 20 s |
+| impossible-travel | yes | 150 s |
 | injection | yes | 19 s |
 | password-spraying | yes | 61 s |
 | ssh-bruteforce | yes | 15 s |

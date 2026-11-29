@@ -20,7 +20,9 @@ INC-ee7c8818fbb34989  critical  score 100
 |             | +10  Sign-in to u-2001 from 203.0.113.7, an IP not seen for this account before   |
 |             | (1 earlier IP)                                                                    |
 |             | +5  Sign-in to u-2001 with client web, not seen for this account before           |
-|             | -40  Capped at 100                                                                |
+|             | +8  Sign-in to u-2001 from 203.0.113.7 in NL, a country none of its earlier       |
+|             | sign-ins came from (BD)                                                           |
+|             | -48  Capped at 100                                                                |
 | actions     | - End all sessions of the account and force a password reset.                     |
 |             | - Block the source IP.                                                            |
 |             | - Revert unauthorised changes, such as a changed payout number or disabled        |

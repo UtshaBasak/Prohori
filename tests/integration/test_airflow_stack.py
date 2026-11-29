@@ -25,6 +25,7 @@ from typer.testing import CliRunner
 
 from prohori.cli import app
 from prohori.pipeline import stack
+from prohori.simulate import SCENARIOS
 
 
 def _docker_running() -> bool:
@@ -136,12 +137,12 @@ def test_every_dag_runs_in_the_stack(monkeypatch: pytest.MonkeyPatch) -> None:
         _check_login()
         assert _json(_airflow("dags", "list-import-errors", "-o", "json")) == []
 
-        # Backfill all eleven scenarios into the empty stack, then build the marts.
+        # Backfill all twelve scenarios into the empty stack, then build the marts.
         states = _run("prohori_backfill", '{"start": "2026-10-20T06:00:00Z"}', timeout=2400)
         assert set(states.values()) == {"success"}
         dsn = stack.default_dsn()
         assert _rows(dsn, "raw.labels") == _rows(dsn, "raw.events") > 7000
-        assert _rows(dsn, "marts.attack_detection") == 11
+        assert _rows(dsn, "marts.attack_detection") == len(SCENARIOS)
 
         quality = _run("prohori_data_quality")
         assert quality == {"dbt_build": "success", "source_freshness": "success"}

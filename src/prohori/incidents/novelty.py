@@ -4,9 +4,12 @@
 
 Rules stay history-free; this bounded history is incident context. It records every successful
 sign-in in the input, not only the ones in alerts, and answers "earlier" by timestamp, so slightly
-out-of-order input gives the same answer.
+out-of-order input gives the same answer. The same history gives each sign-in's baseline (the
+account's earlier sign-ins) for the travel, network and hour checks in
+:mod:`prohori.incidents.baselines`.
 """
 
+import bisect
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -23,6 +26,8 @@ SIGNIN_FAILURE_ACTIONS = frozenset({"auth.signin.failure", "ssh.login.failure"})
 MAX_ACCOUNTS = 50_000
 #: Distinct IP addresses (and, separately, clients) remembered per account.
 MAX_VALUES_PER_ACCOUNT = 64
+#: Sign-ins (time and address) remembered per account; the oldest are dropped first.
+MAX_SIGNINS_PER_ACCOUNT = 64
 
 
 class NoveltyStatus(StrEnum):
@@ -46,11 +51,32 @@ class Novelty:
     earlier_ips: int  # distinct IPs the account signed in from before this sign-in
 
 
+@dataclass(frozen=True, slots=True)
+class Baseline:
+    """A successful sign-in and the account's sign-ins strictly before it."""
+
+    account: str
+    timestamp: datetime
+    ip: str | None
+    #: Earlier sign-ins, oldest first: (time, address).
+    earlier: tuple[tuple[datetime, str | None], ...]
+    #: Whether older sign-ins were dropped (the history holds the latest ones only).
+    truncated: bool
+
+    @property
+    def previous(self) -> tuple[datetime, str | None] | None:
+        """The latest earlier sign-in."""
+        return self.earlier[-1] if self.earlier else None
+
+
 @dataclass
 class _Account:
     ips: dict[str, datetime] = field(default_factory=dict)
     clients: dict[str, datetime] = field(default_factory=dict)
     full: bool = False
+    signins: list[tuple[datetime, str]] = field(default_factory=list)
+    #: The newest sign-in dropped to keep the list bounded.
+    dropped_until: datetime | None = None
 
 
 def _remember(values: dict[str, datetime], value: str | None, at: datetime) -> bool:
@@ -96,10 +122,48 @@ class SignInHistory:
                 self.accounts_dropped += 1
                 return
             state = self._accounts[account] = _Account()
+        entry = (event.timestamp, event.source_ip or "")
+        bisect.insort(state.signins, entry)  # by time, whatever order events arrive in
+        if len(state.signins) > MAX_SIGNINS_PER_ACCOUNT:
+            dropped, _ = state.signins.pop(0)
+            if state.dropped_until is None or dropped > state.dropped_until:
+                state.dropped_until = dropped
         fitted = _remember(state.ips, event.source_ip, event.timestamp)
         fitted = _remember(state.clients, event.client, event.timestamp) and fitted
         if not fitted:
             state.full = True
+
+    def signins(self, account: str, start: datetime, end: datetime) -> list[tuple[datetime, str]]:
+        """The account's recorded sign-ins from ``start`` to ``end`` (inclusive): (time, address).
+
+        The address is ``""`` when the sign-in had none.
+        """
+        state = self._accounts.get(account)
+        if state is None:
+            return []
+        low = bisect.bisect_left(state.signins, (start, ""))
+        return [s for s in state.signins[low:] if s[0] <= end]
+
+    def baseline(self, account: str, timestamp: datetime, ip: str | None) -> Baseline | None:
+        """The account's sign-ins strictly before a sign-in at ``timestamp``, or ``None``.
+
+        ``None`` when the account is not tracked, or when ``timestamp`` is not later than the
+        sign-ins dropped to bound the history (its predecessors are no longer known).
+        """
+        state = self._accounts.get(account)
+        if state is None:
+            return None
+        if state.dropped_until is not None and timestamp <= state.dropped_until:
+            return None
+        end = bisect.bisect_left(state.signins, (timestamp, ""))
+        earlier = tuple((at, address or None) for at, address in state.signins[:end])
+        return Baseline(
+            account=account,
+            timestamp=timestamp,
+            ip=ip,
+            earlier=earlier,
+            truncated=state.dropped_until is not None,
+        )
 
     def check(self, event: EventSummary) -> Novelty | None:
         """Say whether a successful sign-in came from an IP and client new to the account.

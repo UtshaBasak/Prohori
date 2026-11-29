@@ -9,6 +9,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Per-account baselines in incidents.** Every successful sign-in to an incident's accounts is
+  compared with the same account's earlier sign-ins: impossible travel (distance minus location
+  uncertainty of at least 500 km at more than 1,000 km/h), a new country, a new network (ASN) in
+  a known country and an hour (UTC) the account never signed in at. Each has points (together at
+  most 20) and a reason with the numbers. Locations come from local GeoLite2 files or the
+  bundled offline data only, never an online service; reasons name countries, never cities or
+  coordinates (ADR-0050).
+- `allow_asns` in suppressions files: networks such as a company VPN that never count as travel
+  or a new country or network.
+- **A twelfth simulator scenario,** `impossible-travel`: a phished password used from another
+  continent half an hour after the owner signed in. `scripts/evaluate_baselines.py` measures the
+  baseline signals on every scenario (docs/SIMULATOR.md): the default attack is seen as
+  impossible travel and a new country in 5 of 5 runs; a proxy in the victim's country only as a
+  new network; a proxy on the victim's own network not at all.
+
 - **Offline threat-intel blocklists.** `prohori intel update` downloads abuse.ch Feodo Tracker
   and Spamhaus DROP (and Phishing.Database's phishing domains by name) from fixed URLs, with no
   redirects, size caps, truncation checks and each publisher's minimum interval; `prohori intel

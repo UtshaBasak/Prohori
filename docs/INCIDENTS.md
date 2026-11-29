@@ -69,6 +69,10 @@ breakdown always adds up to the score.
 | Spread: each source IP and each account after the first | +5, at most +15 |
 | Novelty: a sign-in from an IP not seen before for an account that signed in earlier | +10 |
 | Novelty: a sign-in with a client not seen before for the account | +5 |
+| Account baseline: impossible travel ([below](#account-baselines)) | +15 |
+| Account baseline: a sign-in from a country none of the account's earlier sign-ins came from (+8), or, in a known country, from a new network (ASN, +5) | +8 or +5 |
+| Account baseline: a sign-in at an hour (UTC) when the account never signed in before | +5 |
+| The three account-baseline components together | at most +20 |
 | Cap | the total is capped at 100, shown as a negative component |
 
 **Allow-listed addresses** (`allow_ips` in a `--suppressions` file, see
@@ -84,6 +88,46 @@ alerts), per account and by timestamp. If the account has no earlier sign-in in 
 cannot tell whether the address is new: that gives no points and a limitation instead. Up to
 50,000 accounts and 64 addresses and clients per account are remembered; beyond that novelty is
 reported as unknown.
+
+## Account baselines
+
+From 1.3 the builder compares every successful sign-in to the accounts the incident's alerts
+are about (their entities and the incident's keys), from 30 minutes before the incident's first
+event to its last (not only the sign-ins in its alerts), with the same account's **earlier**
+sign-ins in the input. An incident about one address that tried many accounts does not score
+the victims' own sign-ins. Earlier means by timestamp, so a
+later sign-in never changes the answer, and the stream and batch agree.
+
+| Check | Fires when | Thresholds |
+| ----- | ---------- | ---------- |
+| Impossible travel | The distance from the account's previous sign-in (from another address), minus both locations' uncertainty, is at least 500 km and needs more than 1,000 km/h | Uncertainty: the location's accuracy radius, 100 km when the data gives none. A long-haul airliner flies at about 900 km/h |
+| New country | The sign-in's country is not the country of any earlier located sign-in | At least one earlier sign-in with a known country |
+| New network | Same country, but its autonomous system (ASN) is not that of any earlier sign-in | Scored only when the country is not new |
+| Unusual hour | None of the account's earlier sign-ins were within one hour (UTC) of this one's hour | At least 10 earlier sign-ins; the hour either side absorbs clock changes |
+
+A reason gives the numbers, for example "Impossible travel for u-1039: sign-in from
+203.0.113.230 (NL) 26 min after a sign-in 7,638 km away (BD); at least 7,438 km after 200 km of
+location uncertainty, 16,945 km/h (threshold 1,000 km/h)". It names countries, never cities or
+coordinates, and never the earlier sign-in's address.
+
+- **Locations come from local data only:** GeoLite2 files (`GEOLITE2_CITY_DB`, `GEOLITE2_ASN_DB`)
+  or, for documentation addresses, the bundled offline data. An account's earlier addresses are
+  never sent to an online service, even with `--online`. A GeoLite2 Country database has no
+  coordinates: new country still works, travel does not. When a public sign-in address has no
+  location, the incident says the checks were partial. Private addresses are skipped silently.
+- **Allow-listed networks.** `allow_asns` entries in a `--suppressions` file (for example a
+  company VPN whose exit points are in several countries) and `allow_ips` addresses are left out
+  of all three comparisons; the incident names the entries that did so. See
+  [RULES.md](RULES.md#suppressions-and-allow-lists).
+- **Benign causes this cannot tell apart:** a VPN or proxy switched on or off between sign-ins,
+  mobile carriers whose addresses geolocate to a distant gateway, travel the account owner
+  really made (same city or country is never travel), and shared accounts (`root`, `admin`)
+  used by people in different places. The thresholds are conservative for that reason, and the
+  points are evidence, capped at 20 together.
+- **What it cannot see:** an attacker using a proxy in the victim's own network or city. The
+  simulator's `impossible-travel` scenario measures this ([SIMULATOR.md](SIMULATOR.md#account-baselines)).
+- **Bounds:** the 64 latest sign-ins per account are kept (a sign-in older than the dropped ones
+  is not checked), and the 2,000 most recently used locations are cached per build.
 
 ## Confidence
 

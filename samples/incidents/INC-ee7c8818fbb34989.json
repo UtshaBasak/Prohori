@@ -34,8 +34,12 @@
       "points": 5.0
     },
     {
+      "reason": "Sign-in to u-2001 from 203.0.113.7 in NL, a country none of its earlier sign-ins came from (BD)",
+      "points": 8.0
+    },
+    {
       "reason": "Capped at 100",
-      "points": -40.0
+      "points": -48.0
     }
   ],
   "first_seen": "2026-10-24T21:10:00Z",

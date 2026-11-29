@@ -2480,3 +2480,54 @@ also saying Feodo Tracker is free to use without limitations under CC0 (section 
 file downloads without a key, and LICENSES.md records both. The Feodo list was empty but for one
 entry when checked (botnet takedowns), so its value today is small; Spamhaus DROP carries most of
 the signal.
+
+## ADR-0050: Per-account baselines from local locations, judged against earlier sign-ins only
+
+- **Date:** 2026-11-29
+- **Status:** Accepted
+
+**Context.** Step 38 flags sign-ins that are implausible or unusual for the account: impossible
+travel, a new country or network, an unusual hour. Rules are history-free (ADR-0009), so this is
+incident context, like novelty (ADR-0014).
+
+**Decision.**
+
+- **History.** The sign-in history keeps, per account, the 64 latest successful sign-ins (time
+  and address) in timestamp order, besides the distinct addresses and clients it already kept.
+  Every check uses only sign-ins strictly earlier than the one judged, so batch (whose history
+  also holds later sign-ins) and stream agree. A sign-in older than the dropped ones is not
+  checked.
+- **Which sign-ins.** Every sign-in to the accounts the incident's alerts are about (alert
+  entities and the incident's keys) from 30 minutes before its first event to its last, not only
+  the sign-ins in its alerts: PRH-ACCT-001 (a sequence) often matches the owner's sign-in and
+  the attacker's change, leaving the attacker's sign-in out. Accounts that only appear in the
+  events (the victims of a spraying address) are left out, so their own sign-ins are not scored
+  and every account a reason names is among the incident's entities, where redaction finds it.
+- **Locations from local data only.** A `locate()` on the GeoLite2 and offline providers gives
+  coordinates, accuracy radius, country and ASN. The builder calls it directly, never through
+  `enrich_ip`, so an account's earlier addresses never reach AbuseIPDB or VirusTotal, and the
+  `lookup()` output and the reports are unchanged. The offline data gained a `locations`
+  section (exact addresses, then networks: the customers' documentation networks in Dhaka, the
+  attackers' provider in Amsterdam). The 2,000 most recently used locations are cached.
+- **Thresholds, conservative.** Travel needs at least 500 km after subtracting both accuracy
+  radii (100 km when unknown) and more than 1,000 km/h; new network only when the country is not
+  new; unusual hour needs 10 earlier sign-ins and allows one hour either side, in UTC. Points:
+  +15, +8 or +5, +5, together at most 20, each with the numbers in its reason. Reasons name
+  countries, never cities, coordinates or the earlier address (it is not an incident indicator,
+  so redaction would not know it), which also keeps GeoLite2 use away from locating a person.
+- **`allow_asns`** in the suppressions file, with reason, owner and expiry like every entry,
+  judged at the incident's last event (ADR-0043). It never suppresses an alert; its networks and
+  `allow_ips` addresses are left out of the comparisons, and the incident says which entries did.
+- **Scenario and measurement.** `impossible-travel` (expected rule PRH-ACCT-001); its `heldout`
+  (a proxy in the victim's country) and `heldout2` (a proxy on the victim's network) are written
+  by hand, since the ADR-0036 rule has no rate or source count to change here. The signals are
+  measured by `scripts/evaluate_baselines.py` on attack and benign incidents of every scenario,
+  so false signals in the background are on record.
+
+**Consequences.** The default attack is seen as impossible travel and a new country in 5 of 5
+runs, the country proxy only as a new network, the network proxy not at all. Background false
+signals are few, mostly customers who also sign in through a shared office address on another
+network. The simulator puts every customer in one city, so it cannot measure geolocation error;
+the thresholds are set for it instead. PRH-ACCT-001 misses `heldout2` in 3 of 5 runs because of
+the sequence semantics (after a sign-in opens the 30-minute window, later sign-ins do not open
+a new one until it expires), a follow-up for the rule engine.

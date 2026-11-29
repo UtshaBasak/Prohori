@@ -110,7 +110,8 @@ Enterprise ATT&CK v20.0.
 | +20 | Reputation of 203.0.113.7: abuse confidence 97; 9 vendors flag it as malicious (from bundled demo data) |
 | +10 | Sign-in to u-2001 from 203.0.113.7, an IP not seen for this account before (1 earlier IP) |
 | +5 | Sign-in to u-2001 with client web, not seen for this account before |
-| -40 | Capped at 100 |
+| +8 | Sign-in to u-2001 from 203.0.113.7 in NL, a country none of its earlier sign-ins came from (BD) |
+| -48 | Capped at 100 |
 | **100** | **Total** |
 
 ## Recommended actions

@@ -53,6 +53,15 @@ change, so check them again before relying on them.
   current with MaxMind's `geoipupdate` tool.
 - **Restrictions:** the data must not be used to identify or locate a specific person or
   household, or for purposes covered by the US Fair Credit Reporting Act.
+- **Account baselines (from 1.3, checked 2026-11-29 against the agreement updated 2026-02-12):**
+  impossible travel compares the approximate locations of an account's sign-in addresses to
+  find sign-ins too far apart for the time between them. It never locates or identifies a person
+  or household: coordinates are used only for a distance and never stored or shown, reasons give
+  distances, speeds and country codes (no city, no street, no coordinates), and the agreement's
+  own accuracy note ("none of the Services reliably identifies any geographic level ... more
+  precise than the zip code or postal code") is why the thresholds subtract the accuracy radius.
+  The agreement neither names nor forbids this use; it is internal use by the person running
+  Prohori.
 
 ## AbuseIPDB
 

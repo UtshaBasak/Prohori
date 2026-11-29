@@ -110,7 +110,8 @@ Enterprise ATT&CK v20.0.
 | +20 | Reputation of \[ip:c281f7dc3b\]: abuse confidence 97; 9 vendors flag it as malicious (from bundled demo data) |
 | +10 | Sign-in to \[user:276042da0e\] from \[ip:c281f7dc3b\], an IP not seen for this account before (1 earlier IP) |
 | +5 | Sign-in to \[user:276042da0e\] with client web, not seen for this account before |
-| -40 | Capped at 100 |
+| +8 | Sign-in to \[user:276042da0e\] from \[ip:c281f7dc3b\] in NL, a country none of its earlier sign-ins came from (BD) |
+| -48 | Capped at 100 |
 | **100** | **Total** |
 
 ## Recommended actions
@@ -163,7 +164,7 @@ Confidence: **high**.
 - Incident built with: prohori 1.2.0 (enrichment: offline)
 - Report rendered with: prohori 1.2.0
 - ATT&CK: Enterprise v20.0
-- Incident file: `INC-ee7c8818fbb34989.json`, SHA-256 `0f6528b09793e5c9359aa68d2c0205c46498a7547163e4ad8d9e9e7e3392623c`
+- Incident file: `INC-ee7c8818fbb34989.json`, SHA-256 `b46992258843c17e864f46ab9f9867e561eed6dacf679c2a17a5af72b320341c`
 
 ### Privacy
 

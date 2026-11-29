@@ -64,10 +64,11 @@ def test_long_text_is_capped_and_big_incidents_are_trimmed() -> None:
             "title": "x" * 1000,
         }
     )
-    trimmed = build_payload(many, max_input_tokens=4000)
+    # A budget between the trimming steps: the sample's score breakdown grew in 1.3.
+    trimmed = build_payload(many, max_input_tokens=4200)
     assert trimmed.trimmed == ("indicators", "alerts", "alert_timeline", "enrichment")
     assert json.loads(trimmed.text)["trimmed"] == list(trimmed.trimmed)
-    assert trimmed.estimated_tokens == estimate_tokens(trimmed.text) <= 4000
+    assert trimmed.estimated_tokens == estimate_tokens(trimmed.text) <= 4200
     data = trimmed.data
     assert len(data["alerts"]) == 20
     assert len(data["indicators"]) == 5

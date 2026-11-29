@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from prohori.enrich.addresses import IPAddress
+from prohori.enrich.location import Location
 from prohori.enrich.provider import Provider, ProviderData, ProviderError, clean_int, clean_text
 
 ReaderFactory = Callable[[str], Any]
@@ -92,3 +93,31 @@ class GeoLiteProvider(Provider):
                     raise ProviderError(f"GeoLite2 lookup failed: {type(exc).__name__}") from None
         cleaned: ProviderData = {k: v for k, v in result.items() if v is not None}
         return cleaned or None
+
+    def locate(self, address: IPAddress) -> Location | None:
+        """Coordinates (City database only), accuracy radius, country and ASN, for distances.
+
+        Raises:
+            ProviderError: if a database cannot be read.
+        """
+        found: dict[str, Any] = {}
+        for kind, reader in self._readers:
+            try:
+                if kind == "asn":
+                    found["asn"] = clean_int(reader.asn(str(address)).autonomous_system_number)
+                elif "City" in reader.metadata().database_type:
+                    city = reader.city(str(address))
+                    found["country"] = clean_text(city.country.iso_code)
+                    point = city.location
+                    if point.latitude is not None and point.longitude is not None:
+                        found["latitude"] = float(point.latitude)
+                        found["longitude"] = float(point.longitude)
+                        radius = point.accuracy_radius
+                        found["accuracy_km"] = float(radius) if radius is not None else None
+                else:
+                    found["country"] = clean_text(reader.country(str(address)).country.iso_code)
+            except Exception as exc:
+                if not _not_found(exc):
+                    raise ProviderError(f"GeoLite2 lookup failed: {type(exc).__name__}") from None
+        values = {k: v for k, v in found.items() if v is not None}
+        return Location(**values) if values else None
