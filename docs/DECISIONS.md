@@ -2631,3 +2631,36 @@ recorded again for Gemini (3 requests).
 
 **Consequences.** 55 built-in rules. Sigma rules converted from SigmaHQ `ddf1d4f` went from 1,815
 to 1,860 with the two logsources.
+
+## ADR-0054: More of Sigma: encodings, fieldref, correlations and three logsources (step 38c, part C)
+
+- **Date:** 2026-11-29
+- **Status:** Accepted
+
+**Context.** The importer of step 36 skipped base64 and UTF-16 encodings, `fieldref`, `near`,
+correlation rules and the PowerShell, Windows System and Linux process logsources. Before this
+step the skip reasons on SigmaHQ `ddf1d4f` were counted: the logsources were worth most
+(`ps_script` 165 rules, Linux `process_creation` 123, `system` 63, `ps_module` 33), the
+modifiers little (`fieldref` 4-6, `base64offset` 4-8, `wide` 1) and correlation and `near` none.
+
+**Decision.**
+
+- **Encodings are written out at conversion**: `base64` once, `base64offset` as the three forms
+  Sigma defines (checked against the specification's example), with a UTF-16 encoding first
+  when given. A UTF-16 encoding alone is skipped: fields hold decoded text.
+- **`fieldref` became a Prohori modifier** in the shared matcher, so rules and suppressions both
+  have it; it needs the event, so a suppression decided by an alert's entities never matches it.
+  The importer converts plain `|fieldref` only.
+- **Correlation rules** are read from multi-document files (at most 20 documents), resolved
+  against the rules of the same file: `event_count` and `value_count` over one rule become
+  aggregates, `temporal_ordered` a sequence of the rules' single selections. Unordered `temporal`
+  has no equivalent and is skipped; so is `near`, deprecated by Sigma in favour of it.
+- **New event sources:** PowerShell 4104/4103 and System 7045/104 through `windows_security`
+  (their own log sources), and Sysmon for Linux through the Sysmon path (its provider, and the
+  XML inside syslog lines). Script text goes to a new optional `script` group of up to 8,192
+  characters, since `extra` values stop at 1,024. Linux process creation is read from Sysmon for
+  Linux, not auditd: Sysmon gives whole process events with the fields Sigma's
+  `process_creation` rules use, while auditd needs several records joined by event id.
+
+**Consequences.** 2,225 of SigmaHQ's 3,164 rules convert (1,815 in 1.2, 1,860 after
+part B). PowerShell script blocks split into parts are matched part by part, a documented gap.

@@ -24,8 +24,19 @@ Event                  ``event.action``                      Category        Out
 4740                   ``windows.account.locked_out``        authentication  failure
 1102                   ``windows.log.cleared``               admin           success
 =====================  ====================================  ==============  =================
+
+From 1.3, two more sources, each with a log source of its own:
+
+* **PowerShell** (provider ``Microsoft-Windows-PowerShell``, log source ``windows-powershell``):
+  4104 script block logging (``powershell.script_block``, the text in ``script.text``) and 4103
+  module logging (``powershell.module``, the payload in ``script.text``), category ``process``.
+* **The System log** (log source ``windows-system``): 7045 from the Service Control Manager, a
+  service was installed (``windows.service.installed``, category ``process``), and 104 from
+  ``Microsoft-Windows-Eventlog``, a log other than Security was cleared (``windows.log.cleared``,
+  category ``admin``, the log in ``extra.cleared_log``).
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -44,6 +55,15 @@ from prohori.schema import Event, event_id
 
 SECURITY_PROVIDER = "Microsoft-Windows-Security-Auditing"
 EVENTLOG_PROVIDER = "Microsoft-Windows-Eventlog"
+POWERSHELL_PROVIDER = "Microsoft-Windows-PowerShell"
+SERVICE_PROVIDER = "Service Control Manager"
+#: Events of other logs than Security (from 1.3): event id -> (provider, action, category).
+OTHER_EVENTS: Mapping[int, tuple[str, str, str]] = {
+    4104: (POWERSHELL_PROVIDER, "powershell.script_block", "process"),
+    4103: (POWERSHELL_PROVIDER, "powershell.module", "process"),
+    7045: (SERVICE_PROVIDER, "windows.service.installed", "process"),
+    104: (EVENTLOG_PROVIDER, "windows.log.cleared", "admin"),
+}
 
 #: Field names in template order, for formats that give values by position only
 #: (``Get-WinEvent`` objects' ``Properties``). 4728 and 4756 share 4732's template.
@@ -69,6 +89,9 @@ _TARGET_ACCOUNT = (
     "SubjectLogonId",
 )
 TEMPLATES: Mapping[int, tuple[str, ...]] = {
+    4104: ("MessageNumber", "MessageTotal", "ScriptBlockText", "ScriptBlockId", "Path"),
+    4103: ("ContextInfo", "UserData", "Payload"),
+    7045: ("ServiceName", "ImagePath", "ServiceType", "StartType", "AccountName"),
     4624: (
         "SubjectUserSid",
         "SubjectUserName",
@@ -278,18 +301,36 @@ def _reason(data: Mapping[str, str]) -> str:
     return "auth_failed"
 
 
+#: Sysmon for Linux's provider (from 1.3): the same event ids and fields as on Windows.
+LINUX_SYSMON_PROVIDER = "Linux-Sysmon"
+
+
 def is_sysmon(provider: str | None, channel: str | None) -> bool:
     """Whether a record comes from Sysmon (by provider, or by channel when there is none)."""
     if provider is not None:
-        return provider == SYSMON_PROVIDER
-    return channel is not None and channel.startswith(SYSMON_PROVIDER)
+        return provider in {SYSMON_PROVIDER, LINUX_SYSMON_PROVIDER}
+    return channel is not None and channel.startswith((SYSMON_PROVIDER, LINUX_SYSMON_PROVIDER))
 
 
 def is_supported(event_id: int, provider: str | None, channel: str | None) -> bool:
     """Whether :func:`to_event` maps this event id from this source."""
     if is_sysmon(provider, channel):
         return event_id in SYSMON_EVENT_IDS
-    return event_id in SUPPORTED_EVENT_IDS
+    return event_id in SUPPORTED_EVENT_IDS or event_id in OTHER_EVENTS
+
+
+def _other_source(record: "WindowsRecord") -> tuple[str, str, str] | None:
+    """The mapping of a PowerShell or System log event, or ``None``."""
+    found = OTHER_EVENTS.get(record.event_id)
+    if found is None:
+        return None
+    provider = found[0]
+    if record.provider is not None:
+        return found if record.provider == provider else None
+    channel = (record.channel or "").lower()
+    if provider == POWERSHELL_PROVIDER:
+        return found if "powershell" in channel else None
+    return found if channel == "system" else None
 
 
 def to_event(
@@ -299,10 +340,16 @@ def to_event(
     position: str,
     log_source: str = "windows-security",
     sysmon_log_source: str = "sysmon",
+    powershell_log_source: str = "windows-powershell",
+    system_log_source: str = "windows-system",
 ) -> Event | None:
     """Map one record to an event; ``None`` for an event id or provider that is not mapped."""
     if is_sysmon(record.provider, record.channel):
         return _sysmon_event(record, raw=raw, position=position, log_source=sysmon_log_source)
+    other = _other_source(record)
+    if other is not None:
+        source = powershell_log_source if other[0] == POWERSHELL_PROVIDER else system_log_source
+        return _other_event(record, other, raw=raw, position=position, log_source=source)
     mapping = _ACTIONS.get(record.event_id)
     if mapping is None:
         return None
@@ -450,6 +497,85 @@ def _process_created(
             },
         },
     )
+
+
+#: Longest script text kept (the ``script.text`` field's limit).
+MAX_SCRIPT = 8192
+
+
+def _other_event(
+    record: WindowsRecord,
+    mapping: tuple[str, str, str],
+    *,
+    raw: str,
+    position: str,
+    log_source: str,
+) -> Event:
+    """A PowerShell (4104, 4103) or System log (7045, 104) event."""
+    provider, action, category = mapping
+    data = dict(list(record.data.items())[:MAX_FIELDS])
+    extra: dict[str, object] = {
+        "event_id": record.event_id,
+        "record_id": record.record_id,
+        "channel": record.channel,
+        "provider": record.provider or provider,
+    }
+    fields: dict[str, object] = {}
+    user: dict[str, object] = {}
+    if record.event_id == 4104:
+        text = data.get("ScriptBlockText") or ""
+        fields["script"] = {
+            "text": text[:MAX_SCRIPT] or None,
+            "block_id": _value(data, "ScriptBlockId"),
+            "part": _int(data, "MessageNumber"),
+            "parts": _int(data, "MessageTotal"),
+            "path": _value(data, "Path"),
+        }
+        if len(text) > MAX_SCRIPT:
+            extra["script_cut"] = True
+    elif record.event_id == 4103:
+        payload = data.get("Payload") or ""
+        context = data.get("ContextInfo") or ""
+        fields["script"] = {"text": payload[:MAX_SCRIPT] or None}
+        extra["context_info"] = " ".join(context.split())[:1024] or None
+        user["name"] = _context_user(context)
+    elif record.event_id == 7045:
+        extra.update(
+            {
+                "service_name": _value(data, "ServiceName"),
+                "service_image": _value(data, "ImagePath"),
+                "service_type": _value(data, "ServiceType"),
+                "start_type": _value(data, "StartType"),
+                "service_account": _value(data, "AccountName"),
+            }
+        )
+    else:  # 104: a log was cleared
+        user = {"name": _value(data, "SubjectUserName")}
+        extra.update(
+            {
+                "subject_domain": _value(data, "SubjectDomainName"),
+                "cleared_log": _value(data, "Channel"),
+            }
+        )
+    return _build(
+        record,
+        raw=raw,
+        position=position,
+        log_source=log_source,
+        event={"action": action, "category": category, "outcome": "success"},
+        user=user,
+        extra=extra,
+        **fields,
+    )
+
+
+def _context_user(context: str) -> str | None:
+    """The ``User =`` entry (``DOMAIN`` and name) of a 4103 event's ``ContextInfo``."""
+    match = _CONTEXT_USER_RE.search(context)
+    return match.group(1) if match else None
+
+
+_CONTEXT_USER_RE = re.compile(r"(?:^|\s)User\s*=\s*(\S+)", re.IGNORECASE)
 
 
 def _sysmon_event(record: WindowsRecord, *, raw: str, position: str, log_source: str) -> Event:

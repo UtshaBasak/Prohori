@@ -57,8 +57,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (PRH-GCP-001), service account key created (002) and log sink deleted or changed (003).
 - CloudTrail: S3 and Lambda data events keep the bucket, object key and function;
   `ModifySecurityGroupRules` counts for PRH-AWS-008.
-- Sigma: the Azure Activity and Google Cloud audit logsources are mapped (1,860 of SigmaHQ's
-  3,164 rules convert, from 1,815).
+- Sigma: the Azure Activity and Google Cloud audit logsources are mapped.
+
+- **More of Sigma** (ADR-0054): `base64` and `base64offset` (with `wide`/`utf16*`), `fieldref`
+  (also a new Prohori modifier for rules and suppressions), and correlation rules
+  (`event_count`, `value_count`, `temporal_ordered`) kept in the same file as their rules;
+  2,225 of SigmaHQ's 3,164 rules convert.
+- **PowerShell, the Windows System log and Sysmon for Linux**: script block (4104) and module
+  (4103) logging, service installs (7045) and cleared logs (104), and Sysmon for Linux events
+  (also inside syslog lines), with the new `script` field group.
 
 ### Changed
 

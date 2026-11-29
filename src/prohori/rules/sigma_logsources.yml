@@ -94,6 +94,69 @@ logsources:
       TargetUserName: [4728, 4732, 4756]
       TargetUserSid: [4728, 4732, 4756]
 
+  - name: windows-powershell-script
+    match: {product: windows, category: ps_script}
+    parsers: [windows_security]
+    logsource: {log_source: windows-powershell}
+    filter: {event.action: powershell.script_block}
+    fields:
+      ScriptBlockText: script.text
+      ScriptBlockId: script.block_id
+      Path: script.path
+      EventID: extra.event_id
+      Computer: host
+    notes:
+      - fields: [ScriptBlockText]
+        text: script.text keeps the first 8,192 characters of each part; a long script block
+          logged in several parts is matched part by part, so text split across parts is missed.
+
+  - name: windows-powershell-module
+    match: {product: windows, category: ps_module}
+    parsers: [windows_security]
+    logsource: {log_source: windows-powershell}
+    filter: {event.action: powershell.module}
+    fields:
+      Payload: script.text
+      ContextInfo: extra.context_info
+      EventID: extra.event_id
+      Computer: host
+
+  - name: windows-system
+    match: {product: windows, service: system}
+    parsers: [windows_security]
+    logsource: {log_source: windows-system}
+    event_ids: windows_system
+    fields:
+      EventID: extra.event_id
+      Provider_Name: extra.provider
+      Channel: extra.channel
+      Computer: host
+      ServiceName: extra.service_name
+      ImagePath: extra.service_image
+      ServiceType: extra.service_type
+      StartType: extra.start_type
+      AccountName: extra.service_account
+
+  - name: linux-process-creation
+    match: {product: linux, category: process_creation}
+    parsers: [sysmon]
+    logsource: {category: process}
+    filter: {event.action: process.created}
+    fields:
+      Image: process.executable
+      CommandLine: process.command_line
+      ParentImage: process.parent.executable
+      ParentCommandLine: process.parent.command_line
+      ProcessId: process.pid
+      ParentProcessId: process.parent.pid
+      CurrentDirectory: extra.current_directory
+      LogonId: extra.logon_id
+      Computer: host
+    notes:
+      - fields: []
+        text: Linux process creation is read from Sysmon for Linux (event 1, in syslog or exported
+          JSON); auditd EXECVE records are not read.
+
   - name: windows-process-creation
     match: {product: windows, category: process_creation}
     parsers: [windows_security, sysmon]

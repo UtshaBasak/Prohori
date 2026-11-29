@@ -494,6 +494,29 @@ event ids are counted as skipped.
 - Registry paths are kept as logged: recent Sysmon versions write `HKLM\...`, older ones
   `\REGISTRY\MACHINE\...`; the built-in rules match both.
 
+## PowerShell, the System log and Sysmon for Linux (`windows_security`)
+
+From 1.3 the `windows_security` parser (and its Winlogbeat, NXLog, PowerShell JSON, XML and
+`.evtx` inputs) also reads:
+
+| Source | Events | `event.action` | Log source | Fields |
+| ------ | ------ | -------------- | ---------- | ------ |
+| PowerShell (`Microsoft-Windows-PowerShell/Operational`) | 4104 script block logging | `powershell.script_block` | `windows-powershell` | `script.text` (at most 8,192 characters; `extra.script_cut` when cut), `script.block_id`, `script.part` / `script.parts`, `script.path` |
+| | 4103 module logging | `powershell.module` | `windows-powershell` | the payload in `script.text`, `extra.context_info`, the `User` of the context in `user.name` |
+| System log, Service Control Manager | 7045 a service was installed | `windows.service.installed` | `windows-system` | `extra.service_name`, `extra.service_image` (`ImagePath`), `extra.service_type`, `extra.start_type`, `extra.service_account` |
+| System log, `Microsoft-Windows-Eventlog` | 104 a log was cleared | `windows.log.cleared` (category `admin`) | `windows-system` | `user.name`, `extra.cleared_log` |
+
+Every one has `extra.provider` and `extra.event_id`. Events are matched by provider (or by
+channel when the export has none), so another provider's 7045 is not read. Script block
+logging must be turned on (Group Policy: *Turn on PowerShell Script Block Logging*); long blocks
+arrive in parts, each its own event, so text split between two parts is not matched as one.
+
+**Sysmon for Linux** (provider `Linux-Sysmon`) writes the same event ids and fields as Sysmon on
+Windows, as XML in syslog (`... sysmon: <Event ...>...</Event>`) or exported JSON. The parser
+takes the XML out of a syslog line, so `/var/log/syslog` lines from Sysmon are read with
+`--parser windows_security` (or `sysmon`); `process.created` and the other Sysmon events map as
+on Windows.
+
 ## `cloudtrail`
 
 Parses AWS CloudTrail records: every call to an AWS API in an account, and console sign-ins.

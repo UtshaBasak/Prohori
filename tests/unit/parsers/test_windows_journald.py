@@ -223,6 +223,9 @@ class TestMapping:
 
     def test_templates_cover_every_mapped_id(self) -> None:
         assert set(TEMPLATES) == {
+            4103,  # PowerShell and the System log, from 1.3
+            4104,
+            7045,
             4624,
             4625,
             4634,
