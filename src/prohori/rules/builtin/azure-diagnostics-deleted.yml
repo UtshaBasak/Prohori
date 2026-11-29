@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AZ-002
+title: Azure diagnostic setting or activity log alert deleted
+status: experimental
+severity: high
+description: >-
+  A diagnostic setting (which sends logs to a workspace, storage or Event Hubs) or an activity
+  log alert was deleted. Without it, a resource's or the subscription's logs stop reaching
+  where they are kept, which hides what happens next.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685, attack.t1685.002]
+logsource: {log_source: azure-activity}
+detection:
+  deleted:
+    event.action:
+      - azure.insights.diagnosticsettings.delete
+      - azure.insights.activitylogalerts.delete
+      - azure.aadiam.diagnosticsettings.delete
+    event.outcome: success
+  condition: deleted
+falsepositives:
+  - Planned changes to where logs are sent
+  - A resource and its settings being removed together
+response: runbooks/azure-diagnostics-deleted.md

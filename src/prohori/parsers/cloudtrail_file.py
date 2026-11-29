@@ -27,8 +27,10 @@ CHUNK = 1 << 16
 #: Most bytes of one record that are held; longer records are skipped and counted as errors.
 MAX_RECORD = 4 << 20
 
-#: A file of records in a list: ``{"Records": [`` (S3) or ``{"Events": [`` (lookup-events).
-RECORDS_RE = re.compile(rb'\A(?:\xef\xbb\xbf)?\s*\{\s*"(?:Records|Events)"\s*:\s*\[')
+#: A file of records in a list: ``{"Records": [`` (CloudTrail on S3), ``{"Events": [``
+#: (lookup-events), ``{"records": [`` (Azure Monitor exports, from 1.3) or a plain JSON array
+#: (``gcloud logging read --format=json``, from 1.3).
+RECORDS_RE = re.compile(rb'\A(?:\xef\xbb\xbf)?\s*(?:\{\s*"(?:Records|Events|records)"\s*:\s*)?\[')
 _STRUCTURE_RE = re.compile(rb'["{}\[\],]')
 _STRING_RE = re.compile(rb'["\\]')
 _SPACE = b" \t\r\n"

@@ -666,3 +666,70 @@ def test_sample_trail_file() -> None:
         "aws.ec2.authorize_security_group_ingress",
         "aws.cloudtrail.stop_logging",
     }
+
+
+def test_modified_security_group_rules() -> None:
+    request = {
+        "ModifySecurityGroupRulesRequest": {
+            "GroupId": "sg-0123",
+            "SecurityGroupRule": [
+                {
+                    "SecurityGroupRuleId": "sgr-1",
+                    "SecurityGroupRule": {
+                        "IpProtocol": "tcp",
+                        "FromPort": 3389,
+                        "ToPort": 3389,
+                        "CidrIpv4": "0.0.0.0/0",
+                    },
+                },
+                {
+                    "SecurityGroupRuleId": "sgr-2",
+                    "SecurityGroupRule": {
+                        "IpProtocol": "tcp",
+                        "FromPort": 443,
+                        "ToPort": 443,
+                        "CidrIpv6": "2001:db8::/32",
+                    },
+                },
+            ],
+        }
+    }
+    event = one(record("ModifySecurityGroupRules", "ec2.amazonaws.com", requestParameters=request))
+    assert event.event.action == "aws.ec2.modify_security_group_rules"
+    assert event.extra["security_group"] == "sg-0123"
+    assert event.extra["world_ports"] == "3389"
+    assert event.extra["ingress_cidrs"] == "0.0.0.0/0,2001:db8::/32"
+    single = {"ModifySecurityGroupRulesRequest": {"GroupId": "sg-1", "SecurityGroupRule": {}}}
+    assert (
+        "world_ports"
+        not in one(
+            record("ModifySecurityGroupRules", "ec2.amazonaws.com", requestParameters=single)
+        ).extra
+    )
+
+
+def test_s3_and_lambda_data_events() -> None:
+    get = one(
+        record(
+            "GetObject",
+            "s3.amazonaws.com",
+            requestParameters={"bucketName": "finance", "key": "a/" + "x" * 400},
+            eventCategory="Data",
+            managementEvent=False,
+        )
+    )
+    assert get.event.action == "aws.s3.get_object"
+    assert get.extra["data_event"] is True
+    assert get.extra["bucket"] == "finance"
+    assert len(str(get.extra["object_key"])) == 300
+    invoke = one(
+        record(
+            "Invoke",
+            "lambda.amazonaws.com",
+            requestParameters={"functionName": "export"},
+            eventCategory="Data",
+        )
+    )
+    assert invoke.extra["function"] == "export"
+    management = one(record("ListBuckets", "s3.amazonaws.com", eventCategory="Management"))
+    assert "data_event" not in management.extra

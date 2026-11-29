@@ -1,0 +1,172 @@
+{
+ "records": [
+  {
+   "time": "2026-10-24T10:00:00Z",
+   "resourceId": "/SUBSCRIPTIONS/00000000-0000-4000-8000-00000000C0DE/RESOURCEGROUPS/PROD-RG/PROVIDERS/MICROSOFT.COMPUTE/VIRTUALMACHINES/WEB-01",
+   "operationName": "MICROSOFT.RESOURCES/SUBSCRIPTIONS/RESOURCEGROUPS/READ",
+   "category": "Administrative",
+   "resultType": "Success",
+   "resultSignature": "Succeeded.",
+   "durationMs": "0",
+   "callerIpAddress": "192.0.2.10",
+   "correlationId": "00000000-0000-4000-8000-000000000001",
+   "identity": {
+    "authorization": {
+     "scope": "/subscriptions/00000000-0000-4000-8000-00000000c0de/resourceGroups/prod-rg/providers/Microsoft.Compute/virtualMachines/web-01",
+     "action": "Microsoft.Resources/subscriptions/resourceGroups/read"
+    },
+    "claims": {
+     "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "alice@contoso.example",
+     "http://schemas.microsoft.com/identity/claims/objectidentifier": "00000000-0000-4000-8000-615024710094",
+     "http://schemas.microsoft.com/identity/claims/tenantid": "00000000-0000-4000-8000-0000000000aa",
+     "name": "alice"
+    }
+   },
+   "level": "Information",
+   "location": "global",
+   "properties": {
+    "statusCode": "OK"
+   }
+  },
+  {
+   "time": "2026-10-24T10:05:00Z",
+   "resourceId": "/SUBSCRIPTIONS/00000000-0000-4000-8000-00000000C0DE/RESOURCEGROUPS/PROD-RG/PROVIDERS/MICROSOFT.COMPUTE/VIRTUALMACHINES/WEB-01",
+   "operationName": "MICROSOFT.COMPUTE/VIRTUALMACHINES/WRITE",
+   "category": "Administrative",
+   "resultType": "Success",
+   "resultSignature": "Succeeded.",
+   "durationMs": "0",
+   "callerIpAddress": "192.0.2.10",
+   "correlationId": "00000000-0000-4000-8000-000000000002",
+   "identity": {
+    "authorization": {
+     "scope": "/subscriptions/00000000-0000-4000-8000-00000000c0de/resourceGroups/prod-rg/providers/Microsoft.Compute/virtualMachines/web-01",
+     "action": "Microsoft.Compute/virtualMachines/write"
+    },
+    "claims": {
+     "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "alice@contoso.example",
+     "http://schemas.microsoft.com/identity/claims/objectidentifier": "00000000-0000-4000-8000-615024710094",
+     "http://schemas.microsoft.com/identity/claims/tenantid": "00000000-0000-4000-8000-0000000000aa",
+     "name": "alice"
+    }
+   },
+   "level": "Information",
+   "location": "global",
+   "properties": {
+    "statusCode": "OK"
+   }
+  },
+  {
+   "time": "2026-10-24T10:20:00Z",
+   "resourceId": "/SUBSCRIPTIONS/00000000-0000-4000-8000-00000000C0DE/PROVIDERS/MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/00000000-0000-4000-8000-0000000000R1",
+   "operationName": "MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE",
+   "category": "Administrative",
+   "resultType": "Failure",
+   "resultSignature": "AuthorizationFailed",
+   "durationMs": "0",
+   "callerIpAddress": "203.0.113.60",
+   "correlationId": "00000000-0000-4000-8000-000000000003",
+   "identity": {
+    "authorization": {
+     "scope": "/subscriptions/00000000-0000-4000-8000-00000000c0de/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-0000000000r1",
+     "action": "Microsoft.Authorization/roleAssignments/write"
+    },
+    "claims": {
+     "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "mallory@contoso.example",
+     "http://schemas.microsoft.com/identity/claims/objectidentifier": "00000000-0000-4000-8000-019539299166",
+     "http://schemas.microsoft.com/identity/claims/tenantid": "00000000-0000-4000-8000-0000000000aa",
+     "name": "mallory"
+    }
+   },
+   "level": "Information",
+   "location": "global",
+   "properties": {
+    "statusCode": "OK"
+   }
+  },
+  {
+   "time": "2026-10-24T10:21:00Z",
+   "resourceId": "/SUBSCRIPTIONS/00000000-0000-4000-8000-00000000C0DE/PROVIDERS/MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/00000000-0000-4000-8000-0000000000R1",
+   "operationName": "MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE",
+   "category": "Administrative",
+   "resultType": "Success",
+   "resultSignature": "Succeeded.",
+   "durationMs": "0",
+   "callerIpAddress": "203.0.113.60",
+   "correlationId": "00000000-0000-4000-8000-000000000004",
+   "identity": {
+    "authorization": {
+     "scope": "/subscriptions/00000000-0000-4000-8000-00000000c0de/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-0000000000r1",
+     "action": "Microsoft.Authorization/roleAssignments/write"
+    },
+    "claims": {
+     "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "mallory@contoso.example",
+     "http://schemas.microsoft.com/identity/claims/objectidentifier": "00000000-0000-4000-8000-019539299166",
+     "http://schemas.microsoft.com/identity/claims/tenantid": "00000000-0000-4000-8000-0000000000aa",
+     "name": "mallory"
+    }
+   },
+   "level": "Information",
+   "location": "global",
+   "properties": {
+    "statusCode": "OK"
+   }
+  },
+  {
+   "time": "2026-10-24T10:25:00Z",
+   "resourceId": "/SUBSCRIPTIONS/00000000-0000-4000-8000-00000000C0DE/RESOURCEGROUPS/PROD-RG/PROVIDERS/MICROSOFT.COMPUTE/VIRTUALMACHINES/WEB-01",
+   "operationName": "MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION",
+   "category": "Administrative",
+   "resultType": "Success",
+   "resultSignature": "Succeeded.",
+   "durationMs": "0",
+   "callerIpAddress": "203.0.113.60",
+   "correlationId": "00000000-0000-4000-8000-000000000005",
+   "identity": {
+    "authorization": {
+     "scope": "/subscriptions/00000000-0000-4000-8000-00000000c0de/resourceGroups/prod-rg/providers/Microsoft.Compute/virtualMachines/web-01",
+     "action": "Microsoft.Compute/virtualMachines/runCommand/action"
+    },
+    "claims": {
+     "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "mallory@contoso.example",
+     "http://schemas.microsoft.com/identity/claims/objectidentifier": "00000000-0000-4000-8000-019539299166",
+     "http://schemas.microsoft.com/identity/claims/tenantid": "00000000-0000-4000-8000-0000000000aa",
+     "name": "mallory"
+    }
+   },
+   "level": "Information",
+   "location": "global",
+   "properties": {
+    "statusCode": "OK"
+   }
+  },
+  {
+   "time": "2026-10-24T10:30:00Z",
+   "resourceId": "/SUBSCRIPTIONS/00000000-0000-4000-8000-00000000C0DE/PROVIDERS/MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/SEND-TO-WORKSPACE",
+   "operationName": "MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE",
+   "category": "Administrative",
+   "resultType": "Success",
+   "resultSignature": "Succeeded.",
+   "durationMs": "0",
+   "callerIpAddress": "203.0.113.60",
+   "correlationId": "00000000-0000-4000-8000-000000000006",
+   "identity": {
+    "authorization": {
+     "scope": "/subscriptions/00000000-0000-4000-8000-00000000c0de/providers/microsoft.insights/diagnosticSettings/send-to-workspace",
+     "action": "microsoft.insights/diagnosticSettings/delete"
+    },
+    "claims": {
+     "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "mallory@contoso.example",
+     "http://schemas.microsoft.com/identity/claims/objectidentifier": "00000000-0000-4000-8000-019539299166",
+     "http://schemas.microsoft.com/identity/claims/tenantid": "00000000-0000-4000-8000-0000000000aa",
+     "name": "mallory"
+    }
+   },
+   "level": "Information",
+   "location": "global",
+   "properties": {
+    "statusCode": "OK"
+   }
+  }
+ ]
+}

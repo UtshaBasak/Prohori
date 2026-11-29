@@ -46,6 +46,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The baseline evaluation measures false impossible-travel flags when a share of addresses is
   geolocated to a distant carrier gateway (docs/SIMULATOR.md).
 
+- **Azure Activity Logs and Google Cloud audit logs**: the `azure_activity` and `gcp_audit`
+  parsers (storage/Event Hubs and Log Analytics layouts; Cloud Storage, Pub/Sub and
+  `gcloud logging read` exports), detected automatically, with `{"records": [...]}` files and
+  JSON arrays split into one record per line (ADR-0053).
+- **Nine cloud rules** (experimental, not evaluated by the simulator): CloudTrail event
+  selectors changed (PRH-AWS-009), S3 bucket deleted (010), many S3 objects read by one identity
+  (011, data events), Lambda code or configuration changed (012), Azure role assigned
+  (PRH-AZ-001), Azure diagnostic setting deleted (002), Google Cloud IAM policy changed
+  (PRH-GCP-001), service account key created (002) and log sink deleted or changed (003).
+- CloudTrail: S3 and Lambda data events keep the bucket, object key and function;
+  `ModifySecurityGroupRules` counts for PRH-AWS-008.
+- Sigma: the Azure Activity and Google Cloud audit logsources are mapped (1,860 of SigmaHQ's
+  3,164 rules convert, from 1,815).
+
 ### Changed
 
 - Incidents list the addresses and accounts of sensitive account changes in their entities, so a

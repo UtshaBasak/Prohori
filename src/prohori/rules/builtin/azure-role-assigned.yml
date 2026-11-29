@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AZ-001
+title: Azure role assigned
+status: experimental
+severity: medium
+description: >-
+  Someone gave an identity a role on a subscription, resource group or resource
+  (Microsoft.Authorization/roleAssignments/write). Attackers who reach an Azure account give
+  themselves or a second identity a role, often Owner or Contributor, to keep access. The
+  Activity Log does not always say which role; check the assignment.
+author: Prohori
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098, attack.t1098.003]
+logsource: {log_source: azure-activity}
+detection:
+  assigned:
+    event.action: azure.authorization.roleassignments.write
+    event.outcome: success
+  condition: assigned
+falsepositives:
+  - Administrators granting access as part of their work
+  - Deployments that assign roles to managed identities
+response: runbooks/azure-role-assigned.md

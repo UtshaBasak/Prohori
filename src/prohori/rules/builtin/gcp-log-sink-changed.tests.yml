@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-GCP-003
+start: 2026-10-24T11:00:00Z
+defaults:
+  log_source: gcp-audit
+  event.category: cloud
+  event.action: gcp.logging.delete_sink
+  event.outcome: success
+  source.ip: 203.0.113.70
+  user.name: mallory@example.test
+cases:
+  - name: the call alerts
+    expect: {alerts: 1, entities: [{user.name: mallory@example.test}]}
+    events:
+      - {}
+
+  - name: a denied call alerts too
+    expect: {alerts: 1}
+    events:
+      - {event.outcome: failure, event.reason: access_denied}
+
+  - name: a changed sink alerts too
+    expect: {alerts: 1}
+    events:
+      - {event.action: gcp.logging.update_sink}
+
+  - name: listing sinks does not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: gcp.logging.list_sinks}
+
+  - name: audit log entries
+    expect: {alerts: 1, entities: [{user.name: mallory@example.test}]}
+    log:
+      parser: gcp_audit
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"mallory@example.test"},"requestMetadata":{"callerIp":"203.0.113.70","callerSuppliedUserAgent":"google-cloud-sdk gcloud/498.0.0"},"serviceName":"logging.googleapis.com","methodName":"google.logging.v2.ConfigServiceV2.DeleteSink","resourceName":"projects/shop-prod/sinks/audit-to-bucket"},"insertId":"x0000000005","resource":{"type":"project","labels":{"project_id":"shop-prod"}},"timestamp":"2026-10-24T11:30:00Z","severity":"NOTICE","logName":"projects/shop-prod/logs/cloudaudit.googleapis.com%2Factivity","receiveTimestamp":"2026-10-24T11:30:00Z"}'

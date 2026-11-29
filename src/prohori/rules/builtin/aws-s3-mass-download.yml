@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AWS-011
+title: Many S3 objects read by one identity
+status: experimental
+severity: medium
+description: >-
+  One identity read at least 100 different S3 objects (GetObject data events) within 10 minutes.
+  Collecting a bucket's contents before taking them is common after a cloud account is
+  compromised. It needs S3 data events, which a trail records only when configured to. The
+  threshold has no simulator measurement behind it: set it from your own busiest normal
+  10 minutes, since backup and analytics jobs read many objects.
+author: Prohori
+tags: [attack.collection, attack.t1530]
+logsource: {log_source: aws-cloudtrail}
+detection:
+  read:
+    event.action: aws.s3.get_object
+    event.outcome: success
+  aggregate:
+    group_by: [user.id]
+    window: 10m
+    distinct: {field: extra.object_key, gte: 100}
+  condition: read and aggregate
+falsepositives:
+  - Backup, replication, analytics or build jobs that read many objects
+  - A person downloading a folder with a desktop client
+response: runbooks/aws-s3-mass-download.md

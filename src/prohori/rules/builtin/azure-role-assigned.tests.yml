@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-AZ-001
+start: 2026-10-24T10:00:00Z
+defaults:
+  log_source: azure-activity
+  event.category: cloud
+  event.action: azure.authorization.roleassignments.write
+  event.outcome: success
+  source.ip: 203.0.113.60
+  user.name: mallory@contoso.example
+cases:
+  - name: the operation alerts
+    expect: {alerts: 1, entities: [{user.name: mallory@contoso.example}]}
+    events:
+      - {}
+
+  - name: a failed attempt does not alert
+    expect: {alerts: 0}
+    events:
+      - {event.outcome: failure, event.reason: access_denied}
+
+  - name: reading role assignments does not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: azure.authorization.roleassignments.read}
+
+  - name: Activity Log records
+    expect: {alerts: 1, entities: [{user.name: mallory@contoso.example}]}
+    log:
+      parser: azure_activity
+      lines:
+        - '{"time":"2026-10-24T10:21:00Z","resourceId":"/SUBSCRIPTIONS/00000000-0000-4000-8000-00000000C0DE/PROVIDERS/MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/00000000-0000-4000-8000-0000000000R1","operationName":"MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE","category":"Administrative","resultType":"Success","resultSignature":"Succeeded.","durationMs":"0","callerIpAddress":"203.0.113.60","correlationId":"00000000-0000-4000-8000-000000000004","identity":{"authorization":{"scope":"/subscriptions/00000000-0000-4000-8000-00000000c0de/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-0000000000r1","action":"Microsoft.Authorization/roleAssignments/write"},"claims":{"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn":"mallory@contoso.example","http://schemas.microsoft.com/identity/claims/objectidentifier":"00000000-0000-4000-8000-019539299166","http://schemas.microsoft.com/identity/claims/tenantid":"00000000-0000-4000-8000-0000000000aa","name":"mallory"}},"level":"Information","location":"global","properties":{"statusCode":"OK"}}'

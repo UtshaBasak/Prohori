@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AWS-010
+title: AWS S3 bucket deleted
+status: experimental
+severity: medium
+description: >-
+  An S3 bucket was deleted (DeleteBucket). Deleting the bucket a trail writes to stops its
+  logs as surely as stopping the trail; deleting data buckets destroys data. The rule cannot
+  tell which bucket is the trail's (that is set elsewhere, earlier), so it reports every
+  deletion; check the bucket name.
+author: Prohori
+tags: [attack.impact, attack.t1485]
+logsource: {log_source: aws-cloudtrail}
+detection:
+  deleted:
+    event.action: aws.s3.delete_bucket
+    event.outcome: success
+  condition: deleted
+falsepositives:
+  - Cleaning up a test, build or temporary bucket
+response: runbooks/aws-bucket-deleted.md
