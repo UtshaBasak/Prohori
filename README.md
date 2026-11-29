@@ -101,7 +101,7 @@ flowchart LR
 | Stage | Today |
 | ------- | ------- |
 | **Parse** | Linux `auth.log` (sshd, sudo, PAM), nginx/Apache access logs, application security events (JSON Lines), and since 1.2 Suricata `eve.json`, Zeek `conn.log`, Windows Security and Sysmon events (Winlogbeat, NXLog or PowerShell JSON, event XML, native `.evtx` with the `evtx` extra), the systemd journal (`journalctl -o json`) and AWS CloudTrail (trail files as CloudTrail writes them to S3, Event history from `aws cloudtrail lookup-events`, CloudWatch Logs or EventBridge, including S3 and Lambda data events), from 1.3 Azure Activity Logs, Google Cloud audit logs, Microsoft Entra ID sign-in, audit and risk logs and the Linux audit log (`audit.log`), and any JSON Lines layout through a YAML field mapping, into one typed event schema. Gzip-compressed files are read as they are. Format detection, streaming with bounded memory, hostile input handled (oversized lines, bad encodings, control characters). Daylight-saving changes handled: the hour repeated when the clocks go back keeps moving forward instead of being dropped as late. |
-| **Detect** | 55 readable YAML rules (Sigma-inspired) with field modifiers, thresholds, distinct counts, ratios, sliding and tumbling windows and ordered sequences. Every rule ships with test fixtures and a runbook; regular expressions run on RE2, so no pattern can hang a run. Your own copy of [Sigma](https://sigmahq.io/) rules can be converted with `prohori rules import-sigma` (of SigmaHQ's 3,164 rules in November 2026, 2,344 convert; the rest are listed with the reason). With `--models`, anomaly detectors (robust z-score, Isolation Forest) also flag source IPs that behave unlike the rest of the log. SSH attacks are counted even when sshd logs host names instead of addresses (`UseDNS`), and a log with millions of alerts stays bounded in memory: the table shows the first 100, JSON streams every alert, and incidents keep a capped number. Known-benign activity is silenced with a reviewed **suppressions file** (reason, owner and expiry date per entry; allow-listed addresses): suppressed alerts are counted and listed, never dropped, and never hide another alert of an incident. |
+| **Detect** | 56 readable YAML rules (Sigma-inspired) with field modifiers, thresholds, distinct counts, ratios, failures no success follows, sliding and tumbling windows and ordered sequences. Every rule ships with test fixtures and a runbook; regular expressions run on RE2, so no pattern can hang a run. Your own copy of [Sigma](https://sigmahq.io/) rules can be converted with `prohori rules import-sigma` (of SigmaHQ's 3,164 rules in November 2026, 2,344 convert; the rest are listed with the reason). With `--models`, anomaly detectors (robust z-score, Isolation Forest) also flag source IPs that behave unlike the rest of the log. SSH attacks are counted even when sshd logs host names instead of addresses (`UseDNS`), and a log with millions of alerts stays bounded in memory: the table shows the first 100, JSON streams every alert, and incidents keep a capped number. Known-benign activity is silenced with a reviewed **suppressions file** (reason, owner and expiry date per entry; allow-listed addresses): suppressed alerts are counted and listed, never dropped, and never hide another alert of an incident. |
 | **Enrich** | IP geolocation, network owner and reputation from local GeoLite2 files, threat-intel blocklists (abuse.ch Feodo Tracker, Spamhaus DROP, Phishing.Database) downloaded only with `prohori intel update` and read offline, AbuseIPDB and VirusTotal, all optional. A blocklist match is evidence, not proof, and earns fewer points when the list's data is old. SQLite cache, daily budgets, rate limiting and bounded retries. Private and documentation addresses never leave the machine. |
 | **Incidents** | Related alerts (same IP, account, request or session within a time gap) become one incident with a points-based score you can read line by line, severity, confidence, MITRE ATT&CK v20.0 mapping, a timeline, recommended actions and stated limitations. Detects sign-ins from an IP or app new to the account, and compares each sign-in with the account's own history: impossible travel (distance and speed, from local GeoLite2 data only), a new country or network, an unusual hour, each with the numbers in its reason. |
 | **Simulate** | Twelve labelled attack scenarios (SSH brute force, password spraying, credential stuffing, token reuse, account takeover, a phished password used from another continent, web scanning, injection, admin misuse, Windows remote-desktop sign-ins, a Windows workstation intrusion seen by Sysmon, an AWS account intrusion seen by CloudTrail) hidden in realistic background activity, byte-identical for a seed, documentation IP addresses only. Used to measure every rule's precision and recall. |
@@ -143,7 +143,7 @@ Everything below runs offline on the synthetic samples in the repository (run fr
 ```bash
 uv run prohori triage samples/logs/account-takeover.jsonl -o triage/   # the whole pipeline
 uv run prohori parse samples/logs/auth.log                      # normalise a log
-uv run prohori detect samples/logs/auth.log                     # run the 55 rules
+uv run prohori detect samples/logs/auth.log                     # run the 56 rules
 uv run prohori enrich 203.0.113.7 --offline                     # look up an IP (demo data)
 uv run prohori incidents samples/logs/account-takeover.jsonl    # group alerts into incidents
 uv run prohori report samples/incidents/INC-50346218c2074354.json -f html -o report.html
@@ -199,7 +199,7 @@ To see it yourself: `uv run prohori incidents samples/logs/account-takeover.json
 | `prohori demo` | Simulate attacks, triage them and show the results; no configuration, offline | [CLI.md](docs/CLI.md#prohori-demo) |
 | `prohori triage FILE` | Log in, incidents and a report per incident out (`--format`, `--redact`, `--online`) | [CLI.md](docs/CLI.md#prohori-triage) |
 | `prohori parse FILE` | Parse and normalise a log; table or JSON Lines | [PARSERS.md](docs/PARSERS.md) |
-| `prohori detect FILE` | Run the 55 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
+| `prohori detect FILE` | Run the 56 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |
 | `prohori rules import-sigma PATH --out DIR` | Convert your copy of Sigma rules for the subset Prohori supports; every rule not converted is listed with the reason | [RULES.md](docs/RULES.md#importing-sigma-rules) |
 | `prohori enrich IP...` | Geolocation and reputation; `--offline` never uses the network | [ENRICHMENT.md](docs/ENRICHMENT.md) |
@@ -234,6 +234,7 @@ usage. The full reference is [docs/CLI.md](docs/CLI.md).
 | PRH-AUTH-009 | Sign-ins for unknown accounts from many addresses | medium | T1110.004 |
 | PRH-AUTH-010 | Successful sign-in after many failures on one account | critical | T1110, T1078 |
 | PRH-AUTH-011 | Failed sign-ins for many accounts across the site | medium | T1110.003 |
+| PRH-AUTH-012 | Failed sign-ins never followed by a success, across the site | medium | T1110.003 |
 | PRH-SESS-001 | Refresh-token reuse | high | T1528, T1550.001 |
 | PRH-ACCT-001 | Sensitive account change shortly after sign-in | high | T1098, T1556.006 |
 | PRH-AUTHZ-001 | Authorisation denials across many resources | medium | T1595.003 |
@@ -311,12 +312,15 @@ Step 28c then fixed the simulator itself: every customer had shared one /24, whi
 password spraying from one provider network under the benign background. With customers spread
 over many networks (address model 2), all rule sets were scored again, the thresholds derived
 again by the same rule, and the per-network rule (PRH-AUTH-007) now catches that spraying in
-every held-out run. The method and its limits are in the
+every held-out run. Spraying spread over many networks (`heldout2`) stayed hidden until 1.3's
+PRH-AUTH-012, which counts failures that no success from the same address follows: with its
+threshold and targets committed before fresh held-out runs were generated, it caught all 5 with
+no false alert (ADR-0055). The method and its limits are in the
 [case study](docs/case-studies/evasion-resistant-rules.md). Before (the frozen 1.0 and step-28b
 rules) and after, on address model 2:
 
 <!-- results:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 55 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 56 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -324,11 +328,11 @@ Generated from `results/rules_eval.json`, simulator address model 2: the frozen 
 | admin-misuse | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | credential-stuffing | 0/5 | 5/5 | 5/5 | 0/5 | 5/5 | 5/5 |
 | injection | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
-| password-spraying | 5/5 | 5/5 | 5/5 | 0/5 | 0/5 | 0/5 |
+| password-spraying | 5/5 | 5/5 | 5/5 | 0/5 | 0/5 | 5/5 |
 | ssh-bruteforce | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | token-reuse | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | web-scanning | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
-| **All attacks** | **35/40** | **40/40** | **40/40** | **30/40** | **35/40** | **35/40** |
+| **All attacks** | **35/40** | **40/40** | **40/40** | **30/40** | **35/40** | **40/40** |
 | False-positive alerts on benign lines | 277 | 277 | 291 | 274 | 274 | 281 |
 
 Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (1.1 rules, step 28b (addresses 2)); 40/40 attacks caught with 309 false-positive alerts (now).
@@ -746,9 +750,10 @@ Prohori is honest about what it does not do:
 - **Rules see only what the logs say.** Request bodies, headers and encrypted traffic are not
   inspected; the web rules use the request line only.
 - **Thresholds can be evaded.** Since 1.1 slow and distributed credential stuffing and SSH
-  guessing are caught, but password spraying spread over many networks still is not (see
-  [How well the rules work](#how-well-the-rules-work)), and every threshold was set against
-  simulated traffic. When sshd logs host names, an attacker who controls their reverse DNS can
+  guessing are caught, and from 1.3 password spraying spread over many networks is caught by
+  what happens after the failures (PRH-AUTH-012), unless it is slower than about 11 accounts an
+  hour (see [How well the rules work](#how-well-the-rules-work)); every threshold was set
+  against simulated traffic, and PRH-AUTH-012's assumes how often real users give up. When sshd logs host names, an attacker who controls their reverse DNS can
   change the name to split the count.
 - **Very large alert counts are trimmed.** `incidents` and `triage` keep at most 1,000 alerts per
   rule and entities and 10,000 of each severity, and say in the incident how many more there

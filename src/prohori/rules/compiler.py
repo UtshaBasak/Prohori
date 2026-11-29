@@ -72,6 +72,15 @@ class CompiledRule:
     def selection_matches(self, name: str, event: Event) -> bool:
         return self.selections[name].matches(event)
 
+    def matches_follow_up(self, event: Event) -> bool:
+        """Whether ``event`` is an aggregate's ``unless_followed`` event (log source checked)."""
+        follow = self.aggregate.unless_followed if self.aggregate is not None else None
+        return (
+            follow is not None
+            and self.matches_logsource(event)
+            and self.selection_matches(follow.selection, event)
+        )
+
     def matches_filter(self, event: Event) -> bool:
         """Whether ``event`` passes the log source and the stateless part of the condition.
 
@@ -161,6 +170,16 @@ def compile_rule(document: object, source: str = "") -> CompileResult:
                     RuleError(
                         ("detection", "aggregate", "ratio", "selection"),
                         f"unknown selection {aggregate.ratio.selection!r}",
+                    )
+                )
+        if aggregate is not None and aggregate.unless_followed is not None:
+            name = aggregate.unless_followed.selection
+            used.add(name)
+            if name not in defined:
+                errors.append(
+                    RuleError(
+                        ("detection", "aggregate", "unless_followed", "selection"),
+                        f"unknown selection {name!r}",
                     )
                 )
         if sequence is not None:

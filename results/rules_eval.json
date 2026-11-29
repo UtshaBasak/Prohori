@@ -185,6 +185,15 @@
           "precision": 1.0,
           "recall": 0.0
         },
+        "PRH-AUTH-012": {
+          "alerts": 42,
+          "true_positives": 42,
+          "false_positives": 0,
+          "attacks_expected": 5,
+          "attacks_detected": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
         "PRH-AUTHZ-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -799,6 +808,15 @@
           "attacks_detected": 0,
           "precision": 1.0,
           "recall": 0.0
+        },
+        "PRH-AUTH-012": {
+          "alerts": 40,
+          "true_positives": 40,
+          "false_positives": 0,
+          "attacks_expected": 5,
+          "attacks_detected": 5,
+          "precision": 1.0,
+          "recall": 1.0
         },
         "PRH-AUTHZ-001": {
           "alerts": 0,
@@ -1434,6 +1452,15 @@
           "precision": 1.0,
           "recall": 0.0
         },
+        "PRH-AUTH-012": {
+          "alerts": 40,
+          "true_positives": 40,
+          "false_positives": 0,
+          "attacks_expected": 5,
+          "attacks_detected": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
         "PRH-AUTHZ-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -1869,7 +1896,7 @@
         "password-spraying": {
           "runs": 5,
           "attacks": 5,
-          "attacks_detected": 0,
+          "attacks_detected": 5,
           "missed_by_rule": {
             "PRH-AUTH-001": 5,
             "PRH-AUTH-002": 5,
@@ -1942,18 +1969,18 @@
     "variants": {
       "default": {
         "without_suppressions": {
-          "alerts": 1215,
-          "true_positives": 589,
+          "alerts": 1257,
+          "true_positives": 631,
           "false_positives": 626,
-          "precision": 0.485,
+          "precision": 0.502,
           "attacks": 60,
           "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 1210,
-          "true_positives": 589,
+          "alerts": 1252,
+          "true_positives": 631,
           "false_positives": 621,
-          "precision": 0.487,
+          "precision": 0.504,
           "attacks": 60,
           "attacks_detected": 60
         },
@@ -1971,18 +1998,18 @@
       },
       "heldout": {
         "without_suppressions": {
-          "alerts": 916,
-          "true_positives": 280,
+          "alerts": 956,
+          "true_positives": 320,
           "false_positives": 636,
-          "precision": 0.306,
+          "precision": 0.335,
           "attacks": 60,
           "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 911,
-          "true_positives": 280,
+          "alerts": 951,
+          "true_positives": 320,
           "false_positives": 631,
-          "precision": 0.307,
+          "precision": 0.336,
           "attacks": 60,
           "attacks_detected": 60
         },
@@ -2000,20 +2027,20 @@
       },
       "heldout2": {
         "without_suppressions": {
-          "alerts": 919,
-          "true_positives": 321,
+          "alerts": 959,
+          "true_positives": 361,
           "false_positives": 598,
-          "precision": 0.349,
+          "precision": 0.376,
           "attacks": 60,
-          "attacks_detected": 55
+          "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 914,
-          "true_positives": 321,
+          "alerts": 954,
+          "true_positives": 361,
           "false_positives": 593,
-          "precision": 0.351,
+          "precision": 0.378,
           "attacks": 60,
-          "attacks_detected": 55
+          "attacks_detected": 60
         },
         "rules": {
           "PRH-ADMIN-001": {

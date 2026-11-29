@@ -159,6 +159,9 @@ spraying attack (30 accounts).
 - **Spraying spread over many networks** (`heldout2`) is still missed by every rule, as stated
   before scoring: no per-network rule can see it at that rate. PRH-AUTH-007 raised 4 alerts on
   `heldout2`, all on credential stuffing whose spread addresses happened to share a /24.
+  (Later: a site-wide count, PRH-AUTH-011 in 1.3, missed it too, ADR-0052; PRH-AUTH-012 in 1.3
+  catches it by the failures no success follows, scored the same way on fresh held-out runs,
+  ADR-0055.)
 - **PRH-AUTH-010 lost its simulated coverage.** Its new threshold (14) is above the account
   takeover's 12 attempts (9 held-out), so it fires in no variant; PRH-AUTH-003 still catches
   every takeover. The rule stays, with its threshold set by the rule, not by the scenario.
