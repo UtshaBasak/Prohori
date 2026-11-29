@@ -64,7 +64,7 @@ x-stage: &stage
 
 services:
   redpanda:
-    image: redpandadata/redpanda:v26.2.7@sha256:43545ee03966431f5451e0b3c1e651b39fbe3eb383360220311021f50133b649
+    image: redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5
     # Not --mode=dev-container, which skips fsync and acknowledges writes before they reach the
     # disk: a host crash could lose messages the stages had already committed past. The image's
     # own redpanda.yaml is a developer configuration too, so fsync and write caching are set
@@ -103,7 +103,7 @@ services:
     # Runs once per 'up' and exits (pipeline/redpanda/init.sh): turns write caching off on a
     # cluster an earlier version created, creates or updates the three SASL/SCRAM users with
     # their least-privilege ACLs, and turns SASL on. Safe to run again with new passwords.
-    image: redpandadata/redpanda:v26.2.7@sha256:43545ee03966431f5451e0b3c1e651b39fbe3eb383360220311021f50133b649
+    image: redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5
     depends_on:
       redpanda:
         condition: service_healthy
@@ -117,7 +117,7 @@ services:
     mem_limit: 128m
 
   postgres:
-    image: postgres:17.11-alpine@sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     environment:
       POSTGRES_USER: prohori
       POSTGRES_PASSWORD: ${PROHORI_POSTGRES_PASSWORD:-prohori}
@@ -140,7 +140,7 @@ services:
     # Runs once per 'up' and exits, as the superuser: creates the application role and the
     # schemas it owns, and Grafana's and Airflow's roles. Idempotent, so it also upgrades a
     # database created by an earlier version of the stack (ownership moves to prohori_app).
-    image: postgres:17.11-alpine@sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     user: postgres
     depends_on:
       postgres:
@@ -163,7 +163,7 @@ services:
     mem_limit: 64m
 
   grafana:
-    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     depends_on:
       warehouse-init:
         condition: service_completed_successfully
