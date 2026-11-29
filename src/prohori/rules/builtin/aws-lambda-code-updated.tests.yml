@@ -34,3 +34,14 @@ cases:
       parser: cloudtrail
       lines:
         - '{"eventVersion":"1.11","userIdentity":{"type":"IAMUser","principalId":"AIDAEXAMPLEUSER8","arn":"arn:aws:iam::111122223333:user/it-admin","accountId":"111122223333","accessKeyId":"ASIAEXAMPLEKEY01","userName":"it-admin"},"eventTime":"2026-10-24T14:00:00Z","eventSource":"lambda.amazonaws.com","eventName":"UpdateFunctionCode20150331v2","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.50","userAgent":"aws-cli/2.17.50","requestParameters":{"functionName":"invoice-export","publish":true},"responseElements":null,"requestID":"7f6c3a1e-0000-4000-8000-000000000001","eventID":"0b9f2c4d-0000-4000-8000-000000000001","readOnly":false,"eventType":"AwsApiCall","managementEvent":true,"recipientAccountId":"111122223333","eventCategory":"Management"}'
+
+  - name: a pipeline's web-identity session and CloudFormation do not alert
+    expect: {alerts: 0}
+    events:
+      - {user.name: ci-deploy/gh-actions-9101, extra.web_identity_provider: token.actions.githubusercontent.com}
+      - {user.name: deployer, extra.invoked_by: cloudformation.amazonaws.com}
+
+  - name: a role session without web identity still alerts
+    expect: {alerts: 1}
+    events:
+      - {user.name: admin-role/laptop, extra.identity_type: AssumedRole}

@@ -66,7 +66,7 @@
       "aws-intrusion": {
         "runs": 5,
         "attack_incidents": 9,
-        "benign_incidents": 199,
+        "benign_incidents": 8,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -272,7 +272,7 @@
       "aws-intrusion": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 234,
+        "benign_incidents": 8,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -478,7 +478,7 @@
       "aws-intrusion": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 202,
+        "benign_incidents": 8,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -654,7 +654,7 @@
       "0.05": {
         "runs": 60,
         "attack_incidents": 127,
-        "benign_incidents": 563,
+        "benign_incidents": 372,
         "attack_incidents_with": {
           "impossible_travel": 11,
           "new_country": 11,
@@ -671,7 +671,7 @@
       "0.1": {
         "runs": 60,
         "attack_incidents": 127,
-        "benign_incidents": 563,
+        "benign_incidents": 372,
         "attack_incidents_with": {
           "impossible_travel": 11,
           "new_country": 11,
@@ -688,7 +688,7 @@
       "0.2": {
         "runs": 60,
         "attack_incidents": 127,
-        "benign_incidents": 563,
+        "benign_incidents": 372,
         "attack_incidents_with": {
           "impossible_travel": 9,
           "new_country": 8,

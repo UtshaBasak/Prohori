@@ -221,10 +221,20 @@ def test_hidden_user_name() -> None:
             {
                 "type": "AssumedRole",
                 "arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/ci-deploy/gh-actions-9101",
-                "sessionContext": {"sessionIssuer": {"userName": "ci-deploy"}},
+                "sessionContext": {
+                    "sessionIssuer": {"userName": "ci-deploy"},
+                    "webIdFederationData": {
+                        "federatedProvider": f"arn:aws:iam::{ACCOUNT}:oidc-provider/"
+                        "token.actions.githubusercontent.com",
+                        "attributes": {},
+                    },
+                },
             },
             "ci-deploy/gh-actions-9101",
-            {"session_issuer": "ci-deploy"},
+            {
+                "session_issuer": "ci-deploy",
+                "web_identity_provider": "token.actions.githubusercontent.com",
+            },
         ),
         (
             {"type": "FederatedUser", "arn": f"arn:aws:sts::{ACCOUNT}:federated-user/bob"},

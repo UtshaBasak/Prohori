@@ -103,7 +103,7 @@ verified ATT&CK tags.
 | PRH-AWS-009 | medium | CloudTrail event selectors changed | `aws.cloudtrail.put_event_selectors`, `put_advanced_event_selectors` or `put_insight_selectors` (experimental, from 1.3) |
 | PRH-AWS-010 | medium | AWS S3 bucket deleted | successful `aws.s3.delete_bucket`; the trail's own bucket cannot be told apart (experimental, from 1.3) |
 | PRH-AWS-011 | medium | Many S3 objects read by one identity | successful `aws.s3.get_object` data events for >= 100 distinct `extra.object_key` per `user.id` in 10 min (experimental, from 1.3) |
-| PRH-AWS-012 | low | AWS Lambda function code or configuration changed | successful `aws.lambda.create_function*`, `update_function_code*` or `update_function_configuration*` (experimental, from 1.3) |
+| PRH-AWS-012 | low | AWS Lambda function code or configuration changed | successful `aws.lambda.create_function*`, `update_function_code*` or `update_function_configuration*`, except by a role session from an OpenID Connect provider (a CI/CD pipeline) or by CloudFormation (experimental, from 1.3) |
 | PRH-AZ-001 | medium | Azure role assigned | successful `azure.authorization.roleassignments.write` (experimental, from 1.3) |
 | PRH-AZ-002 | high | Azure diagnostic setting or activity log alert deleted | successful `azure.insights.diagnosticsettings.delete`, `azure.insights.activitylogalerts.delete` or `azure.aadiam.diagnosticsettings.delete` (experimental, from 1.3) |
 | PRH-GCP-001 | medium | Google Cloud IAM policy changed | successful `gcp.*.set_iam_policy` (experimental, from 1.3) |
