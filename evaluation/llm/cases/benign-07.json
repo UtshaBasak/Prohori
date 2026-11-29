@@ -9,7 +9,7 @@
     "seed": 1
   },
   "incident": {
-    "id": "INC-418986f7cc7dbc66",
+    "id": "INC-cc9a5ac90d4cd4b1",
     "title": "Sensitive account change shortly after sign-in",
     "status": "open",
     "severity": "high",
@@ -24,7 +24,7 @@
         "points": 15.0
       }
     ],
-    "first_seen": "2026-10-23T21:55:05.562000Z",
+    "first_seen": "2026-10-23T22:07:10.608000Z",
     "last_seen": "2026-10-23T22:13:17.299000Z",
     "entities": {
       "source.ip": [
@@ -39,20 +39,20 @@
     },
     "alerts": [
       {
-        "id": "alr-1c91faf21062dbd0525e3ed5",
+        "id": "alr-12374a03c4baf715dee79917",
         "detector_id": "PRH-ACCT-001",
         "detector_kind": "rule",
         "title": "Sensitive account change shortly after sign-in",
         "severity": "high",
         "score": 75.0,
         "event_ids": [
-          "evt-41ffa24739a862d2384ff6f6",
+          "evt-39f680f248aaa410e9210c80",
           "evt-f282879a7c3943d0328e615c"
         ],
         "entities": {
           "user.id": "u-1001"
         },
-        "first_seen": "2026-10-23T21:55:05.562000Z",
+        "first_seen": "2026-10-23T22:07:10.608000Z",
         "last_seen": "2026-10-23T22:13:17.299000Z",
         "attack": [
           "attack.persistence",
@@ -67,9 +67,9 @@
     ],
     "timeline": [
       {
-        "timestamp": "2026-10-23T21:55:05.562000Z",
+        "timestamp": "2026-10-23T22:07:10.608000Z",
         "description": "[app-security] auth.signin.success (success), account u-1001, from 192.0.2.81, POST /api/auth/signin, client android/10203",
-        "event_id": "evt-41ffa24739a862d2384ff6f6",
+        "event_id": "evt-39f680f248aaa410e9210c80",
         "account": "u-1001",
         "source_ip": "192.0.2.81"
       },
@@ -83,7 +83,7 @@
       {
         "timestamp": "2026-10-23T22:13:17.299000Z",
         "description": "Alert PRH-ACCT-001 (high): Sensitive account change shortly after sign-in",
-        "alert_id": "alr-1c91faf21062dbd0525e3ed5"
+        "alert_id": "alr-12374a03c4baf715dee79917"
       }
     ],
     "indicators": [

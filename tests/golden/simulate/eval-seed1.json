@@ -47,12 +47,12 @@
           "recall": null
         },
         "PRH-ACCT-001": {
-          "alerts": 69,
+          "alerts": 73,
           "true_positives": 3,
-          "false_positives": 66,
+          "false_positives": 70,
           "attacks_expected": 2,
           "attacks_detected": 2,
-          "precision": 0.043,
+          "precision": 0.041,
           "recall": 1.0
         },
         "PRH-ADMIN-001": {
@@ -452,7 +452,7 @@
             "PRH-AUTH-010": 1
           },
           "false_positives_by_rule": {
-            "PRH-ACCT-001": 7
+            "PRH-ACCT-001": 8
           }
         },
         "admin-misuse": {
@@ -461,7 +461,7 @@
           "attacks_detected": 1,
           "missed_by_rule": {},
           "false_positives_by_rule": {
-            "PRH-ACCT-001": 16,
+            "PRH-ACCT-001": 18,
             "PRH-ADMIN-001": 1
           }
         },
@@ -493,7 +493,7 @@
           "attacks_detected": 1,
           "missed_by_rule": {},
           "false_positives_by_rule": {
-            "PRH-ACCT-001": 8
+            "PRH-ACCT-001": 9
           }
         },
         "injection": {
@@ -569,12 +569,12 @@
           "recall": null
         },
         "PRH-ACCT-001": {
-          "alerts": 66,
+          "alerts": 69,
           "true_positives": 3,
-          "false_positives": 63,
+          "false_positives": 66,
           "attacks_expected": 2,
           "attacks_detected": 2,
-          "precision": 0.045,
+          "precision": 0.043,
           "recall": 1.0
         },
         "PRH-ADMIN-001": {
@@ -1024,7 +1024,7 @@
           "attacks_detected": 1,
           "missed_by_rule": {},
           "false_positives_by_rule": {
-            "PRH-ACCT-001": 7
+            "PRH-ACCT-001": 9
           }
         },
         "injection": {
@@ -1061,7 +1061,7 @@
           "attacks_detected": 1,
           "missed_by_rule": {},
           "false_positives_by_rule": {
-            "PRH-ACCT-001": 14
+            "PRH-ACCT-001": 15
           }
         },
         "web-scanning": {
@@ -1111,13 +1111,13 @@
           "recall": null
         },
         "PRH-ACCT-001": {
-          "alerts": 59,
-          "true_positives": 1,
-          "false_positives": 58,
+          "alerts": 63,
+          "true_positives": 3,
+          "false_positives": 60,
           "attacks_expected": 2,
-          "attacks_detected": 1,
-          "precision": 0.017,
-          "recall": 0.5
+          "attacks_detected": 2,
+          "precision": 0.048,
+          "recall": 1.0
         },
         "PRH-ADMIN-001": {
           "alerts": 2,
@@ -1564,12 +1564,10 @@
         "impossible-travel": {
           "runs": 1,
           "attacks": 1,
-          "attacks_detected": 0,
-          "missed_by_rule": {
-            "PRH-ACCT-001": 1
-          },
+          "attacks_detected": 1,
+          "missed_by_rule": {},
           "false_positives_by_rule": {
-            "PRH-ACCT-001": 11
+            "PRH-ACCT-001": 12
           }
         },
         "injection": {
@@ -1607,7 +1605,7 @@
           "attacks_detected": 1,
           "missed_by_rule": {},
           "false_positives_by_rule": {
-            "PRH-ACCT-001": 7
+            "PRH-ACCT-001": 8
           }
         },
         "web-scanning": {
@@ -1654,18 +1652,18 @@
     "variants": {
       "default": {
         "without_suppressions": {
-          "alerts": 190,
+          "alerts": 194,
           "true_positives": 118,
-          "false_positives": 72,
-          "precision": 0.621,
+          "false_positives": 76,
+          "precision": 0.608,
           "attacks": 12,
           "attacks_detected": 12
         },
         "with_suppressions": {
-          "alerts": 189,
+          "alerts": 193,
           "true_positives": 118,
-          "false_positives": 71,
-          "precision": 0.624,
+          "false_positives": 75,
+          "precision": 0.611,
           "attacks": 12,
           "attacks_detected": 12
         },
@@ -1683,18 +1681,18 @@
       },
       "heldout": {
         "without_suppressions": {
-          "alerts": 121,
+          "alerts": 124,
           "true_positives": 52,
-          "false_positives": 69,
-          "precision": 0.43,
+          "false_positives": 72,
+          "precision": 0.419,
           "attacks": 12,
           "attacks_detected": 12
         },
         "with_suppressions": {
-          "alerts": 120,
+          "alerts": 123,
           "true_positives": 52,
-          "false_positives": 68,
-          "precision": 0.433,
+          "false_positives": 71,
+          "precision": 0.423,
           "attacks": 12,
           "attacks_detected": 12
         },
@@ -1712,20 +1710,20 @@
       },
       "heldout2": {
         "without_suppressions": {
-          "alerts": 122,
-          "true_positives": 58,
-          "false_positives": 64,
-          "precision": 0.475,
+          "alerts": 126,
+          "true_positives": 60,
+          "false_positives": 66,
+          "precision": 0.476,
           "attacks": 12,
-          "attacks_detected": 10
+          "attacks_detected": 11
         },
         "with_suppressions": {
-          "alerts": 121,
-          "true_positives": 58,
-          "false_positives": 63,
-          "precision": 0.479,
+          "alerts": 125,
+          "true_positives": 60,
+          "false_positives": 65,
+          "precision": 0.48,
           "attacks": 12,
-          "attacks_detected": 10
+          "attacks_detected": 11
         },
         "rules": {
           "PRH-ADMIN-001": {

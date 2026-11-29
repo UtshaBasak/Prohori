@@ -9,11 +9,11 @@
     "seed": 1
   },
   "incident": {
-    "id": "INC-316e666c318f5362",
+    "id": "INC-a8f9ff70c981b15f",
     "title": "Sensitive account change shortly after sign-in",
     "status": "open",
     "severity": "high",
-    "score": 50.0,
+    "score": 60.0,
     "score_breakdown": [
       {
         "reason": "Most severe alert: PRH-ACCT-001 (high)",
@@ -22,13 +22,17 @@
       {
         "reason": "Sensitive account or admin change: account.password.changed",
         "points": 15.0
+      },
+      {
+        "reason": "Sign-in to u-1002 from 192.0.2.160, an IP not seen for this account before (1 earlier IP)",
+        "points": 10.0
       }
     ],
-    "first_seen": "2026-10-24T12:05:26.778000Z",
+    "first_seen": "2026-10-24T12:08:52.330000Z",
     "last_seen": "2026-10-24T12:09:32.190000Z",
     "entities": {
       "source.ip": [
-        "192.0.2.28"
+        "192.0.2.160"
       ],
       "user.email_hash": [
         "056283803f260725097de8ab012f7716"
@@ -39,20 +43,20 @@
     },
     "alerts": [
       {
-        "id": "alr-48ce0d6b0ef1f33bff01a7f9",
+        "id": "alr-164b67a3cdbeb51e4f70d061",
         "detector_id": "PRH-ACCT-001",
         "detector_kind": "rule",
         "title": "Sensitive account change shortly after sign-in",
         "severity": "high",
         "score": 75.0,
         "event_ids": [
-          "evt-04b56829d6905f7c47b9ef6c",
+          "evt-c60b90cd56f692c6ac5a4d50",
           "evt-40d61d24a5ef732e6b615353"
         ],
         "entities": {
           "user.id": "u-1002"
         },
-        "first_seen": "2026-10-24T12:05:26.778000Z",
+        "first_seen": "2026-10-24T12:08:52.330000Z",
         "last_seen": "2026-10-24T12:09:32.190000Z",
         "attack": [
           "attack.persistence",
@@ -67,11 +71,11 @@
     ],
     "timeline": [
       {
-        "timestamp": "2026-10-24T12:05:26.778000Z",
-        "description": "[app-security] auth.signin.success (success), account u-1002, from 192.0.2.28, POST /api/auth/signin, client android/10203",
-        "event_id": "evt-04b56829d6905f7c47b9ef6c",
+        "timestamp": "2026-10-24T12:08:52.330000Z",
+        "description": "[app-security] auth.signin.success (success), account u-1002, from 192.0.2.160, POST /api/auth/signin, client android/10203",
+        "event_id": "evt-c60b90cd56f692c6ac5a4d50",
         "account": "u-1002",
-        "source_ip": "192.0.2.28"
+        "source_ip": "192.0.2.160"
       },
       {
         "timestamp": "2026-10-24T12:09:32.190000Z",
@@ -83,15 +87,10 @@
       {
         "timestamp": "2026-10-24T12:09:32.190000Z",
         "description": "Alert PRH-ACCT-001 (high): Sensitive account change shortly after sign-in",
-        "alert_id": "alr-48ce0d6b0ef1f33bff01a7f9"
+        "alert_id": "alr-164b67a3cdbeb51e4f70d061"
       }
     ],
     "indicators": [
-      {
-        "type": "ip",
-        "value": "192.0.2.28",
-        "enrichment": []
-      },
       {
         "type": "user_agent",
         "value": "okhttp/4.12.0",
@@ -114,9 +113,7 @@
     ],
     "confidence": "medium",
     "limitations": [
-      "Enrichment not run: IP reputation and location were not considered",
       "Single log source (app-security): no other log corroborates it",
-      "No earlier sign-in to u-1002 in the input: could not tell whether 192.0.2.28 is new for it",
       "Possible benign cause for PRH-ACCT-001: The account owner changing their own settings after signing in",
       "Possible benign cause for PRH-ACCT-001: Support staff helping a user recover an account"
     ]

@@ -33,6 +33,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Airflow enrichment job downloads the lists named in `PROHORI_INTEL_LISTS`. Each list's terms
   are in docs/LICENSES.md (ADR-0049).
 
+### Changed
+
+- **Sequence rules follow the latest first step** (ADR-0051). While a sequence waits for its
+  next step, a newer first step (a later sign-in) restarts its window instead of being ignored,
+  so PRH-ACCT-001 matches an attacker who signs in while the owner's 30-minute window is still
+  open. Its recall on the simulator is now 100 % in every variant. Alert and incident ids that
+  included an earlier sign-in change; the sample incident is now `INC-50346218c2074354`.
+
 ## [1.2.0] - 2026-11-28
 
 More log sources. Prohori now reads network sensors, Windows hosts, the systemd journal and AWS

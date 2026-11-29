@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Incident | `INC-ee7c8818fbb34989` |
+| Incident | `INC-50346218c2074354` |
 | Status | open |
 | Severity | **critical** (score 100) |
 | Confidence | high |
@@ -63,17 +63,17 @@ No enrichment.
 
 ## Evidence
 
-### `PRH-AUTH-003` Successful sign-in after many failures from one IP (critical)
-
-- 2026-10-24 21:10:00 UTC to 2026-10-24 21:11:05 UTC
-- 5 x failure then 1 x success for source.ip=203.0.113.7 within 15m
-- Events: `evt-98e13f6d307f2e3be16558ed`, `evt-ef2ea440d254bf4a8d4680f6`, `evt-1ee56267cc7a1b10b9494687`, `evt-bbc30d1e50633effa8d81596`, `evt-c17a57243deeaf70a93c331e`, `evt-d921c9a6c26404450a3b9d46`
-
 ### `PRH-AUTH-001` Brute-force sign-in attempts from one IP (high)
 
 - 2026-10-24 21:10:00 UTC to 2026-10-24 21:10:27 UTC
 - 10 matching events (threshold 10) for source.ip=203.0.113.7 within a 5m window
 - Events: `evt-98e13f6d307f2e3be16558ed`, `evt-ef2ea440d254bf4a8d4680f6`, `evt-1ee56267cc7a1b10b9494687`, `evt-bbc30d1e50633effa8d81596`, `evt-c17a57243deeaf70a93c331e`, `evt-e324aaa8ec2561e6cd038ca7`, `evt-ada9bb363aaf4af58d44c821`, `evt-c480d3039cfb186a6c233449`, `evt-3b80f435be26e14e36c3ac89`, `evt-b1604296ea5f5716a233d047`
+
+### `PRH-AUTH-003` Successful sign-in after many failures from one IP (critical)
+
+- 2026-10-24 21:10:15 UTC to 2026-10-24 21:11:05 UTC
+- 5 x failure then 1 x success for source.ip=203.0.113.7 within 15m
+- Events: `evt-e324aaa8ec2561e6cd038ca7`, `evt-ada9bb363aaf4af58d44c821`, `evt-c480d3039cfb186a6c233449`, `evt-3b80f435be26e14e36c3ac89`, `evt-b1604296ea5f5716a233d047`, `evt-d921c9a6c26404450a3b9d46`
 
 ### `PRH-ACCT-001` Sensitive account change shortly after sign-in (high)
 
@@ -164,7 +164,7 @@ Confidence: **high**.
 - Incident built with: prohori 1.2.0 (enrichment: offline)
 - Report rendered with: prohori 1.2.0
 - ATT&CK: Enterprise v20.0
-- Incident file: `INC-ee7c8818fbb34989.json`, SHA-256 `b46992258843c17e864f46ab9f9867e561eed6dacf679c2a17a5af72b320341c`
+- Incident file: `INC-50346218c2074354.json`, SHA-256 `377ac89250e8f287b5b55d31e45fcbd4db0c67776cabc27e69790643ae3f136d`
 
 ### Privacy
 

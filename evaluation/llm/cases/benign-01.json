@@ -9,7 +9,7 @@
     "seed": 1
   },
   "incident": {
-    "id": "INC-ea649e51a7002d11",
+    "id": "INC-47289d7da5d78755",
     "title": "Sensitive account change shortly after sign-in",
     "status": "open",
     "severity": "high",
@@ -24,7 +24,7 @@
         "points": 15.0
       }
     ],
-    "first_seen": "2026-10-24T06:29:30.332000Z",
+    "first_seen": "2026-10-24T06:35:41.855000Z",
     "last_seen": "2026-10-24T06:38:53.254000Z",
     "entities": {
       "source.ip": [
@@ -39,20 +39,20 @@
     },
     "alerts": [
       {
-        "id": "alr-21f47829f5ba472fb1a9ce11",
+        "id": "alr-73b859227b112429214d801b",
         "detector_id": "PRH-ACCT-001",
         "detector_kind": "rule",
         "title": "Sensitive account change shortly after sign-in",
         "severity": "high",
         "score": 75.0,
         "event_ids": [
-          "evt-fe1e68f79914694adadb3d26",
+          "evt-f7f3b055f4dddca402e2c38d",
           "evt-3d52c5836fb3a9edeb78268d"
         ],
         "entities": {
           "user.id": "u-1039"
         },
-        "first_seen": "2026-10-24T06:29:30.332000Z",
+        "first_seen": "2026-10-24T06:35:41.855000Z",
         "last_seen": "2026-10-24T06:38:53.254000Z",
         "attack": [
           "attack.persistence",
@@ -67,9 +67,9 @@
     ],
     "timeline": [
       {
-        "timestamp": "2026-10-24T06:29:30.332000Z",
+        "timestamp": "2026-10-24T06:35:41.855000Z",
         "description": "[app-security] auth.signin.success (success), account u-1039, from 2001:db8:2713::f514:d171, POST /api/auth/signin, client web",
-        "event_id": "evt-fe1e68f79914694adadb3d26",
+        "event_id": "evt-f7f3b055f4dddca402e2c38d",
         "account": "u-1039",
         "source_ip": "2001:db8:2713::f514:d171"
       },
@@ -83,7 +83,7 @@
       {
         "timestamp": "2026-10-24T06:38:53.254000Z",
         "description": "Alert PRH-ACCT-001 (high): Sensitive account change shortly after sign-in",
-        "alert_id": "alr-21f47829f5ba472fb1a9ce11"
+        "alert_id": "alr-73b859227b112429214d801b"
       }
     ],
     "indicators": [
@@ -116,7 +116,6 @@
     "limitations": [
       "Enrichment not run: IP reputation and location were not considered",
       "Single log source (app-security): no other log corroborates it",
-      "No earlier sign-in to u-1039 in the input: could not tell whether 2001:db8:2713::f514:d171 is new for it",
       "Possible benign cause for PRH-ACCT-001: The account owner changing their own settings after signing in",
       "Possible benign cause for PRH-ACCT-001: Support staff helping a user recover an account"
     ]

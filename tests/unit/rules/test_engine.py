@@ -220,10 +220,74 @@ class TestSequence:
         (alert,) = run([sequence_rule()], events)[0]
         assert alert.first_seen == T0 + timedelta(seconds=700)
 
-    def test_extra_failures_after_first_step_are_ignored(self) -> None:
+    def test_a_newer_first_step_moves_a_waiting_window(self) -> None:
+        # Failures 3 to 5 complete step 1 again before any success: the window follows them.
         events = [ev(i) for i in range(6)] + [ev(10, action="auth.signin.success")]
         (alert,) = run([sequence_rule()], events)[0]
         assert len(alert.event_ids) == 4
+        assert alert.first_seen == T0 + timedelta(seconds=3)
+
+    def test_a_second_first_step_inside_the_window_is_not_lost(self) -> None:
+        # The owner signs in; the attacker signs in 29 minutes later and changes the account 2
+        # minutes after that, outside the owner's window but inside the attacker's.
+        change = rule(
+            {
+                "signin": SUCCESS,
+                "change": {"event.action": "account.bkash.changed"},
+                "sequence": {
+                    "by": ["user.id"],
+                    "within": "30m",
+                    "steps": [{"selection": "signin"}, {"selection": "change"}],
+                },
+                "condition": "sequence",
+            }
+        )
+        owner = ev(0, action="auth.signin.success", ip="192.0.2.1", user__id="u-1")
+        attacker = ev(29 * 60, action="auth.signin.success", user__id="u-1")
+        changed = ev(31 * 60, action="account.bkash.changed", user__id="u-1")
+        (alert,) = run([change], [owner, attacker, changed])[0]
+        assert alert.event_ids == (attacker.id, changed.id)
+
+    def test_progress_after_step_one_is_kept(self) -> None:
+        three = rule(
+            {
+                "failure": FAILURE,
+                "success": SUCCESS,
+                "change": {"event.action": "account.password.changed"},
+                "sequence": {
+                    "by": ["source.ip"],
+                    "within": "10m",
+                    "steps": [
+                        {"selection": "failure"},
+                        {"selection": "success"},
+                        {"selection": "change"},
+                    ],
+                },
+                "condition": "sequence",
+            }
+        )
+        events = [
+            ev(0),
+            ev(10, action="auth.signin.success"),
+            ev(20),  # step 2 has matched: this failure does not restart the sequence
+            ev(30, action="account.password.changed"),
+        ]
+        (alert,) = run([three], events)[0]
+        assert alert.first_seen == T0
+
+    def test_expiry_keeps_first_step_matches_in_the_window(self) -> None:
+        # Two failures shortly before the window of the first three ends count towards the next.
+        events = [
+            ev(0),
+            ev(1),
+            ev(2),
+            ev(598),
+            ev(599),
+            ev(600),  # expires the first sequence; with 598 and 599 it completes step 1 again
+            ev(601, action="auth.signin.success"),
+        ]
+        (alert,) = run([sequence_rule()], events)[0]
+        assert alert.first_seen == T0 + timedelta(seconds=598)
 
     def test_expired_sequence_restarts_with_the_event(self) -> None:
         events = [

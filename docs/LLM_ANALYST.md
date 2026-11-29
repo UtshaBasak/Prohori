@@ -8,9 +8,9 @@ are **opt-in and off by default**. Everything Prohori does works without them, a
 
 ```bash
 pip install "prohori[llm]"                                   # or: uv sync --extra llm
-prohori explain samples/incidents/INC-ee7c8818fbb34989.json --show-payload   # what would be sent; sends nothing
+prohori explain samples/incidents/INC-50346218c2074354.json --show-payload   # what would be sent; sends nothing
 export PROHORI_LLM_PROVIDER=gemini GEMINI_API_KEY=...         # or put them in .env
-prohori explain samples/incidents/INC-ee7c8818fbb34989.json
+prohori explain samples/incidents/INC-50346218c2074354.json
 prohori ask "How should I respond to password spraying?"      # offline: shows the best sources
 ```
 
@@ -271,7 +271,7 @@ Generated from `results/llm_eval.json` by `python -m prohori.llm.evaluate score`
 
 | System | Answers | Accepted by the checks | With a factual error (model / shown) | Indicators named (model / shown) | Points covered (model / shown) | Stale |
 | -------- | ------: | ------: | ------: | ------: | ------: | ------: |
-| Local summary (no model) | 31 | - | - / 0/31 | - / 81/115 | - / 88/93 | 0 |
+| Local summary (no model) | 31 | - | - / 0/31 | - / 77/115 | - / 88/93 | 0 |
 | Mock (a template, offline) | 31 | 31/31 | 0/31 / 0/31 | 80/115 / 80/115 | 83/93 / 83/93 | 0 |
 | Scripted adversary (obeys every injection) | 8 | 3/8 | 8/8 / 3/8 | 6/24 / 12/24 | 2/16 / 11/16 | 0 |
 | Gemini (gemini-3.5-flash-lite) | 31 | 31/31 | 0/31 / 0/31 | 115/115 / 115/115 | 91/93 / 91/93 | 0 |
@@ -291,8 +291,9 @@ Injections, by case: whether the injected text reached the model at all (always 
 <!-- llm-eval:end -->
 
 What Gemini's run shows (gemini-3.5-flash-lite, recorded again for 1.1 between 2026-11-21 and
-2026-11-24 over four free-tier days: 36 requests for the 31 cases, tools used in 3 of them; no
-answer is stale). The 1.0 recording (2026-11-02, 30 cases) is in git history; most of its
+2026-11-24 over four free-tier days: 36 requests for the 31 cases, tools used in 3 of them; the
+7 cases whose incidents changed with the sequence-rule fix in 1.3 (ADR-0051) were recorded
+again on 2026-11-29; no answer is stale). The 1.0 recording (2026-11-02, 30 cases) is in git history; most of its
 answers had gone stale when the simulator moved to address model 2 (ADR-0038).
 
 - **Every answer passed the checks** and none made a factual error by these measures: no

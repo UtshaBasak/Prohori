@@ -32,7 +32,7 @@
       "account-takeover": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 46,
+        "benign_incidents": 49,
         "attack_incidents_with": {
           "impossible_travel": 5,
           "new_country": 5,
@@ -49,7 +49,7 @@
       "admin-misuse": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 75,
+        "benign_incidents": 77,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -83,7 +83,7 @@
       "credential-stuffing": {
         "runs": 5,
         "attack_incidents": 21,
-        "benign_incidents": 53,
+        "benign_incidents": 56,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -100,7 +100,7 @@
       "impossible-travel": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 49,
+        "benign_incidents": 53,
         "attack_incidents_with": {
           "impossible_travel": 5,
           "new_country": 5,
@@ -134,7 +134,7 @@
       "password-spraying": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 48,
+        "benign_incidents": 50,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -168,7 +168,7 @@
       "token-reuse": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 60,
+        "benign_incidents": 64,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -237,10 +237,10 @@
     "heldout": {
       "account-takeover": {
         "runs": 5,
-        "attack_incidents": 7,
-        "benign_incidents": 46,
+        "attack_incidents": 6,
+        "benign_incidents": 48,
         "attack_incidents_with": {
-          "impossible_travel": 6,
+          "impossible_travel": 5,
           "new_country": 5,
           "new_network": 0,
           "unusual_hour": 0
@@ -248,14 +248,14 @@
         "benign_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
-          "new_network": 3,
+          "new_network": 4,
           "unusual_hour": 0
         }
       },
       "admin-misuse": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 78,
+        "benign_incidents": 79,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 5,
@@ -288,17 +288,17 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 39,
-        "benign_incidents": 46,
+        "attack_incidents": 40,
+        "benign_incidents": 50,
         "attack_incidents_with": {
-          "impossible_travel": 0,
-          "new_country": 0,
+          "impossible_travel": 1,
+          "new_country": 1,
           "new_network": 0,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
           "impossible_travel": 1,
-          "new_country": 1,
+          "new_country": 0,
           "new_network": 3,
           "unusual_hour": 0
         }
@@ -306,7 +306,7 @@
       "impossible-travel": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 41,
+        "benign_incidents": 46,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -340,7 +340,7 @@
       "password-spraying": {
         "runs": 5,
         "attack_incidents": 25,
-        "benign_incidents": 39,
+        "benign_incidents": 43,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -374,7 +374,7 @@
       "token-reuse": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 58,
+        "benign_incidents": 61,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -443,10 +443,10 @@
     "heldout2": {
       "account-takeover": {
         "runs": 5,
-        "attack_incidents": 6,
+        "attack_incidents": 5,
         "benign_incidents": 45,
         "attack_incidents_with": {
-          "impossible_travel": 6,
+          "impossible_travel": 5,
           "new_country": 5,
           "new_network": 0,
           "unusual_hour": 0
@@ -461,7 +461,7 @@
       "admin-misuse": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 77,
+        "benign_incidents": 79,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 5,
@@ -494,25 +494,25 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 37,
-        "benign_incidents": 45,
+        "attack_incidents": 36,
+        "benign_incidents": 48,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
-          "new_network": 1,
+          "new_network": 0,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
-          "new_network": 0,
+          "new_network": 1,
           "unusual_hour": 0
         }
       },
       "impossible-travel": {
         "runs": 5,
-        "attack_incidents": 2,
-        "benign_incidents": 49,
+        "attack_incidents": 5,
+        "benign_incidents": 50,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -546,7 +546,7 @@
       "password-spraying": {
         "runs": 5,
         "attack_incidents": 0,
-        "benign_incidents": 46,
+        "benign_incidents": 48,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -580,7 +580,7 @@
       "token-reuse": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 43,
+        "benign_incidents": 46,
         "attack_incidents_with": {
           "impossible_travel": 1,
           "new_country": 1,

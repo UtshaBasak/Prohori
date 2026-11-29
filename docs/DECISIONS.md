@@ -2528,6 +2528,33 @@ incident context, like novelty (ADR-0014).
 runs, the country proxy only as a new network, the network proxy not at all. Background false
 signals are few, mostly customers who also sign in through a shared office address on another
 network. The simulator puts every customer in one city, so it cannot measure geolocation error;
-the thresholds are set for it instead. PRH-ACCT-001 misses `heldout2` in 3 of 5 runs because of
-the sequence semantics (after a sign-in opens the 30-minute window, later sign-ins do not open
-a new one until it expires), a follow-up for the rule engine.
+the thresholds are set for it instead. PRH-ACCT-001 missed `heldout2` in 3 of 5 runs because of
+the sequence semantics, fixed in ADR-0051.
+
+## ADR-0051: A waiting sequence follows the latest first step
+
+- **Date:** 2026-11-29
+- **Status:** Accepted
+
+**Context.** A sequence rule's window opened at its first step and, until it expired, later
+first-step events were ignored (ADR-0009, step 11). For PRH-ACCT-001 (a sign-in, then a
+sensitive change within 30 minutes) that meant an attacker who signed in while the owner's
+window was open was never matched if the change came after the owner's window closed: step 38's
+`impossible-travel` scenario missed 3 of 5 `heldout2` attacks that way. The same pattern let a
+long password-guessing run expire PRH-AUTH-003's window before the success.
+
+**Decision.** While step 1 has completed but no later step has matched, new step-1 events build
+up a fresh first step; when it completes, the sequence restarts from it. Once a later step has
+matched, step-1 events no longer restart it, so a multi-step sequence in progress is kept. When
+a sequence expires, step-1 matches still inside the window count towards the next one. A change
+after the latest sign-in is matched if it falls within the window of that sign-in, which covers
+every change the old rule matched after a later sign-in (it was processed before that sign-in
+arrived), so no alert is lost; the alert lists the latest sign-in.
+
+**Consequences.** PRH-ACCT-001's recall on the simulator is 100 % in every variant (90 %, 80 %
+and 50 % before); it also matches the held-out account takeover's late change through the
+owner's own sign-in, so that row's credit is partly coincidence. It raises more alerts on
+benign changes (precision stays at about 4 %, as before: the rule is noisy by design). Alert
+ids that included an earlier sign-in change, and so do the ids of the incidents they form,
+including the sample incident (now `INC-50346218c2074354`). Recorded LLM answers for the
+changed evaluation cases went stale.
