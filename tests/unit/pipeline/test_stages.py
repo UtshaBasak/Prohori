@@ -216,12 +216,35 @@ class TestDetector:
         assert detector.held() == 0
         assert detector.awaiting is None
 
+    def test_finish_decides_failures_waiting_for_a_success(self) -> None:
+        transport = MemoryTransport()
+        lines = [_signin(f"user{n}", n, ip=f"203.0.113.{n + 1}") for n in range(12)]
+        _events(transport, lines)
+        detector = Detector(transport, RULES, lateness=timedelta(0))
+        detector.step(10_000)
+        detector.idle()
+        detector.step(10_000)  # an idle flush leaves them waiting: more input may come
+        assert detector.engine.state_size()["waiting_events"] == 12
+        detector.finish()
+        assert detector.engine.state_size()["waiting_events"] == 0
+        alerts = [Alert.model_validate(a) for a in _messages(transport, Topic.ALERTS)]
+        assert "PRH-AUTH-012" in {a.detector_id for a in alerts}
+
 
 class TestIncidentStage:
     def test_hold_time_covers_gap_windows_and_lateness(self) -> None:
         hold = hold_time(RULES, timedelta(minutes=30), timedelta(minutes=5))
         longest = max(
-            [r.aggregate.window for r in RULES if r.aggregate is not None]
+            [
+                r.aggregate.window
+                + (
+                    r.aggregate.unless_followed.within
+                    if r.aggregate.unless_followed
+                    else timedelta(0)
+                )
+                for r in RULES
+                if r.aggregate is not None
+            ]
             + [r.sequence.within for r in RULES if r.sequence is not None]
         )
         assert hold == timedelta(minutes=35) + longest

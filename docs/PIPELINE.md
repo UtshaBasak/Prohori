@@ -144,7 +144,9 @@ committed position is a byte offset in `.prohori/pipeline/offsets/`.
   brute-force alert after a restart. A marker is a small JSON object such as
   `{"v": 1, "control": "flush", "stage": "detect", "reason": "idle", "id": "ctl-..."}`; every
   other reader (the sink, the other stage) skips it, and a stage writes one only when it holds
-  something and is not already waiting for one. Topics written by 1.0 have no markers and
+  something and is not already waiting for one. An `idle` flush leaves the failures an
+  `unless_followed` rule (PRH-AUTH-012, from 1.3) holds waiting for their follow-up time; only
+  the `finish` flush at the end of the run decides them. Topics written by 1.0 have no markers and
   replay as before. A property test drives random interleavings of events, idle periods, batch
   sizes and stage turns over the memory, file and Kafka transports and checks that a rebuild
   from offset 0 publishes the same alerts and incidents, message for message

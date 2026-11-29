@@ -64,6 +64,7 @@ verified ATT&CK tags.
 | PRH-AUTH-009 | medium | Sign-ins for unknown accounts from many addresses | app failures for unknown accounts from >= 10 distinct addresses per `log_source` in 1 h (experimental) |
 | PRH-AUTH-010 | critical | Successful sign-in after many failures on one account | >= 14 failures of one account from any addresses, then a success, within 1 h |
 | PRH-AUTH-011 | medium | Failed sign-ins for many accounts across the site | failures of >= 38 distinct existing accounts per `log_source` in 1 h, from any addresses (experimental, from 1.3) |
+| PRH-AUTH-012 | medium | Failed sign-ins never followed by a success, across the site | failures of >= 12 distinct existing accounts per `log_source` in 1 h, each with no success of the same account from the same address within 30 min (experimental, from 1.3; alerts 30 min after the failures) |
 | PRH-SESS-001 | high | Refresh-token reuse (probable stolen token) | every `session.refresh.reuse_detected` event |
 | PRH-ACCT-001 | high | Sensitive account change shortly after sign-in | sign-in success, then a password, payout number or two-step change, same `user.id`, within 30 min |
 | PRH-AUTHZ-001 | medium | Authorisation denials across many resources | `authz.denied` for >= 5 distinct `http.path` per `source.ip` in 10 min |
@@ -131,7 +132,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 55 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 56 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -139,11 +140,11 @@ Generated from `results/rules_eval.json`, simulator address model 2: the frozen 
 | admin-misuse | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | credential-stuffing | 0/5 | 5/5 | 5/5 | 0/5 | 5/5 | 5/5 |
 | injection | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
-| password-spraying | 5/5 | 5/5 | 5/5 | 0/5 | 0/5 | 0/5 |
+| password-spraying | 5/5 | 5/5 | 5/5 | 0/5 | 0/5 | 5/5 |
 | ssh-bruteforce | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | token-reuse | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | web-scanning | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
-| **All attacks** | **35/40** | **40/40** | **40/40** | **30/40** | **35/40** | **35/40** |
+| **All attacks** | **35/40** | **40/40** | **40/40** | **30/40** | **35/40** | **40/40** |
 | False-positive alerts on benign lines | 277 | 277 | 291 | 274 | 274 | 281 |
 
 Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (1.1 rules, step 28b (addresses 2)); 40/40 attacks caught with 309 false-positive alerts (now).
@@ -567,6 +568,23 @@ aggregate:
 
 - `ratio`: the share of matching events that also match another selection reaches `gte`, once at
   least `min_count` events have been seen.
+- `unless_followed` (since 1.3, with any threshold): an event counts only when no event of
+  another selection with the same `by` values follows within `within` (at most `1d`). PRH-AUTH-012
+  counts the failures no success of the same account from the same address answers:
+
+  ```yaml
+  unless_followed:
+    selection: success
+    by: [[user.id, user.name, user.email_hash], [source.ip, source.host]]
+    within: 30m
+  ```
+
+  Each candidate waits until its `within` has passed in event time (an event later than its
+  timestamp plus `within` arrives) and is counted then, so such a rule alerts that much later.
+  An event without every `by` value can never be answered and counts when its time is over. At
+  the end of the input the events still waiting count as not followed; a quiet input
+  (`flush()`) leaves them waiting. At most 10,000 wait per rule; beyond that the oldest is
+  decided early, as not followed (`waiting_decided_early`).
 
 `aggregate` must appear in the condition as a top-level `and` term next to at least one selection:
 `selection and aggregate`.
@@ -615,7 +633,7 @@ events, holding only bounded state.
 | Order | Events are evaluated in one total order: by timestamp, ties broken by event id. A reorder buffer holds events until the newest timestamp seen (the *watermark*) is more than `lateness` past them |
 | Out-of-order events | An event that arrives with a timestamp of at least `watermark - lateness` is never late, so any arrival order within that bound produces identical alerts |
 | Late events | An event that would sort before one already evaluated is dropped and counted (`late_events`) |
-| Held events | Events at the newest timestamp (or within `lateness` of it) wait until a later event arrives or the input ends (`flush()`). With `lateness` 0 this only delays ties |
+| Held events | Events at the newest timestamp (or within `lateness` of it) wait until a later event arrives or the input ends (`flush()`, or `finish()` at the end of the input, which also decides the events an `unless_followed` rule holds). With `lateness` 0 this only delays ties |
 | Future timestamps | With a reference time ("now"), events more than one day after it are dropped and counted (`future_events`). Without one, a bogus future timestamp still lets in-order events through, but it disables out-of-order tolerance for the rest of the input. The engine never reads the clock itself |
 | Sliding windows | An event is inside the window at time `t` when `t - event time < window`; an event exactly `window` old is outside |
 | Tumbling windows | Aligned to the Unix epoch in UTC (a `1m` window runs from :00 to :59) |
@@ -633,7 +651,7 @@ critical 100) until incident scoring adds context.
 Bounded state: the reorder buffer holds at most 100,000 events (overflows are released early and
 counted); each stateful rule tracks at most 50,000 groups (the least recently seen are evicted and
 counted); expired groups are removed as time advances; ratio thresholds keep at most 10,000 events
-per group.
+per group; an `unless_followed` rule holds at most 10,000 waiting events.
 
 ## Suppressions and allow-lists
 

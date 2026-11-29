@@ -57,8 +57,9 @@ password-spraying-default:
   summary: >-
     203.0.113.54 tried passwords against many different accounts within about seven minutes: 6
     password spraying alerts (PRH-AUTH-002, at least 5 distinct accounts in 10 minutes), 3
-    brute-force alerts (PRH-AUTH-001) and one per-network alert (PRH-AUTH-007, 26 accounts failing
-    from 203.0.113.0/24 within an hour), from a scripted client (python-requests). Mapped to
+    brute-force alerts (PRH-AUTH-001), one per-network alert (PRH-AUTH-007, 26 accounts failing
+    from 203.0.113.0/24 within an hour) and two site-wide alerts for failures no success followed
+    (PRH-AUTH-012, 12 accounts each), from a scripted client (python-requests). Mapped to
     T1110.003. No successful sign-in is part of the incident. Block the address (and watch the
     rest of its network), check the targeted accounts for later successful sign-ins and require
     two-step verification.

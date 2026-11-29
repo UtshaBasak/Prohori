@@ -36,6 +36,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **PRH-AUTH-011** (experimental): failed sign-ins for many accounts across the whole site,
   whatever the addresses and networks. It missed its stated target (spraying of 30 accounts over
   many networks, held-out 2): see ADR-0052.
+- **PRH-AUTH-012** (experimental): failed sign-ins for at least 12 accounts in an hour that no
+  success of the same account from the same address follows within 30 minutes, the mark of a
+  password spray however many networks it uses. Its threshold and targets were committed before
+  fresh held-out runs were generated; it caught held-out 2 spraying in 5 of 5 of them with no
+  false alert (ADR-0055, `results/unrecovered_eval.json`).
+- **`unless_followed` in aggregate rules:** count an event only when no event of another
+  selection with the same values follows within a time; the engine's new `finish()` decides the
+  events still waiting at the end of the input.
 - **New device novelty:** a sign-in from a browser and system (or a program) the account never
   used before scores like a new client, from the user agent's family, so browser updates do not
   count.

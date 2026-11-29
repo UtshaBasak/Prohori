@@ -403,11 +403,13 @@ class Detector(Stage):
 
     def control(self, topic: Topic, marker: Control) -> None:
         if marker.control == "flush":
-            self._emit(self.engine.flush())
+            # At the end of the run, events waiting for a follow-up time are decided too.
+            done = marker.reason == "finish"
+            self._emit(self.engine.finish() if done else self.engine.flush())
 
     def finish(self) -> None:
         """Release the reorder buffer through a marker, reading the input up to it."""
-        if self.held():
+        if self.held() or self.engine.state_size()["waiting_events"]:
             self.request(Topic.EVENTS, "flush", "finish")
             self.read_to_end(self.inputs)
         super().finish()
@@ -430,13 +432,14 @@ def hold_time(rules: Iterable[CompiledRule], gap: timedelta, lateness: timedelta
     """How far the stream must move past an alert group before the group is final.
 
     A later alert can join a group if it starts within ``gap`` of the group's end; a threshold or
-    sequence alert starts up to its window before it is raised, and events may arrive up to
-    ``lateness`` out of order.
+    sequence alert starts up to its window before it is raised (an ``unless_followed`` one up to
+    its follow-up time more), and events may arrive up to ``lateness`` out of order.
     """
     windows = [timedelta(0)]
     for rule in rules:
         if rule.aggregate is not None:
-            windows.append(rule.aggregate.window)
+            follow = rule.aggregate.unless_followed
+            windows.append(rule.aggregate.window + (follow.within if follow else timedelta(0)))
         if rule.sequence is not None:
             windows.append(rule.sequence.within)
     return gap + max(windows) + lateness

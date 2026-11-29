@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AUTH-012
+title: Failed sign-ins never followed by a success, across the site
+status: experimental
+severity: medium
+description: >-
+  Failed sign-ins for at least 12 different existing accounts in one log within 1 hour, each
+  one not followed within 30 minutes by a successful sign-in of the same account from the same
+  address. A user who mistypes a password signs in a moment later; a password spray's failures
+  stay failed, from however many addresses and networks. The threshold is twice the most such
+  accounts in any benign hour of the simulator when a quarter of the users who mistype give up
+  instead (6; ADR-0055), so it is set for that assumption, not measured on real users. The rule
+  alerts 30 minutes after the failures, when their follow-up time is over; at the end of the
+  input the failures still waiting count as not followed. Failures for accounts that do not
+  exist are not counted.
+author: Prohori
+tags: [attack.credential_access, attack.t1110.003]
+logsource: {category: authentication}
+detection:
+  failure:
+    event.action: [auth.signin.failure, ssh.login.failure]
+  unknown_account:
+    event.reason: unknown_user
+  success:
+    event.action: [auth.signin.success, ssh.login.success]
+  aggregate:
+    group_by: [log_source]
+    window: 1h
+    distinct: {field: [user.id, user.name, user.email_hash], gte: 12}
+    unless_followed:
+      selection: success
+      by: [[user.id, user.name, user.email_hash], [source.ip, source.host]]
+      within: 30m
+  condition: failure and not unknown_account and aggregate
+falsepositives:
+  - Many users giving up at once after a sign-in outage, a forced password reset or a broken
+    release
+  - A busy site where more users than this fail and leave within an hour on an ordinary day
+response: runbooks/unrecovered-failures.md

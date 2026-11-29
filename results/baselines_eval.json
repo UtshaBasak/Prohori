@@ -66,7 +66,7 @@
       "aws-intrusion": {
         "runs": 5,
         "attack_incidents": 9,
-        "benign_incidents": 8,
+        "benign_incidents": 199,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -82,7 +82,7 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 31,
+        "attack_incidents": 63,
         "benign_incidents": 56,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -272,7 +272,7 @@
       "aws-intrusion": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 8,
+        "benign_incidents": 234,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -288,7 +288,7 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 50,
+        "attack_incidents": 80,
         "benign_incidents": 50,
         "attack_incidents_with": {
           "impossible_travel": 1,
@@ -339,7 +339,7 @@
       },
       "password-spraying": {
         "runs": 5,
-        "attack_incidents": 25,
+        "attack_incidents": 35,
         "benign_incidents": 43,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -478,7 +478,7 @@
       "aws-intrusion": {
         "runs": 5,
         "attack_incidents": 5,
-        "benign_incidents": 8,
+        "benign_incidents": 202,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -494,7 +494,7 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 46,
+        "attack_incidents": 76,
         "benign_incidents": 48,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -545,7 +545,7 @@
       },
       "password-spraying": {
         "runs": 5,
-        "attack_incidents": 0,
+        "attack_incidents": 10,
         "benign_incidents": 48,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -653,8 +653,8 @@
     "shares": {
       "0.05": {
         "runs": 60,
-        "attack_incidents": 95,
-        "benign_incidents": 372,
+        "attack_incidents": 127,
+        "benign_incidents": 563,
         "attack_incidents_with": {
           "impossible_travel": 11,
           "new_country": 11,
@@ -670,8 +670,8 @@
       },
       "0.1": {
         "runs": 60,
-        "attack_incidents": 95,
-        "benign_incidents": 372,
+        "attack_incidents": 127,
+        "benign_incidents": 563,
         "attack_incidents_with": {
           "impossible_travel": 11,
           "new_country": 11,
@@ -687,8 +687,8 @@
       },
       "0.2": {
         "runs": 60,
-        "attack_incidents": 95,
-        "benign_incidents": 372,
+        "attack_incidents": 127,
+        "benign_incidents": 563,
         "attack_incidents_with": {
           "impossible_travel": 9,
           "new_country": 8,
