@@ -2558,3 +2558,44 @@ benign changes (precision stays at about 4 %, as before: the rule is noisy by de
 ids that included an earlier sign-in change, and so do the ids of the incidents they form,
 including the sample incident (now `INC-50346218c2074354`). Recorded LLM answers for the
 changed evaluation cases went stale.
+
+## ADR-0052: Narrowing the known limits (step 38c, part A)
+
+- **Date:** 2026-11-29
+- **Status:** Accepted
+
+**Context.** The owner asked to narrow the limits listed after step 38: spraying spread over many
+networks, impossible travel's blind spots, the abuse.ch terms and a gap in incident entities.
+
+**Decision.**
+
+- **PRH-AUTH-011, site-wide spraying** (experimental): failures of at least 38 distinct existing
+  accounts per log in 1 h, from any addresses; PRH-AUTH-008 also needs 38 addresses. The
+  threshold is twice the benign maximum (19) of the default variants, written into the plan
+  before any held-out run was scored, with the target "held-out 2 password spraying caught in at
+  least 4 of 5 runs". It is an expected rule of `password-spraying`.
+- **New device from the user agent:** the browser family and system ("Chrome on Windows") or a
+  program's product token, never the exact string, compared only with earlier sign-ins that had
+  a user agent; folded into the new-client component (one +5). Product tokens are limited to a
+  plain word, since the user agent is attacker-controlled.
+- **Location error measured, not modelled:** `scripts/evaluate_baselines.py` places 5, 10 and 20 %
+  of the documentation addresses (by a seeded hash) at a carrier gateway in Singapore and counts
+  false signals on the default variants. The logs, the offline data and every other result are
+  unchanged.
+- **abuse.ch:** an optional `ABUSECH_AUTH_KEY`, sent as `Auth-Key` only to hosts the catalogue
+  lists for that source (`feodotracker.abuse.ch`), never stored or printed.
+- **Entities:** the addresses and accounts of sensitive changes join the incident's entities, as
+  those of sign-ins already did, so a change from another address than the matched sign-in is
+  named and redacted like every value.
+- **`record --stale`:** recorded answers whose prompts changed are found by replaying them offline
+  and recorded again; the others are kept.
+
+**Consequences.** PRH-AUTH-011 **missed its target**: 0 of 5 held-out 2 spraying runs (and 0 in
+the other variants). That attack tries 30 accounts, and with the background's failing accounts
+the hour stays under 38, twice the busiest benign hour; a site-wide count cannot tell a 30-account
+spray from a busy hour at this site's size, and the threshold was not changed after scoring. The
+rule fires on credential stuffing (10 true positives per variant, none false) and would fire on
+larger sprays. Low-and-slow spraying needs a signal the logs here do not carry (the password
+itself) or per-account history across days. The location-error table shows 4 false travel flags
+in 372 benign incidents at 10 % misplaced addresses. Three LLM evaluation cases changed and were
+recorded again for Gemini (3 requests).

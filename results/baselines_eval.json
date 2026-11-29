@@ -1,5 +1,5 @@
 {
-  "format": "prohori.baselines-eval/1",
+  "format": "prohori.baselines-eval/2",
   "seeds": [
     1,
     2,
@@ -82,7 +82,7 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 21,
+        "attack_incidents": 31,
         "benign_incidents": 56,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -288,7 +288,7 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 40,
+        "attack_incidents": 50,
         "benign_incidents": 50,
         "attack_incidents_with": {
           "impossible_travel": 1,
@@ -494,7 +494,7 @@
       },
       "credential-stuffing": {
         "runs": 5,
-        "attack_incidents": 36,
+        "attack_incidents": 46,
         "benign_incidents": 48,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -643,6 +643,63 @@
           "new_country": 0,
           "new_network": 0,
           "unusual_hour": 0
+        }
+      }
+    }
+  },
+  "location_error": {
+    "variant": "default",
+    "gateway": "Singapore",
+    "shares": {
+      "0.05": {
+        "runs": 60,
+        "attack_incidents": 95,
+        "benign_incidents": 372,
+        "attack_incidents_with": {
+          "impossible_travel": 11,
+          "new_country": 11,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 1,
+          "new_country": 0,
+          "new_network": 9,
+          "unusual_hour": 1
+        }
+      },
+      "0.1": {
+        "runs": 60,
+        "attack_incidents": 95,
+        "benign_incidents": 372,
+        "attack_incidents_with": {
+          "impossible_travel": 11,
+          "new_country": 11,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 4,
+          "new_country": 2,
+          "new_network": 8,
+          "unusual_hour": 1
+        }
+      },
+      "0.2": {
+        "runs": 60,
+        "attack_incidents": 95,
+        "benign_incidents": 372,
+        "attack_incidents_with": {
+          "impossible_travel": 9,
+          "new_country": 8,
+          "new_network": 3,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 7,
+          "new_country": 4,
+          "new_network": 6,
+          "unusual_hour": 1
         }
       }
     }

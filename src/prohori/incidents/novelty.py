@@ -10,6 +10,7 @@ account's earlier sign-ins) for the travel, network and hour checks in
 """
 
 import bisect
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -49,6 +50,9 @@ class Novelty:
     client: str | None
     client_status: NoveltyStatus
     earlier_ips: int  # distinct IPs the account signed in from before this sign-in
+    #: The browser and system family from the user agent (:func:`device_family`).
+    device: str | None = None
+    device_status: NoveltyStatus = NoveltyStatus.UNKNOWN
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +77,7 @@ class Baseline:
 class _Account:
     ips: dict[str, datetime] = field(default_factory=dict)
     clients: dict[str, datetime] = field(default_factory=dict)
+    devices: dict[str, datetime] = field(default_factory=dict)
     full: bool = False
     signins: list[tuple[datetime, str]] = field(default_factory=list)
     #: The newest sign-in dropped to keep the list bounded.
@@ -130,6 +135,8 @@ class SignInHistory:
                 state.dropped_until = dropped
         fitted = _remember(state.ips, event.source_ip, event.timestamp)
         fitted = _remember(state.clients, event.client, event.timestamp) and fitted
+        device = device_family(event.user_agent)
+        fitted = _remember(state.devices, device, event.timestamp) and fitted
         if not fitted:
             state.full = True
 
@@ -175,13 +182,24 @@ class SignInHistory:
             return None
         state = self._accounts.get(account)
         unknown = NoveltyStatus.UNKNOWN if self.accounts_dropped else NoveltyStatus.NO_HISTORY
+        device = device_family(event.user_agent)
         if state is None:
-            return Novelty(account, event.source_ip, unknown, event.client, unknown, 0)
+            return Novelty(
+                account, event.source_ip, unknown, event.client, unknown, 0, device, unknown
+            )
         earlier = [ip for ip, first in state.ips.items() if first < event.timestamp]
         earlier_clients = [c for c, first in state.clients.items() if first < event.timestamp]
         if not earlier and not earlier_clients:
             status = NoveltyStatus.UNKNOWN if state.full else NoveltyStatus.NO_HISTORY
-            return Novelty(account, event.source_ip, status, event.client, status, 0)
+            return Novelty(
+                account, event.source_ip, status, event.client, status, 0, device, status
+            )
+        earlier_devices = [d for d, first in state.devices.items() if first < event.timestamp]
+        device_status = (
+            _status(state.devices, device, event.timestamp, state.full)
+            if earlier_devices
+            else NoveltyStatus.UNKNOWN  # no earlier sign-in had a user agent to compare with
+        )
         return Novelty(
             account=account,
             ip=event.source_ip,
@@ -189,4 +207,45 @@ class SignInHistory:
             client=event.client,
             client_status=_status(state.clients, event.client, event.timestamp, state.full),
             earlier_ips=len(earlier),
+            device=device,
+            device_status=device_status,
         )
+
+
+_PRODUCT = re.compile(r"[A-Za-z][A-Za-z0-9._-]{0,29}")
+_BROWSERS = (
+    ("Edg/", "Edge"),
+    ("OPR/", "Opera"),
+    ("Firefox/", "Firefox"),
+    ("Chrome/", "Chrome"),
+    ("CriOS/", "Chrome"),
+    ("Safari/", "Safari"),
+)
+_SYSTEMS = (
+    ("Windows", "Windows"),
+    ("iPhone", "iOS"),
+    ("iPad", "iOS"),
+    ("Android", "Android"),
+    ("Mac OS X", "macOS"),
+    ("Macintosh", "macOS"),
+    ("CrOS", "ChromeOS"),
+    ("Linux", "Linux"),
+)
+
+
+def device_family(user_agent: str | None) -> str | None:
+    """The browser family and operating system of a user agent, such as "Chrome on Windows".
+
+    Versions are left out on purpose, so a browser update is not a new device. A program that
+    is not a browser is named by its product token ("okhttp", "python-requests").
+    """
+    if not user_agent:
+        return None
+    text = user_agent.strip()
+    system = next((name for token, name in _SYSTEMS if token in text), None)
+    if text.startswith("Mozilla/"):
+        browser = next((name for token, name in _BROWSERS if token in text), "a browser")
+        return f"{browser} on {system}" if system else browser
+    # The user agent is attacker-controlled: only a plain product token is repeated in reasons.
+    product = text.split("/", 1)[0].split(" ", 1)[0]
+    return product if _PRODUCT.fullmatch(product) else "an unrecognised program"

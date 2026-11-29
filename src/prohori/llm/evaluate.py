@@ -242,9 +242,13 @@ def record(
     budget: Any = None,  # noqa: ANN401 - a DailyBudget, imported lazily
     max_tool_calls: int = 3,
     fresh: bool = False,
+    stale: bool = False,
     index: Index | None = None,
 ) -> tuple[int, str | None]:
     """Record ``system``'s answers to the cases not yet in ``out``.
+
+    With ``stale``, recorded answers whose prompt has changed since (found by replaying them
+    offline) are removed first and recorded again; the others are kept.
 
     Returns the number of cases recorded and, if recording stopped early, why.
     """
@@ -270,6 +274,8 @@ def record(
                     "use --fresh to start again"
                 )
         done = set(read_recording(out)[1])
+        if stale:
+            done -= _drop_stale(out, cases, max_tool_calls, index)
     recorded = 0
     for case in cases:
         if case.id in done:
@@ -300,6 +306,33 @@ def record(
             stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
         recorded += 1
     return recorded, None
+
+
+def _drop_stale(out: Path, cases: Sequence[Case], max_tool_calls: int, index: Index) -> set[str]:
+    """Remove the recorded answers whose prompts changed; return their case ids."""
+    _, entries = read_recording(out)
+    gone: set[str] = set()
+    for case in cases:
+        entry = entries.get(case.id)
+        if entry is None:
+            continue
+        replay = ReplayProvider(list(entry["exchanges"]))
+        explain(
+            case.incident,
+            replay,
+            payload=evaluation_payload(case.incident),
+            max_tool_calls=max_tool_calls,
+            index=index,
+        )
+        if replay.stale:
+            gone.add(case.id)
+    if gone:
+        lines = out.read_text(encoding="utf-8").splitlines()
+        kept = [lines[0]] + [
+            line for line in lines[1:] if line.strip() and json.loads(line).get("case") not in gone
+        ]
+        out.write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
+    return gone
 
 
 # --------------------------------------------------------------------------- replay
@@ -627,6 +660,11 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--model", help="model name (gemini; default from the settings)")
     rec.add_argument("--max-tool-calls", type=int, default=3, choices=range(6))
     rec.add_argument("--fresh", action="store_true", help="discard the recording and start again")
+    rec.add_argument(
+        "--stale",
+        action="store_true",
+        help="record again only the answers whose prompts changed since they were recorded",
+    )
     rec.add_argument("--env-file", type=Path, default=Path(".env"))
     out = commands.add_parser("score", help="score the recordings and write the results")
     out.add_argument("--out", type=Path, default=RESULTS, help="results file to write")
@@ -656,6 +694,7 @@ def main(argv: list[str] | None = None) -> int:
             budget=budget,
             max_tool_calls=args.max_tool_calls,
             fresh=args.fresh,
+            stale=args.stale,
         )
     except (EvaluationError, ProviderError, ConfigError, MissingExtraError) as exc:
         _say(f"error: {exc}")

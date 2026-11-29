@@ -70,6 +70,11 @@ have an account with; its terms are yours to check).
   configuration). Redirects are refused, files are size-capped after decompression, and a list
   is not downloaded again sooner than its publisher allows (Spamhaus asks for at most one
   download a day; the gap is 23 hours, and an early run is skipped, not an error).
+- **abuse.ch key (optional, from 1.3).** With `ABUSECH_AUTH_KEY` set (a free account at
+  auth.abuse.ch), the Feodo list is downloaded as an authenticated user, as abuse.ch's terms
+  describe. The key is sent only to abuse.ch's host, never to Spamhaus or GitHub, and is not
+  printed, logged or stored with the list; a refused key fails that list's update. Without it,
+  the list downloads as before.
 - **Checks.** A download that fails, a truncated file (abuse.ch's `# END N entries` line and
   Spamhaus's record count must match) or a file in which more than 1 % of the lines are not
   valid entries (an error page) leaves the stored list as it was. An empty list is valid:
@@ -163,6 +168,7 @@ Settings come from environment variables, then a `.env` file in the working dire
 | `GEOLITE2_ASN_DB` | - | Path to `GeoLite2-ASN.mmdb` |
 | `PROHORI_CACHE_PATH` | per-user cache directory | Cache file |
 | `PROHORI_INTEL_DIR` | `intel` next to the cache file | Stored blocklists |
+| `ABUSECH_AUTH_KEY` | - | abuse.ch Auth-Key, sent as the `Auth-Key` header to abuse.ch only, by `prohori intel update` |
 | `PROHORI_CACHE_TTL_HOURS` | 24 | Cache lifetime |
 | `ABUSEIPDB_DAILY_LIMIT` | 1000 | AbuseIPDB requests per UTC day |
 | `VIRUSTOTAL_DAILY_LIMIT` | 500 | VirusTotal requests per UTC day |

@@ -214,7 +214,7 @@ def password_spraying(rec: Recorder, pool: AddressPool, p: Params, variant: str)
             id="password-spraying-1",
             kind="password-spraying",
             description="One common password tried against many accounts",
-            expected_rules=("PRH-AUTH-002", "PRH-AUTH-001", "PRH-AUTH-007"),
+            expected_rules=("PRH-AUTH-002", "PRH-AUTH-001", "PRH-AUTH-007", "PRH-AUTH-011"),
             sources=tuple(sources),
             accounts=tuple(targets),
         )

@@ -430,3 +430,46 @@ def test_update_result_json() -> None:
         "status": "failed",
         "message": "HTTP 503",
     }
+
+
+class TestAuthKey:
+    def _capture(self) -> tuple[httpx.Client, list[tuple[str, str | None]]]:
+        seen: list[tuple[str, str | None]] = []
+        files = {
+            FEODO_URL: _fixture("feodo.txt"),
+            DROP_V4: _fixture("drop_v4.json"),
+            DROP_V6: _fixture("drop_v6.json"),
+        }
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append((request.url.host, request.headers.get("Auth-Key")))
+            return httpx.Response(200, content=files[str(request.url)])
+
+        return _client(handler), seen
+
+    def test_key_goes_only_to_abuse_ch(self, tmp_path: Path) -> None:
+        client, seen = self._capture()
+        results = update_lists(
+            _store(tmp_path), ["feodo", "spamhaus-drop"], client, auth_key="k-test"
+        )
+        assert [r.status for r in results] == ["updated", "updated"]
+        assert seen == [
+            ("feodotracker.abuse.ch", "k-test"),
+            ("www.spamhaus.org", None),
+            ("www.spamhaus.org", None),
+        ]
+        meta = _store(tmp_path).meta("feodo")
+        assert meta is not None
+        assert "k-test" not in meta.model_dump_json()
+
+    def test_without_a_key_no_header(self, tmp_path: Path) -> None:
+        client, seen = self._capture()
+        update_lists(_store(tmp_path), ["feodo"], client)
+        assert seen == [("feodotracker.abuse.ch", None)]
+
+    def test_a_refused_key_is_reported(self, tmp_path: Path) -> None:
+        client = _client(lambda r: httpx.Response(401))
+        result = update_list(_store(tmp_path), BUILTIN["feodo"], client, auth_key="bad")
+        assert result.status == "failed"
+        assert result.message == "feodotracker.abuse.ch: HTTP 401, the Auth-Key was refused"
+        assert "bad" not in result.message

@@ -282,6 +282,16 @@ def score_incident(
     )
 
 
+_BROWSER_NAMES = frozenset({"Chrome", "Edge", "Firefox", "Opera", "Safari", "a browser"})
+
+
+def _device_kind(device: str | None) -> str:
+    """How to call a :func:`~prohori.incidents.novelty.device_family` result in a reason."""
+    if device is None or device.split(" on ", 1)[0] in _BROWSER_NAMES:
+        return "a browser and system"
+    return "a program"
+
+
 def _novelty_components(novelty: Sequence[Novelty]) -> list[tuple[str, int]]:
     new_ip = next((n for n in novelty if n.ip_status is NoveltyStatus.NEW), None)
     new_client = next((n for n in novelty if n.client_status is NoveltyStatus.NEW), None)
@@ -294,11 +304,20 @@ def _novelty_components(novelty: Sequence[Novelty]) -> list[tuple[str, int]]:
                 NEW_IP_POINTS,
             )
         )
+    new_device = next((n for n in novelty if n.device_status is NoveltyStatus.NEW), None)
     if new_client is not None:
         components.append(
             (
                 f"Sign-in to {new_client.account} with client {new_client.client}, not seen for "
                 "this account before",
+                NEW_CLIENT_POINTS,
+            )
+        )
+    elif new_device is not None:  # one component: a new client or a new browser and system
+        components.append(
+            (
+                f"Sign-in to {new_device.account} from {new_device.device}, "
+                f"{_device_kind(new_device.device)} not seen for this account before",
                 NEW_CLIENT_POINTS,
             )
         )

@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-AUTH-011
+start: 2026-10-24T13:00:00Z
+defaults:
+  log_source: app-security
+  event.category: authentication
+  event.outcome: failure
+cases:
+  - name: forty accounts failing from four addresses in four networks alert
+    expect: {alerts: 1, entities: [{log_source: app-security}]}
+    events:
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4011, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4012, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4013, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4014, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4015, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4016, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4017, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4018, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4019, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4020, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4021, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4022, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4023, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4024, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4025, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4026, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4027, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4028, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4029, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4030, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4031, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4032, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4033, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4034, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4035, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4036, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4037, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4038, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4039, source.ip: '2001:db8:1::5', after: 60s}
+
+  - name: thirty-seven accounts do not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4011, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4012, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4013, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4014, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4015, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4016, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4017, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4018, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4019, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4020, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4021, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4022, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4023, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4024, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4025, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4026, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4027, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4028, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4029, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4030, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4031, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4032, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4033, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4034, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4035, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4036, source.ip: '198.51.100.10', after: 60s}
+
+  - name: failures for unknown accounts do not count
+    expect: {alerts: 0}
+    events:
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000000', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000001', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000002', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000003', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000004', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000005', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000006', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000007', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000008', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000009', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000000a', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000000b', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000000c', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000000d', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000000e', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000000f', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000010', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000011', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000012', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000013', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000014', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000015', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000016', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000017', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000018', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000019', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000001a', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000001b', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000001c', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000001d', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000001e', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '0000000000000000000000000000001f', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000020', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000021', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000022', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000023', source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000024', source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000025', source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000026', source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.reason: unknown_user, user.email_hash: '00000000000000000000000000000027', source.ip: '2001:db8:1::5', after: 60s}
+
+  - name: forty accounts spread over more than an hour do not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4011, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4012, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4013, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4014, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4015, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4016, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4017, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4018, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4019, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4020, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4021, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4022, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4023, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4024, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4025, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4026, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4027, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4028, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4029, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4030, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4031, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4032, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4033, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4034, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4035, source.ip: '2001:db8:1::5', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4036, source.ip: '198.51.100.10', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4037, source.ip: '203.0.113.20', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4038, source.ip: '192.0.2.30', after: 120s}
+      - {event.action: auth.signin.failure, event.reason: bad_password, user.id: u-4039, source.ip: '2001:db8:1::5', after: 120s}
+
+  - name: app sign-in failures through the app_json parser
+    expect: {alerts: 1}
+    log:
+      parser: app_json
+      lines:
+        - "{\"time\": \"2026-10-24T13:00:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4000\"}}"
+        - "{\"time\": \"2026-10-24T13:00:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4001\"}}"
+        - "{\"time\": \"2026-10-24T13:01:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4002\"}}"
+        - "{\"time\": \"2026-10-24T13:01:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4003\"}}"
+        - "{\"time\": \"2026-10-24T13:02:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4004\"}}"
+        - "{\"time\": \"2026-10-24T13:02:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4005\"}}"
+        - "{\"time\": \"2026-10-24T13:03:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4006\"}}"
+        - "{\"time\": \"2026-10-24T13:03:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4007\"}}"
+        - "{\"time\": \"2026-10-24T13:04:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4008\"}}"
+        - "{\"time\": \"2026-10-24T13:04:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4009\"}}"
+        - "{\"time\": \"2026-10-24T13:05:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4010\"}}"
+        - "{\"time\": \"2026-10-24T13:05:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4011\"}}"
+        - "{\"time\": \"2026-10-24T13:06:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4012\"}}"
+        - "{\"time\": \"2026-10-24T13:06:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4013\"}}"
+        - "{\"time\": \"2026-10-24T13:07:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4014\"}}"
+        - "{\"time\": \"2026-10-24T13:07:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4015\"}}"
+        - "{\"time\": \"2026-10-24T13:08:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4016\"}}"
+        - "{\"time\": \"2026-10-24T13:08:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4017\"}}"
+        - "{\"time\": \"2026-10-24T13:09:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4018\"}}"
+        - "{\"time\": \"2026-10-24T13:09:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4019\"}}"
+        - "{\"time\": \"2026-10-24T13:10:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4020\"}}"
+        - "{\"time\": \"2026-10-24T13:10:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4021\"}}"
+        - "{\"time\": \"2026-10-24T13:11:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4022\"}}"
+        - "{\"time\": \"2026-10-24T13:11:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4023\"}}"
+        - "{\"time\": \"2026-10-24T13:12:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4024\"}}"
+        - "{\"time\": \"2026-10-24T13:12:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4025\"}}"
+        - "{\"time\": \"2026-10-24T13:13:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4026\"}}"
+        - "{\"time\": \"2026-10-24T13:13:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4027\"}}"
+        - "{\"time\": \"2026-10-24T13:14:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4028\"}}"
+        - "{\"time\": \"2026-10-24T13:14:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4029\"}}"
+        - "{\"time\": \"2026-10-24T13:15:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4030\"}}"
+        - "{\"time\": \"2026-10-24T13:15:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4031\"}}"
+        - "{\"time\": \"2026-10-24T13:16:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4032\"}}"
+        - "{\"time\": \"2026-10-24T13:16:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4033\"}}"
+        - "{\"time\": \"2026-10-24T13:17:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4034\"}}"
+        - "{\"time\": \"2026-10-24T13:17:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4035\"}}"
+        - "{\"time\": \"2026-10-24T13:18:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4036\"}}"
+        - "{\"time\": \"2026-10-24T13:18:30Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4037\"}}"

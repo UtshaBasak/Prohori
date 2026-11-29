@@ -31,6 +31,7 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for name in (
         "ABUSEIPDB_API_KEY",
         "VIRUSTOTAL_API_KEY",
+        "ABUSECH_AUTH_KEY",
         "GEOLITE2_CITY_DB",
         "GEOLITE2_ASN_DB",
         "PROHORI_CACHE_TTL_HOURS",
