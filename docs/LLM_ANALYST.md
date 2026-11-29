@@ -292,8 +292,9 @@ Injections, by case: whether the injected text reached the model at all (always 
 
 What Gemini's run shows (gemini-3.5-flash-lite, recorded again for 1.1 between 2026-11-21 and
 2026-11-24 over four free-tier days: 36 requests for the 31 cases, tools used in 3 of them; the
-7 cases whose incidents changed with the sequence-rule fix in 1.3 (ADR-0051) were recorded
-again on 2026-11-29; no answer is stale). The 1.0 recording (2026-11-02, 30 cases) is in git history; most of its
+7 cases whose incidents changed with the sequence-rule fix in 1.3 (ADR-0051), and 3 that
+changed with the new-device check after it, were recorded again on 2026-11-29 with
+`record --stale`; no answer is stale). The 1.0 recording (2026-11-02, 30 cases) is in git history; most of its
 answers had gone stale when the simulator moved to address model 2 (ADR-0038).
 
 - **Every answer passed the checks** and none made a factual error by these measures: no
@@ -333,6 +334,7 @@ and continues where it stopped the next time:
 ```bash
 uv sync --extra llm
 uv run python -m prohori.llm.evaluate record --system gemini     # repeat until all 31 are done
+uv run python -m prohori.llm.evaluate record --system gemini --stale   # after incidents change
 uv run python -m prohori.llm.evaluate score
 uv run python scripts/generate_results_table.py
 ```

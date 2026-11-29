@@ -229,7 +229,9 @@ by Prohori (its tests use synthetic lists in the same formats). Checked **2026-1
   to use without limitations according to Creative Commons principles (CC0)", "for both
   commercial and non-commercial purposes", served "on best effort". Section 2.1 says access to
   the abuse.ch platforms "is provided only to" authenticated users; the Feodo file downloads
-  without an account or key, and Prohori sends none. The terms forbid using the data to train AI
+  without an account or key. From 1.3, setting `ABUSECH_AUTH_KEY` (a free abuse.ch account)
+  makes Prohori download it as an authenticated user, which meets the strict reading of
+  section 2.1; without a key it downloads as before. The terms forbid using the data to train AI
   models without consent; Prohori does not.
 - **Spamhaus DROP** (`spamhaus-drop`): <https://www.spamhaus.org/drop/drop_v4.json> and
   `drop_v6.json`. Terms: <https://www.spamhaus.org/drop/terms/> and the DROP FAQ. "The DROP Lists

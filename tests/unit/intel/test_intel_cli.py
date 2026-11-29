@@ -256,3 +256,22 @@ class TestScoring:
     def test_other_providers_are_not_dated(self) -> None:
         result = EnrichmentResult(provider="offline", retrieved_at=AT, data={"listed_in": "x"})
         assert reputation("192.0.2.1", [result], AT) == (0, "")
+
+
+def test_update_sends_the_key_from_the_settings(
+    served: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str | None] = []
+    original = httpx.Client.stream
+
+    def spy(self: httpx.Client, method: str, url: str, **kwargs: object):  # type: ignore[no-untyped-def]
+        headers = kwargs.get("headers") or {}
+        seen.append(headers.get("Auth-Key") if isinstance(headers, dict) else None)
+        return original(self, method, url, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(httpx.Client, "stream", spy)
+    monkeypatch.setenv("ABUSECH_AUTH_KEY", "k-cli")
+    code, out, _ = run("intel", "update")
+    assert code == ExitCode.OK, out
+    assert seen == ["k-cli", None, None]  # abuse.ch, then Spamhaus twice
+    assert "k-cli" not in out

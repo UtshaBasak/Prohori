@@ -28,7 +28,13 @@ from prohori.incidents.grouping import (
 )
 from prohori.incidents.novelty import SIGNIN_SUCCESS_ACTIONS, Novelty, NoveltyStatus
 from prohori.incidents.runbooks import RuleGuidance, load_guidance
-from prohori.incidents.scoring import BLOCKLIST_CURRENT, Score, blocklist_age, score_incident
+from prohori.incidents.scoring import (
+    BLOCKLIST_CURRENT,
+    SENSITIVE_ACTIONS,
+    Score,
+    blocklist_age,
+    score_incident,
+)
 from prohori.incidents.summary import EventSummary
 from prohori.rules import CompiledRule
 from prohori.schema import (
@@ -209,13 +215,15 @@ class IncidentBuilder:
     def _novelty(self, events: Sequence[EventSummary]) -> list[Novelty]:
         if self.context is None:
             return []
-        results: dict[tuple[str, str | None, str | None], Novelty] = {}
+        results: dict[tuple[str, str | None, str | None, str | None], Novelty] = {}
         for event in events:
             if event.action not in SIGNIN_SUCCESS_ACTIONS:
                 continue
             result = self.context.history.check(event)
             if result is not None:
-                results.setdefault((result.account, result.ip, result.client), result)
+                results.setdefault(
+                    (result.account, result.ip, result.client, result.device), result
+                )
         return list(results.values())
 
     # ------------------------------------------------------------------ account baselines
@@ -308,8 +316,10 @@ class IncidentBuilder:
         capped = {f: set(sorted(v)[:limit]) for f, v in values.items()}
         # Accounts and addresses of successful sign-ins are named in score reasons and
         # limitations (novelty), so they are always listed: redaction collects values from here.
+        # So are those of sensitive changes: a change can come from another address than the
+        # sign-in a sequence rule matched (PRH-ACCT-001), and the timeline names it.
         for event in events:
-            if event.action in SIGNIN_SUCCESS_ACTIONS:
+            if event.action in SIGNIN_SUCCESS_ACTIONS or event.action in SENSITIVE_ACTIONS:
                 pairs: tuple[tuple[str, str | None], ...] = (
                     ("user.id", event.user_id),
                     ("user.name", event.user_name),

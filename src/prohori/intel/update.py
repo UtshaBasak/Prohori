@@ -58,7 +58,9 @@ class UpdateResult:
         return data
 
 
-def fetch(client: httpx.Client, url: str, max_bytes: int) -> bytes:
+def fetch(
+    client: httpx.Client, url: str, max_bytes: int, headers: dict[str, str] | None = None
+) -> bytes:
     """GET ``url``: 200 only, no redirects, at most ``max_bytes`` after decompression.
 
     Raises:
@@ -66,10 +68,12 @@ def fetch(client: httpx.Client, url: str, max_bytes: int) -> bytes:
     """
     host = urlsplit(url).hostname or url
     try:
-        with client.stream("GET", url, follow_redirects=False) as response:
+        with client.stream("GET", url, follow_redirects=False, headers=headers) as response:
             status = response.status_code
             if 300 <= status < 400:
                 raise DownloadError(f"{host}: HTTP {status} redirect, not followed")
+            if status in (401, 403) and headers and "Auth-Key" in headers:
+                raise DownloadError(f"{host}: HTTP {status}, the Auth-Key was refused")
             if status != 200:
                 raise DownloadError(f"{host}: HTTP {status}")
             declared = response.headers.get("Content-Length", "").strip()
@@ -105,8 +109,21 @@ def _duration(seconds: float) -> str:
     return f"{seconds / 3600:.1f} h"
 
 
+def _headers(source: ListSource, url: str, auth_key: str | None) -> dict[str, str] | None:
+    """The ``Auth-Key`` header for ``url`` if its host may receive the key, else ``None``."""
+    host = (urlsplit(url).hostname or "").lower()
+    if auth_key and url.startswith("https://") and host in source.auth_hosts:
+        return {"Auth-Key": auth_key}
+    return None
+
+
 def update_list(
-    store: IntelStore, source: ListSource, client: httpx.Client, *, clock: Clock = _utc_now
+    store: IntelStore,
+    source: ListSource,
+    client: httpx.Client,
+    *,
+    clock: Clock = _utc_now,
+    auth_key: str | None = None,
 ) -> UpdateResult:
     """Download one list unless it was downloaded too recently; never raises for a bad list."""
     try:
@@ -119,7 +136,10 @@ def update_list(
         if reason is not None:
             return UpdateResult(source.name, "skipped", reason, meta)
     try:
-        parts = [source.parse(fetch(client, url, source.max_bytes)) for url in source.urls]
+        parts = [
+            source.parse(fetch(client, url, source.max_bytes, _headers(source, url, auth_key)))
+            for url in source.urls
+        ]
         parsed = merge(parts)
     except (DownloadError, ListFormatError) as exc:
         kept = "; the stored list is kept" if meta is not None else ""
@@ -155,9 +175,12 @@ def update_lists(
     client: httpx.Client,
     *,
     clock: Clock = _utc_now,
+    auth_key: str | None = None,
 ) -> list[UpdateResult]:
-    """Update the named built-in lists, in order."""
-    return [update_list(store, BUILTIN[name], client, clock=clock) for name in names]
+    """Update the named built-in lists, in order. ``auth_key`` is the abuse.ch Auth-Key."""
+    return [
+        update_list(store, BUILTIN[name], client, clock=clock, auth_key=auth_key) for name in names
+    ]
 
 
 def import_list(

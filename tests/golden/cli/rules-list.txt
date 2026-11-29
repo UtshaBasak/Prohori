@@ -1,4 +1,4 @@
-                                            Rules (45)
+                                            Rules (46)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -49,6 +49,8 @@
 |               |          |              | many failures on one      | attack.initial_access,    |
 |               |          |              | account                   | attack.t1110,             |
 |               |          |              |                           | attack.t1078              |
+| PRH-AUTH-011  | medium   | experimental | Failed sign-ins for many  | attack.credential_access, |
+|               |          |              | accounts across the site  | attack.t1110.003          |
 | PRH-AUTHZ-001 | medium   | stable       | Authorisation denials     | attack.reconnaissance,    |
 |               |          |              | across many resources     | attack.t1595.003          |
 | PRH-AWS-001   | high     | experimental | AWS console sign-in       | attack.credential_access, |

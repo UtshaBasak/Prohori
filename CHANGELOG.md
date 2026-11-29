@@ -33,8 +33,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Airflow enrichment job downloads the lists named in `PROHORI_INTEL_LISTS`. Each list's terms
   are in docs/LICENSES.md (ADR-0049).
 
+- **PRH-AUTH-011** (experimental): failed sign-ins for many accounts across the whole site,
+  whatever the addresses and networks. It missed its stated target (spraying of 30 accounts over
+  many networks, held-out 2): see ADR-0052.
+- **New device novelty:** a sign-in from a browser and system (or a program) the account never
+  used before scores like a new client, from the user agent's family, so browser updates do not
+  count.
+- Optional `ABUSECH_AUTH_KEY`: `prohori intel update` downloads abuse.ch lists as an
+  authenticated user, sending the key to abuse.ch only.
+- `python -m prohori.llm.evaluate record --stale` records again only the answers whose prompts
+  changed.
+- The baseline evaluation measures false impossible-travel flags when a share of addresses is
+  geolocated to a distant carrier gateway (docs/SIMULATOR.md).
+
 ### Changed
 
+- Incidents list the addresses and accounts of sensitive account changes in their entities, so a
+  change from another address than the sign-in is named and redacted like the rest.
 - **Sequence rules follow the latest first step** (ADR-0051). While a sequence waits for its
   next step, a newer first step (a later sign-in) restarts its window instead of being ignored,
   so PRH-ACCT-001 matches an attacker who signs in while the owner's 30-minute window is still

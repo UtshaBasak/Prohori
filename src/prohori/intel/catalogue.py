@@ -47,6 +47,9 @@ class ListSource:
     default: bool = True
     #: Credit the terms ask to keep with the data.
     attribution: str | None = None
+    #: Hosts that may receive the user's abuse.ch Auth-Key (``ABUSECH_AUTH_KEY``) as the
+    #: ``Auth-Key`` header; the key is never sent to any other host.
+    auth_hosts: tuple[str, ...] = ()
 
 
 def _domains(data: bytes) -> ParsedList:
@@ -69,6 +72,9 @@ BUILTIN: dict[str, ListSource] = {
             min_interval=timedelta(minutes=5),
             max_bytes=1 * MIB,
             attribution="abuse.ch Feodo Tracker",
+            # abuse.ch's terms speak of authenticated users (section 2.1); with a free account's
+            # key set, downloads are made as one.
+            auth_hosts=("feodotracker.abuse.ch",),
         ),
         ListSource(
             name="spamhaus-drop",

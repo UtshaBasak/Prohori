@@ -29,6 +29,10 @@ NAMES = {
     "new_network": "New network",
     "unusual_hour": "Unusual hour",
 }
+LOCATION_ERROR_INTRO = (
+    "Benign incidents of every scenario's default variant when a share of addresses is placed "
+    "at a distant gateway (Singapore, about 2,900 km away), as carrier geolocation often is:"
+)
 VARIANT_NAMES = {"default": "default", "heldout": "held-out", "heldout2": "held-out 2"}
 
 
@@ -64,6 +68,20 @@ def table(results: dict[str, Any]) -> str:
             found = sum(s["benign_incidents_with"][signal] for s in scores)
             total = sum(s["benign_incidents"] for s in scores)
             cells.append(f"{found}/{total}")
+        lines.append(f"| {NAMES[signal]} | " + " | ".join(cells) + " |")
+    shares = results["location_error"]["shares"]
+    lines += [
+        "",
+        LOCATION_ERROR_INTRO,
+        "",
+        "| Signal | " + " | ".join(f"{float(s):.0%} misplaced" for s in shares) + " |",
+        "| ------ | " + " | ".join("-----:" for _ in shares) + " |",
+    ]
+    for signal in sorted(SIGNALS):
+        cells = [
+            f"{score['benign_incidents_with'][signal]}/{score['benign_incidents']}"
+            for score in shares.values()
+        ]
         lines.append(f"| {NAMES[signal]} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 

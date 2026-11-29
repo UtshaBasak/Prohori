@@ -36,8 +36,12 @@
         "points": 10.0
       },
       {
+        "reason": "Sign-in to u-1039 from python-requests, a program not seen for this account before",
+        "points": 5.0
+      },
+      {
         "reason": "Capped at 100",
-        "points": -5.0
+        "points": -10.0
       }
     ],
     "first_seen": "2026-10-24T13:30:06.864000Z",

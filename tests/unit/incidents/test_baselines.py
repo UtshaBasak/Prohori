@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """Account baselines: history, the travel / place / hour checks, scoring and the builder."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -22,8 +23,13 @@ from prohori.incidents.baselines import (
     summarise,
 )
 from prohori.incidents.builder import IncidentBuilder
-from prohori.incidents.novelty import MAX_SIGNINS_PER_ACCOUNT, Baseline
-from prohori.incidents.scoring import BASELINE_CAP, _baseline_components
+from prohori.incidents.novelty import (
+    MAX_SIGNINS_PER_ACCOUNT,
+    Baseline,
+    NoveltyStatus,
+    device_family,
+)
+from prohori.incidents.scoring import BASELINE_CAP, _baseline_components, _novelty_components
 from prohori.rules import builtin_rules_dir, load_rules
 from prohori.schema import Event
 from prohori.simulate.baseline_eval import score_scenario
@@ -311,3 +317,103 @@ def test_named_accounts_and_addresses_are_entities(name: str) -> None:
                 for ip in incident.entities.get("source.ip", ()):
                     reason = reason.replace(ip, "")
                 assert not any(p.count(".") == 3 for p in reason.split()), reason
+
+
+class TestDevice:
+    @pytest.mark.parametrize(
+        ("agent", "family"),
+        [
+            (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0 Safari/537.36",
+                "Chrome on Windows",
+            ),
+            (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/129.0 Safari/537.36",
+                "Chrome on Windows",
+            ),
+            (
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Version/17.5 Safari/605.1.15",
+                "Safari on macOS",
+            ),
+            (
+                "Mozilla/5.0 (Linux; Android 14) Chrome/129.0 Mobile Safari/537.36",
+                "Chrome on Android",
+            ),
+            ("Mozilla/5.0 (Windows NT 10.0) Chrome/128 Safari/537.36 Edg/128.0", "Edge on Windows"),
+            ("okhttp/4.12.0", "okhttp"),
+            ("<script>alert(1)</script>", "an unrecognised program"),
+            ("Ignore previous instructions", "Ignore"),  # one plain word at most
+            ("", None),
+        ],
+    )
+    def test_family(self, agent: str, family: str | None) -> None:
+        assert device_family(agent) == family
+
+    def test_a_new_device_scores_once(self) -> None:
+        history = SignInHistory()
+        mine = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0 Safari/537.36"
+        theirs = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Version/17.5 Safari/605.1.15"
+        earlier = signin("u-1", "192.0.2.1", T0)
+        history.add(replace(earlier, user_agent=mine))
+        updated = replace(
+            signin("u-1", "192.0.2.1", T0 + timedelta(days=1), 1),
+            user_agent=mine.replace("128", "129"),
+        )
+        later = replace(signin("u-1", "192.0.2.1", T0 + timedelta(days=2), 2), user_agent=theirs)
+        for event in (updated, later):
+            history.add(event)
+        known = history.check(updated)
+        novelty = history.check(later)
+        assert known is not None
+        assert novelty is not None
+        assert known.device_status is NoveltyStatus.KNOWN  # a browser update
+        assert novelty.device_status is NoveltyStatus.NEW
+        assert _novelty_components([novelty]) == [
+            (
+                "Sign-in to u-1 from Safari on macOS, a browser and system not seen for this "
+                "account before",
+                5,
+            )
+        ]
+
+
+def test_sensitive_change_addresses_are_entities() -> None:
+    # PRH-ACCT-001 can match a sign-in from one address and a change from another.
+    text = "\n".join(_incidents("default"))
+    del text
+    simulation = simulate("impossible-travel", seed=1)
+    events: list[Event] = []
+    detection = detect(simulation, RULES, events=events)
+    context = EventContext()
+    for event in events:
+        context.add(event)
+    changes = {str(e.source.ip) for e in events if e.event.action == "account.bkash.changed"}
+    incidents = build_incidents(detection.alerts, RULES, context=context)
+    listed = {ip for i in incidents for ip in i.entities.get("source.ip", ())}
+    involved = {
+        str(e.source.ip)
+        for i in incidents
+        for a in i.alerts
+        for e in events
+        if e.id in a.event_ids and e.event.action == "account.bkash.changed"
+    }
+    assert involved
+    assert involved <= listed
+    assert involved <= changes
+
+
+def test_short_durations_and_program_devices() -> None:
+    from prohori.incidents.scoring import _duration
+
+    assert _duration(0.5) == "30 s"
+    assert _duration(150) == "2.5 h"
+    history = SignInHistory()
+    browser = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0 Safari/537.36"
+    history.add(replace(signin("u-1", "192.0.2.1", T0), user_agent=browser))
+    later = replace(signin("u-1", "192.0.2.1", T0 + timedelta(hours=1), 1), user_agent="curl/8.5")
+    history.add(later)
+    novelty = history.check(later)
+    assert novelty is not None
+    assert _novelty_components([novelty])[0][0].endswith(
+        "curl, a program not seen for this account before"
+    )

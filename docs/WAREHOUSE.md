@@ -141,8 +141,8 @@ when the labels of a log are loaded but the log was never replayed.
 ## Results on the simulator
 
 `scripts/build_lite_warehouse.py` builds a warehouse from every scenario's default variant
-(seed 1), with the example suppressions (`samples/suppressions.yml`): 11,035 events, 194 alerts
-(one of them suppressed: the planned admin grant) and 92 incidents. CI builds the models on that
+(seed 1), with the example suppressions (`samples/suppressions.yml`): 11,035 events, 196 alerts
+(one of them suppressed: the planned admin grant) and 94 incidents. CI builds the models on that
 warehouse and checks that `rule_precision` equals the simulator's own rule evaluation for the
 same runs with the same suppressions, alert for alert. The models gave (rules of 1.2;
 the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3):
@@ -151,7 +151,7 @@ the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3):
 | ------ | -------: | ---------------: | ----------: | ---------: |
 | PRH-ACCT-001 | 73 | 3 | 0.04 | 0 |
 | PRH-ADMIN-001 | 1 | 1 | 1.00 | 1 |
-| PRH-ADMIN-002, AUTH-001, AUTH-002, AUTH-003, AUTH-007, SESS-001, SSH-001, WEB-001 to WEB-004 | 95 | 95 | 1.00 | 0 |
+| PRH-ADMIN-002, AUTH-001, AUTH-002, AUTH-003, AUTH-007, AUTH-011, SESS-001, SSH-001, WEB-001 to WEB-004 | 97 | 97 | 1.00 | 0 |
 | PRH-WIN-001 to WIN-004 | 7 | 7 | 1.00 | 0 |
 | PRH-PROC-001 | 3 | 1 | 0.33 | 0 |
 | PRH-PROC-002, PROC-004 | 2 | 2 | 1.00 | 0 |

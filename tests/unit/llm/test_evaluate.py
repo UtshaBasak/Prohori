@@ -162,6 +162,20 @@ def test_a_changed_prompt_makes_a_case_stale(copy: Path) -> None:
     assert found["label"] == "Gemini (gemini-x)"
 
 
+def test_stale_answers_alone_are_recorded_again(copy: Path, cases: list[Case]) -> None:
+    path = copy / "recordings" / "mock.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    entry = json.loads(lines[1])
+    entry["exchanges"][0]["prompt_sha256"] = "0" * 64
+    path.write_text("\n".join([lines[0], json.dumps(entry), *lines[2:]]) + "\n", encoding="utf-8")
+    assert record("mock", cases, path, stale=True) == (1, None)
+    again = path.read_text(encoding="utf-8").splitlines()
+    assert len(again) == len(lines)
+    assert set(lines[2:]) <= set(again)  # the other answers are kept as they were
+    assert record("mock", cases, path, stale=True) == (0, None)  # nothing stale any more
+    assert score(copy)["systems"]["mock"]["stale"] == 0
+
+
 def test_replay_without_an_answer_falls_back(cases: list[Case]) -> None:
     replay = ReplayProvider([])
     with pytest.raises(ProviderError):

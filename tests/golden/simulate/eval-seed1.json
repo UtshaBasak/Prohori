@@ -163,6 +163,15 @@
           "precision": null,
           "recall": 0.0
         },
+        "PRH-AUTH-011": {
+          "alerts": 2,
+          "true_positives": 2,
+          "false_positives": 0,
+          "attacks_expected": 1,
+          "attacks_detected": 0,
+          "precision": 1.0,
+          "recall": 0.0
+        },
         "PRH-AUTHZ-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -507,7 +516,9 @@
           "runs": 1,
           "attacks": 1,
           "attacks_detected": 1,
-          "missed_by_rule": {},
+          "missed_by_rule": {
+            "PRH-AUTH-011": 1
+          },
           "false_positives_by_rule": {
             "PRH-ACCT-001": 10
           }
@@ -683,6 +694,15 @@
           "attacks_expected": 1,
           "attacks_detected": 0,
           "precision": null,
+          "recall": 0.0
+        },
+        "PRH-AUTH-011": {
+          "alerts": 2,
+          "true_positives": 2,
+          "false_positives": 0,
+          "attacks_expected": 1,
+          "attacks_detected": 0,
+          "precision": 1.0,
           "recall": 0.0
         },
         "PRH-AUTHZ-001": {
@@ -1039,7 +1059,8 @@
           "attacks": 1,
           "attacks_detected": 1,
           "missed_by_rule": {
-            "PRH-AUTH-001": 1
+            "PRH-AUTH-001": 1,
+            "PRH-AUTH-011": 1
           },
           "false_positives_by_rule": {
             "PRH-ACCT-001": 5
@@ -1225,6 +1246,15 @@
           "attacks_expected": 1,
           "attacks_detected": 0,
           "precision": null,
+          "recall": 0.0
+        },
+        "PRH-AUTH-011": {
+          "alerts": 2,
+          "true_positives": 2,
+          "false_positives": 0,
+          "attacks_expected": 1,
+          "attacks_detected": 0,
+          "precision": 1.0,
           "recall": 0.0
         },
         "PRH-AUTHZ-001": {
@@ -1584,7 +1614,8 @@
           "missed_by_rule": {
             "PRH-AUTH-001": 1,
             "PRH-AUTH-002": 1,
-            "PRH-AUTH-007": 1
+            "PRH-AUTH-007": 1,
+            "PRH-AUTH-011": 1
           },
           "false_positives_by_rule": {
             "PRH-ACCT-001": 12
@@ -1652,18 +1683,18 @@
     "variants": {
       "default": {
         "without_suppressions": {
-          "alerts": 194,
-          "true_positives": 118,
+          "alerts": 196,
+          "true_positives": 120,
           "false_positives": 76,
-          "precision": 0.608,
+          "precision": 0.612,
           "attacks": 12,
           "attacks_detected": 12
         },
         "with_suppressions": {
-          "alerts": 193,
-          "true_positives": 118,
+          "alerts": 195,
+          "true_positives": 120,
           "false_positives": 75,
-          "precision": 0.611,
+          "precision": 0.615,
           "attacks": 12,
           "attacks_detected": 12
         },
@@ -1681,18 +1712,18 @@
       },
       "heldout": {
         "without_suppressions": {
-          "alerts": 124,
-          "true_positives": 52,
+          "alerts": 126,
+          "true_positives": 54,
           "false_positives": 72,
-          "precision": 0.419,
+          "precision": 0.429,
           "attacks": 12,
           "attacks_detected": 12
         },
         "with_suppressions": {
-          "alerts": 123,
-          "true_positives": 52,
+          "alerts": 125,
+          "true_positives": 54,
           "false_positives": 71,
-          "precision": 0.423,
+          "precision": 0.432,
           "attacks": 12,
           "attacks_detected": 12
         },
@@ -1710,18 +1741,18 @@
       },
       "heldout2": {
         "without_suppressions": {
-          "alerts": 126,
-          "true_positives": 60,
+          "alerts": 128,
+          "true_positives": 62,
           "false_positives": 66,
-          "precision": 0.476,
+          "precision": 0.484,
           "attacks": 12,
           "attacks_detected": 11
         },
         "with_suppressions": {
-          "alerts": 125,
-          "true_positives": 60,
+          "alerts": 127,
+          "true_positives": 62,
           "false_positives": 65,
-          "precision": 0.48,
+          "precision": 0.488,
           "attacks": 12,
           "attacks_detected": 11
         },

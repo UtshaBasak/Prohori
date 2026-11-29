@@ -63,9 +63,9 @@ def _store(directory: Path | None, env_file: Path) -> IntelStore:
     return IntelStore(settings.intel_directory)
 
 
-def _settings_timeout(env_file: Path) -> float:
+def _settings(env_file: Path) -> EnrichSettings:
     try:
-        return EnrichSettings.load(env_file=env_file).http_timeout
+        return EnrichSettings.load(env_file=env_file)
     except ConfigError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
@@ -104,8 +104,9 @@ def update_command(
             param_hint="LIST",
         )
     store = _store(directory, env_file)
-    with make_client(_settings_timeout(env_file)) as client:
-        results = update_lists(store, chosen, client)
+    settings = _settings(env_file)
+    with make_client(settings.http_timeout) as client:
+        results = update_lists(store, chosen, client, auth_key=settings.abusech_auth_key or None)
     if output is OutputFormat.JSON:
         typer.echo(json.dumps([r.as_dict() for r in results], indent=2))
     else:

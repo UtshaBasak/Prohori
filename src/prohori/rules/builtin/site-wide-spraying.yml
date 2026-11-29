@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AUTH-011
+title: Failed sign-ins for many accounts across the site
+status: experimental
+severity: medium
+description: >-
+  Failed sign-ins for at least 38 different existing accounts in one log within 1 hour, from any
+  number of addresses and networks. Password spraying spread over many networks stays under
+  every per-address and per-network rule; this one counts the whole site. The threshold is
+  twice the most accounts that failed in any benign hour in the simulator (19, in three-hour
+  logs, address model 2). The number is absolute, so a busy site needs a higher one. Unlike
+  PRH-AUTH-008 it does not also need many addresses, so it fires on a sign-in outage too.
+  Failures for accounts that do not exist are not counted.
+author: Prohori
+tags: [attack.credential_access, attack.t1110.003]
+logsource: {category: authentication}
+detection:
+  failure:
+    event.action: [auth.signin.failure, ssh.login.failure]
+  unknown_account:
+    event.reason: unknown_user
+  aggregate:
+    group_by: [log_source]
+    window: 1h
+    distinct: {field: [user.id, user.name, user.email_hash], gte: 38}
+  condition: failure and not unknown_account and aggregate
+falsepositives:
+  - A busy site, where this many different users fail in an hour on an ordinary day
+  - A sign-in outage or a forced password reset that makes many users fail at once
+response: runbooks/site-wide-spraying.md

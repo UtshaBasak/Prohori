@@ -19,6 +19,7 @@ from prohori.enrich.cache import default_cache_path
 ENV_VARS: dict[str, str] = {
     "ABUSEIPDB_API_KEY": "AbuseIPDB API key (enables the abuseipdb provider)",
     "VIRUSTOTAL_API_KEY": "VirusTotal API key (enables the virustotal provider)",
+    "ABUSECH_AUTH_KEY": "abuse.ch Auth-Key, sent only to abuse.ch by prohori intel update",
     "GEOLITE2_CITY_DB": "Path to GeoLite2-City.mmdb or GeoLite2-Country.mmdb",
     "GEOLITE2_ASN_DB": "Path to GeoLite2-ASN.mmdb",
     "PROHORI_CACHE_PATH": "SQLite cache file (default: the per-user cache directory)",
@@ -87,6 +88,7 @@ class EnrichSettings:
 
     abuseipdb_api_key: str = field(default="", repr=False)
     virustotal_api_key: str = field(default="", repr=False)
+    abusech_auth_key: str = field(default="", repr=False)
     geolite2_city_db: Path | None = None
     geolite2_asn_db: Path | None = None
     cache_path: Path = field(default_factory=default_cache_path)
@@ -117,6 +119,7 @@ class EnrichSettings:
         return cls(
             abuseipdb_api_key=values.get("ABUSEIPDB_API_KEY", "").strip(),
             virustotal_api_key=values.get("VIRUSTOTAL_API_KEY", "").strip(),
+            abusech_auth_key=values.get("ABUSECH_AUTH_KEY", "").strip(),
             geolite2_city_db=_path(values, "GEOLITE2_CITY_DB"),
             geolite2_asn_db=_path(values, "GEOLITE2_ASN_DB"),
             cache_path=_path(values, "PROHORI_CACHE_PATH") or default_cache_path(),
