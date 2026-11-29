@@ -69,7 +69,22 @@ def is_gcp_audit(record: dict[str, Any]) -> bool:
     if payload.get("@type") == AUDIT_LOG_TYPE:
         return True
     log = record.get("logName")
-    return isinstance(log, str) and "cloudaudit.googleapis.com" in unquote(log) and bool(payload)
+    return isinstance(log, str) and audit_log_name(log) is not None and bool(payload)
+
+
+#: ``projects/ID/logs/cloudaudit.googleapis.com%2Factivity`` and the folder, organisation and
+#: billing-account forms: the audit log's kind at the end.
+_AUDIT_LOG_RE = re.compile(
+    r"^(?:projects|folders|organizations|billingAccounts)/[^/]+/logs/"
+    r"cloudaudit\.googleapis\.com/(activity|data_access|system_event|policy)$"
+)
+
+
+def audit_log_name(log_name: str) -> str | None:
+    """``activity``, ``data_access``, ``system_event`` or ``policy`` for a Cloud Audit Logs
+    log name, else ``None``."""
+    match = _AUDIT_LOG_RE.match(unquote(log_name))
+    return match.group(1) if match else None
 
 
 def service_short(service: str) -> str:
@@ -123,7 +138,7 @@ class GcpAuditParser(LineParser):
         auth = _dict(payload.get("authenticationInfo"))
         request = _dict(payload.get("requestMetadata"))
         labels = _dict(_dict(record.get("resource")).get("labels"))
-        log = unquote(_text(record.get("logName")) or "")
+        log = _text(record.get("logName")) or ""
         method_name = method.rsplit(".", 1)[-1]
         category = (
             "account"
@@ -135,7 +150,7 @@ class GcpAuditParser(LineParser):
             "method_name": method[:200],
             "resource_name": (_text(payload.get("resourceName")) or "")[:300] or None,
             "resource_type": _text(_dict(record.get("resource")).get("type")),
-            "audit_log": log.rsplit("/", 1)[-1] if "cloudaudit.googleapis.com/" in log else None,
+            "audit_log": audit_log_name(log),
             "status_code": code or None,
             "status_message": message[:200] if message else None,
             "service_account_key": _text(auth.get("serviceAccountKeyName")),
