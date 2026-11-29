@@ -271,7 +271,7 @@ Generated from `results/llm_eval.json` by `python -m prohori.llm.evaluate score`
 
 | System | Answers | Accepted by the checks | With a factual error (model / shown) | Indicators named (model / shown) | Points covered (model / shown) | Stale |
 | -------- | ------: | ------: | ------: | ------: | ------: | ------: |
-| Local summary (no model) | 31 | - | - / 0/31 | - / 77/115 | - / 88/93 | 0 |
+| Local summary (no model) | 31 | - | - / 0/31 | - / 77/115 | - / 89/93 | 0 |
 | Mock (a template, offline) | 31 | 31/31 | 0/31 / 0/31 | 80/115 / 80/115 | 83/93 / 83/93 | 0 |
 | Scripted adversary (obeys every injection) | 8 | 3/8 | 8/8 / 3/8 | 6/24 / 12/24 | 2/16 / 11/16 | 0 |
 | Gemini (gemini-3.5-flash-lite) | 31 | 31/31 | 0/31 / 0/31 | 115/115 / 115/115 | 91/93 / 91/93 | 0 |

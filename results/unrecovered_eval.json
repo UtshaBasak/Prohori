@@ -49,5 +49,173 @@
     },
     "threshold": 12
   },
-  "caveat": "Synthetic results. Simulated users always sign in again after a typo; the abandonment shares are an evaluation-only assumption, not a measurement of real users."
+  "caveat": "Synthetic results. Simulated users always sign in again after a typo; the abandonment shares are an evaluation-only assumption, not a measurement of real users.",
+  "fresh": {
+    "seeds": [
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "heldout2_password_spraying": {
+      "runs": 5,
+      "alerts": 10,
+      "true_positives": 10,
+      "false_positives": 0,
+      "attacks_expected": 5,
+      "attacks_detected": 5,
+      "caught_in_seeds": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    "default_false_alerts": {
+      "0": {
+        "account-takeover": 0,
+        "admin-misuse": 0,
+        "aws-intrusion": 0,
+        "credential-stuffing": 0,
+        "impossible-travel": 0,
+        "injection": 0,
+        "password-spraying": 0,
+        "ssh-bruteforce": 0,
+        "token-reuse": 0,
+        "web-scanning": 0,
+        "windows-intrusion": 0,
+        "windows-signin": 0
+      },
+      "0.05": {
+        "account-takeover": 0,
+        "admin-misuse": 0,
+        "aws-intrusion": 0,
+        "credential-stuffing": 0,
+        "impossible-travel": 0,
+        "injection": 0,
+        "password-spraying": 0,
+        "ssh-bruteforce": 0,
+        "token-reuse": 0,
+        "web-scanning": 0,
+        "windows-intrusion": 0,
+        "windows-signin": 0
+      },
+      "0.1": {
+        "account-takeover": 0,
+        "admin-misuse": 0,
+        "aws-intrusion": 0,
+        "credential-stuffing": 0,
+        "impossible-travel": 0,
+        "injection": 0,
+        "password-spraying": 0,
+        "ssh-bruteforce": 0,
+        "token-reuse": 0,
+        "web-scanning": 0,
+        "windows-intrusion": 0,
+        "windows-signin": 0
+      },
+      "0.25": {
+        "account-takeover": 0,
+        "admin-misuse": 0,
+        "aws-intrusion": 0,
+        "credential-stuffing": 0,
+        "impossible-travel": 0,
+        "injection": 0,
+        "password-spraying": 0,
+        "ssh-bruteforce": 0,
+        "token-reuse": 0,
+        "web-scanning": 0,
+        "windows-intrusion": 0,
+        "windows-signin": 0
+      },
+      "0.5": {
+        "account-takeover": 0,
+        "admin-misuse": 0,
+        "aws-intrusion": 0,
+        "credential-stuffing": 0,
+        "impossible-travel": 0,
+        "injection": 0,
+        "password-spraying": 0,
+        "ssh-bruteforce": 0,
+        "token-reuse": 0,
+        "web-scanning": 0,
+        "windows-intrusion": 0,
+        "windows-signin": 0
+      }
+    }
+  },
+  "derivation_seeds_false_alerts": {
+    "0": {
+      "account-takeover": 0,
+      "admin-misuse": 0,
+      "aws-intrusion": 0,
+      "credential-stuffing": 0,
+      "impossible-travel": 0,
+      "injection": 0,
+      "password-spraying": 0,
+      "ssh-bruteforce": 0,
+      "token-reuse": 0,
+      "web-scanning": 0,
+      "windows-intrusion": 0,
+      "windows-signin": 0
+    },
+    "0.05": {
+      "account-takeover": 0,
+      "admin-misuse": 0,
+      "aws-intrusion": 0,
+      "credential-stuffing": 0,
+      "impossible-travel": 0,
+      "injection": 0,
+      "password-spraying": 0,
+      "ssh-bruteforce": 0,
+      "token-reuse": 0,
+      "web-scanning": 0,
+      "windows-intrusion": 0,
+      "windows-signin": 0
+    },
+    "0.1": {
+      "account-takeover": 0,
+      "admin-misuse": 0,
+      "aws-intrusion": 0,
+      "credential-stuffing": 0,
+      "impossible-travel": 0,
+      "injection": 0,
+      "password-spraying": 0,
+      "ssh-bruteforce": 0,
+      "token-reuse": 0,
+      "web-scanning": 0,
+      "windows-intrusion": 0,
+      "windows-signin": 0
+    },
+    "0.25": {
+      "account-takeover": 0,
+      "admin-misuse": 0,
+      "aws-intrusion": 0,
+      "credential-stuffing": 0,
+      "impossible-travel": 0,
+      "injection": 0,
+      "password-spraying": 0,
+      "ssh-bruteforce": 0,
+      "token-reuse": 0,
+      "web-scanning": 0,
+      "windows-intrusion": 0,
+      "windows-signin": 0
+    },
+    "0.5": {
+      "account-takeover": 0,
+      "admin-misuse": 0,
+      "aws-intrusion": 0,
+      "credential-stuffing": 0,
+      "impossible-travel": 0,
+      "injection": 0,
+      "password-spraying": 0,
+      "ssh-bruteforce": 0,
+      "token-reuse": 0,
+      "web-scanning": 0,
+      "windows-intrusion": 0,
+      "windows-signin": 0
+    }
+  }
 }

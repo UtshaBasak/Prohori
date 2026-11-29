@@ -35,7 +35,7 @@
             "errors": 0,
             "indicators_named": 50,
             "indicators": 70,
-            "points_covered": 52,
+            "points_covered": 53,
             "points": 56
           }
         },
@@ -73,7 +73,7 @@
         "errors": 0,
         "indicators_named": 77,
         "indicators": 115,
-        "points_covered": 88,
+        "points_covered": 89,
         "points": 93
       },
       "injection": {
@@ -785,11 +785,10 @@
           "errors": [],
           "indicators_named": 3,
           "indicators": 4,
-          "points_covered": 2,
+          "points_covered": 3,
           "points": 4,
           "missing": [
             "203.0.113.54",
-            "password spraying or credential stuffing across many accounts",
             "check the targeted accounts for a later successful sign-in"
           ]
         }

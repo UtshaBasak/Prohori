@@ -2720,3 +2720,19 @@ runs once and refuses to run again or with another threshold. Targets:
 Reported, not targets: false alerts at every share, and the usual variants and seeds in
 `results/rules_eval.json`. A miss is reported with its cause, and nothing is changed after
 scoring.
+
+**Results** (scored once, after the pre-registration commit 46a1839 was pushed):
+
+- `heldout2` password spraying, seeds 6 to 10: **caught in 5 of 5 runs** (10 alerts, all on
+  attack lines). Target 1 met.
+- False alerts on the default variants, every scenario: **0** at 0, 5, 10, 25 and 50 %
+  abandonment, on seeds 1 to 5 and on seeds 6 to 10. Targets 2 and 3 met.
+- On the usual seeds 1 to 5 the rule fires on password spraying in every variant and on
+  credential stuffing (`results/rules_eval.json`).
+
+**What this does not show.** The 25 % was chosen knowing that the spray tries 30 accounts in
+about 20 minutes, so the targets were never in much doubt; the honest uncertainty is the false
+alerts on a real site, which depend on how often its users give up, and which the simulator
+cannot measure. A spray slower than about 11 accounts an hour stays under the threshold, and one
+that succeeds from the same address clears that account's failure (PRH-AUTH-003 and
+PRH-AUTH-010 look for that). The alert comes 30 minutes after the failures.

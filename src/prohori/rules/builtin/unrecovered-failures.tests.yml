@@ -141,3 +141,23 @@ cases:
       - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff9, source.ip: '203.0.113.20', after: 60s}
       - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff10, source.ip: '192.0.2.30', after: 60s}
       - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff11, source.ip: '2001:db8:1::5', after: 60s}
+
+  - name: a real log - twelve app accounts fail and none signs in again; one mistype recovers
+    expect: {alerts: 1}
+    log:
+      parser: app_json
+      lines:
+        - "{\"time\": \"2026-10-24T13:00:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4000\"}}"
+        - "{\"time\": \"2026-10-24T13:01:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4001\"}}"
+        - "{\"time\": \"2026-10-24T13:02:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4002\"}}"
+        - "{\"time\": \"2026-10-24T13:03:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4003\"}}"
+        - "{\"time\": \"2026-10-24T13:04:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4004\"}}"
+        - "{\"time\": \"2026-10-24T13:05:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4005\"}}"
+        - "{\"time\": \"2026-10-24T13:06:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4006\"}}"
+        - "{\"time\": \"2026-10-24T13:07:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4007\"}}"
+        - "{\"time\": \"2026-10-24T13:08:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"198.51.100.10\"}, \"user\": {\"id\": \"u-4008\"}}"
+        - "{\"time\": \"2026-10-24T13:09:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"203.0.113.20\"}, \"user\": {\"id\": \"u-4009\"}}"
+        - "{\"time\": \"2026-10-24T13:10:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.30\"}, \"user\": {\"id\": \"u-4010\"}}"
+        - "{\"time\": \"2026-10-24T13:11:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"2001:db8:1::5\"}, \"user\": {\"id\": \"u-4011\"}}"
+        - "{\"time\": \"2026-10-24T13:20:00Z\", \"event\": {\"action\": \"auth.signin.failure\", \"reason\": \"bad_password\"}, \"source\": {\"ip\": \"192.0.2.99\"}, \"user\": {\"id\": \"u-5000\"}}"
+        - "{\"time\": \"2026-10-24T13:20:20Z\", \"event\": {\"action\": \"auth.signin.success\"}, \"source\": {\"ip\": \"192.0.2.99\"}, \"user\": {\"id\": \"u-5000\"}}"
