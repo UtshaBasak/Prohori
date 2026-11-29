@@ -29,6 +29,10 @@ NAMES = {
     "new_network": "New network",
     "unusual_hour": "Unusual hour",
 }
+LOCATION_ERROR_INTRO = (
+    "Benign incidents of every scenario's default variant when a share of addresses is placed "
+    "at a distant gateway (Singapore, about 2,900 km away), as carrier geolocation often is:"
+)
 VARIANT_NAMES = {"default": "default", "heldout": "held-out", "heldout2": "held-out 2"}
 
 
@@ -68,8 +72,7 @@ def table(results: dict[str, Any]) -> str:
     shares = results["location_error"]["shares"]
     lines += [
         "",
-        "Benign incidents of every scenario's default variant when a share of addresses is placed "
-        "at a distant gateway (Singapore, about 2,900 km away), as carrier geolocation often is:",
+        LOCATION_ERROR_INTRO,
         "",
         "| Signal | " + " | ".join(f"{float(s):.0%} misplaced" for s in shares) + " |",
         "| ------ | " + " | ".join("-----:" for _ in shares) + " |",

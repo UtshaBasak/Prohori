@@ -400,3 +400,20 @@ def test_sensitive_change_addresses_are_entities() -> None:
     assert involved
     assert involved <= listed
     assert involved <= changes
+
+
+def test_short_durations_and_program_devices() -> None:
+    from prohori.incidents.scoring import _duration
+
+    assert _duration(0.5) == "30 s"
+    assert _duration(150) == "2.5 h"
+    history = SignInHistory()
+    browser = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0 Safari/537.36"
+    history.add(replace(signin("u-1", "192.0.2.1", T0), user_agent=browser))
+    later = replace(signin("u-1", "192.0.2.1", T0 + timedelta(hours=1), 1), user_agent="curl/8.5")
+    history.add(later)
+    novelty = history.check(later)
+    assert novelty is not None
+    assert _novelty_components([novelty])[0][0].endswith(
+        "curl, a program not seen for this account before"
+    )
