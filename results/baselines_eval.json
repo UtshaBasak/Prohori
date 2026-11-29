@@ -85,9 +85,9 @@
         "attack_incidents": 21,
         "benign_incidents": 53,
         "attack_incidents_with": {
-          "impossible_travel": 14,
-          "new_country": 10,
-          "new_network": 5,
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
@@ -138,7 +138,7 @@
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
-          "new_network": 4,
+          "new_network": 0,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
@@ -291,9 +291,9 @@
         "attack_incidents": 39,
         "benign_incidents": 46,
         "attack_incidents_with": {
-          "impossible_travel": 3,
-          "new_country": 2,
-          "new_network": 7,
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
@@ -344,7 +344,7 @@
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
-          "new_network": 6,
+          "new_network": 0,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
@@ -499,7 +499,7 @@
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
-          "new_network": 10,
+          "new_network": 1,
           "unusual_hour": 0
         },
         "benign_incidents_with": {

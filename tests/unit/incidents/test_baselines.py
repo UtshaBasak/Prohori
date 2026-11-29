@@ -280,3 +280,34 @@ def test_build_incidents_without_context_has_no_baselines() -> None:
     detection = detect(simulation, RULES)
     for incident in build_incidents(detection.alerts, RULES):
         assert not any("Impossible" in c.reason for c in incident.score_breakdown)
+
+
+@pytest.mark.parametrize(
+    "name", ["account-takeover", "credential-stuffing", "password-spraying", "impossible-travel"]
+)
+def test_named_accounts_and_addresses_are_entities(name: str) -> None:
+    """Redaction finds values in the entities: every one a baseline reason names must be there."""
+    for seed in (1, 2):
+        simulation = simulate(name, seed=seed)
+        events: list[Event] = []
+        detection = detect(simulation, RULES, events=events)
+        context = EventContext()
+        for event in events:
+            context.add(event)
+        incidents = build_incidents(
+            detection.alerts, RULES, context=context, enricher=Enricher([OfflineProvider()])
+        )
+        for incident in incidents:
+            for component in incident.score_breakdown:
+                reason = component.reason
+                if not reason.startswith(("Impossible travel for ", "Sign-in to ")):
+                    continue
+                account = reason.removeprefix("Impossible travel for ").removeprefix("Sign-in to ")
+                account = account.split(":")[0].split(" ")[0]
+                users = set(incident.entities.get("user.id", ())) | set(
+                    incident.entities.get("user.name", ())
+                )
+                assert account in users, (name, seed, reason)
+                for ip in incident.entities.get("source.ip", ()):
+                    reason = reason.replace(ip, "")
+                assert not any(p.count(".") == 3 for p in reason.split()), reason

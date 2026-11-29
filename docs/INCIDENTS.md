@@ -91,9 +91,11 @@ reported as unknown.
 
 ## Account baselines
 
-From 1.3 the builder compares every successful sign-in to an incident's accounts, from 30
-minutes before the incident's first event to its last (not only the sign-ins in its alerts),
-with the same account's **earlier** sign-ins in the input. Earlier means by timestamp, so a
+From 1.3 the builder compares every successful sign-in to the accounts the incident's alerts
+are about (their entities and the incident's keys), from 30 minutes before the incident's first
+event to its last (not only the sign-ins in its alerts), with the same account's **earlier**
+sign-ins in the input. An incident about one address that tried many accounts does not score
+the victims' own sign-ins. Earlier means by timestamp, so a
 later sign-in never changes the answer, and the stream and batch agree.
 
 | Check | Fires when | Thresholds |
@@ -125,8 +127,7 @@ coordinates, and never the earlier sign-in's address.
 - **What it cannot see:** an attacker using a proxy in the victim's own network or city. The
   simulator's `impossible-travel` scenario measures this ([SIMULATOR.md](SIMULATOR.md#account-baselines)).
 - **Bounds:** the 64 latest sign-ins per account are kept (a sign-in older than the dropped ones
-  is not checked), and at most 2,000 distinct addresses are located per run; reaching that limit
-  is a limitation.
+  is not checked), and the 2,000 most recently used locations are cached per build.
 
 ## Confidence
 

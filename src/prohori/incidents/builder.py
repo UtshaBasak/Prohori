@@ -7,6 +7,7 @@ id is a hash of the alert ids. (Online enrichment adds retrieval times, which na
 between runs.)
 """
 
+from collections import OrderedDict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -62,7 +63,7 @@ class IncidentSettings:
     max_lookups: int = 100  # distinct IP addresses enriched per run
     max_actions: int = 15
     max_limitations: int = 25
-    max_locations: int = 2000  # distinct addresses located per run for the account baselines
+    max_locations: int = 2000  # locations cached for the account baselines (oldest dropped)
 
 
 class IncidentBuilder:
@@ -91,8 +92,7 @@ class IncidentBuilder:
         self.enricher = enricher
         self.settings = settings or IncidentSettings()
         self.suppressions = suppressions
-        self._locations: dict[str, Location | None] = {}
-        self._locate_limited = False
+        self._locations: OrderedDict[str, Location | None] = OrderedDict()
         self._locators = [
             p
             for p in (enricher.providers if enricher is not None else ())
@@ -154,7 +154,7 @@ class IncidentBuilder:
             if ip in reports
         }
         novelty = self._novelty(events)
-        baseline = self._baselines(events, last_seen)
+        baseline = self._baselines(group, events, last_seen)
         score = score_incident(alerts, events, group.keys, enrichment, novelty, withheld, baseline)
         mapping = map_attack(tag for a in alerts for tag in a.attack)
         limitations = [
@@ -223,10 +223,8 @@ class IncidentBuilder:
     def _locate(self, ip: str) -> Location | None:
         """Where ``ip`` probably is, from local providers only (never an online service)."""
         if ip in self._locations:
+            self._locations.move_to_end(ip)
             return self._locations[ip]
-        if len(self._locations) >= self.settings.max_locations:
-            self._locate_limited = True
-            return None
         found: Location | None = None
         try:
             address = parse_ip(ip)
@@ -242,10 +240,12 @@ class IncidentBuilder:
                 if location.has_point:
                     break
         self._locations[ip] = found
+        if len(self._locations) > self.settings.max_locations:
+            self._locations.popitem(last=False)  # bounded; a dropped one is looked up again
         return found
 
     def _baselines(
-        self, events: Sequence[EventSummary], last_seen: datetime
+        self, group: AlertGroup, events: Sequence[EventSummary], last_seen: datetime
     ) -> BaselineCheck | None:
         if self.context is None:
             return None
@@ -262,8 +262,11 @@ class IncidentBuilder:
 
         # Every sign-in to the incident's accounts from shortly before its first event to its
         # last, not only the sign-ins in its alerts: a sequence rule may have matched the
-        # owner's sign-in and the attacker's change, leaving the attacker's sign-in out.
-        accounts = sorted({e.account for e in events if e.account is not None})
+        # owner's sign-in and the attacker's change, leaving the attacker's sign-in out. Only
+        # the accounts the alerts are about (their entities and the incident's keys): an
+        # incident about one address that tried many accounts must not score its victims'
+        # own sign-ins, and every account a reason names is then among the entities.
+        accounts = sorted(_alert_accounts(group))
         if not events or not accounts:
             return None
         start = events[0].timestamp - SIGNIN_LOOKBACK
@@ -284,11 +287,6 @@ class IncidentBuilder:
             notes.append(
                 "Travel and network checks were partial: some public sign-in addresses have no "
                 "local location data (GeoLite2 or the bundled offline data)"
-            )
-        if self._locate_limited:
-            notes.append(
-                f"Location limit of {self.settings.max_locations} addresses per run reached: "
-                "later travel and network checks were skipped"
             )
         if check.allowed:
             notes.append(
@@ -503,6 +501,15 @@ def _applies(action: str, events: Sequence[EventSummary]) -> bool:
 def _uses_blocklists(enricher: Enricher) -> bool:
     """Whether the enricher reads stored IP blocklists (it always has the provider)."""
     return any(isinstance(p, IntelProvider) and p.available for p in enricher.providers)
+
+
+def _alert_accounts(group: AlertGroup) -> set[str]:
+    """The accounts an incident's alerts are about: user ids and names in entities and keys."""
+    fields = ("user.id", "user.name")
+    found = {v for f, v in group.keys if f in fields}
+    for alert in group.alerts:
+        found.update(str(v) for f, v in alert.entities.items() if f in fields and v)
+    return found
 
 
 def _named_ips(check: BaselineCheck | None) -> list[str]:

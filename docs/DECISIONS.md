@@ -2497,15 +2497,18 @@ incident context, like novelty (ADR-0014).
   Every check uses only sign-ins strictly earlier than the one judged, so batch (whose history
   also holds later sign-ins) and stream agree. A sign-in older than the dropped ones is not
   checked.
-- **Which sign-ins.** Every sign-in to the incident's accounts from 30 minutes before its first
-  event to its last, not only the sign-ins in its alerts: PRH-ACCT-001 (a sequence) often
-  matches the owner's sign-in and the attacker's change, leaving the attacker's sign-in out.
+- **Which sign-ins.** Every sign-in to the accounts the incident's alerts are about (alert
+  entities and the incident's keys) from 30 minutes before its first event to its last, not only
+  the sign-ins in its alerts: PRH-ACCT-001 (a sequence) often matches the owner's sign-in and
+  the attacker's change, leaving the attacker's sign-in out. Accounts that only appear in the
+  events (the victims of a spraying address) are left out, so their own sign-ins are not scored
+  and every account a reason names is among the incident's entities, where redaction finds it.
 - **Locations from local data only.** A `locate()` on the GeoLite2 and offline providers gives
   coordinates, accuracy radius, country and ASN. The builder calls it directly, never through
   `enrich_ip`, so an account's earlier addresses never reach AbuseIPDB or VirusTotal, and the
   `lookup()` output and the reports are unchanged. The offline data gained a `locations`
   section (exact addresses, then networks: the customers' documentation networks in Dhaka, the
-  attackers' provider in Amsterdam). At most 2,000 addresses are located per run.
+  attackers' provider in Amsterdam). The 2,000 most recently used locations are cached.
 - **Thresholds, conservative.** Travel needs at least 500 km after subtracting both accuracy
   radii (100 km when unknown) and more than 1,000 km/h; new network only when the country is not
   new; unusual hour needs 10 earlier sign-ins and allows one hour either side, in UTC. Points:
