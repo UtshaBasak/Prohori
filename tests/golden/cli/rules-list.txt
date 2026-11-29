@@ -1,4 +1,4 @@
-                                            Rules (46)
+                                            Rules (55)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -80,6 +80,33 @@
 | PRH-AWS-008   | high     | experimental | AWS security group opened | attack.defense_impairment |
 |               |          |              | to the whole internet     | , attack.t1686,           |
 |               |          |              |                           | attack.t1686.001          |
+| PRH-AWS-009   | medium   | experimental | CloudTrail event          | attack.defense_impairment |
+|               |          |              | selectors changed         | , attack.t1685,           |
+|               |          |              |                           | attack.t1685.002          |
+| PRH-AWS-010   | medium   | experimental | AWS S3 bucket deleted     | attack.impact,            |
+|               |          |              |                           | attack.t1485              |
+| PRH-AWS-011   | medium   | experimental | Many S3 objects read by   | attack.collection,        |
+|               |          |              | one identity              | attack.t1530              |
+| PRH-AWS-012   | low      | experimental | AWS Lambda function code  | attack.execution,         |
+|               |          |              | or configuration changed  | attack.t1648              |
+| PRH-AZ-001    | medium   | experimental | Azure role assigned       | attack.persistence,       |
+|               |          |              |                           | attack.privilege_escalati |
+|               |          |              |                           | on, attack.t1098,         |
+|               |          |              |                           | attack.t1098.003          |
+| PRH-AZ-002    | high     | experimental | Azure diagnostic setting  | attack.defense_impairment |
+|               |          |              | or activity log alert     | , attack.t1685,           |
+|               |          |              | deleted                   | attack.t1685.002          |
+| PRH-GCP-001   | medium   | experimental | Google Cloud IAM policy   | attack.persistence,       |
+|               |          |              | changed                   | attack.privilege_escalati |
+|               |          |              |                           | on, attack.t1098,         |
+|               |          |              |                           | attack.t1098.003          |
+| PRH-GCP-002   | medium   | experimental | Google Cloud service      | attack.persistence,       |
+|               |          |              | account key created       | attack.privilege_escalati |
+|               |          |              |                           | on, attack.t1098,         |
+|               |          |              |                           | attack.t1098.001          |
+| PRH-GCP-003   | high     | experimental | Google Cloud log sink     | attack.defense_impairment |
+|               |          |              | deleted or changed        | , attack.t1685,           |
+|               |          |              |                           | attack.t1685.002          |
 | PRH-IDS-001   | high     | experimental | Suricata alert, severity  |                           |
 |               |          |              | 1                         |                           |
 | PRH-IDS-002   | medium   | experimental | Suricata alert, severity  |                           |

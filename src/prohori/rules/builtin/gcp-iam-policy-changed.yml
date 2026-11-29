@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-GCP-001
+title: Google Cloud IAM policy changed
+status: experimental
+severity: medium
+description: >-
+  An IAM policy was changed (SetIamPolicy), on a project, folder, organisation or resource.
+  Attackers grant themselves or a second identity a role to keep access. The audit entry has
+  the change; check which members and roles were added.
+author: Prohori
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098, attack.t1098.003]
+logsource: {log_source: gcp-audit}
+detection:
+  changed:
+    event.action|endswith: .set_iam_policy
+    event.outcome: success
+  condition: changed
+falsepositives:
+  - Administrators granting access as part of their work
+  - Infrastructure-as-code deployments that set policies
+response: runbooks/gcp-iam-policy-changed.md

@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-AWS-009
+start: 2026-10-24T14:00:00Z
+defaults:
+  log_source: aws-cloudtrail
+  event.category: cloud
+  event.action: aws.cloudtrail.put_event_selectors
+  event.outcome: success
+  source.ip: 203.0.113.50
+  user.name: it-admin
+cases:
+  - name: changed event selectors alert
+    expect: {alerts: 1, entities: [{user.name: it-admin}]}
+    events:
+      - {}
+
+  - name: advanced and insight selectors alert too
+    expect: {alerts: 2}
+    events:
+      - {event.action: aws.cloudtrail.put_advanced_event_selectors}
+      - {event.action: aws.cloudtrail.put_insight_selectors}
+
+  - name: reading the selectors does not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: aws.cloudtrail.get_event_selectors}
+
+  - name: CloudTrail records
+    expect: {alerts: 1, entities: [{user.name: it-admin}]}
+    log:
+      parser: cloudtrail
+      lines:
+        - '{"eventVersion":"1.11","userIdentity":{"type":"IAMUser","principalId":"AIDAEXAMPLEUSER8","arn":"arn:aws:iam::111122223333:user/it-admin","accountId":"111122223333","accessKeyId":"ASIAEXAMPLEKEY01","userName":"it-admin"},"eventTime":"2026-10-24T14:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"PutEventSelectors","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.50","userAgent":"aws-cli/2.17.50","requestParameters":{"trailName":"management-events","eventSelectors":[{"readWriteType":"ReadOnly","includeManagementEvents":false}]},"responseElements":null,"requestID":"7f6c3a1e-0000-4000-8000-000000000001","eventID":"0b9f2c4d-0000-4000-8000-000000000001","readOnly":false,"eventType":"AwsApiCall","managementEvent":true,"recipientAccountId":"111122223333","eventCategory":"Management"}'

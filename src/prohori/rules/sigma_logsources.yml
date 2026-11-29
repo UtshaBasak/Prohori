@@ -249,6 +249,33 @@ logsources:
       TargetObject: registry.path
       Computer: host
 
+  - name: azure-activity
+    match: {product: azure, service: activitylogs}
+    parsers: [azure_activity]
+    logsource: {log_source: azure-activity}
+    fields:
+      operationName: extra.operation_name
+      OperationNameValue: extra.operation_name
+      resourceId: extra.resource_id
+      ResourceId: extra.resource_id
+      category: extra.azure_category
+      CategoryValue: extra.azure_category
+      resultType: extra.result_type
+      ActivityStatusValue: extra.result_type
+      callerIpAddress: source.ip
+      CallerIpAddress: source.ip
+
+  - name: gcp-audit
+    match: {product: gcp, service: gcp.audit}
+    parsers: [gcp_audit]
+    logsource: {log_source: gcp-audit}
+    fields:
+      gcp.audit.method_name: extra.method_name
+      data.protoPayload.methodName: extra.method_name
+      data.protoPayload.serviceName: cloud.service
+      data.protoPayload.resource.type: extra.resource_type
+      data.protoPayload.resourceName: extra.resource_name
+
   - name: aws-cloudtrail
     match: {product: aws, service: cloudtrail}
     parsers: [cloudtrail]

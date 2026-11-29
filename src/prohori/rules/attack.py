@@ -49,6 +49,12 @@ TACTICS: dict[str, str] = {
 #: Technique tag -> technique. Only techniques that rules use are listed.
 TECHNIQUES: dict[str, Technique] = {
     "attack.t1003": Technique("OS Credential Dumping", ("attack.credential_access",)),
+    "attack.t1485": Technique("Data Destruction", ("attack.impact",)),
+    "attack.t1098.003": Technique(
+        "Additional Cloud Roles", ("attack.persistence", "attack.privilege_escalation")
+    ),
+    "attack.t1530": Technique("Data from Cloud Storage", ("attack.collection",)),
+    "attack.t1648": Technique("Serverless Execution", ("attack.execution",)),
     "attack.t1003.001": Technique("LSASS Memory", ("attack.credential_access",)),
     "attack.t1027.010": Technique("Command Obfuscation", ("attack.stealth",)),
     "attack.t1046": Technique("Network Service Discovery", ("attack.discovery",)),

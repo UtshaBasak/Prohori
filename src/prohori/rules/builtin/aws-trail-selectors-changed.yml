@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AWS-009
+title: CloudTrail event selectors changed
+status: experimental
+severity: medium
+description: >-
+  Someone changed what a trail records (PutEventSelectors, PutAdvancedEventSelectors or
+  PutInsightSelectors), successfully or not. An attacker can stop management or data events
+  being recorded without stopping the trail itself, which PRH-AWS-006 would see.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685, attack.t1685.002]
+logsource: {log_source: aws-cloudtrail}
+detection:
+  changed:
+    event.action:
+      - aws.cloudtrail.put_event_selectors
+      - aws.cloudtrail.put_advanced_event_selectors
+      - aws.cloudtrail.put_insight_selectors
+  condition: changed
+falsepositives:
+  - Planned changes to what a trail records, for example adding S3 data events
+response: runbooks/aws-trail-selectors-changed.md

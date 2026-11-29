@@ -181,7 +181,36 @@ def _permissions(request: dict[str, Any]) -> list[dict[str, Any]]:
     permissions = _items(request.get("ipPermissions"), MAX_PERMISSIONS)
     if "cidrIp" in request or "cidrIpv6" in request:  # the older single-rule form
         permissions.append(request)
+    permissions.extend(_modified_rules(request))
     return permissions
+
+
+def _modified_rules(request: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rules of a ``ModifySecurityGroupRules`` request, in the ingress permission form.
+
+    The request does not say whether a rule is for incoming or outgoing traffic; that was set
+    when the rule was created.
+    """
+    modify = _dict(request.get("ModifySecurityGroupRulesRequest"))
+    entries = modify.get("SecurityGroupRule")
+    found: list[dict[str, Any]] = []
+    for entry in (entries if isinstance(entries, list) else [entries])[:MAX_PERMISSIONS]:
+        rule = _dict(_dict(entry).get("SecurityGroupRule"))
+        if not rule:
+            continue
+        found.append(
+            {
+                "ipProtocol": rule.get("IpProtocol"),
+                "fromPort": rule.get("FromPort"),
+                "toPort": rule.get("ToPort"),
+                **{
+                    k: rule[s]
+                    for k, s in (("cidrIp", "CidrIpv4"), ("cidrIpv6", "CidrIpv6"))
+                    if isinstance(rule.get(s), str)
+                },
+            }
+        )
+    return found
 
 
 def _cidrs(permission: dict[str, Any]) -> list[str]:
@@ -345,10 +374,20 @@ class CloudTrailParser(LineParser):
             }
         )
         if service == "cloudtrail":
-            extra["trail"] = _text(request.get("name"))
+            extra["trail"] = _text(request.get("name")) or _text(request.get("trailName"))
+        if record.get("eventCategory") == "Data":  # S3 object and Lambda invoke events
+            extra["data_event"] = True
+        if service == "s3":
+            extra["bucket"] = _text(request.get("bucketName"))
+            key = _text(request.get("key"))
+            extra["object_key"] = key[:300] if key else None
+        if service == "lambda":
+            extra["function"] = _text(request.get("functionName"))
         if service == "ec2" and "SecurityGroup" in event_name:
-            extra["security_group"] = _text(request.get("groupId")) or _text(
-                request.get("groupName")
+            extra["security_group"] = (
+                _text(request.get("groupId"))
+                or _text(request.get("groupName"))
+                or _text(_dict(request.get("ModifySecurityGroupRulesRequest")).get("GroupId"))
             )
             extra["ingress_cidrs"], extra["world_ports"] = ingress(request)
         account = _text(record.get("recipientAccountId")) or _text(

@@ -1,0 +1,140 @@
+[
+ {
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "status": {},
+   "authenticationInfo": {
+    "principalEmail": "alice@example.test"
+   },
+   "requestMetadata": {
+    "callerIp": "192.0.2.11",
+    "callerSuppliedUserAgent": "google-cloud-sdk gcloud/498.0.0"
+   },
+   "serviceName": "compute.googleapis.com",
+   "methodName": "v1.compute.instances.list",
+   "resourceName": "projects/shop-prod"
+  },
+  "insertId": "x0000000001",
+  "resource": {
+   "type": "project",
+   "labels": {
+    "project_id": "shop-prod"
+   }
+  },
+  "timestamp": "2026-10-24T11:00:00Z",
+  "severity": "NOTICE",
+  "logName": "projects/shop-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
+  "receiveTimestamp": "2026-10-24T11:00:00Z"
+ },
+ {
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "status": {
+    "code": 7,
+    "message": "PERMISSION_DENIED"
+   },
+   "authenticationInfo": {
+    "principalEmail": "mallory@example.test"
+   },
+   "requestMetadata": {
+    "callerIp": "203.0.113.70",
+    "callerSuppliedUserAgent": "google-cloud-sdk gcloud/498.0.0"
+   },
+   "serviceName": "cloudresourcemanager.googleapis.com",
+   "methodName": "SetIamPolicy",
+   "resourceName": "projects/shop-prod"
+  },
+  "insertId": "x0000000002",
+  "resource": {
+   "type": "project",
+   "labels": {
+    "project_id": "shop-prod"
+   }
+  },
+  "timestamp": "2026-10-24T11:20:00Z",
+  "severity": "ERROR",
+  "logName": "projects/shop-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "receiveTimestamp": "2026-10-24T11:20:00Z"
+ },
+ {
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "status": {},
+   "authenticationInfo": {
+    "principalEmail": "mallory@example.test"
+   },
+   "requestMetadata": {
+    "callerIp": "203.0.113.70",
+    "callerSuppliedUserAgent": "google-cloud-sdk gcloud/498.0.0"
+   },
+   "serviceName": "cloudresourcemanager.googleapis.com",
+   "methodName": "SetIamPolicy",
+   "resourceName": "projects/shop-prod"
+  },
+  "insertId": "x0000000003",
+  "resource": {
+   "type": "project",
+   "labels": {
+    "project_id": "shop-prod"
+   }
+  },
+  "timestamp": "2026-10-24T11:21:00Z",
+  "severity": "NOTICE",
+  "logName": "projects/shop-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "receiveTimestamp": "2026-10-24T11:21:00Z"
+ },
+ {
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "status": {},
+   "authenticationInfo": {
+    "principalEmail": "mallory@example.test"
+   },
+   "requestMetadata": {
+    "callerIp": "203.0.113.70",
+    "callerSuppliedUserAgent": "google-cloud-sdk gcloud/498.0.0"
+   },
+   "serviceName": "iam.googleapis.com",
+   "methodName": "google.iam.admin.v1.CreateServiceAccountKey",
+   "resourceName": "projects/-/serviceAccounts/deploy@shop-prod.iam.gserviceaccount.com"
+  },
+  "insertId": "x0000000004",
+  "resource": {
+   "type": "project",
+   "labels": {
+    "project_id": "shop-prod"
+   }
+  },
+  "timestamp": "2026-10-24T11:25:00Z",
+  "severity": "NOTICE",
+  "logName": "projects/shop-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "receiveTimestamp": "2026-10-24T11:25:00Z"
+ },
+ {
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "status": {},
+   "authenticationInfo": {
+    "principalEmail": "mallory@example.test"
+   },
+   "requestMetadata": {
+    "callerIp": "203.0.113.70",
+    "callerSuppliedUserAgent": "google-cloud-sdk gcloud/498.0.0"
+   },
+   "serviceName": "logging.googleapis.com",
+   "methodName": "google.logging.v2.ConfigServiceV2.DeleteSink",
+   "resourceName": "projects/shop-prod/sinks/audit-to-bucket"
+  },
+  "insertId": "x0000000005",
+  "resource": {
+   "type": "project",
+   "labels": {
+    "project_id": "shop-prod"
+   }
+  },
+  "timestamp": "2026-10-24T11:30:00Z",
+  "severity": "NOTICE",
+  "logName": "projects/shop-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "receiveTimestamp": "2026-10-24T11:30:00Z"
+ }
+]

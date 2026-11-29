@@ -550,6 +550,11 @@ Values a rule would have to compare across fields are worked out by the parser:
   `8000-8080`, `all`, or the protocol such as `icmp`), from both request forms
   (`ipPermissions` and the older single `cidrIp`); `extra.security_group` the group.
 - `extra.trail`: the trail a CloudTrail call names.
+- From 1.3: `ModifySecurityGroupRules` (changing an existing rule) is read the same way, with the
+  caveat that the request does not say whether the rule is for incoming or outgoing traffic;
+  S3 and Lambda data events (`eventCategory` Data) have `extra.data_event` true, and S3 calls
+  `extra.bucket` and `extra.object_key` (at most 300 characters), Lambda calls
+  `extra.function`.
 
 Insights events (`AwsCloudTrailInsight`) and EventBridge events from other services are counted
 as skipped.
@@ -558,7 +563,9 @@ as skipped.
 
 Trail files are usually one line many megabytes long, and `lookup-events` prints one JSON
 document over many lines; neither can be read line by line. When a file (or standard input)
-starts with `{"Records": [` or `{"Events": [`, or its first line looks like a CloudTrail record,
+starts with `{"Records": [` or `{"Events": [` (from 1.3 also `{"records": [`, Azure's export, or
+a plain JSON array such as `gcloud logging read --format=json`), or its first line looks like a
+CloudTrail record,
 the reader scans the bytes for the end of each record (counting brackets outside strings, 64 KiB
 at a time) and passes each record on as one line of compact JSON. Records are numbered from 1 in
 place of line numbers. Memory stays bounded:
@@ -574,6 +581,65 @@ place of line numbers. Memory stays bounded:
 
 `parse`, `detect`, `incidents`, `triage` and `pipeline replay` read these files; `pipeline tail`
 follows CloudTrail JSON Lines (CloudWatch Logs exports) line by line.
+
+## `azure_activity`
+
+From 1.3. Azure Activity Log records: control-plane operations on Azure resources (creating a
+virtual machine, assigning a role, deleting a diagnostic setting). Each line is one record, in
+either of Microsoft's layouts:
+
+- the export to a storage account or Event Hubs (`time`, `resourceId`, `operationName`,
+  `category`, `resultType`, `resultSignature`, `callerIpAddress`, `correlationId`,
+  `identity.claims`), also inside a `{"records": [...]}` file;
+- a row of the Log Analytics `AzureActivity` table (`TimeGenerated`, `OperationNameValue`,
+  `Caller`, `CallerIpAddress`, `ActivityStatusValue`, `ResourceId`, `SubscriptionId`,
+  `CategoryValue`, `Claims_d`).
+
+Schemas: [Activity Log schema](https://learn.microsoft.com/azure/azure-monitor/essentials/activity-log-schema)
+and the [AzureActivity table](https://learn.microsoft.com/azure/azure-monitor/reference/tables/azureactivity).
+The parser was written from these documents and synthetic records; no real tenant's logs were
+available, so check it on yours.
+
+| Activity Log | Event |
+| ------------ | ----- |
+| `time` / `TimeGenerated` | `timestamp` |
+| `operationName` / `OperationNameValue` | `event.action` `azure.<provider>.<path>` in lower case (`Microsoft.Authorization/roleAssignments/write` -> `azure.authorization.roleassignments.write`); `extra.operation_name` as written |
+| `resultType` / `ActivityStatusValue` | `event.outcome`: success (Success, Succeeded), failure (Failure, Failed) or unknown (Start, Accept and others); a failure's `resultSignature` in `event.reason`, `access_denied` for AuthorizationFailed and Forbidden |
+| `identity.claims` UPN, or `Caller` with an `@` | `user.name`; the object id (or a `Caller` GUID) in `user.id`; `appid` in `extra.app_id` |
+| `callerIpAddress` / `CallerIpAddress` | `source.ip` |
+| `resourceId` / `ResourceId` | `extra.resource_id` (and `extra.resource_group`); its subscription in `cloud.account_id` |
+| `category` / `CategoryValue` | `extra.azure_category` |
+| `correlationId` | `request_id` |
+
+`cloud.provider` is `azure` and `cloud.service` the resource provider (`Microsoft.Compute`);
+`event.category` is `cloud`.
+
+## `gcp_audit`
+
+From 1.3. Google Cloud audit logs: `LogEntry` records whose `protoPayload` is an `AuditLog`, from
+an export to Cloud Storage or Pub/Sub (one entry per line) or `gcloud logging read --format=json`
+(a JSON array, split into one entry per line when the file is opened). Entries with another
+payload are skipped.
+
+Schemas: [LogEntry](https://cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry) and
+[AuditLog](https://cloud.google.com/logging/docs/reference/audit/auditlog/rest/Shared.Types/AuditLog).
+Written from these documents and synthetic entries; check it on your own logs.
+
+| LogEntry / AuditLog | Event |
+| ------------------- | ----- |
+| `timestamp` | `timestamp` |
+| `protoPayload.serviceName` | `cloud.service`, and the service in `event.action` |
+| `protoPayload.methodName` | `event.action` `gcp.<service>.<method>` (the method's last part in snake case: `google.iam.admin.v1.CreateServiceAccountKey` -> `gcp.iam.create_service_account_key`); `extra.method_name` as written |
+| `protoPayload.status.code` | `event.outcome` failure when not 0; `event.reason` `access_denied` for 7 (PERMISSION_DENIED) and 16 (UNAUTHENTICATED), else the status message |
+| `authenticationInfo.principalEmail` | `user.name` |
+| `requestMetadata.callerIp` | `source.ip` (`private` and `gce-internal-ip` give none) |
+| `requestMetadata.callerSuppliedUserAgent` | `user_agent` |
+| `resource.labels.project_id` | `cloud.account_id` |
+| `protoPayload.resourceName`, `resource.type` | `extra.resource_name`, `extra.resource_type` |
+| `logName` | `extra.audit_log`: `activity`, `data_access`, `system_event` or `policy` |
+
+`cloud.provider` is `gcp`. IAM and Resource Manager writes (`Set...`, `Create...`, `Delete...`)
+and every `SetIamPolicy` are `account` events; everything else is `cloud`.
 
 ## `journald`
 

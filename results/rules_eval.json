@@ -29,6 +29,15 @@
     "PRH-AUTH-004",
     "PRH-AUTHZ-001",
     "PRH-AWS-003",
+    "PRH-AWS-009",
+    "PRH-AWS-010",
+    "PRH-AWS-011",
+    "PRH-AWS-012",
+    "PRH-AZ-001",
+    "PRH-AZ-002",
+    "PRH-GCP-001",
+    "PRH-GCP-002",
+    "PRH-GCP-003",
     "PRH-IDS-001",
     "PRH-IDS-002",
     "PRH-IDS-003",
@@ -256,6 +265,87 @@
           "attacks_detected": 5,
           "precision": 1.0,
           "recall": 1.0
+        },
+        "PRH-AWS-009": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AWS-010": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AWS-011": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AWS-012": {
+          "alerts": 236,
+          "true_positives": 0,
+          "false_positives": 236,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 0.0,
+          "recall": null
+        },
+        "PRH-AZ-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AZ-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         },
         "PRH-IDS-001": {
           "alerts": 0,
@@ -485,7 +575,8 @@
           "missed_by_rule": {},
           "false_positives_by_rule": {
             "PRH-AWS-004": 5,
-            "PRH-AWS-005": 5
+            "PRH-AWS-005": 5,
+            "PRH-AWS-012": 236
           }
         },
         "credential-stuffing": {
@@ -790,6 +881,87 @@
           "precision": null,
           "recall": 0.0
         },
+        "PRH-AWS-009": {
+          "alerts": 5,
+          "true_positives": 5,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 1.0,
+          "recall": null
+        },
+        "PRH-AWS-010": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AWS-011": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AWS-012": {
+          "alerts": 271,
+          "true_positives": 0,
+          "false_positives": 271,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 0.0,
+          "recall": null
+        },
+        "PRH-AZ-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AZ-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-IDS-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -1026,7 +1198,8 @@
           },
           "false_positives_by_rule": {
             "PRH-AWS-004": 5,
-            "PRH-AWS-005": 5
+            "PRH-AWS-005": 5,
+            "PRH-AWS-012": 271
           }
         },
         "credential-stuffing": {
@@ -1342,6 +1515,87 @@
           "precision": null,
           "recall": 0.0
         },
+        "PRH-AWS-009": {
+          "alerts": 5,
+          "true_positives": 5,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 1.0,
+          "recall": null
+        },
+        "PRH-AWS-010": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AWS-011": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AWS-012": {
+          "alerts": 239,
+          "true_positives": 0,
+          "false_positives": 239,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 0.0,
+          "recall": null
+        },
+        "PRH-AZ-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-AZ-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-GCP-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-IDS-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -1579,7 +1833,8 @@
           },
           "false_positives_by_rule": {
             "PRH-AWS-004": 5,
-            "PRH-AWS-005": 5
+            "PRH-AWS-005": 5,
+            "PRH-AWS-012": 239
           }
         },
         "credential-stuffing": {
@@ -1687,18 +1942,18 @@
     "variants": {
       "default": {
         "without_suppressions": {
-          "alerts": 979,
+          "alerts": 1215,
           "true_positives": 589,
-          "false_positives": 390,
-          "precision": 0.602,
+          "false_positives": 626,
+          "precision": 0.485,
           "attacks": 60,
           "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 974,
+          "alerts": 1210,
           "true_positives": 589,
-          "false_positives": 385,
-          "precision": 0.605,
+          "false_positives": 621,
+          "precision": 0.487,
           "attacks": 60,
           "attacks_detected": 60
         },
@@ -1716,18 +1971,18 @@
       },
       "heldout": {
         "without_suppressions": {
-          "alerts": 640,
-          "true_positives": 275,
-          "false_positives": 365,
-          "precision": 0.43,
+          "alerts": 916,
+          "true_positives": 280,
+          "false_positives": 636,
+          "precision": 0.306,
           "attacks": 60,
           "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 635,
-          "true_positives": 275,
-          "false_positives": 360,
-          "precision": 0.433,
+          "alerts": 911,
+          "true_positives": 280,
+          "false_positives": 631,
+          "precision": 0.307,
           "attacks": 60,
           "attacks_detected": 60
         },
@@ -1745,18 +2000,18 @@
       },
       "heldout2": {
         "without_suppressions": {
-          "alerts": 675,
-          "true_positives": 316,
-          "false_positives": 359,
-          "precision": 0.468,
+          "alerts": 919,
+          "true_positives": 321,
+          "false_positives": 598,
+          "precision": 0.349,
           "attacks": 60,
           "attacks_detected": 55
         },
         "with_suppressions": {
-          "alerts": 670,
-          "true_positives": 316,
-          "false_positives": 354,
-          "precision": 0.472,
+          "alerts": 914,
+          "true_positives": 321,
+          "false_positives": 593,
+          "precision": 0.351,
           "attacks": 60,
           "attacks_detected": 55
         },

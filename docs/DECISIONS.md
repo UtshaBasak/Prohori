@@ -2599,3 +2599,35 @@ larger sprays. Low-and-slow spraying needs a signal the logs here do not carry (
 itself) or per-account history across days. The location-error table shows 4 false travel flags
 in 372 benign incidents at 10 % misplaced addresses. Three LLM evaluation cases changed and were
 recorded again for Gemini (3 requests).
+
+## ADR-0053: Azure Activity and Google Cloud audit logs; more cloud rules (step 38c, part B)
+
+- **Date:** 2026-11-29
+- **Status:** Accepted
+
+**Context.** Steps 35 and 38 left follow-ups: Azure and Google Cloud audit logs, more AWS rules
+(security-group changes, CloudTrail selectors, log-bucket deletion) and S3 and Lambda data events.
+
+**Decision.**
+
+- **Two parsers written from the official schemas only** (no real tenant's logs were available,
+  which the docs say): `azure_activity` reads both the storage/Event Hubs export and the Log
+  Analytics `AzureActivity` table; `gcp_audit` reads `LogEntry` records with an `AuditLog`
+  payload and skips the rest. Actions follow the CloudTrail pattern (`azure.<provider>.<path>`,
+  `gcp.<service>.<method>`), the original names stay in `extra`, and the optional `cloud` group
+  gains the providers `azure` and `gcp`. Detection recognises both, and the record splitter
+  also takes `{"records": [...]}` and plain JSON arrays.
+- **CloudTrail:** `ModifySecurityGroupRules` is read into `extra.world_ports` like the ingress
+  calls (its request cannot say whether a rule is incoming or outgoing, which PRH-AWS-008 now
+  states); data events are flagged and keep the bucket, object key and function.
+- **Rules, all experimental and not evaluated** (no scenario writes these calls; adding one per
+  provider would move every simulator-derived number for little gain): PRH-AWS-009 (selectors),
+  010 (bucket deleted; which bucket a trail uses cannot be known history-free, so every deletion
+  is reported), 011 (100 distinct objects read by one identity in 10 minutes, a threshold with
+  no measurement behind it, stated), 012 (Lambda code or configuration), PRH-AZ-001/002 and
+  PRH-GCP-001/002/003. ATT&CK T1098.003, T1485, T1530 and T1648 were checked against the pinned
+  v20.0 bundle and added.
+- **Sigma:** `azure/activitylogs` and `gcp/gcp.audit` are mapped.
+
+**Consequences.** 55 built-in rules. Sigma rules converted from SigmaHQ `ddf1d4f` went from 1,815
+to 1,860 with the two logsources.

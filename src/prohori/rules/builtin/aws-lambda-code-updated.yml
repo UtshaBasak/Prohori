@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-AWS-012
+title: AWS Lambda function code or configuration changed
+status: experimental
+severity: low
+description: >-
+  A Lambda function's code or configuration was changed (UpdateFunctionCode,
+  UpdateFunctionConfiguration) or a new function was created. Attackers who reach a cloud
+  account run their own code as functions, or change an existing function to steal the data or
+  credentials it handles. Deployments do the same every day, so the rule is low severity: look
+  at who did it and from where.
+author: Prohori
+tags: [attack.execution, attack.t1648]
+logsource: {log_source: aws-cloudtrail}
+detection:
+  changed:
+    event.action|startswith:
+      - aws.lambda.update_function_code
+      - aws.lambda.update_function_configuration
+      - aws.lambda.create_function
+    event.outcome: success
+  condition: changed
+falsepositives:
+  - Deployments from a CI/CD pipeline or by developers
+response: runbooks/aws-lambda-code-updated.md

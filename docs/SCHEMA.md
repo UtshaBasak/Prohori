@@ -53,7 +53,7 @@ smaller and is not ECS-compatible.
 | `registry.path`, `.value`, `.data` | optional | Since 1.2. A Windows registry change: the key or value path as logged, the value's name and the data written |
 | `destination.ip`, `.port`, `.domain` | optional | Since 1.2. Where a connection went (network sensors, Sysmon event 3); `domain` is a valid lower-case host name |
 | `dns.question` | optional | Since 1.2. The name looked up, as logged |
-| `cloud.provider`, `.account_id`, `.region`, `.service` | optional | Since 1.2. Where a cloud API call was made: the provider in lower case (`aws`), the account, the region and the service as the provider names it (`iam.amazonaws.com`); see [PARSERS.md](PARSERS.md#cloudtrail) |
+| `cloud.provider`, `.account_id`, `.region`, `.service` | optional | Since 1.2. Where a cloud API call was made: the provider in lower case (`aws`; from 1.3 also `azure` and `gcp`), the account, the region and the service as the provider names it (`iam.amazonaws.com`); see [PARSERS.md](PARSERS.md#cloudtrail) |
 | `raw` | str | Required. The original line, truncated at 8,192 characters |
 | `extra` | map of str to scalar | Up to 64 source-specific safe fields; values are string, number, boolean or null. Network events (`suricata_eve`, `zeek_conn`, since 1.2) keep the rest of the connection here (`extra.bytes_out`, `extra.duration`, ...; see [PARSERS.md](PARSERS.md#connection-fields-both-network-parsers)) |
 

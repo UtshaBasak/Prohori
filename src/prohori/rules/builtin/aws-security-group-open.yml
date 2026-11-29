@@ -6,15 +6,16 @@ status: experimental
 severity: high
 description: >-
   A security group rule was added that lets every address in (0.0.0.0/0 or ::/0) on ports other
-  than 80 and 443 (AuthorizeSecurityGroupIngress): remote administration, a database or every
-  port exposed. Attackers do this to reach machines directly. Opening only the web ports is left
-  out.
+  than 80 and 443 (AuthorizeSecurityGroupIngress, or from 1.3 an existing rule changed to that
+  with ModifySecurityGroupRules): remote administration, a database or every port exposed.
+  Attackers do this to reach machines directly. Opening only the web ports is left out. A
+  changed rule may be an outgoing one; the request does not say.
 author: Prohori
 tags: [attack.defense_impairment, attack.t1686, attack.t1686.001]
 logsource: {log_source: aws-cloudtrail}
 detection:
   opened:
-    event.action: aws.ec2.authorize_security_group_ingress
+    event.action: [aws.ec2.authorize_security_group_ingress, aws.ec2.modify_security_group_rules]
     event.outcome: success
     extra.world_ports|exists: true
   web_only:

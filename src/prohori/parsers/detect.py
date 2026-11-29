@@ -18,11 +18,16 @@ and ties go to the earlier entry in this list:
    EventBridge event whose ``detail-type`` ends in "via CloudTrail". (CloudTrail files in the
    ``{"Records": [...]}`` layout are recognised when the file is opened; see
    :mod:`prohori.parsers.inputs`.)
-5. ``journald``: a JSON object with ``__REALTIME_TIMESTAMP`` and ``MESSAGE``.
-6. ``app_json``: a JSON object with a ``time`` string and an ``event`` object with an ``action``.
-7. ``generic_json``: any other JSON object (needs a mapping file, so it is reported, not used).
-8. ``auth_log``: a syslog line (RFC 3164 or RFC 3339 timestamp, host, program).
-9. ``access_log``: a combined or common log format line.
+5. ``azure_activity`` (from 1.3): a JSON object with ``operationName``, ``time`` and
+   ``resourceId`` or ``callerIpAddress``, or the ``AzureActivity`` table's
+   ``OperationNameValue`` and ``TimeGenerated``.
+6. ``gcp_audit`` (from 1.3): a JSON object with a ``protoPayload`` of type ``AuditLog``, or a
+   ``logName`` of Cloud Audit Logs.
+7. ``journald``: a JSON object with ``__REALTIME_TIMESTAMP`` and ``MESSAGE``.
+8. ``app_json``: a JSON object with a ``time`` string and an ``event`` object with an ``action``.
+9. ``generic_json``: any other JSON object (needs a mapping file, so it is reported, not used).
+10. ``auth_log``: a syslog line (RFC 3164 or RFC 3339 timestamp, host, program).
+11. ``access_log``: a combined or common log format line.
 
 Detection is a convenience; pass ``--parser`` when it matters.
 """
@@ -32,7 +37,9 @@ import re
 from collections.abc import Iterable
 
 from prohori.parsers.access_log import COMBINED_PATTERN
+from prohori.parsers.azure_activity import is_azure_activity
 from prohori.parsers.base import RawLine, sanitize
+from prohori.parsers.gcp_audit import is_gcp_audit
 
 SAMPLE_LINES = 20
 
@@ -48,6 +55,8 @@ _ORDER = (
     "zeek_conn",
     "windows_security",
     "cloudtrail",
+    "azure_activity",
+    "gcp_audit",
     "journald",
     "app_json",
     "generic_json",
@@ -82,6 +91,10 @@ def classify_line(line: str) -> str | None:
             return "windows_security"
         if _is_cloudtrail(record):
             return "cloudtrail"
+        if is_azure_activity(record):
+            return "azure_activity"
+        if is_gcp_audit(record):
+            return "gcp_audit"
         if "__REALTIME_TIMESTAMP" in record and "MESSAGE" in record:
             return "journald"
         event = record.get("event")

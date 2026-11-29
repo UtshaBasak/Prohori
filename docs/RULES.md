@@ -98,7 +98,16 @@ verified ATT&CK tags.
 | PRH-AWS-005 | high | AWS access key created for another user | successful `aws.iam.create_access_key` with `extra.for_other_user` (experimental) |
 | PRH-AWS-006 | high | CloudTrail logging stopped or a trail deleted | `aws.cloudtrail.stop_logging` or `aws.cloudtrail.delete_trail`, successful or not (experimental) |
 | PRH-AWS-007 | medium | Many different AWS calls denied for one identity | `event.reason: access_denied` for >= 8 distinct `extra.event_name` per `user.id` in 10 min (experimental) |
-| PRH-AWS-008 | high | AWS security group opened to the whole internet | successful `aws.ec2.authorize_security_group_ingress` with `extra.world_ports` other than only 80 and 443 (experimental) |
+| PRH-AWS-008 | high | AWS security group opened to the whole internet | successful `aws.ec2.authorize_security_group_ingress` (or, from 1.3, `modify_security_group_rules`) with `extra.world_ports` other than only 80 and 443 (experimental) |
+| PRH-AWS-009 | medium | CloudTrail event selectors changed | `aws.cloudtrail.put_event_selectors`, `put_advanced_event_selectors` or `put_insight_selectors` (experimental, from 1.3) |
+| PRH-AWS-010 | medium | AWS S3 bucket deleted | successful `aws.s3.delete_bucket`; the trail's own bucket cannot be told apart (experimental, from 1.3) |
+| PRH-AWS-011 | medium | Many S3 objects read by one identity | successful `aws.s3.get_object` data events for >= 100 distinct `extra.object_key` per `user.id` in 10 min (experimental, from 1.3) |
+| PRH-AWS-012 | low | AWS Lambda function code or configuration changed | successful `aws.lambda.create_function*`, `update_function_code*` or `update_function_configuration*` (experimental, from 1.3) |
+| PRH-AZ-001 | medium | Azure role assigned | successful `azure.authorization.roleassignments.write` (experimental, from 1.3) |
+| PRH-AZ-002 | high | Azure diagnostic setting or activity log alert deleted | successful `azure.insights.diagnosticsettings.delete`, `azure.insights.activitylogalerts.delete` or `azure.aadiam.diagnosticsettings.delete` (experimental, from 1.3) |
+| PRH-GCP-001 | medium | Google Cloud IAM policy changed | successful `gcp.*.set_iam_policy` (experimental, from 1.3) |
+| PRH-GCP-002 | medium | Google Cloud service account key created | successful `gcp.iam.create_service_account_key` (experimental, from 1.3) |
+| PRH-GCP-003 | high | Google Cloud log sink deleted or changed | `gcp.logging.delete_sink` or `gcp.logging.update_sink`, successful or not (experimental, from 1.3) |
 
 An "existing account" leaves out failures with `event.reason: unknown_user` (an SSH invalid user,
 an email the app does not know): there is nothing to take over, and scanners produce them all
@@ -122,7 +131,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 46 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 55 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -785,14 +794,17 @@ logsource is adding an entry there.
 | `webserver` | `access_log`, `suricata_eve` (HTTP) | the query string is in `extra.query` by default and inside `http.path` with `--keep-query` |
 | `windows` / `security` | `windows_security` | event ids the parser reads; `TargetUserName` is refused for group-membership events (4728, 4732, 4756), where it names the group |
 | `windows` / `process_creation`, `network_connection`, `dns_query`, `file_event`, `file_delete`, `image_load`, `process_access`, `create_remote_thread`, `registry_set`, `registry_event`, `registry_add`, `registry_delete` | `windows_security` and `sysmon` (Sysmon, and 4688 for process creation) | Sysmon's `User` is not mapped: Prohori splits it into `user.name` and `extra.user_domain` |
+| `azure` / `activitylogs` | `azure_activity` | `operationName`, `resourceId`, `category`, `resultType` and the caller's address are mapped (from 1.3) |
+| `gcp` / `gcp.audit` | `gcp_audit` | the method, service and resource names (from 1.3); `authorizationInfo` and `logName` are not mapped |
 | `aws` / `cloudtrail` | `cloudtrail` | `requestParameters` and `responseElements` are not mapped (except `ConsoleLogin`); an AWS service in `sourceIPAddress` is in `extra.source_service` |
 | `zeek` / `conn` | `zeek_conn` | |
 | `suricata` / `alert` | `suricata_eve` | |
 
-On the SigmaHQ rule set of 2026-11-28 (commit `ddf1d4f`, 3,164 rules), 1,815 rules converted and
-every converted rule validated; the rest were skipped with a reason, most often a logsource
-Prohori has no parser for (1,114 rules: PowerShell script logs, Linux and macOS process
-creation, Windows system logs, auditd, Azure, ...) and fields of Windows Security events
+On the SigmaHQ rule set of 2026-11-28 (commit `ddf1d4f`, 3,164 rules), 1,860 rules converted
+(1,815 in 1.2; the Azure Activity and Google Cloud logsources added 45 in 1.3) and every
+converted rule validated; the rest were skipped with a reason, most often a logsource Prohori
+has no parser for (1,063 rules: PowerShell script logs, Linux and macOS process creation,
+Windows system logs, auditd, Entra ID, ...) and fields of Windows Security events
 Prohori does not map (124). Converted rules have not been reviewed one by one: like any
 imported rules, test them on your own logs before relying on them.
 
