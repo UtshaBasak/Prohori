@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-AUTH-012
+start: 2026-10-24T13:00:00Z
+defaults:
+  log_source: app-security
+  event.category: authentication
+cases:
+  - name: twelve accounts failing from four networks with no success alert after 30 minutes
+    expect: {alerts: 1, entities: [{log_source: app-security}]}
+    events:
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4011, source.ip: '2001:db8:1::5', after: 60s}
+
+  - name: eleven accounts do not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 60s}
+
+  - name: failures followed by a success from the same address are users who mistyped
+    expect: {alerts: 0}
+    events:
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4000, source.ip: '198.51.100.10', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4001, source.ip: '203.0.113.20', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4002, source.ip: '192.0.2.30', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4003, source.ip: '2001:db8:1::5', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4004, source.ip: '198.51.100.10', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4005, source.ip: '203.0.113.20', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4006, source.ip: '192.0.2.30', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4007, source.ip: '2001:db8:1::5', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4008, source.ip: '198.51.100.10', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4009, source.ip: '203.0.113.20', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4010, source.ip: '192.0.2.30', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4011, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4011, source.ip: '2001:db8:1::5', after: 20s}
+
+  - name: a success from another address does not clear the failure (the owner at home)
+    expect: {alerts: 1}
+    events:
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4000, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4001, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4002, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4003, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4004, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4005, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4006, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4007, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4008, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4009, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4010, source.ip: '192.0.2.200', after: 20s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4011, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4011, source.ip: '192.0.2.200', after: 20s}
+
+  - name: a success after more than 30 minutes does not clear the failure
+    expect: {alerts: 1}
+    events:
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4000, source.ip: '198.51.100.10', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4001, source.ip: '203.0.113.20', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4002, source.ip: '192.0.2.30', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4003, source.ip: '2001:db8:1::5', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4004, source.ip: '198.51.100.10', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4005, source.ip: '203.0.113.20', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4006, source.ip: '192.0.2.30', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4007, source.ip: '2001:db8:1::5', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4008, source.ip: '198.51.100.10', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4009, source.ip: '203.0.113.20', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4010, source.ip: '192.0.2.30', after: 10s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: bad_password, user.id: u-4011, source.ip: '2001:db8:1::5', after: 10s}
+      - {event.action: auth.signin.success, event.outcome: success, user.id: u-4000, source.ip: '198.51.100.10', after: 31m}
+
+  - name: failures for accounts that do not exist are not counted
+    expect: {alerts: 0}
+    events:
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4000, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4001, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4002, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4003, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4004, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4005, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4006, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4007, source.ip: '2001:db8:1::5', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4008, source.ip: '198.51.100.10', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4009, source.ip: '203.0.113.20', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4010, source.ip: '192.0.2.30', after: 60s}
+      - {event.action: auth.signin.failure, event.outcome: failure, event.reason: unknown_user, user.id: u-4011, source.ip: '2001:db8:1::5', after: 60s}
+
+  - name: SSH failures count too
+    expect: {alerts: 1}
+    events:
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff0, source.ip: '198.51.100.10', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff1, source.ip: '203.0.113.20', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff2, source.ip: '192.0.2.30', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff3, source.ip: '2001:db8:1::5', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff4, source.ip: '198.51.100.10', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff5, source.ip: '203.0.113.20', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff6, source.ip: '192.0.2.30', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff7, source.ip: '2001:db8:1::5', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff8, source.ip: '198.51.100.10', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff9, source.ip: '203.0.113.20', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff10, source.ip: '192.0.2.30', after: 60s}
+      - {log_source: auth, event.action: ssh.login.failure, event.outcome: failure, user.name: staff11, source.ip: '2001:db8:1::5', after: 60s}

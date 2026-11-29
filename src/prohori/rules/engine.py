@@ -23,6 +23,13 @@ Evaluation semantics (see ``docs/RULES.md``, "Evaluation semantics"):
   alternatives (``[source.ip, source.host]``) takes the first one with a value; the field used is
   part of the group key and of the alert's entities, so an address and a host name never share
   a group.
+* **Follow-ups.** An aggregate with ``unless_followed`` holds each candidate event until its
+  ``within`` has passed in event time (an event later than its timestamp plus ``within``
+  arrives); if an event of the follow-up selection with the same ``by`` values came first, the
+  candidate is dropped, otherwise it is counted then, in timestamp order. :meth:`RuleEngine.finish`
+  (the end of the input) decides the ones still waiting as not followed. At most
+  :data:`MAX_WAITING_EVENTS` wait per rule; beyond that the oldest is decided early, as not
+  followed, and counted in :attr:`EngineStats.waiting_decided_early`.
 """
 
 import heapq
@@ -39,6 +46,8 @@ from prohori.schema import Alert, DetectorKind, Event, Severity, get_field
 MAX_ALERT_EVENT_IDS = 100
 #: Events kept per group for ratio thresholds (older ones are dropped and counted).
 MAX_GROUP_EVENTS = 10_000
+#: Candidate events one ``unless_followed`` rule holds while their follow-up time runs.
+MAX_WAITING_EVENTS = 10_000
 #: Fields copied into the entities of alerts from stateless rules, when present.
 ENTITY_FIELDS = ("source.ip", "source.host", "user.name", "user.id", "host", "request_id")
 
@@ -59,6 +68,7 @@ class EngineStats:
     groups_evicted: int = 0
     group_events_dropped: int = 0
     buffer_overflows: int = 0
+    waiting_decided_early: int = 0
     alerts: int = 0
 
     def as_dict(self) -> dict[str, int]:
@@ -140,6 +150,14 @@ class _Evaluator:
     def process(self, event: Event) -> list[Alert]:  # pragma: no cover - overridden
         raise NotImplementedError
 
+    def finish(self) -> list[Alert]:
+        """Decide whatever waits for later events (the end of the input)."""
+        return []
+
+    def waiting_size(self) -> int:
+        """Events held for a follow-up time."""
+        return 0
+
     def state_size(self) -> int:
         return 0
 
@@ -176,6 +194,15 @@ class _AggregateGroup:
         return len(self.seen) + sum(len(d) for d in self.distinct)
 
 
+@dataclass(slots=True)
+class _Waiting:
+    """A candidate event of an ``unless_followed`` rule, waiting for its follow-up time."""
+
+    event: Event
+    key: GroupKey | None
+    followed: bool = False
+
+
 class _AggregateEvaluator(_Evaluator):
     def __init__(self, rule: CompiledRule, stats: EngineStats, max_groups: int) -> None:
         super().__init__(rule, stats, max_groups)
@@ -184,9 +211,59 @@ class _AggregateEvaluator(_Evaluator):
             raise ValueError(msg)
         self.spec: AggregateSpec = rule.aggregate
         self.groups: OrderedDict[GroupKey, _AggregateGroup] = OrderedDict()
+        self.waiting: deque[_Waiting] = deque()
+        self.waiting_by_key: dict[GroupKey, deque[_Waiting]] = {}
 
     def state_size(self) -> int:
-        return sum(g.size() for g in self.groups.values()) + len(self.groups)
+        return sum(g.size() for g in self.groups.values()) + len(self.groups) + len(self.waiting)
+
+    def process(self, event: Event) -> list[Alert]:
+        follow = self.spec.unless_followed
+        if follow is None:
+            self._expire_groups(event.timestamp)
+            return self._count(event) if self.rule.matches_filter(event) else []
+        alerts = self._decide(event.timestamp - follow.within)
+        if self.rule.matches_follow_up(event):
+            key = _group_key(event, follow.by)
+            for waiting in self.waiting_by_key.pop(key, ()) if key is not None else ():
+                waiting.followed = True
+        if self.rule.matches_filter(event):
+            key = _group_key(event, follow.by)
+            waiting = _Waiting(event, key)
+            self.waiting.append(waiting)
+            if key is not None:
+                self.waiting_by_key.setdefault(key, deque()).append(waiting)
+            if len(self.waiting) > MAX_WAITING_EVENTS:
+                self.stats.waiting_decided_early += 1
+                alerts.extend(self._decide_oldest())
+        return alerts
+
+    def waiting_size(self) -> int:
+        return len(self.waiting)
+
+    def finish(self) -> list[Alert]:
+        alerts: list[Alert] = []
+        while self.waiting:
+            alerts.extend(self._decide_oldest())
+        return alerts
+
+    def _decide(self, before: datetime) -> list[Alert]:
+        """Decide the waiting events older than ``before``: their follow-up time is over."""
+        alerts: list[Alert] = []
+        while self.waiting and self.waiting[0].event.timestamp < before:
+            alerts.extend(self._decide_oldest())
+        return alerts
+
+    def _decide_oldest(self) -> list[Alert]:
+        waiting = self.waiting.popleft()
+        if waiting.followed:
+            return []
+        if waiting.key is not None:
+            same = self.waiting_by_key[waiting.key]
+            same.popleft()  # the oldest of its key too: both are in arrival order
+            if not same:
+                del self.waiting_by_key[waiting.key]
+        return self._count(waiting.event)
 
     def _expire_groups(self, now: datetime) -> None:
         window = self.spec.window
@@ -233,11 +310,10 @@ class _AggregateEvaluator(_Evaluator):
         if group.first_ts is not None and now - group.first_ts >= window:
             group.first_ts = None  # left the window; fall back to the oldest evidence kept
 
-    def process(self, event: Event) -> list[Alert]:
+    def _count(self, event: Event) -> list[Alert]:
+        """Count one event that passed the condition (and was not followed up)."""
         now = event.timestamp
         self._expire_groups(now)
-        if not self.rule.matches_filter(event):
-            return []
         key = _group_key(event, self.spec.group_by)
         if key is None:
             self.stats.ungrouped_events += 1
@@ -541,23 +617,39 @@ class RuleEngine:
         return alerts
 
     def flush(self) -> list[Alert]:
-        """Release every buffered event (end of input). Safe to call more than once."""
+        """Release every buffered event (a quiet input). Safe to call more than once.
+
+        Events waiting for an ``unless_followed`` time keep waiting: more input may follow.
+        """
         alerts: list[Alert] = []
         while self._buffer:
             alerts.extend(self._release(heapq.heappop(self._buffer).event))
         return alerts
 
+    def finish(self) -> list[Alert]:
+        """End of the input: release every buffered event, then decide every waiting one.
+
+        Safe to call more than once.
+        """
+        alerts = self.flush()
+        for evaluator in self._evaluators:
+            found = evaluator.finish()
+            self.stats.alerts += len(found)
+            alerts.extend(found)
+        return alerts
+
     def run(self, events: Iterable[Event]) -> Iterator[Alert]:
-        """Process an entire input and flush at the end."""
+        """Process an entire input and finish at the end."""
         for event in events:
             yield from self.process(event)
-        yield from self.flush()
+        yield from self.finish()
 
     def state_size(self) -> dict[str, int]:
         """Current amount of held state, for monitoring and tests."""
         return {
             "buffered_events": len(self._buffer),
             "rule_state": sum(e.state_size() for e in self._evaluators),
+            "waiting_events": sum(e.waiting_size() for e in self._evaluators),
         }
 
     def _release(self, event: Event) -> list[Alert]:

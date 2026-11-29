@@ -27,6 +27,8 @@ RULE_ID_PATTERN = r"^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$"
 TAG_PATTERN = r"^[a-z0-9][a-z0-9_.-]*$"
 MIN_WINDOW = timedelta(seconds=1)
 MAX_WINDOW = timedelta(days=7)
+#: The longest wait for a follow-up event (an aggregate's ``unless_followed``).
+MAX_FOLLOW_UP = timedelta(days=1)
 
 _DURATION_RE = re.compile(r"^(?P<amount>\d{1,6})(?P<unit>[smhd])$")
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -145,6 +147,27 @@ class RatioThreshold(BaseModel):
     min_count: Annotated[int, Field(ge=1, le=100_000)] = 10
 
 
+class FollowUp(BaseModel):
+    """Count an event only when no event matching ``selection`` with the same ``by`` values
+    follows within ``within`` (since 1.3): a failure the user recovered from is not counted.
+    """
+
+    model_config = _CONFIG
+
+    selection: SelectionName
+    by: Annotated[list[GroupField], Field(min_length=1, max_length=5)]
+    within: Duration
+
+    @field_validator("within", mode="before")
+    @classmethod
+    def _within(cls, value: object) -> timedelta:
+        duration = parse_duration(value)
+        if duration > MAX_FOLLOW_UP:
+            msg = "unless_followed.within must be at most 1d"
+            raise ValueError(msg)
+        return duration
+
+
 class AggregateSpec(BaseModel):
     """Threshold over the events that pass the condition, per group and time window.
 
@@ -162,6 +185,7 @@ class AggregateSpec(BaseModel):
         DistinctThreshold | Annotated[list[DistinctThreshold], Field(min_length=2, max_length=3)]
     ) | None = None
     ratio: RatioThreshold | None = None
+    unless_followed: FollowUp | None = None
 
     @property
     def distincts(self) -> list[DistinctThreshold]:
