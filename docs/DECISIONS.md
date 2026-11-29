@@ -2736,3 +2736,48 @@ alerts on a real site, which depend on how often its users give up, and which th
 cannot measure. A spray slower than about 11 accounts an hour stays under the threshold, and one
 that succeeds from the same address clears that account's failure (PRH-AUTH-003 and
 PRH-AUTH-010 look for that). The alert comes 30 minutes after the failures.
+
+## ADR-0056: The Linux audit log, Entra ID and the rest of the Sigma gaps (step 38d, part B)
+
+- **Date:** 2026-11-30
+- **Status:** Accepted
+
+**Context.** After step 38c, the largest groups of SigmaHQ rules Prohori skipped for want of a
+parser were auditd (53 rules) and Entra ID (81: 44 audit, 18 sign-in, 19 risk detection); text
+split between two parts of a PowerShell script block was never matched; and a correlation rule
+had to sit in the same file as the rules it names.
+
+**Decision.**
+
+- **auditd: one event per record.** SigmaHQ's auditd rules match single records (each selection
+  names its `type`: `EXECVE` with `a0`, `PATH` with `name`, `SYSCALL` with `SYSCALL`), so the
+  parser does not merge an audit event's records into one; it copies the `SYSCALL` record's
+  context (program, process ids, user, system call, key) into the records that follow it, which
+  auditd writes after it. `EXECVE` arguments are decoded from hex; `SYSCALL` arguments stay raw,
+  as one SigmaHQ rule matches `a0: 26` (0x26). Raw logs give system calls as numbers: they are
+  named from the enriched format or, for x86-64, a table of the calls rules name; otherwise the
+  number stays and a rule naming the call does not match. `EXECVE` records are also
+  `process.created`, so Linux `process_creation` rules see them (without the parent program).
+- **Entra ID: one parser for three record kinds**, told apart by `category` (the export shares
+  Azure Activity's envelope, so it is checked first) or the Log Analytics table. Sign-ins become
+  `auth.signin.*` events so the built-in rules and the account baselines apply. Field names
+  follow Microsoft Graph's `signIn`, `directoryAudit` and `riskDetection` resources and the Log
+  Analytics columns; the samples were written from those published schemas, not exported from a
+  tenant. Events are timed by when they were logged, not by a risk detection's activity time,
+  which can be hours earlier and would make the record late for the rules. The Sigma mapping
+  lists both casings SigmaHQ uses; `properties.message` and `OperationName` of audit logs are the
+  activity's display name (SigmaHQ's values are names such as "Add member to role"); whole
+  `TargetResources` and `ModifiedProperties` values are not mapped, since Prohori keeps only the
+  first target and the modified properties' names.
+- **Script blocks in parts:** each part starts with the last 1,024 characters of the part before
+  it, when that part was read just before (at most 64 blocks wait), rather than one joined event:
+  no schema change, bounded memory, and no event delayed or out of order.
+- **Correlations across files:** a correlation rule that names rules of other files is converted
+  after every file is read; its own file is searched first, and a name carried by rules of two or
+  more other files makes it skipped with the reason instead of tied to one of them.
+
+**Consequences.** 2,344 of SigmaHQ's 3,164 rules convert (2,225 after step 38c): auditd 52 of 53
+(one needs `euid`), Entra ID 67 of 81 (the rest need `expand` placeholders or whole target
+values). macOS process creation (67 rules) needs Apple's Endpoint Security events, which the
+endpoint steps cover. Nothing in the simulator writes these logs, so they are tested with the
+hand-written samples and fixtures only.

@@ -25,6 +25,8 @@ The mapping from a record to an event is :mod:`prohori.parsers.windows`.
 
 import re
 import xml.etree.ElementTree as ET  # DOCTYPE and entity declarations are refused before parsing
+from collections import OrderedDict
+from dataclasses import replace
 from datetime import UTC, datetime, tzinfo
 from typing import Any
 
@@ -48,6 +50,10 @@ from prohori.schema import Event
 MAX_XML_EVENT = 65_536
 #: Most event data values read from one record.
 MAX_VALUES = 128
+#: Characters of a PowerShell script block part put before the next part (since 1.3), so text
+#: split between two parts is matched, and the most blocks whose next part is awaited.
+SCRIPT_OVERLAP = 1024
+MAX_OPEN_BLOCKS = 64
 
 _DATE_RE = re.compile(r"^/Date\((-?\d{1,15})\)/$")
 _FRACTION_RE = re.compile(r"(\.\d{6})\d+")
@@ -88,6 +94,7 @@ class WindowsSecurityParser(LineParser):
     def reset(self) -> None:
         self._xml: list[str] | None = None
         self._xml_size = 0
+        self._script_tails: OrderedDict[str, tuple[int, str]] = OrderedDict()
 
     def parse_line(self, line: str, number: int, source: str) -> Event | None:
         stripped = line.strip()
@@ -102,13 +109,47 @@ class WindowsSecurityParser(LineParser):
         return self._event(parsed, line, f"{source}:{number}")
 
     def _event(self, record: WindowsRecord, raw: str, position: str) -> Event | None:
-        return to_event(
+        record, overlap = self._join_script_part(record)
+        event = to_event(
             record,
             raw=raw,
             position=position,
             log_source=self.log_source,
             sysmon_log_source=self.sysmon_log_source,
         )
+        if event is not None and overlap:
+            event = event.model_copy(update={"extra": {**event.extra, "script_overlap": overlap}})
+        return event
+
+    def _join_script_part(self, record: WindowsRecord) -> tuple[WindowsRecord, int]:
+        """Put the end of a script block's previous part before this part (4104, since 1.3).
+
+        PowerShell logs a long script block in parts that share ``ScriptBlockId``; text split
+        between two parts would otherwise match in neither. The last :data:`SCRIPT_OVERLAP`
+        characters of part *n* are kept until part *n + 1* arrives (at most
+        :data:`MAX_OPEN_BLOCKS` blocks) and prepended to it. Returns the record and how many
+        characters were prepended.
+        """
+        data = record.data
+        block = data.get("ScriptBlockId")
+        if record.event_id != 4104 or not block:
+            return record, 0
+        try:
+            part, total = int(data.get("MessageNumber", "")), int(data.get("MessageTotal", ""))
+        except ValueError:
+            return record, 0
+        if total < 2 or not 1 <= part <= total:
+            return record, 0
+        text = data.get("ScriptBlockText") or ""
+        previous = self._script_tails.pop(block, None)
+        if part < total:
+            self._script_tails[block] = (part, text[-SCRIPT_OVERLAP:])
+            while len(self._script_tails) > MAX_OPEN_BLOCKS:
+                self._script_tails.popitem(last=False)
+        if previous is None or previous[0] != part - 1 or not previous[1]:
+            return record, 0
+        joined = {**data, "ScriptBlockText": previous[1] + text}
+        return replace(record, data=joined), len(previous[1])
 
     # ------------------------------------------------------------------ XML
 

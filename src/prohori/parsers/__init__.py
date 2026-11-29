@@ -4,6 +4,7 @@
 
 from prohori.parsers.access_log import AccessLogParser
 from prohori.parsers.app_json import AppJsonParser
+from prohori.parsers.auditd import AuditdParser
 from prohori.parsers.auth_log import AuthLogParser
 from prohori.parsers.azure_activity import AzureActivityParser
 from prohori.parsers.base import (
@@ -18,6 +19,7 @@ from prohori.parsers.base import (
 )
 from prohori.parsers.cloudtrail import CloudTrailParser
 from prohori.parsers.detect import detect_format
+from prohori.parsers.entra_id import EntraIdParser
 from prohori.parsers.gcp_audit import GcpAuditParser
 from prohori.parsers.generic_json import FieldMapping, GenericJsonParser, load_mapping
 from prohori.parsers.journald import JournaldParser
@@ -30,9 +32,11 @@ __all__ = [
     "MAX_LINE_LENGTH",
     "AccessLogParser",
     "AppJsonParser",
+    "AuditdParser",
     "AuthLogParser",
     "AzureActivityParser",
     "CloudTrailParser",
+    "EntraIdParser",
     "FieldMapping",
     "GcpAuditParser",
     "GenericJsonParser",
