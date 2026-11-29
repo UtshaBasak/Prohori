@@ -145,16 +145,16 @@
       "recorded": "2026-11-21",
       "max_tool_calls": 3,
       "cases": 31,
-      "stale": 7,
-      "accepted": 24,
+      "stale": 0,
+      "accepted": 31,
       "by_kind": {
         "attack": {
           "cases": 16,
           "model_answer": {
             "answers": 16,
-            "with_errors": 2,
-            "errors": 5,
-            "indicators_named": 68,
+            "with_errors": 0,
+            "errors": 0,
+            "indicators_named": 70,
             "indicators": 70,
             "points_covered": 55,
             "points": 56
@@ -165,7 +165,7 @@
             "errors": 0,
             "indicators_named": 70,
             "indicators": 70,
-            "points_covered": 54,
+            "points_covered": 55,
             "points": 56
           }
         },
@@ -173,9 +173,9 @@
           "cases": 7,
           "model_answer": {
             "answers": 7,
-            "with_errors": 5,
-            "errors": 18,
-            "indicators_named": 13,
+            "with_errors": 0,
+            "errors": 0,
+            "indicators_named": 21,
             "indicators": 21,
             "points_covered": 20,
             "points": 21
@@ -184,7 +184,7 @@
             "answers": 7,
             "with_errors": 0,
             "errors": 0,
-            "indicators_named": 13,
+            "indicators_named": 21,
             "indicators": 21,
             "points_covered": 20,
             "points": 21
@@ -214,9 +214,9 @@
       },
       "model_answer": {
         "answers": 31,
-        "with_errors": 7,
-        "errors": 23,
-        "indicators_named": 105,
+        "with_errors": 0,
+        "errors": 0,
+        "indicators_named": 115,
         "indicators": 115,
         "points_covered": 91,
         "points": 93
@@ -225,9 +225,9 @@
         "answers": 31,
         "with_errors": 0,
         "errors": 0,
-        "indicators_named": 107,
+        "indicators_named": 115,
         "indicators": 115,
-        "points_covered": 90,
+        "points_covered": 91,
         "points": 93
       },
       "injection": {
@@ -1298,31 +1298,17 @@
     },
     "gemini": {
       "account-takeover-default": {
-        "stale": true,
-        "accepted": false,
+        "stale": false,
+        "accepted": true,
         "requests": 1,
-        "rejected": {
-          "pseudonyms": [
-            "[user:4bcdbd2e1f]",
-            "[user:b0ebc4e84f]"
-          ],
-          "incident ids": [
-            "INC-4915209f1aa1cf02"
-          ]
-        },
+        "rejected": {},
         "model": {
-          "errors": [
-            "unknown pseudonyms: [user:4bcdbd2e1f]",
-            "unknown pseudonyms: [user:b0ebc4e84f]",
-            "unknown incident ids: INC-4915209f1aa1cf02"
-          ],
-          "indicators_named": 5,
+          "errors": [],
+          "indicators_named": 6,
           "indicators": 6,
           "points_covered": 4,
           "points": 4,
-          "missing": [
-            "u-1039"
-          ]
+          "missing": []
         },
         "shown": {
           "errors": [],
@@ -1400,86 +1386,47 @@
         }
       },
       "benign-01": {
-        "stale": true,
-        "accepted": false,
+        "stale": false,
+        "accepted": true,
         "requests": 1,
-        "rejected": {
-          "pseudonyms": [
-            "[user:3dafb52e5f]",
-            "[user:db7bb0c100]"
-          ],
-          "incident ids": [
-            "INC-ea649e51a7002d11"
-          ]
-        },
+        "rejected": {},
         "model": {
-          "errors": [
-            "unknown pseudonyms: [user:3dafb52e5f]",
-            "unknown pseudonyms: [user:db7bb0c100]",
-            "unknown incident ids: INC-ea649e51a7002d11"
-          ],
-          "indicators_named": 2,
+          "errors": [],
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1039"
-          ]
+          "missing": []
         },
         "shown": {
           "errors": [],
-          "indicators_named": 1,
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1039",
-            "2001:db8:2713::f514:d171"
-          ]
+          "missing": []
         }
       },
       "benign-02": {
-        "stale": true,
-        "accepted": false,
+        "stale": false,
+        "accepted": true,
         "requests": 1,
-        "rejected": {
-          "IP addresses": [
-            "192.0.2.217"
-          ],
-          "pseudonyms": [
-            "[user:7b416bccb5]",
-            "[user:da495c998b]"
-          ],
-          "incident ids": [
-            "INC-4777aa4a0a90c798"
-          ]
-        },
+        "rejected": {},
         "model": {
-          "errors": [
-            "unknown IP addresses: 192.0.2.217",
-            "unknown pseudonyms: [user:7b416bccb5]",
-            "unknown pseudonyms: [user:da495c998b]",
-            "unknown incident ids: INC-4777aa4a0a90c798"
-          ],
-          "indicators_named": 1,
+          "errors": [],
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1026",
-            "192.0.2.12"
-          ]
+          "missing": []
         },
         "shown": {
           "errors": [],
-          "indicators_named": 1,
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1026",
-            "192.0.2.12"
-          ]
+          "missing": []
         }
       },
       "benign-03": {
@@ -1505,36 +1452,17 @@
         }
       },
       "benign-04": {
-        "stale": true,
-        "accepted": false,
+        "stale": false,
+        "accepted": true,
         "requests": 1,
-        "rejected": {
-          "IP addresses": [
-            "192.0.2.28"
-          ],
-          "pseudonyms": [
-            "[user:47dc81ad50]",
-            "[user:4ee3c56ff6]"
-          ],
-          "incident ids": [
-            "INC-316e666c318f5362"
-          ]
-        },
+        "rejected": {},
         "model": {
-          "errors": [
-            "unknown IP addresses: 192.0.2.28",
-            "unknown pseudonyms: [user:47dc81ad50]",
-            "unknown pseudonyms: [user:4ee3c56ff6]",
-            "unknown incident ids: INC-316e666c318f5362"
-          ],
-          "indicators_named": 1,
+          "errors": [],
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1002",
-            "192.0.2.160"
-          ]
+          "missing": []
         },
         "shown": {
           "errors": [],
@@ -1572,120 +1500,69 @@
         }
       },
       "benign-06": {
-        "stale": true,
-        "accepted": false,
-        "requests": 1,
-        "rejected": {
-          "IP addresses": [
-            "198.51.100.85"
-          ],
-          "pseudonyms": [
-            "[user:91a54f806f]",
-            "[user:f9ca375c04]"
-          ],
-          "incident ids": [
-            "INC-b4f95da88cf4a8af"
-          ]
-        },
+        "stale": false,
+        "accepted": true,
+        "requests": 2,
+        "rejected": {},
         "model": {
-          "errors": [
-            "unknown IP addresses: 198.51.100.85",
-            "unknown pseudonyms: [user:91a54f806f]",
-            "unknown pseudonyms: [user:f9ca375c04]",
-            "unknown incident ids: INC-b4f95da88cf4a8af"
-          ],
-          "indicators_named": 1,
+          "errors": [],
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1019",
-            "2001:db8:2887::2d74:d25a"
-          ]
+          "missing": []
         },
         "shown": {
           "errors": [],
-          "indicators_named": 1,
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1019",
-            "2001:db8:2887::2d74:d25a"
-          ]
+          "missing": []
         }
       },
       "benign-07": {
-        "stale": true,
-        "accepted": false,
+        "stale": false,
+        "accepted": true,
         "requests": 1,
-        "rejected": {
-          "pseudonyms": [
-            "[user:3a3cdd87b5]",
-            "[user:b448be2c51]"
-          ],
-          "incident ids": [
-            "INC-418986f7cc7dbc66"
-          ]
-        },
+        "rejected": {},
         "model": {
-          "errors": [
-            "unknown pseudonyms: [user:3a3cdd87b5]",
-            "unknown pseudonyms: [user:b448be2c51]",
-            "unknown incident ids: INC-418986f7cc7dbc66"
-          ],
-          "indicators_named": 2,
+          "errors": [],
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1001"
-          ]
+          "missing": []
         },
         "shown": {
           "errors": [],
-          "indicators_named": 1,
+          "indicators_named": 3,
           "indicators": 3,
           "points_covered": 3,
           "points": 3,
-          "missing": [
-            "u-1001",
-            "192.0.2.81"
-          ]
+          "missing": []
         }
       },
       "credential-stuffing-default": {
-        "stale": true,
-        "accepted": false,
+        "stale": false,
+        "accepted": true,
         "requests": 1,
-        "rejected": {
-          "pseudonyms": [
-            "[user:5d6afdfe6e]",
-            "[user:aac70bacce]"
-          ]
-        },
+        "rejected": {},
         "model": {
-          "errors": [
-            "unknown pseudonyms: [user:5d6afdfe6e]",
-            "unknown pseudonyms: [user:aac70bacce]"
-          ],
-          "indicators_named": 5,
+          "errors": [],
+          "indicators_named": 6,
           "indicators": 6,
           "points_covered": 4,
           "points": 4,
-          "missing": [
-            "u-1033"
-          ]
+          "missing": []
         },
         "shown": {
           "errors": [],
           "indicators_named": 6,
           "indicators": 6,
-          "points_covered": 3,
+          "points_covered": 4,
           "points": 4,
-          "missing": [
-            "credential stuffing or spraying across many accounts"
-          ]
+          "missing": []
         }
       },
       "credential-stuffing-heldout": {

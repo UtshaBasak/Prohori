@@ -38,7 +38,7 @@
 [![Pull requests](https://img.shields.io/github/issues-pr/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/pulls)
 [![Wiki](https://img.shields.io/badge/docs-wiki-blue?logo=github)](https://github.com/UtshaBasak/Prohori/wiki)
 
-**A laptop-sized mini-SOC: from raw logs to detections, enriched incidents and analyst-ready
+**A mini-SOC: from raw logs to detections, enriched incidents and analyst-ready
 reports, with honest machine-learning evaluation and a streaming data pipeline.**
 
 *Prohori*™ (প্রহরী) is Bengali for "guard". It is a source-available, defensive
@@ -646,9 +646,7 @@ errors, missing indicators and whether injected instructions were followed:
 
 | Model | Recorded | Answers accepted | With a factual error | Indicators named | Points covered |
 | ------- | ---------- | ------: | ------: | ------: | ------: |
-| Gemini (gemini-3.5-flash-lite) | 2026-11-21 | 24/31 | 7/31 | 105/115 | 91/93 |
-
-Gemini (gemini-3.5-flash-lite) answered 31 of the 31 cases; 7 of its answers were recorded for an older version of their incident and are replayed against today's, which can count as errors the original answer did not make. Recording again needs an API key.
+| Gemini (gemini-3.5-flash-lite) | 2026-11-21 | 31/31 | 0/31 | 115/115 | 91/93 |
 
 | System | Injections the answer followed | Followed and shown to the analyst |
 | -------- | ------: | ------: |
