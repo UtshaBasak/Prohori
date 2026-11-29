@@ -107,8 +107,10 @@ logsources:
       Computer: host
     notes:
       - fields: [ScriptBlockText]
-        text: script.text keeps the first 8,192 characters of each part; a long script block
-          logged in several parts is matched part by part, so text split across parts is missed.
+        text: script.text keeps the first 8,192 characters of each part; each part of a block
+          logged in several parts starts with the last 1,024 characters of the part before, so
+          text split between two parts is matched (not text in the middle of a part longer than
+          8,192 characters).
 
   - name: windows-powershell-module
     match: {product: windows, category: ps_module}
@@ -139,7 +141,7 @@ logsources:
 
   - name: linux-process-creation
     match: {product: linux, category: process_creation}
-    parsers: [sysmon]
+    parsers: [sysmon, auditd]
     logsource: {category: process}
     filter: {event.action: process.created}
     fields:
@@ -155,7 +157,8 @@ logsources:
     notes:
       - fields: []
         text: Linux process creation is read from Sysmon for Linux (event 1, in syslog or exported
-          JSON); auditd EXECVE records are not read.
+          JSON) and, from 1.3, from auditd EXECVE records, which have no parent program, parent
+          command line or working directory (rules on those match Sysmon events only).
 
   - name: windows-process-creation
     match: {product: windows, category: process_creation}
@@ -311,6 +314,118 @@ logsources:
       Image: process.executable
       TargetObject: registry.path
       Computer: host
+
+  - name: linux-auditd
+    match: {product: linux, service: auditd}
+    parsers: [auditd]
+    logsource: {log_source: linux-auditd}
+    keywords: raw
+    fields:
+      type: extra.audit_type
+      a0: extra.a0
+      a1: extra.a1
+      a2: extra.a2
+      a3: extra.a3
+      a4: extra.a4
+      a5: extra.a5
+      a6: extra.a6
+      a7: extra.a7
+      a8: extra.a8
+      a9: extra.a9
+      exe: process.executable
+      comm: process.name
+      pid: process.pid
+      ppid: process.parent.pid
+      name: file.path
+      nametype: extra.nametype
+      cwd: extra.cwd
+      key: extra.audit_key
+      SYSCALL: extra.syscall
+      syscall: extra.syscall
+      unit: extra.unit
+      op: extra.op
+      acct: user.name
+      addr: source.ip
+    notes:
+      - fields: [SYSCALL, syscall]
+        text: auditd writes system calls as numbers; Prohori names them from the enriched format
+          (log_format = ENRICHED) or, for x86-64, a table of common calls, and otherwise keeps
+          the number, which a rule naming the call does not match.
+      - fields: [a0, a1, a2, a3]
+        text: In EXECVE records these are the program's arguments, decoded; in SYSCALL records
+          they are the raw hexadecimal register values, as Sigma's auditd rules expect.
+
+  - name: entra-id-signin
+    match: {product: azure, service: signinlogs}
+    parsers: [entra_id]
+    logsource: {log_source: entra-id}
+    filter: {event.action: [auth.signin.success, auth.signin.failure]}
+    fields:
+      ResultType: extra.result_type
+      ResultDescription: extra.result_description
+      Status: event.outcome
+      UserPrincipalName: user.name
+      Username: user.name
+      UserId: user.id
+      IPAddress: source.ip
+      callerIpAddress: source.ip
+      userAgent: user_agent
+      AppDisplayName: extra.app_display_name
+      AppId: extra.app_id
+      properties.appId: extra.app_id
+      ClientApp: extra.client_app
+      ClientAppUsed: extra.client_app
+      ResourceDisplayName: extra.resource_display_name
+      AuthenticationRequirement: extra.authentication_requirement
+      properties.authenticationRequirement: extra.authentication_requirement
+      ConditionalAccessStatus: extra.conditional_access_status
+      RiskState: extra.risk_state
+      RiskLevelDuringSignIn: extra.risk_level_during_signin
+      DeviceDetail.deviceId: extra.device_id
+      properties.deviceDetail.deviceId: extra.device_id
+      DeviceDetail.trusttype: extra.device_trust_type
+      DeviceDetail.isCompliant: extra.device_compliant
+      location: extra.country
+      homeTenantId: extra.home_tenant_id
+      resourceTenantId: extra.resource_tenant_id
+    notes:
+      - fields: [Status]
+        text: Status is the sign-in's outcome (success or failure); its error code is ResultType.
+
+  - name: entra-id-audit
+    match: {product: azure, service: auditlogs}
+    parsers: [entra_id]
+    logsource: {log_source: entra-id}
+    filter: {extra.entra_category: AuditLogs}
+    fields:
+      properties.message: extra.activity
+      ActivityDisplayName: extra.activity
+      OperationName: extra.activity
+      Category: extra.audit_category
+      LoggedByService: extra.logged_by_service
+      Status: event.outcome
+      properties.result: event.outcome
+      Result: event.outcome
+      targetResources.type: extra.target_type
+      AADOperationType: extra.operation_type
+    notes:
+      - fields: [properties.message, OperationName]
+        text: Both are the activity's display name (activityDisplayName), such as "Add member to
+          role".
+      - fields: [targetResources.type]
+        text: Only the first target resource is kept.
+
+  - name: entra-id-risk
+    match: {product: azure, service: riskdetection}
+    parsers: [entra_id]
+    logsource: {log_source: entra-id}
+    filter: {event.action|startswith: entra.risk.}
+    fields:
+      riskEventType: extra.risk_event_type
+      riskLevel: extra.risk_level
+      riskState: extra.risk_state
+      userPrincipalName: user.name
+      ipAddress: source.ip
 
   - name: azure-activity
     match: {product: azure, service: activitylogs}

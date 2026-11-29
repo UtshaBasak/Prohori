@@ -79,6 +79,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (4103) logging, service installs (7045) and cleared logs (104), and Sysmon for Linux events
   (also inside syslog lines), with the new `script` field group.
 
+- **Linux audit log** (`auditd` parser): one event per audit record with the context of its
+  system call, EXECVE arguments decoded, system calls named (enriched format, x86-64 table);
+  raw, enriched, `node=` and syslog-wrapped lines; detected automatically.
+- **Microsoft Entra ID** (`entra_id` parser): sign-in, audit and risk-detection records from
+  diagnostic-settings exports or Log Analytics; sign-ins are `auth.signin.*`, so the built-in
+  sign-in rules apply.
+- Sigma: the `linux/auditd`, `azure/signinlogs`, `auditlogs` and `riskdetection` logsources
+  (Linux `process_creation` also from auditd); correlation rules may name rules of other files
+  read in the same import (a name found in several files is skipped with the reason); 2,344 of
+  SigmaHQ's 3,164 rules convert.
+- PowerShell script blocks logged in parts: each part starts with the end of the part before,
+  so text split between two parts is matched.
+
 ### Changed
 
 - Incidents list the addresses and accounts of sensitive account changes in their entities, so a
