@@ -1,0 +1,14 @@
+type=SERVICE_START msg=audit(1792850400.101:310): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=system_u:system_r:init_t:s0 msg='unit=nginx comm="systemd" exe="/usr/lib/systemd/systemd" hostname=? addr=? terminal=? res=success'
+type=USER_AUTH msg=audit(1792850402.220:311): pid=4100 uid=0 auid=4294967295 ses=4294967295 subj=system_u:system_r:sshd_t:s0-s0:c0.c1023 msg='op=PAM:authentication grantors=? acct="admin" exe="/usr/sbin/sshd" hostname=203.0.113.50 addr=203.0.113.50 terminal=ssh res=failed'
+type=USER_LOGIN msg=audit(1792850410.512:312): pid=4120 uid=0 auid=1000 ses=7 subj=system_u:system_r:sshd_t:s0-s0:c0.c1023 msg='op=login id=1000 exe="/usr/sbin/sshd" hostname=? addr=192.0.2.10 terminal=/dev/pts/0 res=success'
+type=SYSCALL msg=audit(1792850420.004:313): arch=c000003e syscall=59 success=yes exit=0 a0=55d4c8a1b2c0 a1=55d4c8a1b360 a2=55d4c8a1b3a0 a3=7ffd2b1c4e10 items=2 ppid=4130 pid=4131 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts0 ses=7 comm="curl" exe="/usr/bin/curl" subj=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023 key="exec"
+type=EXECVE msg=audit(1792850420.004:313): argc=3 a0="curl" a1="-s" a2=687474703A2F2F3230332E302E3131332E35302F782E7368207C207368
+type=CWD msg=audit(1792850420.004:313): cwd="/srv/app"
+type=PATH msg=audit(1792850420.004:313): item=0 name="/usr/bin/curl" inode=1310987 dev=fd:00 mode=0100755 ouid=0 ogid=0 rdev=00:00 nametype=NORMAL cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0
+type=PATH msg=audit(1792850420.004:313): item=1 name="/lib64/ld-linux-x86-64.so.2" inode=1050121 dev=fd:00 mode=0100755 ouid=0 ogid=0 rdev=00:00 nametype=NORMAL cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0
+type=PROCTITLE msg=audit(1792850420.004:313): proctitle=6375726C002D730068747470
+type=EOE msg=audit(1792850420.004:313):
+type=SYSCALL msg=audit(1792850431.870:314): arch=c000003e syscall=319 success=yes exit=3 a0=5612a1b0e004 a1=0 a2=0 a3=0 items=0 ppid=4131 pid=4140 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts0 ses=7 comm="python3" exe="/usr/bin/python3.12" subj=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023 key="anon_file_create"
+type=PROCTITLE msg=audit(1792850431.870:314): proctitle=707974686F6E33
+type=EOE msg=audit(1792850431.870:314):
+type=ADD_USER msg=audit(1792850440.300:315): pid=4150 uid=0 auid=1000 ses=7 subj=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023 msg='op=add-user id=1005 exe="/usr/sbin/useradd" hostname=web01 addr=? terminal=pts/0 res=success'

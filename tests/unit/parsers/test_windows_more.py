@@ -171,3 +171,79 @@ def test_converted_sigma_rules_fire() -> None:
     )
     alerts = list(RuleEngine([c for c in compiled if c is not None]).run(events))
     assert len(alerts) == 2
+
+
+def test_script_block_parts_carry_the_end_of_the_previous_part() -> None:
+    from prohori.parsers.windows_security import SCRIPT_OVERLAP
+
+    block = "c5bb1a3e-0000-4000-8000-000000000002"
+    first = "A" * 5000 + "Invoke-Ex"
+    second = "pression $payload"
+    lines = [
+        beat(
+            4104,
+            PS,
+            PS_CHANNEL,
+            {
+                **BLOCK,
+                "ScriptBlockId": block,
+                "MessageNumber": str(n),
+                "MessageTotal": "3",
+                "ScriptBlockText": text,
+            },
+        )
+        for n, text in ((1, first), (2, second), (3, "the end"))
+    ]
+    (one, two, three), stats = parse(*lines)
+    assert stats.errors == 0
+    assert "script_overlap" not in one.extra
+    assert two.script is not None
+    assert two.script.text is not None
+    assert "Invoke-Expression $payload" in two.script.text  # split between parts 1 and 2
+    assert two.extra["script_overlap"] == SCRIPT_OVERLAP
+    assert three.script is not None
+    assert three.script.text == second + "the end"
+    assert three.extra["script_overlap"] == len(second)
+
+
+def test_script_overlap_needs_the_part_just_before() -> None:
+    block = "c5bb1a3e-0000-4000-8000-000000000003"
+    lines = [
+        beat(
+            4104,
+            PS,
+            PS_CHANNEL,
+            {
+                **BLOCK,
+                "ScriptBlockId": block,
+                "MessageNumber": str(n),
+                "MessageTotal": "3",
+                "ScriptBlockText": f"part{n}",
+            },
+        )
+        for n in (1, 3)  # part 2 was lost
+    ]
+    (_, last), _ = parse(*lines)
+    assert last.script is not None
+    assert last.script.text == "part3"
+    assert "script_overlap" not in last.extra
+    single = beat(4104, PS, PS_CHANNEL, {**BLOCK, "ScriptBlockId": block})  # one part of one
+    (event,), _ = parse(single)
+    assert "script_overlap" not in event.extra
+
+
+def test_open_script_blocks_are_bounded() -> None:
+    from prohori.parsers.windows_security import MAX_OPEN_BLOCKS
+
+    parser = WindowsSecurityParser()
+    lines = [
+        beat(
+            4104,
+            PS,
+            PS_CHANNEL,
+            {**BLOCK, "ScriptBlockId": f"block-{n}", "MessageNumber": "1", "MessageTotal": "2"},
+        )
+        for n in range(MAX_OPEN_BLOCKS + 10)
+    ]
+    list(parser.parse(iter_text_lines(lines), source="t"))
+    assert len(parser._script_tails) == MAX_OPEN_BLOCKS

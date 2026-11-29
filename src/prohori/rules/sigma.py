@@ -861,12 +861,26 @@ def convert_file(file: Path, source: str | None = None) -> Conversion:
     return convert_documents(file, source)[0]
 
 
-def convert_documents(file: Path, source: str | None = None) -> list[Conversion]:
+@dataclass
+class DeferredCorrelation:
+    """A correlation rule naming rules of other files, resolved once every file is read."""
+
+    document: Mapping[Any, Any]
+    source: str
+    #: The conversions of the correlation's own file, which are searched first.
+    same_file: list[Conversion]
+
+
+def convert_documents(
+    file: Path, source: str | None = None, *, deferred: list[DeferredCorrelation] | None = None
+) -> list[Conversion]:
     """Read and convert every rule of a Sigma file.
 
     A file may hold several YAML documents (at most :data:`MAX_DOCUMENTS`), so that a
     correlation rule and the rules it names are kept together; correlation rules are resolved
-    against the other rules of the same file.
+    against the other rules of the same file. With ``deferred`` (since 1.3), a correlation rule
+    that names a rule of another file is appended to it instead, for
+    :func:`resolve_correlations` once every file is read.
     """
     name = source or file.name
     try:
@@ -895,7 +909,55 @@ def convert_documents(file: Path, source: str | None = None) -> list[Conversion]
     ]
     for document, label in zip(documents, labels, strict=True):
         if isinstance(document, Mapping) and "correlation" in document:
+            if deferred is not None and not _all_named(document, results):
+                deferred.append(DeferredCorrelation(document, label, list(results)))
+                continue
             results.append(convert_correlation(document, results, label))
+    return results
+
+
+def _referenced(document: Mapping[Any, Any]) -> list[str]:
+    correlation = document.get("correlation")
+    refs = correlation.get("rules") if isinstance(correlation, Mapping) else None
+    refs = [refs] if isinstance(refs, str) else refs
+    return [r for r in refs if isinstance(r, str)] if isinstance(refs, list) else []
+
+
+def _all_named(document: Mapping[Any, Any], bases: Sequence[Conversion]) -> bool:
+    """Whether every rule the correlation names is among ``bases`` (converted or not)."""
+    return all(any(ref in b.names for b in bases) for ref in _referenced(document))
+
+
+def _file_of(conversion: Conversion) -> str:
+    return conversion.source.rsplit("#", 1)[0]
+
+
+def resolve_correlations(
+    deferred: Sequence[DeferredCorrelation], everything: Sequence[Conversion]
+) -> list[Conversion]:
+    """Convert correlation rules against the rules of every file read (since 1.3).
+
+    A named rule is looked for in the correlation's own file first, then in the others; a name
+    that rules of two or more other files carry is ambiguous, and the correlation is skipped
+    with the reason rather than tied to one of them.
+    """
+    results: list[Conversion] = []
+    for item in deferred:
+        bases = list(item.same_file)
+        problem = None
+        for ref in _referenced(item.document):
+            if any(ref in b.names for b in bases):
+                continue
+            found = [b for b in everything if ref in b.names and b.base is not None]
+            files = sorted({_file_of(b) for b in found})
+            if len(files) > 1:
+                problem = f"rule {ref!r} is named in several files ({', '.join(files[:3])})"
+                break
+            bases.extend(found)
+        if problem is not None:
+            results.append(Conversion(source=item.source, reason=problem))
+            continue
+        results.append(convert_correlation(item.document, bases, item.source))
     return results
 
 
@@ -949,7 +1011,7 @@ def _correlate(
     for ref in refs:
         base = next((b for b in bases if ref in b.names and b.base is not None), None)
         if base is None:
-            raise Skip(f"rule {ref!r} is not in the same file or was not converted")
+            raise Skip(f"rule {ref!r} is not among the rules read or was not converted")
         found.append(base)
     mappings = {b.mapping.name for b in found if b.mapping is not None}
     if len(mappings) != 1 or found[0].mapping is None:
@@ -1091,31 +1153,41 @@ def import_rules(paths: Sequence[Path], out: Path, *, force: bool = False) -> li
     out.mkdir(parents=True, exist_ok=True)
     results: list[Conversion] = []
     seen: dict[str, str] = {}
+    deferred: list[DeferredCorrelation] = []
     found = (
         conversion
         for file in discover(paths)
-        for conversion in convert_documents(file, _source(file, paths))
+        for conversion in convert_documents(file, _source(file, paths), deferred=deferred)
     )
     for conversion in found:
         results.append(conversion)
-        if not conversion.converted or conversion.rule_id is None:
-            continue
-        if conversion.rule_id in seen:
-            conversion.reason = f"same rule id as {seen[conversion.rule_id]}"
-            conversion.document = None
-            continue
-        target = out / f"{conversion.rule_id.lower()}.yml"
-        if target.exists() and not force:
-            conversion.reason = f"{target.name} exists in the output directory (use --force)"
-            conversion.document = None
-            continue
-        try:
-            text = to_yaml(conversion)
-        except (ValueError, RuleLoadError) as exc:
-            conversion.reason = str(exc)
-            conversion.document = None
-            continue
-        target.write_text(text, encoding="utf-8", newline="\n")
-        conversion.output = target
-        seen[conversion.rule_id] = conversion.source
+        _write(conversion, out, seen, force=force)
+    # Correlation rules that name rules of other files, now that every file is read.
+    for conversion in resolve_correlations(deferred, list(results)):
+        results.append(conversion)
+        _write(conversion, out, seen, force=force)
     return results
+
+
+def _write(conversion: Conversion, out: Path, seen: dict[str, str], *, force: bool) -> None:
+    """Write a converted rule to ``out``, or say in its reason why it was not written."""
+    if not conversion.converted or conversion.rule_id is None:
+        return
+    if conversion.rule_id in seen:
+        conversion.reason = f"same rule id as {seen[conversion.rule_id]}"
+        conversion.document = None
+        return
+    target = out / f"{conversion.rule_id.lower()}.yml"
+    if target.exists() and not force:
+        conversion.reason = f"{target.name} exists in the output directory (use --force)"
+        conversion.document = None
+        return
+    try:
+        text = to_yaml(conversion)
+    except (ValueError, RuleLoadError) as exc:
+        conversion.reason = str(exc)
+        conversion.document = None
+        return
+    target.write_text(text, encoding="utf-8", newline="\n")
+    conversion.output = target
+    seen[conversion.rule_id] = conversion.source

@@ -15,6 +15,10 @@ Parsers turn raw log lines into [common-schema events](SCHEMA.md). They live in
 | Sysmon | `sysmon` | The same layouts, Sysmon's channel only | Since 1.2 |
 | systemd journal | `journald` | `journalctl -o json` (sshd, sudo and PAM messages) | Since 1.2 |
 | AWS CloudTrail | `cloudtrail` | Trail files as CloudTrail writes them to S3 (`{"Records": [...]}`, gzip), Event history (`aws cloudtrail lookup-events`), CloudWatch Logs or EventBridge JSON Lines | Since 1.2 |
+| Azure Activity Logs | `azure_activity` | Storage or Event Hubs exports, Log Analytics `AzureActivity` rows | Since 1.3 |
+| Google Cloud audit logs | `gcp_audit` | Cloud Audit Logs entries | Since 1.3 |
+| Microsoft Entra ID | `entra_id` | Sign-in, audit and risk-detection records: diagnostic-settings exports or Log Analytics rows | Since 1.3 |
+| Linux audit log | `auditd` | `audit.log` records (raw or enriched format, `node=` prefixes, inside syslog) | Since 1.3 |
 
 ## Command line
 
@@ -509,7 +513,12 @@ From 1.3 the `windows_security` parser (and its Winlogbeat, NXLog, PowerShell JS
 Every one has `extra.provider` and `extra.event_id`. Events are matched by provider (or by
 channel when the export has none), so another provider's 7045 is not read. Script block
 logging must be turned on (Group Policy: *Turn on PowerShell Script Block Logging*); long blocks
-arrive in parts, each its own event, so text split between two parts is not matched as one.
+arrive in parts, each its own event. So that text split between two parts is matched, each part
+(from the second) starts with the last 1,024 characters of the part before it
+(`extra.script_overlap` says how many), when that part was read just before in the same input;
+at most 64 blocks wait for their next part. Of a part longer than 8,192 characters, only the
+first 8,192 (including that overlap) are kept, so the middle of a very long part is still not
+matched.
 
 **Sysmon for Linux** (provider `Linux-Sysmon`) writes the same event ids and fields as Sysmon on
 Windows, as XML in syslog (`... sysmon: <Event ...>...</Event>`) or exported JSON. The parser
@@ -663,6 +672,65 @@ Written from these documents and synthetic entries; check it on your own logs.
 
 `cloud.provider` is `gcp`. IAM and Resource Manager writes (`Set...`, `Create...`, `Delete...`)
 and every `SetIamPolicy` are `account` events; everything else is `cloud`.
+
+## `auditd`
+
+From 1.3: the Linux audit log, `/var/log/audit/audit.log`, as auditd writes it (`log_format =
+RAW` or `ENRICHED`), also with a `node=<host>` prefix (remote logging) and inside syslog lines
+(`... audisp-syslog: type=...`). Kernel console lines with numeric types (`audit: type=1300`)
+are not read.
+
+auditd writes one **record** per line and one audit event as several records that share the
+`msg=audit(<time>:<serial>)` stamp: `SYSCALL`, then `EXECVE`, `CWD`, `PATH` (one per file),
+`PROCTITLE` and `EOE`. SigmaHQ's auditd rules match single records (each selection names its
+`type`), so the parser makes **one event per record** and copies the context of the event's
+`SYSCALL` record (program, process ids, user, system call, key) into the records that follow it.
+A record that arrives before its `SYSCALL` (auditd writes `SYSCALL` first) has no context; at
+most 256 recent contexts are kept. `PROCTITLE` and `EOE` records are skipped: `EXECVE` has the
+arguments.
+
+| Record field | Event field |
+| ------------ | ----------- |
+| `type` | `extra.audit_type`; `event.action` is `audit.<type>` in lower case (`audit.syscall`, `audit.path`, `audit.user_login`), and an `EXECVE` record is `process.created` |
+| `msg=audit(t:n)` | `timestamp` (`t`, UTC), `extra.audit_id` (`n`) |
+| `a0` ... `a19` | `extra.a0` ...: an `EXECVE` record's arguments, decoded from hex when auditd wrote them so (long ones written in pieces are joined), and all of them in `process.command_line`; a `SYSCALL` record's are the raw hexadecimal values, as Sigma's rules expect |
+| `syscall` | `extra.syscall`: the name from the enriched format (`SYSCALL=execve`) or, for x86-64, a table of common calls; otherwise the number |
+| `exe`, `comm`, `pid`, `ppid` | `process.executable`, `process.name`, `process.pid`, `process.parent.pid` |
+| `auid` (or `uid` when unset) | `user.id`; the enriched `AUID` / `UID` names in `user.name` |
+| `name` (`PATH`), `nametype` | `file.path`, `extra.nametype` |
+| `cwd` (`CWD`) | `extra.cwd` |
+| `key` | `extra.audit_key` |
+| `success`, `res` | `event.outcome` |
+| User records (`USER_AUTH`, `USER_LOGIN`, `ADD_USER`, `SERVICE_STOP`, ...) | `acct` in `user.name`, `id` (the account's uid) or `auid` in `user.id`, `addr` in `source.ip`, `op`, `unit` and `terminal` in `extra`; category `authentication` for sign-in records, `account` for account changes, `admin` for the rest |
+
+Sign-ins in the audit log are not `ssh.login.*` events: sshd's own lines in `auth.log` are, so
+the built-in rules count each sign-in once.
+
+## `entra_id`
+
+From 1.3: Microsoft Entra ID (Azure AD) **sign-in**, **audit** and **risk-detection** logs, in
+the diagnostic-settings export to a storage account or Event Hubs (the Azure Monitor envelope,
+`time`, `category`, `operationName`, `resultType`, `callerIpAddress`, with the record in
+`properties`, named as in Microsoft Graph's `signIn`, `directoryAudit` and `riskDetection`
+resources; `{"records": [...]}` files are split into one record per line when opened) and as
+Log Analytics rows (`SigninLogs`, `AADNonInteractiveUserSignInLogs`, `AuditLogs`,
+`AADUserRiskEvents`). The kind of record comes from `category` (`SignInLogs`,
+`NonInteractiveUserSignInLogs`, `ServicePrincipalSignInLogs`, `ManagedIdentitySignInLogs`,
+`AuditLogs`, `UserRiskEvents`) or the row's `Type`; Azure Activity records go to
+`azure_activity`. Field names are matched without regard to case. The time is when the record
+was logged (`time` / `TimeGenerated`), so records stay in order; a risk detection's own times
+are in `extra.activity_time` and `extra.detected_time`.
+
+| Record | `event.action` | Fields |
+| ------ | -------------- | ------ |
+| Sign-in | `auth.signin.success` (`resultType` / `status.errorCode` 0) or `auth.signin.failure` | `user.name` (`userPrincipalName`), `user.id`, `source.ip` (`ipAddress`), `user_agent`, `event.reason` and `extra.result_description` (the failure reason), `extra.result_type` (the error code), `extra.app_display_name`, `app_id`, `client_app`, `resource_display_name`, `authentication_requirement`, `conditional_access_status`, `risk_state`, `risk_level_during_signin`, `interactive`, `device_id`, `device_trust_type`, `device_compliant`, `device_os`, `device_browser`, `country`, `home_tenant_id`, `resource_tenant_id` |
+| Audit | `entra.audit.<activity>` (`entra.audit.add_member_to_role`), category `admin` | `extra.activity` (`activityDisplayName` as written), `audit_category`, `logged_by_service`, `operation_type`, `result_reason`; `event.outcome` from `result`; the initiator (a user's UPN and id, or an app's name and id) in `user.name` / `user.id`, its address in `source.ip`; the first target in `extra.target_name`, `target_type`, `target_upn`, and the names of its modified properties in `extra.modified_properties` |
+| Risk detection | `entra.risk.<type>` (`entra.risk.unfamiliarfeatures`), category `authentication` | `extra.risk_event_type` as written, `risk_level`, `risk_state`, `risk_detail`, `detection_timing`, `risk_source`; `user.name`, `user.id`, `source.ip` |
+
+Every event has `extra.entra_category` and `extra.tenant_id`, and the correlation id in
+`request_id`. Sign-ins are `auth.signin.*` events, so the built-in sign-in rules (brute force,
+spraying, success after failures) and the account baselines apply to them. The samples were
+written from Microsoft's published schemas, not taken from a real tenant.
 
 ## `journald`
 

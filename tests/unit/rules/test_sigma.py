@@ -798,7 +798,7 @@ def test_temporal_ordered_correlation_and_generate_false(tmp_path: Path) -> None
     ("correlation", "reason"),
     [
         (_correlation("temporal", "[failed_logon, good_logon]", "{gte: 2}"), "unordered temporal"),
-        (_correlation("event_count", "[missing]", "{gte: 2}"), "is not in the same file"),
+        (_correlation("event_count", "[missing]", "{gte: 2}"), "is not among the rules read"),
         (_correlation("event_count", "[failed_logon, good_logon]", "{gte: 2}"), "several rules"),
         (_correlation("event_count", "[failed_logon]", "{lte: 2}"), "only gte or gt"),
         (_correlation("value_count", "[failed_logon]", "{gte: 5, field: Nope}"), "not mapped"),
@@ -820,3 +820,58 @@ def test_too_many_documents(tmp_path: Path) -> None:
     file = _file(tmp_path, *[BASE] * 21)
     (result,) = convert_documents(file)
     assert "more than 20 YAML documents" in (result.reason or "")
+
+
+# ------------------------------------------------- 1.3 (step 38d): correlations across files
+
+
+def test_correlation_naming_a_rule_of_another_file(tmp_path: Path) -> None:
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "base.yml").write_text(BASE, encoding="utf-8")
+    (rules / "zz-correlation.yml").write_text(
+        _correlation("event_count", "[failed_logon]", "{gte: 20}"), encoding="utf-8"
+    )
+    results = import_rules([rules], tmp_path / "out")
+    assert [(r.source, r.converted) for r in results] == [
+        ("base.yml", True),
+        ("zz-correlation.yml", True),
+    ]
+    assert results[1].rule["detection"]["aggregate"]["count_gte"] == 20
+
+
+def test_correlation_with_an_ambiguous_name_is_skipped(tmp_path: Path) -> None:
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "a.yml").write_text(BASE, encoding="utf-8")
+    other = BASE.replace("0000000000a1", "0000000000a9")
+    (rules / "b.yml").write_text(other, encoding="utf-8")
+    (rules / "c.yml").write_text(
+        _correlation("event_count", "[failed_logon]", "{gte: 20}"), encoding="utf-8"
+    )
+    results = import_rules([rules], tmp_path / "out")
+    (correlation,) = [r for r in results if r.source == "c.yml"]
+    assert not correlation.converted
+    assert correlation.reason == "rule 'failed_logon' is named in several files (a.yml, b.yml)"
+
+
+def test_a_rule_in_the_same_file_wins_over_other_files(tmp_path: Path) -> None:
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "a.yml").write_text(BASE.replace("0000000000a1", "0000000000a9"), encoding="utf-8")
+    (rules / "b.yml").write_text(
+        "\n---\n".join([BASE, _correlation("event_count", "[failed_logon]", "{gte: 5}")]),
+        encoding="utf-8",
+    )
+    results = import_rules([rules], tmp_path / "out")
+    assert all(r.converted for r in results), [r.reason for r in results]
+
+
+def test_correlation_naming_a_missing_rule(tmp_path: Path) -> None:
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "c.yml").write_text(
+        _correlation("event_count", "[nowhere]", "{gte: 20}"), encoding="utf-8"
+    )
+    (result,) = import_rules([rules], tmp_path / "out")
+    assert result.reason == "rule 'nowhere' is not among the rules read or was not converted"
