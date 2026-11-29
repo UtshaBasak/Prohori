@@ -63,6 +63,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (011, data events), Lambda code or configuration changed (012), Azure role assigned
   (PRH-AZ-001), Azure diagnostic setting deleted (002), Google Cloud IAM policy changed
   (PRH-GCP-001), service account key created (002) and log sink deleted or changed (003).
+- PRH-AWS-012 leaves out changes made by a CI/CD pipeline's web-identity role session (its
+  OpenID Connect provider is now in `extra.web_identity_provider`) and by CloudFormation; on the
+  simulator it had raised about 48 false alerts per AWS log, one per deployment, and now none.
+  The simulated pipeline's sessions now carry their provider, as real ones do.
 - CloudTrail: S3 and Lambda data events keep the bucket, object key and function;
   `ModifySecurityGroupRules` counts for PRH-AWS-008.
 - Sigma: the Azure Activity and Google Cloud audit logsources are mapped.

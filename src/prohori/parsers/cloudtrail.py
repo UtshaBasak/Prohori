@@ -286,6 +286,10 @@ def _identity(identity: dict[str, Any]) -> tuple[str | None, str | None, dict[st
     extra["mfa_authenticated"] = _flag(_dict(context.get("attributes")).get("mfaAuthenticated"))
     issuer = _dict(context.get("sessionIssuer"))
     extra["session_issuer"] = _text(issuer.get("userName"))
+    # A session from AssumeRoleWithWebIdentity names its OpenID Connect provider (a CI/CD
+    # pipeline such as GitHub Actions or GitLab), since 1.3.
+    provider = _text(_dict(context.get("webIdFederationData")).get("federatedProvider"))
+    extra["web_identity_provider"] = provider.rsplit("oidc-provider/", 1)[-1] if provider else None
     return name, arn or _text(identity.get("principalId")), extra
 
 

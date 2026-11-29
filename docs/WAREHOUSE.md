@@ -141,8 +141,8 @@ when the labels of a log are loaded but the log was never replayed.
 ## Results on the simulator
 
 `scripts/build_lite_warehouse.py` builds a warehouse from every scenario's default variant
-(seed 1), with the example suppressions (`samples/suppressions.yml`): 11,035 events, 253 alerts
-(one of them suppressed: the planned admin grant) and 140 incidents. CI builds the models on that
+(seed 1), with the example suppressions (`samples/suppressions.yml`): 11,035 events, 205 alerts
+(one of them suppressed: the planned admin grant) and 101 incidents. CI builds the models on that
 warehouse and checks that `rule_precision` equals the simulator's own rule evaluation for the
 same runs with the same suppressions, alert for alert. The models gave (rules of 1.3 in progress;
 the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3):
@@ -158,7 +158,6 @@ the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3):
 | PRH-PROC-003 | 3 | 2 | 0.67 | 0 |
 | PRH-AWS-001, AWS-002, AWS-006 to AWS-008 | 5 | 5 | 1.00 | 0 |
 | PRH-AWS-004, AWS-005 | 4 | 2 | 0.50 | 0 |
-| PRH-AWS-012 | 48 | 0 | 0.00 | 0 |
 
 | Scenario | Detected | Time to detect |
 | ---------- | ---------- | ---------------: |
@@ -177,8 +176,7 @@ the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3):
 
 These are the default variants, which the rules were written against. The held-out variants
 in [SIMULATOR.md](SIMULATOR.md) are the honest numbers. PRH-ACCT-001 flags every sensitive
-change after a sign-in, including the owner's own, so it is noisy by design; PRH-AWS-012 (1.3)
-flags every Lambda deployment, and the simulated CI pipeline deploys all day.
+change after a sign-in, including the owner's own, so it is noisy by design.
 
 ## Limitations
 

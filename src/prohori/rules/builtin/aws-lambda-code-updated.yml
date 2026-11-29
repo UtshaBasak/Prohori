@@ -8,8 +8,11 @@ description: >-
   A Lambda function's code or configuration was changed (UpdateFunctionCode,
   UpdateFunctionConfiguration) or a new function was created. Attackers who reach a cloud
   account run their own code as functions, or change an existing function to steal the data or
-  credentials it handles. Deployments do the same every day, so the rule is low severity: look
-  at who did it and from where.
+  credentials it handles. Deployments do the same every day, so changes made by a role session
+  from a CI/CD pipeline's OpenID Connect provider (web identity federation, as GitHub Actions
+  and GitLab deploy) or by CloudFormation on someone's behalf are left out (from 1.3): the rule
+  flags changes by people and long-lived keys. A pipeline that deploys with an IAM user's keys
+  still alerts; add a suppression for it. Low severity: look at who did it and from where.
 author: Prohori
 tags: [attack.execution, attack.t1648]
 logsource: {log_source: aws-cloudtrail}
@@ -20,7 +23,12 @@ detection:
       - aws.lambda.update_function_configuration
       - aws.lambda.create_function
     event.outcome: success
-  condition: changed
+  pipeline:
+    extra.web_identity_provider|exists: true
+  stack:
+    extra.invoked_by: cloudformation.amazonaws.com
+  condition: changed and not pipeline and not stack
 falsepositives:
-  - Deployments from a CI/CD pipeline or by developers
+  - Deployments by developers, or by a pipeline that uses an IAM user's keys rather than web
+    identity federation
 response: runbooks/aws-lambda-code-updated.md

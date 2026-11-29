@@ -134,7 +134,13 @@ def iam_user(name: str, *, console: bool = False, mfa: bool = False) -> dict[str
     return identity
 
 
-def role_session(role: str, session: str) -> dict[str, Any]:
+def role_session(role: str, session: str, provider: str | None = None) -> dict[str, Any]:
+    """A role session; ``provider`` is the OpenID Connect provider of a web-identity session."""
+    federation = (
+        {"federatedProvider": f"arn:aws:iam::{ACCOUNT}:oidc-provider/{provider}", "attributes": {}}
+        if provider
+        else {}
+    )
     principal = "AROA" + hashlib.sha256(role.encode()).hexdigest()[:17].upper()
     return {
         "type": "AssumedRole",
@@ -150,7 +156,7 @@ def role_session(role: str, session: str) -> dict[str, Any]:
                 "accountId": ACCOUNT,
                 "userName": role,
             },
-            "webIdFederationData": {},
+            "webIdFederationData": federation,
             "attributes": {"mfaAuthenticated": "false"},
         },
     }
@@ -327,7 +333,7 @@ def account_background(
                     rec.at(minute + 0.2 + step * 0.3),
                     source,
                     call,
-                    role_session(CI_ROLE, session),
+                    role_session(CI_ROLE, session, "token.actions.githubusercontent.com"),
                     ip=ci,
                     agent=CI_AGENT,
                 )

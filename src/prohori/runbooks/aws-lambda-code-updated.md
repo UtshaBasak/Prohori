@@ -6,7 +6,9 @@
 
 A Lambda function was created, or its code or configuration changed. Attackers run their own
 code as functions, or change an existing function to steal the data or credentials it
-handles. Deployments do the same, so look at who did it.
+handles. Deployments do the same, so look at who did it. Changes by a CI/CD pipeline that
+signs in through web identity federation (OpenID Connect, as GitHub Actions and GitLab do) and
+by CloudFormation are not flagged.
 
 ## Triage
 
@@ -21,7 +23,8 @@ handles. Deployments do the same, so look at who did it.
 
 ## False positives
 
-- Deployments from a CI/CD pipeline or by developers.
+- Deployments by developers, or by a pipeline that uses an IAM user's long-lived keys:
+  suppress that user, or move the pipeline to web identity federation.
 
 ## ATT&CK
 

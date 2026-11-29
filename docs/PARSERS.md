@@ -547,7 +547,7 @@ Each line is recognised on its own, so one file may mix layouts:
 | ------------------- | ----------- | ----- |
 | `IAMUser` | `userName` | CloudTrail writes `HIDDEN_DUE_TO_SECURITY_REASONS` for a failed sign-in with a name that does not exist: `user.name` is then empty and `extra.user_hidden` true |
 | `Root` | `root` | |
-| `AssumedRole` | role and session, from the ARN (`ci-deploy/gh-actions-9101`) | `extra.session_issuer` the role |
+| `AssumedRole` | role and session, from the ARN (`ci-deploy/gh-actions-9101`) | `extra.session_issuer` the role; for a web-identity session (a CI/CD pipeline signed in through OpenID Connect) `extra.web_identity_provider`, the provider (`token.actions.githubusercontent.com`, from 1.3) |
 | `FederatedUser` | the name, from the ARN | |
 | `IdentityCenterUser` | `userName`, or the user id it acted for | |
 | `AWSService`, `AWSAccount` | none | `extra.invoked_by` the service |
