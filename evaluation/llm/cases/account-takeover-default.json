@@ -9,7 +9,7 @@
     "seed": 1
   },
   "incident": {
-    "id": "INC-4915209f1aa1cf02",
+    "id": "INC-3e59eca1eef3bf6f",
     "title": "Successful sign-in after many failures from one IP and 3 related alerts",
     "status": "open",
     "severity": "critical",
@@ -59,34 +59,6 @@
     },
     "alerts": [
       {
-        "id": "alr-27ca61adbd411b94288c2b8e",
-        "detector_id": "PRH-AUTH-003",
-        "detector_kind": "rule",
-        "title": "Successful sign-in after many failures from one IP",
-        "severity": "critical",
-        "score": 100.0,
-        "event_ids": [
-          "evt-c0bed3f786cd40d54fb1a6d1",
-          "evt-35381b80579bc2d3f79ee448",
-          "evt-42b40156f99a270be8a0e2f0",
-          "evt-87c44727a5ecc660b0e6065b",
-          "evt-3270a8625700622e8bc8e003",
-          "evt-c015ae0d339790149591253e"
-        ],
-        "entities": {
-          "source.ip": "203.0.113.53"
-        },
-        "first_seen": "2026-10-24T13:30:00.430000Z",
-        "last_seen": "2026-10-24T13:31:06Z",
-        "attack": [
-          "attack.credential_access",
-          "attack.initial_access",
-          "attack.t1110",
-          "attack.t1078"
-        ],
-        "explanation": "5 x failure then 1 x success for source.ip=203.0.113.53 within 15m"
-      },
-      {
         "id": "alr-4ac7e885c3f98638b4f097ed",
         "detector_id": "PRH-AUTH-001",
         "detector_kind": "rule",
@@ -116,6 +88,34 @@
           "attack.t1110.001"
         ],
         "explanation": "10 matching events (threshold 10) for source.ip=203.0.113.53 within a 5m window"
+      },
+      {
+        "id": "alr-79519260283add6139466fda",
+        "detector_id": "PRH-AUTH-003",
+        "detector_kind": "rule",
+        "title": "Successful sign-in after many failures from one IP",
+        "severity": "critical",
+        "score": 100.0,
+        "event_ids": [
+          "evt-6692a37c44163b0186e3124a",
+          "evt-af77fee983d4d5d375a9ad54",
+          "evt-0045b729b1e8160bed2ad13e",
+          "evt-feec1b44eab8647599630b56",
+          "evt-73e78ca503527ec1cd28d8a9",
+          "evt-c015ae0d339790149591253e"
+        ],
+        "entities": {
+          "source.ip": "203.0.113.53"
+        },
+        "first_seen": "2026-10-24T13:30:15.238000Z",
+        "last_seen": "2026-10-24T13:31:06Z",
+        "attack": [
+          "attack.credential_access",
+          "attack.initial_access",
+          "attack.t1110",
+          "attack.t1078"
+        ],
+        "explanation": "5 x failure then 1 x success for source.ip=203.0.113.53 within 15m"
       },
       {
         "id": "alr-1e18ca9695caad584e8a9ac7",
@@ -256,7 +256,7 @@
       {
         "timestamp": "2026-10-24T13:31:06Z",
         "description": "Alert PRH-AUTH-003 (critical): Successful sign-in after many failures from one IP",
-        "alert_id": "alr-27ca61adbd411b94288c2b8e"
+        "alert_id": "alr-79519260283add6139466fda"
       },
       {
         "timestamp": "2026-10-24T13:32:36Z",

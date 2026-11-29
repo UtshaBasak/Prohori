@@ -1,4 +1,4 @@
-INC-ee7c8818fbb34989  critical  score 100
+INC-50346218c2074354  critical  score 100
 +-------------+-----------------------------------------------------------------------------------+
 | title       | Successful sign-in after many failures from one IP and 3 related alerts           |
 | time (UTC)  | 2026-10-24 21:10:00 - 2026-10-24 21:13:10                                         |

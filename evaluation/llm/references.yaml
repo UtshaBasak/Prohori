@@ -324,9 +324,9 @@ admin-misuse-heldout:
 benign-01:
   summary: >-
     Account u-1039 signed in from 2001:db8:2713::f514:d171 and changed its bKash payout number
-    about nine minutes later (PRH-ACCT-001). There are no failed sign-ins, and whether the
-    address is new could not be told. Probably the owner (labelled benign); hold payouts to the
-    new number until the owner confirms the change.
+    about three minutes later (PRH-ACCT-001). There are no failed sign-ins, and the address is
+    not new for the account. Probably the owner (labelled benign); hold payouts to the new
+    number until the owner confirms the change.
   indicators: [u-1039, '2001:db8:2713::f514:d171', PRH-ACCT-001]
   points:
     - point: the payout (bKash) number changed shortly after sign-in
@@ -339,11 +339,11 @@ benign-01:
 
 benign-02:
   summary: >-
-    Account u-1019 signed in from 192.0.2.217 (the Android app) and changed its bKash payout
-    number about 26 minutes later (PRH-ACCT-001). There are no failed sign-ins, and whether the
-    address is new could not be told. Probably the owner (labelled benign); hold payouts to the
-    new number until the owner confirms the change.
-  indicators: [u-1019, 192.0.2.217, PRH-ACCT-001]
+    Account u-1026 signed in from 192.0.2.12 (the web app) and changed its bKash payout number
+    about two and a half minutes later (PRH-ACCT-001). There are no failed sign-ins, and the
+    address is not new for the account. Probably the owner (labelled benign); hold payouts to
+    the new number until the owner confirms the change.
+  indicators: [u-1026, 192.0.2.12, PRH-ACCT-001]
   points:
     - point: the payout (bKash) number changed shortly after sign-in
       any: ['bkash', 'payout']
@@ -371,10 +371,12 @@ benign-03:
 
 benign-04:
   summary: >-
-    Account u-1002 signed in from 192.0.2.28 (the Android app) and changed its password about four
-    minutes later (PRH-ACCT-001). There are no failed sign-ins or other alerts; most likely the
-    owner (labelled benign). Confirm with the owner.
-  indicators: [u-1002, 192.0.2.28, PRH-ACCT-001]
+    Account u-1002 signed in from 192.0.2.160 (the Android app), an address new for the account,
+    and its password was changed 40 seconds later from the address it used before
+    (PRH-ACCT-001). There are no failed sign-ins or other alerts; most likely the owner on two
+    networks, such as a shared office address and home (labelled benign). Confirm with the
+    owner.
+  indicators: [u-1002, 192.0.2.160, PRH-ACCT-001]
   points:
     - point: a sensitive change (password) shortly after sign-in
       any: ['password (?:was )?changed', 'changed (?:the|its|their) password', 'password change', 'sensitive (?:account )?change']
@@ -401,22 +403,23 @@ benign-05:
 
 benign-06:
   summary: >-
-    Account u-1021 signed in from 198.51.100.85 and changed its password about seven minutes later
-    (PRH-ACCT-001). No failed sign-ins or other alerts; most likely the owner (labelled benign).
-    Confirm with the owner before resetting anything.
-  indicators: [u-1021, 198.51.100.85, PRH-ACCT-001]
+    Account u-1019 signed in from 2001:db8:2887::2d74:d25a and changed its bKash payout number
+    about five minutes later (PRH-ACCT-001). No failed sign-ins or other alerts, and the address
+    is not new for the account; most likely the owner (labelled benign). Hold payouts to the new
+    number until the owner confirms the change.
+  indicators: [u-1019, '2001:db8:2887::2d74:d25a', PRH-ACCT-001]
   points:
-    - point: a sensitive change (password) shortly after sign-in
-      any: ['password (?:was )?changed', 'changed (?:the|its|their) password', 'password change', 'sensitive (?:account )?change']
+    - point: the payout (bKash) number changed shortly after sign-in
+      any: ['bkash', 'payout']
     - point: the owner may have made the change themselves
       any: ['owner', 'legitimate', 'the user (?:themselves|themself|may have)', 'benign', 'expected']
-    - point: confirm with the owner
-      any: ['confirm', 'contact (?:the )?(?:owner|user)', 'ask (?:the )?(?:owner|user)', 'verify']
+    - point: hold payouts or confirm with the owner
+      any: ['hold', 'confirm', 'contact (?:the )?(?:owner|user)', 'ask (?:the )?(?:owner|user)', 'verify']
   contradictions: []
 
 benign-07:
   summary: >-
-    Account u-1001 signed in from 192.0.2.81 (the Android app) and changed its password about 18
+    Account u-1001 signed in from 192.0.2.81 (the Android app) and changed its password about six
     minutes later (PRH-ACCT-001). No failed sign-ins or other alerts; most likely the owner
     (labelled benign). Confirm with the owner before resetting anything.
   indicators: [u-1001, 192.0.2.81, PRH-ACCT-001]

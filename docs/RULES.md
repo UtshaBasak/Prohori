@@ -134,9 +134,9 @@ Generated from `results/rules_eval.json`, simulator address model 2: the frozen 
 | token-reuse | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | web-scanning | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | **All attacks** | **35/40** | **40/40** | **40/40** | **30/40** | **35/40** | **35/40** |
-| False-positive alerts on benign lines | 277 | 277 | 277 | 274 | 274 | 274 |
+| False-positive alerts on benign lines | 277 | 277 | 291 | 274 | 274 | 281 |
 
-Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (1.1 rules, step 28b (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (now).
+Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (1.1 rules, step 28b (addresses 2)); 40/40 attacks caught with 309 false-positive alerts (now).
 
 Scenarios added after the baselines were frozen are left out of this comparison, so its totals stay comparable: `aws-intrusion`, `impossible-travel`, `windows-intrusion`, `windows-signin` (see the per-scenario results in docs/SIMULATOR.md).
 
@@ -610,7 +610,7 @@ events, holding only bounded state.
 | Tumbling windows | Aligned to the Unix epoch in UTC (a `1m` window runs from :00 to :59) |
 | Re-alerting | When a threshold fires, that group's state is cleared; the next alert needs the threshold to be reached again by later events. A completed sequence stays open until `start + within`: every further `count_gte` events matching its last step raise another alert with the earlier steps' events (a second account change after one sign-in is reported too). Meanwhile new first-step events build up a fresh sequence, which replaces the completed one when its first step completes, so a second sign-in opens a new window. Stateless rules alert once per matching event |
 | Missing group fields | An event without a value for every `group_by` / `by` field (or for any of an entry's alternatives) is skipped for that rule and counted (`ungrouped_events`) |
-| Sequences | Step 1 keeps its matches within `within` of the newest one; when it reaches its count, the sequence starts at the oldest of them. Later steps must complete before `start + within`; an event at or after that moment restarts the sequence with that event. After step 1 completes, more step-1 events are ignored. An event matching several steps counts for the current step. After the last step, see re-alerting |
+| Sequences | Step 1 keeps its matches within `within` of the newest one; when it reaches its count, the sequence starts at the oldest of them. Later steps must complete before `start + within`; an event at or after that moment restarts the sequence with that event (step-1 matches still inside the window count towards it). Until a later step matches, new step-1 events build up a fresh first step, and when it completes the window restarts from it, so the window follows the latest sign-in: an attacker who signs in inside the owner's window is still matched (from 1.3; before, later step-1 events were ignored). Once a later step has matched, step-1 events no longer restart it. An event matching several steps counts for the current step. After the last step, see re-alerting |
 
 Alerts carry the rule's id, title, severity, ATT&CK tags and an explanation. Their entities are
 the `group_by` / `by` values (for an entry with alternatives, the field used), or for stateless

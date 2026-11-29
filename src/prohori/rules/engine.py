@@ -325,8 +325,12 @@ class _SequenceEvaluator(_Evaluator):
     * Step 1 keeps a sliding list of its matches within ``within``; when it reaches its count,
       the sequence starts at the oldest of those matches.
     * Later steps must complete before ``start + within``; an event at or after that moment
-      expires the sequence, which restarts with that event as a possible first step.
-    * After step 1 has completed, further step-1 events are ignored.
+      expires the sequence, which restarts with that event as a possible first step (step-1
+      matches still inside the window are kept towards it).
+    * While step 1 has completed but no later step has matched yet, new step-1 events build up
+      a fresh first step; when it completes, the sequence restarts from it, so the window always
+      follows the latest sign-in (an attacker signing in inside the owner's window is still
+      matched). Once a later step has matched, step-1 events no longer restart it.
     * An event matching several steps counts for the current step.
     * After the sequence completes, until ``start + within``, every further ``count_gte`` events
       matching the last step raise another alert with the earlier steps' events: a second
@@ -376,7 +380,10 @@ class _SequenceEvaluator(_Evaluator):
         within = self.spec.within
 
         if group.step > 0 and group.start is not None and now - group.start >= within:
-            group = _SequenceGroup()  # expired: start over with this event
+            # Expired: start over with this event, keeping step-1 matches still in the window.
+            kept = deque(s for s in group.first if now - s.timestamp < within)
+            group = _SequenceGroup()
+            group.first = kept
             group.last_seen = now
             self.groups[key] = group
 
@@ -400,6 +407,9 @@ class _SequenceEvaluator(_Evaluator):
 
         step = steps[group.step]
         if not self.rule.selection_matches(step.selection, event):
+            if group.step == 1 and group.count == 0:
+                # Nothing after step 1 has matched: a newer first step moves the window.
+                self._first_step(group, event)
             return []
         group.matched.append(_Seen(now, event.id))
         group.count += 1

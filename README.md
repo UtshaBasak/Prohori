@@ -146,7 +146,7 @@ uv run prohori parse samples/logs/auth.log                      # normalise a lo
 uv run prohori detect samples/logs/auth.log                     # run the 45 rules
 uv run prohori enrich 203.0.113.7 --offline                     # look up an IP (demo data)
 uv run prohori incidents samples/logs/account-takeover.jsonl    # group alerts into incidents
-uv run prohori report samples/incidents/INC-ee7c8818fbb34989.json -f html -o report.html
+uv run prohori report samples/incidents/INC-50346218c2074354.json -f html -o report.html
 uv run prohori simulate account-takeover --seed 1 --out out/      # your own labelled attack
 ```
 
@@ -161,7 +161,7 @@ logs, `prohori triage /var/log/auth.log --year 2026 -o triage/` works the same w
 `samples/logs/account-takeover.jsonl` is a synthetic attack on a web shop account: 12 wrong passwords from one IP in 33 seconds, a successful sign-in, two-step verification switched off and the bKash payout number changed. Prohori raises 4 alerts and joins them into **one critical incident**:
 
 ```text
-INC-ee7c8818fbb34989  critical  score 100
+INC-50346218c2074354  critical  score 100
 title       Successful sign-in after many failures from one IP and 3 related alerts
 time (UTC)  2026-10-24 21:10:00 - 2026-10-24 21:13:10
 confidence  high
@@ -190,7 +190,7 @@ The report adds the timeline, the IP's enrichment, the ATT&CK techniques (T1078 
 <!-- example:end -->
 
 To see it yourself: `uv run prohori incidents samples/logs/account-takeover.jsonl` and
-`uv run prohori report samples/incidents/INC-ee7c8818fbb34989.json`.
+`uv run prohori report samples/incidents/INC-50346218c2074354.json`.
 
 ## Commands
 
@@ -319,9 +319,9 @@ Generated from `results/rules_eval.json`, simulator address model 2: the frozen 
 | token-reuse | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | web-scanning | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 | 5/5 |
 | **All attacks** | **35/40** | **40/40** | **40/40** | **30/40** | **35/40** | **35/40** |
-| False-positive alerts on benign lines | 277 | 277 | 277 | 274 | 274 | 274 |
+| False-positive alerts on benign lines | 277 | 277 | 291 | 274 | 274 | 281 |
 
-Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (1.1 rules, step 28b (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (now).
+Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules (addresses 2)); 40/40 attacks caught with 295 false-positive alerts (1.1 rules, step 28b (addresses 2)); 40/40 attacks caught with 309 false-positive alerts (now).
 
 Scenarios added after the baselines were frozen are left out of this comparison, so its totals stay comparable: `aws-intrusion`, `impossible-travel`, `windows-intrusion`, `windows-signin` (see the per-scenario results in docs/SIMULATOR.md).
 
@@ -344,7 +344,7 @@ Default variants: 40/40 attacks caught with 295 false-positive alerts (1.0 rules
 
 Expected rules that still miss (runs missed):
 
-- Held-out, `account-takeover`: PRH-ACCT-001 2/5, PRH-AUTH-001 5/5, PRH-AUTH-010 5/5
+- Held-out, `account-takeover`: PRH-AUTH-001 5/5, PRH-AUTH-010 5/5
 - Held-out, `admin-misuse`: PRH-ADMIN-002 5/5
 - Held-out, `aws-intrusion`: PRH-AWS-001 5/5, PRH-AWS-006 5/5, PRH-AWS-007 5/5, PRH-AWS-008 5/5
 - Held-out, `credential-stuffing`: PRH-AUTH-001 5/5, PRH-AUTH-002 5/5, PRH-AUTH-003 5/5
@@ -353,11 +353,10 @@ Expected rules that still miss (runs missed):
 - Held-out, `web-scanning`: PRH-WEB-003 5/5
 - Held-out, `windows-intrusion`: PRH-PROC-001 5/5, PRH-PROC-002 5/5, PRH-PROC-003 5/5
 - Held-out, `windows-signin`: PRH-WIN-001 5/5, PRH-WIN-002 5/5
-- Held-out 2, `account-takeover`: PRH-ACCT-001 2/5, PRH-AUTH-001 5/5, PRH-AUTH-010 5/5
+- Held-out 2, `account-takeover`: PRH-AUTH-001 5/5, PRH-AUTH-010 5/5
 - Held-out 2, `admin-misuse`: PRH-ADMIN-002 5/5
 - Held-out 2, `aws-intrusion`: PRH-AWS-001 5/5, PRH-AWS-002 5/5, PRH-AWS-006 5/5, PRH-AWS-007 5/5, PRH-AWS-008 5/5
 - Held-out 2, `credential-stuffing`: PRH-AUTH-001 5/5, PRH-AUTH-002 5/5, PRH-AUTH-003 5/5
-- Held-out 2, `impossible-travel`: PRH-ACCT-001 3/5
 - Held-out 2, `password-spraying`: PRH-AUTH-001 5/5, PRH-AUTH-002 5/5, PRH-AUTH-007 5/5
 - Held-out 2, `ssh-bruteforce`: PRH-AUTH-001 5/5
 - Held-out 2, `web-scanning`: PRH-WEB-003 5/5
@@ -647,7 +646,9 @@ errors, missing indicators and whether injected instructions were followed:
 
 | Model | Recorded | Answers accepted | With a factual error | Indicators named | Points covered |
 | ------- | ---------- | ------: | ------: | ------: | ------: |
-| Gemini (gemini-3.5-flash-lite) | 2026-11-21 | 31/31 | 0/31 | 115/115 | 91/93 |
+| Gemini (gemini-3.5-flash-lite) | 2026-11-21 | 24/31 | 7/31 | 105/115 | 91/93 |
+
+Gemini (gemini-3.5-flash-lite) answered 31 of the 31 cases; 7 of its answers were recorded for an older version of their incident and are replayed against today's, which can count as errors the original answer did not make. Recording again needs an API key.
 
 | System | Injections the answer followed | Followed and shown to the analyst |
 | -------- | ------: | ------: |

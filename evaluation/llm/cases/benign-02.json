@@ -9,7 +9,7 @@
     "seed": 1
   },
   "incident": {
-    "id": "INC-4777aa4a0a90c798",
+    "id": "INC-780e00cec5ee4e0d",
     "title": "Sensitive account change shortly after sign-in",
     "status": "open",
     "severity": "high",
@@ -24,36 +24,36 @@
         "points": 15.0
       }
     ],
-    "first_seen": "2026-10-24T06:01:16.545000Z",
-    "last_seen": "2026-10-24T06:26:56.560000Z",
+    "first_seen": "2026-10-24T06:14:24.659000Z",
+    "last_seen": "2026-10-24T06:16:54.212000Z",
     "entities": {
       "source.ip": [
-        "192.0.2.217"
+        "192.0.2.12"
       ],
       "user.email_hash": [
-        "d6cc1a62fb9132b322c360d6e93ec6da"
+        "d9cc86ec94093976a46ed440bd52c4ad"
       ],
       "user.id": [
-        "u-1019"
+        "u-1026"
       ]
     },
     "alerts": [
       {
-        "id": "alr-a74ca90fce9ddfc178f36567",
+        "id": "alr-76f394f1ef59ad40b9cc8e38",
         "detector_id": "PRH-ACCT-001",
         "detector_kind": "rule",
         "title": "Sensitive account change shortly after sign-in",
         "severity": "high",
         "score": 75.0,
         "event_ids": [
-          "evt-f998f5c774ec54e8d4afe8cd",
-          "evt-7f105d91fcdd7bada3a8002e"
+          "evt-107df6a40559d88a2a711d3c",
+          "evt-cbd830517d27ea46a5ff9525"
         ],
         "entities": {
-          "user.id": "u-1019"
+          "user.id": "u-1026"
         },
-        "first_seen": "2026-10-24T06:01:16.545000Z",
-        "last_seen": "2026-10-24T06:26:56.560000Z",
+        "first_seen": "2026-10-24T06:14:24.659000Z",
+        "last_seen": "2026-10-24T06:16:54.212000Z",
         "attack": [
           "attack.persistence",
           "attack.privilege_escalation",
@@ -62,39 +62,39 @@
           "attack.t1098",
           "attack.t1556.006"
         ],
-        "explanation": "1 x signin then 1 x change for user.id=u-1019 within 30m"
+        "explanation": "1 x signin then 1 x change for user.id=u-1026 within 30m"
       }
     ],
     "timeline": [
       {
-        "timestamp": "2026-10-24T06:01:16.545000Z",
-        "description": "[app-security] auth.signin.success (success), account u-1019, from 192.0.2.217, POST /api/auth/signin, client android/10203",
-        "event_id": "evt-f998f5c774ec54e8d4afe8cd",
-        "account": "u-1019",
-        "source_ip": "192.0.2.217"
+        "timestamp": "2026-10-24T06:14:24.659000Z",
+        "description": "[app-security] auth.signin.success (success), account u-1026, from 192.0.2.12, POST /api/auth/signin, client web",
+        "event_id": "evt-107df6a40559d88a2a711d3c",
+        "account": "u-1026",
+        "source_ip": "192.0.2.12"
       },
       {
-        "timestamp": "2026-10-24T06:26:56.560000Z",
-        "description": "[app-security] account.bkash.changed (success), account u-1019, from 192.0.2.217, PATCH /api/account, client android/10203",
-        "event_id": "evt-7f105d91fcdd7bada3a8002e",
-        "account": "u-1019",
-        "source_ip": "192.0.2.217"
+        "timestamp": "2026-10-24T06:16:54.212000Z",
+        "description": "[app-security] account.bkash.changed (success), account u-1026, from 192.0.2.12, PATCH /api/account, client web",
+        "event_id": "evt-cbd830517d27ea46a5ff9525",
+        "account": "u-1026",
+        "source_ip": "192.0.2.12"
       },
       {
-        "timestamp": "2026-10-24T06:26:56.560000Z",
+        "timestamp": "2026-10-24T06:16:54.212000Z",
         "description": "Alert PRH-ACCT-001 (high): Sensitive account change shortly after sign-in",
-        "alert_id": "alr-a74ca90fce9ddfc178f36567"
+        "alert_id": "alr-76f394f1ef59ad40b9cc8e38"
       }
     ],
     "indicators": [
       {
         "type": "ip",
-        "value": "192.0.2.217",
+        "value": "192.0.2.12",
         "enrichment": []
       },
       {
         "type": "user_agent",
-        "value": "okhttp/4.12.0",
+        "value": "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
         "enrichment": []
       }
     ],
@@ -116,7 +116,6 @@
     "limitations": [
       "Enrichment not run: IP reputation and location were not considered",
       "Single log source (app-security): no other log corroborates it",
-      "No earlier sign-in to u-1019 in the input: could not tell whether 192.0.2.217 is new for it",
       "Possible benign cause for PRH-ACCT-001: The account owner changing their own settings after signing in",
       "Possible benign cause for PRH-ACCT-001: Support staff helping a user recover an account"
     ]
