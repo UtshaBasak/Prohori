@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The interface between Prohori and the operating system (ADR-0061).
+
+Everything the endpoint features do to the machine goes through :class:`OperatingSystem`, so
+every one of them can be tested on :class:`~prohori.endpoint.os.fake.FakeOS` (safety rule R8)
+and the real backends stay small.
+
+**Processes are named by pid and start time.** Windows reuses process ids, so "suspend 6120"
+sent after process 6120 exited could hit an unrelated program that got the same id. Every
+action takes a :class:`ProcessRef` and fails with :class:`ProcessChangedError` when the process now
+holding that pid started at a different time.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from typing import Protocol, runtime_checkable
+
+#: The firewall rule group every rule Prohori adds must carry (R3), so the recovery script can
+#: find and remove them all.
+FIREWALL_GROUP = "Prohori"
+
+
+class OSActionError(Exception):
+    """An operating-system action failed; nothing was changed."""
+
+
+class ProcessNotFoundError(OSActionError):
+    """No process has that pid."""
+
+
+class ProcessChangedError(OSActionError):
+    """The pid now belongs to another process (it started at a different time)."""
+
+
+class NotPermittedError(OSActionError):
+    """The request breaks a safety rule or the operating system refused it."""
+
+
+class PathError(OSActionError):
+    """A file or registry path does not exist, or the destination already does."""
+
+
+@dataclass(frozen=True, order=True)
+class ProcessRef:
+    """One process, for its whole life: its pid and when it started (UTC)."""
+
+    pid: int
+    started: datetime
+
+
+class Priority(StrEnum):
+    """Scheduling priority. Real-time is left out: it can freeze the machine."""
+
+    IDLE = "idle"
+    BELOW_NORMAL = "below_normal"
+    NORMAL = "normal"
+    ABOVE_NORMAL = "above_normal"
+    HIGH = "high"
+
+
+@dataclass(frozen=True)
+class ProcessEntry:
+    """A running process as the operating system lists it."""
+
+    ref: ProcessRef
+    name: str
+    executable: str | None = None
+    command_line: str | None = None
+    parent_pid: int | None = None
+    user: str | None = None
+    signer: str | None = None
+    suspended: bool = False
+    priority: Priority = Priority.NORMAL
+
+    @property
+    def pid(self) -> int:
+        return self.ref.pid
+
+
+class Direction(StrEnum):
+    INBOUND = "inbound"
+    OUTBOUND = "outbound"
+
+
+@dataclass(frozen=True)
+class FirewallRule:
+    """A blocking firewall rule. Prohori only ever adds blocks, in its own group, with an
+    expiry (R3); ``program`` or ``remote_address`` (or both) say what is blocked."""
+
+    name: str
+    direction: Direction
+    expires: datetime
+    program: str | None = None
+    remote_address: str | None = None
+    group: str = FIREWALL_GROUP
+
+
+@dataclass(frozen=True)
+class Device:
+    """A device the operating system knows about. Its name and ids are what the device claims."""
+
+    id: str
+    type: str
+    name: str | None = None
+    vendor_id: str | None = None
+    product_id: str | None = None
+    bus: str | None = None
+
+
+@runtime_checkable
+class OperatingSystem(Protocol):
+    """What Prohori may read from and do to the machine.
+
+    Implementations raise :class:`OSActionError` subclasses and change nothing when an action
+    cannot be done in full.
+    """
+
+    def now(self) -> datetime:
+        """The current time in UTC (the only clock endpoint code reads)."""
+
+    def processes(self) -> list[ProcessEntry]:
+        """Every running process, ordered by pid."""
+
+    def process(self, pid: int) -> ProcessEntry | None:
+        """The process holding ``pid`` now, if any."""
+
+    def suspend_process(self, ref: ProcessRef) -> None:
+        """Suspend every thread of the process; suspending a suspended process is a no-op."""
+
+    def resume_process(self, ref: ProcessRef) -> None:
+        """Resume a suspended process; resuming a running one is a no-op."""
+
+    def firewall_rules(self, group: str = FIREWALL_GROUP) -> list[FirewallRule]:
+        """The firewall rules in ``group``, ordered by name."""
+
+    def add_firewall_rule(self, rule: FirewallRule) -> None:
+        """Add a block in the ``Prohori`` group; a rule of that name must not exist."""
+
+    def remove_firewall_rule(self, name: str) -> None:
+        """Remove a ``Prohori`` rule; removing one that is gone is a no-op."""
+
+    def move_file(self, source: str, destination: str) -> None:
+        """Move a file; the destination must not exist."""
+
+    def registry_read(self, path: str) -> str | None:
+        """The data of a registry value (``HKCU\\...\\Run\\Name``), or ``None`` if unset."""
+
+    def registry_export(self, key: str) -> str:
+        """A key and its values as text, for a backup before anything changes."""
+
+    def devices(self) -> list[Device]:
+        """Connected devices, ordered by id."""
+
+    def lock_screen(self) -> None:
+        """Show the Windows lock screen; the user signs in again as usual (R7)."""

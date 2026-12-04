@@ -4,7 +4,14 @@
 
 from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, IPvAnyAddress, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    IPvAnyAddress,
+    field_validator,
+    model_validator,
+)
 
 from prohori.schema.ids import event_id
 from prohori.schema.types import (
@@ -13,6 +20,7 @@ from prohori.schema.types import (
     BoundedScalar,
     EventCategory,
     Outcome,
+    PowerState,
     RawText,
     Severity,
     ShortText,
@@ -27,6 +35,10 @@ HOSTNAME_PATTERN = (
     r"^(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)+"
     r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
 )
+
+
+def _unset(value: object) -> bool:
+    return value is None
 
 
 class EventInfo(BaseModel):
@@ -125,6 +137,11 @@ class FileInfo(BaseModel):
     size: Annotated[int, Field(ge=0)] | None = None
     #: Mark-of-the-web zone of a downloaded file (3 is the internet), when the source has it.
     zone: Annotated[int, Field(ge=0, le=4)] | None = None
+    #: Shannon entropy of the content in bits per byte, 0 to 8 (since 1.3); close to 8 for
+    #: encrypted or compressed data. Left out of the JSON when unset.
+    entropy: Annotated[
+        float | None, Field(ge=0.0, le=8.0, allow_inf_nan=False, exclude_if=_unset)
+    ] = None
 
 
 class RegistryInfo(BaseModel):
@@ -174,6 +191,46 @@ class CloudInfo(BaseModel):
     service: ShortText | None = None
 
 
+def _hex_id(value: object) -> object:
+    return value.strip().lower() if isinstance(value, str) else value
+
+
+#: A USB vendor or product id: four hex digits, stored in lower case (Windows writes ``VID_046D``
+#: in capitals).
+HexId = Annotated[str, BeforeValidator(_hex_id), Field(pattern=r"^[0-9a-f]{4}$")]
+
+
+class DeviceInfo(BaseModel):
+    """A device plugged in or removed (`device.*`, since 1.3).
+
+    Every value is what the device reports about itself, so all of it is attacker-controlled: a
+    malicious USB stick can claim any name, vendor and product.
+    """
+
+    model_config = MODEL_CONFIG
+
+    #: The kind of device, as the source groups it (``keyboard``, ``mouse``, ``storage``,
+    #: ``network``, ``camera``, ``audio``, ``bluetooth``, ``thunderbolt``, ...). The plan called
+    #: this ``device.class``; ``class`` is a reserved word in Python, so it is ``type``.
+    type: ShortText | None = None
+    #: The name the device gives itself.
+    name: ShortText | None = None
+    vendor_id: HexId | None = None
+    product_id: HexId | None = None
+    #: How it is connected (``usb``, ``thunderbolt``, ``pci``, ``bluetooth``).
+    bus: ShortText | None = None
+    #: The operating system's id for this device (Windows: the device instance id).
+    id: Text | None = None
+
+
+class PowerInfo(BaseModel):
+    """A power or session change of the machine (`power.*`, since 1.3)."""
+
+    model_config = MODEL_CONFIG
+
+    state: PowerState | None = None
+
+
 class ScriptInfo(BaseModel):
     """A script that ran (`script.*`, since 1.3): a PowerShell script block or module call."""
 
@@ -193,11 +250,17 @@ class ScriptInfo(BaseModel):
 
 #: Event fields added in 1.2 and 1.3, left out of the JSON when unset so older events are
 #: unchanged.
-OPTIONAL_GROUPS = ("process", "file", "registry", "destination", "dns", "cloud", "script")
-
-
-def _unset(value: object) -> bool:
-    return value is None
+OPTIONAL_GROUPS = (
+    "process",
+    "file",
+    "registry",
+    "destination",
+    "dns",
+    "cloud",
+    "script",
+    "device",
+    "power",
+)
 
 
 class Event(BaseModel):
@@ -227,6 +290,8 @@ class Event(BaseModel):
     dns: Annotated[DnsInfo | None, Field(exclude_if=_unset)] = None
     cloud: Annotated[CloudInfo | None, Field(exclude_if=_unset)] = None
     script: Annotated[ScriptInfo | None, Field(exclude_if=_unset)] = None
+    device: Annotated[DeviceInfo | None, Field(exclude_if=_unset)] = None
+    power: Annotated[PowerInfo | None, Field(exclude_if=_unset)] = None
     raw: RawText
     extra: Annotated[dict[ShortText, BoundedScalar], Field(max_length=MAX_EXTRA_KEYS)] = {}
 

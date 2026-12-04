@@ -40,6 +40,22 @@ class EventCategory(StrEnum):
     DNS = "dns"
     #: A cloud control-plane API call that is not a sign-in or an identity change (since 1.2).
     CLOUD = "cloud"
+    #: A device plugged in or removed: USB, Thunderbolt, Bluetooth (since 1.3).
+    DEVICE = "device"
+    #: The machine itself: sleep, wake, lock, start-up, shutdown (since 1.3).
+    HOST = "host"
+
+
+class PowerState(StrEnum):
+    """A change in the machine's power or session state (`power.state`, since 1.3)."""
+
+    STARTUP = "startup"
+    SHUTDOWN = "shutdown"
+    SLEEP = "sleep"
+    HIBERNATE = "hibernate"
+    WAKE = "wake"
+    LOCK = "lock"
+    UNLOCK = "unlock"
 
 
 class Outcome(StrEnum):
