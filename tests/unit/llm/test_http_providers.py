@@ -124,6 +124,8 @@ def test_only_localhost_and_loopback_literals_are_local(host: str, loopback: boo
         ("http://127.0.0.1:11434/?x=1", "query or fragment"),
         ("http://127.0.0.1:11434/#a", "query or fragment"),
         ("http://127.0.0.1:99999", "not a valid URL"),
+        ("http://\uff4c\uff4f\uff43\uff41\uff4c\uff48\uff4f\uff53\uff54:11434", "in ASCII"),
+        ("http://exa mple.com", "ambiguous"),
     ],
 )
 def test_malformed_urls_are_refused(url: str, message: str) -> None:
@@ -226,6 +228,14 @@ def test_redirects_are_never_followed() -> None:
     with pytest.raises(ProviderError, match="redirect"):
         ollama(server).generate(REQUEST)
     assert len(server.requests) == 1
+
+
+def test_an_unusable_host_falls_back_instead_of_crashing() -> None:
+    def invalid(request: httpx.Request) -> httpx.Response:
+        raise httpx.InvalidURL("bad host")
+
+    with pytest.raises(ProviderError, match="InvalidURL"):
+        ollama(FakeServer(invalid)).generate(REQUEST)
 
 
 def test_transport_errors_are_explained() -> None:

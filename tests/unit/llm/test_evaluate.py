@@ -289,3 +289,17 @@ def test_tables_with_a_real_model() -> None:
     assert "No real model" not in summary
     assert "| Gemini (x) |" in summary
     assert generate_results_table.render_llm_summary(None) == "No LLM evaluation results yet."
+
+
+def test_recording_a_local_model_needs_no_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from prohori.llm.provider import OllamaProvider
+
+    env = tmp_path / "local.env"
+    env.write_text("PROHORI_LLM_MODEL=llama3.2\nPROHORI_LLM_DAILY_REQUESTS=7\n", encoding="utf-8")
+    provider, model, budget = evaluate._real("ollama", env, None)
+    assert isinstance(provider, OllamaProvider)
+    assert (model, provider.sends_data) == ("llama3.2", False)
+    assert budget.remaining() == 7
+    assert "nothing leaves it" in capsys.readouterr().err

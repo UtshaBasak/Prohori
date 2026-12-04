@@ -267,7 +267,7 @@ class _HTTPProvider:
             raise ProviderError(
                 f"could not connect to {self.label} at {self.endpoint.host}; is it running?"
             ) from None
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise ProviderError(f"{self.label} request failed ({type(exc).__name__})") from None
         except ValueError as exc:
             raise ProviderError(f"{self.label}: {_clean_text(str(exc), self._key)}") from None

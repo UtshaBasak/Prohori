@@ -5,8 +5,9 @@
 :func:`check_endpoint` decides whether a base URL stays on this machine. Only ``localhost`` and
 literal loopback addresses (``127.0.0.0/8``, ``::1``) count; host names are never resolved, so a
 name that happens to point at this machine is still treated as remote (the safe direction: it
-is reported as sending data). Plain ``http`` to another machine, user names or passwords in the
-URL, queries and fragments are refused.
+is reported as sending data). Another machine needs ``PROHORI_LLM_ALLOW_REMOTE`` (or https, for
+an OpenAI-compatible server); user names or passwords in the URL, queries and fragments are
+refused.
 
 :func:`post_json` sends one JSON request with ``httpx``: no redirects (a redirect could leave the
 machine), no proxy from the environment for a loopback URL, a capped response size and errors
@@ -84,6 +85,15 @@ def check_endpoint(url: str, *, what: str, allow_remote: bool, remote_https: boo
         raise EndpointError(f"{what} must not contain a user name or password")
     if parts.query or parts.fragment:
         raise EndpointError(f"{what} must not contain a query or fragment")
+    if not host.isascii():
+        raise EndpointError(f"{what} must give the host in ASCII (punycode for other scripts)")
+    # httpx parses the URL again when it connects: both parsers must agree on the host.
+    try:
+        connects_to = httpx.URL(raw).raw_host.decode("ascii")
+    except (httpx.InvalidURL, ValueError):  # IDNA and decoding errors are ValueErrors
+        raise EndpointError(f"{what} is not a valid URL") from None
+    if connects_to.lower().strip("[]") != host.lower().strip("[]"):
+        raise EndpointError(f"{what} is ambiguous: its host cannot be determined safely")
     local = is_loopback(host)
     if not local and not allow_remote:
         if not remote_https:
