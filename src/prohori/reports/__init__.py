@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""Incident report renderers (Markdown, HTML, JSON, CSV) and redaction."""
+"""Incident report renderers (Markdown, HTML, JSON, CSV, PDF) and redaction."""
 
-from prohori.reports.make import RedactionError, make_report
+from prohori.reports.make import RedactionError, make_report, make_report_bytes
 from prohori.reports.redact import Redactor, find_leaks, incident_strings
 from prohori.reports.render import (
     RedactionNote,
@@ -13,6 +13,7 @@ from prohori.reports.render import (
     csv_cell,
     md_escape,
     render,
+    render_bytes,
 )
 
 __all__ = [
@@ -27,6 +28,8 @@ __all__ = [
     "find_leaks",
     "incident_strings",
     "make_report",
+    "make_report_bytes",
     "md_escape",
     "render",
+    "render_bytes",
 ]

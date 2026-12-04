@@ -22,6 +22,7 @@ change, so check them again before relying on them.
 - [Sample data](#sample-data)
 - [Sigma rules](#sigma-rules)
 - [Threat-intel blocklists](#threat-intel-blocklists)
+- [Fonts in PDF reports](#fonts-in-pdf-reports)
 
 ## MITRE ATT&CK
 
@@ -129,8 +130,8 @@ change, so check them again before relying on them.
 ## Python dependencies
 
 Checked on **2026-11-02** from each installed package's own metadata (the versions in
-`uv.lock`). Prohori's wheel contains only its own code and data; pip installs these packages
-from PyPI.
+`uv.lock`). Prohori's wheel contains its own code and data and two font files
+([below](#fonts-in-pdf-reports)); pip installs these packages from PyPI.
 
 | Package | Installed with | Licence |
 | --------- | ---------------- | --------- |
@@ -151,6 +152,9 @@ from PyPI.
 | psycopg, psycopg-binary | `pipeline` extra | LGPL 3.0 |
 | google-genai | `llm` extra | Apache 2.0 |
 | evtx | `evtx` extra | MIT |
+| reportlab | `pdf` extra | BSD (checked 2026-12-05) |
+| uharfbuzz (bundles HarfBuzz, MIT) | `pdf` extra | Apache 2.0 (checked 2026-12-05) |
+| pillow, charset-normalizer (ReportLab's dependencies) | `pdf` extra | MIT-CMU, MIT (checked 2026-12-05) |
 
 Their dependencies, installed with them, are under permissive licences (MIT, BSD, Apache 2.0,
 ISC, PSF) except **certifi** (MPL 2.0) and **psycopg** above. Both are used unmodified as
@@ -250,3 +254,18 @@ by Prohori (its tests use synthetic lists in the same formats). Checked **2026-1
   without written consent); abuse.ch URLhaus and ThreatFox exports (they need an account key, and
   commercial use needs a paid subscription; import your own export if your use is allowed).
 - A listing is evidence, not proof: see [ENRICHMENT.md](ENRICHMENT.md#threat-intel-blocklists).
+
+## Fonts in PDF reports
+
+Checked on **2026-12-05**. PDF reports embed (a subset of) **Hind Siliguri** Regular and Bold,
+Copyright (c) 2015 Indian Type Foundry, under the **SIL Open Font License 1.1**. The font files
+and the licence text are shipped unmodified in `src/prohori/reports/fonts/`, as the licence
+requires; the fonts are not sold on their own, and Prohori's own licence does not apply to them.
+
+They were taken from the Google Fonts repository at commit
+`4662aa00aa3cbe69de11428b65ead922c2ab9683` (`ofl/hindsiliguri/`):
+
+| File | SHA-256 |
+| ------ | --------- |
+| `HindSiliguri-Regular.ttf` | `45071a7da902a74877f432722f525d00502d61aef71fca4cab3da8a23156c33d` |
+| `HindSiliguri-Bold.ttf` | `d135765781d1a4aebc7dd4a2af221427ec8689060121d8a48b19bca3eeb3977e` |

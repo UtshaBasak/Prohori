@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **PDF reports** (`-f pdf` for `report`, `triage` and `demo`; the new `pdf` extra, ADR-0058).
+  Drawn from the same view model as the other formats with ReportLab (BSD), so redaction and
+  the fail-closed check are unchanged. Text is shaped with HarfBuzz in a bundled font that
+  covers Latin and Bangla (Hind Siliguri, SIL Open Font License 1.1). Every value is escaped,
+  so ReportLab tags in the data stay text; the output is reproducible and has no links,
+  images or scripts. A PDF lists the first 1,000 timeline entries. `make_report_bytes` and
+  `render_bytes` return any format as bytes.
 - **Per-account baselines in incidents.** Every successful sign-in to an incident's accounts is
   compared with the same account's earlier sign-ins: impossible travel (distance minus location
   uncertainty of at least 500 km at more than 1,000 km/h), a new country, a new network (ASN) in

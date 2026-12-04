@@ -13,6 +13,7 @@ from rich.text import Text
 
 from prohori.cli.detect import load_detection_rules
 from prohori.cli.incidents import ParseOptions
+from prohori.cli.report import check_format
 from prohori.cli.triage import SUMMARY_FILE, triage_file
 from prohori.enrich import EnrichSettings, build_enricher
 from prohori.incidents import IncidentSettings
@@ -39,7 +40,10 @@ def demo_command(
         ),
     ] = None,
     output_format: Annotated[
-        ReportFormat, typer.Option("--format", "-f", help="Report format: md, html, json or csv.")
+        ReportFormat,
+        typer.Option(
+            "--format", "-f", help="Report format: md, html, json, csv or pdf (the pdf extra)."
+        ),
     ] = ReportFormat.HTML,
 ) -> None:
     """Simulate attacks, triage them offline and show what Prohori found.
@@ -48,6 +52,7 @@ def demo_command(
     from a documentation range, and enrichment uses only bundled demo data, with its cache inside
     --out. Exit codes: 0 done, 2 invalid usage.
     """
+    check_format(output_format)
     names = list(scenarios or DEFAULT_SCENARIOS)
     unknown = [n for n in names if n not in SCENARIOS]
     if unknown:
