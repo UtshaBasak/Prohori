@@ -2823,3 +2823,45 @@ the development machine, so the evaluation has no Ollama recording; `python -m
 prohori.llm.evaluate record --system ollama` records one when a model is available. Servers
 that accept only `max_completion_tokens` (some newer hosted models) refuse the request; the
 fallback then says why.
+
+## ADR-0059: Incident notifications: signed webhook, Slack and email (step 40, part B)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** Analysts want incidents where they already work, and the endpoint steps will need
+the same delivery when the desktop app is closed. Notifications send incident data to outside
+services, so they need the same care as the LLM analyst: an allow-list, redaction that fails
+closed, and secrets that never show up in output.
+
+**Decision.**
+
+- **A `prohori.notify` package independent of the command line**, used by `prohori notify`,
+  `triage --notify` and the pipeline's incidents stage (through a callback that runs after the
+  incident is published and whose errors are only counted).
+- **Three channels with no new dependency:** a JSON webhook over `httpx`, Slack incoming
+  webhooks, and email with the standard library's `smtplib`.
+- **Content:** an allow-listed summary (no timeline, no enrichment data), built from the report
+  view model and redacted with the report redactor, failing closed. **Default redaction is
+  accounts only**, chosen on the owner's behalf: addresses are usually the evidence an analyst
+  acts on, and `PROHORI_NOTIFY_REDACT=all` hides them too.
+- **Webhook signing** in the common `t=<time>,v1=<HMAC>` form over `<time>.<body>`, with the body
+  serialised once so the signature covers the exact bytes sent, a delivery id stable across
+  retries, and a required secret of at least 32 characters.
+- **Slack** accepts only `hooks.slack.com/services/` URLs and sends `plain_text` with link
+  previews off, so data can neither mention people nor make Slack fetch a URL.
+- **Email** uses implicit TLS or STARTTLS with certificate checks; plain SMTP is not offered.
+- **URLs are secrets:** read only from the environment or `.env`, never accepted as flags, never
+  printed; errors name the host. https only, no user info, no redirects.
+- **Once per incident and channel**, recorded in SQLite after a successful send, with an hourly
+  limit per channel in the same file. The pipeline keeps the file in its state folder, so a
+  restart, which rebuilds the same incident ids, does not resend.
+- **Bounded retries:** three attempts on transport errors, 429, 5xx and SMTP 4xx, with short
+  backoff and a capped `Retry-After`.
+- **Exit codes:** `notify` exits 1 on a failed delivery (an alias of the existing failure code);
+  `--notify` on other commands only reports failures on stderr.
+
+**Consequences.** The Docker stack does not notify yet (its compose file passes no notification
+settings and its cache does not persist). Deliveries are synchronous, so a dead channel slows
+the pipeline's incidents stage for up to about a minute per incident. Incidents over the hourly
+limit are dropped with a report, not queued.

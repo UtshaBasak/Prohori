@@ -13,6 +13,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori detect FILE`](#prohori-detect) | Run the detection rules over a log |
 | [`prohori incidents FILE`](#prohori-incidents) | Group alerts into scored incidents |
 | [`prohori report INCIDENT`](#prohori-report) | Render an incident report |
+| [`prohori notify INCIDENT`](#prohori-notify) | Send incidents to a signed webhook, Slack or email |
 | [`prohori explain INCIDENT`](#prohori-explain) | Explain an incident with an LLM (opt-in, redacted; `llm` extra) |
 | [`prohori ask "QUESTION"`](#prohori-ask) | Answer a question from ATT&CK and the runbooks, optionally about an incident |
 | [`prohori enrich IP...`](#prohori-enrich) | Look up IP addresses |
@@ -154,6 +155,16 @@ summary) and named in the incidents they belong to. See [INCIDENTS.md](INCIDENTS
 Renders one incident: `--format md|html|json|csv`, `-o FILE`, `--incident ID` (when the file
 holds several), `--redact`, `--redact-ips`. Use `-o` on Windows rather than `>`.
 See [REPORTS.md](REPORTS.md).
+
+## `prohori notify`
+
+Sends incidents to the configured channels (a signed JSON webhook, Slack, email):
+`--incident ID`, `--channel webhook|slack|email` (repeatable), `--min-severity`, `--dry-run`
+(print what each channel would get), `--again` (resend). Redacted by default; each incident
+goes to each channel once, within an hourly limit. Settings and secrets come only from the
+environment or `.env`. `--notify` on `triage` and `pipeline replay|tail|run` does the same for
+each incident they build. Exit codes: `0` sent or skipped, `1` a delivery or redaction failed,
+`2` invalid usage or settings. See [NOTIFY.md](NOTIFY.md).
 
 ## `prohori enrich`
 

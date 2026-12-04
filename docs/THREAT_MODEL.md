@@ -54,11 +54,16 @@ anything outside its own output.
    needs https or `PROHORI_LLM_ALLOW_REMOTE=true` (`llm/endpoint.py`). Downloaded blocklists are untrusted too: fixed
    HTTPS URLs, no redirects, size caps, format and count checks, and a failed or malformed
    download never replaces a stored list (`intel/update.py`).
-4. **Output consumers.** Browsers, Markdown viewers, spreadsheets and terminals render what
+4. **Notification channels.** `prohori notify` and `--notify` send a redacted summary to a
+   webhook, Slack or an SMTP server. The URLs carry tokens and are treated as secrets (read
+   only from the environment, never printed; errors name only the host); https or TLS only,
+   no redirects, a signed webhook body, Slack messages that cannot mention or link
+   (`notify/channels.py`).
+5. **Output consumers.** Browsers, Markdown viewers, spreadsheets and terminals render what
    Prohori writes.
-5. **The Docker stack's network.** Services talk over a Compose network and publish ports on
+6. **The Docker stack's network.** Services talk over a Compose network and publish ports on
    the host.
-6. **The supply chain.** Dependencies, container base images, GitHub Actions and the release
+7. **The supply chain.** Dependencies, container base images, GitHub Actions and the release
    pipeline.
 
 ## Threats and controls
