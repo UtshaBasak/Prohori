@@ -69,7 +69,7 @@ jobs:
       - name: Coverage of the core packages (at least 85 %)
         run: >-
           uv run coverage report --fail-under=85
-          --include=src/prohori/schema/*,src/prohori/parsers/*,src/prohori/rules/*,src/prohori/enrich/*,src/prohori/intel/*,src/prohori/incidents/*,src/prohori/reports/*,src/prohori/cli/*
+          --include=src/prohori/schema/*,src/prohori/parsers/*,src/prohori/rules/*,src/prohori/enrich/*,src/prohori/intel/*,src/prohori/incidents/*,src/prohori/reports/*,src/prohori/cli/*,src/prohori/endpoint/*
       - name: CLI smoke test
         run: uv run prohori --version
 

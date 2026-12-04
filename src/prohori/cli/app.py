@@ -19,6 +19,7 @@ from prohori.cli.intel import intel_app
 from prohori.cli.notify import notify_command
 from prohori.cli.parse import parse_command
 from prohori.cli.pipeline import pipeline_app
+from prohori.cli.policy import policy_app
 from prohori.cli.report import report_command
 from prohori.cli.rules import rules_app
 from prohori.cli.score import score_command
@@ -91,6 +92,7 @@ app.command("notify")(notify_command)
 app.add_typer(rules_app)
 app.add_typer(intel_app)
 app.add_typer(pipeline_app)
+app.add_typer(policy_app)
 
 
 def main() -> None:
