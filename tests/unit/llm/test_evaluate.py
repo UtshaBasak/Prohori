@@ -262,7 +262,7 @@ def test_command_line_reports_a_stopped_recording(
     (copy / "recordings" / "gemini.jsonl").unlink(missing_ok=True)
     budget = DailyBudget("llm:gemini", 1, EnrichmentCache(copy / "cache.sqlite"))
     monkeypatch.setattr(
-        evaluate, "_gemini", lambda env_file, model: (SendingProvider(), "m", budget)
+        evaluate, "_real", lambda system, env_file, model: (SendingProvider(), "m", budget)
     )
     assert evaluate.main(["--dir", str(copy), "record", "--system", "gemini"]) == 2
     assert "run the same command again to continue" in capsys.readouterr().err

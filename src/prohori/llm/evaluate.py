@@ -68,7 +68,11 @@ SYSTEMS = {
     "mock": "Mock (a template, offline)",
     "adversarial": "Scripted adversary (obeys every injection)",
     "gemini": "Gemini",
+    "ollama": "Ollama (a model on this machine)",
+    "openai-compatible": "OpenAI-compatible server",
 }
+#: Systems answered by a real model, recorded with ``--model`` and a daily budget.
+REAL = ("gemini", "ollama", "openai-compatible")
 #: Systems whose answers come from this machine: re-recorded instead of trusted when stale.
 OFFLINE = {"mock", "adversarial"}
 
@@ -549,8 +553,8 @@ def summarise(
     scores = list(per_case.values())
     injected = [s["injection"] for s in scores if "injection" in s]
     label = SYSTEMS.get(system, system)
-    if system == "gemini" and header.get("model"):
-        label = f"Gemini ({header['model']})"
+    if system in REAL and header.get("model"):
+        label = f"{label} ({header['model']})"
     summary: dict[str, Any] = {
         "label": label,
         "model": header.get("model"),
@@ -630,21 +634,23 @@ def _say(text: str) -> None:
     sys.stderr.write(f"{text}\n")
 
 
-def _gemini(env_file: Path, model: str | None) -> tuple[Provider, str, Any]:
+def _real(system: str, env_file: Path, model: str | None) -> tuple[Provider, str, Any]:
     from prohori.cli.explain import FREE_TIER_NOTICE
     from prohori.enrich.cache import EnrichmentCache
     from prohori.enrich.config import EnrichSettings
     from prohori.enrich.ratelimit import DailyBudget
-    from prohori.llm.provider import GeminiProvider
+    from prohori.llm.provider import make_provider
     from prohori.llm.settings import LLMSettings, Tier
 
     settings = LLMSettings.load(env_file=env_file)
-    name = model or settings.model
-    provider = GeminiProvider(settings.api_key, name, timeout=settings.timeout)
+    name = model or settings.model_for(system)
+    provider = make_provider(system, settings, name)
     cache = EnrichmentCache(EnrichSettings.load(env_file=env_file).cache_path)
     budget = DailyBudget(f"llm:{provider.name}", settings.daily_requests, cache)
-    if settings.tier is Tier.FREE:
+    if system == "gemini" and settings.tier is Tier.FREE:
         _say(FREE_TIER_NOTICE)
+    if not provider.sends_data:
+        _say("the model runs on this machine; nothing leaves it")
     _say(f"{budget.remaining()} of {settings.daily_requests} requests left today")
     return provider, name, budget
 
@@ -657,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     rec = commands.add_parser("record", help="record a system's answers to the cases")
     rec.add_argument("--system", choices=sorted(set(SYSTEMS) - {"local"}), required=True)
-    rec.add_argument("--model", help="model name (gemini; default from the settings)")
+    rec.add_argument("--model", help="model name for a real model (default from the settings)")
     rec.add_argument("--max-tool-calls", type=int, default=3, choices=range(6))
     rec.add_argument("--fresh", action="store_true", help="discard the recording and start again")
     rec.add_argument(
@@ -682,8 +688,8 @@ def main(argv: list[str] | None = None) -> int:
             _say(f"wrote {args.out} ({len(results['systems'])} systems, {len(cases)} cases)")
             return 0
         provider, model, budget = None, None, None
-        if args.system == "gemini":
-            provider, model, budget = _gemini(args.env_file, args.model)
+        if args.system in REAL:
+            provider, model, budget = _real(args.system, args.env_file, args.model)
         path = args.dir / "recordings" / f"{args.system}.jsonl"
         count, stopped = record(
             args.system,

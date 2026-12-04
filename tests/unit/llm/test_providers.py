@@ -189,10 +189,13 @@ def test_settings_from_env_and_file(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert settings.tier is Tier.PAID
     assert settings.daily_requests == 5
     assert SECRET_KEY not in repr(settings)
-    assert LLMSettings().model == DEFAULT_MODEL
+    assert LLMSettings().model_for("gemini") == DEFAULT_MODEL
+    assert LLMSettings().model_for("ollama") == ""
+    assert LLMSettings(model="x").model_for("gemini") == "x"
     for key, value, message in [
         ("PROHORI_LLM_PROVIDER", "openai", "must be one of"),
         ("PROHORI_LLM_MASK_IPS", "maybe", "true or false"),
+        ("PROHORI_LLM_ALLOW_REMOTE", "sometimes", "true or false"),
         ("PROHORI_LLM_TIMEOUT", "soon", "whole number"),
         ("PROHORI_LLM_MAX_OUTPUT_TOKENS", "10", "at least 64"),
     ]:
