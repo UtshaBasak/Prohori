@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.console import Console
@@ -20,6 +20,7 @@ from prohori.cli.detect import load_detection_rules, parse_lateness
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.incidents import IncidentRun, ParseOptions, make_enricher, run_incidents
 from prohori.cli.models import ModelsOption
+from prohori.cli.notify import NotifyFlag, open_notifier, send
 from prohori.cli.parse import (
     KeepQueryOption,
     MappingOption,
@@ -263,6 +264,7 @@ def triage_command(
     keep_query: KeepQueryOption = False,
     models: ModelsOption = False,
     suppressions_path: SuppressionsOption = None,
+    notify: NotifyFlag = False,
 ) -> None:
     """Triage a log file: parse, detect, enrich, build incidents and write a report for each.
 
@@ -270,7 +272,9 @@ def triage_command(
     offline unless --online is given. Exit codes: 0 no incidents, 3 incidents found (0 with
     --exit-zero), 1 nothing could be parsed, a rule file is invalid or redaction failed (nothing
     is written), 2 invalid usage (including an invalid suppressions file). Suppressed alerts are
-    listed per entry in summary.md.
+    listed per entry in summary.md. With --notify each incident is also sent to the
+    configured channels; a failed notification is reported on stderr and does not change
+    the exit code.
     """
     if out.exists() and not out.is_dir():
         raise typer.BadParameter(f"{out} exists and is not a directory", param_hint="--out")
@@ -282,13 +286,13 @@ def triage_command(
         raise typer.BadParameter(str(exc), param_hint="--gap") from exc
     rules = load_detection_rules(rules_paths or [], builtin=not no_builtin)
     suppressions = load_option(suppressions_path, rules)
-    enricher = None if no_enrich else make_enricher(env_file, online=online)
+    notifier = open_notifier(env_file) if notify else None  # settings checked first
     try:
-        result = triage_file(
+        result = _run_triage(
             file,
             out,
             rules=rules,
-            enricher=enricher,
+            enricher=None if no_enrich else make_enricher(env_file, online=online),
             enrichment="none" if no_enrich else ("online" if online else "offline"),
             settings=settings,
             lateness=allowed_lateness,
@@ -299,16 +303,27 @@ def triage_command(
             models=models,
             suppressions=suppressions,
         )
+        print_result(result)
+        if notifier is not None:
+            send(notifier, result.run.incidents)
+    finally:
+        if notifier is not None:
+            notifier.close()
+    if result.run.events == 0 and result.run.parse_errors > 0:
+        raise typer.Exit(ExitCode.NO_EVENTS)
+    if result.incidents and not exit_zero:
+        raise typer.Exit(ExitCode.ALERTS_FOUND)
+
+
+def _run_triage(file: str, out: Path, **kwargs: Any) -> TriageResult:  # noqa: ANN401
+    """:func:`triage_file` with its errors turned into exit codes."""
+    try:
+        return triage_file(file, out, **kwargs)
     except RedactionError as exc:
         typer.echo(f"error: {exc}; nothing was written", err=True)
         raise typer.Exit(ExitCode.REDACTION_FAILED) from None
     except OSError as exc:  # such as a read-only or full --out directory
         raise typer.BadParameter(f"{exc.filename or out}: {exc.strerror or exc}") from None
-    print_result(result)
-    if result.run.events == 0 and result.run.parse_errors > 0:
-        raise typer.Exit(ExitCode.NO_EVENTS)
-    if result.incidents and not exit_zero:
-        raise typer.Exit(ExitCode.ALERTS_FOUND)
 
 
 def print_result(result: TriageResult, console: Console | None = None) -> None:

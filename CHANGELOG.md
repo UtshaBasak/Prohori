@@ -16,6 +16,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   so ReportLab tags in the data stay text; the output is reproducible and has no links,
   images or scripts. A PDF lists the first 1,000 timeline entries. `make_report_bytes` and
   `render_bytes` return any format as bytes.
+- **Alert forwarding** (`prohori notify`, and `--notify` on `triage` and `pipeline
+  replay|tail|run`; ADR-0059). Incidents go to a JSON webhook signed with HMAC-SHA256
+  (timestamped, with a delivery id), Slack incoming webhooks (plain text, no mentions or link
+  previews) and email over implicit TLS or STARTTLS. A short allow-listed summary is sent,
+  redacted by default and failing closed; a minimum severity (default high); each incident
+  once per channel and at most 20 an hour, recorded in a small SQLite file so reruns and
+  pipeline restarts do not resend; up to three attempts; https only, no redirects, and secrets
+  only from the environment, never printed. `--dry-run` shows what each channel would get.
 - **Per-account baselines in incidents.** Every successful sign-in to an incident's accounts is
   compared with the same account's earlier sign-ins: impossible travel (distance minus location
   uncertainty of at least 500 km at more than 1,000 km/h), a new country, a new network (ASN) in

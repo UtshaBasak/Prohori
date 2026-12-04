@@ -13,6 +13,7 @@
 | [ENRICHMENT.md](ENRICHMENT.md) | IP enrichment providers, privacy, cache and rate limits |
 | [INCIDENTS.md](INCIDENTS.md) | Incident grouping, scoring table, confidence and limitations |
 | [REPORTS.md](REPORTS.md) | Report formats and sections, redaction and output safety |
+| [NOTIFY.md](NOTIFY.md) | Notifications: what is sent, the webhook, Slack and email channels, settings, retries and limits |
 | [SIMULATOR.md](SIMULATOR.md) | Attack scenarios, labels, and rule precision and recall |
 | [DATASETS.md](DATASETS.md) | ML datasets: sources, licences, download, leakage controls, measured effects |
 | [ANOMALY.md](ANOMALY.md) | Log anomaly detection: features, detectors, comparison with the rules |

@@ -33,6 +33,7 @@ from prohori.pipeline.sink import DuckDBSink, Sink
 from prohori.pipeline.stages import Detector, IncidentStage, Normaliser, ParserSettings, Stage
 from prohori.pipeline.transport import Transport
 from prohori.rules import CompiledRule
+from prohori.schema import Incident
 from prohori.suppress import NO_SUPPRESSIONS, Suppressions
 
 #: Messages each stage reads per input and round.
@@ -62,6 +63,8 @@ class LiteSettings:
     #: Applied by the detector (alerts are marked, not dropped) and the incident stage (marked
     #: alerts never join an incident; allow-listed addresses get no reputation points).
     suppressions: Suppressions = NO_SUPPRESSIONS
+    #: Called with each incident after it is published (``--notify``); errors are counted.
+    on_incident: Callable[[Incident], None] | None = None
 
 
 def make_stage(
@@ -97,6 +100,7 @@ def make_stage(
             enrichment=settings.enrichment,
             clock=clock,
             suppressions=settings.suppressions,
+            on_incident=settings.on_incident,
         )
         if settings.idle_close is not None:
             stage.idle_close = settings.idle_close
