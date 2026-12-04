@@ -8,6 +8,9 @@
 
 # Binary files.
 *.png binary
+*.ttf binary
+# Bundled font licence: kept byte for byte.
+src/prohori/reports/fonts/** -text
 *.jpg binary
 *.gif binary
 *.ico binary
