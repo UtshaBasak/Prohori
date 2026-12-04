@@ -3,6 +3,7 @@
 """``-f pdf`` for ``prohori report``, ``triage`` and ``demo``."""
 
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,13 @@ ROOT = Path(__file__).resolve().parents[3]
 (SAMPLE,) = (ROOT / "samples" / "incidents").glob("INC-*.json")
 LOGS = ROOT / "samples" / "logs"
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
+
+
+def _plain(output: str) -> str:
+    """Usage errors are drawn in a box that may wrap and colour the text; compare words only."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    text = re.sub(r"[\u2500-\u257f|+]", " ", text)  # box-drawing and ASCII borders
+    return " ".join(text.split())
 
 
 def test_report_writes_a_pdf(tmp_path: Path) -> None:
@@ -48,7 +56,7 @@ def test_report_pdf_is_not_written_to_a_terminal(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(report_module, "_stdout_is_terminal", lambda: True)
     result = runner.invoke(app, ["report", str(SAMPLE), "-f", "pdf"])
     assert result.exit_code == ExitCode.USAGE
-    assert "--output" in result.output
+    assert "--output FILE" in _plain(result.output)
 
 
 def test_a_missing_extra_is_a_usage_error_before_any_work(
@@ -60,7 +68,7 @@ def test_a_missing_extra_is_a_usage_error_before_any_work(
     monkeypatch.setattr(report_module, "check_pdf_support", missing)
     report = runner.invoke(app, ["report", str(SAMPLE), "-f", "pdf", "-o", str(tmp_path / "x")])
     assert report.exit_code == ExitCode.USAGE
-    assert "prohori[pdf]" in report.output.replace("\n", "")
+    assert "pip install 'prohori[pdf]'" in _plain(report.output)
     out = tmp_path / "t"
     triage = runner.invoke(
         app, ["triage", str(LOGS / "account-takeover.jsonl"), "-o", str(out), "-f", "pdf"]
