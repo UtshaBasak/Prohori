@@ -14,8 +14,6 @@ from prohori.notify.settings import ENV_VARS
 from prohori.schema import Incident
 from tests.unit.enrich.conftest import isolated_settings, no_network
 
-__all__ = ["isolated_settings", "no_network"]  # autouse: no network, no real cache or keys
-
 ROOT = Path(__file__).resolve().parents[3]
 (SAMPLE,) = (ROOT / "samples" / "incidents").glob("INC-*.json")
 ACCOUNT = "u-2001"
@@ -25,6 +23,21 @@ WEBHOOK = "https://hooks.example.com/prohori/receiver-token-1234"
 SLACK = "https://hooks.slack.com/services/T000/B000/slack-token-5678"
 
 Handler = Callable[[httpx.Request], httpx.Response]
+
+# The fixtures are autouse (no network, no real cache or keys); the constants are shared.
+__all__ = [
+    "ACCOUNT",
+    "ADDRESS",
+    "ROOT",
+    "SAMPLE",
+    "SECRET",
+    "SLACK",
+    "WEBHOOK",
+    "FakeServer",
+    "isolated_settings",
+    "no_network",
+    "sample",
+]
 
 
 @pytest.fixture(autouse=True)

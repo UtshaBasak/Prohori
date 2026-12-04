@@ -124,7 +124,8 @@ def test_messages_are_redacted_and_allow_listed() -> None:
 
 def test_same_key_same_pseudonyms() -> None:
     builder = MessageBuilder(Redaction.ACCOUNTS, KEY)
-    assert builder.build(sample()).text == builder.build(sample()).text
+    first, second = builder.build(sample()), builder.build(sample())
+    assert first.text == second.text
 
 
 def test_a_leaking_redaction_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -190,7 +191,7 @@ def test_webhook_failures_name_only_the_host(handler: Any, tries: int, reason: s
     with pytest.raises(NotifyError, match=reason) as caught:
         channel.send(_message())
     assert len(server.requests) == tries
-    assert "hooks.example.com" in str(caught.value)
+    assert str(caught.value).startswith("webhook (hooks.example.com): ")
     assert "receiver-token" not in str(caught.value)
 
 
@@ -263,7 +264,7 @@ def test_slack_errors_hide_the_token() -> None:
     with pytest.raises(NotifyError) as caught:
         SlackChannel(SLACK, client=server.client()).send(_message())
     assert "slack-token" not in str(caught.value)
-    assert "hooks.slack.com" in str(caught.value)
+    assert str(caught.value) == "Slack (hooks.slack.com): HTTP 403"
 
 
 # ------------------------------------------------------------------------ email
