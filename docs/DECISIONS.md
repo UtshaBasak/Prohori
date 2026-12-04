@@ -2953,3 +2953,39 @@ rules and the policy format come first, before any code touches the operating sy
 but unused until their features arrive. A future version of the policy file needs a migration
 note, since version 1 is the only one read. The never-touch list cannot be extended by the
 user yet; a protected-programs list in the policy can be added later without weakening it.
+
+## ADR-0061: Endpoint event fields and the operating-system interface (step 42, part A)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** Endpoint features need events about devices, power changes and file content, and
+every one of them must be testable without acting on a real PC (ADR-0060, rule R8). Step 42 was
+split: part A adds the fields and the interface; part B adds the low-latency path, the scenario
+harness and the benchmark.
+
+**Decision.**
+
+- **Additive, optional fields:** `file.entropy` (0 to 8 bits per byte), a `device` group
+  (`type`, `name`, `vendor_id`, `product_id`, `bus`, `id`) and a `power` group (`state`, a closed
+  list), with the categories `device` and `host`. The new groups, and `file.entropy` inside the
+  existing `file` group, are left out of the JSON when unset, so earlier events serialise
+  byte for byte as before. The plan's `device.class` is `device.type`: `class` is reserved in
+  Python and field paths follow attribute names. Vendor and product ids are stored in lower
+  case.
+- **One `OperatingSystem` protocol** for every read and action: processes, suspend and resume,
+  firewall blocks, moving files, registry reads and exports, devices, the lock screen and the
+  clock. Endpoint code never reads wall time directly.
+- **Processes are identified by pid and start time** (`ProcessRef`). Windows reuses pids; an
+  action whose pid now belongs to a process with another start time fails with
+  `ProcessChangedError` instead of acting on the wrong program.
+- **Firewall rules are blocks in the `Prohori` group with an expiry**, enforced at the
+  interface, so the recovery script can find them all (R3, R4).
+- **`FakeOS`** is an in-memory machine with the boot processes of a real Windows PC, a clock
+  that moves only when a test says so, Windows-style pid reuse, case-insensitive paths, a
+  record of every call, and scripted activity that produces events with the Sysmon parser's
+  action names. Kill and priority changes are left to the response engine (step 44).
+
+**Consequences.** No real backend exists yet; it comes with the live sensors and must pass the
+same interface tests. `FakeOS` protection of boot processes models Windows' own refusals, not
+Prohori's never-touch list, which the policy applies before any call is made.

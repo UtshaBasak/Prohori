@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Endpoint event fields and a fake machine for tests** (ADR-0061). New optional event
+  fields `file.entropy`, `device.*` (type, name, vendor and product ids, bus, id) and
+  `power.state`, and the event categories `device` and `host`; the rules can use them,
+  and events without them serialise exactly as before. `prohori.endpoint.os` defines
+  the interface every endpoint feature uses to read and act on the machine (processes
+  named by pid and start time, so a reused pid is never mistaken for another program)
+  and `FakeOS`, an in-memory Windows machine that records every call and produces the
+  events a sensor would report. Nothing touches a real PC.
 - **Endpoint defense design and policy file** (`prohori policy validate` and `prohori
   policy explain`, ADR-0060, [docs/ENDPOINT.md](docs/ENDPOINT.md)). The plan for a
   real-time defender for your own PC: six threat sectors with a coverage table, twelve

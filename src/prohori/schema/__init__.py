@@ -33,6 +33,7 @@ from prohori.schema.types import (
     EventCategory,
     JsonScalar,
     Outcome,
+    PowerState,
     Severity,
 )
 
@@ -60,6 +61,7 @@ __all__ = [
     "InputFile",
     "JsonScalar",
     "Outcome",
+    "PowerState",
     "Provenance",
     "RuleRef",
     "ScoreComponent",

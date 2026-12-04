@@ -20,6 +20,7 @@ targets, the policy file and how to recover.
 - [How it fits together](#how-it-fits-together)
 - [The policy file](#the-policy-file)
 - [Commands](#commands)
+- [Testing without a real PC](#testing-without-a-real-pc)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -282,6 +283,32 @@ Nothing was done: `prohori policy explain` never acts.
 The sample alerts name processes; today's built-in rules group alerts by account and host, so
 their alerts name no process and process actions are left out. Endpoint rules that name the
 process arrive with the sensors.
+
+## Testing without a real PC
+
+Every endpoint feature reads and acts on the machine through one interface,
+`prohori.endpoint.os.OperatingSystem`: list processes, suspend and resume one, add and remove
+firewall blocks, move a file, read and export registry values, list devices, lock the screen,
+and read the clock. Tests run on `FakeOS`, an in-memory Windows machine; nothing in the test
+suite touches a real PC (rule R8). The real Windows backend arrives with the live sensors.
+
+- **Processes are named by pid and start time.** Windows reuses process ids, so an action is
+  refused (`ProcessChangedError`) when the pid now belongs to a process that started at another
+  time. `FakeOS` reuses the ids of processes that ended, so this is tested.
+- **Firewall rules** can only be blocks in the `Prohori` group with an expiry in the future
+  (rule R3); anything else is refused.
+- **The machine starts like a real one**, with System, lsass, Defender, explorer and the other
+  processes on the never-touch list. Windows-protected ones (System, lsass, Defender, ...)
+  refuse to be suspended, as on a real PC.
+- **Every call is recorded**, reads included, so a test can check what was done and what was
+  not.
+- **Scripted activity** (`start_process`, `write_file`, `set_registry`, `connect`, `resolve`,
+  `plug_device`, `power`, ...) changes the machine and produces the events a sensor would
+  report, with the action names the Sysmon parser uses (`process.created`, `file.created`,
+  `registry.value_set`, `network.connection`, `dns.query`), plus `process.terminated`,
+  `file.modified`, `device.connected`, `device.removed` and `host.<state>`. They run through the
+  existing rules like any other event.
+- **Time moves only when a test says so**, so results never depend on the speed of the machine.
 
 ## Recovery
 

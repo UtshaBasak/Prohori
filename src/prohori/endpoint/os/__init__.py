@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The operating-system interface and ``FakeOS``, the in-memory machine tests run on.
+
+The real Windows backend arrives with the live sensors; nothing here touches the machine.
+"""
+
+from prohori.endpoint.os.base import (
+    FIREWALL_GROUP,
+    Device,
+    Direction,
+    FirewallRule,
+    NotPermittedError,
+    OperatingSystem,
+    OSActionError,
+    PathError,
+    Priority,
+    ProcessChangedError,
+    ProcessEntry,
+    ProcessNotFoundError,
+    ProcessRef,
+)
+from prohori.endpoint.os.fake import DEFAULT_START, Call, FakeFile, FakeOS
+
+__all__ = [
+    "DEFAULT_START",
+    "FIREWALL_GROUP",
+    "Call",
+    "Device",
+    "Direction",
+    "FakeFile",
+    "FakeOS",
+    "FirewallRule",
+    "NotPermittedError",
+    "OSActionError",
+    "OperatingSystem",
+    "PathError",
+    "Priority",
+    "ProcessChangedError",
+    "ProcessEntry",
+    "ProcessNotFoundError",
+    "ProcessRef",
+]
