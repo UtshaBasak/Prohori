@@ -180,20 +180,22 @@ usage everywhere. See [ENRICHMENT.md](ENRICHMENT.md#threat-intel-blocklists).
 ## `prohori explain`
 
 ```bash
-prohori explain INCIDENT [--incident ID] [--provider none|mock|gemini] [--model NAME]
+prohori explain INCIDENT [--incident ID] [--provider none|mock|gemini|ollama|openai-compatible]
+                [--model NAME]
                 [--mask-ips] [--show-payload] [--keep-pseudonyms] [--max-tool-calls N]
 ```
 
 Explains an incident in plain language with an LLM: summary, why it matters, evidence, next
 steps and caveats. **Off by default**: with the provider `none` (the default) it prints that
-nothing was sent and exits 0. The provider comes from `--provider` or `PROHORI_LLM_PROVIDER`,
-the key from `GEMINI_API_KEY`.
+nothing was sent and exits 0. The provider comes from `--provider` or `PROHORI_LLM_PROVIDER`;
+`gemini` reads its key from `GEMINI_API_KEY`, `ollama` calls a local Ollama server (nothing
+leaves the machine) and `openai-compatible` calls `PROHORI_LLM_BASE_URL`.
 
 - **Redaction.** Account names, ids and emails are replaced with pseudonyms before anything is
   sent, and IP addresses too with `--mask-ips`. Event descriptions from the logs are never sent.
 - **`--show-payload`** prints exactly what would be sent, and sends nothing.
-- **Fallback.** If the provider cannot answer (no key, the daily budget or a rate limit reached,
-  a timeout, a blocked answer), a local summary is shown. stderr says why and whether anything
+- **Fallback.** If the provider cannot answer (no key or model, the daily budget or a rate
+  limit reached, a timeout, a server that is not running, a blocked answer), a local summary is shown. stderr says why and whether anything
   was sent.
 - **`--keep-pseudonyms`** shows the answer as the model wrote it. By default the real values
   are put back locally.
