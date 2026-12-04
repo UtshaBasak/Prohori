@@ -171,6 +171,10 @@ Verify the raw request body before parsing it.
   incidents stage for up to about a minute per incident.
 - **Skipped is not queued.** Incidents over the hourly limit are reported and dropped; send them
   later with `prohori notify`.
+- **Pseudonyms differ from the reports.** `triage --redact --notify` redacts the report files and
+  the notifications with separate random keys, so one account has different pseudonyms in each.
+- **A resend counts once.** `--again` replaces the incident's earlier record for that channel, so
+  sending the same incident twice within an hour counts as one notification towards the limit.
 - **Redaction has the limits of [report redaction](REPORTS.md#redaction).** Titles and summaries
   still describe the attack.
 - **Not tested against live services.** Slack, SMTP and webhook delivery are tested with fake
