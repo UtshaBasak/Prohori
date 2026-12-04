@@ -2905,3 +2905,51 @@ closed, and secrets that never show up in output.
 settings and its cache does not persist). Deliveries are synchronous, so a dead channel slows
 the pipeline's incidents stage for up to about a minute per incident. Incidents over the hourly
 limit are dropped with a report, not queued.
+
+## ADR-0060: Endpoint defense architecture and the policy file (step 41)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** Prohori is to become a real-time defender for the owner's own Windows PC
+(v1.3.0 to v1.7.0). Code that acts on a real PC can do real damage, so the design, the safety
+rules and the policy format come first, before any code touches the operating system.
+[ENDPOINT.md](ENDPOINT.md) has the threat model, the coverage table and the safety rules.
+
+**Decision.**
+
+- **Architecture:** sensors produce the existing `Event`; YAML rules and stateful detectors
+  raise `Alert`s; a declarative policy decides; a response engine acts and records an undo for
+  every action; an append-only hash-chained audit log records it all; an elevated service runs
+  the loop, and the command line and apps only talk to it.
+- **No kernel driver.** Drivers need a paid Microsoft signing certificate. Up-front blocking
+  comes from Windows features Prohori configures; Prohori's own containment is user mode and
+  happens after the event.
+- **Defender stays on.** Prohori layers on Windows Security, never replaces or disables it.
+- **The policy file**, version 1: a global mode ceiling, extra protected paths, allow entries in
+  the suppression format (ADR-0043) plus an optional signer, playbooks and quotas. Read with the
+  rule-file limits (safe YAML, size, no aliases); a file with any problem is refused whole.
+- **Every mode defaults to `observe`**, global and per playbook, so `ask` and `enforce` are
+  always written out. The effective mode is the lower of the two.
+- **First matching playbook wins**, in file order; others that match are reported, never
+  combined, so one alert's actions are easy to predict.
+- **A pure decision function** (alert + policy -> actions, mode, reasons). It reads no clock:
+  allow entries apply by the alert's time, as suppressions do. `prohori policy explain` runs the
+  same function the service will.
+- **The never-touch list is code, not policy.** It matches the process an action would act on
+  (`process.name`, `process.executable`, `process.pid`), never the parent, by name with case,
+  `.exe` and path forms normalised; process ids 0 and 4; and Prohori's install folder. Matching
+  by name is deliberately cautious: a look-alike name is also spared by the response engine,
+  but it still alerts, and catching look-alikes is a detection rule's job. The names were
+  checked on Windows 11 build 26300 with a read-only `Get-Process`.
+- **Actions declare their target** (process, file, address or none); an action whose target
+  the alert does not name is dropped with the reason instead of guessing.
+- **Rule patterns are case-sensitive globs** with only `*` as a wildcard, matched the same way
+  on every platform (not `fnmatch`, which follows the platform's letter-case rules).
+- **`prohori policy validate` exits 2** for an invalid policy, like other invalid settings
+  (`rules validate` keeps its 1).
+
+**Consequences.** Nothing acts on the PC in this step. Quotas and protected paths are validated
+but unused until their features arrive. A future version of the policy file needs a migration
+note, since version 1 is the only one read. The never-touch list cannot be extended by the
+user yet; a protected-programs list in the policy can be added later without weakening it.

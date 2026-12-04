@@ -1,0 +1,31 @@
+# An example endpoint policy (docs/ENDPOINT.md#the-policy-file).
+# Check it:   prohori policy validate samples/policy.yml
+# Try it:     prohori policy explain samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml
+version: 1
+mode: ask                       # global ceiling: observe | ask | enforce
+protected_paths:                # added to the built-in list (Windows, Program Files, .git, ...)
+  - '%USERPROFILE%\Documents'
+allow:
+  - id: onedrive-sync
+    rule: PRH-PROC-003
+    match: {process.executable: 'C:\Program Files\Microsoft OneDrive\OneDrive.exe'}
+    signer: Microsoft Corporation
+    reason: OneDrive starts helper programs while syncing
+    owner: me
+    expires: 2027-05-01
+playbooks:
+  - id: credential-theft
+    when: {rule: PRH-PROC-004, severity: critical}
+    do: [suspend_process, block_process_network]
+    mode: ask                   # capped by the global mode
+    ttl: 30m
+  - id: suspicious-processes
+    when: {rule: 'PRH-PROC-*', severity: '>=high'}   # quote: a leading > is YAML syntax
+    do: [suspend_process]
+    mode: ask
+quotas:
+  - id: compute
+    process: '*'
+    cpu_percent: 90
+    for: 10m
+    do: [lower_priority, alert]

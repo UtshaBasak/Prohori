@@ -21,6 +21,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori simulate SCENARIO`](#prohori-simulate) | Write a labelled attack scenario |
 | [`prohori score FLOWS --model NAME`](#prohori-score) | Score a CSV of network flows with a saved model (`ml` extra) |
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
+| [`prohori policy validate` / `explain`](#prohori-policy) | Check an endpoint policy file and show what it would decide for alerts; nothing is acted on |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -39,7 +40,7 @@ Tables never interpret text from logs as markup, and every report format escapes
 | ------ | --------- |
 | `0` | Success, nothing found (or `--exit-zero`) |
 | `1` | Nothing could be processed: every line failed to parse, a rule file is invalid, redaction could not hide every value (nothing is written), `score` lacks the `ml` extra, a loadable model or a scorable file, or `pipeline` lacks the `pipeline` extra, cannot reach the broker, Docker or the database, found an unhealthy stack, or every replayed line was rejected |
-| `2` | Invalid usage, input or setting (including an invalid `--suppressions` file) |
+| `2` | Invalid usage, input or setting (including an invalid `--suppressions` file or endpoint policy) |
 | `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows |
 
 Code `3` lets scripts and CI pipelines react to findings; add `--exit-zero` to get `0` instead.
@@ -167,6 +168,21 @@ goes to each channel once, within an hourly limit. Settings and secrets come onl
 environment or `.env`. `--notify` on `triage` and `pipeline replay|tail|run` does the same for
 each incident they build. Exit codes: `0` sent or skipped, `1` a delivery or redaction failed,
 `2` invalid usage or settings. See [NOTIFY.md](NOTIFY.md).
+
+## `prohori policy`
+
+```bash
+prohori policy validate FILE
+prohori policy explain ALERTS [--policy FILE] [--alert ID] [-f table|json]
+```
+
+`validate` checks an endpoint policy file and prints every problem with its line and
+field path. `explain` reads one alert, an array or the JSON Lines of `prohori detect -f
+json` (`-` for standard input) and shows, for each alert, which playbook would fire, at
+which mode, which actions, and why; without `--policy` it uses the built-in policy,
+which only observes. Neither acts on anything. Exit codes: `0` valid (warnings such as
+an expired allow entry are printed), `2` an invalid policy or input. See
+[ENDPOINT.md](ENDPOINT.md#the-policy-file).
 
 ## `prohori enrich`
 

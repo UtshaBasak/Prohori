@@ -1,0 +1,317 @@
+# Endpoint defense
+
+Prohori is growing from a log-analysis tool into a real-time defender for your own Windows PC:
+it will watch processes, files, the network and devices, and contain a threat early enough to
+keep its **blast radius** small. This page is the design every endpoint feature follows: the
+threats it covers, what it adds to Windows Security, the safety rules for your PC, the speed
+targets, the policy file and how to recover.
+
+> **Status: design and policy only.** Today Prohori reads and checks a policy file
+> (`prohori policy validate`) and shows what it would decide for an alert (`prohori policy
+> explain`). Nothing watches or acts on your PC yet. The sensors, the response engine and the
+> service arrive in v1.3.0 to v1.7.0 ([roadmap](../README.md#roadmap)).
+
+## Contents
+
+- [What it adds to Windows Security](#what-it-adds-to-windows-security)
+- [Threats covered](#threats-covered)
+- [Safety rules for your PC](#safety-rules-for-your-pc)
+- [Speed targets](#speed-targets)
+- [How it fits together](#how-it-fits-together)
+- [The policy file](#the-policy-file)
+- [Commands](#commands)
+- [Recovery](#recovery)
+- [Limitations](#limitations)
+
+## What it adds to Windows Security
+
+Prohori adds to Windows Security; it does not replace it.
+
+- **Defender stays on.** Microsoft Defender's signatures, cloud protection, AMSI and tamper
+  protection run in Microsoft-signed kernel and protected components that no free project can
+  copy. Prohori turns those features on, checks that they stay on, and adds what Defender
+  lacks: a guard for AI coding agents, MCP and supply-chain checks, canary files, local-network
+  and boot drift checks, a tamper-evident audit log, containment that can be undone, and advice
+  in plain words. You need nothing beyond Windows and Prohori.
+- **No kernel driver.** A Windows driver must be signed through Microsoft with a paid
+  certificate. Blocking *before* a program runs therefore comes from Windows features Prohori
+  configures (Defender real-time protection, Controlled Folder Access, SmartScreen, attack
+  surface reduction rules where the Windows edition has them, the firewall, Memory Integrity).
+  Prohori's own containment runs in user mode: within a second *after* an event, not before
+  it.
+- **AI agents.** The agent guard covers agents routed through it (coding-agent hooks, the MCP
+  proxy, `prohori guard exec`). Other agents are still watched by the process, file and network
+  sensors.
+- **Administrators.** An attacker with administrator rights can stop Prohori. A hash-chained
+  audit log and a heartbeat make that visible; Defender's tamper protection stays the strong
+  layer.
+- **Other systems.** macOS needs a paid Apple entitlement for real-time monitoring, so it gets
+  posture checks only. Linux gets the same defenses in v1.7.0.
+
+## Threats covered
+
+Six sectors. **N**: Prohori detects and contains. **W**: a Windows feature Prohori turns on and
+keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limit stated.
+**X**: left out, with the reason under [What is left out](#what-is-left-out).
+
+| Code | Threat | Planned for | Coverage |
+| --- | --- | --- | --- |
+| S1.1 | Worms | v1.4.0, v1.5.0 | N, W |
+| S1.2 | Trojans | v1.4.0, v1.6.0 | N, W |
+| S1.3 | Ransomware | v1.4.0 | N, W |
+| S1.4 | Rootkits | v1.3.0 to v1.5.0 | W; P for hidden processes |
+| S1.5 | Spyware | v1.5.0 | N for credential stores, D for camera and microphone; X screen capture |
+| S1.6 | Keyloggers | v1.5.0 | P (no supported Windows interface lists global keyboard hooks) |
+| S1.7 | Adware | v1.4.0, v1.6.0 | N |
+| S1.8 | Cryptojackers | v1.4.0 | N |
+| S1.9 | Botnets | v1.4.0 | N |
+| S1.10 | Fileless malware | v1.4.0 | N, W |
+| S1.11 | Logic bombs | v1.4.0 | N |
+| S1.12 | Phishing and social engineering | v1.6.0 | N; X download sandbox |
+| S1.13 | Zero-day exploits | v1.3.0 to v1.7.0 | P, W |
+| S2.1 | Polymorphic evasion by AI-driven malware | v1.4.0, v1.7.0 | N |
+| S2.2 | Autonomous vulnerability hunting | v1.4.0 | N |
+| S2.3 | Living-off-the-land tools | v1.4.0 | N |
+| S2.4 | Indirect prompt injection | v1.6.0 | N for content routed through Prohori, P otherwise |
+| S2.5 | Compute and bandwidth hijacking | v1.4.0 | N |
+| S2.6 | Coordinated agent swarms | v1.4.0, v1.7.0 | N |
+| S2.7 | Log tampering and self-concealment | v1.3.0 | N for Prohori's log, D for Windows logs |
+| S2.8 | Spear-phishing and deepfakes | v1.6.0 | P; X deepfake media |
+| S3.1 | Your AI assistant deleting too much | v1.6.0 | N for guarded agents |
+| S3.2 | Configuration and registry corruption | v1.6.0 | N |
+| S3.3 | Unsafe shortcuts to finish a task | v1.3.0, v1.6.0 | N |
+| S3.4 | Made-up fixes and cover-ups | v1.3.0, v1.6.0 | N |
+| S3.5 | Secrets handled carelessly | v1.6.0 | N |
+| S3.6 | Messages or uploads sent by mistake | v1.6.0 | N |
+| S3.7 | Fast, compounding mistakes | v1.6.0 | N |
+| S3.8 | Poisoned agent memory files | v1.6.0 | N |
+| S4.1 | Compromised packages, dependency confusion | v1.6.0 | N, D |
+| S4.2 | MCP server and tool poisoning | v1.6.0 | N |
+| S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.6.0 | N |
+| S4.4 | Hijacked browser extensions | v1.6.0 | D, N; X extension storage isolation |
+| S5.1 | Cookie and sign-in token theft | v1.5.0 | N (on the first read, not before) |
+| S5.2 | ARP, DNS and rogue Wi-Fi interception | v1.5.0 | N, W; X TLS-downgrade blocking |
+| S5.3 | Attacks spreading from other devices on the network | v1.5.0 | N, W |
+| S5.4 | Stolen API keys and cloud quota | v1.5.0, v1.6.0 | P; X per-key spend for every app |
+| S6.1 | Malicious USB devices posing as keyboards | v1.5.0 | N; X typing-speed detection |
+| S6.2 | UEFI and BIOS bootkits | v1.3.0, v1.5.0 | D, W |
+| S6.3 | DMA attacks | v1.3.0, v1.5.0 | W, D |
+| S6.4 | Evil maid and cold boot | v1.5.0 | P; X clearing memory on sleep |
+
+### What is left out
+
+| Left out | Why | Instead |
+| --- | --- | --- |
+| Screen-capture detection | Windows gives no event when a program captures the screen | Defender and the rules for untrusted programs |
+| Typing-speed USB detection | Measuring typing speed needs a global keyboard hook, which is itself keylogger behaviour | A new keyboard locks the screen and asks |
+| Download sandbox | Windows Sandbox is not in Windows Home | A downloaded program's first run is held until you approve it |
+| TLS-downgrade blocking | Needs Prohori to intercept TLS, a bigger risk than the threat | Watching trusted root certificates, encrypted DNS and Wi-Fi changes |
+| Per-key API spend for every app | Needs TLS interception | Key-file protection, budgets for Prohori and guarded agents, provider budget alerts |
+| Deepfake media detection | Needs large media models and is unreliable | Urgency and spoofing checks on links and attachments |
+| Clearing memory on sleep | Kernel only | Lock, clear the clipboard, drop Prohori's secrets; hibernation and encryption advice |
+| Extension storage isolation | Browsers already isolate extensions | Permission and version history |
+
+## Safety rules for your PC
+
+Every endpoint feature follows these rules. A feature that cannot follow one is not built.
+
+| Rule | What it means |
+| --- | --- |
+| R1 Observe first | The default mode is `observe`: alerts only. `ask` (Prohori proposes, you approve) and `enforce` (Prohori acts, then tells you) are turned on per playbook, under a global ceiling. |
+| R2 Never-touch list | Windows' critical processes, Microsoft Defender and Prohori itself are never acted on. The list is built in; no policy can change it. |
+| R3 Undo first | Suspend, never kill by default; disable, never delete; quarantine moves a file and records how to restore it; firewall rules carry the group `Prohori` and an expiry; network isolation keeps loopback and ends after 15 minutes unless you extend it. |
+| R4 Recovery without Prohori | A plain PowerShell script that needs no Python undoes everything Prohori did; the service undoes expired actions at start-up; `prohori respond release --all` undoes everything at once. See [Recovery](#recovery). |
+| R5 Prohori limits itself | Too many enforcing actions in a minute drop Prohori to `ask` and raise an alert. |
+| R6 Protected install | The service runs only from `C:\Program Files\Prohori`, with its policy and state in `C:\ProgramData\Prohori`, which only administrators can change. Weakening the policy needs administrator approval, so an AI agent running as you cannot allow-list itself. |
+| R7 No lockouts | "Lock" means the Windows lock screen (you sign in again as usual); Prohori never blocks your keyboard or changes permissions on your folders; isolation always expires. |
+| R8 Tests never act on a real PC | Unit tests use a fake operating system. Real containment is tested only on disposable CI machines, against helper processes the test started itself. |
+| R9 No real malware | Attack-like text in tests is defanged and assembled at run time; there are no samples and no EICAR file in the repository. |
+| R10 Measured speed | The targets below are measured by drills, and the docs say what can happen before Prohori reacts. |
+| R11 Privacy | Telemetry stays on the PC. Prohori never records keystrokes, screen contents or clipboard contents. Archiving deleted files is opt-in. |
+| R12 Development safety | Developers never install the service or turn on `enforce` on a real user's PC; the user does that from the guide, after creating a System Restore point. |
+
+## Speed targets
+
+Checked by the drills in v1.7.0:
+
+| From | To | 95th percentile |
+| --- | --- | --- |
+| Event | Alert | under 1 s |
+| Alert | Containment | under 0.5 s |
+| A canary file touched | The writing process suspended | under 2 s |
+
+A few files can change before a process is suspended. Controlled Folder Access is what blocks
+writes to protected folders up front, which is why Prohori keeps it on.
+
+## How it fits together
+
+```text
+sensors -> Event -> rules and detectors -> Alert -> policy decision -> response -> audit log
+```
+
+- **Sensors** turn Windows events (Sysmon, Security, PowerShell, Defender and others),
+  processes, files, network, devices and power changes into the existing `Event` schema.
+- **YAML rules** in the existing format, and stateful detectors for what rules cannot express
+  (bursts of renames, regular beacons, ARP changes), raise `Alert`s.
+- **The policy** decides what to do about each alert: the [decision](#how-a-decision-is-made)
+  below, which `prohori policy explain` already runs.
+- **The response engine** carries out actions and records how to undo each one.
+- **The audit log** is append-only and hash-chained, so a gap or an edit shows.
+- **The service** runs elevated; the command line and the apps talk to it and never act on the
+  system themselves.
+
+## The policy file
+
+One YAML file, `C:\ProgramData\Prohori\policy.yml` once the service exists. Today, pass any file
+to the commands below. [samples/policy.yml](../samples/policy.yml) is a working example.
+
+```yaml
+version: 1
+mode: observe                 # global ceiling: observe | ask | enforce
+protected_paths:              # added to the built-in list
+  - '%USERPROFILE%\Documents'
+allow:
+  - id: onedrive-sync
+    rule: PRH-PROC-003
+    match: {process.executable: 'C:\Program Files\Microsoft OneDrive\OneDrive.exe'}
+    signer: Microsoft Corporation
+    reason: OneDrive starts helper programs while syncing
+    owner: me
+    expires: 2027-05-01
+playbooks:
+  - id: credential-theft
+    when: {rule: 'PRH-PROC-*', severity: '>=high'}
+    do: [suspend_process, block_process_network]
+    mode: ask                 # capped by the global mode
+    ttl: 30m
+quotas:
+  - id: compute
+    process: '*'
+    cpu_percent: 90
+    for: 10m
+    do: [lower_priority, alert]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `version` | Required; `1` is the only version. |
+| `mode` | The global ceiling, default `observe`. No playbook goes above it. |
+| `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, `%USERPROFILE%\.ssh`, any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The AI-agent guard and the ransomware defenses use them. |
+| `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
+| `playbooks` | `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.4.0. |
+
+Ids are unique across `allow`, `playbooks` and `quotas`. A `never_touch` key is refused: the
+list is built in.
+
+### Actions
+
+| Action | Needs the alert to name | Undo |
+| --- | --- | --- |
+| `alert` | nothing | nothing to undo |
+| `suspend_process` | a process (`process.pid`, `process.executable` or `process.name`) | resume |
+| `kill_process` | a process | none: avoid it; suspending is as fast and can be undone |
+| `lower_priority` | a process | restore the priority |
+| `block_process_network` | a process | remove the firewall rule (it also expires) |
+| `snapshot_targets` | a process | nothing to undo |
+| `block_address` | an address (`destination.ip` or `source.ip`) | remove the firewall rule |
+| `quarantine_file` | a file (`file.path` or `registry.path`) | restore the file |
+| `disable_persistence` | a file or registry path | re-enable it |
+| `isolate_host` | nothing | ends by itself after the TTL; loopback always stays open |
+| `lock_screen` | nothing | sign in as usual |
+
+### How a decision is made
+
+The decision is a pure function of the alert and the policy: no clock, no files, no system
+calls, so `explain` shows exactly what the service will decide.
+
+1. A suppressed alert, or one an `allow` entry covers, gets no actions.
+2. The **first** playbook in file order whose rule and severity match is used. Others that also
+   match are listed by `explain`, never added.
+3. If the alert names a process on the never-touch list, there are no actions, whatever the
+   policy says. Only the process an action would act on counts: a protected *parent*
+   (`explorer.exe` starts most programs) does not protect its child.
+4. Actions whose target the alert does not name are left out, with the reason.
+5. The playbook's mode is capped by the global mode. The outcome is `nothing`, `observe` (the
+   alert is shown; the actions are listed only), `ask` or `enforce`.
+
+### The never-touch list
+
+Matched by process name, letter case ignored, with or without `.exe`, from any path form
+(`C:\…`, `c:/…`, `\\?\…`): System, Registry, Secure System, Memory Compression, smss, csrss,
+wininit, winlogon, services, lsass, LsaIso, fontdrvhost, svchost, dwm, explorer, and Microsoft
+Defender and Windows Security (MsMpEng, NisSrv, MpDefenderCoreService, MpCmdRun,
+SecurityHealthService, SecurityHealthSystray, smartscreen); process ids 0 and 4; and anything
+under `C:\Program Files\Prohori\`.
+
+Matching by name is deliberately cautious: a program that copies a protected name, such as an
+`svchost.exe` in a user folder, is also left alone by the response engine. It still raises its
+alerts, and detecting such look-alikes is a detection rule's job. The opposite mistake,
+suspending the real `lsass.exe`, would break Windows.
+
+## Commands
+
+```bash
+prohori policy validate samples/policy.yml
+prohori policy explain samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml
+```
+
+```text
+alr-78df4ac58d1be40556fe9c54  PRH-PROC-004 (critical)  Credential store read by an unusual process
+  outcome: ask: Prohori would propose these actions and wait for you
+  actions: suspend_process, block_process_network for 30m
+  why: playbook 'credential-theft' matches (rule PRH-PROC-004, severity critical)
+  also matched, not used: suspicious-processes (first match wins)
+alr-56297990f8b080c0bb22723d  PRH-PROC-002 (high)  An Office application or browser started a shell
+  outcome: nothing would be done
+  why: process.executable 'C:\Windows\explorer.exe' is on the built-in never-touch list; Prohori never acts on it, whatever the policy says
+alr-eac36bcf86ec6b2504597c15  PRH-PROC-003 (medium)  New Windows service
+  outcome: nothing would be done
+  why: allow entry 'onedrive-sync' covers it: OneDrive starts helper programs while syncing
+
+Nothing was done: `prohori policy explain` never acts.
+```
+
+- `validate FILE` prints every problem with its line and field path and exits `2`. Warnings
+  (an expired allow entry, a playbook mode above the global mode, `kill_process`, a rule
+  pattern that matches no built-in rule, `mode: enforce`) are printed with exit code `0`.
+- `explain ALERTS [--policy FILE] [--alert ID] [-f table|json]` reads one alert, an array, or
+  the JSON Lines of `prohori detect -f json` (`-` for standard input). Without `--policy` it
+  uses the built-in policy, which only observes.
+
+The sample alerts name processes; today's built-in rules group alerts by account and host, so
+their alerts name no process and process actions are left out. Endpoint rules that name the
+process arrive with the sensors.
+
+## Recovery
+
+Prohori does not act on your PC yet, so there is nothing to recover today. Once it does, every
+action can be undone by hand, without Prohori:
+
+1. **Processes Prohori suspended.** Open Resource Monitor (`resmon`), find the process on the
+   CPU tab (suspended ones are shown as such), right-click it and choose **Resume process**. A
+   restart ends suspended processes instead of resuming them.
+2. **Firewall rules.** In an administrator PowerShell, list them with
+   `Get-NetFirewallRule -Group Prohori` and remove them with
+   `Remove-NetFirewallRule -Group Prohori`. Network isolation and blocks also end by themselves
+   when their TTL passes.
+3. **Disabled start-up items.** Turn them back on in Task Manager (Startup apps) or Task
+   Scheduler; Prohori only disables, never deletes.
+4. **Quarantined files.** They are moved, never deleted, with a record of where they came
+   from; move them back to the path in their record.
+
+A recovery script, `prohori-recover.ps1`, will do steps 1 to 3 and list the quarantine. It
+arrives with the response engine in v1.3.0 and needs no Python. Before you install the service
+or turn on `enforce`, create a System Restore point.
+
+## Limitations
+
+- Nothing is watched or contained yet; this release has the design, the policy format and the
+  decision function only.
+- Prohori's containment reacts after an event, not before it; up-front blocking comes from the
+  Windows features it turns on.
+- The never-touch list matches by name, so malware that copies a protected name is left alone
+  by the response engine (it still raises alerts).
+- Quotas and protected paths are checked but not used until their features arrive.
+- An attacker with administrator rights can stop Prohori; the audit log makes that visible but
+  does not prevent it.

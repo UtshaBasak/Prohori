@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Endpoint defense design and policy file** (`prohori policy validate` and `prohori
+  policy explain`, ADR-0060, [docs/ENDPOINT.md](docs/ENDPOINT.md)). The plan for a
+  real-time defender for your own PC: six threat sectors with a coverage table, twelve
+  safety rules, speed targets and manual recovery steps. A validated policy file
+  (version 1: global mode, protected paths, allow entries in the suppression format
+  with an optional signer, playbooks, quotas), a built-in never-touch list of Windows
+  and Defender processes that no policy can change, and a pure decision function:
+  every mode defaults to `observe`, the global mode caps each playbook, the first
+  matching playbook wins. Nothing acts on the PC yet.
 - **PDF reports** (`-f pdf` for `report`, `triage` and `demo`; the new `pdf` extra, ADR-0058).
   Drawn from the same view model as the other formats with ReportLab (BSD), so redaction and
   the fail-closed check are unchanged. Text is shaped with HarfBuzz in a bundled font that

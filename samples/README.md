@@ -21,6 +21,10 @@ everything runs offline. All IP addresses come from documentation ranges (`192.0
   an AWS service at work, then password guessing, a sign-in, a key for another user, denied
   calls, MFA removed, SSH opened to everyone, logging stopped, and a root sign-in. The account
   is AWS's documentation example `111122223333` and the key ids are shortened.
+- `policy.yml` and `alerts/endpoint-alerts.jsonl`: an example endpoint policy and three
+  hand-written alerts that name a process (one matches a playbook, one names
+  `explorer.exe`, which is never touched, one is allow-listed); try them with `prohori
+  policy explain` ([docs/ENDPOINT.md](../docs/ENDPOINT.md#commands)).
 - `incidents/`: a sample incident (`prohori report samples/incidents/INC-*.json`).
 - `suppressions.yml`: an example suppressions file for the simulated shop (the planned admin
   role grant). Use it with `--suppressions` on `detect`, `incidents`, `triage` or the pipeline;
