@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori report``: render an incident as Markdown, HTML, JSON or CSV."""
+"""``prohori report``: render an incident as Markdown, HTML, JSON, CSV or PDF."""
 
 import hashlib
 import json
@@ -13,7 +13,8 @@ from pydantic import ValidationError
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.parsers import sanitize
-from prohori.reports import RedactionError, ReportFormat, ReportSource, make_report
+from prohori.reports import RedactionError, ReportFormat, ReportSource, make_report_bytes
+from prohori.reports.pdf import MissingPdfExtraError, check_pdf_support
 from prohori.schema import Incident
 
 #: Largest incident file read, in bytes.
@@ -30,7 +31,11 @@ def report_command(
     ],
     output_format: Annotated[
         ReportFormat,
-        typer.Option("--format", "-f", help="md, html (one self-contained file), json or csv."),
+        typer.Option(
+            "--format",
+            "-f",
+            help="md, html (one self-contained file), json, csv or pdf (the pdf extra).",
+        ),
     ] = ReportFormat.MARKDOWN,
     output: Annotated[
         Path | None,
@@ -59,17 +64,20 @@ def report_command(
     """
     if output is not None:
         _check_output(output, file)
+    check_format(output_format)
+    if output_format.binary and output is None and _stdout_is_terminal():
+        msg = "a PDF is not shown in a terminal; give --output FILE or redirect stdout"
+        raise typer.BadParameter(msg, param_hint="--output")
     data, name = _read(file)
     incident = _select(_parse(data), incident_id)
     source = ReportSource(name=name, sha256=hashlib.sha256(data).hexdigest())
     try:
-        text = make_report(
+        payload = make_report_bytes(
             incident, output_format, source=source, redact=redact, redact_ips=redact_ips
         )
     except RedactionError as exc:
         typer.echo(f"error: {exc}; no report was written", err=True)
         raise typer.Exit(ExitCode.REDACTION_FAILED) from None
-    payload = text.encode("utf-8")
     if output is None:
         # Bytes, not text: the console code page could not encode every character.
         sys.stdout.buffer.write(payload)
@@ -81,6 +89,20 @@ def report_command(
             msg = f"cannot write {output}: {exc.strerror or exc}"
             raise typer.BadParameter(msg, param_hint="--output") from None
         typer.echo(f"wrote {output} ({output_format.value}, {incident.id})", err=True)
+
+
+def _stdout_is_terminal() -> bool:
+    return sys.stdout.isatty()
+
+
+def check_format(fmt: ReportFormat) -> None:
+    """Exit 2 before any work when ``fmt`` needs an extra that is not installed."""
+    if not fmt.binary:
+        return
+    try:
+        check_pdf_support()
+    except MissingPdfExtraError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--format") from None
 
 
 def _check_output(output: Path, file: str) -> None:
