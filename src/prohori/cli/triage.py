@@ -29,6 +29,7 @@ from prohori.cli.parse import (
     TimezoneOption,
     YearOption,
 )
+from prohori.cli.report import check_format
 from prohori.cli.suppressions import SuppressionsOption, load_option
 from prohori.enrich import Enricher
 from prohori.incidents import IncidentSettings
@@ -39,7 +40,7 @@ from prohori.reports import (
     ReportSource,
     find_leaks,
     incident_strings,
-    make_report,
+    make_report_bytes,
     md_escape,
 )
 from prohori.rules import CompiledRule
@@ -49,7 +50,7 @@ from prohori.suppress import NO_SUPPRESSIONS, Suppressions
 
 INCIDENTS_FILE = "incidents.jsonl"
 SUMMARY_FILE = "summary.md"
-_REPORT_NAME = re.compile(r"INC-[0-9a-f]{16}\.(?:md|html|json|csv)")
+_REPORT_NAME = re.compile(r"INC-[0-9a-f]{16}\.(?:md|html|json|csv|pdf)")
 
 
 @dataclass(frozen=True)
@@ -102,7 +103,7 @@ def triage_file(
     lines = "".join(incident.model_dump_json() + "\n" for incident in written).encode("utf-8")
     source = ReportSource(name=INCIDENTS_FILE, sha256=hashlib.sha256(lines).hexdigest())
     texts = {
-        incident.id: make_report(
+        incident.id: make_report_bytes(
             original, fmt, source=source, redact=redact, redact_ips=redact_ips, key=key
         )
         for incident, original in zip(written, run.incidents, strict=True)
@@ -113,7 +114,7 @@ def triage_file(
     reports: dict[str, Path] = {}
     for incident_id, text in texts.items():
         path = out / f"{incident_id}.{fmt.value}"
-        path.write_bytes(text.encode("utf-8"))
+        path.write_bytes(text)
         reports[incident_id] = path
     summary = _summary(run, written, reports, fmt, redacted=redact or redact_ips)
     (out / SUMMARY_FILE).write_bytes(summary.encode("utf-8"))
@@ -212,7 +213,9 @@ def triage_command(
     ] = Path("triage"),
     output_format: Annotated[
         ReportFormat,
-        typer.Option("--format", "-f", help="Report format: md, html, json or csv."),
+        typer.Option(
+            "--format", "-f", help="Report format: md, html, json, csv or pdf (the pdf extra)."
+        ),
     ] = ReportFormat.HTML,
     redact: Annotated[
         bool, typer.Option("--redact", help="Replace account names, ids and emails everywhere.")
@@ -275,6 +278,7 @@ def triage_command(
     """
     if out.exists() and not out.is_dir():
         raise typer.BadParameter(f"{out} exists and is not a directory", param_hint="--out")
+    check_format(output_format)
     allowed_lateness = parse_lateness(lateness)
     try:
         settings = IncidentSettings(gap=parse_duration(gap))

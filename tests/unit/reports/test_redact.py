@@ -19,7 +19,7 @@ from prohori.rules import RuleEngine, builtin_rules_dir, load_rules
 from prohori.schema import Event, Incident
 from tests.unit.enrich.conftest import isolated_settings, no_network
 from tests.unit.incidents.factories import alert, at, event
-from tests.unit.reports.conftest import ROOT
+from tests.unit.reports.conftest import ROOT, shown
 
 __all__ = ["isolated_settings", "no_network"]  # autouse: no network, no real cache
 
@@ -55,7 +55,7 @@ def test_no_personal_value_from_the_source_events_survives(sample: str, fmt: Rep
     }
     for incident in incidents:
         redacted = Redactor(KEY, ips=True).redact(incident)
-        text = render(redacted, fmt)
+        text = shown(redacted, fmt)
         if fmt is ReportFormat.HTML:  # check the shown text, not the page's CSS and tags
             text = html.unescape(
                 re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<style>.*?</style>", "", text))
@@ -232,7 +232,7 @@ def test_host_names_logged_instead_of_addresses_are_redacted_with_ips() -> None:
     redactor = Redactor(KEY, ips=True)
     redacted = redactor.redact(incident)
     for fmt in ReportFormat:
-        text = render(redacted, fmt)
+        text = shown(redacted, fmt)
         assert host not in text
         assert "203-0-113-9" not in text
         if fmt is ReportFormat.HTML:  # the shown text, not the page's CSS (":root")
@@ -267,7 +267,7 @@ def test_host_names_that_are_not_entities_never_reach_report_text() -> None:
     for incident in build_incidents(alerts, rules, context=context):
         redacted = Redactor(KEY, ips=True).redact(incident)
         for fmt in ReportFormat:
-            text = render(redacted, fmt) + redacted.model_dump_json()
+            text = shown(redacted, fmt) + redacted.model_dump_json()
             for host in hosts:
                 assert host not in text
                 assert host.split(".")[0] not in text
@@ -294,7 +294,7 @@ def test_networks_named_by_per_network_rules_are_redacted_with_ips(
     redactor = Redactor(KEY, ips=True)
     redacted = redactor.redact(incident)
     for fmt in ReportFormat:
-        text = render(redacted, fmt)
+        text = shown(redacted, fmt)
         if fmt is ReportFormat.HTML:
             text = html.unescape(
                 re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<style>.*?</style>", "", text))

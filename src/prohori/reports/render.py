@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""Render an incident as Markdown, self-contained HTML, JSON or CSV.
+"""Render an incident as Markdown, self-contained HTML, JSON, CSV or PDF.
 
 Everything in an incident can come from attacker-controlled log lines or third-party data, so
 every string is cleaned (control characters and ANSI escapes removed, whitespace collapsed,
@@ -12,6 +12,8 @@ length capped) before it reaches a template, and each format then neutralises it
   template cannot forget; bare URLs and email addresses are broken so they do not become links.
 * **CSV:** cells that a spreadsheet would treat as a formula are prefixed with ``'``.
 * **JSON:** structured data; strings are cleaned the same way.
+* **PDF:** the same view model drawn by ReportLab with every value escaped
+  (:mod:`prohori.reports.pdf`, the ``pdf`` extra); :func:`render_bytes` returns it.
 """
 
 import csv
@@ -48,6 +50,12 @@ class ReportFormat(StrEnum):
     HTML = "html"
     JSON = "json"
     CSV = "csv"
+    PDF = "pdf"
+
+    @property
+    def binary(self) -> bool:
+        """Whether the report is bytes (PDF) rather than text."""
+        return self is ReportFormat.PDF
 
 
 @dataclass(frozen=True)
@@ -344,7 +352,13 @@ def render(
     source: ReportSource | None = None,
     redaction: RedactionNote | None = None,
 ) -> str:
-    """Render ``incident`` in ``fmt``. The output depends only on the arguments."""
+    """Render ``incident`` in the text format ``fmt``. The output depends only on the arguments.
+
+    Raises:
+        ValueError: for PDF, which is bytes; use :func:`render_bytes`.
+    """
+    if fmt.binary:
+        raise ValueError(f"{fmt.value} reports are bytes; use render_bytes")
     if fmt is ReportFormat.CSV:
         return _render_csv(incident)
     view = build_view(incident, source=source, redaction=redaction)
@@ -359,3 +373,22 @@ def render(
         ),
     }
     return renderers[fmt]()
+
+
+def render_bytes(
+    incident: Incident,
+    fmt: ReportFormat,
+    *,
+    source: ReportSource | None = None,
+    redaction: RedactionNote | None = None,
+) -> bytes:
+    """Render ``incident`` in any format as bytes (text formats as UTF-8).
+
+    Raises:
+        prohori.reports.pdf.MissingPdfExtraError: for PDF without the ``pdf`` extra.
+    """
+    if fmt is ReportFormat.PDF:
+        from prohori.reports.pdf import render_pdf
+
+        return render_pdf(build_view(incident, source=source, redaction=redaction))
+    return render(incident, fmt, source=source, redaction=redaction).encode("utf-8")

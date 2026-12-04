@@ -4,10 +4,14 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # Third-party licence texts ship byte for byte as received.
       - id: trailing-whitespace
+        exclude: ^src/prohori/reports/fonts/
       - id: end-of-file-fixer
+        exclude: ^src/prohori/reports/fonts/
       - id: mixed-line-ending
         args: [--fix=lf]
+        exclude: ^src/prohori/reports/fonts/
       - id: check-yaml
         exclude: ^tests/fixtures/rules/invalid/  # deliberately unsafe or broken YAML
       - id: check-toml

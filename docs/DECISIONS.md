@@ -2824,6 +2824,46 @@ prohori.llm.evaluate record --system ollama` records one when a model is availab
 that accept only `max_completion_tokens` (some newer hosted models) refuse the request; the
 fallback then says why.
 
+## ADR-0058: PDF reports with ReportLab and a bundled Bangla font (step 40, part A)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** Analysts need a report they can print, archive and send to people who do not use
+Prohori. It must come from the same view model as the other formats, keep redaction and the
+fail-closed check, draw Bangla correctly and install from wheels on Windows, macOS and Linux
+without a browser or system libraries.
+
+**Decision.**
+
+- **ReportLab 5.1** (BSD, a pure-Python wheel) with its `shaping` extra, which adds `uharfbuzz`
+  (Apache 2.0, bundling HarfBuzz under MIT; abi3 wheels for all three systems). fpdf2 also shapes
+  text, but it is LGPL; WeasyPrint needs GTK and Pango; a headless browser is out of scope. The
+  `pdf` extra holds them, so the base install does not grow.
+- **One bundled font for both scripts.** Hind Siliguri (SIL Open Font License 1.1) covers Latin
+  and Bengali, so every paragraph uses one font; switching fonts inside a shaped paragraph breaks
+  Bangla shaping. The two files (about 540 KB) ship with their licence in the package, pinned to
+  a Google Fonts commit with SHA-256 values in LICENSES.md.
+- **Every value is escaped.** ReportLab paragraphs are markup (`<img src>` reads files or URLs,
+  `<a href>` makes links), so each value is XML-escaped and nothing else is passed as markup.
+  The footer is drawn as plain text.
+- **Reproducible bytes.** ReportLab's `invariant` mode writes no creation time or random document
+  id; the title is `Incident <id>` and the other metadata is empty.
+- **Bounded layout.** Long words are split, table rows may split across pages, and at most 1,000
+  timeline entries are drawn (the rest are counted), so a huge incident still renders in seconds.
+- **Bytes next to text.** `ReportFormat.PDF` is binary: `render_bytes` and `make_report_bytes`
+  return any format as bytes, and `render` and `make_report` refuse PDF. The leak check now runs
+  before rendering, so nothing is drawn from a failed redaction. A missing extra is a usage error
+  (exit 2) before `report`, `triage` or `demo` does any work, and a PDF is never written to a
+  terminal.
+- **Tests compare text.** The golden file is the text pypdf extracts (spaces collapsed), so it
+  stays readable; Bangla shaping is checked by rendering with and without HarfBuzz.
+
+**Consequences.** Characters outside Latin and Bengali (other scripts, arrows, check marks) show
+as empty boxes. The PDF does not list more than 1,000 timeline entries. Shaping in ReportLab is
+marked experimental by its authors, so Bangla output has been checked for conjuncts by test, not
+proofread by a native reader.
+
 ## ADR-0059: Incident notifications: signed webhook, Slack and email (step 40, part B)
 
 - **Date:** 2026-12-05

@@ -28,7 +28,8 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 
 - **Terminal output** (`parse`, `detect`, `incidents`, `enrich`): `--format table` (default) for
   people, `--format json` for JSON Lines on standard output with a summary on standard error.
-- **Reports** (`report`, `triage`, `demo`): `--format md`, `html`, `json` or `csv`.
+- **Reports** (`report`, `triage`, `demo`): `--format md`, `html`, `json`, `csv` or `pdf`
+  (`pdf` needs the `pdf` extra; without it the command exits 2 before doing any work).
 
 Tables never interpret text from logs as markup, and every report format escapes it.
 
@@ -152,8 +153,9 @@ summary) and named in the incidents they belong to. See [INCIDENTS.md](INCIDENTS
 
 ## `prohori report`
 
-Renders one incident: `--format md|html|json|csv`, `-o FILE`, `--incident ID` (when the file
-holds several), `--redact`, `--redact-ips`. Use `-o` on Windows rather than `>`.
+Renders one incident: `--format md|html|json|csv|pdf`, `-o FILE`, `--incident ID` (when the
+file holds several), `--redact`, `--redact-ips`. Use `-o` on Windows rather than `>`; a PDF is
+never written to a terminal.
 See [REPORTS.md](REPORTS.md).
 
 ## `prohori notify`

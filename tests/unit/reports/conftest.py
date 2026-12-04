@@ -2,12 +2,16 @@
 # Copyright (c) 2026 Utsha Basak
 """Shared incidents for the report tests: the committed sample and a hostile one."""
 
+import io
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from prohori.reports import ReportFormat, ReportSource, render_bytes
+from prohori.reports.render import RedactionNote
 from prohori.schema import Incident
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,6 +26,31 @@ HEADING = "line one\n# injected heading"
 PIPE = "a | b | c"
 URL = "see http://evil.example and www.evil.example"
 HOSTILE = f"{SCRIPT} {LINK} {ANSI} {HEADING} {PIPE} {URL}"
+
+
+def pdf_text(data: bytes) -> str:
+    """The text of a PDF as pypdf extracts it, one line per text line, spaces collapsed."""
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data))
+    lines = [
+        re.sub(r"\s+", " ", line).strip()
+        for page in reader.pages
+        for line in page.extract_text().splitlines()
+    ]
+    return "\n".join(line for line in lines if line) + "\n"
+
+
+def shown(
+    incident: Incident,
+    fmt: ReportFormat,
+    *,
+    source: ReportSource | None = None,
+    redaction: RedactionNote | None = None,
+) -> str:
+    """A report as text: the text formats as rendered, a PDF as its extracted text."""
+    data = render_bytes(incident, fmt, source=source, redaction=redaction)
+    return pdf_text(data) if fmt is ReportFormat.PDF else data.decode("utf-8")
 
 
 @pytest.fixture

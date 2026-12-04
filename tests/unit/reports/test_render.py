@@ -20,11 +20,12 @@ from prohori.reports import (
     csv_cell,
     md_escape,
     render,
+    render_bytes,
 )
 from prohori.reports.render import REPORT_FORMAT, md_code
 from prohori.schema import Incident
 from prohori.version import __version__
-from tests.unit.reports.conftest import FORMULA, ROOT
+from tests.unit.reports.conftest import FORMULA, ROOT, shown
 
 GOLDEN = ROOT / "tests" / "golden" / "reports"
 #: Set PROHORI_UPDATE_GOLDEN=1 to rewrite the golden files after an intended output change.
@@ -44,7 +45,9 @@ def _golden(name: str, text: str) -> None:
 
 @pytest.mark.parametrize("fmt", list(ReportFormat))
 def test_sample_matches_golden_file(sample: Incident, fmt: ReportFormat) -> None:
-    _golden(f"takeover.{fmt.value}", render(sample, fmt, source=SOURCE))
+    # A PDF is compared by its extracted text, so the golden file stays readable.
+    name = f"takeover.{fmt.value}" + (".txt" if fmt.binary else "")
+    _golden(name, shown(sample, fmt, source=SOURCE))
 
 
 def test_redacted_sample_matches_golden_file(sample: Incident) -> None:
@@ -78,14 +81,15 @@ def test_markdown_has_every_section(sample: Incident) -> None:
 
 def test_output_is_deterministic(sample: Incident) -> None:
     for fmt in ReportFormat:
-        assert render(sample, fmt) == render(sample, fmt)
+        first, second = render_bytes(sample, fmt), render_bytes(sample, fmt)
+        assert first == second, fmt
 
 
 # ---------------------------------------------------------------- injection
 
 
 def _all_formats(incident: Incident) -> dict[ReportFormat, str]:
-    return {fmt: render(incident, fmt) for fmt in ReportFormat}
+    return {fmt: shown(incident, fmt) for fmt in ReportFormat}
 
 
 def test_no_terminal_escapes_in_any_format(hostile: Incident) -> None:
