@@ -119,52 +119,39 @@ class OperatingSystem(Protocol):
 
     def now(self) -> datetime:
         """The current time in UTC (the only clock endpoint code reads)."""
-        ...
 
     def processes(self) -> list[ProcessEntry]:
         """Every running process, ordered by pid."""
-        ...
 
     def process(self, pid: int) -> ProcessEntry | None:
         """The process holding ``pid`` now, if any."""
-        ...
 
     def suspend_process(self, ref: ProcessRef) -> None:
         """Suspend every thread of the process; suspending a suspended process is a no-op."""
-        ...
 
     def resume_process(self, ref: ProcessRef) -> None:
         """Resume a suspended process; resuming a running one is a no-op."""
-        ...
 
     def firewall_rules(self, group: str = FIREWALL_GROUP) -> list[FirewallRule]:
         """The firewall rules in ``group``, ordered by name."""
-        ...
 
     def add_firewall_rule(self, rule: FirewallRule) -> None:
         """Add a block in the ``Prohori`` group; a rule of that name must not exist."""
-        ...
 
     def remove_firewall_rule(self, name: str) -> None:
         """Remove a ``Prohori`` rule; removing one that is gone is a no-op."""
-        ...
 
     def move_file(self, source: str, destination: str) -> None:
         """Move a file; the destination must not exist."""
-        ...
 
     def registry_read(self, path: str) -> str | None:
         """The data of a registry value (``HKCU\\...\\Run\\Name``), or ``None`` if unset."""
-        ...
 
     def registry_export(self, key: str) -> str:
         """A key and its values as text, for a backup before anything changes."""
-        ...
 
     def devices(self) -> list[Device]:
         """Connected devices, ordered by id."""
-        ...
 
     def lock_screen(self) -> None:
         """Show the Windows lock screen; the user signs in again as usual (R7)."""
-        ...
