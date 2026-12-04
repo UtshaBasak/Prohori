@@ -55,7 +55,7 @@ from prohori.pipeline.messages import (
 )
 from prohori.pipeline.transport import Record, Transport
 from prohori.rules import CompiledRule, RuleEngine
-from prohori.schema import Alert, Event
+from prohori.schema import Alert, Event, Incident
 from prohori.suppress import NO_SUPPRESSIONS, Suppressions, Suppressor
 
 logger = logging.getLogger(__name__)
@@ -471,8 +471,10 @@ class IncidentStage(Stage):
         clock: Callable[[], float] = time.monotonic,
         idle_close: float | None = None,
         suppressions: Suppressions = NO_SUPPRESSIONS,
+        on_incident: Callable[[Incident], None] | None = None,
     ) -> None:
         super().__init__(transport)
+        self.on_incident = on_incident
         self.rules = list(rules)
         self.settings = settings or IncidentSettings()
         self.suppressions = suppressions
@@ -567,3 +569,13 @@ class IncidentStage(Stage):
             self.done.add(alert.id)
         for incident in incidents:
             self.publish(Topic.INCIDENTS, incident.id, incident)
+            self._notify(incident)
+
+    def _notify(self, incident: Incident) -> None:
+        """Hand a published incident to ``on_incident``; a failure there never stops the stage."""
+        if self.on_incident is None:
+            return
+        try:
+            self.on_incident(incident)
+        except Exception:
+            self.metrics.extra["notify_errors"] = self.metrics.extra.get("notify_errors", 0) + 1

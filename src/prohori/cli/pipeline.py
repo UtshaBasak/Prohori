@@ -31,6 +31,7 @@ from rich.text import Text
 from prohori.cli.detect import load_detection_rules, parse_lateness
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.incidents import make_enricher
+from prohori.cli.notify import NotifyFlag, PipelineNotify, open_notifier
 from prohori.cli.parse import (
     KeepQueryOption,
     MappingOption,
@@ -128,6 +129,8 @@ ComposeOption = Annotated[
     ),
 ]
 MaxRoundsOption = Annotated[int | None, typer.Option(hidden=True)]
+#: Sent notifications are remembered in the state directory, so a restart does not resend.
+NOTIFY_STATE = "notify.sqlite3"
 
 
 def _settings(
@@ -145,6 +148,7 @@ def _settings(
     follow: bool,
     idle_close: float | None = None,
     suppressions_path: Path | None = None,
+    notify: bool = False,
 ) -> LiteSettings:
     allowed_lateness = parse_lateness(lateness)
     try:
@@ -153,6 +157,9 @@ def _settings(
         raise typer.BadParameter(str(exc), param_hint="--gap") from exc
     rules = load_detection_rules(rules_paths or [], builtin=not no_builtin)
     suppressions = load_option(suppressions_path, rules)
+    on_incident = None
+    if notify:
+        on_incident = PipelineNotify(open_notifier(env_file, state_path=state / NOTIFY_STATE))
     return LiteSettings(
         rules=rules,
         database=database or state / "prohori.duckdb",
@@ -164,7 +171,13 @@ def _settings(
         follow=follow,
         idle_close=idle_close,
         suppressions=suppressions,
+        on_incident=on_incident,
     )
+
+
+def _close_notify(settings: LiteSettings) -> None:
+    if isinstance(settings.on_incident, PipelineNotify):
+        settings.on_incident.close()
 
 
 def _fail(message: str) -> typer.Exit:
@@ -226,6 +239,7 @@ def replay_command(
     pattern: PatternOption = None,
     keep_query: KeepQueryOption = False,
     suppressions_path: SuppressionsOption = None,
+    notify: NotifyFlag = False,
 ) -> None:
     """Replay log files through the pipeline.
 
@@ -239,6 +253,9 @@ def replay_command(
     if missing:
         raise typer.BadParameter(f"not found: {', '.join(missing)}", param_hint="FILE")
     if bootstrap:
+        if notify:
+            msg = "with --bootstrap the stack's incidents stage notifies (pipeline run --notify)"
+            raise typer.BadParameter(msg, param_hint="--notify")
         _publish(files, bootstrap, times=times, parser=parser_name, has_mapping=bool(mapping))
         return
     parsers = ParserSettings(year, timezone, mapping, pattern, keep_query)
@@ -255,6 +272,7 @@ def replay_command(
         parsers=parsers,
         suppressions_path=suppressions_path,
         follow=False,
+        notify=notify,
     )
     pipeline = _pipeline(state, settings)
     try:
@@ -274,6 +292,7 @@ def replay_command(
         metrics["lines_replayed"] = lines
     finally:
         pipeline.close()
+        _close_notify(settings)
     _report(metrics, output, settings.database)
     normalised = metrics["stages"]["normalise"]
     if lines and normalised["produced"] == 0 and normalised["dead_letters"] > 0:
@@ -322,6 +341,7 @@ def tail_command(
     keep_query: KeepQueryOption = False,
     suppressions_path: SuppressionsOption = None,
     max_rounds: MaxRoundsOption = None,
+    notify: NotifyFlag = False,
 ) -> None:
     """Follow growing log files (like tail -F) until Ctrl+C.
 
@@ -333,6 +353,9 @@ def tail_command(
     """
     stop = threading.Event()
     if bootstrap:
+        if notify:
+            msg = "with --bootstrap the stack's incidents stage notifies (pipeline run --notify)"
+            raise typer.BadParameter(msg, param_hint="--notify")
         transport = _kafka(bootstrap)
         try:
             tailers = _tailers(files, transport, parser_name, mapping, state)
@@ -356,6 +379,7 @@ def tail_command(
         parsers=parsers,
         suppressions_path=suppressions_path,
         follow=True,
+        notify=notify,
     )
     pipeline = _pipeline(state, settings)
     try:
@@ -364,6 +388,7 @@ def tail_command(
             metrics = pipeline.follow(tailers, stop, poll_interval=poll, max_rounds=max_rounds)
     finally:
         pipeline.close()
+        _close_notify(settings)
     _report(metrics, output, settings.database)
 
 
@@ -449,6 +474,7 @@ def run_command(
     keep_query: KeepQueryOption = False,
     suppressions_path: SuppressionsOption = None,
     max_rounds: MaxRoundsOption = None,
+    notify: NotifyFlag = False,
 ) -> None:
     """Run one pipeline stage (or all) over Kafka until stopped: what each container runs.
 
@@ -473,6 +499,7 @@ def run_command(
         suppressions_path=suppressions_path,
         follow=True,
         idle_close=idle_close,
+        notify=notify and stage_name in {StageName.INCIDENTS, StageName.ALL},
     )
     names = STAGES if stage_name is StageName.ALL else (stage_name.value,)
     transport = _kafka(bootstrap)
@@ -498,6 +525,7 @@ def run_command(
         transport.close()
         if settings.enricher is not None:
             settings.enricher.close()
+        _close_notify(settings)
 
 
 # ---------------------------------------------------------------------- the Docker stack
