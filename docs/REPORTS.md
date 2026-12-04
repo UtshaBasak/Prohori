@@ -9,6 +9,7 @@ prohori report samples/incidents/INC-50346218c2074354.json                 # Mar
 prohori report samples/incidents/INC-50346218c2074354.json -f html -o report.html
 prohori report samples/incidents/INC-50346218c2074354.json -f json -o report.json
 prohori report samples/incidents/INC-50346218c2074354.json -f csv -o timeline.csv
+prohori report samples/incidents/INC-50346218c2074354.json -f pdf -o report.pdf  # pdf extra
 prohori report samples/incidents/INC-50346218c2074354.json --redact        # hide accounts
 prohori report samples/incidents/INC-50346218c2074354.json --redact-ips    # hide accounts and IPs
 ```
@@ -30,6 +31,35 @@ that does not exist, or is the incident file itself (checked before anything is 
 | `html` | The same as one self-contained file: inline CSS, no scripts, no external resources, light and dark themes | Sharing by email or attaching to a case |
 | `json` | `format: prohori.report/1`, summary, ATT&CK table, appendix and the full incident | Other tools |
 | `csv` | The timeline: `timestamp, kind, description, event_id, alert_id, account, source_ip` | Spreadsheets |
+| `pdf` | Every section below on A4 pages, with a page footer; needs the `pdf` extra | Printing, archiving, sharing with people outside the tooling |
+
+`prohori triage -f pdf` and `prohori demo -f pdf` write one PDF per incident. A PDF is not
+written to a terminal: give `-o FILE` or redirect stdout.
+
+### PDF
+
+```bash
+pip install "prohori[pdf]"           # or: uv sync --extra pdf
+prohori report samples/incidents/INC-50346218c2074354.json -f pdf -o report.pdf
+```
+
+- **Same content, same checks.** The PDF is drawn from the same view model as the Markdown
+  and HTML reports, so `--redact` and `--redact-ips` work the same way and the fail-closed
+  check runs before anything is drawn.
+- **Library.** [ReportLab](https://www.reportlab.com/) 5.1 (BSD licence, a pure-Python wheel)
+  with HarfBuzz text shaping through `uharfbuzz` (Apache 2.0; it bundles HarfBuzz, MIT). Both
+  have wheels for Windows, macOS and Linux, and neither needs a browser or system libraries.
+- **Bangla.** Text is shaped, so conjuncts and vowel signs are drawn correctly. One bundled
+  font covers Latin and Bengali: Hind Siliguri by the Indian Type Foundry, under the SIL Open
+  Font License 1.1 (its licence ships next to it in `prohori/reports/fonts/`). Characters of
+  other scripts, and symbols such as arrows and check marks, are not in the font and show as
+  empty boxes.
+- **Long incidents.** The PDF lists the first 1,000 timeline entries and says how many more
+  there are; the other formats list them all. Long words without spaces are broken across
+  lines instead of running off the page.
+- **Metadata.** The document title is `Incident <id>`; author, subject and keywords are empty,
+  and no creation time or random document id is written, so the same incident gives the same
+  bytes.
 
 ## Sections
 
@@ -91,6 +121,11 @@ Everything in an incident may come from attacker-controlled log lines or third-p
   fence longer than any backtick run in the value.
 - **CSV:** cells starting with `=`, `+`, `-`, `@`, a tab or a carriage return (or the full-width
   forms of the first four) are prefixed with `'`, so spreadsheets show them as text.
+- **PDF:** ReportLab reads its paragraph text as markup, where `<img src>` would embed a local
+  file or a URL, `<a href>` would make a link and `<font>` would change the layout. Every value
+  is XML-escaped first, so such tags appear as text; the PDF has no links, images, scripts or
+  attachments (a test checks for them).
 - Templates are packaged with Prohori; custom templates are not accepted.
 - Tests feed a hostile incident (`<script>`, Markdown links, `=HYPERLINK(...)`, ANSI escapes,
-  injected headings and table pipes in every text field) through every format.
+  injected headings and table pipes in every text field) through every format, and ReportLab
+  tags (`<img>`, `<onDraw>`, `<a>`, `<font>`, entities) through the PDF.

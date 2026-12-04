@@ -122,8 +122,8 @@ on macOS (Python 3.13), and every release is installed and its demo run on all t
   machine-learning code (scikit-learn, pandas, pyarrow), `pip install "prohori[pipeline]"` for
   the streaming pipeline (DuckDB, confluent-kafka, psycopg), `pip install "prohori[llm]"` for the
   Gemini provider of the LLM analyst (google-genai), `pip install "prohori[evtx]"` for native
-  Windows `.evtx` files (evtx), and `pip install "prohori[all]"` for all of
-  them. The base install never needs them.
+  Windows `.evtx` files (evtx), `pip install "prohori[pdf]"` for PDF reports (ReportLab with
+  HarfBuzz shaping), and `pip install "prohori[all]"` for all of them. The base install never needs them.
 - **As a Docker image:** `docker run --rm ghcr.io/utshabasak/prohori:latest demo` runs the same
   command line with the pipeline extra, for linux/amd64 and linux/arm64. Mount a folder to read
   your own logs: `docker run --rm -v "$PWD:/data" ghcr.io/utshabasak/prohori triage /data/auth.log`.
@@ -205,7 +205,7 @@ To see it yourself: `uv run prohori incidents samples/logs/account-takeover.json
 | `prohori enrich IP...` | Geolocation and reputation; `--offline` never uses the network | [ENRICHMENT.md](docs/ENRICHMENT.md) |
 | `prohori intel update` / `list` / `lookup` / `import` | Download free threat-intel blocklists (the only step that uses the network), then look up IPs, domains and URLs offline; enrichment and incidents use them automatically | [ENRICHMENT.md](docs/ENRICHMENT.md#threat-intel-blocklists) |
 | `prohori incidents FILE` | Parse, detect and group alerts into scored incidents; offline enrichment unless `--online` | [INCIDENTS.md](docs/INCIDENTS.md) |
-| `prohori report INCIDENT` | Render an incident as `md`, `html`, `json` or `csv`; `--redact`, `--redact-ips` | [REPORTS.md](docs/REPORTS.md) |
+| `prohori report INCIDENT` | Render an incident as `md`, `html`, `json`, `csv` or `pdf` (Bangla shaped; `pdf` extra); `--redact`, `--redact-ips` | [REPORTS.md](docs/REPORTS.md) |
 | `prohori explain INCIDENT` | Explain an incident with an LLM (Gemini, a local Ollama model or an OpenAI-compatible server); off by default, redacted before sending, `--show-payload` to check first | [LLM_ANALYST.md](docs/LLM_ANALYST.md) |
 | `prohori ask "QUESTION"` | Answer from ATT&CK and the runbooks (and an incident with `-f`); offline it shows the best sources; answers citing unknown values are rejected | [LLM_ANALYST.md](docs/LLM_ANALYST.md#sources-and-tools) |
 | `prohori simulate SCENARIO --out DIR` | Write a labelled attack scenario (`--list`, `--seed`, `--variant heldout`, `--set`) | [SIMULATOR.md](docs/SIMULATOR.md) |
@@ -797,7 +797,7 @@ Prohori is honest about what it does not do:
 | v1.0.1 | Fixes from a full review: stricter redaction and answer checks, parser and output-path robustness, safer stack shutdown and Airflow parameters, signed provenance for release files | Released |
 | v1.1.0 | Hardening: new licence (PolyForm Strict), deterministic stream rebuilds, evasion-resistant per-account sign-in rules with a before-and-after score, warehouse and broker hardening, safer model files, a cross-dataset generalisation study, logins for the stack, SBOMs, suppressions and allow-lists | Released |
 | v1.2.0 | More log sources: Suricata `eve.json` and Zeek `conn.log` with six network rules; Windows Security events (and `.evtx`), Sysmon and the systemd journal with ten Windows and host rules; AWS CloudTrail and gzip input with eight cloud rules; a Sigma rule importer; three new simulator scenarios | Released |
-| Next | Analysis: offline threat-intel blocklists (done), impossible travel and per-account baselines, local and OpenAI-compatible LLM providers (done), PDF reports and alert forwarding | In progress |
+| Next | Analysis: offline threat-intel blocklists (done), impossible travel and per-account baselines, local and OpenAI-compatible LLM providers (done), PDF reports (done) and alert forwarding | In progress |
 | v1.3.0 to v1.7.0 | A real-time defender for your own PC: a Windows security checkup, behaviour-based detection with reversible containment, ransomware, network, spyware, boot and device defenses, a guard for AI coding agents and MCP tools, supply-chain and phishing checks, attack drills, Linux | Planned |
 | v1.8.0, v2.0.0 | A desktop security assistant, web UI, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 
