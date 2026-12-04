@@ -81,7 +81,8 @@ def test_markdown_has_every_section(sample: Incident) -> None:
 
 def test_output_is_deterministic(sample: Incident) -> None:
     for fmt in ReportFormat:
-        assert render_bytes(sample, fmt) == render_bytes(sample, fmt)
+        first, second = render_bytes(sample, fmt), render_bytes(sample, fmt)
+        assert first == second, fmt
 
 
 # ---------------------------------------------------------------- injection
