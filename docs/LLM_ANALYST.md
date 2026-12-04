@@ -446,6 +446,10 @@ Never commit the key. gitleaks checks every commit for it.
   ATT&CK's may find weaker sources.
 - **Local models are not evaluated yet.** The results above cover Gemini and the offline
   systems only.
+- **Thinking models can run out of room.** Prohori does not set Ollama's `think` option, so a
+  model that thinks by default may spend the whole answer length on its reasoning and return
+  nothing (`done_reason` `length`). You then get the local summary; raise
+  `PROHORI_LLM_MAX_OUTPUT_TOKENS`.
 - **Only the minimal OpenAI contract.** A server that accepts only `max_completion_tokens`, as
   some newer hosted models do, refuses the request; Prohori then shows the local summary and the
   server's error.
