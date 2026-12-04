@@ -17,30 +17,39 @@ from prohori.llm import MissingExtraError
 from prohori.llm.explain import Explanation, ask, explain
 from prohori.llm.payload import Payload, PayloadError, build_payload
 from prohori.llm.provider import (
-    GeminiProvider,
     MockProvider,
     NoneProvider,
     Provider,
     ProviderError,
+    make_provider,
 )
 from prohori.llm.settings import LLMSettings, ProviderName, Tier
 from prohori.schema import Incident
 
 OFF_MESSAGE = (
     "The LLM analyst is off (PROHORI_LLM_PROVIDER=none), so nothing was sent. To use it, set "
-    "PROHORI_LLM_PROVIDER=gemini and GEMINI_API_KEY in the environment or .env, or pass "
-    "--provider; see docs/LLM_ANALYST.md. 'prohori report' and --show-payload work offline."
+    "PROHORI_LLM_PROVIDER to ollama (a model on this machine), gemini or openai-compatible in "
+    "the environment or .env, or pass --provider; see docs/LLM_ANALYST.md. 'prohori report' and "
+    "--show-payload work offline."
 )
 FREE_TIER_NOTICE = (
     "Note: on the Gemini API free tier, Google may use what is sent to improve its products. "
     "The incident was redacted first; set PROHORI_LLM_TIER=paid once billing is enabled."
 )
 
+LOCAL_NOTICE = "Using a model on this machine ({host}); nothing leaves it."
+REMOTE_NOTICE = (
+    "Note: the redacted incident is sent to {host}; that server's terms decide how it is used."
+)
+
 ProviderOption = Annotated[
     ProviderName | None,
     typer.Option(
         "--provider",
-        help="none, mock or gemini (default: PROHORI_LLM_PROVIDER, else none).",
+        help=(
+            "none, mock, gemini, ollama or openai-compatible "
+            "(default: PROHORI_LLM_PROVIDER, else none)."
+        ),
         show_default=False,
     ),
 ]
@@ -229,9 +238,7 @@ def _session(
     if name is ProviderName.MOCK:
         return MockProvider(), None, None
     try:
-        provider = GeminiProvider(
-            settings.api_key, model or settings.model, timeout=settings.timeout
-        )
+        provider = make_provider(name.value, settings, model)
     except (MissingExtraError, ProviderError) as exc:
         return NoneProvider(), str(exc), None
     from prohori.enrich.cache import EnrichmentCache
@@ -239,8 +246,14 @@ def _session(
     budget = DailyBudget(
         f"llm:{provider.name}", settings.daily_requests, EnrichmentCache(cache_path)
     )
-    if settings.tier is Tier.FREE:
-        typer.echo(FREE_TIER_NOTICE, err=True)
+    endpoint = getattr(provider, "endpoint", None)
+    if name is ProviderName.GEMINI:
+        if settings.tier is Tier.FREE:
+            typer.echo(FREE_TIER_NOTICE, err=True)
+    elif endpoint is not None and not provider.sends_data:
+        typer.echo(LOCAL_NOTICE.format(host=endpoint.host), err=True)
+    elif endpoint is not None:
+        typer.echo(REMOTE_NOTICE.format(host=endpoint.host), err=True)
     return provider, None, budget
 
 

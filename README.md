@@ -206,7 +206,7 @@ To see it yourself: `uv run prohori incidents samples/logs/account-takeover.json
 | `prohori intel update` / `list` / `lookup` / `import` | Download free threat-intel blocklists (the only step that uses the network), then look up IPs, domains and URLs offline; enrichment and incidents use them automatically | [ENRICHMENT.md](docs/ENRICHMENT.md#threat-intel-blocklists) |
 | `prohori incidents FILE` | Parse, detect and group alerts into scored incidents; offline enrichment unless `--online` | [INCIDENTS.md](docs/INCIDENTS.md) |
 | `prohori report INCIDENT` | Render an incident as `md`, `html`, `json` or `csv`; `--redact`, `--redact-ips` | [REPORTS.md](docs/REPORTS.md) |
-| `prohori explain INCIDENT` | Explain an incident with an LLM; off by default, redacted before sending, `--show-payload` to check first; `llm` extra | [LLM_ANALYST.md](docs/LLM_ANALYST.md) |
+| `prohori explain INCIDENT` | Explain an incident with an LLM (Gemini, a local Ollama model or an OpenAI-compatible server); off by default, redacted before sending, `--show-payload` to check first | [LLM_ANALYST.md](docs/LLM_ANALYST.md) |
 | `prohori ask "QUESTION"` | Answer from ATT&CK and the runbooks (and an incident with `-f`); offline it shows the best sources; answers citing unknown values are rejected | [LLM_ANALYST.md](docs/LLM_ANALYST.md#sources-and-tools) |
 | `prohori simulate SCENARIO --out DIR` | Write a labelled attack scenario (`--list`, `--seed`, `--variant heldout`, `--set`) | [SIMULATOR.md](docs/SIMULATOR.md) |
 | `prohori score FLOWS --model NAME` | Score a CSV of network flows with a saved model; needs the `ml` extra (`--fpr`, `--top`, `-f json`) | [CLI.md](docs/CLI.md#prohori-score) |
@@ -642,15 +642,23 @@ each one in the stack. Details: [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md).
 
 ## LLM analyst (optional)
 
-`prohori explain` and `prohori ask` can use a language model (Gemini, or an offline mock) to
-explain an incident or answer a question from ATT&CK and the runbooks. They are off by default
-and use the `llm` extra.
+`prohori explain` and `prohori ask` can use a language model to explain an incident or answer a
+question from ATT&CK and the runbooks. They are off by default. The providers are Gemini (`llm`
+extra), a model on your own machine through Ollama (nothing leaves it), any server with the
+OpenAI chat-completions interface, and an offline mock.
+
+```bash
+export PROHORI_LLM_PROVIDER=ollama PROHORI_LLM_MODEL=llama3.2   # a model you pulled with Ollama
+prohori explain samples/incidents/INC-50346218c2074354.json
+```
 
 - **Redacted:** usernames and emails are replaced with pseudonyms, and event descriptions are
   never sent.
 - **Fenced:** text from logs is marked as data.
 - **Checked:** an answer that names an address, id, technique or link that is not in the
   incident or its sources is rejected, and the local summary is shown instead.
+- **Local stays local:** a loopback server is marked as sending nothing; Ollama on another
+  machine needs `PROHORI_LLM_ALLOW_REMOTE=true`.
 
 An offline evaluation scores recorded answers against hand-written references. It counts factual
 errors, missing indicators and whether injected instructions were followed:
@@ -694,8 +702,9 @@ How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORM
 
 - **Offline by default.** Nothing leaves the machine unless you configure API keys and, for
   incidents, pass `--online`. The LLM analyst (`prohori explain`) is off unless you set
-  `PROHORI_LLM_PROVIDER`; when on, it sends a redacted summary of one incident, and on Gemini's
-  free tier Google may use what is sent ([docs/LLM_ANALYST.md](docs/LLM_ANALYST.md)). Tests
+  `PROHORI_LLM_PROVIDER`; when on, it gives a redacted summary of one incident to the model
+  (with `ollama` on this machine, nothing leaves it), and on Gemini's free tier Google may use
+  what is sent ([docs/LLM_ANALYST.md](docs/LLM_ANALYST.md)). Tests
   block real network access.
 - **Private, reserved and documentation IP addresses are never sent** to outside services, even
   when keys are configured. VirusTotal keeps the addresses it is asked about, so querying is a
@@ -732,7 +741,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Warehouse models](docs/WAREHOUSE.md) | dbt models, data-quality checks, labels and model results, results on the simulator |
 | [Dashboards](docs/DASHBOARD.md) | The Grafana dashboards: panels, set-up, access, time range, changing a dashboard |
 | [Scheduled jobs](docs/ORCHESTRATION.md) | The Airflow DAGs: backfill, data quality, nightly evaluation, digest, enrichment refresh |
-| [LLM analyst](docs/LLM_ANALYST.md) | `prohori explain` and `ask`: what is sent, redaction, sources and tools, prompt-injection defences and answer checks, providers, limits, data-use terms |
+| [LLM analyst](docs/LLM_ANALYST.md) | `prohori explain` and `ask`: what is sent, redaction, sources and tools, prompt-injection defences and answer checks, providers (Gemini, Ollama, OpenAI-compatible), limits, data-use terms |
 | [Performance](docs/PERFORMANCE.md) | Throughput and peak memory on logs of a million lines, and how they are measured |
 | [Threat model](docs/THREAT_MODEL.md) | Assets, trust boundaries, threats, the controls for each and the residual risks |
 | [Decisions](docs/DECISIONS.md) | Architecture decision records |
@@ -788,7 +797,7 @@ Prohori is honest about what it does not do:
 | v1.0.1 | Fixes from a full review: stricter redaction and answer checks, parser and output-path robustness, safer stack shutdown and Airflow parameters, signed provenance for release files | Released |
 | v1.1.0 | Hardening: new licence (PolyForm Strict), deterministic stream rebuilds, evasion-resistant per-account sign-in rules with a before-and-after score, warehouse and broker hardening, safer model files, a cross-dataset generalisation study, logins for the stack, SBOMs, suppressions and allow-lists | Released |
 | v1.2.0 | More log sources: Suricata `eve.json` and Zeek `conn.log` with six network rules; Windows Security events (and `.evtx`), Sysmon and the systemd journal with ten Windows and host rules; AWS CloudTrail and gzip input with eight cloud rules; a Sigma rule importer; three new simulator scenarios | Released |
-| Next | Analysis: offline threat-intel blocklists (done), impossible travel and per-account baselines, local and OpenAI-compatible LLM providers, PDF reports and alert forwarding | In progress |
+| Next | Analysis: offline threat-intel blocklists (done), impossible travel and per-account baselines, local and OpenAI-compatible LLM providers (done), PDF reports and alert forwarding | In progress |
 | v1.3.0 to v1.7.0 | A real-time defender for your own PC: a Windows security checkup, behaviour-based detection with reversible containment, ransomware, network, spyware, boot and device defenses, a guard for AI coding agents and MCP tools, supply-chain and phishing checks, attack drills, Linux | Planned |
 | v1.8.0, v2.0.0 | A desktop security assistant, web UI, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 

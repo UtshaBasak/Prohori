@@ -24,7 +24,8 @@ addresses with outside services, and writes reports. Optional parts:
 - a streaming pipeline (lite mode on one machine, or a Docker stack with a broker, PostgreSQL,
   dbt, Grafana and Airflow);
 - flow models trained on public datasets;
-- an LLM analyst that sends a redacted incident to Gemini.
+- an LLM analyst that gives a redacted incident to a model: Gemini, an OpenAI-compatible server
+  or a local Ollama model.
 
 It runs as the user who starts it, on that user's machine, and never blocks, disables or changes
 anything outside its own output.
@@ -35,7 +36,7 @@ anything outside its own output.
 | ------- | ---------------- |
 | The analyst's machine | Prohori runs on it with the user's rights |
 | Log content | Holds account names, emails and addresses of real people |
-| API keys (AbuseIPDB, VirusTotal, MaxMind, Gemini) | Quota and accounts belong to the user |
+| API keys (AbuseIPDB, VirusTotal, MaxMind, Gemini, an OpenAI-compatible server) | Quota and accounts belong to the user |
 | Reports and shared outputs | Read by other people, in browsers, editors and spreadsheets |
 | Detection results | An analyst acts on them; a hidden or invented finding misleads |
 | The enrichment cache and the warehouse | Local copies of third-party data and of events |
@@ -47,8 +48,10 @@ anything outside its own output.
    the user agent and the username they try.
 2. **Rule, mapping, model and dataset files.** Supplied by the user, possibly copied from
    elsewhere.
-3. **Outside services.** Enrichment providers and Gemini receive data from Prohori and send
-   answers back; the answers are untrusted. Downloaded blocklists are untrusted too: fixed
+3. **Outside services.** Enrichment providers and LLM servers receive data from Prohori and send
+   answers back; the answers are untrusted, a local model's too. An LLM server counts as local
+   only at `localhost` or a loopback address; redirects are never followed and another machine
+   needs https or `PROHORI_LLM_ALLOW_REMOTE=true` (`llm/endpoint.py`). Downloaded blocklists are untrusted too: fixed
    HTTPS URLs, no redirects, size caps, format and count checks, and a failed or malformed
    download never replaces a stored list (`intel/update.py`).
 4. **Output consumers.** Browsers, Markdown viewers, spreadsheets and terminals render what

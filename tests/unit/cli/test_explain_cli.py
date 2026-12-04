@@ -3,6 +3,7 @@
 """``prohori explain``: off by default, the payload preview, mock answers and fallbacks."""
 
 import json
+import secrets
 from pathlib import Path
 
 import pytest
@@ -80,9 +81,12 @@ def test_gemini_with_a_key_warns_about_the_free_tier(
 
     monkeypatch.setattr(
         explain_cli,
-        "GeminiProvider",
-        lambda key, model, timeout: GeminiProvider(
-            key, model, timeout=timeout, client=_client(_answer("## Summary\nfrom gemini"))
+        "make_provider",
+        lambda name, settings, model: GeminiProvider(
+            settings.api_key,
+            model or settings.model_for(name),
+            timeout=settings.timeout,
+            client=_client(_answer("## Summary\nfrom gemini")),
         ),
     )
     result = runner.invoke(app, ["explain", str(incident_file)])
@@ -151,3 +155,101 @@ def test_explain_reports_a_rejected_answer(
     assert "the answer was rejected" in result.stderr
     assert "198.51.100.250" in result.stderr
     assert "## Summary" in result.stdout
+
+
+PROVIDERS = ["none", "mock", "gemini", "ollama", "openai-compatible"]
+
+
+def test_show_payload_is_identical_for_every_provider(
+    incident_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The redaction key and fence nonce are random per run; fix them to compare runs.
+    monkeypatch.setattr(payload_module, "new_nonce", lambda: "0123abcd")
+    monkeypatch.setattr(secrets, "token_bytes", lambda n: b"k" * n)
+    monkeypatch.setenv("PROHORI_LLM_BASE_URL", "https://api.example.com/v1")  # not even checked
+    shown = {
+        name: runner.invoke(
+            app, ["explain", str(incident_file), "--show-payload", "--provider", name]
+        )
+        for name in PROVIDERS
+    }
+    for name, result in shown.items():
+        assert result.exit_code == 0, (name, result.output)
+        assert "nothing was sent" in result.stderr
+    assert len({r.stdout for r in shown.values()}) == 1
+    assert USER not in shown["ollama"].stdout
+
+
+def _fake_http(monkeypatch: pytest.MonkeyPatch, answer: dict[str, object]) -> list[str]:
+    """Route the CLI's providers to an in-process fake server; return the URLs requested."""
+    import httpx
+
+    from prohori.llm import provider as provider_module
+
+    urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        urls.append(str(request.url))
+        return httpx.Response(200, json=answer)
+
+    monkeypatch.setattr(
+        provider_module,
+        "make_client",
+        lambda endpoint, timeout: httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    return urls
+
+
+def test_ollama_runs_locally(incident_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    urls = _fake_http(
+        monkeypatch,
+        {
+            "message": {"content": "## Summary\nfrom ollama"},
+            "prompt_eval_count": 5,
+            "eval_count": 2,
+        },
+    )
+    monkeypatch.setenv("PROHORI_LLM_MODEL", "llama3.2")
+    result = runner.invoke(
+        app, ["explain", str(incident_file), "--provider", "ollama", "--max-tool-calls", "0"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "a model on this machine (127.0.0.1); nothing leaves it" in result.stderr
+    assert "by ollama (llama3.2, 5 tokens in, 2 out)" in result.stderr
+    assert "free tier" not in result.stderr
+    assert "from ollama" in result.stdout
+    assert urls == ["http://127.0.0.1:11434/api/chat"]
+
+
+def test_ollama_needs_a_model_and_a_local_url(
+    incident_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    urls = _fake_http(monkeypatch, {})
+    no_model = runner.invoke(app, ["explain", str(incident_file), "--provider", "ollama"])
+    assert no_model.exit_code == 0, no_model.output
+    assert "nothing was sent: PROHORI_LLM_MODEL is not set" in no_model.stderr
+    monkeypatch.setenv("PROHORI_LLM_BASE_URL", "http://192.0.2.7:11434")
+    remote = runner.invoke(
+        app, ["explain", str(incident_file), "--provider", "ollama", "--model", "m"]
+    )
+    assert "nothing was sent" in remote.stderr
+    assert "PROHORI_LLM_ALLOW_REMOTE" in remote.stderr
+    assert "## Summary" in remote.stdout
+    assert urls == []
+
+
+def test_openai_compatible_remote_warns(
+    incident_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    urls = _fake_http(monkeypatch, {"choices": [{"message": {"content": "## Summary\nhosted"}}]})
+    monkeypatch.setenv("PROHORI_LLM_PROVIDER", "openai-compatible")
+    monkeypatch.setenv("PROHORI_LLM_BASE_URL", "https://api.example.com/v1")
+    monkeypatch.setenv("PROHORI_LLM_MODEL", "some-model")
+    monkeypatch.setenv("PROHORI_LLM_API_KEY", SECRET_KEY)
+    result = runner.invoke(app, ["explain", str(incident_file), "--max-tool-calls", "0"])
+    assert result.exit_code == 0, result.output
+    assert "sent to api.example.com" in result.stderr
+    assert "by openai-compatible (some-model)" in result.stderr
+    assert "hosted" in result.stdout
+    assert SECRET_KEY not in result.output
+    assert urls == ["https://api.example.com/v1/chat/completions"]

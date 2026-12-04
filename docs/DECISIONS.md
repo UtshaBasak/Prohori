@@ -2781,3 +2781,45 @@ had to sit in the same file as the rules it names.
 values). macOS process creation (67 rules) needs Apple's Endpoint Security events, which the
 endpoint steps cover. Nothing in the simulator writes these logs, so they are tested with the
 hand-written samples and fixtures only.
+
+## ADR-0057: Local and OpenAI-compatible LLM providers (step 39)
+
+- **Date:** 2026-12-04
+- **Status:** Accepted
+
+**Context.** The LLM analyst had one real provider, Gemini, so every explanation left the
+machine. Analysts who may not send incidents anywhere need a model on their own machine, and
+others use a hosted or self-hosted server with the OpenAI chat-completions interface.
+
+**Decision.**
+
+- **Two providers without an SDK.** `ollama` calls Ollama's `/api/chat` (not streamed) and
+  `openai-compatible` calls `<base URL>/chat/completions`, both with `httpx`, already a core
+  dependency. They are given the same `Request` as Gemini, so redaction, fencing, the tools, the
+  answer checks and the fallback do not change, and `--show-payload` is identical for every
+  provider. Only the minimal documented contract is used (`model`, `messages` with a system and
+  a user message, `max_tokens`, `temperature`; Ollama's `num_predict` and `temperature`), since
+  servers differ beyond it.
+- **"Sends data" is decided per endpoint.** A request stays on the machine only when the base
+  URL's host is `localhost` or a literal loopback address. Host names are never resolved, so a
+  name that points at this machine still counts as sending (the safe direction, and no DNS
+  rebinding). A local provider reports `sent: false`.
+- **Another machine is an explicit choice.** Ollama has no TLS or keys, so a non-loopback Ollama
+  URL needs `PROHORI_LLM_ALLOW_REMOTE=true`. An OpenAI-compatible server on another machine is
+  allowed over https; plain http needs the same setting. User names and passwords in the URL,
+  queries and fragments are refused.
+- **Hardened client.** No redirects are followed (a redirect could leave the machine), proxies
+  from the environment are ignored for a loopback URL, TLS is verified, answers over 1 MiB are
+  refused, and errors drop the key and any bearer token.
+- **The budget counts every real request.** `PROHORI_LLM_DAILY_REQUESTS` now applies to local
+  providers too (it was spent only for providers that send). It also bounds runaway tool rounds;
+  raise it for a local model.
+- **No default model** for the new providers: `PROHORI_LLM_MODEL` (or `--model`) is required,
+  and its absence gives the local fallback with that reason, rather than asking a local server
+  for a Gemini model name.
+
+**Consequences.** The analyst can run fully offline with Ollama. No local model is installed on
+the development machine, so the evaluation has no Ollama recording; `python -m
+prohori.llm.evaluate record --system ollama` records one when a model is available. Servers
+that accept only `max_completion_tokens` (some newer hosted models) refuse the request; the
+fallback then says why.

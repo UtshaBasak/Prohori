@@ -17,9 +17,24 @@ from prohori.enrich.config import ConfigError, read_env_file
 
 #: Every variable the LLM analyst reads, with its meaning.
 ENV_VARS: dict[str, str] = {
-    "PROHORI_LLM_PROVIDER": "none (default: nothing is sent), mock (offline, for tests) or gemini",
-    "PROHORI_LLM_MODEL": "Model name for the provider (default gemini-3.5-flash-lite)",
+    "PROHORI_LLM_PROVIDER": (
+        "none (default: nothing is sent), mock (offline, for tests), gemini, ollama or "
+        "openai-compatible"
+    ),
+    "PROHORI_LLM_MODEL": (
+        "Model name for the provider (default gemini-3.5-flash-lite for gemini; required for "
+        "ollama and openai-compatible)"
+    ),
     "GEMINI_API_KEY": "Gemini API key from Google AI Studio (needed for the gemini provider)",
+    "PROHORI_LLM_BASE_URL": (
+        "Server URL for ollama (default http://127.0.0.1:11434) or openai-compatible "
+        "(required, with the version path, such as http://127.0.0.1:1234/v1)"
+    ),
+    "PROHORI_LLM_API_KEY": "Bearer key for openai-compatible (optional; local servers need none)",
+    "PROHORI_LLM_ALLOW_REMOTE": (
+        "true to let ollama, or openai-compatible over plain http, use another machine "
+        "(default false)"
+    ),
     "PROHORI_LLM_TIER": "free (default; Google may use what is sent) or paid (billing enabled)",
     "PROHORI_LLM_MASK_IPS": "true to replace IP addresses with pseudonyms too (default false)",
     "PROHORI_LLM_DAILY_REQUESTS": "Requests per UTC day before falling back (default 20)",
@@ -38,6 +53,8 @@ class ProviderName(StrEnum):
     NONE = "none"
     MOCK = "mock"
     GEMINI = "gemini"
+    OLLAMA = "ollama"
+    OPENAI_COMPATIBLE = "openai-compatible"
 
 
 class Tier(StrEnum):
@@ -48,8 +65,11 @@ class Tier(StrEnum):
 @dataclass(frozen=True)
 class LLMSettings:
     provider: ProviderName = ProviderName.NONE
-    model: str = DEFAULT_MODEL
+    model: str = ""  # empty: the provider's default (see model_for)
     api_key: str = field(default="", repr=False)
+    base_url: str = ""
+    llm_api_key: str = field(default="", repr=False)
+    allow_remote: bool = False
     tier: Tier = Tier.FREE
     mask_ips: bool = False
     daily_requests: int = 20
@@ -72,8 +92,11 @@ class LLMSettings:
         )
         return cls(
             provider=_choice(values, "PROHORI_LLM_PROVIDER", ProviderName, ProviderName.NONE),
-            model=values.get("PROHORI_LLM_MODEL", "").strip() or DEFAULT_MODEL,
+            model=values.get("PROHORI_LLM_MODEL", "").strip(),
             api_key=values.get("GEMINI_API_KEY", "").strip(),
+            base_url=values.get("PROHORI_LLM_BASE_URL", "").strip(),
+            llm_api_key=values.get("PROHORI_LLM_API_KEY", "").strip(),
+            allow_remote=_flag(values, "PROHORI_LLM_ALLOW_REMOTE"),
             tier=_choice(values, "PROHORI_LLM_TIER", Tier, Tier.FREE),
             mask_ips=_flag(values, "PROHORI_LLM_MASK_IPS"),
             daily_requests=_count(values, "PROHORI_LLM_DAILY_REQUESTS", 20, minimum=0),
@@ -81,6 +104,12 @@ class LLMSettings:
             max_output_tokens=_count(values, "PROHORI_LLM_MAX_OUTPUT_TOKENS", 1024, minimum=64),
             timeout=float(_count(values, "PROHORI_LLM_TIMEOUT", 60, minimum=1)),
         )
+
+    def model_for(self, provider: str) -> str:
+        """The configured model, else the provider's default (only gemini has one)."""
+        if self.model:
+            return self.model
+        return DEFAULT_MODEL if provider == ProviderName.GEMINI else ""
 
 
 def _choice(values: Mapping[str, str], key: str, kind: type[E], default: E) -> E:

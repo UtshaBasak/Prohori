@@ -8,11 +8,12 @@ with a call limit. The answer is then **validated**: every IP address, email, ps
 incident, rule and technique id it cites must exist in the incident's structured fields or in
 the sources, and links may only point to attack.mitre.org; otherwise it is rejected.
 
-The daily request budget is spent before every request, so failed requests and tool rounds
-count. Any provider problem, tool misuse or a rejected answer gives a local answer instead (the
-incident's own summary, or the best sources for a question), with the reason and whether
-anything was sent. :class:`prohori.llm.payload.RedactionError` is the one exception: then
-nothing may be sent and the caller must say so.
+The daily request budget is spent before every request (to any provider given one, local or
+not), so failed requests and tool rounds count. Any provider problem, tool misuse or a
+rejected answer gives a local answer instead (the incident's own summary, or the best sources
+for a question), with the reason and whether anything was sent.
+:class:`prohori.llm.payload.RedactionError` is the one exception: then nothing may be sent and
+the caller must say so.
 """
 
 from collections.abc import Callable, Sequence
@@ -197,7 +198,9 @@ def _run(
     sent = [False]
 
     def before_request() -> None:
-        if provider.sends_data and budget is not None:
+        # Every request to a real provider counts, a local one too: the budget also bounds
+        # runaway tool rounds. Only mock and replay providers are given no budget.
+        if budget is not None:
             budget.spend()
         sent[0] = sent[0] or provider.sends_data
 

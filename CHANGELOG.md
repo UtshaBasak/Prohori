@@ -91,9 +91,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   SigmaHQ's 3,164 rules convert.
 - PowerShell script blocks logged in parts: each part starts with the end of the part before,
   so text split between two parts is matched.
+- **Two more LLM providers** (ADR-0057). `ollama` runs the analyst with a model on this machine
+  (`/api/chat` at `http://127.0.0.1:11434` by default) and `openai-compatible` calls any server
+  with the OpenAI `/chat/completions` interface (`PROHORI_LLM_BASE_URL`, optional
+  `PROHORI_LLM_API_KEY`). Both use `httpx` without an SDK and get the same redacted, fenced
+  request, tools, answer checks and fallback as Gemini. A loopback server is marked as sending
+  nothing off the machine; Ollama on another machine needs `PROHORI_LLM_ALLOW_REMOTE=true`, and
+  an OpenAI-compatible server there needs https. Redirects are never followed and answers over
+  1 MiB are refused. `python -m prohori.llm.evaluate record --system ollama` records a local
+  model.
 
 ### Changed
 
+- The LLM daily request budget now counts requests to every real provider, a local one too.
+  `PROHORI_LLM_MODEL` is empty in `.env.example`; Gemini still defaults to
+  `gemini-3.5-flash-lite`.
 - Incidents list the addresses and accounts of sensitive account changes in their entities, so a
   change from another address than the sign-in is named and redacted like the rest.
 - **Sequence rules follow the latest first step** (ADR-0051). While a sequence waits for its

@@ -4,7 +4,8 @@
 happened, why it matters, the evidence, what to do next and what is uncertain. `prohori ask`
 answers a question from ATT&CK and Prohori's runbooks, about an incident if you give one. Both
 are **opt-in and off by default**. Everything Prohori does works without them, and
-`prohori report` already writes a full report offline.
+`prohori report` already writes a full report offline. With [Ollama](#running-a-local-model),
+the model runs on your own machine and nothing leaves it.
 
 ```bash
 pip install "prohori[llm]"                                   # or: uv sync --extra llm
@@ -14,6 +15,13 @@ prohori explain samples/incidents/INC-50346218c2074354.json
 prohori ask "How should I respond to password spraying?"      # offline: shows the best sources
 ```
 
+Or fully local, with a model served by Ollama on this machine:
+
+```bash
+export PROHORI_LLM_PROVIDER=ollama PROHORI_LLM_MODEL=llama3.2   # any model you have pulled
+prohori explain samples/incidents/INC-50346218c2074354.json
+```
+
 ## Contents
 
 - [Before you turn it on](#before-you-turn-it-on)
@@ -21,6 +29,8 @@ prohori ask "How should I respond to password spraying?"      # offline: shows t
 - [Sources and tools](#sources-and-tools)
 - [Prompt injection and answer checks](#prompt-injection-and-answer-checks)
 - [Providers and settings](#providers-and-settings)
+- [Running a local model](#running-a-local-model)
+- [OpenAI-compatible servers](#openai-compatible-servers)
 - [Limits and fallback](#limits-and-fallback)
 - [Output](#output)
 - [Evaluation](#evaluation)
@@ -37,7 +47,11 @@ prohori ask "How should I respond to password spraying?"      # offline: shows t
 - **Only send what you may share.** Redaction (below) removes account names, ids and email
   addresses, and optionally IP addresses. It does not make every incident safe to share: rule
   titles, timestamps, enrichment data and the shape of an attack still go out.
-- **Check first.** `--show-payload` prints exactly what would be sent and sends nothing.
+- **Check first.** `--show-payload` prints exactly what would be sent and sends nothing. The
+  payload is the same for every provider.
+- **A local model sends nothing.** With `ollama`, or `openai-compatible` on a loopback address,
+  the request goes to a server on this machine. Redaction still happens, so the model never sees
+  real account names either way.
 
 ## What is sent
 
@@ -143,14 +157,23 @@ that rules quote. Prohori assumes some of it will try to instruct the model.
 | `none` (default) | No | Prints that the analyst is off and exits 0 |
 | `mock` | No | Answers offline from the payload, for tests and demonstrations |
 | `gemini` | Yes | Calls the Gemini Developer API with the official `google-genai` SDK (`llm` extra) |
+| `ollama` | No, on this machine | Calls a local [Ollama](#running-a-local-model) server over HTTP; another machine needs `PROHORI_LLM_ALLOW_REMOTE=true` |
+| `openai-compatible` | Only to another machine | Calls any server with the OpenAI `/chat/completions` interface ([below](#openai-compatible-servers)) |
+
+"On this machine" means the URL's host is `localhost` or a loopback address (`127.0.0.1`,
+`::1`). Host names are never looked up, so any other name counts as another machine, and
+Prohori says the request was sent.
 
 Settings come from the environment or `.env` (environment wins); see `.env.example`:
 
 | Variable | Default | Meaning |
 | ---------- | --------- | --------- |
-| `PROHORI_LLM_PROVIDER` | `none` | `none`, `mock` or `gemini` (`--provider` overrides it) |
+| `PROHORI_LLM_PROVIDER` | `none` | `none`, `mock`, `gemini`, `ollama` or `openai-compatible` (`--provider` overrides it) |
+| `PROHORI_LLM_MODEL` | `gemini-3.5-flash-lite` for `gemini` | The model name (`--model` overrides it); required for `ollama` and `openai-compatible` |
 | `GEMINI_API_KEY` | | Key from Google AI Studio |
-| `PROHORI_LLM_MODEL` | `gemini-3.5-flash-lite` | Any Gemini model name (`--model` overrides it) |
+| `PROHORI_LLM_BASE_URL` | `http://127.0.0.1:11434` for `ollama` | Server URL; required for `openai-compatible`, with the version path (`http://127.0.0.1:1234/v1`) |
+| `PROHORI_LLM_API_KEY` | | Bearer key for `openai-compatible`; local servers usually need none |
+| `PROHORI_LLM_ALLOW_REMOTE` | `false` | Lets `ollama`, or `openai-compatible` over plain http, use another machine |
 | `PROHORI_LLM_TIER` | `free` | `paid` once billing is enabled; only turns off the free-tier reminder |
 | `PROHORI_LLM_MASK_IPS` | `false` | Also redact IP addresses |
 | `PROHORI_LLM_DAILY_REQUESTS` | `20` | Requests per UTC day before Prohori stops asking |
@@ -184,18 +207,73 @@ with these settings:
 - the configured timeout;
 - the SDK's own retries turned off, so one explanation is one request.
 
+## Running a local model
+
+[Ollama](https://ollama.com/) serves open models on your own machine. Prohori talks to it over
+HTTP without any SDK, so no extra is needed:
+
+1. Install Ollama and pull a model, for example `ollama pull llama3.2`.
+2. Set `PROHORI_LLM_PROVIDER=ollama` and `PROHORI_LLM_MODEL=llama3.2` (in the environment or
+   `.env`).
+3. Run `prohori explain INCIDENT`. stderr says the model runs on this machine.
+
+Prohori sends one `POST /api/chat` per request with `"stream": false`, the system instruction
+and the prompt as two messages, and `options.temperature` and `options.num_predict` (the
+longest answer). It reads `message.content`, `done_reason` and the token counts
+`prompt_eval_count` and `eval_count`. Ollama's API reference was checked on 2026-12-04:
+<https://docs.ollama.com/api/chat>.
+
+Small local models follow the instructions less reliably than hosted ones. The answer checks
+are the same, so an answer that cites an unknown value is still rejected and you get the local
+summary. Answers can be slow on a machine without a GPU; raise `PROHORI_LLM_TIMEOUT` if they
+time out.
+
+**Ollama on another machine** (a GPU server on your network): set `PROHORI_LLM_BASE_URL`, such
+as `http://192.0.2.10:11434`, and `PROHORI_LLM_ALLOW_REMOTE=true`. Without the second setting
+Prohori refuses, since Ollama has no encryption or keys of its own and the redacted incident
+would then cross the network.
+
+## OpenAI-compatible servers
+
+Many servers accept the OpenAI chat-completions interface: local ones such as llama.cpp's
+server, LM Studio and vLLM, and hosted services. Set:
+
+- `PROHORI_LLM_PROVIDER=openai-compatible`;
+- `PROHORI_LLM_BASE_URL` to the URL that comes before `/chat/completions`, including the
+  version path, such as `http://127.0.0.1:8080/v1`;
+- `PROHORI_LLM_MODEL` to a model the server knows;
+- `PROHORI_LLM_API_KEY` if the server needs a key (sent as `Authorization: Bearer ...`).
+
+Prohori uses only the minimal documented contract, since servers differ beyond it. It sends
+`model`, `messages` (a system and a user message), `max_tokens` and `temperature`, and reads
+`choices[0].message.content`, `finish_reason` and `usage.prompt_tokens` /
+`usage.completion_tokens`. A server on another machine must use https; plain http there needs
+`PROHORI_LLM_ALLOW_REMOTE=true`. For a hosted service, its own terms decide what happens to what
+is sent, and Prohori prints a reminder with the host name.
+
+**How requests are made.** Both providers use `httpx` with these settings:
+
+- redirects are never followed, because a redirect could lead off the machine;
+- proxy settings from the environment are ignored for a loopback URL;
+- TLS certificates are checked;
+- answers over 1 MiB are refused;
+- a user name or password in the URL is refused.
+
 ## Limits and fallback
 
 - **Daily budget.** Each request is counted before it is sent, in the same local cache file as
   the enrichment budgets, so a failed request still counts. When the day's budget is used up,
-  nothing is sent.
+  nothing is sent. The budget applies to every provider except `mock`, including a local
+  model, because it also limits runaway tool rounds. Raise `PROHORI_LLM_DAILY_REQUESTS` for a
+  local model.
 - **Fallback.** If the provider cannot answer, `explain` prints a **local summary** written
   from the incident itself, then exits 0. On stderr it says why and whether the request was
   sent. That covers:
-  - no key, or the `llm` extra missing;
+  - no key, no model for `ollama` or `openai-compatible`, or the `llm` extra missing;
+  - a base URL on another machine without `PROHORI_LLM_ALLOW_REMOTE=true`;
   - the budget used up;
-  - Google's rate limit or quota (HTTP 429);
-  - a refused key, a timeout or a connection error;
+  - a rate limit or quota (HTTP 429);
+  - a refused key, a timeout, a redirect or a connection error (such as Ollama not running);
   - an empty or blocked answer, such as a safety filter or the length limit.
 - **Errors never show the key.** Messages are cleaned and shortened.
 
@@ -341,6 +419,10 @@ uv run python scripts/generate_results_table.py
 
 `PROHORI_LLM_DAILY_REQUESTS` (default 20) sets how many requests a day may be used.
 `--max-tool-calls 0` records one request per case. On the free tier Google may use what is sent.
+
+A local model is recorded the same way, with nothing sent off the machine: set
+`PROHORI_LLM_MODEL`, then `record --system ollama` (or `--system openai-compatible`). No local
+model has been recorded yet.
 The cases are synthetic and contain no personal data.
 
 ## Getting a Gemini key
@@ -362,5 +444,12 @@ Never commit the key. gitleaks checks every commit for it.
   from real values, so read answers critically.
 - **Retrieval is lexical.** BM25 matches words, not meaning; a question in other words than
   ATT&CK's may find weaker sources.
-- **One provider.** The interface (`prohori.llm.provider`) is small, so another provider can be
-  added later.
+- **Local models are not evaluated yet.** The results above cover Gemini and the offline
+  systems only.
+- **Thinking models can run out of room.** Prohori does not set Ollama's `think` option, so a
+  model that thinks by default may spend the whole answer length on its reasoning and return
+  nothing (`done_reason` `length`). You then get the local summary; raise
+  `PROHORI_LLM_MAX_OUTPUT_TOKENS`.
+- **Only the minimal OpenAI contract.** A server that accepts only `max_completion_tokens`, as
+  some newer hosted models do, refuses the request; Prohori then shows the local summary and the
+  server's error.
