@@ -36,6 +36,7 @@ import win32serviceutil
 
 from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
+from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.endpoint.sensors.winevent import WinEventSource, WinProbe
 from prohori.endpoint.service import acl
 from prohori.endpoint.service.core import ServiceCore
@@ -128,6 +129,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             probe=WinProbe(),
             own_pids={os.getpid()},
             now=core.machine.now,
+            poller=ProcessPoller(),
         )
 
     return ServiceRunner(open_service_core, open_server, open_sensors=open_sensors)

@@ -20,6 +20,8 @@ import typer
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.response import CONTAINMENT
+from prohori.endpoint.sensors.channels import SYSMON_CHANNEL
+from prohori.endpoint.sensors.sysmon import BACKUP_NAME, Feature, Plan, SysmonState, describe, plan
 from prohori.endpoint.service import (
     Client,
     ProtocolError,
@@ -73,6 +75,16 @@ def current_user() -> str | None:
         return pipe.current_user_sid()
     else:
         return None
+
+
+def query_sysmon() -> SysmonState:
+    """What this PC has of Sysmon (any user may ask). Replaced in tests."""
+    if sys.platform == "win32":
+        from prohori.endpoint.sensors import sysmon_windows
+
+        return sysmon_windows.sysmon_state()
+    else:
+        return SysmonState(Feature.UNKNOWN)
 
 
 def run_admin(executable: Path, args: list[str]) -> int:
@@ -333,3 +345,96 @@ def uninstall_command(
     _confirm("Remove the Prohori service?", yes)
     args = admin.admin_arguments("uninstall", remove_data=remove_data)
     _admin(executable, args, "The Prohori service is removed.")
+
+
+SYSMON_TERMS = "https://learn.microsoft.com/sysinternals/license-terms"
+
+
+def _sysmon_channel_state() -> str | None:
+    client = connect_service()
+    if client is None:
+        return None
+    answer = send(client, "status")
+    sensors = (answer.result or {}).get("sensors") if answer.ok else None
+    for channel in (sensors or {}).get("channels") or []:
+        if isinstance(channel, dict) and channel.get("name") == SYSMON_CHANNEL:
+            return str(channel.get("state"))
+    return None
+
+
+@service_app.command("sysmon")
+def sysmon_command(
+    install: Annotated[
+        bool,
+        typer.Option(
+            "--install",
+            help="Install Sysmon with Prohori's configuration, or give an installed Sysmon "
+            "Prohori's configuration (asks for the administrator prompt).",
+        ),
+    ] = False,
+    yes: YesOption = False,
+    output: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TABLE,
+) -> None:
+    """Show whether Sysmon is installed, or set it up for Prohori.
+
+    Sysmon (Microsoft) logs process starts with hashes, network connections, DNS lookups and
+    file and registry changes, which Windows does not log by default. Prohori never ships it: it
+    is built into recent Windows (an optional feature) or installed from Sysinternals.
+    """
+    state = query_sysmon()
+    step = plan(state)
+    if not install:
+        reading = _sysmon_channel_state()
+        if output is OutputFormat.JSON:
+            typer.echo(
+                json.dumps(
+                    {
+                        "feature": state.feature.value,
+                        "service": state.service,
+                        "running": state.running,
+                        "plan": step.value,
+                        "prohori_reads_it": reading == "reading",
+                    }
+                )
+            )
+            return
+        typer.echo(describe(state))
+        if reading is not None:
+            typer.echo(
+                "Prohori reads its events."
+                if reading == "reading"
+                else f"Prohori's service does not read it ({sanitize(reading)})."
+            )
+        if step is not Plan.UNAVAILABLE:
+            typer.echo("Set it up for Prohori: prohori service sysmon --install")
+        return
+    executable = _installed_executable()
+    if step is Plan.UNAVAILABLE:
+        typer.echo(f"error: {admin.message(admin.AdminExit.SYSMON_UNAVAILABLE)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    if step is Plan.RECONFIGURE:
+        typer.echo(
+            f"Sysmon is installed (service {sanitize(state.service or '')}). Its configuration "
+            "will be replaced with Prohori's; the current one is saved first to "
+            f"{DEFAULT_LAYOUT.state_dir / BACKUP_NAME} (restore it with `reg import`)."
+        )
+    else:
+        if step is Plan.ENABLE_AND_INSTALL:
+            typer.echo("Windows' built-in Sysmon will be turned on (a restart may be needed).")
+        typer.echo(
+            "Sysmon will be installed with Prohori's configuration (clipboard capture and "
+            "copies of deleted files are off). Installing it accepts Microsoft's licence terms "
+            f"for Sysmon: {SYSMON_TERMS}"
+        )
+    _confirm("Go ahead?", yes)
+    args = ["--admin", "sysmon"]
+    if step is not Plan.RECONFIGURE:
+        args.append("--accept-eula")
+    _admin(
+        executable,
+        args,
+        "Sysmon is set up. Prohori starts reading its events within a minute "
+        "(`prohori service status` shows it).",
+    )

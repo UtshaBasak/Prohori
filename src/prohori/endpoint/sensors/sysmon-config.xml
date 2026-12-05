@@ -1,0 +1,100 @@
+<!--
+  SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+  Copyright (c) 2026 Utsha Basak
+
+  Prohori's Sysmon configuration (step 46b, ADR-0070), written for Prohori. Applied by
+  "prohori service sysmon" (its install option) from the service's install folder.
+
+  Every event type has an explicit filter. An empty onmatch="include" turns an event type off;
+  an empty onmatch="exclude" logs all of it. Turned off on purpose:
+  - FileDelete (23) archives every deleted file to disk; FileDeleteDetected (26) logs instead.
+  - ClipboardChange (24) would record clipboard contents.
+  - FileBlockExecutable (27) and FileBlockShredding (28) block actions; Prohori only watches.
+  There is no ArchiveDirectory and no CaptureClipboard.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <EventFiltering>
+    <RuleGroup name="process starts (1)" groupRelation="or">
+      <ProcessCreate onmatch="exclude" />
+    </RuleGroup>
+    <RuleGroup name="off (2)" groupRelation="or">
+      <FileCreateTime onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="network connections (3)" groupRelation="or">
+      <NetworkConnect onmatch="exclude" />
+    </RuleGroup>
+    <RuleGroup name="off (5, 6)" groupRelation="or">
+      <ProcessTerminate onmatch="include" />
+      <DriverLoad onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="unsigned libraries (7)" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <Signed condition="is">false</Signed>
+      </ImageLoad>
+    </RuleGroup>
+    <RuleGroup name="remote threads (8)" groupRelation="or">
+      <CreateRemoteThread onmatch="exclude" />
+    </RuleGroup>
+    <RuleGroup name="off (9)" groupRelation="or">
+      <RawAccessRead onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="access to lsass (10)" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="end with">\lsass.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+    <RuleGroup name="programs, scripts and startup items written (11)" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with">.exe</TargetFilename>
+        <TargetFilename condition="end with">.dll</TargetFilename>
+        <TargetFilename condition="end with">.scr</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.bat</TargetFilename>
+        <TargetFilename condition="end with">.cmd</TargetFilename>
+        <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="end with">.js</TargetFilename>
+        <TargetFilename condition="end with">.hta</TargetFilename>
+        <TargetFilename condition="end with">.lnk</TargetFilename>
+        <TargetFilename condition="contains">\Start Menu\Programs\Startup\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <RuleGroup name="autostart and protection keys (12, 13, 14)" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Policies\Explorer\Run</TargetObject>
+        <TargetObject condition="end with">\ImagePath</TargetObject>
+        <TargetObject condition="contains">\Image File Execution Options\</TargetObject>
+        <TargetObject condition="contains">\Winlogon\</TargetObject>
+        <TargetObject condition="contains">\Windows Defender\</TargetObject>
+        <TargetObject condition="contains">\Control\Lsa\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+    <RuleGroup name="off (15, 17, 18, 19, 20, 21)" groupRelation="or">
+      <FileCreateStreamHash onmatch="include" />
+      <PipeEvent onmatch="include" />
+      <WmiEvent onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="DNS lookups (22)" groupRelation="or">
+      <DnsQuery onmatch="exclude" />
+    </RuleGroup>
+    <RuleGroup name="off: archiving deleted files, the clipboard, blocking (23, 24, 25, 27, 28, 29)" groupRelation="or">
+      <FileDelete onmatch="include" />
+      <ClipboardChange onmatch="include" />
+      <ProcessTampering onmatch="include" />
+      <FileBlockExecutable onmatch="include" />
+      <FileBlockShredding onmatch="include" />
+      <FileExecutableDetected onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="programs and scripts deleted, logged only (26)" groupRelation="or">
+      <FileDeleteDetected onmatch="include">
+        <TargetFilename condition="end with">.exe</TargetFilename>
+        <TargetFilename condition="end with">.dll</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.bat</TargetFilename>
+        <TargetFilename condition="end with">.vbs</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

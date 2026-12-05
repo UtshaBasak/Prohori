@@ -41,6 +41,7 @@ import win32security
 import win32service
 import winerror
 
+from prohori.endpoint.sensors.sysmon import SysmonState
 from prohori.endpoint.service import acl
 from prohori.endpoint.service.layout import (
     DEFAULT_LAYOUT,
@@ -48,6 +49,7 @@ from prohori.endpoint.service.layout import (
     DISPLAY_NAME,
     EXE_NAME,
     PARAMETERS_KEY,
+    PRIVATE_SDDL,
     SERVICE_NAME,
     SERVICE_SDDL,
     SHARED_SDDL,
@@ -390,3 +392,43 @@ class SystemControl:
 
     def remove(self, *, keep_data: bool) -> None:
         uninstall(self.layout, keep_data=keep_data)
+
+    # ------------------------------------------------------------------ Sysmon (step 46b)
+
+    def sysmon_state(self) -> SysmonState:
+        from prohori.endpoint.sensors import sysmon_windows
+
+        return sysmon_windows.sysmon_state()
+
+    def sysmon_config(self) -> Path | None:
+        """Prohori's Sysmon configuration in the installed service's folder: an administrator
+        may change it, a user may not (also when this runs in the user's own Python)."""
+        from prohori.endpoint.sensors.sysmon import config_in
+
+        executable = self.layout.installed(query().command_line)
+        return config_in(Path(executable).parent) if executable is not None else None
+
+    def backup_sysmon(self, state: SysmonState) -> Path | None:
+        from prohori.endpoint.sensors import sysmon_windows
+        from prohori.endpoint.sensors.sysmon import BACKUP_NAME
+
+        if state.driver is None:
+            return None
+        acl.secure_folder(self.layout.state_dir, PRIVATE_SDDL)
+        destination = self.layout.state_dir / BACKUP_NAME
+        return destination if sysmon_windows.backup_config(state.driver, destination) else None
+
+    def enable_sysmon(self) -> bool:
+        from prohori.endpoint.sensors import sysmon_windows
+
+        return sysmon_windows.enable_feature()
+
+    def builtin_sysmon(self) -> Path | None:
+        from prohori.endpoint.sensors import sysmon_windows
+
+        return sysmon_windows.builtin_binary()
+
+    def apply_sysmon(self, binary: Path, config: Path, *, install: bool, accept_eula: bool) -> None:
+        from prohori.endpoint.sensors import sysmon_windows
+
+        sysmon_windows.apply(binary, config, install=install, accept_eula=accept_eula)

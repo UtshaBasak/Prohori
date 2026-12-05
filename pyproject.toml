@@ -200,10 +200,12 @@ select = [
 "src/prohori/endpoint/service/installer.py" = ["E402"]
 "src/prohori/endpoint/service/winservice.py" = ["E402"]
 "src/prohori/endpoint/sensors/winevent.py" = ["E402"]
+"src/prohori/endpoint/sensors/sysmon_windows.py" = ["E402"]
 "tests/unit/endpoint/test_service_pipe.py" = ["S101", "ANN", "E402"]
 "tests/unit/endpoint/test_service_windows.py" = ["S101", "ANN", "E402"]
 "tests/unit/endpoint/test_sensors_windows.py" = ["S101", "ANN", "E402"]
 "tests_live/test_sensors_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
+"tests_live/test_sysmon_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["prohori", "scripts"]

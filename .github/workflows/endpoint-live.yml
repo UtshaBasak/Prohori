@@ -158,7 +158,7 @@ jobs:
           PROHORI_SERVICE_BUILD: ${{ runner.temp }}\build\prohori-service
         run: >-
           uv run pytest tests_live/test_service_cli_live.py tests_live/test_service_live.py
-          tests_live/test_sensors_live.py -v -s -p no:cacheprovider
+          tests_live/test_sensors_live.py tests_live/test_sysmon_live.py -v -s -p no:cacheprovider
       - name: Prohori's errors in the Windows event log
         if: failure()
         shell: powershell
@@ -184,6 +184,10 @@ jobs:
             Get-ChildItem "C:\Program Files\Prohori" -Recurse -File |
               Where-Object { $pending -notcontains $_.FullName } |
               ForEach-Object { $left += $_.FullName }
+          }
+          # Sysmon set up by the test is removed by the test; the runner had none before.
+          foreach ($service in @(Get-Service -Name "Sysmon*" -ErrorAction SilentlyContinue)) {
+            $left += "the Sysmon service $($service.Name)"
           }
           $services = @(Get-Service -Name "prohori-test-*" -ErrorAction SilentlyContinue)
           foreach ($service in $services) {

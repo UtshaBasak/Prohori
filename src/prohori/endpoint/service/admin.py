@@ -23,6 +23,12 @@ disabled startup entries stay as they are; the data folder, with the audit log, 
 and the snapshots, is kept unless ``--remove-data``, which is refused while any of them is still
 recorded.
 
+**Sysmon** (step 46b): ``--admin sysmon`` installs Sysmon with Prohori's configuration, or
+replaces the configuration of a Sysmon already installed after saving the previous one
+(:mod:`prohori.endpoint.sensors.sysmon`). It needs the service installed, since the
+configuration comes from its install folder, and ``--accept-eula`` to install (the user
+accepted Microsoft's terms in the command before the prompt).
+
 Everything here is plain logic over a :class:`Control`, so it is tested with a fake one; the real
 one is :class:`prohori.endpoint.service.installer.SystemControl`.
 """
@@ -36,6 +42,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import Any, Protocol
 
+from prohori.endpoint.sensors.sysmon import Plan, SysmonState, plan, trusted_binary
 from prohori.endpoint.service.layout import ServiceState, valid_user_sid
 
 
@@ -49,6 +56,10 @@ class AdminExit(IntEnum):
     DATA_IN_USE = 4
     ALREADY_INSTALLED = 5
     NOT_INSTALLED = 6
+    #: Windows needs a restart before Sysmon can be installed.
+    RESTART_NEEDED = 7
+    #: No built-in Sysmon and none installed.
+    SYSMON_UNAVAILABLE = 8
     #: Not an exit code of ours: Windows' ERROR_CANCELLED, when the prompt was declined.
     DECLINED = 1223
 
@@ -71,6 +82,14 @@ MESSAGES = {
     ),
     AdminExit.ALREADY_INSTALLED: "the Prohori service is already installed",
     AdminExit.NOT_INSTALLED: "the Prohori service is not installed",
+    AdminExit.RESTART_NEEDED: (
+        "Windows turned Sysmon on but needs a restart; restart the PC, then run "
+        "`prohori service sysmon --install` again"
+    ),
+    AdminExit.SYSMON_UNAVAILABLE: (
+        "this Windows has no built-in Sysmon and none is installed; install the latest Windows "
+        "updates, or Sysmon from Microsoft Sysinternals, then run the command again"
+    ),
     AdminExit.DECLINED: "the administrator prompt was declined; nothing changed",
 }
 
@@ -106,6 +125,24 @@ class Control(Protocol):
 
     def remove(self, *, keep_data: bool) -> None:
         """Delete the service and its files; the data folder too unless ``keep_data``."""
+
+    def sysmon_state(self) -> SysmonState:
+        """What this PC has of Sysmon."""
+
+    def sysmon_config(self) -> Path | None:
+        """Prohori's Sysmon configuration in the installed service's folder."""
+
+    def backup_sysmon(self, state: SysmonState) -> Path | None:
+        """Save the installed Sysmon's configuration; where it is, or ``None`` if it could not."""
+
+    def enable_sysmon(self) -> bool:
+        """Turn the built-in feature on; ``True`` when Windows needs a restart first."""
+
+    def builtin_sysmon(self) -> Path | None:
+        """The built-in Sysmon program, once the feature is on."""
+
+    def apply_sysmon(self, binary: Path, config: Path, *, install: bool, accept_eula: bool) -> None:
+        """Install Sysmon with ``config``, or replace its configuration."""
 
 
 @dataclass
@@ -158,7 +195,38 @@ def uninstall(control: Control, *, remove_data: bool) -> Outcome:
     return Outcome(AdminExit.OK, [f"{len(results)} containment action(s) undone"])
 
 
-ACTIONS = ("install", "start", "stop", "uninstall")
+def sysmon(control: Control, *, accept_eula: bool) -> Outcome:
+    """Install Sysmon with Prohori's configuration, or reconfigure the one installed."""
+    if not control.query().installed:
+        return Outcome(AdminExit.NOT_INSTALLED)
+    config = control.sysmon_config()
+    if config is None:
+        return Outcome(AdminExit.FAILED, ["no Sysmon configuration in the install folder"])
+    state = control.sysmon_state()
+    step = plan(state)
+    if step is Plan.UNAVAILABLE:
+        return Outcome(AdminExit.SYSMON_UNAVAILABLE)
+    if step is Plan.RECONFIGURE:
+        binary = trusted_binary(state.binary)
+        if binary is None:
+            return Outcome(AdminExit.FAILED, [f"Sysmon's program is not trusted: {state.binary}"])
+        saved = control.backup_sysmon(state)
+        if saved is None:
+            return Outcome(AdminExit.FAILED, ["the previous Sysmon configuration was not saved"])
+        control.apply_sysmon(Path(binary), config, install=False, accept_eula=False)
+        return Outcome(AdminExit.OK, [f"previous configuration saved to {saved}"])
+    if not accept_eula:
+        return Outcome(AdminExit.USAGE, ["installing Sysmon needs --accept-eula"])
+    if step is Plan.ENABLE_AND_INSTALL and control.enable_sysmon():
+        return Outcome(AdminExit.RESTART_NEEDED)
+    program = control.builtin_sysmon()
+    if program is None:
+        return Outcome(AdminExit.FAILED, ["the built-in Sysmon program was not found"])
+    control.apply_sysmon(program, config, install=True, accept_eula=True)
+    return Outcome(AdminExit.OK)
+
+
+ACTIONS = ("install", "start", "stop", "uninstall", "sysmon")
 
 
 def parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -168,6 +236,7 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--user-sid")
     parser.add_argument("--no-start", action="store_true")
     parser.add_argument("--remove-data", action="store_true")
+    parser.add_argument("--accept-eula", action="store_true")
     args = parser.parse_args(list(argv))
     if (args.action == "install") != (args.source is not None):
         parser.error("--source is for install, and install needs it")
@@ -195,6 +264,8 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = start(control)
         elif args.action == "stop":
             outcome = stop(control)
+        elif args.action == "sysmon":
+            outcome = sysmon(control, accept_eula=args.accept_eula)
         else:
             outcome = uninstall(control, remove_data=args.remove_data)
     except Exception:

@@ -26,6 +26,12 @@ OS; :mod:`~prohori.endpoint.sensors.winevent` only subscribes to real Windows ch
   too. It is saved every :data:`SAVE_EVERY` and at stop, in a folder only SYSTEM and
   administrators can write; the next start reads from there. With no bookmark (the first start)
   only new events are read: replaying a whole Security log would flood the rules with history.
+- **One process start, one event.** While Sysmon is read, Security 4688 events for process
+  starts are skipped (counted as ``skipped``): both describe the same start, and threshold
+  rules would count it twice.
+- **Polling when nothing logs process starts** (step 46b): with no Sysmon and process creation
+  auditing not known to be on, a :class:`~prohori.endpoint.sensors.poller.ProcessPoller` lists
+  the processes every :data:`POLL_EVERY` and reports new ones, through the same filter and hold.
 - **Channels that cannot be read are gaps, not errors.** A missing channel (no Sysmon, no
   Defender) or a disabled one is retried every :data:`RETRY`, so Sysmon installed later is
   picked up without a restart; :meth:`SensorHub.status` lists what is missing and what that means.
@@ -46,7 +52,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
 
-from prohori.endpoint.sensors.channels import CHANNELS, SYSMON_CHANNEL, Channel
+from prohori.endpoint.sensors.channels import CHANNELS, SECURITY_CHANNEL, SYSMON_CHANNEL, Channel
+from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.parsers.base import ParseError
 from prohori.parsers.windows_security import WindowsSecurityParser
 from prohori.schema import Event
@@ -61,6 +68,10 @@ MAX_HELD = 10_000
 MAX_QUEUE = 50_000
 #: How often a channel that cannot be read is tried again.
 RETRY = timedelta(seconds=60)
+#: How often the processes are listed when nothing logs process starts.
+POLL_EVERY = timedelta(seconds=1)
+#: The name the poller has in the status.
+POLLER = "process polling"
 #: How often the logging settings are checked again.
 CHECK_EVERY = timedelta(minutes=10)
 #: How often bookmarks are saved (and always at stop).
@@ -96,6 +107,8 @@ def record_id_of(xml: str) -> int | None:
 
 class ChannelState(StrEnum):
     STARTING = "starting"
+    #: The poller, while something else logs process starts.
+    IDLE = "idle"
     READING = "reading"
     MISSING = "missing"
     DISABLED = "disabled"
@@ -168,6 +181,7 @@ class ChannelStats:
     dropped: int = 0
     late: int = 0
     own: int = 0
+    skipped: int = 0
     errors: int = 0
     caught_up: bool = False
 
@@ -181,6 +195,7 @@ class ChannelStats:
             "dropped": self.dropped,
             "late": self.late,
             "own": self.own,
+            "skipped": self.skipped,
             "errors": self.errors,
         }
 
@@ -266,6 +281,8 @@ class SensorHub:
         max_queue: int = MAX_QUEUE,
         retry: timedelta = RETRY,
         start_wait: float = START_WAIT_SECONDS,
+        poller: ProcessPoller | None = None,
+        poll_every: timedelta = POLL_EVERY,
     ) -> None:
         self.source = source
         self.channels = tuple(channels)
@@ -279,6 +296,12 @@ class SensorHub:
         self.start_wait = start_wait
         self.parser = WindowsSecurityParser()
         self.stats = {c.name: ChannelStats() for c in self.channels}
+        self.poller = poller
+        self.poll_every = poll_every
+        self._polling = False
+        self._last_poll: float | None = None
+        if poller is not None:
+            self.stats[POLLER] = ChannelStats(state=ChannelState.IDLE, caught_up=True)
         self._own = frozenset(own_pids)
         self._children: dict[int, float] = {}
         self._lock = threading.Lock()
@@ -404,6 +427,7 @@ class SensorHub:
             self._queue.clear()
         for item in items:
             self._accept(item)
+        self._poll()
         due = self._due()
         try:
             if due:
@@ -411,7 +435,8 @@ class SensorHub:
         finally:  # done either way, or a failed batch would hold the bookmark back for good
             with self._lock:
                 for held in due:
-                    self._records[held.channel].done(held.record_id)
+                    if held.channel in self._records:
+                        self._records[held.channel].done(held.record_id)
         if self.monotonic() - self._last_save >= SAVE_EVERY.total_seconds():
             self.save_bookmarks()
         if self.monotonic() - self._last_check >= CHECK_EVERY.total_seconds():
@@ -428,25 +453,78 @@ class SensorHub:
                 stats.note = f"unreadable event {item.record_id}: {error}"[:200]
                 self._records[item.channel].done(item.record_id)
             return
-        if event is None or self._is_own(item, event):
+        found = _EXECUTION_PID_RE.search(item.xml)
+        writer = int(found.group(1)) if found else None
+        if event is None or self._is_own(event, item.channel, writer):
             with self._lock:
                 if event is not None:
                     stats.own += 1
                 self._records[item.channel].done(item.record_id)
             return
+        if self._duplicate(item.channel, event):
+            with self._lock:
+                stats.skipped += 1
+                self._records[item.channel].done(item.record_id)
+            return
+        self._hold(event, item.channel, item.record_id)
+
+    def _hold(self, event: Event, channel: str, record_id: int) -> None:
         with self._lock:
-            stats.mapped += 1
+            self.stats[channel].mapped += 1
             heapq.heappush(
                 self._held,
                 _Held(
-                    event.timestamp,
-                    next(self._seq),
-                    self.monotonic(),
-                    event,
-                    item.channel,
-                    item.record_id,
+                    event.timestamp, next(self._seq), self.monotonic(), event, channel, record_id
                 ),
             )
+
+    def _sysmon_reading(self) -> bool:
+        sysmon = self.stats.get(SYSMON_CHANNEL)
+        return sysmon is not None and sysmon.state is ChannelState.READING
+
+    def _duplicate(self, channel: str, event: Event) -> bool:
+        """A Security 4688 process start while Sysmon reports the same start."""
+        return (
+            channel == SECURITY_CHANNEL
+            and event.event.action == "process.created"
+            and self._sysmon_reading()
+        )
+
+    def _poll(self) -> None:
+        """List the processes when nothing else logs process starts (and is due)."""
+        if self.poller is None:
+            return
+        with self._lock:
+            audited = self._settings.get("process_creation_audit") is True
+        active = not self._sysmon_reading() and not audited
+        stats = self.stats[POLLER]
+        if not active:
+            if self._polling:
+                self.poller.reset()
+            self._polling = False
+            stats.state = ChannelState.IDLE
+            return
+        mono = self.monotonic()
+        if self._last_poll is not None and mono - self._last_poll < self.poll_every.total_seconds():
+            return
+        self._last_poll = mono
+        if not self._polling:
+            self.poller.reset()  # the first list is a baseline
+            self._polling = True
+        try:
+            events = self.poller.poll(self.now())
+        except Exception as error:  # a failed list is a gap, never a failed service
+            with self._lock:
+                stats.state, stats.note = ChannelState.FAILED, str(error)[:200]
+                stats.errors += 1
+            return
+        stats.state, stats.note = ChannelState.READING, None
+        for event in events:
+            stats.received += 1
+            if self._is_own(event, POLLER, None):
+                stats.own += 1
+                continue
+            self._hold(event, POLLER, -1)
 
     def _parse(self, item: RenderedEvent) -> Event | None:
         if len(item.xml) > MAX_LIVE_XML:
@@ -454,10 +532,11 @@ class SensorHub:
             raise ParseError(msg)
         return self.parser.parse_rendered(item.xml, f"{item.channel}:{item.record_id}")
 
-    def _is_own(self, item: RenderedEvent, event: Event) -> bool:
-        """Whether the event comes from Prohori itself (and remember the processes it starts)."""
-        found = _EXECUTION_PID_RE.search(item.xml)
-        writer = int(found.group(1)) if found else None
+    def _is_own(self, event: Event, channel: str, writer: int | None) -> bool:
+        """Whether the event comes from Prohori itself (and remember the processes it starts).
+
+        ``writer`` is the process that wrote the event to its channel, when known.
+        """
         process = event.process
         pid = process.pid if process else None
         parent = process.parent.pid if process and process.parent else None
@@ -472,7 +551,7 @@ class SensorHub:
             self._children[pid] = now
             return True
         # The writer of a Security or System event is the logging service, never the cause.
-        by_writer = writer in ours and item.channel not in {"Security", "System"}
+        by_writer = writer in ours and channel not in {"Security", "System"}
         return by_writer or pid in ours or parent in ours
 
     def _due(self) -> list[_Held]:
@@ -510,6 +589,8 @@ class SensorHub:
         """Each channel's state and counts, and what Prohori cannot see, in plain words."""
         with self._lock:
             channels = [self.stats[c.name].as_dict(c.name) for c in self.channels]
+            if POLLER in self.stats:
+                channels.append(self.stats[POLLER].as_dict(POLLER))
             settings = dict(self._settings)
             queued = len(self._queue)
         return {
@@ -526,6 +607,15 @@ class SensorHub:
         found: list[str] = []
         for channel in channels:
             name, state = channel["name"], channel["state"]
+            if name == POLLER:
+                if state == ChannelState.READING.value:
+                    found.append(
+                        "Process starts come from listing the processes once a second: programs "
+                        "that run for less than a second are missed"
+                    )
+                elif state == ChannelState.FAILED.value:
+                    found.append(f"Listing the processes failed: {channel['note']}")
+                continue
             if name == SYSMON_CHANNEL and state == ChannelState.MISSING.value:
                 found.append(
                     "Sysmon is not installed: no network connections, DNS lookups, file or "
