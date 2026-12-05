@@ -175,8 +175,15 @@ jobs:
             sc.exe delete Prohori | Out-Null
             $left += "the Prohori service"
           }
-          foreach ($dir in "C:\Program Files\Prohori", "C:\ProgramData\Prohori") {
-            if (Test-Path $dir) { $left += $dir }
+          if (Test-Path "C:\ProgramData\Prohori") { $left += "C:\ProgramData\Prohori" }
+          # An uninstall leaves the files it still used, to be deleted at the next restart.
+          $manager = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager"
+          $pending = @((Get-ItemProperty $manager -ErrorAction SilentlyContinue).PendingFileRenameOperations |
+            Where-Object { $_ } | ForEach-Object { $_ -replace '^\\\?\?\\', '' })
+          if (Test-Path "C:\Program Files\Prohori") {
+            Get-ChildItem "C:\Program Files\Prohori" -Recurse -File |
+              Where-Object { $pending -notcontains $_.FullName } |
+              ForEach-Object { $left += $_.FullName }
           }
           $users = @(Get-LocalUser -Name "prohori-*" -ErrorAction SilentlyContinue)
           foreach ($user in $users) {

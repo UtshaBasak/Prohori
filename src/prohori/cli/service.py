@@ -198,9 +198,9 @@ def install_command(
 ) -> None:
     """Install the service from a build (asks for the administrator prompt).
 
-    It is copied to C:\\Program Files\\Prohori, starts with Windows in observe mode (it only
-    reports), and lets you, SYSTEM and administrators talk to it. Create a System Restore point
-    first.
+    It is copied to a new folder in C:\\Program Files\\Prohori, starts with Windows in observe
+    mode (it only reports), and lets you, SYSTEM and administrators talk to it. Create a System
+    Restore point first.
     """
     executable = source / EXE_NAME
     if not executable.is_file():
@@ -228,10 +228,21 @@ def install_command(
 
 
 def _installed_executable() -> Path:
-    if not query_service().installed:
+    """The installed service's own executable, from the service control manager; refused if it
+    is not a Prohori executable in the install folder."""
+    state = query_service()
+    if not state.installed:
         typer.echo(f"error: {admin.message(admin.AdminExit.NOT_INSTALLED)}", err=True)
         raise typer.Exit(ExitCode.SERVICE_FAILED)
-    return DEFAULT_LAYOUT.executable
+    executable = DEFAULT_LAYOUT.installed(state.command_line)
+    if executable is None:
+        typer.echo(
+            f"error: the Prohori service runs {sanitize(state.command_line)}, which is not "
+            f"Prohori's executable under {DEFAULT_LAYOUT.install_dir}; nothing was started",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    return executable
 
 
 @service_app.command("start")

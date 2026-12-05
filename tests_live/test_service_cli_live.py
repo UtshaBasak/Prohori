@@ -14,6 +14,7 @@ import subprocess
 import sys
 import winreg
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -102,11 +103,17 @@ def test_stop_and_start_through_the_prompt() -> None:
     assert installer.query().state == "running"
 
 
-def test_uninstall_removes_its_own_folder_at_once() -> None:
+OLD: dict[str, Path] = {}
+
+
+def test_uninstall_leaves_nothing_a_reinstall_could_lose() -> None:
     # The installed executable itself, as the prompt would start it (the runner is elevated),
     # so what it prints is seen here; the command's own path is used for the second uninstall.
+    executable = LAYOUT.installed(installer.query().command_line)
+    assert executable is not None
+    OLD["folder"] = executable.parent
     done = subprocess.run(
-        [str(LAYOUT.executable), "--admin", "uninstall"],
+        [str(executable), "--admin", "uninstall"],
         capture_output=True,
         text=True,
         timeout=180,
@@ -116,24 +123,30 @@ def test_uninstall_removes_its_own_folder_at_once() -> None:
     assert done.returncode == 0
     assert not installer.query().installed
     assert not pipe.service_available()
-    if LAYOUT.install_dir.exists():
-        print(f"still there: {sorted(str(p) for p in LAYOUT.install_dir.rglob('*'))}")
-    assert not LAYOUT.install_dir.exists()  # moved aside, not left for a restart
     assert LAYOUT.audit_dir.is_dir()  # the audit log is kept
-    install_prefix = f"\\??\\{LAYOUT.install_dir}\\".lower()
-    pending = [p for p in _pending_deletes() if p.lower().startswith(install_prefix)]
-    assert pending == []  # nothing at a restart can delete a reinstalled copy
-    print(f"left for the next restart: {[p for p in _pending_deletes() if 'Prohori' in p]}")
+    left = (
+        sorted(str(p) for p in LAYOUT.install_dir.rglob("*")) if LAYOUT.install_dir.exists() else []
+    )
+    print(f"in use, deleted at the next restart: {len(left)} item(s)")
+    old = str(OLD["folder"]).lower()
+    root = str(LAYOUT.install_dir).lower()
+    assert all(p.lower().startswith(old) for p in left)  # only the old install's own folder
+    pending = [p[4:].lower() for p in _pending_deletes() if p.lower().startswith("\\??\\")]
+    ours = [p for p in pending if p.startswith(root)]
+    assert all(p.startswith(old) or p == root for p in ours), ours
 
 
 def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
     _invoke("install", "--from", str(BUILD), "--yes")
+    executable = LAYOUT.installed(installer.query().command_line)
+    assert executable is not None
+    assert executable.parent != OLD["folder"]  # a folder of its own, untouched at a restart
     status = pipe.PipeClient().send("status")
     assert status.ok
     assert status.result["last_gap"] is None  # the kept log ended with a stop record
     _invoke("uninstall", "--remove-data", "--yes")
     assert not installer.query().installed
-    assert not LAYOUT.install_dir.exists()
+    assert not executable.exists()
     assert not LAYOUT.data_dir.exists()
 
 

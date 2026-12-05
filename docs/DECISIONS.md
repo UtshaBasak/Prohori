@@ -3319,10 +3319,14 @@ against is a program (an AI agent included) running as the user. The plan said u
   deletes the service. If any release fails, nothing is removed. Quarantined files and disabled
   startup entries stay; the whole data folder is kept unless `--remove-data`, which is refused
   while any of them is recorded. `prohori respond release --all` still undoes everything.
-- **Removing a folder in use.** Files Windows still holds (the uninstaller's own executable and
-  libraries) are renamed into a sibling `….removed-<hex>` folder, the install folder is removed at
-  once, and only the sibling folder is scheduled for deletion at the next restart, so a
-  reinstall before then is never deleted at boot.
+- **One folder per install.** The uninstaller runs from the install folder, so its own
+  executable and libraries are in use; on GitHub's Windows Server runners deleted files that are
+  still open stay listed and the folder cannot even be renamed (the loader holds the library
+  folder). So every install goes to `C:\Program Files\Prohori\<install id>` (eight random hex
+  digits), uninstall deletes what it can and schedules the rest for the next restart, and a
+  reinstall before then uses a new folder; a folder scheduled for deletion is only removed at
+  the restart if it is empty by then. The client and the commands accept the service's
+  executable only as `prohori-service.exe` exactly one level under the install folder.
 - **Lock screen from session 0:** `WTSQueryUserToken` for the active console session and
   `CreateProcessAsUser` running `rundll32 user32.dll,LockWorkStation` on `winsta0\default`; an
   error when no one is at the console.

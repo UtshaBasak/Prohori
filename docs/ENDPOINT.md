@@ -555,7 +555,7 @@ development `.venv`, and it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomiz
 
 | Folder | What is in it | Who may change it | Who may read it |
 | ------ | ------------- | ----------------- | --------------- |
-| `C:\Program Files\Prohori` | the frozen service | SYSTEM, Administrators | everyone (read and run) |
+| `C:\Program Files\Prohori\<install id>` | the frozen service | SYSTEM, Administrators | everyone (read and run) |
 | `C:\ProgramData\Prohori` | `policy.yml`, `audit`, `checkpoints` | SYSTEM, Administrators | users |
 | `…\keys`, `…\quarantine`, `…\snapshots` | the audit key, quarantined files, registry snapshots | SYSTEM, Administrators | SYSTEM, Administrators |
 
@@ -619,8 +619,9 @@ command yourself.
 - `prohori service uninstall --remove-data` deletes the data folder too, and is refused while a
   quarantined file or a disabled entry is still recorded: restore or undo it first
   (`prohori respond undo ID`).
-- A file Windows still holds when the folder is removed is moved aside and deleted at the next
-  restart; `C:\Program Files\Prohori` itself is gone at once, so installing again right away works.
+- Each install goes to its own folder, `C:\Program Files\Prohori\<install id>`. The files the
+  uninstaller itself still uses are deleted at the next restart; installing again before then
+  is fine, because the new install uses a new folder.
 
 ## Recovery
 

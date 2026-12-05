@@ -218,7 +218,7 @@ def test_the_service_runs_and_answers(installed: Installed) -> None:
     state = installer.query()
     assert state.state == "running"
     _wait_for(pipe.service_available)  # running is reported before the pipe is created
-    assert state.command_line.strip('"').lower() == str(LAYOUT.executable).lower()
+    assert LAYOUT.installed(state.command_line) is not None
     answer = pipe.PipeClient().send("status")  # the real client, with the real server check
     assert answer.ok, answer.message
     print(json.dumps(answer.result, indent=2))
@@ -246,9 +246,16 @@ def test_the_data_folders_were_taken_over(installed: Installed) -> None:
                 assert not mask & WRITE, (folder, sid, hex(mask))
 
 
+def _executable() -> Path:
+    found = LAYOUT.installed(installer.query().command_line)
+    assert found is not None
+    return found
+
+
 def test_users_cannot_change_the_installed_code(installed: Installed) -> None:
-    checked = [LAYOUT.install_dir, LAYOUT.executable, LAYOUT.install_dir / "_internal"]
-    checked += sorted((LAYOUT.install_dir / "_internal").glob("*.dll"))[:5]
+    exe = _executable()
+    checked = [LAYOUT.install_dir, exe.parent, exe, exe.parent / "_internal"]
+    checked += sorted((exe.parent / "_internal").glob("*.dll"))[:5]
     for path in checked:
         for sid, mask, ace_type in _aces(path):
             if ace_type != win32security.ACCESS_ALLOWED_ACE_TYPE:
@@ -261,7 +268,7 @@ def test_users_cannot_change_the_installed_code(installed: Installed) -> None:
 def test_no_code_is_loaded_from_a_user_writable_folder(installed: Installed) -> None:
     env = dict(os.environ, PYTHONPATH=str(installed.writable), PYTHONHOME=str(installed.writable))
     result = subprocess.run(
-        [str(LAYOUT.executable), "--self-check"],
+        [str(_executable()), "--self-check"],
         env=env,
         capture_output=True,
         text=True,

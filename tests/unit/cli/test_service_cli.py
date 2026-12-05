@@ -183,8 +183,20 @@ class Admin:
         return self.code
 
 
-def _state(monkeypatch: pytest.MonkeyPatch, installed: bool, state: str = "running") -> None:
-    value = ServiceState(installed=installed, state=state if installed else "not installed")
+INSTALLED = '"C:\\Program Files\\Prohori\\0a1b2c3d\\prohori-service.exe"'
+
+
+def _state(
+    monkeypatch: pytest.MonkeyPatch,
+    installed: bool,
+    state: str = "running",
+    command_line: str = INSTALLED,
+) -> None:
+    value = ServiceState(
+        installed=installed,
+        state=state if installed else "not installed",
+        command_line=command_line if installed else "",
+    )
     monkeypatch.setattr(service_cli, "query_service", lambda: value)
 
 
@@ -252,6 +264,11 @@ def test_start_and_stop_run_the_installed_executable(monkeypatch: pytest.MonkeyP
     ]
     _state(monkeypatch, installed=False)
     assert runner.invoke(app, ["service", "start"]).exit_code == ExitCode.SERVICE_FAILED
+    _state(monkeypatch, installed=True, command_line='"C:\\Users\\me\\prohori-service.exe"')
+    foreign = runner.invoke(app, ["service", "stop", "--yes"])
+    assert foreign.exit_code == ExitCode.SERVICE_FAILED
+    assert "nothing was started" in foreign.stderr
+    assert len(admin.calls) == 2  # never run
 
 
 def test_uninstall_shows_what_is_undone_and_kept(

@@ -8,8 +8,8 @@ run on the owner's PC by a developer or a test (R12).
 
 **Install:**
 
-- copies the frozen build into ``C:\\Program Files\\Prohori`` and locks it (users may read and
-  run, never change);
+- copies the frozen build into a new folder, ``C:\\Program Files\\Prohori\\<install id>``, and
+  locks it (users may read and run, never change);
 - creates the service: own process, LocalSystem, automatic start, restarted by Windows after a
   failure, with its own access list (signed-in users may query it, only administrators may stop
   or change it);
@@ -138,12 +138,13 @@ def _wait(target: str, timeout: float) -> ServiceState:
         time.sleep(0.25)
 
 
-def _copy_build(source: Path, layout: Layout) -> None:
-    target = layout.install_dir
-    if target.exists():
-        acl.delete_tree(target)
-    shutil.copytree(source, target)
-    acl.secure_folder(target, SHARED_SDDL)
+def _copy_build(source: Path, layout: Layout) -> Path:
+    """Copy the build into a new folder of its own; return its executable."""
+    install_id = secrets.token_hex(4)
+    acl.secure_folder(layout.install_dir, SHARED_SDDL)  # takes over what is already there
+    shutil.copytree(source, layout.install_dir / install_id)
+    acl.reset_children(layout.install_dir)
+    return layout.executable(install_id)
 
 
 def _set_user(user_sid: str | None) -> None:
@@ -154,7 +155,7 @@ def _set_user(user_sid: str | None) -> None:
             winreg.SetValueEx(key, USER_SID_VALUE, 0, winreg.REG_SZ, user_sid)
 
 
-def _create(layout: Layout) -> None:
+def _create(executable: Path) -> None:
     with _manager(win32service.SC_MANAGER_CREATE_SERVICE) as manager:
         service = win32service.CreateService(
             manager,
@@ -164,7 +165,7 @@ def _create(layout: Layout) -> None:
             win32service.SERVICE_WIN32_OWN_PROCESS,
             win32service.SERVICE_AUTO_START,
             win32service.SERVICE_ERROR_NORMAL,
-            f'"{layout.executable}"',
+            f'"{executable}"',
             None,
             False,
             None,
@@ -207,13 +208,9 @@ def install(source: Path, user_sid: str | None, layout: Layout = DEFAULT_LAYOUT)
     if query().installed:
         msg = "the Prohori service is already installed; uninstall it first"
         raise InstallError(msg)
-    if pending_in(layout.install_dir):
-        msg = "files of an earlier Prohori are deleted at the next restart; restart Windows first"
-        raise InstallError(msg)
     with contextlib.suppress(pywintypes.error):
         acl.enable_privileges()
-    _copy_build(source, layout)
-    _create(layout)
+    _create(_copy_build(source, layout))
     _set_user(user_sid)
 
 
@@ -233,9 +230,6 @@ def stop(timeout: float = 60) -> ServiceState:
     return _wait("stopped", timeout)
 
 
-SESSION_MANAGER = "SYSTEM\\CurrentControlSet\\Control\\Session Manager"
-
-
 def _delete_at_restart(path: Path) -> None:
     win32api.MoveFileEx(
         str(path),
@@ -244,51 +238,32 @@ def _delete_at_restart(path: Path) -> None:
     )
 
 
-def pending_in(folder: Path) -> list[str]:
-    """Files under ``folder`` that Windows will delete at the next restart."""
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SESSION_MANAGER) as key:
-            value = winreg.QueryValueEx(key, "PendingFileRenameOperations")[0]
-    except OSError:
-        return []
-    prefix = f"\\??\\{folder}\\".casefold()
-    return [str(v) for v in value if str(v).casefold().startswith(prefix)]
-
-
 def _remove_later(path: Path) -> None:
-    """Delete ``path`` now.
+    """Delete ``path`` now, except what Windows still holds open.
 
-    The uninstaller runs from the install folder, so its own executable and libraries are still
-    in use: Windows refuses to delete them (and on older systems keeps deleted files listed until
-    their last user closes them), but allows renaming them and their folder. So what cannot be
-    deleted is moved, with its folder, to a sibling ``….removed-<hex>`` folder, ``path`` is gone
-    at once, and only that sibling is deleted at the next restart: a reinstall before then is
-    never touched.
+    The uninstaller runs from its install folder, so its own executable and libraries are in
+    use. Everything else is deleted at once; what is left is deleted at the next restart. That
+    is safe because a reinstall goes to a new folder (:meth:`Layout.executable`), and a folder is
+    only deleted at a restart if it is empty by then.
     """
     if not path.exists():
         return
-    try:
+    with contextlib.suppress(OSError):
         acl.delete_tree(path)
-    except OSError:
-        pass
-    else:
+    if not path.exists():
         return
-    aside = path.with_name(f"{path.name}.removed-{secrets.token_hex(4)}")
+    left: list[Path] = []
+    for item in sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        try:
+            item.rmdir() if item.is_dir() else item.unlink()
+        except OSError:
+            left.append(item)
     try:
-        path.replace(aside)
+        path.rmdir()
     except OSError:
-        # Something holds it without letting it be renamed: it can only go at the next restart,
-        # and install refuses until then (see pending_in).
-        _schedule_tree(path)
-        return
-    _schedule_tree(aside)
-
-
-def _schedule_tree(root: Path) -> None:
-    """Delete what is under ``root`` at the next restart, deepest first, then ``root``."""
-    items = sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True)
-    for item in [*items, root]:
-        with contextlib.suppress(pywintypes.error):  # a file already deleted, waiting to close
+        left.append(path)
+    for item in left:
+        with contextlib.suppress(pywintypes.error):  # already deleted, waiting to be closed
             _delete_at_restart(item)
 
 
