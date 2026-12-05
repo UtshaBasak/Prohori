@@ -24,6 +24,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori policy validate` / `explain`](#prohori-policy) | Check an endpoint policy file and show what it would decide for alerts; nothing is acted on |
 | [`prohori audit verify` / `show`](#prohori-audit) | Check the endpoint audit log and show its records |
 | [`prohori respond list` / `undo` / `release` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, undo it, or get the recovery script |
+| [`prohori service status`](#prohori-service) | Whether the Prohori service is running, in which mode, and what needs attention |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -219,15 +220,31 @@ checks the log first: if the log is broken it warns that the list cannot be trus
 actions in a minute). It only reads.
 
 `undo` undoes one action and `release --all` every action still in effect, on this PC
-(Windows only; run them in an administrator prompt). They read the audit key from the
-credential store and never create one, and they refuse to act when the audit log does not
-verify. Exit codes: `0` everything undone, `1` an undo failed or the journal is not
-trusted, `2` invalid usage (an unknown id, `release` without `--all`).
+(Windows only; run them in an administrator prompt). When the Prohori service runs they go
+through it (it holds the audit log) and `--dir` is not needed. Otherwise they need `--dir`,
+read the audit key from the credential store without ever creating one, and refuse to act
+when the audit log does not verify. Exit codes: `0` everything undone, `1` an undo failed,
+the journal is not trusted or the service refused, `2` invalid usage (an unknown id,
+`release` without `--all`).
 
 `recovery-script` prints `prohori-recover.ps1`, or writes it with `-o` (UTF-8 with a BOM
 and Windows line endings, as Windows PowerShell expects; an existing file is not
 overwritten). See [ENDPOINT.md](ENDPOINT.md#the-response-engine) and
 [Recovery](ENDPOINT.md#recovery).
+
+## `prohori service`
+
+```bash
+prohori service status [-f table|json]
+```
+
+Asks the Prohori service, over its named pipe, whether it is running, its mode, the actions
+in effect, proposals waiting for you, whether it limited itself, and any policy or audit-log
+problem; it also says when the service was stopped without notice. Before sending anything
+it checks that the pipe is served by the installed service under `C:\Program Files\Prohori`
+and refuses with a warning otherwise. Exit codes: `0` running, `1` not running or not
+trusted. Installing, starting and stopping arrive with the Windows service wrapper. See
+[ENDPOINT.md](ENDPOINT.md#the-service).
 
 ## `prohori enrich`
 

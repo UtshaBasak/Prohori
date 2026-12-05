@@ -9,6 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The service core and its named pipe** (`prohori service status`, ADR-0066). The core runs
+  the response engine, the low-latency path and the audit log; it writes a heartbeat every
+  minute and reports, at the next start, a gap that no stop or sleep record explains. Clients
+  talk to it over `\\.\pipe\prohori-service-v1` with a versioned, size-limited protocol; the
+  pipe admits only SYSTEM, Administrators and the installing user, rejects network and
+  remote clients, and reads elevation from the caller's token: undo, release, resetting the
+  self-limit, reloading the policy and stopping need an elevated caller. The client refuses a
+  pipe not served by the installed service. `prohori respond undo` and `release --all` go
+  through the service when it runs. `pywin32` joins the `endpoint` extra on Windows. Tests
+  can never reach a service installed on the test machine. Installing the service comes next.
 - **Windows backend for the response engine, undo commands and a recovery script**
   (ADR-0065). `WindowsOS` acts through psutil (now in the `endpoint` extra), the NetSecurity
   PowerShell module (values passed as JSON data, never as script text), `icacls` and the
@@ -174,6 +184,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Roadmap reordered (2026-12-05):** the guard for AI coding agents and MCP tools comes in
+  v1.4.0, right after the endpoint foundations; supply-chain, phishing and "Has my PC been
+  hacked?" checks in v1.5.0; malware defenses in v1.6.0 and v1.7.0; correlation, drills,
+  small-team bundles and Linux in v1.8.0; every end product together in v2.0.0. The threat
+  table in docs/ENDPOINT.md shows the new releases.
 - The LLM daily request budget now counts requests to every real provider, a local one too.
   `PROHORI_LLM_MODEL` is empty in `.env.example`; Gemini still defaults to
   `gemini-3.5-flash-lite`.
