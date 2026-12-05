@@ -2,7 +2,9 @@ name: Endpoint live (Windows)
 
 # Real containment on a disposable GitHub Windows runner (safety rule R8): the response engine
 # suspends a helper process it started, adds and removes firewall rules in the "Prohori" group,
-# quarantines and restores a dummy file, and runs prohori-recover.ps1. Never on anyone's PC.
+# quarantines and restores a dummy file, and runs prohori-recover.ps1. The frozen service is
+# built, installed as a real Windows service, queried, stopped and uninstalled. Never on anyone's
+# PC (R12).
 
 on:
   push:
@@ -10,13 +12,23 @@ on:
     paths:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/respond.py"
+      - "src/prohori/cli/service.py"
       - "tests_live/**"
+      - "packaging/**"
+      - "scripts/build_service.py"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/endpoint-live.yml"
   pull_request:
     paths:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/respond.py"
+      - "src/prohori/cli/service.py"
       - "tests_live/**"
+      - "packaging/**"
+      - "scripts/build_service.py"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/endpoint-live.yml"
   workflow_dispatch:
 
@@ -66,3 +78,96 @@ jobs:
             throw "$($left.Count) firewall rule(s) were left in the Prohori group"
           }
           Write-Host "The Prohori group is empty."
+
+  service-build:
+    name: Build the frozen service (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --no-dev --extra endpoint --group build
+      - name: Build with PyInstaller
+        run: uv run --no-sync python scripts/build_service.py
+      - name: Check the build before it is shipped
+        shell: powershell
+        run: |
+          $report = & dist\prohori-service\prohori-service.exe --self-check | ConvertFrom-Json
+          if (-not $report.frozen) { throw "the build is not frozen" }
+          if ($report.outside.Count -gt 0) { throw "code from outside the build: $($report.outside)" }
+          Compress-Archive -Path dist\prohori-service -DestinationPath prohori-service-windows-x64.zip
+          Get-FileHash prohori-service-windows-x64.zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prohori-service-windows-x64
+          path: prohori-service-windows-x64.zip
+          retention-days: 14
+          if-no-files-found: error
+
+  service-attest:
+    # A signed record of which workflow and commit built the service (gh attestation verify).
+    # Only for builds of main, not for every pull request.
+    name: Attest the service build
+    if: github.event_name != 'pull_request'
+    needs: service-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # sign with Sigstore
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prohori-service-windows-x64
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: prohori-service-windows-x64.zip
+
+  service-live:
+    name: Install, query and remove the service (windows-latest)
+    needs: service-build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --extra endpoint
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prohori-service-windows-x64
+      - name: Unpack the build
+        shell: powershell
+        run: |
+          Expand-Archive prohori-service-windows-x64.zip -DestinationPath "$env:RUNNER_TEMP\build"
+          if (Get-Service Prohori -ErrorAction SilentlyContinue) { throw "a Prohori service exists" }
+      - name: Live service tests
+        env:
+          PROHORI_LIVE_OS_TESTS: "1"
+          PROHORI_SERVICE_BUILD: ${{ runner.temp }}\build\prohori-service
+        run: uv run pytest tests_live/test_service_live.py -v -s -p no:cacheprovider
+      - name: Nothing of Prohori is left behind
+        if: always()
+        shell: powershell
+        run: |
+          $left = @()
+          if (Get-Service Prohori -ErrorAction SilentlyContinue) {
+            sc.exe stop Prohori | Out-Null
+            sc.exe delete Prohori | Out-Null
+            $left += "the Prohori service"
+          }
+          foreach ($dir in "C:\Program Files\Prohori", "C:\ProgramData\Prohori") {
+            if (Test-Path $dir) { $left += $dir }
+          }
+          if ($left.Count -gt 0) { throw "left behind: $($left -join ', ')" }
+          Write-Host "Nothing of Prohori is left on the runner."
