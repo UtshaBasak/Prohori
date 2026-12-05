@@ -13,5 +13,6 @@ class ExitCode(IntEnum):
     INVALID_RULES = 1  # alias: the same code, named for the rules commands
     REDACTION_FAILED = 1  # alias: a redacted report would still contain personal data
     NOTIFY_FAILED = 1  # alias: a notification could not be delivered
+    AUDIT_BROKEN = 1  # alias: the audit log does not verify
     USAGE = 2
     ALERTS_FOUND = 3

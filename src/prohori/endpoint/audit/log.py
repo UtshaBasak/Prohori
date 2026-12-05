@@ -1,0 +1,372 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The tamper-evident audit log: append-only JSON Lines, each record chained to the one before.
+
+Layout of an audit folder:
+
+- ``audit.jsonl``: the current file. Each line is one record, written as ASCII-only JSON with
+  sorted keys: ``seq`` (1, 2, 3, ... across every file), ``time``, ``kind``, ``data`` and
+  ``prev``, the SHA-256 of the exact bytes of the previous line (64 zeros for the first record
+  ever). Changing, removing or reordering a line breaks the chain at the next one.
+- ``audit-<first seq>.jsonl``: earlier files, closed by rotation. A file's first record chains
+  to the last line of the file before.
+- ``audit.head.json``: the anchor. Replaced atomically after every record, it holds the last
+  record's ``seq`` and hash, signed with the checkpoint key, so removing records from the end
+  is detected too.
+- ``audit.lock``: held by the one writer.
+
+Every ``checkpoint_every`` records or ``checkpoint_interval`` of time, a signed ``checkpoint``
+record is written into the log and the head is copied to ``copy_dir`` (a USB drive or a synced
+folder), so that deleting the log and its head together still shows: the copy remembers how far
+the log went. ``docs/ENDPOINT.md#the-audit-log`` describes the guarantees and their limits.
+"""
+
+import hashlib
+import hmac
+import json
+import os
+import sys
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import IO, Any
+
+from prohori.endpoint.audit.keys import KeyStore, key_id
+from prohori.version import __version__
+
+CURRENT = "audit.jsonl"
+HEAD = "audit.head.json"
+LOCK = "audit.lock"
+HEAD_FORMAT = "prohori.audit.head/1"
+GENESIS = "0" * 64
+#: The kinds of record. ``open``, ``checkpoint``, ``rotate`` and ``recovered`` are written by the
+#: log itself; the others by what it records.
+KINDS = frozenset(
+    {
+        "open",
+        "alert",
+        "decision",
+        "action",
+        "undo",
+        "agent",
+        "note",
+        "checkpoint",
+        "rotate",
+        "recovered",
+    }
+)
+MAX_RECORD_BYTES = 64 * 1024
+DEFAULT_CHECKPOINT_EVERY = 100
+DEFAULT_CHECKPOINT_INTERVAL = timedelta(minutes=5)
+DEFAULT_MAX_BYTES = 16 * 1024 * 1024
+
+
+class AuditError(Exception):
+    """The audit log cannot be written."""
+
+
+class AuditLockedError(AuditError):
+    """Another writer holds the log."""
+
+
+def archive_name(first_seq: int) -> str:
+    return f"audit-{first_seq:012d}.jsonl"
+
+
+def line_hash(line: bytes) -> str:
+    """The SHA-256 of one line's exact bytes, without its newline."""
+    return hashlib.sha256(line).hexdigest()
+
+
+def encode(record: Mapping[str, Any]) -> bytes:
+    """One record as stored: ASCII-only, sorted keys, no spaces, no newline.
+
+    ASCII-only matters: a line separator such as U+2028 in a logged command line would otherwise
+    appear raw in the file, and a reader that splits on more than ``\\n`` would see two records.
+    """
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
+        "ascii"
+    )
+
+
+def _time(when: datetime) -> str:
+    return when.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def checkpoint_mac(key: bytes, seq: int, prev: str, time: str) -> str:
+    message = f"prohori-audit-v1|checkpoint|{seq}|{prev}|{time}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def head_mac(key: bytes, seq: int, hash_: str, file: str, time: str) -> str:
+    message = f"prohori-audit-v1|head|{seq}|{hash_}|{file}|{time}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def fsync_directory(directory: Path) -> None:
+    """Make a rename in ``directory`` durable (POSIX only: Windows cannot open a directory)."""
+    if sys.platform != "win32":
+        fd = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def write_atomic(path: Path, data: bytes, *, fsync: bool = True) -> None:
+    """Replace ``path`` with ``data`` so a reader sees the old file or the new one, never half."""
+    temporary = path.with_name(path.name + ".tmp")
+    with temporary.open("wb") as handle:
+        handle.write(data)
+        handle.flush()
+        if fsync:
+            os.fsync(handle.fileno())
+    temporary.replace(path)
+    if fsync:
+        fsync_directory(path.parent)
+
+
+def _lock(handle: IO[bytes]) -> None:
+    """An exclusive lock on ``handle``, released by the OS when the process ends."""
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        msg = "another program is writing this audit log"
+        raise AuditLockedError(msg) from None
+
+
+def log_files(directory: Path) -> list[Path]:
+    """The archived files and the current one, in the order their names give."""
+    files = sorted(directory.glob("audit-*.jsonl"))
+    current = directory / CURRENT
+    if current.exists():
+        files.append(current)
+    return files
+
+
+def _last_line(path: Path) -> bytes | None:
+    data = path.read_bytes()
+    lines = [line for line in data.split(b"\n") if line]
+    return lines[-1] if lines else None
+
+
+@dataclass(frozen=True)
+class AuditRecord:
+    seq: int
+    time: str
+    kind: str
+    data: dict[str, Any]
+    prev: str
+    line: bytes
+
+    @property
+    def hash(self) -> str:
+        return line_hash(self.line)
+
+
+class AuditLog:
+    """The one writer of an audit folder. Use as a context manager, or call :meth:`close`."""
+
+    def __init__(
+        self,
+        directory: Path,
+        *,
+        clock: Callable[[], datetime],
+        keys: KeyStore | None = None,
+        copy_dir: Path | None = None,
+        checkpoint_every: int = DEFAULT_CHECKPOINT_EVERY,
+        checkpoint_interval: timedelta = DEFAULT_CHECKPOINT_INTERVAL,
+        max_bytes: int = DEFAULT_MAX_BYTES,
+        fsync: bool = True,
+    ) -> None:
+        if checkpoint_every < 1 or max_bytes < 4096:
+            msg = "checkpoint_every must be at least 1 and max_bytes at least 4096"
+            raise ValueError(msg)
+        self.directory = directory
+        self.clock = clock
+        self.copy_dir = copy_dir
+        self.checkpoint_every = checkpoint_every
+        self.checkpoint_interval = checkpoint_interval
+        self.max_bytes = max_bytes
+        self.fsync = fsync
+        self.key = keys.get_or_create() if keys is not None else None
+        directory.mkdir(parents=True, exist_ok=True)
+        self._lock_handle = (directory / LOCK).open("a+b")
+        self._lock_handle.seek(0)
+        try:
+            _lock(self._lock_handle)
+        except AuditLockedError:
+            self._lock_handle.close()
+            raise
+        self._handle: IO[bytes] | None = None
+        self._seq = 0
+        self._prev = GENESIS
+        self._since_checkpoint = 0
+        self._checkpoint_time: datetime | None = None
+        self._first_seq_in_file = 1
+        dropped = self._recover()
+        self._handle = (directory / CURRENT).open("ab")
+        self.append("open", {"version": __version__})
+        if dropped is not None:
+            self.append("recovered", dropped)
+
+    # ------------------------------------------------------------------ opening
+
+    def _recover(self) -> dict[str, Any] | None:
+        """Find where the chain ends; cut an unfinished last line (a crash mid-write)."""
+        current = self.directory / CURRENT
+        dropped: dict[str, Any] | None = None
+        if current.exists():
+            data = current.read_bytes()
+            if data and not data.endswith(b"\n"):
+                cut = data.rfind(b"\n") + 1
+                tail = data[cut:]
+                dropped = {"dropped_bytes": len(tail), "sha256": hashlib.sha256(tail).hexdigest()}
+                with current.open("r+b") as handle:
+                    handle.truncate(cut)
+                    handle.flush()
+                    if self.fsync:
+                        os.fsync(handle.fileno())
+        for path in reversed(log_files(self.directory)):
+            last = _last_line(path)
+            if last is None:
+                continue
+            record = json.loads(last)
+            self._seq = int(record["seq"])
+            self._prev = line_hash(last)
+            break
+        first = _last_line_first(current) if current.exists() else None
+        self._first_seq_in_file = first if first is not None else self._seq + 1
+        return dropped
+
+    # ------------------------------------------------------------------ writing
+
+    def append(self, kind: str, data: Mapping[str, Any]) -> AuditRecord:
+        """Write one record, durably, then move the head; rotate or checkpoint when due."""
+        if kind not in KINDS:
+            msg = f"unknown audit record kind {kind!r}"
+            raise ValueError(msg)
+        record = self._write(kind, dict(data))
+        if kind != "checkpoint":
+            self._since_checkpoint += 1
+            now = self.clock()
+            due_by_time = (
+                self._checkpoint_time is not None
+                and now - self._checkpoint_time >= self.checkpoint_interval
+            )
+            if self._since_checkpoint >= self.checkpoint_every or due_by_time:
+                self.checkpoint()
+            elif self._handle is not None and self._handle.tell() >= self.max_bytes:
+                self.rotate()
+        return record
+
+    def _write(self, kind: str, data: dict[str, Any], *, time: str | None = None) -> AuditRecord:
+        if self._handle is None:
+            msg = "the audit log is closed"
+            raise AuditError(msg)
+        when = time or _time(self.clock())
+        seq = self._seq + 1
+        fields: dict[str, Any] = {"seq": seq, "time": when, "kind": kind, "data": data}
+        fields["prev"] = self._prev
+        line = encode(fields)
+        if len(line) > MAX_RECORD_BYTES:
+            msg = f"an audit record is limited to {MAX_RECORD_BYTES} bytes"
+            raise AuditError(msg)
+        self._handle.write(line + b"\n")
+        self._handle.flush()
+        if self.fsync:
+            os.fsync(self._handle.fileno())
+        self._seq = seq
+        self._prev = line_hash(line)
+        self._write_head(when)
+        return AuditRecord(seq, when, kind, data, fields["prev"], line)
+
+    def _head(self, time: str) -> bytes:
+        head: dict[str, Any] = {
+            "format": HEAD_FORMAT,
+            "seq": self._seq,
+            "hash": self._prev,
+            "file": CURRENT,
+            "time": time,
+            "key_id": None,
+            "mac": None,
+        }
+        if self.key is not None:
+            head["key_id"] = key_id(self.key)
+            head["mac"] = head_mac(self.key, self._seq, self._prev, CURRENT, time)
+        return json.dumps(head, indent=2).encode() + b"\n"
+
+    def _write_head(self, time: str) -> None:
+        write_atomic(self.directory / HEAD, self._head(time), fsync=self.fsync)
+
+    def checkpoint(self) -> AuditRecord:
+        """A signed checkpoint record; the head is then copied to ``copy_dir``, if set."""
+        now = self.clock()
+        time = _time(now)
+        data: dict[str, Any] = {"key_id": None, "mac": None}
+        if self.key is not None:
+            data = {
+                "key_id": key_id(self.key),
+                "mac": checkpoint_mac(self.key, self._seq + 1, self._prev, time),
+            }
+        record = self._write("checkpoint", data, time=time)
+        self._since_checkpoint = 0
+        self._checkpoint_time = now
+        if self.copy_dir is not None:
+            self.copy_dir.mkdir(parents=True, exist_ok=True)
+            write_atomic(self.copy_dir / HEAD, self._head(time), fsync=self.fsync)
+        return record
+
+    def rotate(self) -> None:
+        """Close the current file under its first seq and start a new one, chained to it."""
+        self.checkpoint()
+        assert self._handle is not None  # noqa: S101 - set while open
+        self._handle.close()  # Windows cannot rename an open file
+        self._handle = None
+        archived = archive_name(self._first_seq_in_file)
+        (self.directory / CURRENT).replace(self.directory / archived)
+        if self.fsync:
+            fsync_directory(self.directory)
+        self._handle = (self.directory / CURRENT).open("ab")
+        self._first_seq_in_file = self._seq + 1
+        self._write("rotate", {"previous": archived})
+
+    def close(self) -> None:
+        """Write a final checkpoint and release the log."""
+        if self._handle is not None:
+            self.checkpoint()
+            self._handle.close()
+            self._handle = None
+        if not self._lock_handle.closed:
+            self._lock_handle.close()
+
+    def __enter__(self) -> "AuditLog":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    @property
+    def seq(self) -> int:
+        """The last record's seq."""
+        return self._seq
+
+
+def _last_line_first(path: Path) -> int | None:
+    """The seq of the first record in ``path``, if it has one."""
+    with path.open("rb") as handle:
+        first = handle.readline().rstrip(b"\n")
+    if not first:
+        return None
+    try:
+        return int(json.loads(first)["seq"])
+    except (ValueError, KeyError, TypeError):
+        return None

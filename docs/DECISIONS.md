@@ -3031,3 +3031,47 @@ dropped (and counted). One Windows channel delivers in order, but the live senso
 merge several channels (Sysmon, Security, PowerShell) whose events can interleave out of
 order; step 46 must either merge them with a small bounded lateness or measure the drops. The
 benchmark leaves out reading events from Windows; the drills (step 67) measure the whole chain.
+
+## ADR-0063: The tamper-evident audit log (step 43)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** Every alert, decision and action of the endpoint defenses, and later every guarded
+AI-agent action, must be recorded so that a deletion or an edit is detectable (threats S2.7 and
+S3.4). The writer must survive crashes without leaving a log that looks tampered with.
+
+**Decision.**
+
+- **Hash chain over exact bytes.** Each record is ASCII-only JSON with sorted keys, and `prev`
+  is the SHA-256 of the exact bytes of the previous line. Files are written and read in binary
+  mode and split only on `\n`, so no line ending or Unicode line separator in attacker-supplied
+  data can change how records are counted.
+- **A signed head after every record**, replaced atomically, so records cut from the end are
+  detected, not only those before the last checkpoint. The audit volume (alerts, decisions,
+  actions) is low enough for that.
+- **Signed checkpoints** every 100 records or 5 minutes, and at close, with the head copied to an
+  optional second folder. The copy catches a log and head rolled back together.
+- **HMAC-SHA256 with a random key in the OS credential store** through `keyring` (MIT), behind a
+  new `endpoint` extra so the base install stays light. `verify` only reads the key. Tests use
+  an in-memory credential store; no test touches the real one.
+- **Rotation** at 16 MiB: a checkpoint, the file closed (Windows cannot rename an open file) and
+  renamed atomically, and a new file whose first record chains to the old one. Files are
+  ordered by their first `seq`, not their names.
+- **Crashes.** Every record is flushed and synced before the head moves; directory syncs run on
+  POSIX only (Windows cannot open a directory). An unfinished last line is a warning, removed by
+  the next writer with a `recovered` record giving its length and hash. One record past the
+  head is a warning (a crash between the two writes); more is a problem.
+- **One writer**, enforced with an OS file lock released when the process ends, so a crash
+  leaves no stale lock.
+- **Reporting:** the first broken link only, as the last record that checks out and the first
+  that does not; everything after it can no longer be trusted.
+- **The log-clearing rule** the plan asked for already exists (`windows-log-cleared.yml`, Windows
+  Security 1102 and System 104).
+
+**Consequences.** Until the service runs under its own account (step 45), a program running as
+the user can read the key, so the signature protects against other users and offline edits,
+not against a same-user process. An administrator can delete everything; the checkpoint copy
+and the heartbeat make that visible. Records after the last copy can be cut together with the
+head without the copy noticing. Every record costs a few disk syncs, so the latency benchmark
+runs without the audit log.

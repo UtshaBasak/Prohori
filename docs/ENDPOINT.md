@@ -22,6 +22,7 @@ targets, the policy file and how to recover.
 - [Commands](#commands)
 - [Testing without a real PC](#testing-without-a-real-pc)
 - [Scenarios](#scenarios)
+- [The audit log](#the-audit-log)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -370,6 +371,48 @@ expect:
 - `policy` is a policy document; without one, the built-in policy only observes.
 - `expect.alerts` lists the rule ids in the order they are raised; `expect.decisions`, if
   given, the outcome, actions and left-out actions for each.
+
+## The audit log
+
+Every alert, decision and action is recorded in an append-only log that shows any change
+afterwards. Today the low-latency path can write to it (`EndpointPath(audit=...)`); the response
+engine and the service will record every action and undo.
+
+```powershell
+prohori audit verify --dir C:\ProgramData\Prohori\audit --copy E:\prohori-checkpoints
+prohori audit show --dir C:\ProgramData\Prohori\audit --kind decision --last 20
+```
+
+**How it works.**
+
+- Each record is one line of ASCII-only JSON (`seq`, `time`, `kind`, `data`, `prev`), where
+  `prev` is the SHA-256 of the exact bytes of the line before. Changing, removing or reordering
+  a line breaks the chain at that point.
+- `audit.head.json` holds the last record's number and hash, signed, and is replaced after
+  every record, so removing records from the end shows too.
+- Every 100 records or 5 minutes, a signed checkpoint record is written and the head is copied
+  to a second folder, if one is set (a USB drive or a synced folder). If the log and its head
+  are both cut back, the copy still remembers how far the log went.
+- Files rotate at 16 MiB; each new file chains to the last line of the one before.
+- Every write is flushed to disk before the next. An unfinished last line (a crash in the
+  middle of a write) is a warning, not tampering: the writer removes it on its next start and
+  records how many bytes it removed, with their hash.
+- Only one program writes the log at a time; a second is refused.
+
+**What `verify` reports.** The first place the log stops checking out, with the file, the line
+and the last record that still checks out. A changed record shows at the record after it,
+because that record carries the hash of the original ("seq 8 does not follow seq 7: one of them
+was changed"); a removed or moved record shows where the numbering jumps; records cut from the
+end show against the head; a head rolled back to an older one shows against the copy.
+
+**The key and its limits.** Checkpoints and the head are signed with HMAC-SHA256, using a
+random key kept in the operating system's credential store (Windows Credential Manager, through
+the `endpoint` extra). Until the service runs under its own account (v1.3.0), any program running
+as you, an AI agent included, could read that key. So today the signature stops other users and
+anyone editing a copied log offline; it does not stop a program running as you. Someone with
+administrator rights can delete the whole log, its head and the key: the copy in a second folder
+and the service's heartbeat are what make that visible, not prevent it. Records written after
+the last copy can be removed along with the head without the copy noticing.
 
 ## Recovery
 

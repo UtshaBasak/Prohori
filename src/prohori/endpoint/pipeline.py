@@ -20,6 +20,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from prohori.endpoint.audit import AuditLog
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.policy import DEFAULT_POLICY, Decision, Policy, decide
 from prohori.pipeline.messages import Topic
@@ -60,6 +61,36 @@ class PathCounts:
         return self.late_events + self.future_events + self.dead_letters
 
 
+def record_response(audit: AuditLog, response: Response) -> None:
+    """Write an alert and its decision to the audit log."""
+    alert, decision = response.alert, response.decision
+    audit.append(
+        "alert",
+        {
+            "id": alert.id,
+            "rule": alert.detector_id,
+            "severity": alert.severity.value,
+            "title": alert.title,
+            "entities": dict(alert.entities),
+            "first_seen": alert.first_seen.isoformat(),
+            "last_seen": alert.last_seen.isoformat(),
+        },
+    )
+    audit.append(
+        "decision",
+        {
+            "alert": alert.id,
+            "outcome": decision.outcome.value,
+            "mode": decision.mode.value,
+            "actions": [a.value for a in decision.actions],
+            "playbook": decision.playbook.id if decision.playbook else None,
+            "allow": decision.allow.id if decision.allow else None,
+            "dropped": [a.value for a, _ in decision.dropped],
+            "reasons": list(decision.reasons),
+        },
+    )
+
+
 class EndpointPath:
     """Feed events in time order; get each alert with its policy decision back at once."""
 
@@ -70,8 +101,11 @@ class EndpointPath:
         policy: Policy = DEFAULT_POLICY,
         *,
         suppressions: Suppressions = NO_SUPPRESSIONS,
+        audit: AuditLog | None = None,
     ) -> None:
         self.machine = machine
+        #: Where each alert and decision is recorded (off by default; the service turns it on).
+        self.audit = audit
         self.policy = policy
         self.transport = MemoryTransport()
         self.detector = Detector(
@@ -105,7 +139,10 @@ class EndpointPath:
         while records := self.transport.poll(Topic.ALERTS, DECIDE_GROUP, MAX_BATCH):
             for record in records:
                 alert = Alert.model_validate(record.value)
-                responses.append(Response(alert, decide(alert, self.policy)))
+                response = Response(alert, decide(alert, self.policy))
+                responses.append(response)
+                if self.audit is not None:
+                    record_response(self.audit, response)
             self.transport.commit(records[-1], DECIDE_GROUP)
         return responses
 
