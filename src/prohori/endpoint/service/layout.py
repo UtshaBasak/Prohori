@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Where the installed service lives, who may touch each folder, and how clients trust it.
+
+Everything here is plain data and pure checks, so it is tested on every OS; the Windows calls
+that apply it are in :mod:`~prohori.endpoint.service.acl` and
+:mod:`~prohori.endpoint.service.installer`.
+
+**Folders (R6).**
+
+- ``C:\\Program Files\\Prohori``: the frozen service, its own Python included. Users may read and
+  run it, never change it, so no program running as the user can swap the code the service
+  loads.
+- ``C:\\ProgramData\\Prohori``: the policy, the audit log and its checkpoint copy. Users may read
+  them (``prohori audit verify`` works from an ordinary prompt), only SYSTEM and Administrators
+  may change them.
+- ``keys``, ``quarantine`` and ``snapshots`` under it: SYSTEM and Administrators only. The audit
+  key signs checkpoints, so a program running as the user must not read it; quarantined files
+  may be malware.
+
+Every folder is owned by Administrators and has a *protected* access list (nothing inherited
+from ``C:\\ProgramData``, where any user may create folders). The service applies these lists
+again at every start, so a folder a user created before Prohori was installed is taken over.
+"""
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
+
+from prohori.endpoint.audit import FileKeyStore, KeyringKeyStore, KeyStore
+
+SERVICE_NAME = "Prohori"
+DISPLAY_NAME = "Prohori protection"
+DESCRIPTION = (
+    "Watches this PC for attacks and contains them under your policy. "
+    "Stopping it leaves the PC unwatched."
+)
+EXE_NAME = "prohori-service.exe"
+
+#: Read and run (``FILE_GENERIC_READ | FILE_GENERIC_EXECUTE``), no write.
+READ_EXECUTE = "0x1200a9"
+#: SYSTEM and Administrators in full; users may read and run. Owner Administrators, protected.
+SHARED_SDDL = f"O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;{READ_EXECUTE};;;BU)"
+#: SYSTEM and Administrators only.
+PRIVATE_SDDL = "O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+#: The service object: SYSTEM and Administrators control it; signed-in users may only query it
+#: (which the client needs to check who serves the pipe), never stop or reconfigure it.
+SERVICE_SDDL = (
+    "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;AU)"
+)
+
+#: A local or domain user's SID; the only kind the pipe's access list admits besides SYSTEM and
+#: Administrators. Well-known groups (Everyone, Users, ...) never match.
+_USER_SID = re.compile(r"S-1-5-21-\d{1,10}-\d{1,10}-\d{1,10}-\d{1,10}")
+
+
+def valid_user_sid(text: object) -> str | None:
+    """``text`` if it is a single user's SID, else ``None``."""
+    if isinstance(text, str) and _USER_SID.fullmatch(text):
+        return text
+    return None
+
+
+@dataclass(frozen=True)
+class Layout:
+    """The installed folders. Tests pass their own; the service uses :data:`DEFAULT_LAYOUT`."""
+
+    install_dir: Path
+    data_dir: Path
+
+    @property
+    def executable(self) -> Path:
+        return self.install_dir / EXE_NAME
+
+    @property
+    def audit_dir(self) -> Path:
+        return self.data_dir / "audit"
+
+    @property
+    def checkpoint_dir(self) -> Path:
+        return self.data_dir / "checkpoints"
+
+    @property
+    def policy_file(self) -> Path:
+        return self.data_dir / "policy.yml"
+
+    @property
+    def keys_dir(self) -> Path:
+        return self.data_dir / "keys"
+
+    @property
+    def key_file(self) -> Path:
+        return self.keys_dir / "audit.key"
+
+    @property
+    def quarantine_dir(self) -> Path:
+        return self.data_dir / "quarantine"
+
+    @property
+    def snapshot_dir(self) -> Path:
+        return self.data_dir / "snapshots"
+
+    def folders(self) -> list[tuple[Path, str]]:
+        """Each folder the service keeps, with its access list, parents first."""
+        return [
+            (self.data_dir, SHARED_SDDL),
+            (self.audit_dir, SHARED_SDDL),
+            (self.checkpoint_dir, SHARED_SDDL),
+            (self.keys_dir, PRIVATE_SDDL),
+            (self.quarantine_dir, PRIVATE_SDDL),
+            (self.snapshot_dir, PRIVATE_SDDL),
+        ]
+
+
+DEFAULT_LAYOUT = Layout(
+    install_dir=Path("C:\\Program Files\\Prohori"),
+    data_dir=Path("C:\\ProgramData\\Prohori"),
+)
+
+
+def _key(path: Path | str) -> str:
+    """A Windows path compared without case, with either separator, on every OS."""
+    text = str(path).replace("/", "\\")
+    while "\\\\" in text[1:]:
+        text = text[0] + text[1:].replace("\\\\", "\\")
+    return text.rstrip("\\").casefold()
+
+
+def same_path(a: Path | str, b: Path | str) -> bool:
+    return _key(a) == _key(b)
+
+
+def is_under(path: Path | str, root: Path | str) -> bool:
+    """Whether ``path`` is ``root`` or inside it (case and separators ignored, no ``..`` games)."""
+    if ".." in PureWindowsPath(str(path)).parts:
+        return False
+    child, parent = _key(path), _key(root)
+    return child == parent or child.startswith(parent + "\\")
+
+
+def keys_for(audit_dir: Path, layout: Layout | None = None) -> KeyStore:
+    """The key store that signed ``audit_dir``: the service's key file for the installed log,
+    the user's credential store for any other folder."""
+    layout = layout or DEFAULT_LAYOUT
+    if same_path(audit_dir, layout.audit_dir):
+        return FileKeyStore(layout.key_file)
+    return KeyringKeyStore()
+
+
+def binary_of(command_line: str) -> str:
+    """The executable of a service's command line (quoted or not), without its arguments."""
+    text = command_line.strip()
+    if text.startswith('"'):
+        end = text.find('"', 1)
+        return text[1:end] if end > 0 else text[1:]
+    lowered = text.casefold()
+    at = lowered.find(".exe")
+    return text[: at + 4] if at >= 0 else text.split(" ", 1)[0]
+
+
+def server_problem(
+    pipe_pid: int,
+    service_pid: int | None,
+    command_line: str | None,
+    layout: Layout = DEFAULT_LAYOUT,
+) -> str | None:
+    """Why the process serving the pipe is not the installed service, or ``None`` if it is.
+
+    The service control manager knows which process runs the ``Prohori`` service and from which
+    file; only an administrator can install or change a service. So the pipe is trusted only if
+    its server is that very process and the file is the one under ``C:\\Program Files\\Prohori``.
+    This works from an ordinary prompt, where Windows will not show a SYSTEM process's path.
+    """
+    if service_pid is None or command_line is None:
+        return (
+            f"the Prohori pipe is served by process {pipe_pid}, but no Prohori service is installed"
+        )
+    if service_pid != pipe_pid:
+        return (
+            f"the Prohori pipe is served by process {pipe_pid}, not by the installed service "
+            f"(process {service_pid or 'none: it is not running'})"
+        )
+    binary = binary_of(command_line)
+    if not same_path(binary, layout.executable):
+        return f"the Prohori service runs {binary}, not {layout.executable}"
+    return None
+
+
+def outside(paths: Iterable[str], root: Path | str) -> list[str]:
+    """The entries of ``paths`` that are not under ``root`` (used to prove where code came from)."""
+    return sorted({p for p in paths if p and not is_under(p, root)})

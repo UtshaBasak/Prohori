@@ -162,6 +162,8 @@ Checked on **2026-11-02** from each installed package's own metadata (the versio
 | pywin32 | `endpoint` extra, Windows only | PSF License (checked 2026-12-05) |
 | types-pywin32 | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
 | types-psutil | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
+| pyinstaller | `build` group only (makes the frozen service) | GPL 2.0 or later with the bootloader exception (checked 2026-12-05) |
+| pyinstaller-hooks-contrib | `build` group only | GPL 2.0 or later, or Apache 2.0 (checked 2026-12-05) |
 
 Their dependencies, installed with them, are under permissive licences (MIT, BSD, Apache 2.0,
 ISC, PSF) except **certifi** (MPL 2.0) and **psycopg** above. Both are used unmodified as
@@ -173,6 +175,16 @@ A test (`tests/unit/test_licensing.py`) reads the licence of every installed run
 and fails on a strong-copyleft or non-commercial licence (GPL other than LGPL, AGPL, SSPL,
 Commons Clause), so a new dependency cannot quietly change what Prohori may be distributed
 under. Dual-licensed packages that offer a permissive choice are listed there with the reason.
+
+### The frozen service
+
+`prohori-service.exe` (built by `scripts/build_service.py`, see
+[ENDPOINT.md](ENDPOINT.md#how-it-is-installed)) bundles a copy of CPython (PSF License), the
+runtime dependencies the service imports (listed above, among them pywin32, psutil, PyYAML and
+pydantic) and PyInstaller's bootloader. PyInstaller is GPL, but its licence has an exception
+that allows programs it builds, the bootloader included, to be distributed under any licence;
+PyInstaller itself is not shipped. The build is made on GitHub Actions; builds of `main` carry a
+signed provenance record.
 
 ## Pipeline software (Docker stack and the `pipeline` extra)
 

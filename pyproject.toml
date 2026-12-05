@@ -88,6 +88,9 @@ Security = "https://github.com/UtshaBasak/Prohori/security/policy"
 prohori = "prohori.cli:main"
 
 [dependency-groups]
+# the frozen Windows service (scripts/build_service.py); GPL with an exception that allows
+# building and shipping programs under any licence
+build = ["pyinstaller>=6.22"]
 dbt = [
     "dbt-core>=1.10",
     "dbt-duckdb>=1.10",
@@ -187,10 +190,15 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "ANN"]
 "tests_live/**" = ["S101", "ANN", "T201", "S607"]  # timings printed; Windows tools by name
+"tests_live/test_service_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 "scripts/**" = ["T201"]  # command-line scripts report on stdout/stderr
 # Windows-only module: its platform assert comes before the imports, so mypy skips it elsewhere
 "src/prohori/endpoint/service/pipe.py" = ["E402"]
+"src/prohori/endpoint/service/acl.py" = ["E402"]
+"src/prohori/endpoint/service/installer.py" = ["E402"]
+"src/prohori/endpoint/service/winservice.py" = ["E402"]
 "tests/unit/endpoint/test_service_pipe.py" = ["S101", "ANN", "E402"]
+"tests/unit/endpoint/test_service_windows.py" = ["S101", "ANN", "E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["prohori", "scripts"]

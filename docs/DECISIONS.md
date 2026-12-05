@@ -3205,7 +3205,9 @@ frozen build, installing and uninstalling, the folder permissions and the live i
   `PyHANDLE` objects (an int conversion lets the object close the handle).
 - **The client verifies the server** before sending anything: `GetNamedPipeServerProcessId`, then
   the server's executable must be under `C:\Program Files\Prohori`; it connects at
-  identification level. A fake server gets a warning and nothing.
+  identification level. A fake server gets a warning and nothing. (Amended by ADR-0067: the
+  check asks the service control manager instead, because a standard user cannot read a SYSTEM
+  process's path.)
 - **Heartbeats** every minute, kind `heartbeat` with phases `start`, `beat`, `stop`, `sleep`,
   `wake`. A start whose last heartbeat is older than three intervals and is not `stop` or
   `sleep` records and reports a gap, so shutdowns and sleep are never reported.
@@ -3224,3 +3226,67 @@ frozen build, installing and uninstalling, the folder permissions and the live i
 allowed by the DACL can hold the four pipe instances for five seconds each and slow others down,
 but cannot make the service act. The named-pipe module is Windows only; its tests run in the
 Windows CI job and it is left out of the Linux coverage measured by SonarCloud.
+
+## ADR-0067: The frozen Windows service, its folders and its key (step 45, part B)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** ADR-0066 built the service core and the pipe. The service must now run as a real
+Windows service with code no program running as the user can change, keep its state where users
+cannot tamper with it, and survive the ways Windows stops services, while the owner's PC is never
+touched by a developer (R12). Part B is split again: 45b is the service itself, proven on a
+disposable runner; 45c is the `prohori service install|start|stop|uninstall` commands with the
+administrator prompt and the uninstall flow.
+
+**Decision.**
+
+- **A frozen one-folder build** (PyInstaller, `scripts/build_service.py`, a developer tool and not
+  a user command: users get the build from releases). It carries its own CPython; the bootloader
+  ignores the environment (`PYTHONPATH`, `PYTHONHOME`) and skips `site`, so no
+  `sitecustomize.py` runs. `--self-check` lists every module origin and `sys.path` entry; the
+  running service records any origin outside its folder in the audit log. Built with Python 3.13
+  on `windows-latest`; `win32timezone` is a hidden import. Builds of `main` get a build
+  provenance attestation; pull requests are built and tested but not attested.
+- **The pywin32 class is a shell.** `classify(control, event_type)` maps stop, shutdown,
+  preshutdown (15) and power events (suspend 4, resume-automatic 18; resume-suspend 7 ignored so
+  a wake is recorded once) and `ServiceRunner` owns the loop. Both are plain Python, tested on
+  every OS. The class adds `SERVICE_ACCEPT_PRESHUTDOWN` and `SERVICE_ACCEPT_POWEREVENT` to the
+  accepted controls.
+- **One lock for the core.** Windows calls the control handler on its own thread, the loop ticks
+  on another and the pipe has four; every `ServiceCore` entry point takes one re-entrant lock.
+- **Every way out writes one `stop` record** (a stop, a shutdown, a `stop` over the pipe, an
+  error), then the audit log is closed. Only a kill or a power cut leaves a gap.
+- **Folders.** `C:\Program Files\Prohori` (users read and run) and `C:\ProgramData\Prohori`
+  (users read the policy and the audit log), with `keys`, `quarantine` and `snapshots` for SYSTEM
+  and Administrators only. All are owned by Administrators with protected access lists. The
+  service applies them **at every start**, with the take-ownership and restore privileges:
+  junctions and links are removed rather than followed, hard-linked files deleted, and anything
+  not owned by SYSTEM or Administrators (which an ordinary user cannot make the owner) is
+  deleted, not adopted. The private folders are secured before the rest of the root is reset,
+  so they never inherit the users' read access, even briefly.
+- **The audit key** is a file, `C:\ProgramData\Prohori\keys\audit.key`, created with `O_EXCL` inside the
+  already-locked folder. `keys_for` picks it for the installed log and the credential store for
+  any other folder, in `prohori audit verify` and `prohori respond`.
+- **The installing user** is stored as the service parameter `UserSid` (under the service's
+  registry key, administrators only; only a user SID `S-1-5-21-…` is accepted). Without it, only
+  SYSTEM and Administrators may connect to the pipe.
+- **The client trusts the service control manager.** A standard user cannot read the image path
+  of a SYSTEM process, so the client asks the SCM for the `Prohori` service's process id and
+  command line, and trusts the pipe only when its server is that process and the file is
+  `C:\Program Files\Prohori\prohori-service.exe`. The service's own access list lets signed-in users query it
+  (`CCLCSWLOCRRC` for AU) but only administrators stop or change it.
+- **The service:** LocalSystem, own process, automatic start, restarted by Windows 5 seconds after
+  a failure (three times a day).
+- **Tests:** an autouse fixture blocks the real service control manager; the live job installs
+  the real build on a runner after planting a junction, a policy and a key owned by a non-admin
+  user, puts a `sitecustomize.py` on the service's `PYTHONPATH`, and checks the folders, the
+  access lists, the module origins, a client with a Basic-User token (`runas /trustlevel`), the
+  stop record and a clean uninstall; a final step fails the job if anything of Prohori is left.
+
+**Consequences.** The service can be installed and runs, but only the live test installs it until
+45c adds the commands. The build is about 57 MB and unsigned (no code-signing certificate), so
+antivirus may flag it; the attestation is the proof of origin. Locking the screen from a service
+in session 0 needs a helper in the user's session (planned with 45c). The Windows-only modules
+(`acl.py`, `installer.py`, `winservice.py`) are left out of SonarCloud's Linux coverage; their
+unit tests run in the Windows CI job and the live job.

@@ -195,7 +195,9 @@ prohori audit show [--dir DIR] [--kind KIND]... [--last N] [-f table|json]
 ```
 
 `--dir` defaults to `PROHORI_AUDIT_DIR`. `verify` checks the chain of records, the signed
-checkpoints and head (with the key from the credential store; the `endpoint` extra), and
+checkpoints and head (with the audit key: for the installed service's log the key file,
+readable from an administrator prompt; otherwise the credential store, with the `endpoint`
+extra), and
 with `--copy` the checkpoint copy in a second folder; it reports the first broken link
 with its file, line and the last record that checks out. It only reads the key, never
 creates one. `show` prints the last records (50 by default), optionally of some kinds
@@ -222,7 +224,8 @@ actions in a minute). It only reads.
 `undo` undoes one action and `release --all` every action still in effect, on this PC
 (Windows only; run them in an administrator prompt). When the Prohori service runs they go
 through it (it holds the audit log) and `--dir` is not needed. Otherwise they need `--dir`,
-read the audit key from the credential store without ever creating one, and refuse to act
+read the audit key (the service's key file or the credential store) without ever creating one,
+and refuse to act
 when the audit log does not verify. Exit codes: `0` everything undone, `1` an undo failed,
 the journal is not trusted or the service refused, `2` invalid usage (an unknown id,
 `release` without `--all`).

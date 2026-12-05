@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The Windows service around the core (Windows only), and the frozen executable's entry point.
+
+``prohori-service.exe`` (built by ``scripts/build_service.py``) runs :func:`main`:
+
+- with no arguments, as Windows starts it, it hosts :class:`ProhoriService`;
+- ``--self-check`` prints, as JSON, where every loaded module came from, so a test can prove the
+  installed service loads no code from a folder a user can write to;
+- ``--version`` prints the version.
+
+The service class only passes controls to :class:`~prohori.endpoint.service.runner.ServiceRunner`
+and runs it. At start it re-applies the data folders' access lists, reads the installing user's
+SID from its own registry key (``HKLM\\SYSTEM\\CurrentControlSet\\Services\\Prohori\\Parameters``,
+which only administrators can change) for the pipe's access list, and opens the core.
+"""
+
+import json
+import sys
+import winreg
+from pathlib import Path
+from typing import Any
+
+assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
+
+import servicemanager
+import win32service
+import win32serviceutil
+
+from prohori.endpoint.os.windows import WindowsOS
+from prohori.endpoint.service import acl
+from prohori.endpoint.service.core import ServiceCore
+from prohori.endpoint.service.layout import (
+    DEFAULT_LAYOUT,
+    DESCRIPTION,
+    DISPLAY_NAME,
+    SERVICE_NAME,
+    Layout,
+    outside,
+    valid_user_sid,
+)
+from prohori.endpoint.service.pipe import PipeServer
+from prohori.endpoint.service.runner import ServiceRunner, open_core
+from prohori.version import __version__
+
+PARAMETERS_KEY = f"SYSTEM\\CurrentControlSet\\Services\\{SERVICE_NAME}\\Parameters"
+USER_SID_VALUE = "UserSid"
+
+
+def installing_user() -> str | None:
+    """The SID the installer stored for the pipe's access list, if it is a user's SID."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, PARAMETERS_KEY) as key:
+            value, _kind = winreg.QueryValueEx(key, USER_SID_VALUE)
+    except OSError:
+        return None
+    return valid_user_sid(value)
+
+
+def code_origins() -> list[str]:
+    """Every file a loaded module came from, and every ``sys.path`` entry.
+
+    PyInstaller's bootstrap modules carry a bare file name: they are embedded in the executable
+    itself, so they are counted as the executable.
+    """
+    origins: set[str] = {entry for entry in sys.path if entry}
+    for module in list(sys.modules.values()):
+        value = getattr(module, "__file__", None)
+        if isinstance(value, str):
+            origins.add(value if Path(value).is_absolute() else sys.executable)
+    return sorted(origins)
+
+
+def install_root() -> Path:
+    """The folder the running executable is in (the frozen build), or the package's root."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parents[3]
+
+
+def self_check() -> dict[str, Any]:
+    root = install_root()
+    origins = code_origins()
+    return {
+        "version": __version__,
+        "frozen": bool(getattr(sys, "frozen", False)),
+        "executable": sys.executable,
+        "root": str(root),
+        "sys_path": list(sys.path),
+        "ignore_environment": bool(sys.flags.ignore_environment),
+        "no_site": bool(sys.flags.no_site),
+        "modules": len(origins),
+        "outside": outside(origins, root),
+    }
+
+
+def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
+    def open_service_core() -> ServiceCore:
+        acl.secure_data(layout)
+        return open_core(WindowsOS(), layout, outside_code=outside(code_origins(), install_root()))
+
+    def open_server(core: ServiceCore) -> PipeServer:
+        return PipeServer(core.handle, user_sid=installing_user())
+
+    return ServiceRunner(open_service_core, open_server)
+
+
+class ProhoriService(win32serviceutil.ServiceFramework):
+    _svc_name_ = SERVICE_NAME
+    _svc_display_name_ = DISPLAY_NAME
+    _svc_description_ = DESCRIPTION
+
+    def __init__(self, args: list[str]) -> None:
+        super().__init__(args)
+        self.runner = make_runner()
+
+    def GetAcceptedControls(self) -> int:  # noqa: N802 - pywin32's name
+        accepted: int = super().GetAcceptedControls()  # type: ignore[no-untyped-call]
+        return (
+            accepted
+            | win32service.SERVICE_ACCEPT_PRESHUTDOWN
+            | win32service.SERVICE_ACCEPT_POWEREVENT
+        )
+
+    def SvcStop(self) -> None:  # noqa: N802
+        self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
+        self.runner.control(win32service.SERVICE_CONTROL_STOP)
+
+    def SvcShutdown(self) -> None:  # noqa: N802
+        self.runner.control(win32service.SERVICE_CONTROL_SHUTDOWN)
+
+    def SvcOtherEx(self, control: int, event_type: int, _data: object) -> None:  # noqa: N802
+        if control == win32service.SERVICE_CONTROL_PRESHUTDOWN:
+            self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
+        self.runner.control(control, event_type)
+
+    def SvcDoRun(self) -> None:  # noqa: N802
+        self.runner.run()
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if not args:
+        servicemanager.Initialize()
+        servicemanager.PrepareToHostSingle(ProhoriService)
+        servicemanager.StartServiceCtrlDispatcher()  # type: ignore[no-untyped-call]
+        return 0
+    if args == ["--self-check"]:
+        print(json.dumps(self_check(), indent=2))  # noqa: T201 - the executable's own output
+        return 0
+    if args == ["--version"]:
+        print(__version__)  # noqa: T201
+        return 0
+    print(  # noqa: T201
+        "prohori-service.exe is started by Windows as the Prohori service.\n"
+        "Install it with `prohori service install`. Options: --self-check, --version.",
+        file=sys.stderr,
+    )
+    return 2

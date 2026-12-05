@@ -9,6 +9,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The frozen Windows service** (ADR-0067). `prohori-service.exe` is a PyInstaller one-folder
+  build with its own Python, made by `scripts/build_service.py` on GitHub Actions and attested
+  on `main`; it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomize.py`, and `--self-check`
+  shows where every loaded module came from. The pywin32 service accepts stop, shutdown,
+  preshutdown and power events; every way out writes one `stop` record, sleep and wake write
+  their own, and one lock serializes the calls from Windows, the main loop and the pipe. At
+  every start the service takes over `C:\ProgramData\Prohori`: Administrators become the owner,
+  access lists are set (the audit key, quarantine and snapshots for SYSTEM and Administrators
+  only), junctions are removed, and files an ordinary user planted are deleted. The installed
+  log is signed with a key file there; `prohori audit verify` and `prohori respond` pick that
+  key for the installed log. The client now trusts the pipe when the service control manager
+  says the `Prohori` service runs in that very process from `C:\Program Files\Prohori`, which
+  also works from an ordinary prompt. A new live job builds the service, installs it on a
+  disposable GitHub runner over planted files, queries it (also from a Basic-User token),
+  checks the folders and that no code comes from a user-writable folder, stops and removes it.
+  Installing it on a PC with a command comes next.
 - **The service core and its named pipe** (`prohori service status`, ADR-0066). The core runs
   the response engine, the low-latency path and the audit log; it writes a heartbeat every
   minute and reports, at the next start, a gap that no stop or sleep record explains. Clients

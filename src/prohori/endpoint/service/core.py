@@ -3,9 +3,11 @@
 """The service core: what the Prohori service does, without the Windows service around it.
 
 It owns the response engine, the low-latency path and the audit log, and answers requests from
-clients. The Windows service (step 45b) only starts it, calls :meth:`ServiceCore.tick` once a
-second, passes on shutdown and power events, and serves the named pipe; everything that decides
-anything is here, so it is tested on ``FakeOS``.
+clients. The Windows service (:mod:`prohori.endpoint.service.winservice`, through
+:class:`~prohori.endpoint.service.runner.ServiceRunner`) only starts it, calls
+:meth:`ServiceCore.tick` once a second, passes on shutdown and power events, and serves the
+named pipe; everything that decides anything is here, so it is tested on ``FakeOS``. Every entry
+point takes one lock, because those calls come from different threads.
 
 - **Starting** writes a ``heartbeat`` record (``phase: start``), undoes actions whose outcome was
   never recorded and ends timed actions whose time is up.
@@ -23,11 +25,13 @@ anything is here, so it is tested on ``FakeOS``.
   invalid file is refused and the policy in force stays.
 """
 
+import functools
+import threading
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
 
 from prohori.endpoint.audit import AuditLog, read_records
 from prohori.endpoint.os import OperatingSystem
@@ -78,6 +82,27 @@ def _time(text: object) -> datetime | None:
 
 Handler = Callable[["ServiceCore", Request, Caller], Any]
 
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+
+
+def _serialized(method: Callable[_P, _T]) -> Callable[_P, _T]:
+    """Run ``method`` under the core's lock.
+
+    The Windows service calls the core from three kinds of thread: the service control handler
+    (stop, shutdown, power), the loop that ticks once a second, and the pipe threads. They all
+    write to one audit log, so every entry point takes the same (re-entrant) lock.
+    """
+
+    @functools.wraps(method)
+    def locked(*args: _P.args, **kwargs: _P.kwargs) -> _T:
+        core = args[0]
+        assert isinstance(core, ServiceCore)  # noqa: S101 - only used on ServiceCore methods
+        with core.lock:
+            return method(*args, **kwargs)
+
+    return locked
+
 
 class CommandError(Exception):
     def __init__(self, code: ErrorCode, message: str) -> None:
@@ -99,6 +124,7 @@ class ServiceCore:
         expire_every: timedelta = DEFAULT_EXPIRE_EVERY,
         engine_options: dict[str, Any] | None = None,
     ) -> None:
+        self.lock = threading.RLock()
         self.machine = machine
         self.audit = audit
         self.policy_file = policy_file
@@ -132,6 +158,7 @@ class ServiceCore:
             return Gap(when, self.started)
         return None
 
+    @_serialized
     def start(self) -> list[UndoResult]:
         """Record the start (and any gap), then settle what the journal left open."""
         data: dict[str, Any] = {"phase": "start", "version": __version__}
@@ -142,6 +169,7 @@ class ServiceCore:
         self.audit.append("heartbeat", data)
         return self.engine.recover() + self.engine.expire()
 
+    @_serialized
     def tick(self) -> None:
         """Call about once a second: heartbeats and expiry when due."""
         now = self.machine.now()
@@ -152,10 +180,12 @@ class ServiceCore:
             self.engine.expire()
             self._last_expire = now
 
+    @_serialized
     def on_stop(self, reason: str) -> None:
         """The service is stopping (a user stop, a shutdown or a restart)."""
         self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
 
+    @_serialized
     def on_power(self, state: str) -> None:
         """The PC is going to sleep or waking up (``sleep`` or ``wake``)."""
         if state not in {"sleep", "wake"}:
@@ -165,6 +195,7 @@ class ServiceCore:
         if state == "wake":
             self._last_beat = self.machine.now()
 
+    @_serialized
     def feed(self, events: Iterable[Event]) -> None:
         """Run events through the rules, the policy and the response engine."""
         for response in self.path.feed(events):
@@ -185,6 +216,7 @@ class ServiceCore:
         self.policy_problems = ()
         return policy
 
+    @_serialized
     def reload_policy(self) -> dict[str, Any]:
         policy = self._read_policy()
         if policy is None and self.policy_problems:
@@ -197,6 +229,7 @@ class ServiceCore:
 
     # ------------------------------------------------------------------ requests
 
+    @_serialized
     def handle(self, request: Request, caller: Caller) -> Response:
         """Answer one request. Never raises: every failure becomes an error answer."""
         entry = COMMANDS.get(request.cmd)
@@ -219,6 +252,7 @@ class ServiceCore:
             self.audit.append("note", {"event": "request", "cmd": request.cmd, "user": caller.user})
         return Response(request.id, ok=True, result=result)
 
+    @_serialized
     def status(self) -> dict[str, Any]:
         policy = self.engine.context.policy
         return {

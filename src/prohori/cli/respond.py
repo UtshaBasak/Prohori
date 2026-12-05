@@ -25,7 +25,6 @@ from prohori.cli.parse import OutputFormat
 from prohori.endpoint.audit import (
     AuditError,
     AuditLog,
-    KeyringKeyStore,
     KeyStore,
     KeyStoreError,
     verify,
@@ -33,6 +32,7 @@ from prohori.endpoint.audit import (
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult, load_journal
 from prohori.endpoint.service import ErrorCode
+from prohori.endpoint.service.layout import keys_for
 from prohori.parsers import sanitize
 
 RECOVERY_SCRIPT = "prohori-recover.ps1"
@@ -67,7 +67,8 @@ def list_command(
         bool,
         typer.Option(
             "--key/--no-key",
-            help="Check the log's signatures with the key in the credential store.",
+            help="Check the log's signatures with the audit key (the service's key file for "
+            "the installed log, otherwise the credential store).",
         ),
     ] = True,
     output: Annotated[
@@ -80,7 +81,7 @@ def list_command(
     key = None
     if use_key:
         try:
-            key = KeyringKeyStore().get()  # read only, as in `prohori audit verify`
+            key = keys_for(directory).get()  # read only, as in `prohori audit verify`
         except KeyStoreError:
             key = None
     report = verify(directory, key=key)
@@ -133,7 +134,7 @@ class ReadOnlyKeys:
     def get_or_create(self) -> bytes:
         key = self.keys.get()
         if key is None:
-            msg = "no audit key in the credential store, so the journal cannot be checked"
+            msg = "no audit key was found, so the journal cannot be checked"
             raise KeyStoreError(msg)
         return key
 
@@ -154,7 +155,7 @@ def _engine(directory: Path) -> tuple[AuditLog, ResponseEngine]:
         raise typer.BadParameter(f"not a folder: {directory}", param_hint="--dir")
     machine = make_machine()
     try:
-        audit = AuditLog(directory, clock=machine.now, keys=ReadOnlyKeys(KeyringKeyStore()))
+        audit = AuditLog(directory, clock=machine.now, keys=ReadOnlyKeys(keys_for(directory)))
     except (KeyStoreError, AuditError) as error:
         typer.echo(f"error: {sanitize(str(error))}", err=True)
         raise typer.Exit(ExitCode.UNDO_FAILED) from None

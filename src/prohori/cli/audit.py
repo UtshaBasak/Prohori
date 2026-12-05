@@ -15,12 +15,13 @@ from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.audit import (
     KINDS,
-    KeyringKeyStore,
+    FileKeyStore,
     KeyStoreError,
     key_id,
     read_records,
     verify,
 )
+from prohori.endpoint.service.layout import keys_for
 from prohori.parsers import sanitize
 
 audit_app = typer.Typer(
@@ -40,6 +41,12 @@ DirOption = Annotated[
     ),
 ]
 FormatOption = Annotated[OutputFormat, typer.Option("--format", "-f", help="Output format.")]
+
+
+def _where(folder: Path) -> str:
+    if isinstance(keys_for(folder), FileKeyStore):
+        return "in the service's key file"
+    return "in the credential store"
 
 
 def _folder(directory: Path) -> Path:
@@ -63,8 +70,9 @@ def verify_command(
         bool,
         typer.Option(
             "--key/--no-key",
-            help="Check the signatures with the key in the credential store (needs the "
-            "endpoint extra); --no-key checks the chain only.",
+            help="Check the signatures with the audit key: the service's key file for the "
+            "installed log (needs an administrator prompt), otherwise the credential store "
+            "(needs the endpoint extra). --no-key checks the chain only.",
         ),
     ] = True,
     output: FormatOption = OutputFormat.TABLE,
@@ -78,12 +86,12 @@ def verify_command(
     notes: list[str] = []
     if use_key:
         try:
-            key = KeyringKeyStore().get()  # read only: verify never creates a key
+            key = keys_for(folder).get()  # read only: verify never creates a key
         except KeyStoreError as exc:
             notes.append(f"signatures not checked: {exc}")
         else:
             if key is None:
-                notes.append("signatures not checked: no audit key in the credential store")
+                notes.append(f"signatures not checked: no audit key {_where(folder)}")
     report = verify(folder, key=key, copy_dir=copy_dir)
     report.warnings[:0] = notes
     if output is OutputFormat.JSON:
