@@ -413,10 +413,12 @@ was changed"); a removed or moved record shows where the numbering jumps; record
 end show against the head; a head rolled back to an older one shows against the copy.
 
 **The key and its limits.** Checkpoints and the head are signed with HMAC-SHA256, using a
-random key kept in the operating system's credential store (Windows Credential Manager, through
-the `endpoint` extra). Until the service runs under its own account (v1.3.0), any program running
-as you, an AI agent included, could read that key. So today the signature stops other users and
-anyone editing a copied log offline; it does not stop a program running as you. Someone with
+random key. The installed service keeps its key in a file only SYSTEM and Administrators can
+read (see [How it is installed](#how-it-is-installed)), so no program running as you can forge
+its checkpoints. A log kept by hand (`--dir`) uses a key in the operating system's credential
+store (Windows Credential Manager, through the `endpoint` extra), which any program running as
+you, an AI agent included, could read: there the signature stops other users and anyone editing
+a copied log offline, not a program running as you. Someone with
 administrator rights can delete the whole log, its head and the key: the copy in a second folder
 and the service's heartbeat are what make that visible, not prevent it. Records written after
 the last copy can be removed along with the head without the copy noticing.
@@ -495,9 +497,10 @@ across restarts, until you reset it. Actions you approve do not count.
 ## The service
 
 The service is the part of Prohori that runs all the time in the background, with the rights it
-needs, while everything you (or an AI agent) run stays unprivileged. Its core is built and
-tested; installing it as a Windows service, with its own copy of Python, comes next (the second
-part of step 45). Until then nothing runs in the background.
+needs, while everything you (or an AI agent) run stays unprivileged. It is built as a Windows
+service with its own copy of Python, and a GitHub test machine installs, queries, stops and
+removes it on every change. The `prohori service install` command that installs it on your PC
+comes next (step 45c); until then nothing runs in the background on your PC.
 
 ```powershell
 prohori service status
@@ -532,10 +535,46 @@ logons are refused, and so are clients on other machines.
   the policy in force stays; `status` shows the problem.
 - **The client checks the server.** Any program could create a pipe with Prohori's name before
   the service starts, to show a fake "protected" status or swallow your commands. The command
-  line asks Windows which program serves the pipe and refuses (with a warning) unless it is the
-  installed service under `C:\Program Files\Prohori`.
+  line asks Windows which process serves the pipe and which process runs the `Prohori` service
+  from which file, and refuses (with a warning) unless they are the same process and the file is
+  the installed one under `C:\Program Files\Prohori`. Only an administrator can install
+  or change a service, and this check also works from an ordinary prompt.
 - **While the service runs, `prohori respond undo` and `release --all` go through it**, because it
   holds the audit log. Without the service they act directly, as before.
+
+### How it is installed
+
+**Its own Python.** The service is frozen with PyInstaller into one folder,
+`prohori-service.exe` and its libraries, built by GitHub Actions (`scripts/build_service.py`).
+Builds of `main` carry a signed provenance record (`gh attestation verify`); releases will carry
+the build from v1.3.0. It never runs a Python installed for your user or a
+development `.venv`, and it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomize.py`.
+
+**Folders.**
+
+| Folder | What is in it | Who may change it | Who may read it |
+| ------ | ------------- | ----------------- | --------------- |
+| `C:\Program Files\Prohori` | the frozen service | SYSTEM, Administrators | everyone (read and run) |
+| `C:\ProgramData\Prohori` | `policy.yml`, `audit`, `checkpoints` | SYSTEM, Administrators | users |
+| `…\keys`, `…\quarantine`, `…\snapshots` | the audit key, quarantined files, registry snapshots | SYSTEM, Administrators | SYSTEM, Administrators |
+
+- **Taken over at every start.** Any user may create folders in `C:\ProgramData`, so the service does
+  not trust what it finds there. At each start it makes Administrators the owner of its folders,
+  sets their access lists (nothing inherited), removes junctions and links instead of following
+  them, and deletes anything inside that an ordinary user made (a planted policy or audit key is
+  never used).
+- **The audit key.** The installed service signs its audit log with a key in
+  `C:\ProgramData\Prohori\keys\audit.key`, created inside the locked folder, so no program
+  running as you can read it or forge a checkpoint. `prohori audit verify --dir
+  C:\ProgramData\Prohori\audit` checks the signatures from an administrator prompt, and the chain alone
+  from an ordinary one.
+- **The service itself** runs as LocalSystem, starts with Windows and is restarted by Windows if
+  it fails. Signed-in users may query it; only administrators may stop or change it. It stores
+  the SID of the user who installed it in its own registry key, which only administrators can
+  change, and admits that user to the pipe.
+- **Every way out is recorded.** A stop, a shutdown or restart (including Windows' early
+  "preshutdown" notice), a `stop` over the pipe or an error each write one `stop` record; sleep and
+  wake write their own. So only a kill or a power cut leaves a gap.
 
 ## Recovery
 
@@ -584,15 +623,16 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 
 ## Limitations
 
-- Nothing is watched or contained on your PC yet: the Windows backend works, but the service that
-  runs the engine comes in step 45.
+- Nothing is watched or contained on your PC yet: the service is built and tested on GitHub's
+  machines, but the command that installs it comes in step 45c, and it has no live sensors before
+  step 46.
 - The live tests check that firewall rules are in Windows' active store, not that traffic is
   dropped: the firewall does not filter loopback, and the tests do not use the network.
   Isolation is checked by adding its rule disabled, since enabling it would cut the test machine
   off.
 - A restored `Run` value is written back as a plain string (`REG_SZ`), whatever its type was.
-- Locking the screen will not work from a service in session 0; the Windows service wrapper (the
-  second part of step 45) decides how the service reaches the user's session.
+- Locking the screen does not work from a service, which runs in session 0 away from your
+  desktop; it needs a helper started in your session (planned with step 45c).
 - A local program allowed to connect can hold the service's few pipe connections open for up to
   five seconds each; it slows other clients down but cannot make the service act.
 - `disable_persistence` handles `Run`/`RunOnce` values and Startup-folder items; scheduled tasks
