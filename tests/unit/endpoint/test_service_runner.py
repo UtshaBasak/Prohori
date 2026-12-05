@@ -80,7 +80,7 @@ class Rig:
         self.server = server or FakeServer()
         self.runner = ServiceRunner(self._core, lambda _core: self.server, tick_seconds=0.005)
         self.thread: threading.Thread | None = None
-        self.error: BaseException | None = None
+        self.error: Exception | None = None
 
     def _core(self) -> ServiceCore:
         return open_core(self.machine, self.layout, rules=RULES, fsync=False)
@@ -88,7 +88,7 @@ class Rig:
     def _run(self) -> None:
         try:
             self.runner.run()
-        except BaseException as error:  # kept for the test to inspect
+        except Exception as error:  # kept for the test to inspect
             self.error = error
 
     def start(self) -> None:
