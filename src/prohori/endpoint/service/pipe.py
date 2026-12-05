@@ -4,8 +4,9 @@
 
 **Server side.**
 
-- The pipe's access list lets in SYSTEM, Administrators and the user who installed Prohori, and
-  denies network logons; remote clients are rejected outright.
+- The pipe's access list lets in SYSTEM, Administrators and the user who installed Prohori (the
+  installer stores that user's SID with the service), and denies network logons; remote clients
+  are rejected outright.
 - The first instance is created with ``FILE_FLAG_FIRST_PIPE_INSTANCE``, so if another program
   already holds the name the service refuses to start rather than share it.
 - Who is calling is read from the caller's own token, by impersonating it for a moment
@@ -16,16 +17,18 @@
 
 **Client side.** Any program can create a pipe with Prohori's name before the service starts, to
 show a fake "protected" status or swallow commands. So the client asks Windows which process
-serves the pipe and refuses unless it is the installed service executable (under
-``C:\\Program Files\\Prohori``). The client also connects at identification level, so a fake
-server could not act as the user even if it got that far.
+serves the pipe, asks the service control manager which process runs the ``Prohori`` service and
+from which file, and refuses unless they are the same process and the file is the installed one
+under ``C:\\Program Files\\Prohori`` (only an administrator can install or change a service).
+The service control manager answers ordinary users too, where Windows would not show them a
+SYSTEM process's path. The client also connects at identification level, so a fake server could
+not act as the user even if it got that far.
 """
 
 import contextlib
 import sys
 import threading
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
@@ -36,9 +39,11 @@ import win32event
 import win32file
 import win32pipe
 import win32security
+import win32service
 import winerror
 
 from prohori.endpoint.service.core import Caller
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT, SERVICE_NAME, server_problem
 from prohori.endpoint.service.protocol import (
     HEADER,
     Request,
@@ -56,7 +61,7 @@ from prohori.endpoint.service.transport import (
 
 PIPE_NAME = r"\\.\pipe\prohori-service-v1"
 #: Where the installed service lives (R6); a server elsewhere is not trusted.
-INSTALL_DIR = Path(r"C:\Program Files\Prohori")
+INSTALL_DIR = DEFAULT_LAYOUT.install_dir
 DEFAULT_INSTANCES = 4
 DEFAULT_TIMEOUT_MS = 5000
 BUFFER_BYTES = 64 * 1024
@@ -79,9 +84,13 @@ class RealServiceBlockedError(RuntimeError):
     """A test tried to reach the production pipe."""
 
 
-def access_list(user_sid: str) -> str:
-    """The pipe's security descriptor: SYSTEM, Administrators and the user; no network logons."""
-    return f"D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;{user_sid})"
+def access_list(user_sid: str | None) -> str:
+    """The pipe's security descriptor: SYSTEM, Administrators and the user; no network logons.
+
+    Without a user (none was stored at install), only SYSTEM and Administrators may connect.
+    """
+    user = f"(A;;GRGW;;;{user_sid})" if user_sid else ""
+    return f"D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA){user}"
 
 
 def current_user_sid() -> str:
@@ -180,7 +189,7 @@ class PipeServer:
         handler: RequestHandler,
         *,
         name: str = PIPE_NAME,
-        user_sid: str,
+        user_sid: str | None,
         instances: int = DEFAULT_INSTANCES,
         timeout_ms: int = DEFAULT_TIMEOUT_MS,
     ) -> None:
@@ -286,18 +295,38 @@ class PipeServer:
 # ---------------------------------------------------------------------- client
 
 
-def installed_server(pid: int) -> None:
-    """Refuse a pipe server that is not the installed Prohori service executable."""
-    import psutil
-
+def service_process(name: str = SERVICE_NAME) -> tuple[int | None, str | None]:
+    """The process id (0 when stopped) and command line of the service ``name``, or
+    ``(None, None)`` if no such service is installed."""
     try:
-        executable = Path(psutil.Process(pid).exe())
-    except (psutil.Error, OSError):
-        msg = f"cannot tell which program serves the Prohori pipe (process {pid})"
-        raise UntrustedServerError(msg) from None
-    if INSTALL_DIR.as_posix().casefold() not in executable.parent.as_posix().casefold():
-        msg = f"the Prohori pipe is served by {executable}, not by the installed service"
-        raise UntrustedServerError(msg)
+        manager = win32service.OpenSCManager(None, None, win32service.SC_MANAGER_CONNECT)
+    except pywintypes.error:
+        return None, None
+    try:
+        service = win32service.OpenService(
+            manager,
+            name,
+            win32service.SERVICE_QUERY_STATUS | win32service.SERVICE_QUERY_CONFIG,
+        )
+    except pywintypes.error:
+        win32service.CloseServiceHandle(manager)
+        return None, None
+    try:
+        status = win32service.QueryServiceStatusEx(service)
+        config = win32service.QueryServiceConfig(service)
+    finally:
+        win32service.CloseServiceHandle(service)
+        win32service.CloseServiceHandle(manager)
+    pid = status["ProcessId"]  # type: ignore[index]  # a dict, typed as a tuple
+    return int(pid), str(config[3])
+
+
+def installed_server(pid: int) -> None:
+    """Refuse a pipe server that is not the process running the installed Prohori service."""
+    service_pid, command_line = service_process()
+    problem = server_problem(pid, service_pid, command_line)
+    if problem is not None:
+        raise UntrustedServerError(problem)
 
 
 class _SyncChannel:

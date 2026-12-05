@@ -13,7 +13,11 @@ from keyring.backend import KeyringBackend
 from prohori.endpoint.os import windows as windows_backend
 
 #: Windows-only test modules, left out elsewhere (their platform asserts would fail).
-collect_ignore = [] if sys.platform == "win32" else ["unit/endpoint/test_service_pipe.py"]
+collect_ignore = (
+    []
+    if sys.platform == "win32"
+    else ["unit/endpoint/test_service_pipe.py", "unit/endpoint/test_service_windows.py"]
+)
 
 
 @pytest.fixture(autouse=True)
@@ -78,3 +82,12 @@ def no_real_service(monkeypatch: pytest.MonkeyPatch) -> None:
         from prohori.endpoint.service import pipe
 
         monkeypatch.setattr(pipe, "PRODUCTION_PIPE_BLOCKED", True)
+
+
+@pytest.fixture(autouse=True)
+def no_real_service_manager(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may create, start, stop or delete a real Windows service (R8, R12)."""
+    if sys.platform == "win32":
+        from prohori.endpoint.service import installer
+
+        monkeypatch.setattr(installer, "SCM_BLOCKED", True)

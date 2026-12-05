@@ -111,8 +111,10 @@ def test_a_second_server_cannot_take_the_name(server: p.PipeServer) -> None:
 
 
 def test_a_server_that_is_not_the_installed_service_is_refused(server: p.PipeServer) -> None:
-    with pytest.raises(UntrustedServerError, match="not by the installed service"):
+    # no Prohori service is installed where tests run (R12), so the check names that
+    with pytest.raises(UntrustedServerError, match="no Prohori service is installed"):
         p.installed_server(os.getpid())
+    assert p.service_process("Prohori-test-missing") == (None, None)
     with pytest.raises(UntrustedServerError):
         p.PipeClient(server.name).send("ping")  # the default check: this test is not Prohori
 
@@ -134,3 +136,13 @@ def test_the_access_list() -> None:
     assert "(A;;GA;;;BA)" in descriptor
     assert "(A;;GRGW;;;S-1-5-21-1-2-3-1001)" in descriptor
     assert "WD" not in descriptor  # never Everyone
+
+
+def test_without_a_stored_user_only_system_and_administrators_may_connect() -> None:
+    assert p.access_list(None) == "D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)"
+
+
+def test_the_service_process_of_a_real_windows_service_is_read() -> None:
+    pid, command_line = p.service_process("EventLog")  # read only; present on every Windows
+    assert pid is not None
+    assert command_line

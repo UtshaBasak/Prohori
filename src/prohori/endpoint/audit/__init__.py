@@ -3,6 +3,7 @@
 """The tamper-evident audit log (ADR-0063, ``docs/ENDPOINT.md#the-audit-log``)."""
 
 from prohori.endpoint.audit.keys import (
+    FileKeyStore,
     KeyringKeyStore,
     KeyStore,
     KeyStoreError,
@@ -31,6 +32,7 @@ __all__ = [
     "AuditLockedError",
     "AuditLog",
     "AuditRecord",
+    "FileKeyStore",
     "KeyStore",
     "KeyStoreError",
     "KeyringKeyStore",
