@@ -9,6 +9,9 @@ are here, in plain Python, so they are tested on every OS.
 - **Controls.** Stop, shutdown and preshutdown end the loop; a power ``suspend`` and the
   automatic ``resume`` record sleep and wake. Windows sends a second resume event when a user is
   present; it is ignored, so a wake is recorded once.
+- **Live events** (step 46): when the runner has sensors, the loop feeds their events to the
+  core about every :data:`POLL_SECONDS` and ticks the core once a second in between. A batch
+  that fails is recorded and the loop goes on: one bad event must not switch protection off.
 - **Every way out writes one ``stop`` record:** a stop from Windows, a shutdown, a ``stop`` sent
   over the pipe, or an error. Only a kill or a power cut leaves none, and that is exactly what
   the next start reports as a gap.
@@ -16,6 +19,7 @@ are here, in plain Python, so they are tested on every OS.
 
 import os
 import threading
+import time
 from collections.abc import Callable, Sequence
 from enum import StrEnum
 from typing import Protocol
@@ -25,6 +29,7 @@ from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import Layout
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
+from prohori.schema import Event
 
 #: Windows service control codes and power events (winsvc.h, pbt.h), kept here so the mapping
 #: is tested without pywin32.
@@ -35,6 +40,8 @@ SERVICE_CONTROL_PRESHUTDOWN = 15
 PBT_APMSUSPEND = 4
 PBT_APMRESUMESUSPEND = 7
 PBT_APMRESUMEAUTOMATIC = 18
+#: How long the loop waits for live events before it looks at the clock again.
+POLL_SECONDS = 0.05
 
 
 class Control(StrEnum):
@@ -67,6 +74,20 @@ class Server(Protocol):
         """Stop serving and release the pipe."""
 
 
+class Sensors(Protocol):
+    def start(self) -> None:
+        """Start reading."""
+
+    def stop(self) -> None:
+        """Stop reading and keep what is needed to go on from here next time."""
+
+    def drain(self, feed: Callable[[list[Event]], None], timeout: float) -> int:
+        """Feed what is due, waiting up to ``timeout`` seconds for events."""
+
+    def status(self) -> dict[str, object]:
+        """What is read, and what cannot be."""
+
+
 class ServiceRunner:
     """Builds the core and the server when the service starts, then ticks until told to stop."""
 
@@ -75,11 +96,16 @@ class ServiceRunner:
         open_core: Callable[[], ServiceCore],
         open_server: Callable[[ServiceCore], Server],
         *,
+        open_sensors: Callable[[ServiceCore], Sensors] | None = None,
         tick_seconds: float = 1.0,
+        poll_seconds: float = POLL_SECONDS,
     ) -> None:
         self.open_core = open_core
         self.open_server = open_server
+        self.open_sensors = open_sensors
         self.tick_seconds = tick_seconds
+        self.poll_seconds = poll_seconds
+        self.failed_batches = 0
         self.core: ServiceCore | None = None
         self.reason = "stopped"
         self._stop = threading.Event()
@@ -110,24 +136,47 @@ class ServiceRunner:
         core = self.open_core()
         self.core = core
         server: Server | None = None
+        sensors: Sensors | None = None
         try:
             core.start()
             server = self.open_server(core)
             server.start()
-            while not self._stop.wait(self.tick_seconds):
-                core.tick()
-                if core.stop_requested:
-                    self.request_stop("stopped by an administrator over the pipe")
+            if self.open_sensors is not None:
+                sensors = self.open_sensors(core)
+                core.sensor_status = sensors.status
+                sensors.start()
+            next_tick = time.monotonic() + self.tick_seconds
+            while not self._stop.is_set():
+                if sensors is not None:
+                    self._feed(core, sensors)
+                else:
+                    self._stop.wait(max(0.0, next_tick - time.monotonic()))
+                if time.monotonic() >= next_tick:
+                    next_tick = time.monotonic() + self.tick_seconds
+                    core.tick()
+                    if core.stop_requested:
+                        self.request_stop("stopped by an administrator over the pipe")
         except BaseException as error:
             self.request_stop(f"failed: {type(error).__name__}")
             raise
         finally:
             try:
-                if server is not None:
-                    server.stop()
+                try:
+                    if sensors is not None:
+                        sensors.stop()
+                finally:
+                    if server is not None:
+                        server.stop()
             finally:
                 core.on_stop(self.reason)
                 core.audit.close()
+
+    def _feed(self, core: ServiceCore, sensors: Sensors) -> None:
+        try:
+            sensors.drain(core.feed, self.poll_seconds)
+        except Exception as error:  # one bad batch must not switch protection off
+            self.failed_batches += 1
+            core.note("live events could not be evaluated", error=type(error).__name__)
 
 
 def builtin_rules() -> list[CompiledRule]:

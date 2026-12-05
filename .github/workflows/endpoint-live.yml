@@ -158,7 +158,7 @@ jobs:
           PROHORI_SERVICE_BUILD: ${{ runner.temp }}\build\prohori-service
         run: >-
           uv run pytest tests_live/test_service_cli_live.py tests_live/test_service_live.py
-          -v -s -p no:cacheprovider
+          tests_live/test_sensors_live.py -v -s -p no:cacheprovider
       - name: Prohori's errors in the Windows event log
         if: failure()
         shell: powershell
@@ -184,6 +184,11 @@ jobs:
             Get-ChildItem "C:\Program Files\Prohori" -Recurse -File |
               Where-Object { $pending -notcontains $_.FullName } |
               ForEach-Object { $left += $_.FullName }
+          }
+          $services = @(Get-Service -Name "prohori-test-*" -ErrorAction SilentlyContinue)
+          foreach ($service in $services) {
+            sc.exe delete $service.Name | Out-Null
+            $left += "the test service $($service.Name)"
           }
           $users = @(Get-LocalUser -Name "prohori-*" -ErrorAction SilentlyContinue)
           foreach ($user in $users) {

@@ -140,6 +140,8 @@ class ServiceCore:
         self.gap = self._find_gap()
         self._last_beat = self.started
         self._last_expire = self.started
+        #: The live sensors' status (set by the runner when it starts them), shown by ``status``.
+        self.sensor_status: Callable[[], dict[str, Any]] | None = None
 
     # ------------------------------------------------------------------ life cycle
 
@@ -179,6 +181,11 @@ class ServiceCore:
         if now - self._last_expire >= self.expire_every:
             self.engine.expire()
             self._last_expire = now
+
+    @_serialized
+    def note(self, event: str, **data: Any) -> None:  # noqa: ANN401 - JSON values
+        """Record something worth knowing in the audit log."""
+        self.audit.append("note", {"event": event, **data})
 
     @_serialized
     def on_stop(self, reason: str) -> None:
@@ -255,6 +262,7 @@ class ServiceCore:
     @_serialized
     def status(self) -> dict[str, Any]:
         policy = self.engine.context.policy
+        counts = self.path.counts
         return {
             "version": __version__,
             "protocol": PROTOCOL_VERSION,
@@ -267,6 +275,10 @@ class ServiceCore:
             "journal_problems": list(self.engine.journal_problems),
             "last_gap": self.gap.as_dict() if self.gap else None,
             "audit_seq": self.audit.seq,
+            "events": counts.events,
+            "alerts": counts.alerts,
+            "events_lost": counts.lost,
+            "sensors": self.sensor_status() if self.sensor_status is not None else None,
         }
 
 

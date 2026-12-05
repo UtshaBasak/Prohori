@@ -179,6 +179,30 @@ def status_command(
         typer.echo(f"  policy problem (the previous policy stays in force): {sanitize(problem)}")
     for problem in status.get("journal_problems") or []:
         typer.echo(f"  audit log problem: {sanitize(problem)}")
+    _echo_sensors(status)
+
+
+def _echo_sensors(status: dict[str, Any]) -> None:
+    """The live event channels: which are read, and what Prohori cannot see."""
+    sensors = status.get("sensors")
+    if not isinstance(sensors, dict):
+        return
+    typer.echo(_line("events evaluated", status.get("events")))
+    if status.get("events_lost"):
+        typer.echo(f"  {status['events_lost']} events arrived too late or unreadable to evaluate")
+    typer.echo("  Event channels:")
+    for channel in sensors.get("channels") or []:
+        if not isinstance(channel, dict):
+            continue
+        line = f"    {sanitize(str(channel.get('name')))}: {sanitize(str(channel.get('state')))}"
+        if channel.get("state") == "reading":
+            line += f", {channel.get('mapped', 0)} events"
+        typer.echo(line)
+    gaps = [g for g in sensors.get("gaps") or [] if isinstance(g, str)]
+    if gaps:
+        typer.echo("  What Prohori cannot see:")
+        for gap in gaps:
+            typer.echo(f"    - {sanitize(gap)}")
 
 
 @service_app.command("install")

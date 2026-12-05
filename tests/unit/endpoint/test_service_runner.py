@@ -5,6 +5,7 @@ every way out, sleep and wake, and one lock for calls from several threads."""
 
 import threading
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 
 from prohori.endpoint.audit import FileKeyStore, read_records, verify
 from prohori.endpoint.os import FakeOS
+from prohori.endpoint.sensors import SECURITY_CHANNEL, SYSMON_CHANNEL, BookmarkStore, SensorHub
 from prohori.endpoint.service import Caller, Request, ServiceCore
 from prohori.endpoint.service.layout import Layout
 from prohori.endpoint.service.runner import (
@@ -28,6 +30,7 @@ from prohori.endpoint.service.runner import (
     classify,
     open_core,
 )
+from tests.unit.endpoint.sensor_fakes import FakeSource, security_process
 
 ADMIN = Caller(user="S-1-5-21-1-2-3-1001", elevated=True)
 RULES = builtin_rules()
@@ -274,3 +277,120 @@ def test_every_write_to_the_log_holds_the_core_lock(
     core.audit.close()
     assert len(held) >= 5
     assert all(held)
+
+
+# ---------------------------------------------------------------------- live events (step 46)
+
+
+class SensorRig(Rig):
+    """A runner with a sensor hub reading fake channels."""
+
+    def __init__(self, layout: Layout, *, fail_feed: bool = False) -> None:
+        self.source = FakeSource(missing={SYSMON_CHANNEL})
+        self.fail_feed = fail_feed
+        self.hub: SensorHub | None = None
+        super().__init__(layout)
+        self.runner = ServiceRunner(
+            self._core,
+            lambda _core: self.server,
+            open_sensors=self._sensors,
+            tick_seconds=0.005,
+            poll_seconds=0.005,
+        )
+
+    def _sensors(self, core: ServiceCore) -> SensorHub:
+        self.hub = SensorHub(
+            self.source,
+            bookmarks=BookmarkStore(self.layout.bookmark_file),
+            own_pids={4242},
+            now=core.machine.now,
+            start_wait=0.0,
+            retry=timedelta(seconds=0.01),
+        )
+        if self.fail_feed:
+            original = self.hub.drain
+
+            def drain(feed: object, timeout: float) -> int:
+                def broken(_events: object) -> None:
+                    raise RuntimeError("boom")
+
+                return original(broken, timeout)
+
+            self.hub.drain = drain  # type: ignore[method-assign]
+        return self.hub
+
+
+ENCODED = "powershell.exe -NoProfile -EncodedCommand " + "QQBCAEMARABFAEYARwBIAEkASgBLAEwA"
+
+
+def _wait_for(condition: object, timeout: float = 10.0) -> None:
+    assert callable(condition)
+    for _ in range(int(timeout / 0.005)):
+        if condition():
+            return
+        threading.Event().wait(0.005)
+    pytest.fail("condition not met in time")
+
+
+def test_live_events_reach_the_rules_and_the_audit_log(layout: Layout) -> None:
+    _layout_dirs(layout)
+    rig = SensorRig(layout)
+    rig.start()
+    when = rig.machine.now() - timedelta(seconds=1)
+    rig.source.write(security_process(1, when, pid=900, parent=1, command_line=ENCODED))
+    try:
+        _wait_for(lambda: rig.runner.core is not None and rig.runner.core.path.counts.alerts > 0)
+        status = rig.runner.core.status() if rig.runner.core else {}
+    finally:
+        rig.runner.request_stop("test over")
+        rig.join()
+    assert status["events"] == 1
+    sensors = status["sensors"]
+    assert any(
+        c["name"] == SECURITY_CHANNEL and c["state"] == "reading" for c in sensors["channels"]
+    )
+    assert any(gap.startswith("Sysmon is not installed") for gap in sensors["gaps"])
+    alerts = [r["data"] for r in read_records(layout.audit_dir) if r["kind"] == "alert"]
+    assert [a["rule"] for a in alerts] == ["PRH-PROC-001"]
+    assert BookmarkStore(layout.bookmark_file).load() == {SECURITY_CHANNEL: 1}
+
+
+def test_prohoris_own_encoded_powershell_raises_nothing(layout: Layout) -> None:
+    _layout_dirs(layout)
+    rig = SensorRig(layout)
+    rig.start()
+    when = rig.machine.now() - timedelta(seconds=1)
+    rig.source.write(security_process(1, when, pid=901, parent=4242, command_line=ENCODED))
+    try:
+        _wait_for(lambda: rig.hub is not None and rig.hub.stats[SECURITY_CHANNEL].own == 1)
+    finally:
+        rig.runner.request_stop("test over")
+        rig.join()
+    assert [r for r in read_records(layout.audit_dir) if r["kind"] == "alert"] == []
+
+
+def test_a_failing_batch_is_recorded_and_the_service_goes_on(layout: Layout) -> None:
+    _layout_dirs(layout)
+    rig = SensorRig(layout, fail_feed=True)
+    rig.start()
+    when = rig.machine.now() - timedelta(seconds=1)
+    rig.source.write(security_process(1, when, pid=900, parent=1, command_line=ENCODED))
+    try:
+        _wait_for(lambda: rig.runner.failed_batches >= 1)
+    finally:
+        rig.runner.request_stop("test over")
+        rig.join()
+    assert rig.error is None
+    notes = [r["data"] for r in read_records(layout.audit_dir) if r["kind"] == "note"]
+    assert {"event": "live events could not be evaluated", "error": "RuntimeError"} in notes
+    assert rig.heartbeats()[-1]["phase"] == "stop"
+
+
+def test_without_sensors_the_status_says_none(rig: Rig) -> None:
+    rig.start()
+    try:
+        assert rig.runner.core is not None
+        assert rig.runner.core.status()["sensors"] is None
+    finally:
+        rig.runner.request_stop("test over")
+        rig.join()
