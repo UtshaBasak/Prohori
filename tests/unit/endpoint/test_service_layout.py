@@ -128,8 +128,10 @@ def test_binary_of(command_line: str, binary: str) -> None:
 
 def test_the_installed_service_is_trusted() -> None:
     assert server_problem(900, 900, f'"{EXE}"') is None
-    assert DEFAULT_LAYOUT.executable("0a1b2c3d") == Path(EXE)
-    assert DEFAULT_LAYOUT.installed(f'"{EXE}"') == Path(EXE)
+    assert same_path(DEFAULT_LAYOUT.executable("0a1b2c3d"), EXE)
+    found = DEFAULT_LAYOUT.installed(f'"{EXE}"')
+    assert found is not None
+    assert same_path(found, EXE)
 
 
 @pytest.mark.parametrize(

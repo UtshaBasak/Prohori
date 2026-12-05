@@ -163,9 +163,8 @@ def test_run_reports_a_failure_as_a_code() -> None:
 
 
 def test_the_arguments_round_trip() -> None:
-    args = admin_arguments(
-        "install", source=Path("C:\\Users\\me\\My Builds\\svc"), user_sid=SID, start=False
-    )
+    source = Path("My Builds") / "svc"
+    args = admin_arguments("install", source=source, user_sid=SID, start=False)
     assert args[:2] == ["--admin", "install"]
     control = FakeControl()
     assert run(args[1:], control) == AdminExit.OK
@@ -175,7 +174,7 @@ def test_the_arguments_round_trip() -> None:
         "uninstall",
         "--remove-data",
     ]
-    assert '"C:\\Users\\me\\My Builds\\svc"' in command_line(args)  # quoted: it has spaces
+    assert f'"{source}"' in command_line(args)  # quoted: it has spaces
 
 
 def test_every_code_has_a_message() -> None:

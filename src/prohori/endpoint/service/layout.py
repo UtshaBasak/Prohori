@@ -28,7 +28,7 @@ again at every start, so a folder a user created before Prohori was installed is
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 
 from prohori.endpoint.audit import FileKeyStore, KeyringKeyStore, KeyStore
 
@@ -92,12 +92,12 @@ class Layout:
     def installed(self, command_line: str) -> Path | None:
         """The executable the service runs, if it is a Prohori executable in the install folder
         (one level down, where :meth:`executable` puts it), else ``None``."""
-        binary = Path(binary_of(command_line).replace("/", "\\"))
+        binary = PureWindowsPath(binary_of(command_line))
         if binary.name.casefold() != EXE_NAME.casefold() or not is_under(binary, self.install_dir):
             return None
         if not same_path(binary.parent.parent, self.install_dir):
             return None
-        return binary
+        return Path(binary)
 
     @property
     def audit_dir(self) -> Path:
@@ -145,7 +145,7 @@ DEFAULT_LAYOUT = Layout(
 )
 
 
-def _key(path: Path | str) -> str:
+def _key(path: PurePath | str) -> str:
     """A Windows path compared without case, with either separator, on every OS."""
     text = str(path).replace("/", "\\")
     while "\\\\" in text[1:]:
@@ -153,11 +153,11 @@ def _key(path: Path | str) -> str:
     return text.rstrip("\\").casefold()
 
 
-def same_path(a: Path | str, b: Path | str) -> bool:
+def same_path(a: PurePath | str, b: PurePath | str) -> bool:
     return _key(a) == _key(b)
 
 
-def is_under(path: Path | str, root: Path | str) -> bool:
+def is_under(path: PurePath | str, root: PurePath | str) -> bool:
     """Whether ``path`` is ``root`` or inside it (case and separators ignored, no ``..`` games)."""
     if ".." in PureWindowsPath(str(path)).parts:
         return False

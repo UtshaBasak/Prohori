@@ -146,8 +146,11 @@ def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
     assert status.result["last_gap"] is None  # the kept log ended with a stop record
     _invoke("uninstall", "--remove-data", "--yes")
     assert not installer.query().installed
-    assert not executable.exists()
     assert not LAYOUT.data_dir.exists()
+    # the uninstaller's own files go at the next restart, inside this install's folder only
+    pending = {p[4:].lower() for p in _pending_deletes() if p.startswith("\\??\\")}
+    left = [p for p in executable.parent.rglob("*") if p.is_file()]
+    assert all(str(p).lower() in pending for p in left), left
 
 
 def test_uninstalling_twice_says_so() -> None:
