@@ -23,11 +23,11 @@ test (``tests_live/test_sensors_live.py``) runs these against a GitHub Windows r
 
 import contextlib
 import ctypes
+import ctypes.wintypes
 import sys
 import uuid
 import winreg
 from collections.abc import Mapping
-from ctypes import wintypes
 from typing import Any
 from xml.sax.saxutils import quoteattr
 
@@ -226,9 +226,9 @@ def query_works(channel: Channel) -> bool:
 
 class _Guid(ctypes.Structure):
     _fields_ = (
-        ("data1", wintypes.DWORD),
-        ("data2", wintypes.WORD),
-        ("data3", wintypes.WORD),
+        ("data1", ctypes.wintypes.DWORD),
+        ("data2", ctypes.wintypes.WORD),
+        ("data3", ctypes.wintypes.WORD),
         ("data4", ctypes.c_ubyte * 8),
     )
 
@@ -236,7 +236,7 @@ class _Guid(ctypes.Structure):
 class _AuditPolicy(ctypes.Structure):
     _fields_ = (
         ("subcategory", _Guid),
-        ("auditing", wintypes.ULONG),
+        ("auditing", ctypes.wintypes.ULONG),
         ("category", _Guid),
     )
 
@@ -248,10 +248,10 @@ def audit_success(subcategory: uuid.UUID) -> bool | None:
     query = advapi32.AuditQuerySystemPolicy
     query.argtypes = (
         ctypes.POINTER(_Guid),
-        wintypes.ULONG,
+        ctypes.wintypes.ULONG,
         ctypes.POINTER(ctypes.POINTER(_AuditPolicy)),
     )
-    query.restype = wintypes.BOOLEAN
+    query.restype = ctypes.wintypes.BOOLEAN
     advapi32.AuditFree.argtypes = (ctypes.c_void_p,)
     advapi32.AuditFree.restype = None
     guid = _Guid.from_buffer_copy(subcategory.bytes_le)

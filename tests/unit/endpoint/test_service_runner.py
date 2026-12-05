@@ -4,7 +4,7 @@
 every way out, sleep and wake, and one lock for calls from several threads."""
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -25,6 +25,7 @@ from prohori.endpoint.service.runner import (
     SERVICE_CONTROL_SHUTDOWN,
     SERVICE_CONTROL_STOP,
     Control,
+    Sensors,
     ServiceRunner,
     builtin_rules,
     classify,
@@ -77,11 +78,23 @@ def layout(tmp_path: Path) -> Layout:
 
 
 class Rig:
-    def __init__(self, layout: Layout, server: FakeServer | None = None) -> None:
+    def __init__(
+        self,
+        layout: Layout,
+        server: FakeServer | None = None,
+        *,
+        open_sensors: Callable[[ServiceCore], Sensors] | None = None,
+    ) -> None:
         self.layout = layout
         self.machine = FakeOS()
         self.server = server or FakeServer()
-        self.runner = ServiceRunner(self._core, lambda _core: self.server, tick_seconds=0.005)
+        self.runner = ServiceRunner(
+            self._core,
+            lambda _core: self.server,
+            open_sensors=open_sensors,
+            tick_seconds=0.005,
+            poll_seconds=0.005,
+        )
         self.thread: threading.Thread | None = None
         self.error: Exception | None = None
 
@@ -289,14 +302,7 @@ class SensorRig(Rig):
         self.source = FakeSource(missing={SYSMON_CHANNEL})
         self.fail_feed = fail_feed
         self.hub: SensorHub | None = None
-        super().__init__(layout)
-        self.runner = ServiceRunner(
-            self._core,
-            lambda _core: self.server,
-            open_sensors=self._sensors,
-            tick_seconds=0.005,
-            poll_seconds=0.005,
-        )
+        super().__init__(layout, open_sensors=self._sensors)
 
     def _sensors(self, core: ServiceCore) -> SensorHub:
         self.hub = SensorHub(
