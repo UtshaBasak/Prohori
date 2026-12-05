@@ -30,6 +30,8 @@ if not BUILD:
 
 assert sys.platform == "win32"  # mypy: the rest of this module is Windows only
 
+import contextlib
+
 from prohori.cli import app
 from prohori.endpoint.service import installer, pipe
 from prohori.endpoint.service.layout import DEFAULT_LAYOUT
@@ -54,12 +56,12 @@ def _prompt_is_silent() -> bool:
 
 
 def _pending_deletes() -> list[str]:
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SESSION_MANAGER) as key:
-            value = winreg.QueryValueEx(key, "PendingFileRenameOperations")[0]
-    except OSError:
-        return []
-    return [str(v) for v in value if v]
+    found: list[str] = []
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SESSION_MANAGER) as key:
+        for name in ("PendingFileRenameOperations", "PendingFileRenameOperations2"):
+            with contextlib.suppress(OSError):
+                found += [str(v) for v in winreg.QueryValueEx(key, name)[0] if v]
+    return found
 
 
 @pytest.fixture(scope="module", autouse=True)

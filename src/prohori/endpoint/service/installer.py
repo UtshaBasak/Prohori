@@ -34,7 +34,9 @@ from typing import Any
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
 import pywintypes
+import win32api
 import win32con
+import win32event
 import win32security
 import win32service
 import winerror
@@ -222,12 +224,30 @@ def start(timeout: float = 60) -> ServiceState:
 
 
 def stop(timeout: float = 60) -> ServiceState:
+    """Stop the service and wait until its process has exited, not only until Windows reports
+    it stopped: until then the process still holds its files."""
     _guard()
-    if query().state == "stopped":
-        return query()
+    before = query()
+    if before.state == "stopped":
+        return before
     with _service(win32service.SERVICE_STOP) as service:
         win32service.ControlService(service, win32service.SERVICE_CONTROL_STOP)
-    return _wait("stopped", timeout)
+    state = _wait("stopped", timeout)
+    _wait_for_exit(before.pid, timeout)
+    return state
+
+
+def _wait_for_exit(pid: int, timeout: float) -> None:
+    if pid <= 0:
+        return
+    try:
+        process = win32api.OpenProcess(win32con.SYNCHRONIZE, False, pid)
+    except pywintypes.error:
+        return  # already gone
+    try:
+        win32event.WaitForSingleObject(process, int(timeout * 1000))
+    finally:
+        win32api.CloseHandle(process)
 
 
 def _delete_at_restart(path: Path) -> bool:
