@@ -9,6 +9,8 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 
+from prohori.endpoint.os import windows as windows_backend
+
 
 @pytest.fixture(autouse=True)
 def _no_stored_blocklists(
@@ -53,3 +55,11 @@ def memory_keyring() -> Iterator[MemoryKeyring]:
         yield backend
     finally:
         keyring.set_keyring(previous)
+
+
+@pytest.fixture(autouse=True)
+def no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No unit test may act on the PC it runs on (R8): building the real Windows backend fails,
+    so a test that forgets to pass FakeOS or fakes fails instead of suspending or blocking
+    something on the developer's machine."""
+    monkeypatch.setattr(windows_backend, "REAL_MACHINE_BLOCKED", True)

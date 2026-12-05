@@ -14,5 +14,6 @@ class ExitCode(IntEnum):
     REDACTION_FAILED = 1  # alias: a redacted report would still contain personal data
     NOTIFY_FAILED = 1  # alias: a notification could not be delivered
     AUDIT_BROKEN = 1  # alias: the audit log does not verify
+    UNDO_FAILED = 1  # alias: an action could not be undone, or the journal is not trusted
     USAGE = 2
     ALERTS_FOUND = 3

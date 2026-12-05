@@ -2,7 +2,9 @@
 # Copyright (c) 2026 Utsha Basak
 """The operating-system interface and ``FakeOS``, the in-memory machine tests run on.
 
-The real Windows backend arrives with the live sensors; nothing here touches the machine.
+The real Windows backend is :mod:`prohori.endpoint.os.windows`, imported only where it is meant
+to act (unit tests use it only with every machine-facing part replaced); nothing imported here
+touches the machine.
 """
 
 from prohori.endpoint.os.base import (
