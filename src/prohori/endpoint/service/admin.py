@@ -29,7 +29,8 @@ one is :class:`prohori.endpoint.service.installer.SystemControl`.
 
 import argparse
 import subprocess
-from collections.abc import Sequence
+import traceback
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import IntEnum
 from pathlib import Path
@@ -55,7 +56,10 @@ class AdminExit(IntEnum):
 #: What the command line says for each exit code.
 MESSAGES = {
     AdminExit.OK: "done",
-    AdminExit.FAILED: "it failed; `prohori service status` shows where things stand",
+    AdminExit.FAILED: (
+        "it failed; `prohori service status` shows where things stand, and the Windows event "
+        "log (Application, source Prohori) says why"
+    ),
     AdminExit.USAGE: "the administrator step was started wrongly (a bug in Prohori)",
     AdminExit.RELEASE_FAILED: (
         "some containment could not be undone, so Prohori was not removed; see `prohori respond "
@@ -170,8 +174,16 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
-def run(argv: Sequence[str], control: Control) -> int:
-    """The elevated step: perform one action and return its :class:`AdminExit` code."""
+def _ignore(_text: str) -> None:
+    return None
+
+
+def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _ignore) -> int:
+    """The elevated step: perform one action and return its :class:`AdminExit` code.
+
+    ``report`` receives what went wrong (the executable writes it to the Windows Application
+    event log, source ``Prohori``), since the elevated window shows nothing to the user.
+    """
     try:
         args = parse(argv)
     except SystemExit:
@@ -186,7 +198,10 @@ def run(argv: Sequence[str], control: Control) -> int:
         else:
             outcome = uninstall(control, remove_data=args.remove_data)
     except Exception:
+        report(f"prohori-service.exe --admin {args.action} failed:\n{traceback.format_exc()}")
         return AdminExit.FAILED
+    if outcome.code is not AdminExit.OK:
+        report(f"prohori-service.exe --admin {args.action}: {outcome.code.name} {outcome.notes}")
     return outcome.code
 
 

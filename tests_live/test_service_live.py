@@ -16,6 +16,7 @@ skipped. In order, it:
 """
 
 import base64
+import contextlib
 import json
 import os
 import secrets
@@ -43,6 +44,8 @@ assert sys.platform == "win32"  # mypy: the rest of this module is Windows only
 import ntsecuritycon
 import pywintypes
 import win32api
+import win32net
+import win32netcon
 import win32security
 
 from prohori.endpoint.audit import FileKeyStore, read_records
@@ -144,10 +147,15 @@ class StandardUser:
     def __init__(self) -> None:
         self.name = f"prohori-{secrets.token_hex(3)}"
         self.password = f"Aa1!{secrets.token_urlsafe(18)}"
-        subprocess.run(
-            [str(SYSTEM32 / "net.exe"), "user", self.name, self.password, "/add"],
-            check=True,
-            capture_output=True,
+        win32net.NetUserAdd(
+            None,  # type: ignore[arg-type]  # this PC
+            1,
+            {
+                "name": self.name,
+                "password": self.password,
+                "priv": win32netcon.USER_PRIV_USER,
+                "flags": win32netcon.UF_SCRIPT | win32netcon.UF_DONT_EXPIRE_PASSWD,
+            },
         )
         sid, _domain, _kind = win32security.LookupAccountName(None, self.name)
         self.sid = str(win32security.ConvertSidToStringSid(sid))
@@ -162,11 +170,8 @@ class StandardUser:
         )
 
     def delete(self) -> None:
-        subprocess.run(
-            [str(SYSTEM32 / "net.exe"), "user", self.name, "/delete"],
-            check=False,
-            capture_output=True,
-        )
+        with contextlib.suppress(pywintypes.error):
+            win32net.NetUserDel(None, self.name)  # type: ignore[arg-type]
 
 
 class Installed:

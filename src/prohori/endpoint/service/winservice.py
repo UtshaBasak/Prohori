@@ -17,6 +17,7 @@ SID from its own registry key (``HKLM\\SYSTEM\\CurrentControlSet\\Services\\Proh
 which only administrators can change) for the pipe's access list, and opens the core.
 """
 
+import contextlib
 import json
 import sys
 import winreg
@@ -70,6 +71,17 @@ def code_origins() -> list[str]:
         if isinstance(value, str):
             origins.add(value if Path(value).is_absolute() else sys.executable)
     return sorted(origins)
+
+
+def log_error(text: str) -> None:
+    """Write ``text`` to the Windows Application event log, source ``Prohori``."""
+    import win32evtlog
+    import win32evtlogutil
+
+    with contextlib.suppress(Exception):  # the log is a courtesy; never fail because of it
+        win32evtlogutil.ReportEvent(
+            SERVICE_NAME, 1, eventType=win32evtlog.EVENTLOG_ERROR_TYPE, strings=[text[:30000]]
+        )
 
 
 def install_root() -> Path:
@@ -152,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     if args[:1] == ["--admin"]:
         from prohori.endpoint.service import admin, installer
 
-        return admin.run(args[1:], installer.SystemControl())
+        return admin.run(args[1:], installer.SystemControl(), report=log_error)
     if args == ["--version"]:
         print(__version__)  # noqa: T201
         return 0

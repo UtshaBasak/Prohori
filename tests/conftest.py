@@ -108,3 +108,7 @@ def no_real_admin_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
         from prohori.endpoint.service import elevate
 
         monkeypatch.setattr(elevate, "RELAUNCH_BLOCKED", True)
+        from prohori.endpoint.service import winservice
+
+        # and nothing is written to the PC's event log
+        monkeypatch.setattr(winservice, "log_error", lambda _text: None)
