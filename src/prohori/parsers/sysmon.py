@@ -114,7 +114,8 @@ def integrity(value: str | None) -> str | None:
     return level if level in _INTEGRITY else None
 
 
-def _extension(path: str | None) -> str | None:
+def file_extension(path: str | None) -> str | None:
+    """The extension of a path's last part, lower case, without the dot."""
     name = base_name(path)
     if not name or "." not in name.strip("."):
         return None
@@ -192,7 +193,7 @@ def sysmon_fields(event_id: int, data: Mapping[str, str]) -> dict[str, Any]:
         fields["file"] = {
             "path": loaded,
             "name": base_name(loaded),
-            "extension": _extension(loaded),
+            "extension": file_extension(loaded),
         }
         extra.update(
             {
@@ -223,7 +224,7 @@ def sysmon_fields(event_id: int, data: Mapping[str, str]) -> dict[str, Any]:
             extra["start_function"] = _value(data, "StartFunction")
     elif event_id in {11, 23, 26}:
         path = _value(data, "TargetFilename")
-        fields["file"] = {"path": path, "name": base_name(path), "extension": _extension(path)}
+        fields["file"] = {"path": path, "name": base_name(path), "extension": file_extension(path)}
         extra["hashes"] = _value(data, "Hashes")
         if event_id == 23:
             extra["archived"] = _value(data, "Archived") or "true"

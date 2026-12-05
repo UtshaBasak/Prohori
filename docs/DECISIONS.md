@@ -3343,3 +3343,61 @@ against is a program (an AI agent included) running as the user. The plan said u
 **Consequences.** Installing still trusts the downloaded build, which is not code-signed; the
 owner docs ask for the provenance check first. Builds of `main` are kept 90 days so owners can
 download one before a release carries it. The lock-screen path is tested with stand-ins only.
+
+## ADR-0069: Live Windows event channels in the service (step 46, part A)
+
+- **Date:** 2026-12-06
+- **Status:** Accepted
+
+**Context.** The service (ADR-0066 to ADR-0068) evaluates events but had none. Step 46 adds the
+live readers. Windows delivers each channel in order, but channels race each other, while the
+low-latency path (ADR-0062) evaluates each event on arrival and treats an older one as late.
+The response backend starts PowerShell with `-EncodedCommand`, which a built-in rule detects.
+Step 46 also asked for the Sysmon installer, its configuration and a Sysmon latency test; that
+is too much for one PR.
+
+**Decision.**
+
+- **Step 46 is split.** 46a (this): the readers, the mapping of the new events, the service
+  wiring and the status of what is missing. 46b: `prohori service sysmon` (install after
+  asking, through the frozen executable's `--admin` step), Prohori's Sysmon configuration,
+  Sysmon's licence terms, the psutil fallback without Sysmon, and the Sysmon latency test.
+- **Commands stay under `prohori service`.** The plan named `prohori agent status` and
+  `prohori agent sysmon`; a second group for the same service would confuse, so the sensor
+  status is part of `prohori service status` and the installer will be `prohori service
+  sysmon`.
+- **Pull subscriptions, one thread per channel,** with a signal event, `EvtNext` and XML
+  rendering; each handle is closed as soon as it is rendered. One
+  `WindowsSecurityParser.parse_rendered` maps every event, on the thread that feeds the core,
+  so PowerShell script block parts still join. The event's position is `channel:record id`, so
+  its id is stable when it is read again.
+- **Queries come from the mapping:** each channel's XPath query lists the event ids
+  `prohori.parsers.windows` maps for it (Sysmon is read whole; its configuration filters). The
+  other-log mapping is keyed by provider and event id.
+- **A 300 ms hold** (by the event's own time; at most two seconds whatever the time says) sorts
+  the channels into one order; an event that still arrives after a newer one is fed and counted
+  as late for its channel. At start, events wait until every channel delivered its backlog (at
+  most ten seconds).
+- **Prohori's own activity is dropped:** events whose process or parent is the service, or a
+  process it (or its children) started in the last ten minutes, and PowerShell events written
+  by such a process. They are counted as `own`.
+- **Bookmarks** are the newest record per channel with every older record fed or deliberately
+  skipped, saved every five seconds and at stop in `C:\ProgramData\Prohori\state` (a new
+  administrators-only folder taken over at every start). Rebuilt with `EvtCreateBookmark` and
+  used with `EvtSubscribeStrict`; if the record is gone, reading starts at the oldest record
+  left and the status says so. No bookmark (the first start) means new events only.
+- **Gaps, not errors:** a missing, disabled or denied channel is shown and retried every minute.
+  Read-only checks (two registry values and `AuditQuerySystemPolicy` for process creation and
+  file system auditing) list logging that is off; turning it on is the checkup's (step 47).
+- **Limits:** at most 50,000 events wait to be parsed (beyond that, dropped and counted);
+  rendered events up to 256 KiB (a script block part can more than double when escaped). A
+  failing batch is recorded in the audit log and the loop goes on.
+- **Tests:** an autouse fixture blocks every real subscription and settings check in unit tests
+  (R8); fake channels drive the hub. The live job checks every query on a runner, a reader
+  resuming after its bookmark, and the installed service alerting on encoded PowerShell from
+  Security 4688 with event-to-alert p95 under one second.
+
+**Consequences.** Without Sysmon the service sees only what Windows logs, which by default on a
+home PC leaves out process starts and network activity; the status says so until 46b and 47.
+Events Windows itself overwrote while the service was stopped are lost. The hold adds 300 ms to
+every alert, within the one-second target.

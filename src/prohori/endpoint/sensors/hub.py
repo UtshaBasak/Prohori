@@ -1,0 +1,539 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Live event sensors: channel readers -> one bounded queue -> parse -> own-activity filter ->
+a short reorder hold -> the service core (ADR-0069).
+
+Everything that decides anything is here, in plain Python, tested with fake channels on every
+OS; :mod:`~prohori.endpoint.sensors.winevent` only subscribes to real Windows channels.
+
+- **Readers.** One thread per channel waits for new events and puts each rendered event (its
+  XML) on one queue. When the queue is full, events are dropped and counted per channel, so the
+  service never runs out of memory under an event storm and the loss is visible.
+- **One parser.** Events are parsed on the thread that feeds the core, by one
+  :class:`~prohori.parsers.windows_security.WindowsSecurityParser`, the same mapping used for
+  exported logs (so PowerShell script block parts still join).
+- **Prohori's own activity is not evaluated.** The response backend starts PowerShell,
+  ``icacls`` and ``netsh``, and PowerShell is started with ``-EncodedCommand``, which a rule looks
+  for. Events from the service's own process, from the processes it starts, and from theirs, are
+  dropped and counted (``own``). A child's pid is forgotten after :data:`OWN_CHILD_TTL`, so a
+  reused pid is not hidden for long.
+- **A short reorder hold.** Each channel delivers in order, but channels race each other; the
+  rules evaluate each event on arrival and treat an older event as late. So events wait
+  :data:`HOLD` (by their own time) and are released oldest first. An event that still arrives
+  after a newer one was released is counted as late for its channel.
+- **Nothing is skipped across restarts.** Each channel's bookmark is the newest record that has
+  been fed to the core (or deliberately skipped) with every older record of that channel done
+  too. It is saved every :data:`SAVE_EVERY` and at stop, in a folder only SYSTEM and
+  administrators can write; the next start reads from there. With no bookmark (the first start)
+  only new events are read: replaying a whole Security log would flood the rules with history.
+- **Channels that cannot be read are gaps, not errors.** A missing channel (no Sysmon, no
+  Defender) or a disabled one is retried every :data:`RETRY`, so Sysmon installed later is
+  picked up without a restart; :meth:`SensorHub.status` lists what is missing and what that means.
+"""
+
+import contextlib
+import heapq
+import itertools
+import json
+import re
+import threading
+import time
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Protocol
+
+from prohori.endpoint.sensors.channels import CHANNELS, SYSMON_CHANNEL, Channel
+from prohori.parsers.base import ParseError
+from prohori.parsers.windows_security import WindowsSecurityParser
+from prohori.schema import Event
+
+#: How long events wait, by their own time, so events of other channels can sort before them.
+HOLD = timedelta(milliseconds=300)
+#: Longest any event waits, whatever its time says (a clock far ahead must not hold it forever).
+MAX_HOLD_SECONDS = 2.0
+#: Most events waiting in the hold; beyond it the oldest are released at once.
+MAX_HELD = 10_000
+#: Most rendered events waiting to be parsed; beyond it new ones are dropped and counted.
+MAX_QUEUE = 50_000
+#: How often a channel that cannot be read is tried again.
+RETRY = timedelta(seconds=60)
+#: How often the logging settings are checked again.
+CHECK_EVERY = timedelta(minutes=10)
+#: How often bookmarks are saved (and always at stop).
+SAVE_EVERY = timedelta(seconds=5)
+#: At start, events wait until every channel has delivered its backlog, at most this long.
+START_WAIT_SECONDS = 10.0
+#: How long a process started by Prohori (or by one of its processes) counts as its own.
+OWN_CHILD_TTL = timedelta(minutes=10)
+#: Most such processes remembered.
+MAX_OWN_CHILDREN = 4096
+#: Longest rendered event read. Larger than the exported-XML limit: a 4104 script block part of
+#: 32,000 characters can more than double when ``<`` and ``&`` are escaped.
+MAX_LIVE_XML = 262_144
+
+_EXECUTION_PID_RE = re.compile(r"<Execution\b[^>]*\bProcessID=['\"](\d{1,10})['\"]")
+_RECORD_ID_RE = re.compile(r"<EventRecordID>\s*(\d{1,20})\s*</EventRecordID>")
+
+
+@dataclass(frozen=True)
+class RenderedEvent:
+    """One event as a channel reader delivers it."""
+
+    channel: str
+    record_id: int
+    xml: str
+
+
+def record_id_of(xml: str) -> int | None:
+    """The ``EventRecordID`` of a rendered event, or ``None``."""
+    found = _RECORD_ID_RE.search(xml)
+    return int(found.group(1)) if found else None
+
+
+class ChannelState(StrEnum):
+    STARTING = "starting"
+    READING = "reading"
+    MISSING = "missing"
+    DISABLED = "disabled"
+    DENIED = "denied"
+    FAILED = "failed"
+
+
+class SubscribeError(Exception):
+    """A channel could not be subscribed to; ``state`` says why."""
+
+    def __init__(self, state: ChannelState, message: str) -> None:
+        super().__init__(message)
+        self.state = state
+
+
+class Subscription(Protocol):
+    def wait(self, timeout: float) -> list[RenderedEvent]:
+        """The events that arrived, waiting up to ``timeout`` seconds; ``[]`` when none did."""
+
+    def close(self) -> None:
+        """Stop the subscription."""
+
+
+class EventSource(Protocol):
+    def subscribe(self, channel: Channel, after: int | None) -> tuple[Subscription, str | None]:
+        """Read ``channel`` from just after record ``after`` (``None``: only new events).
+
+        Returns the subscription and a note when ``after`` could not be used (the record is
+        gone because the log wrapped or was cleared), in which case reading starts at the
+        oldest record left. Raises :class:`SubscribeError`.
+        """
+
+
+class Probe(Protocol):
+    """Read-only checks of the settings that decide what Windows logs at all."""
+
+    def settings(self) -> Mapping[str, bool | None]:
+        """Each setting in :data:`SETTING_GAPS` and whether it is on (``None``: unknown)."""
+
+
+#: Settings that, when off, leave a gap: name -> what is missing.
+SETTING_GAPS: Mapping[str, str] = {
+    "process_creation_audit": (
+        "Process creation auditing is off: Windows writes no Security 4688 events, so without "
+        "Sysmon no process starts are seen"
+    ),
+    "command_lines": "Process command lines are not recorded in Security 4688 events",
+    "script_block_logging": (
+        "PowerShell script block logging is off: only script blocks Windows itself flags as "
+        "suspicious are logged"
+    ),
+    "file_system_audit": (
+        "File system auditing is off: no Security 4663 events (they also need audit entries on "
+        "the files to watch)"
+    ),
+}
+
+
+class NoProbe:
+    def settings(self) -> Mapping[str, bool | None]:
+        return {}
+
+
+@dataclass
+class ChannelStats:
+    state: ChannelState = ChannelState.STARTING
+    note: str | None = None
+    received: int = 0
+    mapped: int = 0
+    dropped: int = 0
+    late: int = 0
+    own: int = 0
+    errors: int = 0
+    caught_up: bool = False
+
+    def as_dict(self, name: str) -> dict[str, Any]:
+        return {
+            "name": name,
+            "state": self.state.value,
+            "note": self.note,
+            "received": self.received,
+            "mapped": self.mapped,
+            "dropped": self.dropped,
+            "late": self.late,
+            "own": self.own,
+            "errors": self.errors,
+        }
+
+
+class BookmarkStore:
+    """Each channel's last record done, in one small JSON file (written atomically)."""
+
+    def __init__(self, path: Path | None) -> None:
+        self.path = path
+        self.problem: str | None = None
+
+    def load(self) -> dict[str, int]:
+        if self.path is None or not self.path.exists():
+            return {}
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            self.problem = f"bookmarks unreadable, reading only new events: {type(error).__name__}"
+            return {}
+        if not isinstance(data, dict):
+            self.problem = "bookmarks unreadable, reading only new events"
+            return {}
+        return {
+            str(name): value
+            for name, value in data.items()
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0
+        }
+
+    def save(self, marks: Mapping[str, int]) -> None:
+        if self.path is None:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(dict(sorted(marks.items()))), encoding="utf-8")
+        temporary.replace(self.path)
+
+
+class _Records:
+    """One channel's records in arrival order, and which are done, for its bookmark."""
+
+    def __init__(self, mark: int | None) -> None:
+        self.mark = mark
+        self.pending: deque[list[int | bool]] = deque()
+        self.index: dict[int, list[int | bool]] = {}
+
+    def arrived(self, record_id: int) -> None:
+        entry: list[int | bool] = [record_id, False]
+        self.pending.append(entry)
+        self.index[record_id] = entry
+
+    def done(self, record_id: int) -> None:
+        entry = self.index.pop(record_id, None)
+        if entry is not None:
+            entry[1] = True
+        while self.pending and self.pending[0][1]:
+            self.mark = int(self.pending.popleft()[0])
+
+
+@dataclass(order=True)
+class _Held:
+    timestamp: datetime
+    seq: int
+    arrived: float = field(compare=False)
+    event: Event = field(compare=False)
+    channel: str = field(compare=False)
+    record_id: int = field(compare=False)
+
+
+class SensorHub:
+    """Reads ``channels`` from ``source`` and feeds their events to the core in time order."""
+
+    def __init__(
+        self,
+        source: EventSource,
+        *,
+        channels: Sequence[Channel] = CHANNELS,
+        bookmarks: BookmarkStore | None = None,
+        probe: Probe | None = None,
+        own_pids: Iterable[int] = (),
+        now: Callable[[], datetime],
+        monotonic: Callable[[], float] = time.monotonic,
+        hold: timedelta = HOLD,
+        max_queue: int = MAX_QUEUE,
+        retry: timedelta = RETRY,
+        start_wait: float = START_WAIT_SECONDS,
+    ) -> None:
+        self.source = source
+        self.channels = tuple(channels)
+        self.bookmarks = bookmarks or BookmarkStore(None)
+        self.probe = probe or NoProbe()
+        self.now = now
+        self.monotonic = monotonic
+        self.hold = hold
+        self.max_queue = max_queue
+        self.retry = retry
+        self.start_wait = start_wait
+        self.parser = WindowsSecurityParser()
+        self.stats = {c.name: ChannelStats() for c in self.channels}
+        self._own = frozenset(own_pids)
+        self._children: dict[int, float] = {}
+        self._lock = threading.Lock()
+        self._arrived = threading.Condition(self._lock)
+        self._queue: deque[RenderedEvent] = deque()
+        self._held: list[_Held] = []
+        self._seq = itertools.count()
+        self._released: datetime | None = None
+        marks = self.bookmarks.load()
+        self._records = {c.name: _Records(marks.get(c.name)) for c in self.channels}
+        self._stop = threading.Event()
+        self._threads: list[threading.Thread] = []
+        self._started = monotonic()
+        self._last_save = monotonic()
+        self._last_check = monotonic()
+        self._settings: Mapping[str, bool | None] = {}
+
+    # ------------------------------------------------------------------ life cycle
+
+    def start(self) -> None:
+        """Check the settings once, then start one reader thread per channel."""
+        self._started = self.monotonic()
+        self.refresh_settings()
+        for channel in self.channels:
+            thread = threading.Thread(
+                target=self._read, args=(channel,), name=f"sensor {channel.name}", daemon=True
+            )
+            self._threads.append(thread)
+            thread.start()
+
+    def stop(self) -> None:
+        """Stop the readers and save the bookmarks."""
+        self._stop.set()
+        with self._arrived:
+            self._arrived.notify_all()
+        for thread in self._threads:
+            thread.join(timeout=5)
+        self.save_bookmarks()
+
+    def refresh_settings(self) -> None:
+        try:
+            settings = dict(self.probe.settings())
+        except Exception:  # a failed check is "unknown", never a failed service
+            settings = {}
+        with self._lock:
+            self._settings = settings
+        self._last_check = self.monotonic()
+
+    # ------------------------------------------------------------------ readers
+
+    def _read(self, channel: Channel) -> None:
+        stats = self.stats[channel.name]
+        subscription: Subscription | None = None
+        while not self._stop.is_set():
+            if subscription is None:
+                subscription = self._subscribe(channel, stats)
+                if subscription is None:
+                    self._stop.wait(self.retry.total_seconds())
+                    continue
+            try:
+                batch = subscription.wait(0.25)
+            except Exception as error:  # one channel failing must not stop others
+                with self._lock:
+                    stats.state, stats.note = ChannelState.FAILED, str(error)[:200]
+                with contextlib.suppress(Exception):
+                    subscription.close()
+                subscription = None
+                self._stop.wait(self.retry.total_seconds())
+                continue
+            if not batch:
+                stats.caught_up = True
+                continue
+            self.put(batch)
+        if subscription is not None:
+            with contextlib.suppress(Exception):
+                subscription.close()
+
+    def _subscribe(self, channel: Channel, stats: ChannelStats) -> Subscription | None:
+        with self._lock:
+            after = self._records[channel.name].mark
+        try:
+            subscription, note = self.source.subscribe(channel, after)
+        except SubscribeError as error:
+            with self._lock:
+                stats.state, stats.note = error.state, str(error)[:200]
+                stats.caught_up = True  # nothing to wait for at start
+            return None
+        except Exception as error:  # any failure leaves a gap, never a failed service
+            with self._lock:
+                stats.state, stats.note = ChannelState.FAILED, str(error)[:200]
+                stats.caught_up = True
+            return None
+        with self._lock:
+            stats.state, stats.note = ChannelState.READING, note
+        return subscription
+
+    def put(self, batch: Iterable[RenderedEvent]) -> None:
+        """Queue rendered events (called by the reader threads)."""
+        with self._arrived:
+            for item in batch:
+                stats = self.stats.get(item.channel)
+                if stats is None:
+                    continue
+                stats.received += 1
+                records = self._records[item.channel]
+                records.arrived(item.record_id)
+                if len(self._queue) >= self.max_queue:
+                    stats.dropped += 1
+                    records.done(item.record_id)
+                    continue
+                self._queue.append(item)
+            self._arrived.notify_all()
+
+    # ------------------------------------------------------------------ feeding
+
+    def drain(self, feed: Callable[[list[Event]], None], timeout: float) -> int:
+        """Parse what arrived (waiting up to ``timeout`` seconds), release what is due to
+        ``feed`` oldest first, and return how many events were fed."""
+        with self._arrived:
+            if not self._queue and not self._stop.is_set():
+                self._arrived.wait(timeout)
+            items = list(self._queue)
+            self._queue.clear()
+        for item in items:
+            self._accept(item)
+        due = self._due()
+        try:
+            if due:
+                feed([h.event for h in due])
+        finally:  # done either way, or a failed batch would hold the bookmark back for good
+            with self._lock:
+                for held in due:
+                    self._records[held.channel].done(held.record_id)
+        if self.monotonic() - self._last_save >= SAVE_EVERY.total_seconds():
+            self.save_bookmarks()
+        if self.monotonic() - self._last_check >= CHECK_EVERY.total_seconds():
+            self.refresh_settings()
+        return len(due)
+
+    def _accept(self, item: RenderedEvent) -> None:
+        stats = self.stats[item.channel]
+        try:
+            event = self._parse(item)
+        except ParseError as error:
+            with self._lock:
+                stats.errors += 1
+                stats.note = f"unreadable event {item.record_id}: {error}"[:200]
+                self._records[item.channel].done(item.record_id)
+            return
+        if event is None or self._is_own(item, event):
+            with self._lock:
+                if event is not None:
+                    stats.own += 1
+                self._records[item.channel].done(item.record_id)
+            return
+        with self._lock:
+            stats.mapped += 1
+            heapq.heappush(
+                self._held,
+                _Held(
+                    event.timestamp,
+                    next(self._seq),
+                    self.monotonic(),
+                    event,
+                    item.channel,
+                    item.record_id,
+                ),
+            )
+
+    def _parse(self, item: RenderedEvent) -> Event | None:
+        if len(item.xml) > MAX_LIVE_XML:
+            msg = f"event longer than {MAX_LIVE_XML} characters"
+            raise ParseError(msg)
+        return self.parser.parse_rendered(item.xml, f"{item.channel}:{item.record_id}")
+
+    def _is_own(self, item: RenderedEvent, event: Event) -> bool:
+        """Whether the event comes from Prohori itself (and remember the processes it starts)."""
+        found = _EXECUTION_PID_RE.search(item.xml)
+        writer = int(found.group(1)) if found else None
+        process = event.process
+        pid = process.pid if process else None
+        parent = process.parent.pid if process and process.parent else None
+        now = self.monotonic()
+        ttl = OWN_CHILD_TTL.total_seconds()
+        for expired in [p for p, since in self._children.items() if now - since > ttl]:
+            del self._children[expired]
+        ours = self._own | self._children.keys()
+        if event.event.action == "process.created" and parent in ours and pid is not None:
+            if len(self._children) >= MAX_OWN_CHILDREN:
+                del self._children[next(iter(self._children))]
+            self._children[pid] = now
+            return True
+        # The writer of a Security or System event is the logging service, never the cause.
+        by_writer = writer in ours and item.channel not in {"Security", "System"}
+        return by_writer or pid in ours or parent in ours
+
+    def _due(self) -> list[_Held]:
+        with self._lock:
+            waiting = not all(s.caught_up for s in self.stats.values())
+            starting = waiting and self.monotonic() - self._started < self.start_wait
+            if starting and len(self._held) <= MAX_HELD:
+                return []
+            cutoff = self.now() - self.hold
+            mono = self.monotonic()
+            due: list[_Held] = []
+            while self._held and (
+                self._held[0].timestamp <= cutoff
+                or mono - self._held[0].arrived >= MAX_HOLD_SECONDS
+                or len(self._held) > MAX_HELD
+            ):
+                held = heapq.heappop(self._held)
+                if self._released is not None and held.timestamp < self._released:
+                    self.stats[held.channel].late += 1
+                else:
+                    self._released = held.timestamp
+                due.append(held)
+            return due
+
+    def save_bookmarks(self) -> None:
+        with self._lock:
+            marks = {name: r.mark for name, r in self._records.items() if r.mark is not None}
+        with contextlib.suppress(OSError):
+            self.bookmarks.save(marks)
+        self._last_save = self.monotonic()
+
+    # ------------------------------------------------------------------ status
+
+    def status(self) -> dict[str, Any]:
+        """Each channel's state and counts, and what Prohori cannot see, in plain words."""
+        with self._lock:
+            channels = [self.stats[c.name].as_dict(c.name) for c in self.channels]
+            settings = dict(self._settings)
+            queued = len(self._queue)
+        return {
+            "channels": channels,
+            "queue": {"size": queued, "limit": self.max_queue},
+            "gaps": self.gaps(channels, settings),
+            "bookmarks_problem": self.bookmarks.problem,
+        }
+
+    def gaps(
+        self, channels: list[dict[str, Any]], settings: Mapping[str, bool | None]
+    ) -> list[str]:
+        covers = {c.name: c.covers for c in self.channels}
+        found: list[str] = []
+        for channel in channels:
+            name, state = channel["name"], channel["state"]
+            if name == SYSMON_CHANNEL and state == ChannelState.MISSING.value:
+                found.append(
+                    "Sysmon is not installed: no network connections, DNS lookups, file or "
+                    "registry changes; process starts come from Security 4688 only"
+                )
+            elif state not in {ChannelState.READING.value, ChannelState.STARTING.value}:
+                found.append(f"{name} is {state}: no {covers[name]}")
+            if channel["dropped"]:
+                found.append(f"{name}: {channel['dropped']} events dropped (too many at once)")
+        found.extend(text for key, text in SETTING_GAPS.items() if settings.get(key) is False)
+        return found

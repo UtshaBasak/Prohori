@@ -14,11 +14,13 @@
 The service class only passes controls to :class:`~prohori.endpoint.service.runner.ServiceRunner`
 and runs it. At start it re-applies the data folders' access lists, reads the installing user's
 SID from its own registry key (``HKLM\\SYSTEM\\CurrentControlSet\\Services\\Prohori\\Parameters``,
-which only administrators can change) for the pipe's access list, and opens the core.
+which only administrators can change) for the pipe's access list, opens the core, and starts
+reading the Windows event channels (:mod:`~prohori.endpoint.sensors`).
 """
 
 import contextlib
 import json
+import os
 import sys
 import winreg
 from pathlib import Path
@@ -33,6 +35,8 @@ import win32service
 import win32serviceutil
 
 from prohori.endpoint.os.windows import WindowsOS
+from prohori.endpoint.sensors import BookmarkStore, SensorHub
+from prohori.endpoint.sensors.winevent import WinEventSource, WinProbe
 from prohori.endpoint.service import acl
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import (
@@ -117,7 +121,16 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
     def open_server(core: ServiceCore) -> PipeServer:
         return PipeServer(core.handle, user_sid=installing_user())
 
-    return ServiceRunner(open_service_core, open_server)
+    def open_sensors(core: ServiceCore) -> SensorHub:
+        return SensorHub(
+            WinEventSource(),
+            bookmarks=BookmarkStore(layout.bookmark_file),
+            probe=WinProbe(),
+            own_pids={os.getpid()},
+            now=core.machine.now,
+        )
+
+    return ServiceRunner(open_service_core, open_server, open_sensors=open_sensors)
 
 
 class ProhoriService(win32serviceutil.ServiceFramework):

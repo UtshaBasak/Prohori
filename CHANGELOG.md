@@ -9,6 +9,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Live Windows events in the service** (ADR-0069). The service subscribes to the Sysmon,
+  Security, PowerShell, Task Scheduler, Defender and System channels (`EvtSubscribe`, each with
+  a query selecting only the mapped events), maps every event with the same code that reads
+  exported logs, and evaluates it at once. Events from Prohori's own process and the processes
+  it starts are not evaluated (counted as `own`). Each channel has a bookmark in an
+  administrators-only folder, so nothing is skipped across restarts; the first start reads only
+  new events. Events wait 300 ms so channels sort into time order; late, dropped and unreadable
+  events are counted per channel. A missing or disabled channel is a gap, retried every minute,
+  so Sysmon installed later is read without a restart. `prohori service status` lists the
+  channels, the events evaluated and what Prohori cannot see (no Sysmon, process creation
+  auditing, command lines, script block logging or file system auditing off). The live job
+  measures event-to-alert time for PowerShell started with an encoded command.
+- **More Windows events mapped** (for exported logs too): Security 4663 (`file.accessed`,
+  `registry.accessed`), Task Scheduler 106/140/141 (`windows.task.*`), Microsoft Defender
+  1116/1117 (`defender.malware.*`) and 5001/5007/5010/5012 (protection off or changed), and
+  power events in the System log (`host.sleep`, `host.wake`, `host.startup`, `host.shutdown`).
 - **`prohori service install`, `start`, `stop` and `uninstall`** (ADR-0068). They ask for the
   administrator prompt and run only Prohori's own executable behind it (`prohori-service.exe
   --admin ...`), never your Python, which a program running as you could change; from an

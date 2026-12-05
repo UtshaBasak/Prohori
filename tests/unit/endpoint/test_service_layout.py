@@ -54,9 +54,10 @@ def test_users_may_read_shared_folders_and_never_write() -> None:
                 assert "0x1200a9" in ace  # read and run only
 
 
-def test_the_key_quarantine_and_snapshots_are_administrators_only() -> None:
+def test_the_key_quarantine_snapshots_and_bookmarks_are_administrators_only() -> None:
     private = {f.name for f, sddl in DEFAULT_LAYOUT.folders() if sddl == PRIVATE_SDDL}
-    assert private == {"keys", "quarantine", "snapshots"}
+    assert private == {"keys", "quarantine", "snapshots", "state"}
+    assert DEFAULT_LAYOUT.bookmark_file.parent == DEFAULT_LAYOUT.state_dir
     assert "BU" not in PRIVATE_SDDL
     assert DEFAULT_LAYOUT.key_file.parent == DEFAULT_LAYOUT.keys_dir
 

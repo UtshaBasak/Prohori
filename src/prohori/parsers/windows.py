@@ -23,7 +23,14 @@ Event                  ``event.action``                      Category        Out
 4728, 4732, 4756       ``windows.group.member_added``        account         success
 4740                   ``windows.account.locked_out``        authentication  failure
 1102                   ``windows.log.cleared``               admin           success
+4688                   ``process.created``                   process         success
+4663                   ``file.accessed``, ``registry.        file, registry  success
+                       accessed``
 =====================  ====================================  ==============  =================
+
+4663 (an object was accessed, from 1.3) is ``registry.accessed`` with ``registry.path`` when the
+object is a registry key, otherwise ``file.accessed`` with ``file.*``; the accessing program is in
+``process.*`` and the access in ``extra.access_mask`` and ``extra.access_list``.
 
 From 1.3, two more sources, each with a log source of its own:
 
@@ -34,6 +41,21 @@ From 1.3, two more sources, each with a log source of its own:
   service was installed (``windows.service.installed``, category ``process``), and 104 from
   ``Microsoft-Windows-Eventlog``, a log other than Security was cleared (``windows.log.cleared``,
   category ``admin``, the log in ``extra.cleared_log``).
+
+From 1.3 too, for the live readers of step 46:
+
+* **Task Scheduler** (provider ``Microsoft-Windows-TaskScheduler``, log source
+  ``windows-taskscheduler``): 106 ``windows.task.created``, 140 ``windows.task.updated`` and
+  141 ``windows.task.deleted``, category ``process``; the task in ``extra.task_name``.
+* **Microsoft Defender** (provider ``Microsoft-Windows-Windows Defender``, log source
+  ``windows-defender``): 1116 ``defender.malware.detected`` and 1117
+  ``defender.malware.action_taken`` (category ``file``, the threat in ``extra.threat_name``,
+  the first file in ``file.*``), 5001 ``defender.realtime.disabled``, 5007
+  ``defender.setting.changed``, 5010 and 5012 ``defender.scanning.disabled`` (category
+  ``admin``).
+* **Power, in the System log**: 42 from ``Microsoft-Windows-Kernel-Power`` (``host.sleep``),
+  107 from the same provider (``host.wake``), 12 and 13 from ``Microsoft-Windows-Kernel-General``
+  (``host.startup``, ``host.shutdown``); category ``host``, with ``power.state``.
 """
 
 import re
@@ -48,6 +70,7 @@ from prohori.parsers.sysmon import (
 from prohori.parsers.sysmon import (
     SYSMON_PROVIDER,
     base_name,
+    file_extension,
     sysmon_fields,
 )
 from prohori.parsers.util import normalise_host, normalise_ip
@@ -57,12 +80,58 @@ SECURITY_PROVIDER = "Microsoft-Windows-Security-Auditing"
 EVENTLOG_PROVIDER = "Microsoft-Windows-Eventlog"
 POWERSHELL_PROVIDER = "Microsoft-Windows-PowerShell"
 SERVICE_PROVIDER = "Service Control Manager"
-#: Events of other logs than Security (from 1.3): event id -> (provider, action, category).
-OTHER_EVENTS: Mapping[int, tuple[str, str, str]] = {
-    4104: (POWERSHELL_PROVIDER, "powershell.script_block", "process"),
-    4103: (POWERSHELL_PROVIDER, "powershell.module", "process"),
-    7045: (SERVICE_PROVIDER, "windows.service.installed", "process"),
-    104: (EVENTLOG_PROVIDER, "windows.log.cleared", "admin"),
+TASK_PROVIDER = "Microsoft-Windows-TaskScheduler"
+DEFENDER_PROVIDER = "Microsoft-Windows-Windows Defender"
+KERNEL_POWER_PROVIDER = "Microsoft-Windows-Kernel-Power"
+KERNEL_GENERAL_PROVIDER = "Microsoft-Windows-Kernel-General"
+
+SYSTEM_CHANNEL = "System"
+TASK_CHANNEL = "Microsoft-Windows-TaskScheduler/Operational"
+DEFENDER_CHANNEL = "Microsoft-Windows-Windows Defender/Operational"
+POWERSHELL_CHANNEL = "Microsoft-Windows-PowerShell/Operational"
+
+#: Events of other logs than Security (from 1.3): (provider, event id) -> (action, category).
+OTHER_EVENTS: Mapping[tuple[str, int], tuple[str, str]] = {
+    (POWERSHELL_PROVIDER, 4104): ("powershell.script_block", "process"),
+    (POWERSHELL_PROVIDER, 4103): ("powershell.module", "process"),
+    (SERVICE_PROVIDER, 7045): ("windows.service.installed", "process"),
+    (EVENTLOG_PROVIDER, 104): ("windows.log.cleared", "admin"),
+    (TASK_PROVIDER, 106): ("windows.task.created", "process"),
+    (TASK_PROVIDER, 140): ("windows.task.updated", "process"),
+    (TASK_PROVIDER, 141): ("windows.task.deleted", "process"),
+    (DEFENDER_PROVIDER, 1116): ("defender.malware.detected", "file"),
+    (DEFENDER_PROVIDER, 1117): ("defender.malware.action_taken", "file"),
+    (DEFENDER_PROVIDER, 5001): ("defender.realtime.disabled", "admin"),
+    (DEFENDER_PROVIDER, 5007): ("defender.setting.changed", "admin"),
+    (DEFENDER_PROVIDER, 5010): ("defender.scanning.disabled", "admin"),
+    (DEFENDER_PROVIDER, 5012): ("defender.scanning.disabled", "admin"),
+    (KERNEL_POWER_PROVIDER, 42): ("host.sleep", "host"),
+    (KERNEL_POWER_PROVIDER, 107): ("host.wake", "host"),
+    (KERNEL_GENERAL_PROVIDER, 12): ("host.startup", "host"),
+    (KERNEL_GENERAL_PROVIDER, 13): ("host.shutdown", "host"),
+}
+#: Event ids of :data:`OTHER_EVENTS`.
+OTHER_EVENT_IDS = frozenset(number for _provider, number in OTHER_EVENTS)
+#: The channel each provider of :data:`OTHER_EVENTS` writes to, for records that name only
+#: the channel (lower case).
+PROVIDER_CHANNELS: Mapping[str, str] = {
+    POWERSHELL_PROVIDER: POWERSHELL_CHANNEL.lower(),
+    SERVICE_PROVIDER: SYSTEM_CHANNEL.lower(),
+    EVENTLOG_PROVIDER: SYSTEM_CHANNEL.lower(),
+    TASK_PROVIDER: TASK_CHANNEL.lower(),
+    DEFENDER_PROVIDER: DEFENDER_CHANNEL.lower(),
+    KERNEL_POWER_PROVIDER: SYSTEM_CHANNEL.lower(),
+    KERNEL_GENERAL_PROVIDER: SYSTEM_CHANNEL.lower(),
+}
+#: The log source of each provider's events.
+PROVIDER_LOG_SOURCES: Mapping[str, str] = {
+    POWERSHELL_PROVIDER: "windows-powershell",
+    SERVICE_PROVIDER: "windows-system",
+    EVENTLOG_PROVIDER: "windows-system",
+    TASK_PROVIDER: "windows-taskscheduler",
+    DEFENDER_PROVIDER: "windows-defender",
+    KERNEL_POWER_PROVIDER: "windows-system",
+    KERNEL_GENERAL_PROVIDER: "windows-system",
 }
 
 #: Field names in template order, for formats that give values by position only
@@ -89,6 +158,24 @@ _TARGET_ACCOUNT = (
     "SubjectLogonId",
 )
 TEMPLATES: Mapping[int, tuple[str, ...]] = {
+    4663: (
+        "SubjectUserSid",
+        "SubjectUserName",
+        "SubjectDomainName",
+        "SubjectLogonId",
+        "ObjectServer",
+        "ObjectType",
+        "ObjectName",
+        "HandleId",
+        "AccessList",
+        "AccessMask",
+        "ProcessId",
+        "ProcessName",
+        "ResourceAttributes",
+    ),
+    106: ("TaskName", "UserContext"),
+    140: ("TaskName", "UserName"),
+    141: ("TaskName", "UserName"),
     4104: ("MessageNumber", "MessageTotal", "ScriptBlockText", "ScriptBlockId", "Path"),
     4103: ("ContextInfo", "UserData", "Payload"),
     7045: ("ServiceName", "ImagePath", "ServiceType", "StartType", "AccountName"),
@@ -232,6 +319,7 @@ _ACTIONS: Mapping[int, tuple[str, str, str]] = {
     4740: ("windows.account.locked_out", "authentication", "failure"),
     1102: ("windows.log.cleared", "admin", "success"),
     4688: ("process.created", "process", "success"),
+    4663: ("file.accessed", "file", "success"),
 }
 
 #: Event ids :func:`to_event` maps (others are skipped).
@@ -316,21 +404,25 @@ def is_supported(event_id: int, provider: str | None, channel: str | None) -> bo
     """Whether :func:`to_event` maps this event id from this source."""
     if is_sysmon(provider, channel):
         return event_id in SYSMON_EVENT_IDS
-    return event_id in SUPPORTED_EVENT_IDS or event_id in OTHER_EVENTS
+    return event_id in SUPPORTED_EVENT_IDS or event_id in OTHER_EVENT_IDS
 
 
 def _other_source(record: "WindowsRecord") -> tuple[str, str, str] | None:
-    """The mapping of a PowerShell or System log event, or ``None``."""
-    found = OTHER_EVENTS.get(record.event_id)
-    if found is None:
-        return None
-    provider = found[0]
+    """``(provider, action, category)`` of an event of another log than Security, or ``None``.
+
+    A record that names no provider is matched by its channel.
+    """
     if record.provider is not None:
-        return found if record.provider == provider else None
+        found = OTHER_EVENTS.get((record.provider, record.event_id))
+        return (record.provider, *found) if found is not None else None
     channel = (record.channel or "").lower()
-    if provider == POWERSHELL_PROVIDER:
-        return found if "powershell" in channel else None
-    return found if channel == "system" else None
+    for (provider, number), (action, category) in OTHER_EVENTS.items():
+        if number != record.event_id:
+            continue
+        expected = PROVIDER_CHANNELS[provider]
+        if channel == expected or (provider == POWERSHELL_PROVIDER and "powershell" in channel):
+            return provider, action, category
+    return None
 
 
 def to_event(
@@ -348,7 +440,11 @@ def to_event(
         return _sysmon_event(record, raw=raw, position=position, log_source=sysmon_log_source)
     other = _other_source(record)
     if other is not None:
-        source = powershell_log_source if other[0] == POWERSHELL_PROVIDER else system_log_source
+        source = PROVIDER_LOG_SOURCES[other[0]]
+        if other[0] == POWERSHELL_PROVIDER:
+            source = powershell_log_source
+        elif source == "windows-system":
+            source = system_log_source
         return _other_event(record, other, raw=raw, position=position, log_source=source)
     mapping = _ACTIONS.get(record.event_id)
     if mapping is None:
@@ -416,6 +512,8 @@ def to_event(
         )
     elif record.event_id == 4688:
         return _process_created(record, data, extra, raw, position, log_source)
+    elif record.event_id == 4663:
+        return _object_accessed(record, data, extra, raw, position, log_source)
     else:  # 4672, 1102: the subject did it
         user_name, user_sid = _value(data, "SubjectUserName"), _value(data, "SubjectUserSid")
         extra["subject_domain"] = _value(data, "SubjectDomainName")
@@ -499,6 +597,50 @@ def _process_created(
     )
 
 
+def _object_accessed(
+    record: WindowsRecord,
+    data: Mapping[str, str],
+    extra: dict[str, object],
+    raw: str,
+    position: str,
+    log_source: str,
+) -> Event:
+    """4663 (an object was accessed): a file or folder, or a registry key."""
+    name, kind = _value(data, "ObjectName"), _value(data, "ObjectType")
+    program = _value(data, "ProcessName")
+    access = _value(data, "AccessList")
+    extra.update(
+        {
+            "subject_domain": _value(data, "SubjectDomainName"),
+            "object_type": kind,
+            "access_mask": _value(data, "AccessMask"),
+            "access_list": " ".join(access.split()) if access else None,
+        }
+    )
+    fields: dict[str, object]
+    if (kind or "").lower() == "key":
+        event = {"action": "registry.accessed", "category": "registry", "outcome": "success"}
+        fields = {"registry": {"path": name}}
+    else:
+        event = {"action": "file.accessed", "category": "file", "outcome": "success"}
+        fields = {"file": _file(name)}
+    return _build(
+        record,
+        raw=raw,
+        position=position,
+        log_source=log_source,
+        event=event,
+        user={"name": _value(data, "SubjectUserName"), "id": _value(data, "SubjectUserSid")},
+        extra=extra,
+        process={"pid": _int(data, "ProcessId"), "name": base_name(program), "executable": program},
+        **fields,
+    )
+
+
+def _file(path: str | None) -> dict[str, object]:
+    return {"path": path, "name": base_name(path), "extension": file_extension(path)}
+
+
 #: Longest script text kept (the ``script.text`` field's limit).
 MAX_SCRIPT = 8192
 
@@ -511,7 +653,7 @@ def _other_event(
     position: str,
     log_source: str,
 ) -> Event:
-    """A PowerShell (4104, 4103) or System log (7045, 104) event."""
+    """An event of another log than Security (see :data:`OTHER_EVENTS`)."""
     provider, action, category = mapping
     data = dict(list(record.data.items())[:MAX_FIELDS])
     extra: dict[str, object] = {
@@ -549,6 +691,18 @@ def _other_event(
                 "service_account": _value(data, "AccountName"),
             }
         )
+    elif provider == TASK_PROVIDER:
+        user = {"name": _value(data, "UserContext") or _value(data, "UserName")}
+        extra["task_name"] = _value(data, "TaskName")
+    elif provider == DEFENDER_PROVIDER:
+        user, more = _defender(record.event_id, data, fields)
+        extra.update(more)
+    elif category == "host":
+        state = action.removeprefix("host.")
+        fields["power"] = {"state": state}
+        if record.event_id == 42:
+            extra["target_state"] = _value(data, "TargetState")
+            extra["sleep_reason"] = _value(data, "Reason")
     else:  # 104: a log was cleared
         user = {"name": _value(data, "SubjectUserName")}
         extra.update(
@@ -567,6 +721,38 @@ def _other_event(
         extra=extra,
         **fields,
     )
+
+
+#: Defender writes the files of a detection as ``file:_C:\\path; process:_pid:123, ...``.
+_DEFENDER_FILE_RE = re.compile(r"(?:^|;\s*)file:_([^;]+)", re.IGNORECASE)
+
+
+def _defender(
+    event_id: int, data: Mapping[str, str], fields: dict[str, object]
+) -> tuple[dict[str, object], dict[str, object]]:
+    """The user and extra values of a Defender event; ``file.*`` goes into ``fields``."""
+    if event_id in {1116, 1117}:
+        found = _DEFENDER_FILE_RE.search(data.get("Path") or "")
+        path = found.group(1).strip() if found else None
+        if path:
+            fields["file"] = _file(path)
+        program = _value(data, "Process Name")
+        if program:
+            fields["process"] = {"name": base_name(program), "executable": program}
+        return {"name": _value(data, "Detection User")}, {
+            "threat_name": _value(data, "Threat Name"),
+            "threat_id": _value(data, "Threat ID"),
+            "threat_severity": _value(data, "Severity Name"),
+            "threat_category": _value(data, "Category Name"),
+            "defender_action": _value(data, "Action Name"),
+            "detection_source": _value(data, "Source Name"),
+        }
+    if event_id == 5007:
+        return {}, {
+            "old_value": (_value(data, "Old Value") or "")[:512] or None,
+            "new_value": (_value(data, "New Value") or "")[:512] or None,
+        }
+    return {}, {"product_version": _value(data, "Product Version")}
 
 
 def _context_user(context: str) -> str | None:

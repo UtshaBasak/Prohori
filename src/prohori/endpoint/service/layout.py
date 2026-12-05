@@ -127,6 +127,16 @@ class Layout:
     def snapshot_dir(self) -> Path:
         return self.data_dir / "snapshots"
 
+    @property
+    def state_dir(self) -> Path:
+        """What the service keeps between runs (the event channels' bookmarks): only SYSTEM and
+        administrators may write it, or a user could make Prohori skip events."""
+        return self.data_dir / "state"
+
+    @property
+    def bookmark_file(self) -> Path:
+        return self.state_dir / "bookmarks.json"
+
     def folders(self) -> list[tuple[Path, str]]:
         """Each folder the service keeps, with its access list, parents first."""
         return [
@@ -136,6 +146,7 @@ class Layout:
             (self.keys_dir, PRIVATE_SDDL),
             (self.quarantine_dir, PRIVATE_SDDL),
             (self.snapshot_dir, PRIVATE_SDDL),
+            (self.state_dir, PRIVATE_SDDL),
         ]
 
 

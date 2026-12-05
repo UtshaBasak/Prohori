@@ -16,7 +16,11 @@ from prohori.endpoint.os import windows as windows_backend
 collect_ignore = (
     []
     if sys.platform == "win32"
-    else ["unit/endpoint/test_service_pipe.py", "unit/endpoint/test_service_windows.py"]
+    else [
+        "unit/endpoint/test_service_pipe.py",
+        "unit/endpoint/test_service_windows.py",
+        "unit/endpoint/test_sensors_windows.py",
+    ]
 )
 
 
@@ -91,6 +95,17 @@ def no_real_service_manager(monkeypatch: pytest.MonkeyPatch) -> None:
         from prohori.endpoint.service import installer
 
         monkeypatch.setattr(installer, "SCM_BLOCKED", True)
+
+
+@pytest.fixture(autouse=True)
+def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may read the event logs of the PC running the tests (R8): subscribing to a real
+    channel or checking the real logging settings fails, so a test that forgets its fake event
+    source fails instead of reading the developer's Security log."""
+    if sys.platform == "win32":
+        from prohori.endpoint.sensors import winevent
+
+        monkeypatch.setattr(winevent, "SUBSCRIBE_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

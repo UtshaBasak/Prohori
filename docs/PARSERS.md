@@ -435,6 +435,7 @@ recognised on its own, so one file may mix layouts:
 | 4740 | `windows.account.locked_out` | `authentication` | `user.name` the account; `extra.caller_computer` the computer the failures came from |
 | 1102 | `windows.log.cleared` | `admin` | `user.name` who cleared it (from `UserData`) |
 | 4688 | `process.created` | `process` | Since step 34b. `process.*` and `process.parent.*` as for Sysmon event 1 (the command line only when "Include command line in process creation events" is on); `process.integrity_level` from `MandatoryLabel`; `extra.elevation_type` (`full`, `elevated`, `limited`) |
+| 4663 | `file.accessed`, or `registry.accessed` for a registry key | `file`, `registry` | Since 1.3. `file.*` or `registry.path` the object; `process.*` the program; `extra.access_mask`, `extra.access_list`, `extra.object_type` |
 
 Other event ids, and the same ids from another provider, are counted as skipped. `host` is the
 computer name in lower case and `log_source` is `windows-security`; every event keeps
@@ -442,7 +443,8 @@ computer name in lower case and `log_source` is `windows-security`; every event 
 
 - **One mapping.** Every layout first becomes a format-independent record (provider, event id,
   time, computer and the event data by name), which `prohori.parsers.windows` maps to an
-  event. The live Windows readers of a later step reuse it.
+  event. The service's live Windows readers use it too
+  ([ENDPOINT.md](ENDPOINT.md#live-windows-events)).
 - **Templates.** Field names follow Microsoft's event documentation (Windows 10 and Server 2016
   or later; 4624 version 2). Templates only add fields at the end, so older versions map too.
   The PowerShell layout gives values by position only, so they are named by these templates.
@@ -509,6 +511,11 @@ From 1.3 the `windows_security` parser (and its Winlogbeat, NXLog, PowerShell JS
 | | 4103 module logging | `powershell.module` | `windows-powershell` | the payload in `script.text`, `extra.context_info`, the `User` of the context in `user.name` |
 | System log, Service Control Manager | 7045 a service was installed | `windows.service.installed` | `windows-system` | `extra.service_name`, `extra.service_image` (`ImagePath`), `extra.service_type`, `extra.start_type`, `extra.service_account` |
 | System log, `Microsoft-Windows-Eventlog` | 104 a log was cleared | `windows.log.cleared` (category `admin`) | `windows-system` | `user.name`, `extra.cleared_log` |
+| Task Scheduler (`Microsoft-Windows-TaskScheduler/Operational`) | 106, 140, 141 a task was created, changed, deleted | `windows.task.created`, `.updated`, `.deleted` (category `process`) | `windows-taskscheduler` | `extra.task_name`, `user.name` |
+| Microsoft Defender (`Microsoft-Windows-Windows Defender/Operational`) | 1116 malware detected, 1117 action taken | `defender.malware.detected`, `defender.malware.action_taken` (category `file`) | `windows-defender` | the first file of `Path` in `file.*`, `process.*`, `extra.threat_name`, `extra.threat_severity`, `extra.threat_category`, `extra.defender_action`, `user.name` |
+| | 5001 real-time protection off, 5007 a setting changed, 5010 and 5012 scanning off | `defender.realtime.disabled`, `defender.setting.changed`, `defender.scanning.disabled` (category `admin`) | `windows-defender` | 5007: `extra.old_value`, `extra.new_value` |
+| System log, `Microsoft-Windows-Kernel-Power` | 42 entering sleep, 107 resumed | `host.sleep`, `host.wake` (category `host`) | `windows-system` | `power.state`; 42: `extra.target_state`, `extra.sleep_reason` |
+| System log, `Microsoft-Windows-Kernel-General` | 12 start-up, 13 shutdown | `host.startup`, `host.shutdown` (category `host`) | `windows-system` | `power.state` |
 
 Every one has `extra.provider` and `extra.event_id`. Events are matched by provider (or by
 channel when the export has none), so another provider's 7045 is not read. Script block

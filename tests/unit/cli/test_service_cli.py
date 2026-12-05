@@ -113,6 +113,34 @@ def test_status_shows_gaps_and_problems(monkeypatch: pytest.MonkeyPatch, core: S
     assert "audit log problem" in text
 
 
+def test_status_lists_the_event_channels_and_what_is_missing(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore
+) -> None:
+    def status() -> dict[str, object]:
+        return {
+            "mode": "observe",
+            "events": 120,
+            "events_lost": 2,
+            "sensors": {
+                "channels": [
+                    {"name": "Security", "state": "reading", "mapped": 118},
+                    {"name": "Microsoft-Windows-Sysmon/Operational", "state": "missing"},
+                ],
+                "gaps": ["Sysmon is not installed: no network connections"],
+            },
+        }
+
+    monkeypatch.setattr(core, "status", status)
+    _connect(monkeypatch, core, USER)
+    text = runner.invoke(app, ["service", "status"]).stdout
+    assert "events evaluated" in text
+    assert "2 events arrived too late" in text
+    assert "Security: reading, 118 events" in text
+    assert "Sysmon/Operational: missing" in text
+    assert "What Prohori cannot see:" in text
+    assert "- Sysmon is not installed" in text
+
+
 def test_a_fake_service_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     class Impostor:
         def send(self, cmd: str, **args: object) -> Response:
