@@ -218,7 +218,7 @@ class PlaybookDocument(BaseModel):
 
 
 class QuotaDocument(BaseModel):
-    """``quotas[]``: resource limits for processes. Checked now, enforced from step 54."""
+    """``quotas[]``: resource limits for processes. Checked now, enforced from step 68."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 

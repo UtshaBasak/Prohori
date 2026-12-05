@@ -2,9 +2,10 @@
 # Copyright (c) 2026 Utsha Basak
 """``prohori respond``: what the response engine did, and undoing it.
 
-``list`` and ``recovery-script`` only read. ``undo`` and ``release`` act on this PC through the
-Windows backend: they are for the owner to run (R12), never for tests, which replace
-:func:`make_machine` with ``FakeOS``.
+``list`` and ``recovery-script`` only read. ``undo`` and ``release`` act on this PC: through the
+running service when there is one (it holds the audit log), otherwise through the Windows
+backend directly. They are for the owner to run (R12), never for tests, which replace
+:func:`make_machine` with ``FakeOS`` and the service connection with a loopback client.
 """
 
 import json
@@ -18,6 +19,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.audit import (
@@ -30,6 +32,7 @@ from prohori.endpoint.audit import (
 )
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult, load_journal
+from prohori.endpoint.service import ErrorCode
 from prohori.parsers import sanitize
 
 RECOVERY_SCRIPT = "prohori-recover.ps1"
@@ -180,13 +183,60 @@ def _report(results: list[UndoResult]) -> None:
         raise typer.Exit(ExitCode.UNDO_FAILED)
 
 
+OptionalDirOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--dir",
+        envvar="PROHORI_AUDIT_DIR",
+        help="The audit folder, when the service is not running (default: PROHORI_AUDIT_DIR).",
+        show_default=False,
+    ),
+]
+
+
+def _through_service(cmd: str, **args: object) -> bool:
+    """Ask the running service to do it (it holds the audit log); ``False`` if none runs."""
+    client = service_cli.connect_service()
+    if client is None:
+        return False
+    answer = service_cli.send(client, cmd, **args)
+    if not answer.ok:
+        typer.echo(f"error: {sanitize(answer.message)}", err=True)
+        if answer.error is ErrorCode.NOT_FOUND:
+            raise typer.Exit(ExitCode.USAGE)
+        raise typer.Exit(ExitCode.UNDO_FAILED)
+    results = list(answer.result or [])
+    if not results:
+        typer.echo("Nothing is in effect.")
+    for item in results:
+        mark = "OK  " if item.get("ok") else "FAIL"
+        typer.echo(
+            f"{mark} {sanitize(str(item.get('id')))} {sanitize(str(item.get('action')))}: "
+            f"{sanitize(str(item.get('detail')))}"
+        )
+    if any(not item.get("ok") for item in results):
+        raise typer.Exit(ExitCode.UNDO_FAILED)
+    return True
+
+
+def _need_dir(directory: Path | None) -> Path:
+    if directory is None:
+        raise typer.BadParameter(
+            "the service is not running; give the audit folder with --dir", param_hint="--dir"
+        )
+    return directory
+
+
 @respond_app.command("undo")
 def undo_command(
     action_id: Annotated[str, typer.Argument(help="The action id, as `respond list` shows it.")],
-    directory: DirOption,
+    directory: OptionalDirOption = None,
 ) -> None:
-    """Undo one action on this PC. Needs an administrator prompt for firewall rules."""
-    audit, engine = _engine(directory)
+    """Undo one action on this PC (through the service when it runs). Needs an administrator
+    prompt."""
+    if _through_service("undo", id=action_id):
+        return
+    audit, engine = _engine(_need_dir(directory))
     with audit:
         if action_id not in engine.actions:
             raise typer.BadParameter(f"no action {action_id!r} in the journal")
@@ -195,15 +245,17 @@ def undo_command(
 
 @respond_app.command("release")
 def release_command(
-    directory: DirOption,
+    directory: OptionalDirOption = None,
     release_all: Annotated[
         bool, typer.Option("--all", help="Required: undo every action still in effect.")
     ] = False,
 ) -> None:
-    """Undo every action still in effect on this PC."""
+    """Undo every action still in effect on this PC (through the service when it runs)."""
     if not release_all:
         raise typer.BadParameter("say --all to undo every action still in effect")
-    audit, engine = _engine(directory)
+    if _through_service("release_all"):
+        return
+    audit, engine = _engine(_need_dir(directory))
     with audit:
         results = engine.release_all()
         if not results:

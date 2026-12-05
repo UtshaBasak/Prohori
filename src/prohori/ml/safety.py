@@ -3,7 +3,7 @@
 """Checks that run before a model file is turned back into objects.
 
 A model file is only as safe as the code that reads it. These checks are kept apart from the
-models so that other commands can reuse them (step 63's ``prohori model scan`` builds on them):
+models so that other commands can reuse them (step 56's ``prohori model scan`` builds on them):
 
 * **Hashes.** :func:`sha256_hex` and the sidecar check in :mod:`prohori.ml.models`; a hash
   given out of band (``prohori score --sha256``) is the only check an attacker who can replace

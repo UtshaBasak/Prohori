@@ -51,6 +51,7 @@ KINDS = frozenset(
         "undo",
         "agent",
         "breaker",
+        "heartbeat",
         "note",
         "checkpoint",
         "rotate",

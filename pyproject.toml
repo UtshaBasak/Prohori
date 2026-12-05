@@ -71,8 +71,9 @@ llm = [
 evtx = ["evtx>=0.15,<0.16"]  # native Windows .evtx files (step 34)
 # PDF reports (step 40): ReportLab (BSD) with HarfBuzz shaping (uharfbuzz) for Bangla
 pdf = ["reportlab[shaping]>=5.1"]
-# endpoint defenses: the audit key in the OS credential store (step 43), processes (step 44b)
-endpoint = ["keyring>=25", "psutil>=7"]
+# endpoint defenses: the audit key in the OS credential store (step 43), processes (step 44b),
+# the service's named pipe on Windows (step 45)
+endpoint = ["keyring>=25", "psutil>=7", "pywin32>=311; sys_platform == 'win32'"]
 all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint]"]
 
 [project.urls]
@@ -119,6 +120,8 @@ dev = [
     "keyring>=25",
     "psutil>=7",
     "types-psutil>=7",
+    "pywin32>=311; sys_platform == 'win32'",
+    "types-pywin32>=311",
 ]
 
 # --------------------------------------------------------------------------- build
@@ -185,6 +188,9 @@ select = [
 "tests/**" = ["S101", "ANN"]
 "tests_live/**" = ["S101", "ANN", "T201", "S607"]  # timings printed; Windows tools by name
 "scripts/**" = ["T201"]  # command-line scripts report on stdout/stderr
+# Windows-only module: its platform assert comes before the imports, so mypy skips it elsewhere
+"src/prohori/endpoint/service/pipe.py" = ["E402"]
+"tests/unit/endpoint/test_service_pipe.py" = ["S101", "ANN", "E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["prohori", "scripts"]

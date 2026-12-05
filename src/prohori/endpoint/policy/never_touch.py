@@ -8,7 +8,7 @@ id 0 or 4, or an executable under Prohori's own install folder.
 
 Matching by name is deliberately cautious: a program that copies a protected name (an
 ``svchost.exe`` in a user folder) is also left alone by the response engine. It still raises
-its alerts; catching such look-alikes is the detection rules' job (step 49). The opposite
+its alerts; catching such look-alikes is the detection rules' job (step 63). The opposite
 mistake, suspending the real ``lsass.exe`` because its path looked odd, could break Windows.
 """
 
