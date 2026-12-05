@@ -248,7 +248,9 @@ prohori service uninstall [--remove-data] [--yes]
 
 Asks the Prohori service, over its named pipe, whether it is running, its mode, the actions
 in effect, proposals waiting for you, whether it limited itself, and any policy or audit-log
-problem; it also says when the service was stopped without notice. Before sending anything
+problem; it also says when the service was stopped without notice, which Windows event
+channels it reads, how many events it evaluated and what it cannot see (no Sysmon, a log or an
+audit setting that is off). Before sending anything
 it checks that the pipe is served by the installed service under `C:\Program Files\Prohori`
 and refuses with a warning otherwise. When it is not running, `status` says whether it is
 installed. Exit codes: `0` running, `1` not running or not trusted.

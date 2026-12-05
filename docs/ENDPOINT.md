@@ -25,6 +25,7 @@ targets, the policy file and how to recover.
 - [The audit log](#the-audit-log)
 - [The response engine](#the-response-engine)
 - [The service](#the-service)
+- [Live Windows events](#live-windows-events)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -499,9 +500,10 @@ across restarts, until you reset it. Actions you approve do not count.
 The service is the part of Prohori that runs all the time in the background, with the rights it
 needs, while everything you (or an AI agent) run stays unprivileged. It is built as a Windows
 service with its own copy of Python, and a GitHub test machine installs, queries, stops and
-removes it with `prohori service` on every change. It has no live sensors before step 46, so
-for now it watches nothing; see [Installing it on your PC](#installing-it-on-your-pc) for when
-and how to install it.
+removes it with `prohori service` on every change. It reads Windows' own event logs as they
+are written ([Live Windows events](#live-windows-events)); Sysmon, which shows much more, is
+set up by a command that comes next (step 46b). See
+[Installing it on your PC](#installing-it-on-your-pc) for when and how to install it.
 
 ```powershell
 prohori service status
@@ -579,8 +581,9 @@ development `.venv`, and it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomiz
 
 ### Installing it on your PC
 
-There is no reason to install it before the live sensors arrive (step 46): until then it
-watches nothing. When you do, it is a few minutes, and everything can be undone.
+It is worth waiting for `prohori service sysmon` (step 46b): without Sysmon, Prohori sees only
+what Windows itself logs, which on a home PC is little ([Live Windows events](#live-windows-events)).
+When you do install it, it is a few minutes, and everything can be undone.
 
 1. **Create a System Restore point.** Start menu, type *Create a restore point*, open it,
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
@@ -623,6 +626,50 @@ command yourself.
   uninstaller itself still uses are left in that folder, marked for deletion at the next
   restart, and the next install deletes them too; installing again right away is fine, because
   the new install uses a new folder.
+
+## Live Windows events
+
+The service reads Windows event logs as they are written (`EvtSubscribe`), maps each event with
+the same code that reads exported logs ([PARSERS.md](PARSERS.md#windows_security)), and runs it
+through the rules and the policy at once.
+
+| Channel | What Prohori reads | Notes |
+| ------- | ------------------ | ----- |
+| `Microsoft-Windows-Sysmon/Operational` | everything Sysmon writes: process starts with hashes, network connections, DNS lookups, file and registry changes | only when Sysmon is installed; picked up within a minute of installing it, without a restart |
+| `Security` | sign-ins and account changes, 4688 process starts, 4663 object access, 1102 log cleared | 4688 needs *Audit Process Creation* on, and its command line a second setting; 4663 needs file system auditing and audit entries on the files |
+| `Microsoft-Windows-PowerShell/Operational` | 4104 script blocks | without script block logging, only blocks Windows itself finds suspicious |
+| `Microsoft-Windows-TaskScheduler/Operational` | 106, 140, 141: scheduled tasks created, changed, deleted | this log is off by default on many PCs |
+| `Microsoft-Windows-Windows Defender/Operational` | 1116, 1117 detections; 5001, 5007, 5010, 5012 protection switched off or changed | missing when another antivirus replaces Defender |
+| `System` | 7045 new services, 104 log cleared, start-up, shutdown, sleep and wake | |
+
+Each channel's query selects only these events, so Windows filters the rest.
+
+- **What is missing is said plainly.** `prohori service status` lists each channel (`reading`,
+  `missing`, `disabled`, `denied`) and, under *What Prohori cannot see*, every gap: no Sysmon,
+  a log that is off, process creation auditing or command lines off, script block logging off,
+  file system auditing off. These checks only read settings; turning them on is the checkup's
+  job (step 47).
+- **Prohori does not alert on itself.** The response backend runs PowerShell (with
+  `-EncodedCommand`, which a rule looks for), `icacls` and `netsh`. Events from the service's
+  own process, from the processes it starts and from theirs are dropped and counted (`own`); a
+  started process is remembered for ten minutes, so a reused process id is not hidden for long.
+- **Nothing is skipped across restarts.** Each channel keeps a bookmark: the newest record that
+  was evaluated, with every older one evaluated too. It is saved every five seconds and at stop,
+  in `C:\ProgramData\Prohori\state`, which only SYSTEM and administrators can change (anyone
+  who could write it could make Prohori skip events). The next start reads from there. If that
+  record is gone (the log was full, or it was cleared), reading starts at the oldest record left
+  and the channel's status says so. The very first start reads only new events.
+- **Channels race each other**, so events wait 300 ms (by their own time) and are released
+  oldest first; an event that still arrives after a newer one is counted as late for its
+  channel. A storm of events cannot exhaust memory: at most 50,000 wait to be read, and any
+  beyond that are dropped, counted and shown as a gap.
+- **One bad event never stops the service.** A batch that fails is recorded in the audit log and
+  reading goes on; an unreadable event is counted per channel.
+
+The live test turns on process creation auditing on a GitHub Windows runner, starts PowerShell
+with an encoded command 20 times and measures the time from each event to its alert in the
+installed service's audit log (p95 under one second); with Sysmon (step 46b) the same is
+measured for Sysmon's events.
 
 ## Recovery
 
@@ -671,8 +718,12 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 
 ## Limitations
 
-- Nothing is watched or contained on your PC yet: the service can be installed, but it has no
-  live sensors before step 46.
+- Without Sysmon (set up by step 46b) Prohori sees only what Windows logs, which by default on a
+  home PC leaves out process starts, network connections, DNS lookups and file changes; the
+  status lists what is missing. Turning on the Windows logging settings comes with the checkup
+  (step 47).
+- Events Windows itself dropped (a full log that wrapped while the service was stopped) are
+  gone; Prohori says when its bookmark's record no longer exists.
 - The build is not code-signed, so antivirus may warn about it; the provenance attestation is
   how to check it came from this repository's workflow.
 - The live tests check that firewall rules are in Windows' active store, not that traffic is
