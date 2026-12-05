@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Low-latency endpoint path and scenario harness** (ADR-0062). Endpoint events are
+  evaluated as soon as they arrive (`RuleEngine(ordered=True)`; log files keep their
+  reorder buffer), and each alert gets its policy decision at once, without waiting
+  for an incident. On sorted input the new mode gives exactly the alerts of the
+  default one, checked on every sample log and simulator scenario. Scenarios are YAML
+  scripts of timed activity on `FakeOS` with the alerts and decisions they should
+  lead to, replayed deterministically (`samples/endpoint/office-macro.yml`).
+  `scripts/endpoint_latency.py` measures event-to-decision time with every built-in
+  rule loaded; the results are in `docs/ENDPOINT.md`.
 - **Endpoint event fields and a fake machine for tests** (ADR-0061). New optional event
   fields `file.entropy`, `device.*` (type, name, vendor and product ids, bus, id) and
   `power.state`, and the event categories `device` and `host`; the rules can use them,

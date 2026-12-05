@@ -21,6 +21,7 @@ targets, the policy file and how to recover.
 - [The policy file](#the-policy-file)
 - [Commands](#commands)
 - [Testing without a real PC](#testing-without-a-real-pc)
+- [Scenarios](#scenarios)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -144,6 +145,24 @@ Checked by the drills in v1.7.0:
 A few files can change before a process is suspended. Controlled Folder Access is what blocks
 writes to protected folders up front, which is why Prohori keeps it on.
 
+### Prohori's own share: event to decision
+
+Of the 1 s from event to alert, Prohori's own part (rules and the policy decision) has a budget
+of 50 ms at the 95th percentile; the rest is left for Windows and Sysmon to deliver the event.
+`scripts/endpoint_latency.py` measures it on the low-latency path with every built-in rule
+loaded:
+
+<!-- endpoint-latency:start -->
+Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-04 with Prohori 1.2.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 56 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
+
+| p50 | p95 | p99 | Slowest | Target (p95) |
+| ----: | ----: | ----: | --------: | -------------: |
+| 0.20 ms | 0.24 ms | 0.32 ms | 0.53 ms | under 50 ms (meets) |
+<!-- endpoint-latency:end -->
+
+This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills in v1.7.0
+measure the whole chain on a real machine.
+
 ## How it fits together
 
 ```text
@@ -154,6 +173,12 @@ sensors -> Event -> rules and detectors -> Alert -> policy decision -> response 
   processes, files, network, devices and power changes into the existing `Event` schema.
 - **YAML rules** in the existing format, and stateful detectors for what rules cannot express
   (bursts of renames, regular beacons, ARP changes), raise `Alert`s.
+- **The low-latency path** evaluates each event as soon as it arrives. Log files are
+  held up to five minutes so lines that arrive out of order are put back in order; a
+  live Windows event channel delivers in time order, so endpoint events skip that wait
+  and a single-event rule alerts at once. An event older than the last one evaluated
+  is counted as late and not evaluated, and the scenario harness fails on any. Responses
+  are decided on alerts, never on incidents, which wait to group related alerts.
 - **The policy** decides what to do about each alert: the [decision](#how-a-decision-is-made)
   below, which `prohori policy explain` already runs.
 - **The response engine** carries out actions and records how to undo each one.
@@ -309,6 +334,42 @@ suite touches a real PC (rule R8). The real Windows backend arrives with the liv
   `file.modified`, `device.connected`, `device.removed` and `host.<state>`. They run through the
   existing rules like any other event.
 - **Time moves only when a test says so**, so results never depend on the speed of the machine.
+
+## Scenarios
+
+A scenario is a YAML script of timed activity on `FakeOS` and the alerts and decisions it should
+lead to. The harness (`prohori.endpoint.scenario`) replays it through the built-in rules and the
+policy on the low-latency path, and reports every difference; a replay is deterministic. Until
+the response engine exists, a scenario checks decisions, not actions taken; it also fails if the
+machine was acted on at all or an event was not evaluated.
+[samples/endpoint/office-macro.yml](../samples/endpoint/office-macro.yml) is a worked example:
+
+```yaml
+name: office-macro
+description: Word starts cmd.exe, which writes an encrypted-looking file and calls out.
+policy: {version: 1, mode: ask, playbooks: [{id: office-shell, when: {rule: PRH-PROC-002},
+         do: [suspend_process, isolate_host], mode: ask}]}
+steps:
+  - {at: 0, do: start_process, name: word, executable: 'C:\...\WINWORD.EXE'}
+  - {at: 4.2, do: start_process, name: shell, parent: word, executable: 'C:\Windows\System32\cmd.exe'}
+  - {at: 4.5, do: write_file, path: 'C:\Users\me\Documents\notes.txt.locked', by: shell, entropy: 7.98}
+expect:
+  alerts: [PRH-PROC-002]
+  decisions:
+    - {rule: PRH-PROC-002, outcome: ask, actions: [isolate_host], dropped: [suspend_process]}
+```
+
+- `at` is seconds since the start; steps never go back in time.
+- `do` is one of `start_process` (`name`, `executable`, `parent`, `command_line`, `user`,
+  `signer`), `end_process` (`process`), `write_file` (`path`, `by`, `size`, `entropy`),
+  `delete_file`, `set_registry` (`path`, `data`, `by`), `connect` (`ip`, `port`, `by`, `domain`),
+  `resolve` (`question`, `by`), `plug_device` (`id`, `type`, `name`, `vendor_id`, `product_id`,
+  `bus`), `unplug_device` (`id`) and `power` (`state`).
+- Processes are named with `name` and referred to by that name in `parent`, `by` and
+  `process`; `explorer` and `system` are always running.
+- `policy` is a policy document; without one, the built-in policy only observes.
+- `expect.alerts` lists the rule ids in the order they are raised; `expect.decisions`, if
+  given, the outcome, actions and left-out actions for each.
 
 ## Recovery
 

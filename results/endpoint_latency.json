@@ -1,0 +1,21 @@
+{
+  "events": 2000,
+  "warmup": 200,
+  "rules": 56,
+  "rule": "PRH-PROC-002",
+  "p50_ms": 0.2,
+  "p95_ms": 0.245,
+  "p99_ms": 0.323,
+  "max_ms": 0.533,
+  "mean_ms": 0.207,
+  "target_p95_ms": 50.0,
+  "date": "2026-12-04",
+  "machine": {
+    "prohori": "1.2.0",
+    "system": "Windows 11",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "cpus": 12,
+    "python": "3.13.14"
+  }
+}

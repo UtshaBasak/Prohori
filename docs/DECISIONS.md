@@ -2989,3 +2989,45 @@ harness and the benchmark.
 **Consequences.** No real backend exists yet; it comes with the live sensors and must pass the
 same interface tests. `FakeOS` protection of boot processes models Windows' own refusals, not
 Prohori's never-touch list, which the policy applies before any call is made.
+
+## ADR-0062: The low-latency endpoint path and scenario harness (step 42, part B)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** Safety rule R10 gives 1 s from event to alert. Log files are evaluated through a
+reorder buffer (five minutes in the pipeline) because their lines arrive out of order, and even
+with zero lateness the engine holds the newest event until a later one arrives, since events
+with the same timestamp may still come. For endpoint events that would delay a single-event
+rule until the next event, which may be minutes on a quiet machine. Flushing after every batch
+is not a fix either: a later event with the same timestamp and a smaller id would then count as
+late and be dropped.
+
+**Decision.**
+
+- **An ordered mode in the rule engine** (`RuleEngine(ordered=True)`, threaded through the
+  pipeline's `Detector`; off by default, so log replay and every existing caller are
+  unchanged). Each event is evaluated on arrival; an event with the same timestamp as the last
+  one evaluated is evaluated after it in arrival order; only a strictly earlier timestamp is
+  late. A test runs every sample log and simulator scenario through both modes, sorted by
+  timestamp and id, and requires identical alerts. This replaces the plan's "zero lateness",
+  which still holds back the newest event.
+- **`EndpointPath`** reuses the pipeline's `MemoryTransport` and `Detector`, with the operating
+  system's clock as the reference time, and decides each alert with the policy at once. No
+  incident stage: incidents wait to group alerts, responses cannot.
+- **Lost events are visible.** The path counts late, future, duplicate and unreadable events;
+  a scenario fails if any event was not evaluated.
+- **Scenarios** are YAML scripts of timed `FakeOS` activity with the alerts and decisions they
+  should lead to, replayed deterministically. Until the response engine exists (step 44) they
+  check decisions, not actions taken, and fail if the machine was acted on at all.
+- **The benchmark** (`scripts/endpoint_latency.py`) times each event from hand-over to decision
+  with every built-in rule loaded, after a warm-up, and writes p50, p95 and p99 to
+  `results/endpoint_latency.json`; the docs are generated from that file. The target is 50 ms at
+  the 95th percentile, leaving the rest of R10's second for Windows and Sysmon. The CI test runs
+  a short benchmark with a generous bound, since shared runners are noisy.
+
+**Consequences.** In ordered mode an event even slightly older than the last one evaluated is
+dropped (and counted). One Windows channel delivers in order, but the live sensors (step 46)
+merge several channels (Sysmon, Security, PowerShell) whose events can interleave out of
+order; step 46 must either merge them with a small bounded lateness or measure the drops. The
+benchmark leaves out reading events from Windows; the drills (step 67) measure the whole chain.

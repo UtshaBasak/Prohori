@@ -7,6 +7,11 @@ Evaluation semantics (see ``docs/RULES.md``, "Evaluation semantics"):
 * **Order.** Events reach rules in one total order: by timestamp, ties broken by event id. A
   reorder buffer holds events until the *watermark* (the newest timestamp seen) has moved
   ``lateness`` past them, so any arrival order within that bound gives identical alerts.
+* **Ordered input** (``ordered=True``, for live sources that deliver in time order, such as
+  one Windows event channel). Each event is evaluated as soon as it arrives, with no reorder
+  buffer: an event with the same timestamp as the last one evaluated is evaluated after it,
+  in arrival order, and one with an earlier timestamp is late. Input already sorted by
+  timestamp and id gives the same alerts as the default mode.
 * **Late events.** An event that arrives with a timestamp at least ``watermark - lateness`` is
   never late. One that sorts before an event already released is dropped and counted in
   :attr:`EngineStats.late_events`.
@@ -557,6 +562,8 @@ class RuleEngine:
         max_future: How far after ``reference_time`` a timestamp may be.
         max_buffered: Upper bound on events held in the reorder buffer.
         max_groups: Upper bound on groups (entities) tracked per stateful rule.
+        ordered: Evaluate each event as it arrives, without a reorder buffer (``lateness``
+            is ignored); an event earlier than the last one evaluated is late.
     """
 
     def __init__(
@@ -568,11 +575,13 @@ class RuleEngine:
         max_future: timedelta = timedelta(days=1),
         max_buffered: int = 100_000,
         max_groups: int = 50_000,
+        ordered: bool = False,
     ) -> None:
         if lateness < timedelta(0):
             msg = "lateness must not be negative"
             raise ValueError(msg)
         self.lateness = lateness
+        self.ordered = ordered
         self.max_future = max_future
         self.limit = reference_time + max_future if reference_time is not None else None
         self.max_buffered = max_buffered
@@ -599,6 +608,13 @@ class RuleEngine:
         if self.limit is not None and event.timestamp > self.limit:
             self.stats.future_events += 1
             return []
+        if self.ordered:
+            if self._released is not None and event.timestamp < self._released[0]:
+                self.stats.late_events += 1
+                return []
+            if self._watermark is None or event.timestamp > self._watermark:
+                self._watermark = event.timestamp
+            return self._release(event)
         if self._released is not None and (event.timestamp, event.id) < self._released:
             self.stats.late_events += 1
             return []

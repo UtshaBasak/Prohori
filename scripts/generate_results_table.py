@@ -14,6 +14,8 @@
   ``README.md``, between ``<!-- anomaly:start -->`` and ``<!-- anomaly:end -->``.
 * Performance (``performance.json``): full table in ``docs/PERFORMANCE.md``, a summary in
   ``README.md``, between ``<!-- performance:start -->`` and ``<!-- performance:end -->``.
+* ``results/endpoint_latency.json`` into ``docs/ENDPOINT.md``, between
+  ``<!-- endpoint-latency:start -->`` and ``<!-- endpoint-latency:end -->``.
 * The README's worked example: from the sample incident and its log, between
   ``<!-- example:start -->`` and ``<!-- example:end -->``.
 * LLM analyst (``llm_eval.json``): full tables in ``docs/LLM_ANALYST.md``, a summary in
@@ -62,6 +64,9 @@ PERF_DOCUMENT = ROOT / "docs" / "PERFORMANCE.md"
 PERF_START = "<!-- performance:start -->"
 PERF_END = "<!-- performance:end -->"
 LLM_DOCUMENT = ROOT / "docs" / "LLM_ANALYST.md"
+ENDPOINT_DOCUMENT = ROOT / "docs" / "ENDPOINT.md"
+LATENCY_START = "<!-- endpoint-latency:start -->"
+LATENCY_END = "<!-- endpoint-latency:end -->"
 LLM_START = "<!-- llm-eval:start -->"
 LLM_END = "<!-- llm-eval:end -->"
 #: The LLM baselines in the order they are shown; any other system is a real model.
@@ -1082,6 +1087,30 @@ def _mib(found: dict[str, Any], key: str) -> str:
     return f"{found[key] / 2**20:,.0f} MiB"
 
 
+def render_latency(results: dict[str, Any] | None) -> str:
+    """The event-to-decision table for docs/ENDPOINT.md."""
+    if results is None:
+        return "No latency results yet."
+    machine = results["machine"]
+    verdict = "meets" if results["p95_ms"] < results["target_p95_ms"] else "misses"
+    return "\n".join(
+        [
+            f"Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run "
+            f"on {results['date']} with Prohori {machine['prohori']} and Python "
+            f"{machine['python']} on {machine['system']} ({machine['machine']}, {machine['cpus']} "
+            f"logical CPUs). {results['events']:,} events after {results['warmup']:,} warm-up "
+            f"events, {results['rules']} rules loaded, alerting on {results['rule']}. Do not edit "
+            "by hand.",
+            "",
+            "| p50 | p95 | p99 | Slowest | Target (p95) |",
+            "|----:|----:|----:|--------:|-------------:|",
+            f"| {results['p50_ms']:.2f} ms | {results['p95_ms']:.2f} ms | "
+            f"{results['p99_ms']:.2f} ms | {results['max_ms']:.2f} ms | under "
+            f"{results['target_p95_ms']:.0f} ms ({verdict}) |",
+        ]
+    )
+
+
 def render_performance(results: dict[str, Any]) -> str:
     """The tables for docs/PERFORMANCE.md."""
     machine = results["machine"]
@@ -1295,6 +1324,10 @@ def main(argv: list[str] | None = None) -> int:
     example = json.loads(EXAMPLE_INCIDENT.read_text(encoding="utf-8"))
     perf_path = RESULTS.parent / "performance.json"
     perf = json.loads(perf_path.read_text(encoding="utf-8")) if perf_path.is_file() else None
+    latency_path = RESULTS.parent / "endpoint_latency.json"
+    latency = (
+        json.loads(latency_path.read_text(encoding="utf-8")) if latency_path.is_file() else None
+    )
     blocks = (
         (DOCUMENT, render(results), START, END),
         (README, render_summary(results), START, END),
@@ -1333,6 +1366,7 @@ def main(argv: list[str] | None = None) -> int:
             PERF_END,
         ),
         (README, render_performance_summary(perf), PERF_START, PERF_END),
+        (ENDPOINT_DOCUMENT, render_latency(latency), LATENCY_START, LATENCY_END),
     )
     stale: list[str] = []
     for path, block, start, end in blocks:
