@@ -14,6 +14,7 @@ The key is never printed: :func:`key_id` gives a short fingerprint to show inste
 
 import base64
 import hashlib
+import hmac
 import secrets
 from typing import Any, Protocol
 
@@ -30,7 +31,7 @@ class KeyStoreError(Exception):
 
 def key_id(key: bytes) -> str:
     """A short fingerprint of ``key`` that is safe to show and store."""
-    return hashlib.sha256(b"prohori-audit-key-id|" + key).hexdigest()[:12]
+    return hmac.new(key, b"prohori-audit-key-id", hashlib.sha256).hexdigest()[:12]
 
 
 class KeyStore(Protocol):

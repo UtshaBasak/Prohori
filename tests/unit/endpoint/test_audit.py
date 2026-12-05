@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """The tamper-evident audit log: writing, tampering at every position, crashes, rotation."""
 
+import base64
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -21,8 +22,10 @@ from prohori.endpoint.audit import (
     log_files,
     verify,
 )
+from prohori.endpoint.audit import keys as keys_module
 from prohori.endpoint.audit import log as log_module
 from prohori.endpoint.os import FakeOS
+from tests.conftest import MemoryKeyring
 
 KEY = MemoryKeyStore(b"k" * 32)
 
@@ -418,13 +421,12 @@ def test_keyring_store_creates_once_and_never_on_read(memory_keyring: object) ->
     assert len(key_id(key)) == 12
 
 
-def test_keyring_store_rejects_a_changed_key(memory_keyring: object) -> None:
-    import keyring
-
-    keyring.set_password("prohori-audit", "checkpoint-key", "not base64!")
+def test_keyring_store_rejects_a_changed_key(memory_keyring: MemoryKeyring) -> None:
+    entry = (keys_module.SERVICE, keys_module.ACCOUNT)
+    memory_keyring.secrets[entry] = "not base64!"
     with pytest.raises(KeyStoreError, match="not valid"):
         KeyringKeyStore().get()
-    keyring.set_password("prohori-audit", "checkpoint-key", "YWJj")
+    memory_keyring.secrets[entry] = base64.b64encode(b"abc").decode()
     with pytest.raises(KeyStoreError, match="wrong length"):
         KeyringKeyStore().get()
 
