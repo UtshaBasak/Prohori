@@ -240,6 +240,10 @@ class TestMapping:
             4740,
             1102,
             4688,
+            4663,  # and from 1.3: object access, Task Scheduler (Defender's names have spaces)
+            106,
+            140,
+            141,
         }
         assert (
             positional(4625, ["S-1-0-0", "-", "-", "0x0", "S-1-0-0", "bob"])["TargetUserName"]

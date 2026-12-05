@@ -108,6 +108,15 @@ class WindowsSecurityParser(LineParser):
             return None
         return self._event(parsed, line, f"{source}:{number}")
 
+    def parse_rendered(self, text: str, position: str) -> Event | None:
+        """Map one event as a live reader renders it (one XML ``<Event>``); ``None`` when the
+        event is not mapped. ``position`` names it (channel and record id), so the event's id
+        is the same however often it is read."""
+        record = self._from_xml(text.strip())
+        if record is None:
+            return None
+        return self._event(record, text.strip(), position)
+
     def _event(self, record: WindowsRecord, raw: str, position: str) -> Event | None:
         record, overlap = self._join_script_part(record)
         event = to_event(
