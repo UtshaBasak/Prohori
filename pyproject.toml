@@ -191,7 +191,7 @@ select = [
 "tests/**" = ["S101", "ANN"]
 "tests_live/**" = ["S101", "ANN", "T201", "S607"]  # timings printed; Windows tools by name
 "tests_live/test_service_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
-"tests_live/test_service_cli_live.py" = ["S101", "ANN", "T201", "E402"]
+"tests_live/test_service_cli_live.py" = ["S101", "ANN", "T201", "S603", "E402"]
 "scripts/**" = ["T201"]  # command-line scripts report on stdout/stderr
 # Windows-only module: its platform assert comes before the imports, so mypy skips it elsewhere
 "src/prohori/endpoint/service/pipe.py" = ["E402"]

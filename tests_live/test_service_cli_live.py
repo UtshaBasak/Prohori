@@ -10,6 +10,7 @@ after must work. This module runs before ``test_service_live.py`` and leaves not
 """
 
 import os
+import subprocess
 import sys
 import winreg
 from collections.abc import Iterator
@@ -102,8 +103,17 @@ def test_stop_and_start_through_the_prompt() -> None:
 
 
 def test_uninstall_removes_its_own_folder_at_once() -> None:
-    text = _invoke("uninstall", "--yes")
-    assert "Undone first: 0 containment action(s)" in text
+    # The installed executable itself, as the prompt would start it (the runner is elevated),
+    # so what it prints is seen here; the command's own path is used for the second uninstall.
+    done = subprocess.run(
+        [str(LAYOUT.executable), "--admin", "uninstall"],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    print(done.returncode, done.stdout, done.stderr)
+    assert done.returncode == 0
     assert not installer.query().installed
     assert not pipe.service_available()
     if LAYOUT.install_dir.exists():

@@ -27,6 +27,8 @@ from typing import Any
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
 import servicemanager
+import win32evtlog
+import win32evtlogutil
 import win32service
 import win32serviceutil
 
@@ -74,11 +76,11 @@ def code_origins() -> list[str]:
 
 
 def log_error(text: str) -> None:
-    """Write ``text`` to the Windows Application event log, source ``Prohori``."""
-    import win32evtlog
-    import win32evtlogutil
-
+    """Write ``text`` to standard error and the Windows Application event log (source
+    ``Prohori``). The modules are imported when the executable starts: by the time an uninstall
+    fails, its own files may already be gone."""
     with contextlib.suppress(Exception):  # the log is a courtesy; never fail because of it
+        print(text, file=sys.stderr)  # noqa: T201 - the executable's own output
         win32evtlogutil.ReportEvent(
             SERVICE_NAME, 1, eventType=win32evtlog.EVENTLOG_ERROR_TYPE, strings=[text[:30000]]
         )
