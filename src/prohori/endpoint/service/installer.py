@@ -260,32 +260,49 @@ def _delete_at_restart(path: Path) -> bool:
     return bool(move(str(path), None, win32con.MOVEFILE_DELAY_UNTIL_REBOOT))
 
 
-def _remove_later(path: Path) -> None:
+def _try_delete(items: list[Path]) -> tuple[list[Path], dict[str, int]]:
+    """Delete ``items`` (deepest first); return those left and why, by Windows error."""
+    left: list[Path] = []
+    reasons: dict[str, int] = {}
+    for item in sorted(items, key=lambda p: len(p.parts), reverse=True):
+        if not item.exists():
+            continue
+        try:
+            item.rmdir() if item.is_dir() else item.unlink()
+        except OSError as error:
+            left.append(item)
+            key = str(getattr(error, "winerror", None) or error.errno)
+            reasons[key] = reasons.get(key, 0) + 1
+    return left, reasons
+
+
+def _remove_later(path: Path, *, attempts: int = 20, pause: float = 0.5) -> None:
     """Delete ``path`` now, except what Windows still holds open.
 
     The uninstaller runs from its install folder, so its own executable and libraries are in
-    use. Everything else is deleted at once; what is left is deleted at the next restart. That
-    is safe because a reinstall goes to a new folder (:meth:`Layout.executable`), and a folder is
-    only deleted at a restart if it is empty by then.
+    use; and a scanner may hold a file for a moment after it is written or deleted. So what is
+    left is tried again for a while, and only then deleted at the next restart. That is safe
+    because a reinstall goes to a new folder (:meth:`Layout.executable`), and a folder is only
+    deleted at a restart if it is empty by then.
     """
     if not path.exists():
         return
     with contextlib.suppress(OSError):
         acl.delete_tree(path)
-    if not path.exists():
-        return
-    left: list[Path] = []
-    for item in sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True):
-        try:
-            item.rmdir() if item.is_dir() else item.unlink()
-        except OSError:
-            left.append(item)
-    try:
-        path.rmdir()
-    except OSError:
-        left.append(path)
-    for item in left:
-        _delete_at_restart(item)  # False for a file already deleted, waiting to be closed
+    left = [*path.rglob("*"), path] if path.exists() else []
+    reasons: dict[str, int] = {}
+    for attempt in range(attempts):
+        left, reasons = _try_delete(left)
+        if not left:
+            return
+        if attempt < attempts - 1:
+            time.sleep(pause)
+    scheduled = sum(_delete_at_restart(item) for item in left)
+    print(  # noqa: T201 - shown when the executable is run by hand; the prompt shows nothing
+        f"{len(left)} item(s) in use, {scheduled} scheduled for deletion at the next restart; "
+        f"Windows errors: {reasons}",
+        file=sys.stderr,
+    )
 
 
 def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> None:

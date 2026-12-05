@@ -154,7 +154,7 @@ def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
     # the uninstaller's own files go at the next restart, inside this install's folder only
     pending = {p[4:].lower() for p in _pending_deletes() if p.startswith("\\??\\")}
     left = [p for p in executable.parent.rglob("*") if p.is_file()]
-    missing = [p for p in left if str(p).lower() not in pending]
+    missing = [p for p in left if p.exists() and str(p).lower() not in pending]
     assert missing == [], (missing[:3], sorted(pending)[:5])
 
 
