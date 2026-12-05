@@ -99,6 +99,19 @@ def test_events_without_a_record_id_are_skipped(monkeypatch: pytest.MonkeyPatch)
     assert winevent.WinSubscription(SYSMON.name, FakeHandle(), FakeHandle()).wait(0.01) == []
 
 
+def test_invalid_operation_from_evtnext_means_nothing_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = Calls([])
+
+    def nothing(*_args: object) -> tuple[object, ...]:
+        raise pywintypes.error(winevent.ERROR_INVALID_OPERATION, "EvtNext", "not valid")
+
+    _patch(monkeypatch, calls)
+    monkeypatch.setattr(win32evtlog, "EvtNext", nothing)
+    assert winevent.WinSubscription(SYSMON.name, FakeHandle(), FakeHandle()).wait(0.01) == []
+
+
 def test_other_errors_from_evtnext_are_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = Calls([])
 

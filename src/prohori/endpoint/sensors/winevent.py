@@ -51,9 +51,12 @@ ERROR_ACCESS_DENIED = 5
 ERROR_NO_MORE_ITEMS = 259
 ERROR_NOT_FOUND = 1168
 ERROR_TIMEOUT = 1460
+#: What ``EvtNext`` on a subscription also answers when nothing is waiting (Microsoft's own
+#: pull-subscription sample treats it as "no more items"; seen live on Windows Server 2025).
+ERROR_INVALID_OPERATION = 4317
 ERROR_EVT_CHANNEL_NOT_FOUND = 15007
 ERROR_EVT_INVALID_QUERY = 15001
-_EMPTY = {ERROR_NO_MORE_ITEMS, ERROR_TIMEOUT}
+_EMPTY = {ERROR_NO_MORE_ITEMS, ERROR_TIMEOUT, ERROR_INVALID_OPERATION}
 
 #: Audit policy subcategories (their GUIDs are the same in every language of Windows).
 PROCESS_CREATION = uuid.UUID("0cce922b-69ae-11d9-bed3-505054503030")
