@@ -17,7 +17,8 @@ What it uses, all without a shell:
 - **Files:** the standard library; denying execution uses ``icacls`` with an access rule for
   Everyone (``*S-1-1-0``).
 - **Registry:** ``winreg``, 64-bit view.
-- **Lock screen:** ``LockWorkStation``.
+- **Lock screen:** ``LockWorkStation``; from the service (session 0) ``rundll32
+  user32.dll,LockWorkStation`` started in the console user's session.
 """
 
 import base64
@@ -329,13 +330,66 @@ def _real_registry() -> Registry:  # pragma: no cover - Windows only
         raise OSActionError(msg)
 
 
-def _real_lock() -> None:  # pragma: no cover - Windows only
+#: WTSGetActiveConsoleSessionId's answer when no one is at the console.
+NO_CONSOLE_SESSION = 0xFFFFFFFF
+
+
+@dataclass(frozen=True)
+class LockPlan:
+    """How to lock the screen: from this process, or by starting ``command`` in ``session``."""
+
+    session: int | None = None
+    command: str | None = None
+
+
+def plan_lock(own_session: int, console_session: int, system32: str) -> LockPlan:
+    """Lock from this process when it runs on the user's desktop; from a service (session 0,
+    which has no desktop the user sees), start ``rundll32 user32.dll,LockWorkStation`` in the
+    session of whoever is at the console."""
+    if own_session != 0:
+        return LockPlan()
+    if console_session in {NO_CONSOLE_SESSION, 0}:
+        msg = "no one is signed in at this PC's screen, so there is no screen to lock"
+        raise OSActionError(msg)
+    rundll32 = f"{system32.rstrip(chr(92))}\\rundll32.exe"
+    return LockPlan(console_session, f'"{rundll32}" user32.dll,LockWorkStation')
+
+
+def _real_lock() -> None:  # pragma: no cover - Windows only, needs a signed-in user
     if sys.platform == "win32":
         import ctypes
 
-        if not ctypes.windll.user32.LockWorkStation():
-            msg = "Windows refused to lock the screen"
-            raise OSActionError(msg)
+        import win32process as process_api
+        import win32ts as session_api
+
+        # The pywin32 stubs type these arguments too narrowly (None is valid), hence Any.
+        win32ts: Any = session_api
+        win32process: Any = process_api
+        own = int(win32ts.ProcessIdToSessionId(os.getpid()))
+        console = int(win32ts.WTSGetActiveConsoleSessionId())
+        plan = plan_lock(own, console, _SYSTEM32)
+        if plan.command is None:
+            if not ctypes.windll.user32.LockWorkStation():
+                msg = "Windows refused to lock the screen"
+                raise OSActionError(msg)
+            return
+        token = win32ts.WTSQueryUserToken(plan.session)
+        startup = win32process.STARTUPINFO()
+        startup.lpDesktop = "winsta0\\default"
+        process, thread, _pid, _tid = win32process.CreateProcessAsUser(
+            token,
+            None,
+            plan.command,
+            None,
+            None,
+            False,
+            win32process.CREATE_NO_WINDOW,
+            None,
+            None,
+            startup,
+        )
+        process.Close()
+        thread.Close()
     else:
         msg = "the lock screen exists only on Windows"
         raise OSActionError(msg)

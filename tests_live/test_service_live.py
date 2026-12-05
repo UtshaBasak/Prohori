@@ -16,8 +16,10 @@ skipped. In order, it:
 """
 
 import base64
+import contextlib
 import json
 import os
+import secrets
 import subprocess
 import sys
 import time
@@ -40,7 +42,10 @@ if not BUILD:
 assert sys.platform == "win32"  # mypy: the rest of this module is Windows only
 
 import ntsecuritycon
+import pywintypes
 import win32api
+import win32net
+import win32netcon
 import win32security
 
 from prohori.endpoint.audit import FileKeyStore, read_records
@@ -136,9 +141,43 @@ def _plant_sitecustomize(writable: Path) -> Path:
     return marker
 
 
+class StandardUser:
+    """A throwaway local account that is not an administrator, made on the runner only."""
+
+    def __init__(self) -> None:
+        self.name = f"prohori-{secrets.token_hex(3)}"
+        self.password = f"Aa1!{secrets.token_urlsafe(18)}"
+        win32net.NetUserAdd(
+            None,  # type: ignore[arg-type]  # this PC
+            1,
+            {
+                "name": self.name,
+                "password": self.password,
+                "priv": win32netcon.USER_PRIV_USER,
+                "flags": win32netcon.UF_SCRIPT | win32netcon.UF_DONT_EXPIRE_PASSWD,
+            },
+        )
+        sid, _domain, _kind = win32security.LookupAccountName(None, self.name)
+        self.sid = str(win32security.ConvertSidToStringSid(sid))
+
+    def logon(self) -> Any:
+        return win32security.LogonUser(
+            self.name,
+            ".",
+            self.password,
+            win32security.LOGON32_LOGON_INTERACTIVE,
+            win32security.LOGON32_PROVIDER_DEFAULT,
+        )
+
+    def delete(self) -> None:
+        with contextlib.suppress(pywintypes.error):
+            win32net.NetUserDel(None, self.name)  # type: ignore[arg-type]
+
+
 class Installed:
     def __init__(self, tmp: Path) -> None:
         self.user = pipe.current_user_sid()
+        self.standard = StandardUser()
         self.writable = tmp / "writable"
         self.writable.mkdir()
         self.outside = tmp / "outside"
@@ -152,12 +191,15 @@ def installed(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Installed]:
     acl.enable_privileges()
     _plant(state.user, state.outside)
     try:
-        installer.install(Path(BUILD or ""), state.user)
+        # The pipe admits the standard user as the one who installed Prohori; the runner's
+        # own account gets in only as an administrator.
+        installer.install(Path(BUILD or ""), state.standard.sid)
         _set_service_environment(state.writable)
         installer.start()
         yield state
     finally:
         installer.uninstall(keep_data=False)
+        state.standard.delete()
 
 
 def _records() -> list[dict[str, Any]]:
@@ -176,7 +218,7 @@ def test_the_service_runs_and_answers(installed: Installed) -> None:
     state = installer.query()
     assert state.state == "running"
     _wait_for(pipe.service_available)  # running is reported before the pipe is created
-    assert state.command_line.strip('"').lower() == str(LAYOUT.executable).lower()
+    assert LAYOUT.installed(state.command_line) is not None
     answer = pipe.PipeClient().send("status")  # the real client, with the real server check
     assert answer.ok, answer.message
     print(json.dumps(answer.result, indent=2))
@@ -204,9 +246,16 @@ def test_the_data_folders_were_taken_over(installed: Installed) -> None:
                 assert not mask & WRITE, (folder, sid, hex(mask))
 
 
+def _executable() -> Path:
+    found = LAYOUT.installed(installer.query().command_line)
+    assert found is not None
+    return found
+
+
 def test_users_cannot_change_the_installed_code(installed: Installed) -> None:
-    checked = [LAYOUT.install_dir, LAYOUT.executable, LAYOUT.install_dir / "_internal"]
-    checked += sorted((LAYOUT.install_dir / "_internal").glob("*.dll"))[:5]
+    exe = _executable()
+    checked = [LAYOUT.install_dir, exe.parent, exe, exe.parent / "_internal"]
+    checked += sorted((exe.parent / "_internal").glob("*.dll"))[:5]
     for path in checked:
         for sid, mask, ace_type in _aces(path):
             if ace_type != win32security.ACCESS_ALLOWED_ACE_TYPE:
@@ -219,7 +268,7 @@ def test_users_cannot_change_the_installed_code(installed: Installed) -> None:
 def test_no_code_is_loaded_from_a_user_writable_folder(installed: Installed) -> None:
     env = dict(os.environ, PYTHONPATH=str(installed.writable), PYTHONHOME=str(installed.writable))
     result = subprocess.run(
-        [str(LAYOUT.executable), "--self-check"],
+        [str(_executable()), "--self-check"],
         env=env,
         capture_output=True,
         text=True,
@@ -256,21 +305,32 @@ def _without_administrators() -> Any:
     )
 
 
-def test_a_token_without_administrators_can_check_the_service(installed: Installed) -> None:
-    restricted = _without_administrators()
-    elevated = bool(win32security.GetTokenInformation(restricted, win32security.TokenElevation))
-    win32security.ImpersonateLoggedOnUser(restricted)
+def test_the_installing_user_unelevated_can_check_but_not_weaken(installed: Installed) -> None:
+    token = installed.standard.logon()
+    elevated = bool(win32security.GetTokenInformation(token, win32security.TokenElevation))
+    win32security.ImpersonateLoggedOnUser(token)
     try:
-        status = pipe.PipeClient().send("status")  # the SCM check and the pipe, as that token
+        status = pipe.PipeClient().send("status")  # the SCM check and the pipe, as that user
         reset = pipe.PipeClient().send("reset_breaker")
     finally:
         win32security.RevertToSelf()
     print({"elevated": elevated, "status": status.ok, "reset": reset.ok, "error": reset.error})
+    assert elevated is False
     assert status.ok, status.message
-    if not elevated:
-        assert not reset.ok
-        assert reset.error is not None
-        assert reset.error.value == "not_permitted"
+    assert not reset.ok
+    assert reset.error is not None
+    assert reset.error.value == "not_permitted"
+
+
+def test_anyone_else_without_administrator_rights_cannot_connect(installed: Installed) -> None:
+    restricted = _without_administrators()  # the runner's account, Administrators deny-only
+    win32security.ImpersonateLoggedOnUser(restricted)
+    try:
+        with pytest.raises(pywintypes.error) as refused:
+            pipe.PipeClient().send("status")
+    finally:
+        win32security.RevertToSelf()
+    assert refused.value.winerror == 5  # access denied by the pipe's access list
 
 
 def test_a_stop_is_recorded_and_the_restart_reports_no_gap(installed: Installed) -> None:

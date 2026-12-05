@@ -35,7 +35,7 @@ from prohori.endpoint.service.layout import (
     valid_user_sid,
 )
 
-EXE = "C:\\Program Files\\Prohori\\prohori-service.exe"
+EXE = "C:\\Program Files\\Prohori\\0a1b2c3d\\prohori-service.exe"
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
 
 
@@ -117,7 +117,7 @@ def test_outside_lists_each_foreign_path_once() -> None:
     [
         (f'"{EXE}"', EXE),
         (f'"{EXE}" --flag', EXE),
-        ("C:\\Program Files\\Prohori\\prohori-service.exe -x", EXE),
+        ("C:\\Program Files\\Prohori\\0a1b2c3d\\prohori-service.exe -x", EXE),
         ('"C:\\unterminated', "C:\\unterminated"),
         ("C:\\tools\\svc", "C:\\tools\\svc"),
     ],
@@ -128,6 +128,10 @@ def test_binary_of(command_line: str, binary: str) -> None:
 
 def test_the_installed_service_is_trusted() -> None:
     assert server_problem(900, 900, f'"{EXE}"') is None
+    assert same_path(DEFAULT_LAYOUT.executable("0a1b2c3d"), EXE)
+    found = DEFAULT_LAYOUT.installed(f'"{EXE}"')
+    assert found is not None
+    assert same_path(found, EXE)
 
 
 @pytest.mark.parametrize(
@@ -136,7 +140,11 @@ def test_the_installed_service_is_trusted() -> None:
         (900, None, None, "no Prohori service is installed"),
         (900, 0, f'"{EXE}"', "it is not running"),
         (900, 901, f'"{EXE}"', "not by the installed service"),
-        (900, 900, '"C:\\Users\\me\\prohori-service.exe"', "not C:"),
+        (900, 900, '"C:\\Users\\me\\prohori-service.exe"', "not prohori-service.exe"),
+        (900, 900, '"C:\\Program Files\\Prohori\\prohori-service.exe"', "not prohori-service"),
+        (900, 900, '"C:\\Program Files\\Prohori\\x\\y\\prohori-service.exe"', "not prohori"),
+        (900, 900, '"C:\\Program Files\\Prohori\\0a1b\\other.exe"', "not prohori-service"),
+        (900, 900, '"C:\\Program Files\\Prohori\\..\\x\\prohori-service.exe"', "not prohori"),
     ],
 )
 def test_anything_else_is_refused(

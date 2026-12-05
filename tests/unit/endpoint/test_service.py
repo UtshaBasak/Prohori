@@ -244,6 +244,21 @@ def test_release_all_and_reset_breaker_through_ipc(tmp_path: Path) -> None:
         rig.log.close()
 
 
+def test_release_only_containment_through_ipc(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, ENFORCE)
+    try:
+        _office_shell(rig.machine)
+        rig.core.feed(rig.machine.take_events())
+        bad = rig.client(ADMIN).send("release_all", only="everything")
+        assert bad.error is ErrorCode.BAD_REQUEST
+        released = rig.client(ADMIN).send("release_all", only="containment")
+        assert [(r["action"], r["ok"]) for r in released.result] == [("isolate_host", True)]
+        assert rig.core.engine.in_effect() == []
+    finally:
+        assert rig.log is not None
+        rig.log.close()
+
+
 def test_policy_reload_and_a_broken_policy_file(rig: Rig) -> None:
     rig.policy_file.write_text(ENFORCE, encoding="utf-8")
     answer = rig.client(ADMIN).send("reload_policy")

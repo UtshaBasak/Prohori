@@ -9,6 +9,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`prohori service install`, `start`, `stop` and `uninstall`** (ADR-0068). They ask for the
+  administrator prompt and run only Prohori's own executable behind it (`prohori-service.exe
+  --admin ...`), never your Python, which a program running as you could change; from an
+  elevated prompt the same steps run directly. `install --from FOLDER` installs a build and
+  starts it in observe mode. `uninstall` first undoes temporary containment (frozen
+  processes, network blocks, isolation) through the service, or on its journal when it is
+  stopped, and removes nothing if that fails; quarantined files and disabled startup entries
+  stay, and the data folder is kept unless `--remove-data`, which is refused while any of them
+  is recorded. Each install gets its own folder under `C:\Program Files\Prohori`: the files
+  an uninstall still uses stay in the old folder (marked for deletion at the next restart and
+  removed by the next install) and never touch a reinstall. `prohori service status` says whether a stopped service is
+  installed. The pipe command `release_all` takes `only: containment`. Locking the screen from
+  the service starts `LockWorkStation` in the console user's session. The live job now runs the
+  commands through the real prompt path and checks, with a throwaway standard account, that the
+  installing user can read the status but not weaken protection, and that other non-admin
+  users cannot connect.
 - **The frozen Windows service** (ADR-0067). `prohori-service.exe` is a PyInstaller one-folder
   build with its own Python, made by `scripts/build_service.py` on GitHub Actions and attested
   on `main`; it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomize.py`, and `--self-check`

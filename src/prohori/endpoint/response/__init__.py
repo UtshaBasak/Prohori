@@ -8,6 +8,7 @@ It acts only through :class:`~prohori.endpoint.os.OperatingSystem`; the tests ru
 """
 
 from prohori.endpoint.response.actions import (
+    CONTAINMENT,
     DEFAULT_QUARANTINE_DIR,
     DEFAULT_SNAPSHOT_DIR,
     NOT_LOOPBACK,
@@ -42,6 +43,7 @@ from prohori.endpoint.response.targets import RefusedError, protected_by, resolv
 
 __all__ = [
     "BREAKER_RULE",
+    "CONTAINMENT",
     "DEFAULT_BREAKER_LIMIT",
     "DEFAULT_BREAKER_WINDOW",
     "DEFAULT_QUARANTINE_DIR",

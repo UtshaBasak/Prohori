@@ -298,7 +298,12 @@ def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: 
     return _undo_results([core.engine.undo(action_id, UndoReason.USER)])
 
 
-def _cmd_release_all(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+def _cmd_release_all(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    only = request.args.get("only")
+    if only == "containment":
+        return _undo_results(core.engine.release_containment())
+    if only is not None:
+        raise CommandError(ErrorCode.BAD_REQUEST, f"cannot release only {only!r}")
     return _undo_results(core.engine.release_all())
 
 

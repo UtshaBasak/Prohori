@@ -25,6 +25,8 @@ from prohori.endpoint.service import (
     ServiceCore,
     UntrustedServerError,
 )
+from prohori.endpoint.service.admin import AdminExit
+from prohori.endpoint.service.layout import EXE_NAME, ServiceState
 
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
 USER = Caller(user="S-1-5-21-1-1001", elevated=False)
@@ -69,11 +71,13 @@ def _connect(monkeypatch: pytest.MonkeyPatch, core: ServiceCore, caller: Caller)
 
 def test_status_when_no_service_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    monkeypatch.setattr(service_cli, "query_service", lambda: ServiceState(installed=False))
     result = runner.invoke(app, ["service", "status"])
     assert result.exit_code == ExitCode.SERVICE_DOWN
     assert "not running" in result.stdout
+    assert "not installed" in result.stdout
     as_json = runner.invoke(app, ["service", "status", "-f", "json"])
-    assert json.loads(as_json.stdout) == {"running": False}
+    assert json.loads(as_json.stdout) == {"running": False, "installed": False}
 
 
 def test_status_of_a_running_service(monkeypatch: pytest.MonkeyPatch, core: ServiceCore) -> None:
@@ -161,3 +165,141 @@ def test_without_a_service_undo_needs_the_folder(monkeypatch: pytest.MonkeyPatch
     plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)  # CI forces colour in error panels
     words = " ".join(re.sub(r"[\u2500-\u257f|]", " ", plain).split())
     assert "give the audit folder with" in words
+
+
+# ---------------------------------------------------------------------- install, start, stop
+
+
+class Admin:
+    """Stands in for the administrator step: records what would run, answers with ``code``."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, code: int = 0) -> None:
+        self.code = code
+        self.calls: list[tuple[str, list[str]]] = []
+        monkeypatch.setattr(service_cli, "run_admin", self)
+
+    def __call__(self, executable: Path, args: list[str]) -> int:
+        self.calls.append((executable.name, args))
+        return self.code
+
+
+INSTALLED = '"C:\\Program Files\\Prohori\\0a1b2c3d\\prohori-service.exe"'
+
+
+def _state(
+    monkeypatch: pytest.MonkeyPatch,
+    installed: bool,
+    state: str = "running",
+    command_line: str = INSTALLED,
+) -> None:
+    value = ServiceState(
+        installed=installed,
+        state=state if installed else "not installed",
+        command_line=command_line if installed else "",
+    )
+    monkeypatch.setattr(service_cli, "query_service", lambda: value)
+
+
+@pytest.fixture
+def build(tmp_path: Path) -> Path:
+    folder = tmp_path / "My Build"
+    folder.mkdir()
+    (folder / EXE_NAME).write_bytes(b"MZ")
+    return folder
+
+
+def test_install_runs_the_builds_own_executable(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore, build: Path
+) -> None:
+    admin = Admin(monkeypatch)
+    _state(monkeypatch, installed=False)
+    monkeypatch.setattr(service_cli, "current_user", lambda: "S-1-5-21-1-2-3-1001")
+    _connect(monkeypatch, core, USER)
+    result = runner.invoke(app, ["service", "install", "--from", str(build), "--yes"])
+    assert result.exit_code == 0, result.output
+    assert "Create a System Restore point" in result.stdout
+    assert "It is running." in result.stdout
+    executable, args = admin.calls[0]
+    assert executable == EXE_NAME
+    assert args[:2] == ["--admin", "install"]
+    assert args[args.index("--source") + 1] == str(build.resolve())
+    assert args[args.index("--user-sid") + 1] == "S-1-5-21-1-2-3-1001"
+
+
+def test_install_asks_first_and_checks_the_build(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, build: Path
+) -> None:
+    admin = Admin(monkeypatch)
+    _state(monkeypatch, installed=False)
+    declined = runner.invoke(app, ["service", "install", "--from", str(build)], input="n\n")
+    assert "Nothing changed." in declined.stdout
+    assert admin.calls == []
+    empty = runner.invoke(app, ["service", "install", "--from", str(tmp_path)])
+    assert empty.exit_code == ExitCode.USAGE
+    _state(monkeypatch, installed=True)
+    twice = runner.invoke(app, ["service", "install", "--from", str(build), "--yes"])
+    assert twice.exit_code == ExitCode.SERVICE_FAILED
+    assert "already installed" in twice.stderr
+    assert admin.calls == []
+
+
+def test_a_declined_prompt_changes_nothing(monkeypatch: pytest.MonkeyPatch, build: Path) -> None:
+    Admin(monkeypatch, code=AdminExit.DECLINED)
+    _state(monkeypatch, installed=False)
+    monkeypatch.setattr(service_cli, "current_user", lambda: None)
+    result = runner.invoke(app, ["service", "install", "--from", str(build), "--yes"])
+    assert result.exit_code == ExitCode.SERVICE_FAILED
+    assert "declined; nothing changed" in result.stderr
+
+
+def test_start_and_stop_run_the_installed_executable(monkeypatch: pytest.MonkeyPatch) -> None:
+    admin = Admin(monkeypatch)
+    _state(monkeypatch, installed=True, state="stopped")
+    assert runner.invoke(app, ["service", "start"]).exit_code == 0
+    stopped = runner.invoke(app, ["service", "stop", "--yes"])
+    assert "nothing watches this PC" in stopped.stdout
+    assert admin.calls == [
+        (EXE_NAME, ["--admin", "start"]),
+        (EXE_NAME, ["--admin", "stop"]),
+    ]
+    _state(monkeypatch, installed=False)
+    assert runner.invoke(app, ["service", "start"]).exit_code == ExitCode.SERVICE_FAILED
+    _state(monkeypatch, installed=True, command_line='"C:\\Users\\me\\prohori-service.exe"')
+    foreign = runner.invoke(app, ["service", "stop", "--yes"])
+    assert foreign.exit_code == ExitCode.SERVICE_FAILED
+    assert "nothing was started" in foreign.stderr
+    assert len(admin.calls) == 2  # never run
+
+
+def test_uninstall_shows_what_is_undone_and_kept(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore
+) -> None:
+    admin = Admin(monkeypatch)
+    _state(monkeypatch, installed=True)
+    _connect(monkeypatch, core, USER)
+    result = runner.invoke(app, ["service", "uninstall", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert "Undone first: 1 containment action(s)" in result.stdout
+    assert "isolate_host" in result.stdout
+    assert "is kept" in result.stdout
+    assert admin.calls == [(EXE_NAME, ["--admin", "uninstall"])]
+    runner.invoke(app, ["service", "uninstall", "--remove-data", "--yes"])
+    assert admin.calls[-1] == (EXE_NAME, ["--admin", "uninstall", "--remove-data"])
+
+
+def test_a_failed_release_is_explained(monkeypatch: pytest.MonkeyPatch) -> None:
+    Admin(monkeypatch, code=AdminExit.RELEASE_FAILED)
+    _state(monkeypatch, installed=True, state="stopped")
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    result = runner.invoke(app, ["service", "uninstall", "--yes"])
+    assert result.exit_code == ExitCode.SERVICE_FAILED
+    assert "Prohori was not removed" in result.stderr
+
+
+def test_status_tells_installed_from_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    _state(monkeypatch, installed=True, state="stopped")
+    text = runner.invoke(app, ["service", "status"]).stdout
+    assert "It is installed (stopped)" in text
+    data = json.loads(runner.invoke(app, ["service", "status", "-f", "json"]).stdout)
+    assert data == {"running": False, "installed": True}

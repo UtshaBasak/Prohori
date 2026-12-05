@@ -16,5 +16,6 @@ class ExitCode(IntEnum):
     AUDIT_BROKEN = 1  # alias: the audit log does not verify
     UNDO_FAILED = 1  # alias: an action could not be undone, or the journal is not trusted
     SERVICE_DOWN = 1  # alias: the Prohori service is not running or cannot be trusted
+    SERVICE_FAILED = 1  # alias: installing, starting, stopping or removing it failed
     USAGE = 2
     ALERTS_FOUND = 3

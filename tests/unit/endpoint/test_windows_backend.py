@@ -449,3 +449,24 @@ def test_parse_helpers() -> None:
     assert w.parse_expiry(None) == w.UNKNOWN_EXPIRY
     assert w.parse_expiry("prohori-expires=nonsense") == w.UNKNOWN_EXPIRY
     assert w.powershell_args("x")[-1] == base64.b64encode("x".encode("utf-16-le")).decode()
+
+
+# ---------------------------------------------------------------------- locking the screen
+
+
+def test_on_the_user_desktop_the_screen_is_locked_directly() -> None:
+    assert w.plan_lock(2, 2, "C:/Windows/System32") == w.LockPlan()
+
+
+def test_from_the_service_the_lock_runs_in_the_console_session() -> None:
+    plan = w.plan_lock(0, 3, "C:/Windows/System32/")
+    assert plan.session == 3
+    assert plan.command is not None
+    assert plan.command.endswith('rundll32.exe" user32.dll,LockWorkStation')
+    assert plan.command.startswith('"C:/Windows/System32')
+
+
+@pytest.mark.parametrize("console", [w.NO_CONSOLE_SESSION, 0])
+def test_without_anyone_at_the_screen_locking_is_refused(console: int) -> None:
+    with pytest.raises(OSActionError, match="no one is signed in"):
+        w.plan_lock(0, console, "C:/Windows/System32")

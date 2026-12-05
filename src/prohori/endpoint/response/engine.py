@@ -28,6 +28,7 @@ from prohori.endpoint.os import OperatingSystem, OSActionError
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy
 from prohori.endpoint.response.actions import (
+    CONTAINMENT,
     DEFAULT_QUARANTINE_DIR,
     DEFAULT_SNAPSHOT_DIR,
     PLANS,
@@ -337,6 +338,13 @@ class ResponseEngine:
     def release_all(self) -> list[UndoResult]:
         """Undo everything still in effect."""
         return [self.undo(r.id, UndoReason.RELEASE) for r in self.in_effect()]
+
+    def release_containment(self) -> list[UndoResult]:
+        """Undo the temporary containment still in effect (frozen or slowed processes, network
+        blocks, isolation); quarantined files and disabled startup entries stay as they are."""
+        return [
+            self.undo(r.id, UndoReason.RELEASE) for r in self.in_effect() if r.action in CONTAINMENT
+        ]
 
     def in_effect(self) -> list[ActionRecord]:
         return [r for r in self.actions.values() if r.in_effect]

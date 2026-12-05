@@ -499,8 +499,9 @@ across restarts, until you reset it. Actions you approve do not count.
 The service is the part of Prohori that runs all the time in the background, with the rights it
 needs, while everything you (or an AI agent) run stays unprivileged. It is built as a Windows
 service with its own copy of Python, and a GitHub test machine installs, queries, stops and
-removes it on every change. The `prohori service install` command that installs it on your PC
-comes next (step 45c); until then nothing runs in the background on your PC.
+removes it with `prohori service` on every change. It has no live sensors before step 46, so
+for now it watches nothing; see [Installing it on your PC](#installing-it-on-your-pc) for when
+and how to install it.
 
 ```powershell
 prohori service status
@@ -554,7 +555,7 @@ development `.venv`, and it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomiz
 
 | Folder | What is in it | Who may change it | Who may read it |
 | ------ | ------------- | ----------------- | --------------- |
-| `C:\Program Files\Prohori` | the frozen service | SYSTEM, Administrators | everyone (read and run) |
+| `C:\Program Files\Prohori\<install id>` | the frozen service | SYSTEM, Administrators | everyone (read and run) |
 | `C:\ProgramData\Prohori` | `policy.yml`, `audit`, `checkpoints` | SYSTEM, Administrators | users |
 | `…\keys`, `…\quarantine`, `…\snapshots` | the audit key, quarantined files, registry snapshots | SYSTEM, Administrators | SYSTEM, Administrators |
 
@@ -575,6 +576,53 @@ development `.venv`, and it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomiz
 - **Every way out is recorded.** A stop, a shutdown or restart (including Windows' early
   "preshutdown" notice), a `stop` over the pipe or an error each write one `stop` record; sleep and
   wake write their own. So only a kill or a power cut leaves a gap.
+
+### Installing it on your PC
+
+There is no reason to install it before the live sensors arrive (step 46): until then it
+watches nothing. When you do, it is a few minutes, and everything can be undone.
+
+1. **Create a System Restore point.** Start menu, type *Create a restore point*, open it,
+   choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
+2. **Get the build.** From v1.3.0 it is attached to the release. Until then, open the newest
+   successful *Endpoint live (Windows)* run of `main` under the repository's **Actions** tab and
+   download **prohori-service-windows-x64** (kept for 90 days). Unzip it, for example to
+   `Downloads\prohori-service`.
+3. **Check where it came from** (optional, needs the GitHub CLI):
+   `gh attestation verify prohori-service-windows-x64.zip --repo UtshaBasak/Prohori`.
+4. **Install** from an ordinary PowerShell window:
+
+   ```powershell
+   prohori service install --from "$env:USERPROFILE\Downloads\prohori-service\prohori-service"
+   ```
+
+   Read what it will do, answer `y`, and approve the administrator prompt: it names
+   `prohori-service.exe`. Then `prohori service status` shows it running in `observe` mode.
+
+**Why the prompt runs Prohori's executable and not Python.** Any program running as you, an AI
+agent included, can change the files of a Python installed for you. If the administrator prompt
+ran that Python, such a program would get administrator rights the moment you approved. So
+`start`, `stop` and `uninstall` run the installed `prohori-service.exe`, which only
+administrators can change. `install` has to run the executable of the build you downloaded,
+which is why you check where it came from first. Approve a prompt only when you started the
+command yourself.
+
+**Stopping and removing.**
+
+- `prohori service stop` stops watching until `prohori service start` (both ask for the prompt);
+  actions in effect stay.
+- `prohori service uninstall` first undoes temporary containment (frozen processes, network
+  blocks, isolation) and removes nothing if that fails, so Prohori is never removed while your
+  PC is still cut off. Quarantined files and disabled startup entries stay as they are; the data
+  folder with the audit log, the quarantine and the snapshots is kept, so you can still check
+  the log or restore files with the recovery script.
+- `prohori service uninstall --remove-data` deletes the data folder too, and is refused while a
+  quarantined file or a disabled entry is still recorded: restore or undo it first
+  (`prohori respond undo ID`).
+- Each install goes to its own folder, `C:\Program Files\Prohori\<install id>`. The files the
+  uninstaller itself still uses are left in that folder, marked for deletion at the next
+  restart, and the next install deletes them too; installing again right away is fine, because
+  the new install uses a new folder.
 
 ## Recovery
 
@@ -623,16 +671,19 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 
 ## Limitations
 
-- Nothing is watched or contained on your PC yet: the service is built and tested on GitHub's
-  machines, but the command that installs it comes in step 45c, and it has no live sensors before
-  step 46.
+- Nothing is watched or contained on your PC yet: the service can be installed, but it has no
+  live sensors before step 46.
+- The build is not code-signed, so antivirus may warn about it; the provenance attestation is
+  how to check it came from this repository's workflow.
 - The live tests check that firewall rules are in Windows' active store, not that traffic is
   dropped: the firewall does not filter loopback, and the tests do not use the network.
   Isolation is checked by adding its rule disabled, since enabling it would cut the test machine
   off.
 - A restored `Run` value is written back as a plain string (`REG_SZ`), whatever its type was.
-- Locking the screen does not work from a service, which runs in session 0 away from your
-  desktop; it needs a helper started in your session (planned with step 45c).
+- Locking the screen from the service starts `rundll32 user32.dll,LockWorkStation` in the
+  session of whoever is signed in at the PC's own screen; a Remote Desktop session is not
+  locked, and with no one at the screen the action fails. This is tested with stand-ins, not on
+  a real desktop.
 - A local program allowed to connect can hold the service's few pipe connections open for up to
   five seconds each; it slows other clients down but cannot make the service act.
 - `disable_persistence` handles `Run`/`RunOnce` values and Startup-folder items; scheduled tasks

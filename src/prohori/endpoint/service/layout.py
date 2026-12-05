@@ -8,9 +8,11 @@ that apply it are in :mod:`~prohori.endpoint.service.acl` and
 
 **Folders (R6).**
 
-- ``C:\\Program Files\\Prohori``: the frozen service, its own Python included. Users may read and
-  run it, never change it, so no program running as the user can swap the code the service
-  loads.
+- ``C:\\Program Files\\Prohori\\<install id>``: the frozen service, its own Python included.
+  Users may read and run it, never change it, so no program running as the user can swap the
+  code the service loads. Each install gets a new folder: files an uninstall could not delete
+  (its own, still in use) are deleted at the next restart, and a reinstall before then never
+  shares their folder.
 - ``C:\\ProgramData\\Prohori``: the policy, the audit log and its checkpoint copy. Users may read
   them (``prohori audit verify`` works from an ordinary prompt), only SYSTEM and Administrators
   may change them.
@@ -26,7 +28,7 @@ again at every start, so a folder a user created before Prohori was installed is
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 
 from prohori.endpoint.audit import FileKeyStore, KeyringKeyStore, KeyStore
 
@@ -37,6 +39,10 @@ DESCRIPTION = (
     "Stopping it leaves the PC unwatched."
 )
 EXE_NAME = "prohori-service.exe"
+#: The service's own registry key for its parameters (administrators only), and the value that
+#: names the user admitted to the pipe.
+PARAMETERS_KEY = f"SYSTEM\\CurrentControlSet\\Services\\{SERVICE_NAME}\\Parameters"
+USER_SID_VALUE = "UserSid"
 
 #: Read and run (``FILE_GENERIC_READ | FILE_GENERIC_EXECUTE``), no write.
 READ_EXECUTE = "0x1200a9"
@@ -63,15 +69,35 @@ def valid_user_sid(text: object) -> str | None:
 
 
 @dataclass(frozen=True)
+class ServiceState:
+    """What the service control manager says about the service (readable by any user)."""
+
+    installed: bool
+    state: str = "not installed"
+    pid: int = 0
+    command_line: str = ""
+
+
+@dataclass(frozen=True)
 class Layout:
     """The installed folders. Tests pass their own; the service uses :data:`DEFAULT_LAYOUT`."""
 
     install_dir: Path
     data_dir: Path
 
-    @property
-    def executable(self) -> Path:
-        return self.install_dir / EXE_NAME
+    def executable(self, install_id: str) -> Path:
+        """The service executable of one install."""
+        return self.install_dir / install_id / EXE_NAME
+
+    def installed(self, command_line: str) -> Path | None:
+        """The executable the service runs, if it is a Prohori executable in the install folder
+        (one level down, where :meth:`executable` puts it), else ``None``."""
+        binary = PureWindowsPath(binary_of(command_line))
+        if binary.name.casefold() != EXE_NAME.casefold() or not is_under(binary, self.install_dir):
+            return None
+        if not same_path(binary.parent.parent, self.install_dir):
+            return None
+        return Path(binary)
 
     @property
     def audit_dir(self) -> Path:
@@ -119,7 +145,7 @@ DEFAULT_LAYOUT = Layout(
 )
 
 
-def _key(path: Path | str) -> str:
+def _key(path: PurePath | str) -> str:
     """A Windows path compared without case, with either separator, on every OS."""
     text = str(path).replace("/", "\\")
     while "\\\\" in text[1:]:
@@ -127,11 +153,11 @@ def _key(path: Path | str) -> str:
     return text.rstrip("\\").casefold()
 
 
-def same_path(a: Path | str, b: Path | str) -> bool:
+def same_path(a: PurePath | str, b: PurePath | str) -> bool:
     return _key(a) == _key(b)
 
 
-def is_under(path: Path | str, root: Path | str) -> bool:
+def is_under(path: PurePath | str, root: PurePath | str) -> bool:
     """Whether ``path`` is ``root`` or inside it (case and separators ignored, no ``..`` games)."""
     if ".." in PureWindowsPath(str(path)).parts:
         return False
@@ -181,9 +207,9 @@ def server_problem(
             f"the Prohori pipe is served by process {pipe_pid}, not by the installed service "
             f"(process {service_pid or 'none: it is not running'})"
         )
-    binary = binary_of(command_line)
-    if not same_path(binary, layout.executable):
-        return f"the Prohori service runs {binary}, not {layout.executable}"
+    if layout.installed(command_line) is None:
+        binary = binary_of(command_line)
+        return f"the Prohori service runs {binary}, not {EXE_NAME} under {layout.install_dir}"
     return None
 
 

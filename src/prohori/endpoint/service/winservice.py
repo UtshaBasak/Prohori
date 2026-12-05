@@ -7,7 +7,9 @@
 - with no arguments, as Windows starts it, it hosts :class:`ProhoriService`;
 - ``--self-check`` prints, as JSON, where every loaded module came from, so a test can prove the
   installed service loads no code from a folder a user can write to;
-- ``--version`` prints the version.
+- ``--version`` prints the version;
+- ``--admin ACTION ...`` installs, starts, stops or removes the service, behind the administrator
+  prompt that ``prohori service`` raises (:mod:`~prohori.endpoint.service.admin`).
 
 The service class only passes controls to :class:`~prohori.endpoint.service.runner.ServiceRunner`
 and runs it. At start it re-applies the data folders' access lists, reads the installing user's
@@ -15,6 +17,7 @@ SID from its own registry key (``HKLM\\SYSTEM\\CurrentControlSet\\Services\\Proh
 which only administrators can change) for the pipe's access list, and opens the core.
 """
 
+import contextlib
 import json
 import sys
 import winreg
@@ -24,6 +27,8 @@ from typing import Any
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
 import servicemanager
+import win32evtlog
+import win32evtlogutil
 import win32service
 import win32serviceutil
 
@@ -34,7 +39,9 @@ from prohori.endpoint.service.layout import (
     DEFAULT_LAYOUT,
     DESCRIPTION,
     DISPLAY_NAME,
+    PARAMETERS_KEY,
     SERVICE_NAME,
+    USER_SID_VALUE,
     Layout,
     outside,
     valid_user_sid,
@@ -42,9 +49,6 @@ from prohori.endpoint.service.layout import (
 from prohori.endpoint.service.pipe import PipeServer
 from prohori.endpoint.service.runner import ServiceRunner, open_core
 from prohori.version import __version__
-
-PARAMETERS_KEY = f"SYSTEM\\CurrentControlSet\\Services\\{SERVICE_NAME}\\Parameters"
-USER_SID_VALUE = "UserSid"
 
 
 def installing_user() -> str | None:
@@ -69,6 +73,17 @@ def code_origins() -> list[str]:
         if isinstance(value, str):
             origins.add(value if Path(value).is_absolute() else sys.executable)
     return sorted(origins)
+
+
+def log_error(text: str) -> None:
+    """Write ``text`` to standard error and the Windows Application event log (source
+    ``Prohori``). The modules are imported when the executable starts: by the time an uninstall
+    fails, its own files may already be gone."""
+    with contextlib.suppress(Exception):  # the log is a courtesy; never fail because of it
+        print(text, file=sys.stderr)  # noqa: T201 - the executable's own output
+        win32evtlogutil.ReportEvent(
+            SERVICE_NAME, 1, eventType=win32evtlog.EVENTLOG_ERROR_TYPE, strings=[text[:30000]]
+        )
 
 
 def install_root() -> Path:
@@ -148,6 +163,10 @@ def main(argv: list[str] | None = None) -> int:
     if args == ["--self-check"]:
         print(json.dumps(self_check(), indent=2))  # noqa: T201 - the executable's own output
         return 0
+    if args[:1] == ["--admin"]:
+        from prohori.endpoint.service import admin, installer
+
+        return admin.run(args[1:], installer.SystemControl(), report=log_error)
     if args == ["--version"]:
         print(__version__)  # noqa: T201
         return 0

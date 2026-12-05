@@ -2,14 +2,14 @@
 # Copyright (c) 2026 Utsha Basak
 """Install, start, stop and remove the Prohori service (Windows only; needs an administrator).
 
-The user-facing commands that call these (with the administrator prompt) come next, in
-``prohori service install|start|stop|uninstall``; for now the live test on a disposable GitHub
-runner is the only caller. Never run on the owner's PC by a developer or a test (R12).
+``prohori service install|start|stop|uninstall`` reach these through the frozen executable's
+``--admin`` step (:mod:`~prohori.endpoint.service.admin`), with the administrator prompt. Never
+run on the owner's PC by a developer or a test (R12).
 
 **Install:**
 
-- copies the frozen build into ``C:\\Program Files\\Prohori`` and locks it (users may read and
-  run, never change);
+- copies the frozen build into a new folder, ``C:\\Program Files\\Prohori\\<install id>``, and
+  locks it (users may read and run, never change);
 - creates the service: own process, LocalSystem, automatic start, restarted by Windows after a
   failure, with its own access list (signed-in users may query it, only administrators may stop
   or change it);
@@ -22,18 +22,21 @@ the next restart.
 """
 
 import contextlib
+import ctypes
+import secrets
 import shutil
 import sys
 import time
 import winreg
-from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
 import pywintypes
 import win32api
 import win32con
+import win32event
 import win32security
 import win32service
 import winerror
@@ -44,13 +47,15 @@ from prohori.endpoint.service.layout import (
     DESCRIPTION,
     DISPLAY_NAME,
     EXE_NAME,
+    PARAMETERS_KEY,
     SERVICE_NAME,
     SERVICE_SDDL,
     SHARED_SDDL,
+    USER_SID_VALUE,
     Layout,
+    ServiceState,
     valid_user_sid,
 )
-from prohori.endpoint.service.winservice import PARAMETERS_KEY, USER_SID_VALUE
 
 #: Set by the unit tests' autouse fixture: no test may create, start, stop or delete a real
 #: Windows service (R8, R12).
@@ -64,14 +69,6 @@ class InstallError(Exception):
 
 class RealServiceManagerBlockedError(RuntimeError):
     """A unit test tried to use the real service control manager."""
-
-
-@dataclass(frozen=True)
-class ServiceState:
-    installed: bool
-    state: str = "not installed"
-    pid: int = 0
-    command_line: str = ""
 
 
 _STATES = {
@@ -143,12 +140,16 @@ def _wait(target: str, timeout: float) -> ServiceState:
         time.sleep(0.25)
 
 
-def _copy_build(source: Path, layout: Layout) -> None:
-    target = layout.install_dir
-    if target.exists():
-        acl.delete_tree(target)
-    shutil.copytree(source, target)
-    acl.secure_folder(target, SHARED_SDDL)
+def _copy_build(source: Path, layout: Layout) -> Path:
+    """Copy the build into a new folder of its own; return its executable."""
+    install_id = secrets.token_hex(4)
+    acl.secure_folder(layout.install_dir, SHARED_SDDL)  # takes over what is already there
+    for earlier in layout.install_dir.iterdir():  # what an earlier uninstall could not delete
+        with contextlib.suppress(OSError):
+            acl.delete_tree(earlier)
+    shutil.copytree(source, layout.install_dir / install_id)
+    acl.reset_children(layout.install_dir)
+    return layout.executable(install_id)
 
 
 def _set_user(user_sid: str | None) -> None:
@@ -159,7 +160,7 @@ def _set_user(user_sid: str | None) -> None:
             winreg.SetValueEx(key, USER_SID_VALUE, 0, winreg.REG_SZ, user_sid)
 
 
-def _create(layout: Layout) -> None:
+def _create(executable: Path) -> None:
     with _manager(win32service.SC_MANAGER_CREATE_SERVICE) as manager:
         service = win32service.CreateService(
             manager,
@@ -169,7 +170,7 @@ def _create(layout: Layout) -> None:
             win32service.SERVICE_WIN32_OWN_PROCESS,
             win32service.SERVICE_AUTO_START,
             win32service.SERVICE_ERROR_NORMAL,
-            f'"{layout.executable}"',
+            f'"{executable}"',
             None,
             False,
             None,
@@ -214,8 +215,7 @@ def install(source: Path, user_sid: str | None, layout: Layout = DEFAULT_LAYOUT)
         raise InstallError(msg)
     with contextlib.suppress(pywintypes.error):
         acl.enable_privileges()
-    _copy_build(source, layout)
-    _create(layout)
+    _create(_copy_build(source, layout))
     _set_user(user_sid)
 
 
@@ -227,31 +227,85 @@ def start(timeout: float = 60) -> ServiceState:
 
 
 def stop(timeout: float = 60) -> ServiceState:
+    """Stop the service and wait until its process has exited, not only until Windows reports
+    it stopped: until then the process still holds its files."""
     _guard()
-    if query().state == "stopped":
-        return query()
+    before = query()
+    if before.state == "stopped":
+        return before
     with _service(win32service.SERVICE_STOP) as service:
         win32service.ControlService(service, win32service.SERVICE_CONTROL_STOP)
-    return _wait("stopped", timeout)
+    state = _wait("stopped", timeout)
+    _wait_for_exit(before.pid, timeout)
+    return state
 
 
-def _remove_later(path: Path) -> None:
-    """Delete ``path`` now, or at the next restart if Windows still holds it open."""
-    if not path.exists():
+def _wait_for_exit(pid: int, timeout: float) -> None:
+    if pid <= 0:
         return
     try:
+        process = win32api.OpenProcess(win32con.SYNCHRONIZE, False, pid)
+    except pywintypes.error:
+        return  # already gone
+    try:
+        win32event.WaitForSingleObject(process, int(timeout * 1000))
+    finally:
+        win32api.CloseHandle(process)
+
+
+def _delete_at_restart(path: Path) -> bool:
+    """Ask Windows to delete ``path`` at the next restart. Called through ctypes, because the
+    new name must be a real NULL, which pywin32's wrapper does not pass."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    move = kernel32.MoveFileExW
+    move.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+    move.restype = ctypes.c_int
+    return bool(move(str(path), None, win32con.MOVEFILE_DELAY_UNTIL_REBOOT))
+
+
+def _try_delete(items: list[Path]) -> tuple[list[Path], dict[str, int]]:
+    """Delete ``items`` (deepest first); return those left and why, by Windows error."""
+    left: list[Path] = []
+    reasons: dict[str, int] = {}
+    for item in sorted(items, key=lambda p: len(p.parts), reverse=True):
+        if not item.exists():
+            continue
+        try:
+            item.rmdir() if item.is_dir() else item.unlink()
+        except OSError as error:
+            left.append(item)
+            key = str(getattr(error, "winerror", None) or error.errno)
+            reasons[key] = reasons.get(key, 0) + 1
+    return left, reasons
+
+
+def _remove_later(path: Path, *, attempts: int = 20, pause: float = 0.5) -> None:
+    """Delete ``path`` now, except what Windows still holds open.
+
+    The uninstaller runs from its install folder, so its own executable and libraries are in
+    use; and a scanner may hold a file for a moment after it is written or deleted. So what is
+    left is tried again for a while, and only then deleted at the next restart. That is safe
+    because a reinstall goes to a new folder (:meth:`Layout.executable`), and a folder is only
+    deleted at a restart if it is empty by then.
+    """
+    if not path.exists():
+        return
+    with contextlib.suppress(OSError):
         acl.delete_tree(path)
-    except OSError:
-        deepest_first = sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True)
-        for item in [*deepest_first, path]:
-            try:
-                item.rmdir() if item.is_dir() else item.unlink()
-            except OSError:
-                win32api.MoveFileEx(
-                    str(item),
-                    None,  # type: ignore[arg-type]  # None: delete at the next restart
-                    win32con.MOVEFILE_DELAY_UNTIL_REBOOT,
-                )
+    left = [*path.rglob("*"), path] if path.exists() else []
+    reasons: dict[str, int] = {}
+    for attempt in range(attempts):
+        left, reasons = _try_delete(left)
+        if not left:
+            return
+        if attempt < attempts - 1:
+            time.sleep(pause)
+    scheduled = sum(_delete_at_restart(item) for item in left)
+    print(  # noqa: T201 - shown when the executable is run by hand; the prompt shows nothing
+        f"{len(left)} item(s) in use, {scheduled} scheduled for deletion at the next restart; "
+        f"Windows errors: {reasons}",
+        file=sys.stderr,
+    )
 
 
 def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> None:
@@ -265,3 +319,74 @@ def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> Non
     _remove_later(layout.install_dir)
     if not keep_data:
         _remove_later(layout.data_dir)
+
+
+class SystemControl:
+    """The real :class:`~prohori.endpoint.service.admin.Control`: this PC, as an administrator."""
+
+    def __init__(self, layout: Layout = DEFAULT_LAYOUT) -> None:
+        self.layout = layout
+
+    def query(self) -> ServiceState:
+        return query()
+
+    def install(self, source: Path, user_sid: str | None) -> None:
+        install(source, user_sid, self.layout)
+
+    def start(self) -> None:
+        start()
+
+    def stop(self) -> None:
+        stop()
+
+    def release_containment(self, *, running: bool) -> list[dict[str, Any]]:
+        if running:
+            from prohori.endpoint.service.pipe import PipeClient
+
+            answer = PipeClient().send("release_all", only="containment")
+            if not answer.ok:
+                return [{"id": "service", "ok": False, "detail": answer.message}]
+            return list(answer.result or [])
+        return self._release_directly()
+
+    def _release_directly(self) -> list[dict[str, Any]]:
+        from prohori.endpoint.audit import AuditLog, FileKeyStore
+        from prohori.endpoint.os.windows import WindowsOS
+        from prohori.endpoint.response import ResponseEngine
+
+        if not self.layout.audit_dir.is_dir():
+            return []
+        machine = WindowsOS()
+        with AuditLog(
+            self.layout.audit_dir,
+            clock=machine.now,
+            keys=FileKeyStore(self.layout.key_file),
+            copy_dir=self.layout.checkpoint_dir,
+        ) as audit:
+            engine = ResponseEngine(
+                machine,
+                audit,
+                quarantine_dir=str(self.layout.quarantine_dir),
+                snapshot_dir=str(self.layout.snapshot_dir),
+            )
+            if engine.journal_problems:
+                return [{"id": "journal", "ok": False, "detail": engine.journal_problems[0]}]
+            return [
+                {"id": r.record.id, "action": r.record.action, "ok": r.ok, "detail": r.detail}
+                for r in engine.release_containment()
+            ]
+
+    def remediation_in_effect(self) -> list[dict[str, Any]]:
+        from prohori.endpoint.response import CONTAINMENT, load_journal
+
+        if not self.layout.audit_dir.is_dir():
+            return []
+        journal = load_journal(self.layout.audit_dir)
+        return [
+            a.as_dict()
+            for a in journal.actions.values()
+            if a.in_effect and a.action not in CONTAINMENT
+        ]
+
+    def remove(self, *, keep_data: bool) -> None:
+        uninstall(self.layout, keep_data=keep_data)

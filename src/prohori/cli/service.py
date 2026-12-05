@@ -1,32 +1,40 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori service``: talk to the Prohori service that runs in the background.
+"""``prohori service``: install, start, stop, remove and talk to the Prohori service.
 
-Installing, starting and stopping the service come with its Windows wrapper (step 45b). The
-command group is ``service``, not ``agent``, so it is never confused with the AI agents that
-Prohori guards (``prohori agents`` in later steps).
+Installing, starting, stopping and removing need administrator rights. The command asks for the
+administrator prompt and runs only Prohori's own executable behind it, never your Python
+(:mod:`prohori.endpoint.service.admin`). The command group is ``service``, not ``agent``, so it
+is never confused with the AI agents that Prohori guards (``prohori agents`` in later steps).
 """
 
 import json
+import os
+import sys
+import time
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
+from prohori.endpoint.response import CONTAINMENT
 from prohori.endpoint.service import (
     Client,
     ProtocolError,
     Response,
     ServiceUnavailableError,
     UntrustedServerError,
+    admin,
     connect,
 )
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT, EXE_NAME, ServiceState
 from prohori.parsers import sanitize
 
 service_app = typer.Typer(
     name="service",
-    help="Talk to the Prohori service that protects this PC in the background.",
+    help="Install, start, stop, remove and check the Prohori service that protects this PC.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -36,9 +44,75 @@ NOT_RUNNING = (
 )
 
 
+#: Set it to 1 to raise the administrator prompt even from an elevated prompt (the live test
+#: uses it to run the same path as an ordinary user).
+ALWAYS_PROMPT = "PROHORI_ALWAYS_PROMPT"
+YesOption = Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for confirmation.")]
+
+
 def connect_service() -> Client | None:
     """A verified client for the installed service, or ``None``. Replaced in tests."""
     return connect()
+
+
+def query_service() -> ServiceState:
+    """What Windows says about the service (any user may ask). Replaced in tests."""
+    if sys.platform == "win32":
+        from prohori.endpoint.service import installer
+
+        return installer.query()
+    else:  # both branches written out, so mypy checks each platform
+        return ServiceState(installed=False)
+
+
+def current_user() -> str | None:
+    """The SID of the user running this command, admitted to the pipe. Replaced in tests."""
+    if sys.platform == "win32":
+        from prohori.endpoint.service import pipe
+
+        return pipe.current_user_sid()
+    else:
+        return None
+
+
+def run_admin(executable: Path, args: list[str]) -> int:
+    """Run ``executable --admin ...`` as administrator and return its exit code. From an
+    elevated prompt the same steps run here, without a new prompt. Replaced in tests."""
+    if sys.platform == "win32":
+        from prohori.endpoint.service import elevate
+
+        if elevate.is_elevated() and os.environ.get(ALWAYS_PROMPT) != "1":
+            from prohori.endpoint.service import installer
+
+            return admin.run(args[1:], installer.SystemControl())
+        return elevate.relaunch(executable, args)
+    else:
+        typer.echo("error: the Prohori service runs on Windows only", err=True)
+        raise typer.Exit(ExitCode.USAGE)
+
+
+def _admin(executable: Path, args: list[str], done: str) -> None:
+    code = run_admin(executable, args)
+    if code != admin.AdminExit.OK:
+        typer.echo(f"error: {admin.message(code)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    typer.echo(done)
+
+
+def _confirm(question: str, yes: bool) -> None:
+    if not yes and not typer.confirm(question, default=False):
+        typer.echo("Nothing changed.")
+        raise typer.Exit(ExitCode.OK)
+
+
+def _wait_for_service(seconds: float = 30) -> Client | None:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        client = connect_service()
+        if client is not None:
+            return client
+        time.sleep(0.5)
+    return None
 
 
 def send(client: Client, cmd: str, **args: object) -> Response:
@@ -70,10 +144,15 @@ def status_command(
     """Show whether the service is running, in which mode, and what needs attention."""
     client = connect_service()
     if client is None:
+        state = query_service()
         if output is OutputFormat.JSON:
-            typer.echo(json.dumps({"running": False}))
+            typer.echo(json.dumps({"running": False, "installed": state.installed}))
         else:
             typer.echo(NOT_RUNNING)
+            if state.installed:
+                typer.echo(f"  It is installed ({state.state}); start it: prohori service start")
+            else:
+                typer.echo("  It is not installed; see: prohori service install --help")
         raise typer.Exit(ExitCode.SERVICE_DOWN)
     answer = send(client, "status")
     if not answer.ok:
@@ -100,3 +179,133 @@ def status_command(
         typer.echo(f"  policy problem (the previous policy stays in force): {sanitize(problem)}")
     for problem in status.get("journal_problems") or []:
         typer.echo(f"  audit log problem: {sanitize(problem)}")
+
+
+@service_app.command("install")
+def install_command(
+    source: Annotated[
+        Path,
+        typer.Option(
+            "--from",
+            help="The unpacked service build: the folder with prohori-service.exe.",
+            show_default=False,
+        ),
+    ],
+    start: Annotated[
+        bool, typer.Option("--start/--no-start", help="Start the service once installed.")
+    ] = True,
+    yes: YesOption = False,
+) -> None:
+    """Install the service from a build (asks for the administrator prompt).
+
+    It is copied to a new folder in C:\\Program Files\\Prohori, starts with Windows in observe
+    mode (it only reports), and lets you, SYSTEM and administrators talk to it. Create a System
+    Restore point first.
+    """
+    executable = source / EXE_NAME
+    if not executable.is_file():
+        raise typer.BadParameter(f"no {EXE_NAME} in {source}", param_hint="--from")
+    if query_service().installed:
+        typer.echo(f"error: {admin.message(admin.AdminExit.ALREADY_INSTALLED)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    typer.echo(
+        f"This installs the Prohori service from {sanitize(str(source))} into "
+        f"{DEFAULT_LAYOUT.install_dir}, with its data in {DEFAULT_LAYOUT.data_dir}.\n"
+        "It runs in the background as SYSTEM, starts with Windows, and only reports (observe "
+        "mode) until you change the policy. Windows will ask for administrator rights.\n"
+        "Create a System Restore point first if you have not."
+    )
+    _confirm("Install the Prohori service?", yes)
+    args = admin.admin_arguments(
+        "install", source=source.resolve(), user_sid=current_user(), start=start
+    )
+    _admin(executable, args, "The Prohori service is installed.")
+    if start:
+        if _wait_for_service() is None:
+            typer.echo("warning: the service was installed but does not answer yet", err=True)
+            raise typer.Exit(ExitCode.SERVICE_DOWN)
+        typer.echo("It is running. Check it any time with: prohori service status")
+
+
+def _installed_executable() -> Path:
+    """The installed service's own executable, from the service control manager; refused if it
+    is not a Prohori executable in the install folder."""
+    state = query_service()
+    if not state.installed:
+        typer.echo(f"error: {admin.message(admin.AdminExit.NOT_INSTALLED)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    executable = DEFAULT_LAYOUT.installed(state.command_line)
+    if executable is None:
+        typer.echo(
+            f"error: the Prohori service runs {sanitize(state.command_line)}, which is not "
+            f"Prohori's executable under {DEFAULT_LAYOUT.install_dir}; nothing was started",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    return executable
+
+
+@service_app.command("start")
+def start_command() -> None:
+    """Start the installed service (asks for the administrator prompt)."""
+    executable = _installed_executable()
+    _admin(executable, ["--admin", "start"], "The Prohori service is running.")
+
+
+@service_app.command("stop")
+def stop_command(yes: YesOption = False) -> None:
+    """Stop the service (asks for the administrator prompt).
+
+    Nothing watches the PC until it is started again; actions in effect stay in effect.
+    """
+    executable = _installed_executable()
+    typer.echo("While the service is stopped, nothing watches this PC.")
+    _confirm("Stop the Prohori service?", yes)
+    _admin(executable, ["--admin", "stop"], "The Prohori service is stopped.")
+
+
+def _actions_in_effect() -> list[dict[str, Any]]:
+    client = connect_service()
+    if client is None:
+        return []
+    answer = send(client, "actions")
+    return list(answer.result or []) if answer.ok else []
+
+
+@service_app.command("uninstall")
+def uninstall_command(
+    remove_data: Annotated[
+        bool,
+        typer.Option(
+            "--remove-data",
+            help="Also delete C:\\ProgramData\\Prohori: the audit log, the quarantine and "
+            "the policy (refused while quarantined files or disabled entries are recorded).",
+        ),
+    ] = False,
+    yes: YesOption = False,
+) -> None:
+    """Remove the service (asks for the administrator prompt).
+
+    First every temporary containment is undone (frozen processes, network blocks, isolation);
+    if that fails, nothing is removed. Quarantined files and disabled startup entries stay as
+    they are, and the data folder with the audit log is kept unless --remove-data.
+    """
+    executable = _installed_executable()
+    actions = _actions_in_effect()
+    containment = [a for a in actions if a.get("action") in CONTAINMENT]
+    kept = [a for a in actions if a.get("action") not in CONTAINMENT]
+    typer.echo(f"Undone first: {len(containment)} containment action(s) in effect.")
+    for item in containment:
+        typer.echo(
+            f"  {sanitize(str(item.get('id')))} {sanitize(str(item.get('action')))} "
+            f"{sanitize(str(item.get('target')))}"
+        )
+    if kept:
+        typer.echo(f"Kept as they are: {len(kept)} quarantined file(s) or disabled entries.")
+    if remove_data:
+        typer.echo(f"The data folder {DEFAULT_LAYOUT.data_dir} will be deleted, audit log too.")
+    else:
+        typer.echo(f"The data folder {DEFAULT_LAYOUT.data_dir} (audit log, quarantine) is kept.")
+    _confirm("Remove the Prohori service?", yes)
+    args = admin.admin_arguments("uninstall", remove_data=remove_data)
+    _admin(executable, args, "The Prohori service is removed.")
