@@ -1,0 +1,401 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The live sensor hub, with fake channels and synthetic events (no real event log)."""
+
+import time
+from collections.abc import Mapping
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from prohori.endpoint.sensors import (
+    CHANNELS,
+    SECURITY_CHANNEL,
+    SYSMON_CHANNEL,
+    BookmarkStore,
+    Channel,
+    RenderedEvent,
+    SensorHub,
+    record_id_of,
+)
+from prohori.endpoint.sensors.channels import MAX_IDS_PER_QUERY, event_query
+from prohori.endpoint.sensors.hub import MAX_LIVE_XML
+from prohori.parsers.windows import OTHER_EVENTS, PROVIDER_CHANNELS
+from prohori.schema import Event
+from tests.unit.endpoint.sensor_fakes import (
+    T0,
+    Clock,
+    FakeSource,
+    event_xml,
+    script_block,
+    security_process,
+    sysmon_process,
+)
+
+SERVICE_PID = 500
+SYSMON = Channel(SYSMON_CHANNEL, "*", "process starts", always_present=False)
+SECURITY = Channel(SECURITY_CHANNEL, event_query([4688]), "process starts (4688)")
+POWERSHELL = Channel("Microsoft-Windows-PowerShell/Operational", "*", "script blocks")
+TEST_CHANNELS = (SYSMON, SECURITY, POWERSHELL)
+
+
+def make_hub(
+    clock: Clock,
+    source: FakeSource | None = None,
+    *,
+    bookmarks: BookmarkStore | None = None,
+    start_wait: float = 0.0,
+    **options: object,
+) -> SensorHub:
+    return SensorHub(
+        source or FakeSource(),
+        channels=TEST_CHANNELS,
+        bookmarks=bookmarks,
+        own_pids={SERVICE_PID},
+        now=clock.now,
+        monotonic=clock.monotonic,
+        start_wait=start_wait,
+        **options,  # type: ignore[arg-type]
+    )
+
+
+class Fed:
+    def __init__(self) -> None:
+        self.events: list[Event] = []
+
+    def __call__(self, events: list[Event]) -> None:
+        self.events.extend(events)
+
+    @property
+    def pids(self) -> list[int | None]:
+        return [e.process.pid if e.process else None for e in self.events]
+
+
+def stats(hub: SensorHub, channel: str) -> dict[str, object]:
+    return next(c for c in hub.status()["channels"] if c["name"] == channel)
+
+
+# ---------------------------------------------------------------------- channels
+
+
+def test_every_mapped_source_has_a_channel_and_queries_are_short() -> None:
+    names = {c.name.lower() for c in CHANNELS}
+    assert set(PROVIDER_CHANNELS.values()) <= names
+    for channel in CHANNELS:
+        if channel.query != "*":
+            assert channel.query.count("EventID=") <= MAX_IDS_PER_QUERY
+    system = next(c for c in CHANNELS if c.name == "System")
+    for (provider, number), _mapping in OTHER_EVENTS.items():
+        if PROVIDER_CHANNELS[provider] == "system":
+            assert f"EventID={number}" in system.query
+
+
+def test_a_query_needs_ids_and_stays_short() -> None:
+    assert event_query([7045, 104, 7045]) == "*[System[(EventID=104 or EventID=7045)]]"
+    with pytest.raises(ValueError, match="at least one"):
+        event_query([])
+    with pytest.raises(ValueError, match="at most"):
+        event_query(range(MAX_IDS_PER_QUERY + 1))
+
+
+def test_record_ids_are_read_from_the_xml() -> None:
+    event = sysmon_process(42, T0, pid=7, parent=1)
+    assert record_id_of(event.xml) == 42
+    assert record_id_of("<Event/>") is None
+
+
+# ---------------------------------------------------------------------- ordering
+
+
+def test_events_of_two_channels_are_fed_oldest_first_after_the_hold() -> None:
+    clock = Clock()
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0 + timedelta(seconds=0.2), pid=11, parent=1)])
+    hub.put([security_process(1, T0 + timedelta(seconds=0.1), pid=10, parent=1, command_line="x")])
+    clock.advance(0.25)
+    assert hub.drain(fed, 0) == 0  # both still inside the 300 ms hold
+    clock.advance(0.3)
+    assert hub.drain(fed, 0) == 2
+    assert fed.pids == [10, 11]
+    assert stats(hub, SYSMON_CHANNEL)["late"] == 0
+
+
+def test_an_event_older_than_one_already_fed_is_counted_as_late() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0 + timedelta(seconds=4), pid=11, parent=1)])
+    hub.drain(fed, 0)
+    hub.put([security_process(1, T0, pid=10, parent=1, command_line="x")])
+    hub.drain(fed, 0)
+    assert fed.pids == [11, 10]  # still evaluated; the rules count it as late too
+    assert stats(hub, SECURITY_CHANNEL)["late"] == 1
+
+
+def test_an_event_with_a_time_far_ahead_is_not_held_for_ever() -> None:
+    clock = Clock()
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0 + timedelta(hours=1), pid=11, parent=1)])
+    hub.drain(fed, 0)
+    assert fed.events == []
+    clock.advance(2.5)
+    hub.drain(fed, 0)
+    assert fed.pids == [11]
+
+
+def test_event_ids_are_the_same_however_often_an_event_is_read() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    event = sysmon_process(9, T0, pid=11, parent=1)
+    first, second = Fed(), Fed()
+    for fed in (first, second):
+        hub = make_hub(clock)
+        hub.put([event])
+        hub.drain(fed, 0)
+    assert first.events[0].id == second.events[0].id
+
+
+# ---------------------------------------------------------------------- own activity
+
+
+def test_prohoris_own_processes_and_theirs_are_not_evaluated() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put(
+        [
+            sysmon_process(1, T0, pid=600, parent=SERVICE_PID),  # started by the service
+            sysmon_process(2, T0, pid=700, parent=600),  # started by that one
+            sysmon_process(3, T0, pid=800, parent=1234),  # someone else's
+        ]
+    )
+    hub.put([security_process(1, T0, pid=601, parent=SERVICE_PID, command_line="-enc AAAA")])
+    hub.put([script_block(1, T0, text="Get-NetFirewallRule", writer_pid=600)])
+    hub.drain(fed, 0)
+    assert fed.pids == [800]
+    assert stats(hub, SYSMON_CHANNEL)["own"] == 2
+    assert stats(hub, SECURITY_CHANNEL)["own"] == 1
+    assert stats(hub, POWERSHELL.name)["own"] == 1
+
+
+def test_a_child_pid_is_forgotten_after_a_while() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0, pid=600, parent=SERVICE_PID)])
+    hub.drain(fed, 0)
+    clock.advance(11 * 60)
+    hub.put([sysmon_process(2, clock.time - timedelta(seconds=1), pid=900, parent=600)])
+    hub.drain(fed, 0)
+    assert fed.pids == [900]  # pid 600 may belong to another program by now
+
+
+# ---------------------------------------------------------------------- bookmarks
+
+
+def test_the_bookmark_moves_only_past_records_that_were_fed(tmp_path: Path) -> None:
+    clock = Clock(T0 + timedelta(seconds=1))
+    store = BookmarkStore(tmp_path / "state" / "bookmarks.json")
+    hub = make_hub(clock, bookmarks=store)
+    fed = Fed()
+    hub.put(
+        [
+            sysmon_process(1, T0, pid=11, parent=1),
+            sysmon_process(2, T0 + timedelta(seconds=10), pid=12, parent=1),  # still held
+            sysmon_process(3, T0, pid=13, parent=1),
+        ]
+    )
+    hub.drain(fed, 0)
+    assert fed.pids == [11, 13]
+    hub.save_bookmarks()
+    assert store.load() == {SYSMON_CHANNEL: 1}  # record 2 is not fed yet
+    clock.advance(10)
+    hub.drain(fed, 0)
+    hub.save_bookmarks()
+    assert store.load() == {SYSMON_CHANNEL: 3}
+
+
+def test_the_next_start_reads_after_the_bookmark(tmp_path: Path) -> None:
+    store = BookmarkStore(tmp_path / "bookmarks.json")
+    store.save({SYSMON_CHANNEL: 41})
+    source = FakeSource()
+    hub = make_hub(Clock(), source, bookmarks=store, retry=timedelta(seconds=0.01))
+    hub.start()
+    try:
+        _until(lambda: len(source.subscribed) == len(TEST_CHANNELS))
+    finally:
+        hub.stop()
+    expected = {SYSMON_CHANNEL: 41, SECURITY_CHANNEL: None, POWERSHELL.name: None}
+    assert dict(source.subscribed) == expected
+
+
+def test_an_unreadable_bookmark_file_means_new_events_only(tmp_path: Path) -> None:
+    path = tmp_path / "bookmarks.json"
+    path.write_text("{not json", encoding="utf-8")
+    store = BookmarkStore(path)
+    assert store.load() == {}
+    assert store.problem is not None
+    path.write_text('{"Security": -3, "System": true, "Sysmon": 5}', encoding="utf-8")
+    assert BookmarkStore(path).load() == {"Sysmon": 5}
+
+
+def test_a_failed_batch_still_moves_the_bookmark(tmp_path: Path) -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    store = BookmarkStore(tmp_path / "bookmarks.json")
+    hub = make_hub(clock, bookmarks=store)
+    hub.put([sysmon_process(1, T0, pid=11, parent=1)])
+
+    def fail(_events: list[Event]) -> None:
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        hub.drain(fail, 0)
+    hub.save_bookmarks()
+    assert store.load() == {SYSMON_CHANNEL: 1}
+
+
+def test_a_note_about_the_bookmark_is_shown() -> None:
+    source = FakeSource()
+    source.note = "record 41 is gone (the log was full or cleared)"
+    hub = make_hub(Clock(), source)
+    hub.start()
+    try:
+        _until(lambda: stats(hub, SYSMON_CHANNEL)["state"] == "reading")
+    finally:
+        hub.stop()
+    assert "gone" in str(stats(hub, SYSMON_CHANNEL)["note"])
+
+
+# ---------------------------------------------------------------------- limits and errors
+
+
+def test_a_full_queue_drops_new_events_and_says_so() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock, max_queue=2)
+    fed = Fed()
+    hub.put([sysmon_process(n, T0, pid=10 + n, parent=1) for n in (1, 2, 3)])
+    hub.drain(fed, 0)
+    assert fed.pids == [11, 12]
+    assert stats(hub, SYSMON_CHANNEL)["dropped"] == 1
+    assert any("1 events dropped" in gap for gap in hub.status()["gaps"])
+
+
+def test_unreadable_and_unmapped_events_are_counted_and_skipped() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock)
+    fed = Fed()
+    unmapped = event_xml(
+        provider="Microsoft-Windows-Security-Auditing",
+        event_id=4999,
+        channel="Security",
+        record_id=2,
+        time=T0,
+    )
+    hub.put(
+        [
+            RenderedEvent(SECURITY_CHANNEL, 1, "<Event><System>"),
+            RenderedEvent(SECURITY_CHANNEL, 2, unmapped),
+        ]
+    )
+    hub.drain(fed, 0)
+    security = stats(hub, SECURITY_CHANNEL)
+    assert fed.events == []
+    assert security["errors"] == 1
+    assert security["own"] == 0
+    assert "unreadable event 1" in str(security["note"])
+
+
+def test_a_long_escaped_script_block_is_read_and_cut() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock)
+    fed = Fed()
+    text = "<&>" * 10_000  # 30,000 characters, more than 100,000 once escaped
+    event = script_block(1, T0, text=text, writer_pid=4321)
+    assert 65_536 < len(event.xml) < MAX_LIVE_XML
+    hub.put([event, RenderedEvent(POWERSHELL.name, 2, event.xml + " " * MAX_LIVE_XML)])
+    hub.drain(fed, 0)
+    assert len(fed.events) == 1
+    script = fed.events[0].script
+    assert script is not None
+    assert script.text is not None
+    assert len(script.text) == 8192
+    assert stats(hub, POWERSHELL.name)["errors"] == 1
+
+
+# ---------------------------------------------------------------------- readers and gaps
+
+
+def test_a_missing_channel_is_a_gap_and_is_picked_up_once_it_exists() -> None:
+    source = FakeSource(missing={SYSMON_CHANNEL})
+    hub = make_hub(Clock(), source, retry=timedelta(seconds=0.02))
+    hub.start()
+    try:
+        _until(lambda: stats(hub, SYSMON_CHANNEL)["state"] == "missing")
+        assert any(gap.startswith("Sysmon is not installed") for gap in hub.status()["gaps"])
+        source.missing.clear()  # Sysmon was installed
+        _until(lambda: stats(hub, SYSMON_CHANNEL)["state"] == "reading")
+    finally:
+        hub.stop()
+    assert not any("Sysmon" in gap for gap in hub.status()["gaps"])
+
+
+def test_readers_deliver_to_drain() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    source = FakeSource()
+    hub = make_hub(clock, source)
+    fed = Fed()
+    hub.start()
+    try:
+        source.write(sysmon_process(1, T0, pid=11, parent=1))
+        _until(lambda: hub.drain(fed, 0.01) > 0 or bool(fed.events))
+    finally:
+        hub.stop()
+    assert fed.pids == [11]
+
+
+def test_at_start_events_wait_until_every_channel_delivered_its_backlog() -> None:
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock, start_wait=10.0)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0, pid=11, parent=1)])
+    hub.drain(fed, 0)
+    assert fed.events == []  # the other channels may still hold older events
+    for item in hub.stats.values():
+        item.caught_up = True
+    hub.drain(fed, 0)
+    assert fed.pids == [11]
+
+
+class Settings:
+    def __init__(self, values: Mapping[str, bool | None]) -> None:
+        self.values = values
+
+    def settings(self) -> Mapping[str, bool | None]:
+        return self.values
+
+
+class BrokenProbe:
+    def settings(self) -> Mapping[str, bool | None]:
+        raise OSError("no")
+
+
+def test_logging_settings_that_are_off_are_gaps() -> None:
+    hub = make_hub(Clock(), probe=Settings({"command_lines": False, "script_block_logging": None}))
+    hub.refresh_settings()
+    gaps = hub.status()["gaps"]
+    assert gaps == ["Process command lines are not recorded in Security 4688 events"]
+    broken = make_hub(Clock(), probe=BrokenProbe())
+    broken.refresh_settings()
+    assert broken.status()["gaps"] == []
+
+
+def _until(condition: object, timeout: float = 5.0) -> None:
+    assert callable(condition)
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            msg = "condition not met in time"
+            raise AssertionError(msg)
+        time.sleep(0.005)
