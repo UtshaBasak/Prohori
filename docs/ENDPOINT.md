@@ -316,8 +316,13 @@ process arrive with the sensors.
 Every endpoint feature reads and acts on the machine through one interface,
 `prohori.endpoint.os.OperatingSystem`: list processes, suspend, resume, end or reprioritise
 one, add and remove firewall blocks, move, copy and hash files, deny running a file, read,
-export, set and remove registry values, list devices, lock the screen, and read the clock. Tests run on `FakeOS`, an in-memory Windows machine; nothing in the test
-suite touches a real PC (rule R8). The real Windows backend arrives with the live sensors.
+export, set and remove registry values, list devices, lock the screen, and read the clock.
+Tests run on `FakeOS`, an in-memory Windows machine; nothing in the test suite touches a real
+PC (rule R8). The real backend, `WindowsOS`, is checked two ways: unit tests replace every part
+that would reach the machine and check the commands it builds; live tests in `tests_live/` run
+it for real, only on disposable GitHub Windows runners. An autouse test fixture makes building
+the real backend fail in the unit tests, and the live tests are collected only when Windows,
+`GITHUB_ACTIONS`, `RUNNER_OS` and `PROHORI_LIVE_OS_TESTS=1` all say so.
 
 - **Processes are named by pid and start time.** Windows reuses process ids, so an action is
   refused (`ProcessChangedError`) when the pid now belongs to a process that started at another
@@ -417,14 +422,31 @@ the last copy can be removed along with the head without the copy noticing.
 
 ## The response engine
 
-The response engine carries out decisions and records how to undo each action. It is built and
-tested on `FakeOS`; it does not act on a real PC yet. The Windows backend, `prohori respond undo`
-and `release --all`, and the recovery script arrive in the next part of v1.3.0.
+The response engine carries out decisions and records how to undo each action. It works on
+Windows through `WindowsOS` (psutil, the NetSecurity PowerShell module, `icacls` and the
+registry, in the `endpoint` extra), tested on GitHub's Windows machines. Nothing starts it on
+your PC yet: the service that feeds it alerts comes next (step 45). Until then the commands below
+have nothing to undo.
 
 ```powershell
 prohori respond list --dir C:\ProgramData\Prohori\audit
 prohori respond list --dir C:\ProgramData\Prohori\audit --all -f json
+prohori respond undo act-42 --dir C:\ProgramData\Prohori\audit
+prohori respond release --all --dir C:\ProgramData\Prohori\audit
+prohori respond recovery-script -o prohori-recover.ps1
 ```
+
+`undo` and `release` need an administrator prompt (firewall rules) and the audit key in the
+credential store; they never create a key, and they refuse to act when the audit log does not
+verify.
+
+**Measured on a real Windows machine** (the `Endpoint live` workflow, on every change to the
+endpoint code): suspending a process through the engine, with the audit log syncing every record
+to disk, must stay under 0.5 s at the 95th percentile; the helper's heartbeat must stop while
+suspended and continue after resume; firewall blocks must appear in Windows' active store and be
+gone after `release --all` and after the recovery script; a quarantined file must come back
+byte-identical; a `Run` value must be removed and restored. The job fails if any rule is left in
+the `Prohori` group.
 
 **Only `enforce` acts.** An `ask` decision becomes a proposal that acts only when you approve it;
 `observe` does nothing.
@@ -471,8 +493,31 @@ across restarts, until you reset it. Actions you approve do not count.
 
 ## Recovery
 
-The response engine does not act on a real PC yet, so there is nothing to recover today. Once it
-does, every action can be undone by hand, without Prohori:
+Nothing starts the response engine on your PC yet, so there is nothing to recover today. Once the
+service runs it, everything can be undone in three ways: `prohori respond release --all`; the
+recovery script, which needs no Python; or by hand.
+
+**The recovery script.** Get it with `prohori respond recovery-script -o prohori-recover.ps1`
+(it is plain Windows PowerShell 5.1) and run it in an administrator PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File prohori-recover.ps1 -DryRun   # only look
+powershell -ExecutionPolicy Bypass -File prohori-recover.ps1
+powershell -ExecutionPolicy Bypass -File prohori-recover.ps1 -RestoreRegistry -RestoreFiles
+```
+
+- **Always:** removes every rule in the `Prohori` firewall group, resumes the processes Prohori
+  suspended and puts back lowered priorities, each only if the process is still the same one
+  (its start time matches the journal).
+- **Only with a switch:** `-RestoreRegistry` puts back removed `Run` values (only where the
+  value is still missing) and `-RestoreFiles` moves quarantined files back (only to a free path,
+  and only if the file is unchanged). Without the switches it prints what it would restore.
+  The script cannot check the audit log's signatures as Prohori does, so these writes trust the
+  journal and the quarantine records: read the list first.
+- Afterwards the audit log still lists the actions as in effect; undoing them again changes
+  nothing.
+
+**By hand:**
 
 1. **Processes Prohori suspended.** Open Resource Monitor (`resmon`), find the process on the
    CPU tab (suspended ones are shown as such), right-click it and choose **Resume process**. A
@@ -489,14 +534,19 @@ does, every action can be undone by hand, without Prohori:
    `C:\ProgramData\Prohori\quarantine\<id>\` with `record.json`, which gives its original
    path; move it back there and remove the `.quarantine` ending.
 
-A recovery script, `prohori-recover.ps1`, will do steps 1 to 3 and list the quarantine. It
-arrives with the response engine in v1.3.0 and needs no Python. Before you install the service
-or turn on `enforce`, create a System Restore point.
+Before you install the service or turn on `enforce`, create a System Restore point.
 
 ## Limitations
 
-- Nothing is watched or contained on a real PC yet: the response engine runs on `FakeOS` only,
-  until the Windows backend arrives.
+- Nothing is watched or contained on your PC yet: the Windows backend works, but the service that
+  runs the engine comes in step 45.
+- The live tests check that firewall rules are in Windows' active store, not that traffic is
+  dropped: the firewall does not filter loopback, and the tests do not use the network.
+  Isolation is checked by adding its rule disabled, since enabling it would cut the test machine
+  off.
+- A restored `Run` value is written back as a plain string (`REG_SZ`), whatever its type was.
+- Locking the screen will not work from a service in session 0; step 45 decides how the service
+  reaches the user's session.
 - `disable_persistence` handles `Run`/`RunOnce` values and Startup-folder items; scheduled tasks
   and services wait for sensors that name them.
 - Proposals (`ask`) are kept in memory; the service and its approval window come later.
