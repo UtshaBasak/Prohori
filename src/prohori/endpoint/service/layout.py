@@ -23,7 +23,6 @@ from ``C:\\ProgramData``, where any user may create folders). The service applie
 again at every start, so a folder a user created before Prohori was installed is taken over.
 """
 
-import os
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -121,7 +120,11 @@ DEFAULT_LAYOUT = Layout(
 
 
 def _key(path: Path | str) -> str:
-    return os.path.normcase(os.path.normpath(str(path))).rstrip("\\/").casefold()
+    """A Windows path compared without case, with either separator, on every OS."""
+    text = str(path).replace("/", "\\")
+    while "\\\\" in text[1:]:
+        text = text[0] + text[1:].replace("\\\\", "\\")
+    return text.rstrip("\\").casefold()
 
 
 def same_path(a: Path | str, b: Path | str) -> bool:
@@ -133,7 +136,7 @@ def is_under(path: Path | str, root: Path | str) -> bool:
     if ".." in PureWindowsPath(str(path)).parts:
         return False
     child, parent = _key(path), _key(root)
-    return child == parent or child.startswith((parent + "\\", parent + "/"))
+    return child == parent or child.startswith(parent + "\\")
 
 
 def keys_for(audit_dir: Path, layout: Layout | None = None) -> KeyStore:

@@ -9,15 +9,15 @@ skipped. In order, it:
 1. plants what a non-administrator could leave in ``C:\\ProgramData\\Prohori`` before Prohori is
    installed: a junction to a folder outside, a policy and an audit key of their own;
 2. installs, with a ``sitecustomize.py`` on the service's ``PYTHONPATH``, and starts;
-3. checks the service answers (also to a Basic-User token), the folders were taken over, the
-   install folder cannot be changed by users, and no code came from a user-writable folder;
+3. checks the service answers (also to a token without Administrators), the folders were taken
+   over, the install folder cannot be changed by users, and no code came from a user-writable
+   folder;
 4. stops (a ``stop`` record, then no gap at the next start) and uninstalls.
 """
 
 import base64
 import json
 import os
-import secrets
 import subprocess
 import sys
 import time
@@ -37,7 +37,10 @@ BUILD = os.environ.get("PROHORI_SERVICE_BUILD")
 if not BUILD:
     pytest.skip("PROHORI_SERVICE_BUILD names no service build", allow_module_level=True)
 
+assert sys.platform == "win32"  # mypy: the rest of this module is Windows only
+
 import ntsecuritycon
+import win32api
 import win32security
 
 from prohori.endpoint.audit import FileKeyStore, read_records
@@ -62,23 +65,6 @@ WRITE = (
     | ntsecuritycon.GENERIC_WRITE
     | ntsecuritycon.GENERIC_ALL
 )
-BASIC_USER_CHECK = """
-import json, sys
-import win32api, win32security
-from prohori.endpoint.service.pipe import PipeClient
-
-token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32security.TOKEN_QUERY)
-out = {"elevated": bool(win32security.GetTokenInformation(token, win32security.TokenElevation))}
-try:
-    out["status_ok"] = PipeClient().send("status").ok
-    answer = PipeClient().send("reset_breaker")
-    out["reset_ok"] = answer.ok
-    out["reset_error"] = answer.error.value if answer.error else None
-except Exception as error:
-    out["error"] = repr(error)
-with open(sys.argv[1], "w", encoding="utf-8") as handle:
-    json.dump(out, handle)
-"""
 
 
 def _sid(text: str) -> Any:
@@ -189,6 +175,7 @@ def _wait_for(check: Any, seconds: float = 30) -> None:
 def test_the_service_runs_and_answers(installed: Installed) -> None:
     state = installer.query()
     assert state.state == "running"
+    _wait_for(pipe.service_available)  # running is reported before the pipe is created
     assert state.command_line.strip('"').lower() == str(LAYOUT.executable).lower()
     answer = pipe.PipeClient().send("status")  # the real client, with the real server check
     assert answer.ok, answer.message
@@ -250,29 +237,40 @@ def test_no_code_is_loaded_from_a_user_writable_folder(installed: Installed) -> 
     assert "code loaded from outside the install folder" not in events
 
 
-def test_an_unelevated_token_can_check_the_service(installed: Installed) -> None:
-    script = installed.writable / "basic_user.py"
-    script.write_text(BASIC_USER_CHECK, encoding="utf-8")
-    out = installed.writable / f"basic-{secrets.token_hex(4)}.json"
-    launcher = installed.writable / "basic_user.cmd"
-    launcher.write_text(f'@"{sys.executable}" "{script}" "{out}"\r\n', encoding="ascii")
-    result = subprocess.run(
-        [str(SYSTEM32 / "runas.exe"), "/trustlevel:0x20000", str(launcher)],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
+def _without_administrators() -> Any:
+    """This process's token with Administrators made deny-only and every privilege removed: what
+    a program run from an ordinary prompt has."""
+    token = win32security.OpenProcessToken(
+        win32api.GetCurrentProcess(),
+        win32security.TOKEN_DUPLICATE
+        | win32security.TOKEN_QUERY
+        | win32security.TOKEN_IMPERSONATE
+        | win32security.TOKEN_ASSIGN_PRIMARY,
     )
-    print(result.returncode, result.stdout, result.stderr)
-    _wait_for(out.exists, 90)
-    time.sleep(0.5)
-    report = json.loads(out.read_text(encoding="utf-8"))
-    print(report)
-    assert "error" not in report, report
-    assert report["status_ok"] is True  # the client trusts the real service without admin
-    if report["elevated"] is False:
-        assert report["reset_ok"] is False
-        assert report["reset_error"] == "not_permitted"
+    return win32security.CreateRestrictedToken(
+        token,
+        win32security.DISABLE_MAX_PRIVILEGE,
+        ((_sid("S-1-5-32-544"), 0),),  # type: ignore[arg-type]  # (PySID, attributes)
+        (),
+        (),
+    )
+
+
+def test_a_token_without_administrators_can_check_the_service(installed: Installed) -> None:
+    restricted = _without_administrators()
+    elevated = bool(win32security.GetTokenInformation(restricted, win32security.TokenElevation))
+    win32security.ImpersonateLoggedOnUser(restricted)
+    try:
+        status = pipe.PipeClient().send("status")  # the SCM check and the pipe, as that token
+        reset = pipe.PipeClient().send("reset_breaker")
+    finally:
+        win32security.RevertToSelf()
+    print({"elevated": elevated, "status": status.ok, "reset": reset.ok, "error": reset.error})
+    assert status.ok, status.message
+    if not elevated:
+        assert not reset.ok
+        assert reset.error is not None
+        assert reset.error.value == "not_permitted"
 
 
 def test_a_stop_is_recorded_and_the_restart_reports_no_gap(installed: Installed) -> None:
