@@ -163,8 +163,8 @@ jobs:
         if: failure()
         shell: powershell
         run: |
-          Get-WinEvent -FilterHashtable @{LogName = 'Application'; ProviderName = 'Prohori'} `
-            -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+          Get-EventLog -LogName Application -Source Prohori -Newest 10 -ErrorAction SilentlyContinue |
+            Format-List TimeGenerated, Message
       - name: Nothing of Prohori is left behind
         if: always()
         shell: powershell

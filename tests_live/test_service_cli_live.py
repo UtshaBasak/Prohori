@@ -106,6 +106,8 @@ def test_uninstall_removes_its_own_folder_at_once() -> None:
     assert "Undone first: 0 containment action(s)" in text
     assert not installer.query().installed
     assert not pipe.service_available()
+    if LAYOUT.install_dir.exists():
+        print(f"still there: {sorted(str(p) for p in LAYOUT.install_dir.rglob('*'))}")
     assert not LAYOUT.install_dir.exists()  # moved aside, not left for a restart
     assert LAYOUT.audit_dir.is_dir()  # the audit log is kept
     install_prefix = f"\\??\\{LAYOUT.install_dir}\\".lower()

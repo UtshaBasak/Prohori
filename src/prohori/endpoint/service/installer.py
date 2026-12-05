@@ -207,6 +207,9 @@ def install(source: Path, user_sid: str | None, layout: Layout = DEFAULT_LAYOUT)
     if query().installed:
         msg = "the Prohori service is already installed; uninstall it first"
         raise InstallError(msg)
+    if pending_in(layout.install_dir):
+        msg = "files of an earlier Prohori are deleted at the next restart; restart Windows first"
+        raise InstallError(msg)
     with contextlib.suppress(pywintypes.error):
         acl.enable_privileges()
     _copy_build(source, layout)
@@ -230,6 +233,28 @@ def stop(timeout: float = 60) -> ServiceState:
     return _wait("stopped", timeout)
 
 
+SESSION_MANAGER = "SYSTEM\\CurrentControlSet\\Control\\Session Manager"
+
+
+def _delete_at_restart(path: Path) -> None:
+    win32api.MoveFileEx(
+        str(path),
+        None,  # type: ignore[arg-type]  # None: delete at the next restart
+        win32con.MOVEFILE_DELAY_UNTIL_REBOOT,
+    )
+
+
+def pending_in(folder: Path) -> list[str]:
+    """Files under ``folder`` that Windows will delete at the next restart."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SESSION_MANAGER) as key:
+            value = winreg.QueryValueEx(key, "PendingFileRenameOperations")[0]
+    except OSError:
+        return []
+    prefix = f"\\??\\{folder}\\".casefold()
+    return [str(v) for v in value if str(v).casefold().startswith(prefix)]
+
+
 def _remove_later(path: Path) -> None:
     """Delete ``path`` now.
 
@@ -249,6 +274,7 @@ def _remove_later(path: Path) -> None:
     aside = path.with_name(f"{path.name}.removed-{secrets.token_hex(4)}")
     aside.mkdir()
     moved: list[Path] = []
+    stuck: list[Path] = []
     for item in sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         if item.is_dir():
             item.rmdir()
@@ -257,15 +283,21 @@ def _remove_later(path: Path) -> None:
             item.unlink()
         except OSError:
             target = aside / f"{len(moved)}-{item.name}"
-            item.replace(target)
-            moved.append(target)
+            try:
+                item.replace(target)
+            except OSError:
+                # Held without permission to rename: it can only go at the next restart, and
+                # install refuses until then (see pending_in).
+                stuck.append(item)
+            else:
+                moved.append(target)
+    if stuck:
+        for item in stuck:
+            _delete_at_restart(item)
+        return
     path.rmdir()
     for item in [*moved, aside]:
-        win32api.MoveFileEx(
-            str(item),
-            None,  # type: ignore[arg-type]  # None: delete at the next restart
-            win32con.MOVEFILE_DELAY_UNTIL_REBOOT,
-        )
+        _delete_at_restart(item)
 
 
 def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> None:
