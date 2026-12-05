@@ -106,7 +106,8 @@ jobs:
         with:
           name: prohori-service-windows-x64
           path: prohori-service-windows-x64.zip
-          retention-days: 14
+          # builds of main are what owners download before a release carries one (docs/ENDPOINT.md)
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 90 }}
           if-no-files-found: error
 
   service-attest:
@@ -155,7 +156,9 @@ jobs:
         env:
           PROHORI_LIVE_OS_TESTS: "1"
           PROHORI_SERVICE_BUILD: ${{ runner.temp }}\build\prohori-service
-        run: uv run pytest tests_live/test_service_live.py -v -s -p no:cacheprovider
+        run: >-
+          uv run pytest tests_live/test_service_cli_live.py tests_live/test_service_live.py
+          -v -s -p no:cacheprovider
       - name: Nothing of Prohori is left behind
         if: always()
         shell: powershell
@@ -168,6 +171,11 @@ jobs:
           }
           foreach ($dir in "C:\Program Files\Prohori", "C:\ProgramData\Prohori") {
             if (Test-Path $dir) { $left += $dir }
+          }
+          $users = @(Get-LocalUser -Name "prohori-*" -ErrorAction SilentlyContinue)
+          foreach ($user in $users) {
+            Remove-LocalUser -Name $user.Name
+            $left += "the test account $($user.Name)"
           }
           if ($left.Count -gt 0) { throw "left behind: $($left -join ', ')" }
           Write-Host "Nothing of Prohori is left on the runner."
