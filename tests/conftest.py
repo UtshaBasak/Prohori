@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """Settings every test shares."""
 
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -10,6 +11,9 @@ import pytest
 from keyring.backend import KeyringBackend
 
 from prohori.endpoint.os import windows as windows_backend
+
+#: Windows-only test modules, left out elsewhere (their platform asserts would fail).
+collect_ignore = [] if sys.platform == "win32" else ["unit/endpoint/test_service_pipe.py"]
 
 
 @pytest.fixture(autouse=True)
@@ -63,3 +67,14 @@ def no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
     so a test that forgets to pass FakeOS or fakes fails instead of suspending or blocking
     something on the developer's machine."""
     monkeypatch.setattr(windows_backend, "REAL_MACHINE_BLOCKED", True)
+
+
+@pytest.fixture(autouse=True)
+def no_real_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may talk to a Prohori service installed on the PC running the tests: the
+    production pipe name is refused, so `respond undo` and friends fall back to what the test
+    injected. Real pipe round trips use random names."""
+    if sys.platform == "win32":
+        from prohori.endpoint.service import pipe
+
+        monkeypatch.setattr(pipe, "PRODUCTION_PIPE_BLOCKED", True)

@@ -1886,7 +1886,7 @@ differently.
   behaviour back). This relies on joblib internals; a test loads a freshly saved joblib model
   through them so an upgrade fails loudly. Static scanning with `pickletools` was rejected: joblib writes raw array bytes inside
   the pickle stream, which stops the scan. `scan_joblib` lists what a file asks for, standing in
-  a harmless object for refused globals, which step 63's `prohori model scan` builds on.
+  a harmless object for refused globals, which step 63's (now step 56's) `prohori model scan` builds on.
 - **Versions.** The sidecar records Python, scikit-learn, numpy and pandas; loading refuses a
   different major or minor version before any byte is deserialised, unless
   `--allow-version-mismatch` (a warning). 1.0 sidecars recorded scikit-learn only: it is
@@ -2292,8 +2292,8 @@ destination in `extra` until these fields existed and promised to move it before
 - **4688 is mapped** to the same `process.created` fields (template checked on Microsoft Learn).
 - **Four starter rules, defanged.** PRH-PROC-001 to 004 cover encoded PowerShell, an Office
   application or browser starting a shell, a new service, and lsass or SAM credential access;
-  their fixtures and the simulator never contain a command that does anything. Step 48 extends
-  them.
+  their fixtures and the simulator never contain a command that does anything. Step 48 (now
+  step 62) extends them.
 - **A host scenario.** `windows-intrusion` (Sysmon and Security on one workstation) has no
   attacking address, so its attack lists no sources; tests that look for incidents about an
   attacker use the host instead. Its background has two known false positives on purpose (a
@@ -2912,7 +2912,7 @@ limit are dropped with a report, not queued.
 - **Status:** Accepted
 
 **Context.** Prohori is to become a real-time defender for the owner's own Windows PC
-(v1.3.0 to v1.7.0). Code that acts on a real PC can do real damage, so the design, the safety
+(v1.3.0 to v1.7.0; v1.8.0 since the 2026-12-05 reordering). Code that acts on a real PC can do real damage, so the design, the safety
 rules and the policy format come first, before any code touches the operating system.
 [ENDPOINT.md](ENDPOINT.md) has the threat model, the coverage table and the safety rules.
 
@@ -3030,7 +3030,7 @@ late and be dropped.
 dropped (and counted). One Windows channel delivers in order, but the live sensors (step 46)
 merge several channels (Sysmon, Security, PowerShell) whose events can interleave out of
 order; step 46 must either merge them with a small bounded lateness or measure the drops. The
-benchmark leaves out reading events from Windows; the drills (step 67) measure the whole chain.
+benchmark leaves out reading events from Windows; the drills (step 67, now step 75) measure the whole chain.
 
 ## ADR-0063: The tamper-evident audit log (step 43)
 
@@ -3171,3 +3171,56 @@ that tests never act on the developer's or the owner's PC (R8, R12).
 **Consequences.** The engine can contain and undo on Windows, but nothing runs it on a user's PC
 until the service (step 45). A restored `Run` value is written as `REG_SZ`. The lock screen will
 not work from a service in session 0; step 45 must reach the user's session.
+
+## ADR-0066: The service core and its named pipe (step 45, part A)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** The sensors and the response engine must run all the time with the rights they need,
+while everything the user or an AI agent runs stays unprivileged (R6). Step 45 is split: part A is
+the service core, its protocol and the named pipe; part B is the Windows service wrapper, the
+frozen build, installing and uninstalling, the folder permissions and the live install test.
+
+**Decision.**
+
+- **A platform-neutral core.** `ServiceCore` owns the response engine, the low-latency path and
+  the audit log, answers requests, and exposes `start`, `tick`, `on_stop` and `on_power` for the
+  Windows wrapper to call. It is tested on `FakeOS` with a loopback client.
+- **Protocol v1:** a 4-byte big-endian length and UTF-8 JSON (`v`, `id`, `cmd`, `args`); requests
+  up to 64 KiB, answers up to 1 MiB; an oversized announcement is refused before the body is
+  read; malformed JSON, an unknown version or command become error answers, never a crash. No
+  request carries a path: the service only uses its own folders (no confused deputy).
+- **Permissions by elevation, from the caller's token.** The pipe reads the caller's token by
+  impersonating it at identification level after reading the frame header (Windows requires a
+  read first), reverting in a `finally`, and takes `TokenElevation`, not Administrators
+  membership. `undo`, `release_all`, `reset_breaker`, `reload_policy` and `stop` need elevation;
+  `ping`, `status` and `actions` do not. Elevated requests are recorded with the caller's SID.
+- **Mode and allow changes go through the policy file** (administrators only) and an elevated
+  reload; an invalid file keeps the policy in force. There is no `set_mode` command, so the file
+  stays the only source of truth.
+- **The pipe:** DACL `D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;<installing user>)`,
+  `PIPE_REJECT_REMOTE_CLIENTS`, `FILE_FLAG_FIRST_PIPE_INSTANCE` (a taken name stops the service
+  rather than sharing it), four instances, a 5-second deadline per read and write. Handles stay
+  `PyHANDLE` objects (an int conversion lets the object close the handle).
+- **The client verifies the server** before sending anything: `GetNamedPipeServerProcessId`, then
+  the server's executable must be under `C:\Program Files\Prohori`; it connects at
+  identification level. A fake server gets a warning and nothing.
+- **Heartbeats** every minute, kind `heartbeat` with phases `start`, `beat`, `stop`, `sleep`,
+  `wake`. A start whose last heartbeat is older than three intervals and is not `stop` or
+  `sleep` records and reports a gap, so shutdowns and sleep are never reported.
+- **The command group is `prohori service`**, not `agent`, so it is never confused with the AI
+  agents Prohori guards (`prohori agents` later).
+- **`respond undo` and `release --all` go through the service when it runs** (it holds the audit
+  log lock); otherwise they act directly as in ADR-0065.
+- **Tests never reach an installed service:** an autouse fixture blocks the production pipe name;
+  real pipe tests use random names and assert nothing about elevation (developer PCs run
+  unelevated, GitHub runners elevated). `pywin32` (PSF) joins the `endpoint` extra on Windows.
+- **The audit key for the service** is decided in part B: a key file in
+  `C:\ProgramData\Prohori` readable only by SYSTEM and Administrators, so an elevated command
+  line can still verify the journal while the service is stopped.
+
+**Consequences.** Nothing runs in the background until part B installs the service. A local client
+allowed by the DACL can hold the four pipe instances for five seconds each and slow others down,
+but cannot make the service act. The named-pipe module is Windows only; its tests run in the
+Windows CI job and it is left out of the Linux coverage measured by SonarCloud.

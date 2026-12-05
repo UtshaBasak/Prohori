@@ -9,7 +9,7 @@ targets, the policy file and how to recover.
 > **Status: design and policy only.** Today Prohori reads and checks a policy file
 > (`prohori policy validate`) and shows what it would decide for an alert (`prohori policy
 > explain`). Nothing watches or acts on your PC yet. The sensors, the response engine and the
-> service arrive in v1.3.0 to v1.7.0 ([roadmap](../README.md#roadmap)).
+> service arrive in v1.3.0 to v1.8.0 ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -24,6 +24,7 @@ targets, the policy file and how to recover.
 - [Scenarios](#scenarios)
 - [The audit log](#the-audit-log)
 - [The response engine](#the-response-engine)
+- [The service](#the-service)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -50,7 +51,7 @@ Prohori adds to Windows Security; it does not replace it.
   audit log and a heartbeat make that visible; Defender's tamper protection stays the strong
   layer.
 - **Other systems.** macOS needs a paid Apple entitlement for real-time monitoring, so it gets
-  posture checks only. Linux gets the same defenses in v1.7.0.
+  posture checks only. Linux gets the same defenses in v1.8.0.
 
 ## Threats covered
 
@@ -60,47 +61,47 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 
 | Code | Threat | Planned for | Coverage |
 | --- | --- | --- | --- |
-| S1.1 | Worms | v1.4.0, v1.5.0 | N, W |
-| S1.2 | Trojans | v1.4.0, v1.6.0 | N, W |
-| S1.3 | Ransomware | v1.4.0 | N, W |
-| S1.4 | Rootkits | v1.3.0 to v1.5.0 | W; P for hidden processes |
-| S1.5 | Spyware | v1.5.0 | N for credential stores, D for camera and microphone; X screen capture |
-| S1.6 | Keyloggers | v1.5.0 | P (no supported Windows interface lists global keyboard hooks) |
-| S1.7 | Adware | v1.4.0, v1.6.0 | N |
-| S1.8 | Cryptojackers | v1.4.0 | N |
-| S1.9 | Botnets | v1.4.0 | N |
-| S1.10 | Fileless malware | v1.4.0 | N, W |
-| S1.11 | Logic bombs | v1.4.0 | N |
-| S1.12 | Phishing and social engineering | v1.6.0 | N; X download sandbox |
-| S1.13 | Zero-day exploits | v1.3.0 to v1.7.0 | P, W |
-| S2.1 | Polymorphic evasion by AI-driven malware | v1.4.0, v1.7.0 | N |
-| S2.2 | Autonomous vulnerability hunting | v1.4.0 | N |
-| S2.3 | Living-off-the-land tools | v1.4.0 | N |
-| S2.4 | Indirect prompt injection | v1.6.0 | N for content routed through Prohori, P otherwise |
-| S2.5 | Compute and bandwidth hijacking | v1.4.0 | N |
-| S2.6 | Coordinated agent swarms | v1.4.0, v1.7.0 | N |
+| S1.1 | Worms | v1.6.0, v1.7.0 | N, W |
+| S1.2 | Trojans | v1.5.0, v1.6.0 | N, W |
+| S1.3 | Ransomware | v1.6.0 | N, W |
+| S1.4 | Rootkits | v1.3.0, v1.6.0, v1.7.0 | W; P for hidden processes |
+| S1.5 | Spyware | v1.7.0 | N for credential stores, D for camera and microphone; X screen capture |
+| S1.6 | Keyloggers | v1.7.0 | P (no supported Windows interface lists global keyboard hooks) |
+| S1.7 | Adware | v1.5.0, v1.6.0 | N |
+| S1.8 | Cryptojackers | v1.6.0 | N |
+| S1.9 | Botnets | v1.6.0 | N |
+| S1.10 | Fileless malware | v1.6.0 | N, W |
+| S1.11 | Logic bombs | v1.6.0 | N |
+| S1.12 | Phishing and social engineering | v1.5.0, v2.0.0 | N; X download sandbox |
+| S1.13 | Zero-day exploits | v1.3.0, v1.6.0, v1.8.0 | P, W |
+| S2.1 | Polymorphic evasion by AI-driven malware | v1.6.0, v1.8.0 | N |
+| S2.2 | Autonomous vulnerability hunting | v1.6.0 | N |
+| S2.3 | Living-off-the-land tools | v1.6.0 | N |
+| S2.4 | Indirect prompt injection | v1.4.0 | N for content routed through Prohori, P otherwise |
+| S2.5 | Compute and bandwidth hijacking | v1.6.0 | N |
+| S2.6 | Coordinated agent swarms | v1.6.0, v1.8.0 | N |
 | S2.7 | Log tampering and self-concealment | v1.3.0 | N for Prohori's log, D for Windows logs |
-| S2.8 | Spear-phishing and deepfakes | v1.6.0 | P; X deepfake media |
-| S3.1 | Your AI assistant deleting too much | v1.6.0 | N for guarded agents |
-| S3.2 | Configuration and registry corruption | v1.6.0 | N |
-| S3.3 | Unsafe shortcuts to finish a task | v1.3.0, v1.6.0 | N |
-| S3.4 | Made-up fixes and cover-ups | v1.3.0, v1.6.0 | N |
-| S3.5 | Secrets handled carelessly | v1.6.0 | N |
-| S3.6 | Messages or uploads sent by mistake | v1.6.0 | N |
-| S3.7 | Fast, compounding mistakes | v1.6.0 | N |
-| S3.8 | Poisoned agent memory files | v1.6.0 | N |
-| S4.1 | Compromised packages, dependency confusion | v1.6.0 | N, D |
-| S4.2 | MCP server and tool poisoning | v1.6.0 | N |
-| S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.6.0 | N |
-| S4.4 | Hijacked browser extensions | v1.6.0 | D, N; X extension storage isolation |
-| S5.1 | Cookie and sign-in token theft | v1.5.0 | N (on the first read, not before) |
-| S5.2 | ARP, DNS and rogue Wi-Fi interception | v1.5.0 | N, W; X TLS-downgrade blocking |
-| S5.3 | Attacks spreading from other devices on the network | v1.5.0 | N, W |
-| S5.4 | Stolen API keys and cloud quota | v1.5.0, v1.6.0 | P; X per-key spend for every app |
-| S6.1 | Malicious USB devices posing as keyboards | v1.5.0 | N; X typing-speed detection |
-| S6.2 | UEFI and BIOS bootkits | v1.3.0, v1.5.0 | D, W |
-| S6.3 | DMA attacks | v1.3.0, v1.5.0 | W, D |
-| S6.4 | Evil maid and cold boot | v1.5.0 | P; X clearing memory on sleep |
+| S2.8 | Spear-phishing and deepfakes | v1.4.0, v1.5.0 | P; X deepfake media |
+| S3.1 | Your AI assistant deleting too much | v1.4.0 | N for guarded agents |
+| S3.2 | Configuration and registry corruption | v1.4.0 | N |
+| S3.3 | Unsafe shortcuts to finish a task | v1.3.0, v1.4.0 | N |
+| S3.4 | Made-up fixes and cover-ups | v1.3.0, v1.4.0 | N |
+| S3.5 | Secrets handled carelessly | v1.4.0 | N |
+| S3.6 | Messages or uploads sent by mistake | v1.4.0 | N |
+| S3.7 | Fast, compounding mistakes | v1.4.0 | N |
+| S3.8 | Poisoned agent memory files | v1.4.0 | N |
+| S4.1 | Compromised packages, dependency confusion | v1.5.0 | N, D |
+| S4.2 | MCP server and tool poisoning | v1.4.0 | N |
+| S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.5.0 | N |
+| S4.4 | Hijacked browser extensions | v1.5.0 | D, N; X extension storage isolation |
+| S5.1 | Cookie and sign-in token theft | v1.7.0 | N (on the first read, not before) |
+| S5.2 | ARP, DNS and rogue Wi-Fi interception | v1.7.0 | N, W; X TLS-downgrade blocking |
+| S5.3 | Attacks spreading from other devices on the network | v1.7.0 | N, W |
+| S5.4 | Stolen API keys and cloud quota | v1.4.0, v1.7.0 | P; X per-key spend for every app |
+| S6.1 | Malicious USB devices posing as keyboards | v1.7.0 | N; X typing-speed detection |
+| S6.2 | UEFI and BIOS bootkits | v1.3.0, v1.7.0 | D, W |
+| S6.3 | DMA attacks | v1.3.0, v1.7.0 | W, D |
+| S6.4 | Evil maid and cold boot | v1.7.0 | P; X clearing memory on sleep |
 
 ### What is left out
 
@@ -136,7 +137,7 @@ Every endpoint feature follows these rules. A feature that cannot follow one is 
 
 ## Speed targets
 
-Checked by the drills in v1.7.0:
+Checked by the drills in v1.8.0:
 
 | From | To | 95th percentile |
 | --- | --- | --- |
@@ -162,7 +163,7 @@ Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`,
 | 0.20 ms | 0.24 ms | 0.32 ms | 0.53 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
-This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills in v1.7.0
+This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills in v1.8.0
 measure the whole chain on a real machine.
 
 ## How it fits together
@@ -227,7 +228,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, `%USERPROFILE%\.ssh`, any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The AI-agent guard and the ransomware defenses use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
-| `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.4.0. |
+| `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
 
 Ids are unique across `allow`, `playbooks` and `quotas`. A `never_touch` key is refused: the
 list is built in.
@@ -431,14 +432,14 @@ have nothing to undo.
 ```powershell
 prohori respond list --dir C:\ProgramData\Prohori\audit
 prohori respond list --dir C:\ProgramData\Prohori\audit --all -f json
-prohori respond undo act-42 --dir C:\ProgramData\Prohori\audit
-prohori respond release --all --dir C:\ProgramData\Prohori\audit
+prohori respond undo act-42
+prohori respond release --all
 prohori respond recovery-script -o prohori-recover.ps1
 ```
 
-`undo` and `release` need an administrator prompt (firewall rules) and the audit key in the
-credential store; they never create a key, and they refuse to act when the audit log does not
-verify.
+`undo` and `release` need an administrator prompt. When the service runs they go through it
+([The service](#the-service)); otherwise they need `--dir` and the audit key in the credential
+store, never create a key, and refuse to act when the audit log does not verify.
 
 **Measured on a real Windows machine** (the `Endpoint live` workflow, on every change to the
 endpoint code): suspending a process through the engine, with the audit log syncing every record
@@ -490,6 +491,51 @@ path and SHA-256, so it can be restored by hand.
 **Prohori limits itself (R5).** More than 10 enforced actions in one minute trip a breaker: from
 then on Prohori proposes instead of acting, raises a `PRH-SELF-001` alert, and stays that way,
 across restarts, until you reset it. Actions you approve do not count.
+
+## The service
+
+The service is the part of Prohori that runs all the time in the background, with the rights it
+needs, while everything you (or an AI agent) run stays unprivileged. Its core is built and
+tested; installing it as a Windows service, with its own copy of Python, comes next (the second
+part of step 45). Until then nothing runs in the background.
+
+```powershell
+prohori service status
+prohori service status -f json
+```
+
+**What it does.** It owns the response engine, the low-latency path and the audit log. At start
+it writes a heartbeat record, undoes actions whose outcome was never recorded and ends timed
+actions whose time is up; then it writes a heartbeat every minute and checks expiry every 30
+seconds.
+
+**"Prohori was stopped without notice."** If the last heartbeat before a start is more than three
+minutes old and was not followed by a stop or a sleep record, something stopped Prohori without
+warning (it was killed, or the PC lost power). That gap is recorded and shown by `prohori service
+status`. Shutting down, restarting or sleeping writes its own record first, so it is never reported
+as a gap.
+
+**How programs talk to it.** Through a named pipe, `\\.\pipe\prohori-service-v1`, with a small
+versioned protocol (JSON messages with a length in front; requests up to 64 KiB, answers up to
+1 MiB). Only SYSTEM, Administrators and the user who installed Prohori may connect; network
+logons are refused, and so are clients on other machines.
+
+- **Weakening protection needs an administrator prompt.** Undoing actions, releasing everything,
+  resetting the self-limit, reloading the policy and stopping the service are refused unless the
+  caller's token is elevated (Prohori reads the elevation from the caller's own token, not from
+  group membership, which a normal admin session also shows). Reading the status and the list of
+  actions is open to the allowed users.
+- **No request names a file.** The service only uses its own folders, so a program cannot make it
+  open a path of its choosing.
+- **The policy file stays the only source of truth.** To change the mode or an allow entry, edit
+  the policy file (only administrators can) and reload it. A file with a mistake is refused and
+  the policy in force stays; `status` shows the problem.
+- **The client checks the server.** Any program could create a pipe with Prohori's name before
+  the service starts, to show a fake "protected" status or swallow your commands. The command
+  line asks Windows which program serves the pipe and refuses (with a warning) unless it is the
+  installed service under `C:\Program Files\Prohori`.
+- **While the service runs, `prohori respond undo` and `release --all` go through it**, because it
+  holds the audit log. Without the service they act directly, as before.
 
 ## Recovery
 
@@ -545,8 +591,10 @@ Before you install the service or turn on `enforce`, create a System Restore poi
   Isolation is checked by adding its rule disabled, since enabling it would cut the test machine
   off.
 - A restored `Run` value is written back as a plain string (`REG_SZ`), whatever its type was.
-- Locking the screen will not work from a service in session 0; step 45 decides how the service
-  reaches the user's session.
+- Locking the screen will not work from a service in session 0; the Windows service wrapper (the
+  second part of step 45) decides how the service reaches the user's session.
+- A local program allowed to connect can hold the service's few pipe connections open for up to
+  five seconds each; it slows other clients down but cannot make the service act.
 - `disable_persistence` handles `Run`/`RunOnce` values and Startup-folder items; scheduled tasks
   and services wait for sensors that name them.
 - Proposals (`ask`) are kept in memory; the service and its approval window come later.

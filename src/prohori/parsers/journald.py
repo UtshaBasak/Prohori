@@ -18,7 +18,7 @@ Journal field             Use
                           that are not valid UTF-8) is decoded with replacement characters
 ========================  ===================================================================
 
-The Linux sensors of step 68 read the journal live and reuse this mapping.
+The Linux sensors of step 77 read the journal live and reuse this mapping.
 """
 
 from datetime import UTC, datetime, timedelta

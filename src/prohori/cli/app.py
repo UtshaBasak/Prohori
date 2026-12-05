@@ -25,6 +25,7 @@ from prohori.cli.report import report_command
 from prohori.cli.respond import respond_app
 from prohori.cli.rules import rules_app
 from prohori.cli.score import score_command
+from prohori.cli.service import service_app
 from prohori.cli.simulate import simulate_command
 from prohori.cli.triage import triage_command
 from prohori.rules import builtin_rules_dir
@@ -97,6 +98,7 @@ app.add_typer(pipeline_app)
 app.add_typer(policy_app)
 app.add_typer(audit_app)
 app.add_typer(respond_app)
+app.add_typer(service_app)
 
 
 def main() -> None:

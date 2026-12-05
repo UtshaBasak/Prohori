@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The service core: what the Prohori service does, without the Windows service around it.
+
+It owns the response engine, the low-latency path and the audit log, and answers requests from
+clients. The Windows service (step 45b) only starts it, calls :meth:`ServiceCore.tick` once a
+second, passes on shutdown and power events, and serves the named pipe; everything that decides
+anything is here, so it is tested on ``FakeOS``.
+
+- **Starting** writes a ``heartbeat`` record (``phase: start``), undoes actions whose outcome was
+  never recorded and ends timed actions whose time is up.
+- **A heartbeat** is written every ``heartbeat_interval``. At the next start, a last heartbeat
+  that is neither a ``stop`` nor a ``sleep`` and lies more than three intervals back means
+  Prohori was stopped without notice (killed, or the PC lost power): that gap is recorded and
+  shown by ``status``. A shutdown, a restart or sleep writes its own record first, so they are
+  never reported as gaps.
+- **Permissions.** Who may connect at all is decided by the pipe's access list. Commands that
+  weaken protection or change what Prohori did (undo, release, resetting the self-limit,
+  reloading the policy, stopping) need an elevated caller; reading the status and the actions
+  does not.
+- **The policy file is the only source of truth.** Changing the mode or an allow entry means
+  editing the policy file (which only administrators can change) and asking for a reload; an
+  invalid file is refused and the policy in force stays.
+"""
+
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from prohori.endpoint.audit import AuditLog, read_records
+from prohori.endpoint.os import OperatingSystem
+from prohori.endpoint.pipeline import EndpointPath
+from prohori.endpoint.policy import DEFAULT_POLICY, Policy, PolicyFileError, load_policy
+from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
+from prohori.endpoint.service.protocol import PROTOCOL_VERSION, ErrorCode, Request, Response
+from prohori.rules import CompiledRule
+from prohori.schema import Alert, Event
+from prohori.version import __version__
+
+DEFAULT_HEARTBEAT = timedelta(minutes=1)
+DEFAULT_EXPIRE_EVERY = timedelta(seconds=30)
+#: A gap longer than this many heartbeats, with no stop or sleep record before it, is reported.
+GAP_HEARTBEATS = 3
+
+
+@dataclass(frozen=True)
+class Caller:
+    """Who sent a request, as the transport established it (never as the request claims)."""
+
+    user: str | None
+    elevated: bool
+    pid: int | None = None
+
+
+@dataclass(frozen=True)
+class Gap:
+    since: datetime
+    until: datetime
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "since": self.since.isoformat(),
+            "until": self.until.isoformat(),
+            "seconds": int((self.until - self.since).total_seconds()),
+        }
+
+
+def _time(text: object) -> datetime | None:
+    if not isinstance(text, str):
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+Handler = Callable[["ServiceCore", Request, Caller], Any]
+
+
+class CommandError(Exception):
+    def __init__(self, code: ErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class ServiceCore:
+    """Runs on ``machine``, records in ``audit``, follows the policy in ``policy_file``."""
+
+    def __init__(
+        self,
+        machine: OperatingSystem,
+        audit: AuditLog,
+        rules: Sequence[CompiledRule],
+        *,
+        policy_file: Path | None = None,
+        heartbeat_interval: timedelta = DEFAULT_HEARTBEAT,
+        expire_every: timedelta = DEFAULT_EXPIRE_EVERY,
+        engine_options: dict[str, Any] | None = None,
+    ) -> None:
+        self.machine = machine
+        self.audit = audit
+        self.policy_file = policy_file
+        self.heartbeat_interval = heartbeat_interval
+        self.expire_every = expire_every
+        self.policy_problems: tuple[str, ...] = ()
+        policy = self._read_policy() or DEFAULT_POLICY
+        self.engine = ResponseEngine(machine, audit, policy, **(engine_options or {}))
+        self.path = EndpointPath(machine, rules, policy, audit=audit)
+        self.started = machine.now()
+        self.raised: list[Alert] = []
+        self.stop_requested = False
+        self.gap = self._find_gap()
+        self._last_beat = self.started
+        self._last_expire = self.started
+
+    # ------------------------------------------------------------------ life cycle
+
+    def _find_gap(self) -> Gap | None:
+        last: dict[str, Any] | None = None
+        for record in read_records(self.audit.directory):
+            if record.get("kind") == "heartbeat" and isinstance(record.get("data"), dict):
+                last = record
+        if last is None:
+            return None
+        when = _time(last.get("time"))
+        phase = last["data"].get("phase")
+        if when is None or phase in {"stop", "sleep"}:
+            return None
+        if self.started - when > self.heartbeat_interval * GAP_HEARTBEATS:
+            return Gap(when, self.started)
+        return None
+
+    def start(self) -> list[UndoResult]:
+        """Record the start (and any gap), then settle what the journal left open."""
+        data: dict[str, Any] = {"phase": "start", "version": __version__}
+        if self.gap is not None:
+            data["gap"] = self.gap.as_dict()
+        if self.policy_problems:
+            data["policy_problems"] = list(self.policy_problems)
+        self.audit.append("heartbeat", data)
+        return self.engine.recover() + self.engine.expire()
+
+    def tick(self) -> None:
+        """Call about once a second: heartbeats and expiry when due."""
+        now = self.machine.now()
+        if now - self._last_beat >= self.heartbeat_interval:
+            self.audit.append("heartbeat", {"phase": "beat"})
+            self._last_beat = now
+        if now - self._last_expire >= self.expire_every:
+            self.engine.expire()
+            self._last_expire = now
+
+    def on_stop(self, reason: str) -> None:
+        """The service is stopping (a user stop, a shutdown or a restart)."""
+        self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
+
+    def on_power(self, state: str) -> None:
+        """The PC is going to sleep or waking up (``sleep`` or ``wake``)."""
+        if state not in {"sleep", "wake"}:
+            msg = f"unknown power state {state!r}"
+            raise ValueError(msg)
+        self.audit.append("heartbeat", {"phase": state})
+        if state == "wake":
+            self._last_beat = self.machine.now()
+
+    def feed(self, events: Iterable[Event]) -> None:
+        """Run events through the rules, the policy and the response engine."""
+        for response in self.path.feed(events):
+            handled = self.engine.handle(response)
+            self.raised.extend(handled.raised)
+
+    # ------------------------------------------------------------------ policy
+
+    def _read_policy(self) -> Policy | None:
+        if self.policy_file is None or not self.policy_file.exists():
+            self.policy_problems = ()
+            return None
+        try:
+            policy = load_policy(self.policy_file)
+        except PolicyFileError as error:
+            self.policy_problems = tuple(e.format(error.file.name) for e in error.errors)
+            return None
+        self.policy_problems = ()
+        return policy
+
+    def reload_policy(self) -> dict[str, Any]:
+        policy = self._read_policy()
+        if policy is None and self.policy_problems:
+            return {"reloaded": False, "problems": list(self.policy_problems)}
+        policy = policy or DEFAULT_POLICY
+        self.engine.context = replace(self.engine.context, policy=policy)
+        self.path.policy = policy
+        self.audit.append("note", {"event": "policy reloaded", "mode": policy.mode.value})
+        return {"reloaded": True, "mode": policy.mode.value, "problems": []}
+
+    # ------------------------------------------------------------------ requests
+
+    def handle(self, request: Request, caller: Caller) -> Response:
+        """Answer one request. Never raises: every failure becomes an error answer."""
+        entry = COMMANDS.get(request.cmd)
+        if entry is None:
+            return Response.failure(request.id, ErrorCode.UNKNOWN_COMMAND, request.cmd)
+        handler, needs_elevation = entry
+        if needs_elevation and not caller.elevated:
+            message = (
+                f"{request.cmd} changes Prohori's protection; run it from an administrator prompt"
+            )
+            return Response.failure(request.id, ErrorCode.NOT_PERMITTED, message)
+        try:
+            result = handler(self, request, caller)
+        except CommandError as error:
+            return Response.failure(request.id, error.code, str(error))
+        except Exception as error:
+            self.audit.append("note", {"event": "request failed", "cmd": request.cmd})
+            return Response.failure(request.id, ErrorCode.FAILED, str(error)[:500])
+        if needs_elevation:
+            self.audit.append("note", {"event": "request", "cmd": request.cmd, "user": caller.user})
+        return Response(request.id, ok=True, result=result)
+
+    def status(self) -> dict[str, Any]:
+        policy = self.engine.context.policy
+        return {
+            "version": __version__,
+            "protocol": PROTOCOL_VERSION,
+            "started": self.started.isoformat(),
+            "mode": policy.mode.value,
+            "policy_problems": list(self.policy_problems),
+            "breaker_tripped": self.engine.breaker.tripped,
+            "in_effect": len(self.engine.in_effect()),
+            "proposals": len(self.engine.proposals),
+            "journal_problems": list(self.engine.journal_problems),
+            "last_gap": self.gap.as_dict() if self.gap else None,
+            "audit_seq": self.audit.seq,
+        }
+
+
+def _undo_results(results: list[UndoResult]) -> list[dict[str, Any]]:
+    return [
+        {"id": r.record.id, "action": r.record.action, "ok": r.ok, "detail": r.detail}
+        for r in results
+    ]
+
+
+def _cmd_ping(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401 - JSON
+    return {"version": __version__, "protocol": PROTOCOL_VERSION}
+
+
+def _cmd_status(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    return core.status()
+
+
+def _cmd_actions(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    show_all = request.args.get("all") is True
+    actions = core.engine.actions.values() if show_all else core.engine.in_effect()
+    return [a.as_dict() for a in actions]
+
+
+def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    action_id = request.args.get("id")
+    if not isinstance(action_id, str) or action_id not in core.engine.actions:
+        raise CommandError(ErrorCode.NOT_FOUND, f"no action {action_id!r} in the journal")
+    return _undo_results([core.engine.undo(action_id, UndoReason.USER)])
+
+
+def _cmd_release_all(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    return _undo_results(core.engine.release_all())
+
+
+def _cmd_reset_breaker(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    core.engine.reset_breaker()
+    return {"breaker_tripped": False}
+
+
+def _cmd_reload_policy(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    return core.reload_policy()
+
+
+def _cmd_stop(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    core.stop_requested = True
+    return {"stopping": True}
+
+
+#: Every command, and whether it needs an elevated caller.
+COMMANDS: dict[str, tuple[Handler, bool]] = {
+    "ping": (_cmd_ping, False),
+    "status": (_cmd_status, False),
+    "actions": (_cmd_actions, False),
+    "undo": (_cmd_undo, True),
+    "release_all": (_cmd_release_all, True),
+    "reset_breaker": (_cmd_reset_breaker, True),
+    "reload_policy": (_cmd_reload_policy, True),
+    "stop": (_cmd_stop, True),
+}
