@@ -19,6 +19,7 @@ from prohori.endpoint.audit.log import (
     AuditRecord,
     archive_name,
     log_files,
+    read_records,
 )
 from prohori.endpoint.audit.verify import Problem, Report, verify
 
@@ -39,5 +40,6 @@ __all__ = [
     "archive_name",
     "key_id",
     "log_files",
+    "read_records",
     "verify",
 ]

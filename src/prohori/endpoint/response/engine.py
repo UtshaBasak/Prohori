@@ -1,0 +1,342 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The response engine: carries out policy decisions, records them, and undoes them.
+
+- **Only** ``enforce`` **acts.** An ``ask`` decision becomes a :class:`Proposal` that acts only
+  when approved; ``observe`` and ``nothing`` do nothing.
+- **Every action is checked again** against the machine as it is now (the process is still the
+  one the alert named, it is not on the never-touch list, the file is not in a protected
+  folder), journaled with its undo, and only then carried out.
+- **Timed actions** (network blocks, isolation, lowered priority) end when their playbook's
+  ``ttl`` passes: :meth:`ResponseEngine.expire` undoes them. The service calls it at start and on
+  a timer.
+- **Prohori limits itself** (R5): more than ``breaker_limit`` enforced actions within
+  ``breaker_window`` trip the breaker. From then on ``enforce`` decisions become proposals, a
+  ``PRH-SELF-001`` alert is raised, and it stays so, across restarts, until the user resets it.
+- **The journal is only trusted when the audit log checks out.** At start the log is verified;
+  if it is broken, the actions it lists are not acted on (not undone, not expired), and
+  :attr:`ResponseEngine.journal_problems` says why.
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from enum import StrEnum
+from typing import Any
+
+from prohori.endpoint.audit import AuditLog, read_records, verify
+from prohori.endpoint.os import OperatingSystem, OSActionError
+from prohori.endpoint.pipeline import Response
+from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy
+from prohori.endpoint.response.actions import (
+    DEFAULT_QUARANTINE_DIR,
+    DEFAULT_SNAPSHOT_DIR,
+    PLANS,
+    TIMED,
+    UNDO,
+    Context,
+)
+from prohori.endpoint.response.journal import (
+    ActionRecord,
+    JournalState,
+    Phase,
+    State,
+    UndoReason,
+    format_time,
+    replay,
+)
+from prohori.endpoint.response.targets import RefusedError
+from prohori.schema import Alert, Severity
+
+DEFAULT_BREAKER_LIMIT = 10
+DEFAULT_BREAKER_WINDOW = timedelta(minutes=1)
+#: The rule id of the alert Prohori raises about itself when the breaker trips.
+BREAKER_RULE = "PRH-SELF-001"
+#: How long an approved proposal's timed action lasts when its playbook is unknown.
+DEFAULT_TTL = timedelta(minutes=15)
+
+
+class Status(StrEnum):
+    DONE = "done"
+    FAILED = "failed"
+    REFUSED = "refused"
+    PROPOSED = "proposed"
+
+
+@dataclass(frozen=True)
+class Result:
+    """What happened to one action of a decision."""
+
+    action: Action
+    status: Status
+    #: The journal id (``act-<seq>``), or the proposal id for a proposal.
+    id: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class Proposal:
+    """An action waiting for the user's approval (``ask``)."""
+
+    id: str
+    alert: Alert
+    action: Action
+    ttl: timedelta
+
+
+@dataclass(frozen=True)
+class Handled:
+    results: tuple[Result, ...]
+    #: Alerts Prohori raises about itself (the breaker tripping).
+    raised: tuple[Alert, ...] = ()
+
+
+@dataclass(frozen=True)
+class UndoResult:
+    record: ActionRecord
+    ok: bool
+    detail: str
+
+
+@dataclass
+class Breaker:
+    """Counts enforced actions in a sliding window; trips when there are too many (R5)."""
+
+    limit: int = DEFAULT_BREAKER_LIMIT
+    window: timedelta = DEFAULT_BREAKER_WINDOW
+    tripped: bool = False
+    times: list[datetime] = field(default_factory=list)
+
+    def admit(self, now: datetime) -> bool:
+        """Count one more action now, or trip and refuse it."""
+        if self.tripped:
+            return False
+        self.times = [t for t in self.times if now - t < self.window]
+        if len(self.times) >= self.limit:
+            self.tripped = True
+            return False
+        self.times.append(now)
+        return True
+
+
+class ResponseEngine:
+    """Carries out decisions on ``machine`` and records everything in ``audit``."""
+
+    def __init__(
+        self,
+        machine: OperatingSystem,
+        audit: AuditLog,
+        policy: Policy = DEFAULT_POLICY,
+        *,
+        quarantine_dir: str = DEFAULT_QUARANTINE_DIR,
+        snapshot_dir: str = DEFAULT_SNAPSHOT_DIR,
+        own_pids: frozenset[int] = frozenset(),
+        breaker_limit: int = DEFAULT_BREAKER_LIMIT,
+        breaker_window: timedelta = DEFAULT_BREAKER_WINDOW,
+    ) -> None:
+        if breaker_limit < 1:
+            msg = "breaker_limit must be at least 1"
+            raise ValueError(msg)
+        self.machine = machine
+        self.audit = audit
+        self.context = Context(machine, policy, quarantine_dir, snapshot_dir, own_pids)
+        self.breaker = Breaker(breaker_limit, breaker_window)
+        self.proposals: dict[str, Proposal] = {}
+        self._proposal_count = 0
+        report = verify(audit.directory, key=audit.key, copy_dir=audit.copy_dir)
+        #: Why the journal in the audit log is not trusted (empty: it is).
+        self.journal_problems = tuple(p.message for p in report.problems)
+        journal = replay(read_records(audit.directory)) if report.ok else JournalState()
+        self.actions: dict[str, ActionRecord] = journal.actions
+        self.breaker.tripped = journal.breaker_tripped
+
+    # ------------------------------------------------------------------ deciding
+
+    def handle(self, response: Response) -> Handled:
+        """Carry out (``enforce``) or propose (``ask``) a decision's actions."""
+        decision, alert = response.decision, response.alert
+        if decision.outcome not in {Outcome.ASK, Outcome.ENFORCE}:
+            return Handled(())
+        ttl = decision.playbook.ttl if decision.playbook is not None else DEFAULT_TTL
+        results: list[Result] = []
+        raised: list[Alert] = []
+        for action in decision.actions:
+            if action is Action.ALERT:
+                continue  # the alert itself is the notification
+            if decision.outcome is Outcome.ASK or self.breaker.tripped:
+                results.append(self._propose(alert, action, ttl))
+                continue
+            if not self.breaker.admit(self.machine.now()):
+                raised.append(self._trip(alert))
+                results.append(self._propose(alert, action, ttl))
+                continue
+            results.append(self._execute(alert, action, ttl, approved=False))
+        return Handled(tuple(results), tuple(raised))
+
+    def _propose(self, alert: Alert, action: Action, ttl: timedelta) -> Result:
+        self._proposal_count += 1
+        proposal = Proposal(f"prop-{self._proposal_count}", alert, action, ttl)
+        self.proposals[proposal.id] = proposal
+        return Result(action, Status.PROPOSED, proposal.id, "waiting for approval")
+
+    def approve(self, proposal_id: str) -> Result:
+        """Carry out a proposal the user approved. It does not count towards the breaker."""
+        proposal = self.proposals.pop(proposal_id)
+        return self._execute(proposal.alert, proposal.action, proposal.ttl, approved=True)
+
+    def decline(self, proposal_id: str) -> None:
+        del self.proposals[proposal_id]
+
+    # ------------------------------------------------------------------ acting
+
+    def _execute(self, alert: Alert, action: Action, ttl: timedelta, *, approved: bool) -> Result:
+        now = self.machine.now()
+        id_ = f"act-{self.audit.seq + 1}"
+        expires = now + ttl if action in TIMED else None
+        base = {"id": id_, "action": action.value, "alert": alert.id, "rule": alert.detector_id}
+        try:
+            plan = PLANS[action](self.context, alert, id_, now + ttl)
+        except RefusedError as refused:
+            written = self.audit.append(
+                "action", base | {"phase": Phase.REFUSED.value, "error": str(refused)}
+            )
+            self.actions[id_] = ActionRecord(
+                id_,
+                action.value,
+                alert.id,
+                alert.detector_id,
+                target="",
+                time=written.time,
+                expires=None,
+                undo=None,
+                state=State.REFUSED,
+                error=str(refused),
+            )
+            return Result(action, Status.REFUSED, id_, str(refused))
+        intent = base | {
+            "phase": Phase.INTENT.value,
+            "target": plan.target,
+            "undo": plan.undo,
+            "expires": format_time(expires),
+            "approved": approved,
+        }
+        written = self.audit.append("action", intent)
+        record = ActionRecord(
+            id_,
+            action.value,
+            alert.id,
+            alert.detector_id,
+            plan.target,
+            written.time,
+            expires,
+            plan.undo,
+            State.PENDING,
+            approved=approved,
+        )
+        self.actions[id_] = record
+        try:
+            plan.run()
+        except Exception as error:
+            cleanup = self._clean_up(record)
+            self.audit.append(
+                "action", {"id": id_, "phase": Phase.FAILED.value, "error": str(error)} | cleanup
+            )
+            record.error = str(error)
+            record.state = State.PENDING if cleanup.get("cleanup") == "failed" else State.FAILED
+            if not isinstance(error, OSActionError):
+                raise
+            return Result(action, Status.FAILED, id_, str(error))
+        self.audit.append("action", {"id": id_, "phase": Phase.DONE.value})
+        record.state = State.ACTIVE if plan.undo is not None else State.PERMANENT
+        return Result(action, Status.DONE, id_, plan.target)
+
+    def _clean_up(self, record: ActionRecord) -> dict[str, Any]:
+        """Undo whatever part of a failed action happened."""
+        if record.undo is None:
+            return {}
+        try:
+            UNDO[str(record.undo["kind"])](self.context, record.undo)
+        except Exception as error:
+            return {"cleanup": "failed", "cleanup_error": str(error)}
+        return {"cleanup": "done"}
+
+    def _trip(self, alert: Alert) -> Alert:
+        now = self.machine.now()
+        self.audit.append(
+            "breaker",
+            {
+                "phase": "tripped",
+                "limit": self.breaker.limit,
+                "window_seconds": int(self.breaker.window.total_seconds()),
+                "alert": alert.id,
+            },
+        )
+        return Alert(
+            detector_id=BREAKER_RULE,
+            title="Prohori limited itself: too many actions in a short time",
+            severity=Severity.HIGH,
+            event_ids=alert.event_ids,
+            entities={"rule.id": alert.detector_id},
+            first_seen=now,
+            last_seen=now,
+            explanation=(
+                f"More than {self.breaker.limit} actions within "
+                f"{int(self.breaker.window.total_seconds())} seconds. Prohori now asks before "
+                "acting, until you reset it."
+            ),
+        )
+
+    def reset_breaker(self) -> None:
+        """The user lets Prohori enforce again."""
+        self.breaker.tripped = False
+        self.breaker.times.clear()
+        self.audit.append("breaker", {"phase": "reset"})
+
+    # ------------------------------------------------------------------ undoing
+
+    def undo(self, action_id: str, reason: UndoReason = UndoReason.USER) -> UndoResult:
+        """Undo one action. Undoing one that is not in effect changes nothing."""
+        record = self.actions[action_id]
+        if not record.in_effect:
+            return UndoResult(record, ok=True, detail=f"{action_id} is {record.state.value}")
+        if record.undo is None:
+            # A permanent action whose outcome was never recorded: nothing can be undone.
+            self.audit.append(
+                "action",
+                {"id": action_id, "phase": Phase.FAILED.value, "error": "outcome unknown"},
+            )
+            record.state = State.FAILED
+            return UndoResult(record, ok=True, detail="nothing to undo")
+        base = {"id": action_id, "reason": reason.value}
+        self.audit.append("undo", base | {"phase": Phase.INTENT.value})
+        try:
+            detail = UNDO[str(record.undo["kind"])](self.context, record.undo)
+        except (OSActionError, RefusedError) as error:
+            self.audit.append("undo", base | {"phase": Phase.FAILED.value, "error": str(error)})
+            record.error = str(error)
+            return UndoResult(record, ok=False, detail=str(error))
+        self.audit.append("undo", base | {"phase": Phase.DONE.value, "detail": detail})
+        record.state = State.UNDONE
+        record.error = None
+        return UndoResult(record, ok=True, detail=detail)
+
+    def expire(self) -> list[UndoResult]:
+        """Undo every timed action whose time is up."""
+        now = self.machine.now()
+        due = [
+            r
+            for r in self.actions.values()
+            if r.state is State.ACTIVE and r.expires is not None and r.expires <= now
+        ]
+        return [self.undo(r.id, UndoReason.EXPIRED) for r in due]
+
+    def recover(self) -> list[UndoResult]:
+        """Undo actions whose outcome was never recorded (Prohori stopped part-way)."""
+        pending = [r for r in self.actions.values() if r.state is State.PENDING]
+        return [self.undo(r.id, UndoReason.RECOVERY) for r in pending]
+
+    def release_all(self) -> list[UndoResult]:
+        """Undo everything still in effect."""
+        return [self.undo(r.id, UndoReason.RELEASE) for r in self.in_effect()]
+
+    def in_effect(self) -> list[ActionRecord]:
+        return [r for r in self.actions.values() if r.in_effect]

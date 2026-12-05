@@ -132,6 +132,12 @@ class OperatingSystem(Protocol):
     def resume_process(self, ref: ProcessRef) -> None:
         """Resume a suspended process; resuming a running one is a no-op."""
 
+    def kill_process(self, ref: ProcessRef) -> None:
+        """End the process. It cannot be undone, so no default playbook uses it."""
+
+    def set_priority(self, ref: ProcessRef, priority: Priority) -> None:
+        """Change the scheduling priority of a running process."""
+
     def firewall_rules(self, group: str = FIREWALL_GROUP) -> list[FirewallRule]:
         """The firewall rules in ``group``, ordered by name."""
 
@@ -144,11 +150,36 @@ class OperatingSystem(Protocol):
     def move_file(self, source: str, destination: str) -> None:
         """Move a file; the destination must not exist."""
 
+    def copy_file(self, source: str, destination: str) -> None:
+        """Copy a file; the destination must not exist."""
+
+    def file_exists(self, path: str) -> bool:
+        """Whether a file exists at ``path``."""
+
+    def file_sha256(self, path: str) -> str:
+        """The SHA-256 of a file's content, in lower-case hex."""
+
+    def write_text(self, path: str, text: str) -> None:
+        """Write a small UTF-8 file Prohori owns (a quarantine record, a registry export),
+        replacing it if it exists."""
+
+    def set_execute_denied(self, path: str, denied: bool) -> None:
+        """Deny (or allow again) running a file, through its access list."""
+
+    def expand_path(self, path: str) -> str:
+        """``path`` with ``%SystemRoot%``-style variables expanded."""
+
     def registry_read(self, path: str) -> str | None:
         """The data of a registry value (``HKCU\\...\\Run\\Name``), or ``None`` if unset."""
 
     def registry_export(self, key: str) -> str:
         """A key and its values as text, for a backup before anything changes."""
+
+    def registry_set(self, path: str, data: str) -> None:
+        """Write a string registry value (used to put back a value Prohori removed)."""
+
+    def registry_delete(self, path: str) -> None:
+        """Remove a registry value; removing one that is gone is a no-op."""
 
     def devices(self) -> list[Device]:
         """Connected devices, ordered by id."""

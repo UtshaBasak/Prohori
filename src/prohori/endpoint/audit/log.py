@@ -50,6 +50,7 @@ KINDS = frozenset(
         "action",
         "undo",
         "agent",
+        "breaker",
         "note",
         "checkpoint",
         "rotate",
@@ -150,6 +151,25 @@ def log_files(directory: Path) -> list[Path]:
     if current.exists():
         files.append(current)
     return files
+
+
+def read_records(directory: Path) -> list[dict[str, Any]]:
+    """Every readable record in the folder, ordered by ``seq``. Lines that do not parse are
+    skipped: :func:`~prohori.endpoint.audit.verify.verify` reports them, so check the log with it
+    before trusting what this returns."""
+    records: list[dict[str, Any]] = []
+    for path in log_files(directory):
+        for raw in path.read_bytes().split(b"\n"):
+            if not raw:
+                continue
+            try:
+                record = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(record, dict) and isinstance(record.get("seq"), int):
+                records.append(record)
+    records.sort(key=lambda r: r["seq"])
+    return records
 
 
 def _last_line(path: Path) -> bytes | None:
