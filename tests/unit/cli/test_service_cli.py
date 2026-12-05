@@ -4,6 +4,7 @@
 The service is a ServiceCore on FakeOS behind a loopback client; no pipe, no real service."""
 
 import json
+import re
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -157,4 +158,6 @@ def test_without_a_service_undo_needs_the_folder(monkeypatch: pytest.MonkeyPatch
     monkeypatch.delenv("PROHORI_AUDIT_DIR", raising=False)
     result = runner.invoke(app, ["respond", "undo", "act-1"])
     assert result.exit_code == ExitCode.USAGE
-    assert "--dir" in result.output
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)  # CI forces colour in error panels
+    words = " ".join(re.sub(r"[\u2500-\u257f|]", " ", plain).split())
+    assert "give the audit folder with" in words
