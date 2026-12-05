@@ -77,7 +77,8 @@ class Completed:
 
 
 class Runner(Protocol):
-    def __call__(self, args: list[str], *, env: Mapping[str, str] | None = None) -> Completed: ...
+    def __call__(self, args: list[str], *, env: Mapping[str, str] | None = None) -> Completed:
+        """Run ``args`` (a program and its arguments, no shell) with ``env``."""
 
 
 def run_command(args: list[str], *, env: Mapping[str, str] | None = None) -> Completed:
@@ -254,10 +255,17 @@ def split_value_path(path: str) -> tuple[str, str, str]:
 
 
 class Registry(Protocol):
-    def read(self, path: str) -> str | None: ...
-    def write(self, path: str, data: str) -> None: ...
-    def delete(self, path: str) -> None: ...
-    def values(self, key: str) -> list[tuple[str, str]]: ...
+    def read(self, path: str) -> str | None:
+        """The data of a value, or ``None`` if it is not set."""
+
+    def write(self, path: str, data: str) -> None:
+        """Set a string value, creating its key if needed."""
+
+    def delete(self, path: str) -> None:
+        """Remove a value; a missing one is not an error."""
+
+    def values(self, key: str) -> list[tuple[str, str]]:
+        """The (name, data) pairs of a key, sorted by name."""
 
 
 class WinRegistry:  # pragma: no cover - Windows only; exercised by the live tests
