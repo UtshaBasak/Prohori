@@ -134,6 +134,8 @@ def test_uninstall_leaves_nothing_a_reinstall_could_lose() -> None:
     pending = [p[4:].lower() for p in _pending_deletes() if p.lower().startswith("\\??\\")]
     ours = [p for p in pending if p.startswith(root)]
     assert all(p.startswith(old) or p == root for p in ours), ours
+    unscheduled = [p for p in left if p.lower() not in ours and Path(p).is_file()]
+    assert unscheduled == [], unscheduled[:3]
 
 
 def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
@@ -150,7 +152,8 @@ def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
     # the uninstaller's own files go at the next restart, inside this install's folder only
     pending = {p[4:].lower() for p in _pending_deletes() if p.startswith("\\??\\")}
     left = [p for p in executable.parent.rglob("*") if p.is_file()]
-    assert all(str(p).lower() in pending for p in left), left
+    missing = [p for p in left if str(p).lower() not in pending]
+    assert missing == [], (missing[:3], sorted(pending)[:5])
 
 
 def test_uninstalling_twice_says_so() -> None:

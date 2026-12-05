@@ -22,6 +22,7 @@ the next restart.
 """
 
 import contextlib
+import ctypes
 import secrets
 import shutil
 import sys
@@ -33,7 +34,6 @@ from typing import Any
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
 import pywintypes
-import win32api
 import win32con
 import win32security
 import win32service
@@ -230,12 +230,14 @@ def stop(timeout: float = 60) -> ServiceState:
     return _wait("stopped", timeout)
 
 
-def _delete_at_restart(path: Path) -> None:
-    win32api.MoveFileEx(
-        str(path),
-        None,  # type: ignore[arg-type]  # None: delete at the next restart
-        win32con.MOVEFILE_DELAY_UNTIL_REBOOT,
-    )
+def _delete_at_restart(path: Path) -> bool:
+    """Ask Windows to delete ``path`` at the next restart. Called through ctypes, because the
+    new name must be a real NULL, which pywin32's wrapper does not pass."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    move = kernel32.MoveFileExW
+    move.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+    move.restype = ctypes.c_int
+    return bool(move(str(path), None, win32con.MOVEFILE_DELAY_UNTIL_REBOOT))
 
 
 def _remove_later(path: Path) -> None:
@@ -263,8 +265,7 @@ def _remove_later(path: Path) -> None:
     except OSError:
         left.append(path)
     for item in left:
-        with contextlib.suppress(pywintypes.error):  # already deleted, waiting to be closed
-            _delete_at_restart(item)
+        _delete_at_restart(item)  # False for a file already deleted, waiting to be closed
 
 
 def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> None:
