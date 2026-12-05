@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""``prohori service install|stop|start|uninstall`` for real, on a disposable GitHub runner (R8).
+
+Never on anyone's PC (R12). The runner's prompt is already elevated, so the command would run
+the administrator step itself; ``PROHORI_ALWAYS_PROMPT=1`` makes it take the same path as from
+an ordinary prompt: ``ShellExecuteEx`` with ``runas`` on ``prohori-service.exe --admin ...``. So
+uninstall runs from the installed executable, which removes its own folder, and a reinstall right
+after must work. This module runs before ``test_service_live.py`` and leaves nothing behind.
+"""
+
+import os
+import sys
+import winreg
+from collections.abc import Iterator
+
+import pytest
+from typer.testing import CliRunner
+
+from tests_live.conftest import LIVE
+
+if not LIVE:  # a second guard, should the collection rule ever change
+    pytest.skip("live Windows tests run only on GitHub Windows runners", allow_module_level=True)
+
+BUILD = os.environ.get("PROHORI_SERVICE_BUILD")
+if not BUILD:
+    pytest.skip("PROHORI_SERVICE_BUILD names no service build", allow_module_level=True)
+
+assert sys.platform == "win32"  # mypy: the rest of this module is Windows only
+
+from prohori.cli import app
+from prohori.endpoint.service import installer, pipe
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT
+
+LAYOUT = DEFAULT_LAYOUT
+runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
+SESSION_MANAGER = "SYSTEM\\CurrentControlSet\\Control\\Session Manager"
+
+
+def _prompt_is_silent() -> bool:
+    """On the runner an administrator prompt must not wait for a click, or the job would hang."""
+    path = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
+        values = {}
+        for name in ("EnableLUA", "ConsentPromptBehaviorAdmin"):
+            try:
+                values[name] = winreg.QueryValueEx(key, name)[0]
+            except OSError:
+                values[name] = None
+    print(f"UAC on the runner: {values}")
+    return bool(values["EnableLUA"] == 0 or values["ConsentPromptBehaviorAdmin"] == 0)
+
+
+def _pending_deletes() -> list[str]:
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SESSION_MANAGER) as key:
+            value = winreg.QueryValueEx(key, "PendingFileRenameOperations")[0]
+    except OSError:
+        return []
+    return [str(v) for v in value if v]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def always_prompt() -> Iterator[None]:
+    assert not installer.query().installed, "the runner already has a Prohori service"
+    assert not LAYOUT.data_dir.exists(), "the runner already has a Prohori data folder"
+    if _prompt_is_silent():
+        os.environ["PROHORI_ALWAYS_PROMPT"] = "1"
+    else:
+        print("the prompt would wait for a click here, so the step runs in-process instead")
+    try:
+        yield
+    finally:
+        os.environ.pop("PROHORI_ALWAYS_PROMPT", None)
+        installer.uninstall(keep_data=False)
+
+
+def _invoke(*args: str) -> str:
+    result = runner.invoke(app, ["service", *args])
+    print(result.output)
+    assert result.exit_code == 0, result.output
+    return result.output
+
+
+def test_install_through_the_prompt_and_check() -> None:
+    text = _invoke("install", "--from", str(BUILD), "--yes")
+    assert "It is running." in text
+    state = installer.query()
+    assert state.state == "running"
+    status = _invoke("status")
+    assert "The Prohori service is running." in status
+    assert "observe" in status
+
+
+def test_stop_and_start_through_the_prompt() -> None:
+    _invoke("stop", "--yes")
+    assert installer.query().state == "stopped"
+    stopped = runner.invoke(app, ["service", "status"])
+    assert "It is installed (stopped)" in stopped.output
+    _invoke("start")
+    assert installer.query().state == "running"
+
+
+def test_uninstall_removes_its_own_folder_at_once() -> None:
+    text = _invoke("uninstall", "--yes")
+    assert "Undone first: 0 containment action(s)" in text
+    assert not installer.query().installed
+    assert not pipe.service_available()
+    assert not LAYOUT.install_dir.exists()  # moved aside, not left for a restart
+    assert LAYOUT.audit_dir.is_dir()  # the audit log is kept
+    install_prefix = f"\\??\\{LAYOUT.install_dir}\\".lower()
+    pending = [p for p in _pending_deletes() if p.lower().startswith(install_prefix)]
+    assert pending == []  # nothing at a restart can delete a reinstalled copy
+    print(f"left for the next restart: {[p for p in _pending_deletes() if 'Prohori' in p]}")
+
+
+def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
+    _invoke("install", "--from", str(BUILD), "--yes")
+    status = pipe.PipeClient().send("status")
+    assert status.ok
+    assert status.result["last_gap"] is None  # the kept log ended with a stop record
+    _invoke("uninstall", "--remove-data", "--yes")
+    assert not installer.query().installed
+    assert not LAYOUT.install_dir.exists()
+    assert not LAYOUT.data_dir.exists()
+
+
+def test_uninstalling_twice_says_so() -> None:
+    result = runner.invoke(app, ["service", "uninstall", "--yes"])
+    assert result.exit_code != 0
+    assert "not installed" in result.output

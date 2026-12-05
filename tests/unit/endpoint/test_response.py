@@ -18,6 +18,7 @@ from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import Action, Policy, decide, parse_policy
 from prohori.endpoint.response import (
     BREAKER_RULE,
+    CONTAINMENT,
     NOT_LOOPBACK,
     PLANS,
     ResponseEngine,
@@ -540,6 +541,27 @@ def test_release_all(bench: Make) -> None:
     assert not b.entry().suspended
     assert b.machine.firewall_rules() == []
     assert b.restart().in_effect() == []
+
+
+def test_release_containment_keeps_quarantined_files(bench: Make) -> None:
+    b = bench(["suspend_process", "block_process_network", "quarantine_file"])
+    path = _file(b)
+    b.respond(
+        b.alert({"process.pid": str(b.app.pid), "process.executable": EXE, "file.path": path})
+    )
+    assert {r.action for r in b.engine.in_effect()} == {
+        "suspend_process",
+        "block_process_network",
+        "quarantine_file",
+    }
+    results = b.engine.release_containment()
+    assert sorted(r.record.action for r in results) == ["block_process_network", "suspend_process"]
+    assert all(r.ok for r in results)
+    assert not b.entry().suspended
+    assert b.machine.firewall_rules() == []
+    assert [r.action for r in b.engine.in_effect()] == ["quarantine_file"]
+    assert not b.machine.file_exists(path)  # still in quarantine
+    assert CONTAINMENT.isdisjoint({"quarantine_file", "disable_persistence", "snapshot_targets"})
 
 
 def test_a_tampered_journal_is_not_acted_on(bench: Make) -> None:

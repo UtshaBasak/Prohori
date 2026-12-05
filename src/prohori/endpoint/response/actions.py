@@ -52,6 +52,18 @@ NOT_LOOPBACK = (
 #: Actions whose effect ends when the playbook's ``ttl`` passes. The others stay until undone:
 #: resuming a suspended process or restoring a quarantined file by timer would hand the threat
 #: back, while a network block or isolation left on could lock the user out (R7).
+#: Temporary containment: actions that keep the PC from working normally while they last
+#: (a process frozen or slowed, traffic blocked, the PC cut off). Uninstalling Prohori undoes
+#: these; quarantined files and disabled startup entries stay as they are, with their records.
+CONTAINMENT = frozenset(
+    {
+        Action.SUSPEND_PROCESS,
+        Action.LOWER_PRIORITY,
+        Action.BLOCK_PROCESS_NETWORK,
+        Action.BLOCK_ADDRESS,
+        Action.ISOLATE_HOST,
+    }
+)
 TIMED = frozenset(
     {
         Action.LOWER_PRIORITY,

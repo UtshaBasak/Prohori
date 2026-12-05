@@ -18,7 +18,9 @@ import winreg
 
 import win32service
 
-from prohori.endpoint.service import installer, winservice
+from prohori.endpoint.service import elevate, installer, winservice
+from prohori.endpoint.service.admin import AdminExit
+from prohori.endpoint.service.layout import ServiceState
 from prohori.endpoint.service.runner import (
     PBT_APMSUSPEND,
     SERVICE_CONTROL_POWEREVENT,
@@ -138,4 +140,17 @@ def test_the_installer_is_blocked_in_tests(tmp_path: Path) -> None:
 
 
 def test_no_prohori_service_is_installed_where_tests_run() -> None:
-    assert installer.query() == installer.ServiceState(installed=False)
+    assert installer.query() == ServiceState(installed=False)
+
+
+def test_the_admin_step_of_the_executable(tmp_path: Path) -> None:
+    # Reading the service control manager is allowed; changing anything is blocked in tests.
+    assert winservice.main(["--admin", "start"]) == AdminExit.NOT_INSTALLED
+    assert winservice.main(["--admin", "install", "--source", str(tmp_path)]) == AdminExit.FAILED
+    assert winservice.main(["--admin", "nonsense"]) == AdminExit.USAGE
+
+
+def test_no_real_administrator_prompt_in_tests(tmp_path: Path) -> None:
+    assert isinstance(elevate.is_elevated(), bool)
+    with pytest.raises(elevate.RealPromptBlockedError):
+        elevate.relaunch(tmp_path / "prohori-service.exe", ["--admin", "start"])

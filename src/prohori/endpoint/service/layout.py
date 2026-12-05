@@ -37,6 +37,10 @@ DESCRIPTION = (
     "Stopping it leaves the PC unwatched."
 )
 EXE_NAME = "prohori-service.exe"
+#: The service's own registry key for its parameters (administrators only), and the value that
+#: names the user admitted to the pipe.
+PARAMETERS_KEY = f"SYSTEM\\CurrentControlSet\\Services\\{SERVICE_NAME}\\Parameters"
+USER_SID_VALUE = "UserSid"
 
 #: Read and run (``FILE_GENERIC_READ | FILE_GENERIC_EXECUTE``), no write.
 READ_EXECUTE = "0x1200a9"
@@ -60,6 +64,16 @@ def valid_user_sid(text: object) -> str | None:
     if isinstance(text, str) and _USER_SID.fullmatch(text):
         return text
     return None
+
+
+@dataclass(frozen=True)
+class ServiceState:
+    """What the service control manager says about the service (readable by any user)."""
+
+    installed: bool
+    state: str = "not installed"
+    pid: int = 0
+    command_line: str = ""
 
 
 @dataclass(frozen=True)

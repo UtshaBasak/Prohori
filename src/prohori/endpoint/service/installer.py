@@ -2,9 +2,9 @@
 # Copyright (c) 2026 Utsha Basak
 """Install, start, stop and remove the Prohori service (Windows only; needs an administrator).
 
-The user-facing commands that call these (with the administrator prompt) come next, in
-``prohori service install|start|stop|uninstall``; for now the live test on a disposable GitHub
-runner is the only caller. Never run on the owner's PC by a developer or a test (R12).
+``prohori service install|start|stop|uninstall`` reach these through the frozen executable's
+``--admin`` step (:mod:`~prohori.endpoint.service.admin`), with the administrator prompt. Never
+run on the owner's PC by a developer or a test (R12).
 
 **Install:**
 
@@ -22,12 +22,13 @@ the next restart.
 """
 
 import contextlib
+import secrets
 import shutil
 import sys
 import time
 import winreg
-from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
@@ -44,13 +45,15 @@ from prohori.endpoint.service.layout import (
     DESCRIPTION,
     DISPLAY_NAME,
     EXE_NAME,
+    PARAMETERS_KEY,
     SERVICE_NAME,
     SERVICE_SDDL,
     SHARED_SDDL,
+    USER_SID_VALUE,
     Layout,
+    ServiceState,
     valid_user_sid,
 )
-from prohori.endpoint.service.winservice import PARAMETERS_KEY, USER_SID_VALUE
 
 #: Set by the unit tests' autouse fixture: no test may create, start, stop or delete a real
 #: Windows service (R8, R12).
@@ -64,14 +67,6 @@ class InstallError(Exception):
 
 class RealServiceManagerBlockedError(RuntimeError):
     """A unit test tried to use the real service control manager."""
-
-
-@dataclass(frozen=True)
-class ServiceState:
-    installed: bool
-    state: str = "not installed"
-    pid: int = 0
-    command_line: str = ""
 
 
 _STATES = {
@@ -236,22 +231,41 @@ def stop(timeout: float = 60) -> ServiceState:
 
 
 def _remove_later(path: Path) -> None:
-    """Delete ``path`` now, or at the next restart if Windows still holds it open."""
+    """Delete ``path`` now.
+
+    Files Windows still holds open (the uninstaller's own executable and libraries, when it runs
+    from the install folder) cannot be deleted but can be renamed. They are moved to a sibling
+    folder, ``path`` itself is removed at once, and only that sibling folder is deleted at the
+    next restart, so a reinstall before then is never touched.
+    """
     if not path.exists():
         return
     try:
         acl.delete_tree(path)
     except OSError:
-        deepest_first = sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True)
-        for item in [*deepest_first, path]:
-            try:
-                item.rmdir() if item.is_dir() else item.unlink()
-            except OSError:
-                win32api.MoveFileEx(
-                    str(item),
-                    None,  # type: ignore[arg-type]  # None: delete at the next restart
-                    win32con.MOVEFILE_DELAY_UNTIL_REBOOT,
-                )
+        pass
+    else:
+        return
+    aside = path.with_name(f"{path.name}.removed-{secrets.token_hex(4)}")
+    aside.mkdir()
+    moved: list[Path] = []
+    for item in sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if item.is_dir():
+            item.rmdir()
+            continue
+        try:
+            item.unlink()
+        except OSError:
+            target = aside / f"{len(moved)}-{item.name}"
+            item.replace(target)
+            moved.append(target)
+    path.rmdir()
+    for item in [*moved, aside]:
+        win32api.MoveFileEx(
+            str(item),
+            None,  # type: ignore[arg-type]  # None: delete at the next restart
+            win32con.MOVEFILE_DELAY_UNTIL_REBOOT,
+        )
 
 
 def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> None:
@@ -265,3 +279,74 @@ def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> Non
     _remove_later(layout.install_dir)
     if not keep_data:
         _remove_later(layout.data_dir)
+
+
+class SystemControl:
+    """The real :class:`~prohori.endpoint.service.admin.Control`: this PC, as an administrator."""
+
+    def __init__(self, layout: Layout = DEFAULT_LAYOUT) -> None:
+        self.layout = layout
+
+    def query(self) -> ServiceState:
+        return query()
+
+    def install(self, source: Path, user_sid: str | None) -> None:
+        install(source, user_sid, self.layout)
+
+    def start(self) -> None:
+        start()
+
+    def stop(self) -> None:
+        stop()
+
+    def release_containment(self, *, running: bool) -> list[dict[str, Any]]:
+        if running:
+            from prohori.endpoint.service.pipe import PipeClient
+
+            answer = PipeClient().send("release_all", only="containment")
+            if not answer.ok:
+                return [{"id": "service", "ok": False, "detail": answer.message}]
+            return list(answer.result or [])
+        return self._release_directly()
+
+    def _release_directly(self) -> list[dict[str, Any]]:
+        from prohori.endpoint.audit import AuditLog, FileKeyStore
+        from prohori.endpoint.os.windows import WindowsOS
+        from prohori.endpoint.response import ResponseEngine
+
+        if not self.layout.audit_dir.is_dir():
+            return []
+        machine = WindowsOS()
+        with AuditLog(
+            self.layout.audit_dir,
+            clock=machine.now,
+            keys=FileKeyStore(self.layout.key_file),
+            copy_dir=self.layout.checkpoint_dir,
+        ) as audit:
+            engine = ResponseEngine(
+                machine,
+                audit,
+                quarantine_dir=str(self.layout.quarantine_dir),
+                snapshot_dir=str(self.layout.snapshot_dir),
+            )
+            if engine.journal_problems:
+                return [{"id": "journal", "ok": False, "detail": engine.journal_problems[0]}]
+            return [
+                {"id": r.record.id, "action": r.record.action, "ok": r.ok, "detail": r.detail}
+                for r in engine.release_containment()
+            ]
+
+    def remediation_in_effect(self) -> list[dict[str, Any]]:
+        from prohori.endpoint.response import CONTAINMENT, load_journal
+
+        if not self.layout.audit_dir.is_dir():
+            return []
+        journal = load_journal(self.layout.audit_dir)
+        return [
+            a.as_dict()
+            for a in journal.actions.values()
+            if a.in_effect and a.action not in CONTAINMENT
+        ]
+
+    def remove(self, *, keep_data: bool) -> None:
+        uninstall(self.layout, keep_data=keep_data)

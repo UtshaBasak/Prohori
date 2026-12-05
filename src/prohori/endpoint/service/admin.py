@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Installing, starting, stopping and removing the service: what runs with administrator rights.
+
+``prohori service install|start|stop|uninstall`` (unelevated) asks Windows for an administrator
+prompt and runs **only Prohori's frozen executable** with ``--admin ACTION``. It never runs the
+user's own Python as administrator, because a program running as the user can change that
+Python's files, and so would get administrator rights the moment the user approved the prompt.
+
+- start, stop and uninstall run ``C:\\Program Files\\Prohori\\prohori-service.exe``, which only
+  administrators can change;
+- install runs the executable of the build being installed (there is no installed copy yet);
+- from a prompt that is already elevated, the same steps run in the command itself.
+
+The elevated side writes nothing to a path the unelevated side chose: it reports through its
+exit code (:class:`AdminExit`), and the command line then reads the result itself (the service
+control manager and the pipe answer ordinary users).
+
+**Uninstall** first undoes temporary containment (frozen or slowed processes, network blocks,
+isolation), through the service if it runs, else on its journal directly, and stops if any of
+that fails: Prohori is never removed while it still holds the PC isolated. Quarantined files and
+disabled startup entries stay as they are; the data folder, with the audit log, the quarantine
+and the snapshots, is kept unless ``--remove-data``, which is refused while any of them is still
+recorded.
+
+Everything here is plain logic over a :class:`Control`, so it is tested with a fake one; the real
+one is :class:`prohori.endpoint.service.installer.SystemControl`.
+"""
+
+import argparse
+import subprocess
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from enum import IntEnum
+from pathlib import Path
+from typing import Any, Protocol
+
+from prohori.endpoint.service.layout import ServiceState, valid_user_sid
+
+
+class AdminExit(IntEnum):
+    """The elevated step's exit code: the only thing it tells the command that started it."""
+
+    OK = 0
+    FAILED = 1
+    USAGE = 2
+    RELEASE_FAILED = 3
+    DATA_IN_USE = 4
+    ALREADY_INSTALLED = 5
+    NOT_INSTALLED = 6
+    #: Not an exit code of ours: Windows' ERROR_CANCELLED, when the prompt was declined.
+    DECLINED = 1223
+
+
+#: What the command line says for each exit code.
+MESSAGES = {
+    AdminExit.OK: "done",
+    AdminExit.FAILED: "it failed; `prohori service status` shows where things stand",
+    AdminExit.USAGE: "the administrator step was started wrongly (a bug in Prohori)",
+    AdminExit.RELEASE_FAILED: (
+        "some containment could not be undone, so Prohori was not removed; see `prohori respond "
+        "list`, or undo it without Prohori with `prohori respond recovery-script`"
+    ),
+    AdminExit.DATA_IN_USE: (
+        "quarantined files or disabled startup entries are still recorded; restore or keep them "
+        "(`prohori respond undo ID`) before removing the data folder"
+    ),
+    AdminExit.ALREADY_INSTALLED: "the Prohori service is already installed",
+    AdminExit.NOT_INSTALLED: "the Prohori service is not installed",
+    AdminExit.DECLINED: "the administrator prompt was declined; nothing changed",
+}
+
+
+def message(code: int) -> str:
+    try:
+        return MESSAGES[AdminExit(code)]
+    except ValueError:
+        return f"the administrator step ended with code {code}"
+
+
+class Control(Protocol):
+    """What the elevated step does to the machine."""
+
+    def query(self) -> ServiceState:
+        """The service's state."""
+
+    def install(self, source: Path, user_sid: str | None) -> None:
+        """Copy the build and create the service (not started)."""
+
+    def start(self) -> None:
+        """Start the service and wait until it runs."""
+
+    def stop(self) -> None:
+        """Stop the service and wait until it has stopped."""
+
+    def release_containment(self, *, running: bool) -> list[dict[str, Any]]:
+        """Undo temporary containment (through the service when ``running``); one result each,
+        with ``ok``."""
+
+    def remediation_in_effect(self) -> list[dict[str, Any]]:
+        """Quarantined files and disabled startup entries still recorded."""
+
+    def remove(self, *, keep_data: bool) -> None:
+        """Delete the service and its files; the data folder too unless ``keep_data``."""
+
+
+@dataclass
+class Outcome:
+    code: AdminExit
+    notes: list[str] = field(default_factory=list)
+
+
+def install(control: Control, source: Path, user_sid: str | None, *, start: bool) -> Outcome:
+    if user_sid is not None and valid_user_sid(user_sid) is None:
+        return Outcome(AdminExit.USAGE, [f"{user_sid!r} is not a user's SID"])
+    if control.query().installed:
+        return Outcome(AdminExit.ALREADY_INSTALLED)
+    control.install(source, user_sid)
+    if start:
+        control.start()
+    return Outcome(AdminExit.OK)
+
+
+def start(control: Control) -> Outcome:
+    state = control.query()
+    if not state.installed:
+        return Outcome(AdminExit.NOT_INSTALLED)
+    if state.state != "running":
+        control.start()
+    return Outcome(AdminExit.OK)
+
+
+def stop(control: Control) -> Outcome:
+    state = control.query()
+    if not state.installed:
+        return Outcome(AdminExit.NOT_INSTALLED)
+    if state.state != "stopped":
+        control.stop()
+    return Outcome(AdminExit.OK)
+
+
+def uninstall(control: Control, *, remove_data: bool) -> Outcome:
+    state = control.query()
+    if not state.installed:
+        control.remove(keep_data=not remove_data)  # leftovers of an earlier, broken removal
+        return Outcome(AdminExit.NOT_INSTALLED)
+    if remove_data and control.remediation_in_effect():
+        return Outcome(AdminExit.DATA_IN_USE)
+    results = control.release_containment(running=state.state == "running")
+    failed = [r for r in results if not r.get("ok")]
+    if failed:
+        return Outcome(AdminExit.RELEASE_FAILED, [str(r.get("id")) for r in failed])
+    control.remove(keep_data=not remove_data)
+    return Outcome(AdminExit.OK, [f"{len(results)} containment action(s) undone"])
+
+
+ACTIONS = ("install", "start", "stop", "uninstall")
+
+
+def parse(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="prohori-service.exe --admin", add_help=False)
+    parser.add_argument("action", choices=ACTIONS)
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--user-sid")
+    parser.add_argument("--no-start", action="store_true")
+    parser.add_argument("--remove-data", action="store_true")
+    args = parser.parse_args(list(argv))
+    if (args.action == "install") != (args.source is not None):
+        parser.error("--source is for install, and install needs it")
+    return args
+
+
+def run(argv: Sequence[str], control: Control) -> int:
+    """The elevated step: perform one action and return its :class:`AdminExit` code."""
+    try:
+        args = parse(argv)
+    except SystemExit:
+        return AdminExit.USAGE
+    try:
+        if args.action == "install":
+            outcome = install(control, args.source, args.user_sid, start=not args.no_start)
+        elif args.action == "start":
+            outcome = start(control)
+        elif args.action == "stop":
+            outcome = stop(control)
+        else:
+            outcome = uninstall(control, remove_data=args.remove_data)
+    except Exception:
+        return AdminExit.FAILED
+    return outcome.code
+
+
+def admin_arguments(
+    action: str,
+    *,
+    source: Path | None = None,
+    user_sid: str | None = None,
+    start: bool = True,
+    remove_data: bool = False,
+) -> list[str]:
+    """The arguments of ``prohori-service.exe --admin ...`` for one action."""
+    args = ["--admin", action]
+    if source is not None:
+        args += ["--source", str(source)]
+    if user_sid is not None:
+        args += ["--user-sid", user_sid]
+    if not start:
+        args.append("--no-start")
+    if remove_data:
+        args.append("--remove-data")
+    return args
+
+
+def command_line(args: Sequence[str]) -> str:
+    """One Windows command line from ``args`` (paths with spaces quoted)."""
+    return subprocess.list2cmdline(list(args))

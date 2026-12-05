@@ -91,3 +91,20 @@ def no_real_service_manager(monkeypatch: pytest.MonkeyPatch) -> None:
         from prohori.endpoint.service import installer
 
         monkeypatch.setattr(installer, "SCM_BLOCKED", True)
+
+
+@pytest.fixture(autouse=True)
+def no_real_admin_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may raise a real administrator prompt or run the administrator step on the PC
+    running the tests (R12): a test that forgets to fake ``run_admin`` fails instead."""
+    from prohori.cli import service as service_cli
+
+    def refuse(*_args: object) -> int:
+        msg = "tests must fake prohori.cli.service.run_admin"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(service_cli, "run_admin", refuse)
+    if sys.platform == "win32":
+        from prohori.endpoint.service import elevate
+
+        monkeypatch.setattr(elevate, "RELAUNCH_BLOCKED", True)
