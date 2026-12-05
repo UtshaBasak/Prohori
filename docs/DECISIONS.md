@@ -3323,9 +3323,12 @@ against is a program (an AI agent included) running as the user. The plan said u
   executable and libraries are in use; on GitHub's Windows Server runners deleted files that are
   still open stay listed and the folder cannot even be renamed (the loader holds the library
   folder). So every install goes to `C:\Program Files\Prohori\<install id>` (eight random hex
-  digits), uninstall deletes what it can and schedules the rest for the next restart, and a
-  reinstall before then uses a new folder; a folder scheduled for deletion is only removed at
-  the restart if it is empty by then. The client and the commands accept the service's
+  digits). Uninstall waits for the service's process to exit, deletes what it can (retrying
+  for ten seconds), and marks the rest, the uninstaller's own files, for deletion at the next
+  restart; the next install deletes earlier folders too. A reinstall always uses a new folder,
+  so nothing deleted later can be part of it. The live test checks that leftovers stay inside
+  the old folder and that the next install clears them; it does not check the restart-time
+  deletion itself, which it cannot observe on the runner. The client and the commands accept the service's
   executable only as `prohori-service.exe` exactly one level under the install folder.
 - **Lock screen from session 0:** `WTSQueryUserToken` for the active console session and
   `CreateProcessAsUser` running `rundll32 user32.dll,LockWorkStation` on `winsta0\default`; an

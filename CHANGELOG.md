@@ -17,9 +17,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   processes, network blocks, isolation) through the service, or on its journal when it is
   stopped, and removes nothing if that fails; quarantined files and disabled startup entries
   stay, and the data folder is kept unless `--remove-data`, which is refused while any of them
-  is recorded. Each install gets its own folder under `C:\Program Files\Prohori`, so the
-  files an uninstall still uses, deleted at the next restart, never touch a reinstall made
-  before then. `prohori service status` says whether a stopped service is
+  is recorded. Each install gets its own folder under `C:\Program Files\Prohori`: the files
+  an uninstall still uses stay in the old folder (marked for deletion at the next restart and
+  removed by the next install) and never touch a reinstall. `prohori service status` says whether a stopped service is
   installed. The pipe command `release_all` takes `only: containment`. Locking the screen from
   the service starts `LockWorkStation` in the console user's session. The live job now runs the
   commands through the real prompt path and checks, with a throwaway standard account, that the

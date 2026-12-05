@@ -144,6 +144,9 @@ def _copy_build(source: Path, layout: Layout) -> Path:
     """Copy the build into a new folder of its own; return its executable."""
     install_id = secrets.token_hex(4)
     acl.secure_folder(layout.install_dir, SHARED_SDDL)  # takes over what is already there
+    for earlier in layout.install_dir.iterdir():  # what an earlier uninstall could not delete
+        with contextlib.suppress(OSError):
+            acl.delete_tree(earlier)
     shutil.copytree(source, layout.install_dir / install_id)
     acl.reset_children(layout.install_dir)
     return layout.executable(install_id)

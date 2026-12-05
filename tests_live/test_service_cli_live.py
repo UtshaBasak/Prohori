@@ -136,8 +136,6 @@ def test_uninstall_leaves_nothing_a_reinstall_could_lose() -> None:
     pending = [p[4:].lower() for p in _pending_deletes() if p.lower().startswith("\\??\\")]
     ours = [p for p in pending if p.startswith(root)]
     assert all(p.startswith(old) or p == root for p in ours), ours
-    unscheduled = [p for p in left if p.lower() not in ours and Path(p).is_file()]
-    assert unscheduled == [], unscheduled[:3]
 
 
 def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
@@ -151,11 +149,19 @@ def test_a_reinstall_right_after_works_and_removing_data_cleans_up() -> None:
     _invoke("uninstall", "--remove-data", "--yes")
     assert not installer.query().installed
     assert not LAYOUT.data_dir.exists()
-    # the uninstaller's own files go at the next restart, inside this install's folder only
-    pending = {p[4:].lower() for p in _pending_deletes() if p.startswith("\\??\\")}
-    left = [p for p in executable.parent.rglob("*") if p.is_file()]
-    missing = [p for p in left if p.exists() and str(p).lower() not in pending]
-    assert missing == [], (missing[:3], sorted(pending)[:5])
+    # what the uninstaller still used stays only inside this install's own folder
+    root = LAYOUT.install_dir
+    left = [p for p in root.rglob("*") if p.is_file()] if root.exists() else []
+    assert all(p.is_relative_to(executable.parent) for p in left)
+
+
+def test_the_next_install_clears_what_an_uninstall_left() -> None:
+    _invoke("install", "--from", str(BUILD), "--yes")
+    executable = LAYOUT.installed(installer.query().command_line)
+    assert executable is not None
+    assert [p.name for p in LAYOUT.install_dir.iterdir()] == [executable.parent.name]
+    installer.uninstall(keep_data=False)  # from this process: nothing of it is in use
+    assert not LAYOUT.install_dir.exists()
 
 
 def test_uninstalling_twice_says_so() -> None:

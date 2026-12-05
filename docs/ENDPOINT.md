@@ -620,8 +620,9 @@ command yourself.
   quarantined file or a disabled entry is still recorded: restore or undo it first
   (`prohori respond undo ID`).
 - Each install goes to its own folder, `C:\Program Files\Prohori\<install id>`. The files the
-  uninstaller itself still uses are deleted at the next restart; installing again before then
-  is fine, because the new install uses a new folder.
+  uninstaller itself still uses are left in that folder, marked for deletion at the next
+  restart, and the next install deletes them too; installing again right away is fine, because
+  the new install uses a new folder.
 
 ## Recovery
 
