@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The low-latency endpoint path: events -> rules -> alerts -> policy decisions (ADR-0062).
+
+It reuses the pipeline's in-memory transport and detector stage, with two differences from log
+replay:
+
+- **Each event is evaluated on arrival** (``RuleEngine(ordered=True)``). Log files are held in a
+  reorder buffer for up to five minutes, because their lines can arrive out of order; a live
+  Windows event channel delivers in time order, so a single-event rule alerts at once.
+- **Decisions are made on alerts, never on incidents.** An incident waits to group related
+  alerts; a response cannot wait for that.
+
+The clock is the operating system's (:meth:`OperatingSystem.now`), so on ``FakeOS`` the whole
+path is deterministic. Nothing here acts on the machine: the response engine (step 44) will
+carry out the decisions.
+"""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+from prohori.endpoint.os import OperatingSystem
+from prohori.endpoint.policy import DEFAULT_POLICY, Decision, Policy, decide
+from prohori.pipeline.messages import Topic
+from prohori.pipeline.stages import Detector
+from prohori.pipeline.transport import MemoryTransport
+from prohori.rules import CompiledRule
+from prohori.schema import Alert, Event
+from prohori.suppress import NO_SUPPRESSIONS, Suppressions
+
+#: The consumer group that reads alerts to decide on them.
+DECIDE_GROUP = "endpoint-decide"
+MAX_BATCH = 500
+
+
+@dataclass(frozen=True)
+class Response:
+    """An alert and what the policy says to do about it."""
+
+    alert: Alert
+    decision: Decision
+
+
+@dataclass
+class PathCounts:
+    """What could go wrong silently. Any nonzero count means an event was not evaluated."""
+
+    events: int = 0
+    alerts: int = 0
+    late_events: int = 0
+    future_events: int = 0
+    duplicates: int = 0
+    dead_letters: int = 0
+    extra: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def lost(self) -> int:
+        """Events that never reached the rules (late, future or unreadable)."""
+        return self.late_events + self.future_events + self.dead_letters
+
+
+class EndpointPath:
+    """Feed events in time order; get each alert with its policy decision back at once."""
+
+    def __init__(
+        self,
+        machine: OperatingSystem,
+        rules: Sequence[CompiledRule],
+        policy: Policy = DEFAULT_POLICY,
+        *,
+        suppressions: Suppressions = NO_SUPPRESSIONS,
+    ) -> None:
+        self.machine = machine
+        self.policy = policy
+        self.transport = MemoryTransport()
+        self.detector = Detector(
+            self.transport,
+            rules,
+            lateness=timedelta(0),
+            live=True,
+            now=machine.now,
+            suppressions=suppressions,
+            ordered=True,
+        )
+        self.detector.start()
+        self._events = 0
+
+    def feed(self, events: Iterable[Event]) -> list[Response]:
+        """Evaluate ``events`` (oldest first) and return the new alerts with their decisions."""
+        for event in events:
+            self.transport.publish(Topic.EVENTS, event.id, event.model_dump(mode="json"))
+            self._events += 1
+        while self.detector.step(MAX_BATCH):
+            pass
+        return self._decide()
+
+    def finish(self) -> list[Response]:
+        """End of input: rules waiting for a follow-up decide now (as not followed)."""
+        self.detector.finish()
+        return self._decide()
+
+    def _decide(self) -> list[Response]:
+        responses: list[Response] = []
+        while records := self.transport.poll(Topic.ALERTS, DECIDE_GROUP, MAX_BATCH):
+            for record in records:
+                alert = Alert.model_validate(record.value)
+                responses.append(Response(alert, decide(alert, self.policy)))
+            self.transport.commit(records[-1], DECIDE_GROUP)
+        return responses
+
+    @property
+    def counts(self) -> PathCounts:
+        engine = self.detector.engine.stats
+        return PathCounts(
+            events=self._events,
+            alerts=self.detector.metrics.produced,
+            late_events=engine.late_events,
+            future_events=engine.future_events,
+            duplicates=self.detector.metrics.duplicates,
+            dead_letters=self.detector.metrics.dead_letters,
+            extra=dict(self.detector.metrics.extra),
+        )

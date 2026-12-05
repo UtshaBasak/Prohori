@@ -1,0 +1,50 @@
+# An endpoint scenario (docs/ENDPOINT.md#scenarios): a macro document starts a shell, which
+# writes an encrypted-looking file and calls out. Synthetic; the address is a documentation one.
+name: office-macro
+description: >-
+  Word opens a document whose macro starts cmd.exe; the shell drops a high-entropy file in the
+  user's Documents and connects to an outside address.
+policy:
+  version: 1
+  mode: ask
+  playbooks:
+    - id: office-shell
+      when: {rule: PRH-PROC-002}
+      do: [suspend_process, isolate_host]
+      mode: ask
+steps:
+  - at: 0
+    do: start_process
+    name: word
+    executable: C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE
+    command_line: '"WINWORD.EXE" C:\Users\me\Downloads\invoice.docm'
+    signer: Microsoft Corporation
+  - at: 4.2
+    do: start_process
+    name: shell
+    parent: word
+    executable: C:\Windows\System32\cmd.exe
+    command_line: cmd.exe /c whoami
+  - at: 4.5
+    do: write_file
+    path: C:\Users\me\Documents\notes.txt.locked
+    by: shell
+    size: 20480
+    entropy: 7.98
+  - at: 5
+    do: connect
+    ip: 203.0.113.50
+    port: 443
+    by: shell
+  - at: 6
+    do: end_process
+    process: shell
+expect:
+  alerts: [PRH-PROC-002]
+  decisions:
+    # Today's built-in rules group alerts by account and host, so the alert names no process:
+    # suspend_process is left out and only isolate_host remains, proposed in ask mode.
+    - rule: PRH-PROC-002
+      outcome: ask
+      actions: [isolate_host]
+      dropped: [suspend_process]

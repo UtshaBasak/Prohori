@@ -348,10 +348,13 @@ class Detector(Stage):
         live: bool = False,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         suppressions: Suppressions = NO_SUPPRESSIONS,
+        ordered: bool = False,
     ) -> None:
         super().__init__(transport)
         self.rules = list(rules)
         self.lateness = lateness
+        #: Evaluate each event on arrival (live endpoint sources, which deliver in order).
+        self.ordered = ordered
         self.live = live
         self.now = now
         self.suppressions = suppressions
@@ -361,7 +364,9 @@ class Detector(Stage):
 
     def _engine(self) -> RuleEngine:
         reference = self.now() if self.live else None
-        return RuleEngine(self.rules, lateness=self.lateness, reference_time=reference)
+        return RuleEngine(
+            self.rules, lateness=self.lateness, reference_time=reference, ordered=self.ordered
+        )
 
     def start(self) -> None:
         super().start()

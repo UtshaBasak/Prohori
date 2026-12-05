@@ -14,6 +14,7 @@ Scripts are run explicitly; nothing is downloaded at import time.
 | `generate_examples.py` | Regenerate `docs/examples/` and `docs/images/demo.svg` |
 | `cross_dataset_study.py` | The pre-registered cross-dataset generalisation study (ADR-0041): every adaptation arm, both directions, seeds 0-2, paired bootstrap; writes `results/ml_adapt.json` |
 | `benchmark.py` | Measure throughput and peak memory on million-line logs and write `results/performance.json` |
+| `endpoint_latency.py` | Measure event-to-decision time on the low-latency endpoint path and write `results/endpoint_latency.json` |
 | `build_attack_corpus.py` | Build `src/prohori/llm/data/attack.jsonl` from the pinned ATT&CK STIX bundle (network access, about 50 MB) |
 | `build_llm_eval_set.py` | Rebuild the LLM evaluation cases in `evaluation/llm/cases/` from the simulator |
 | `verify_attack.py` | Check `prohori.rules.attack` against the pinned official ATT&CK STIX bundle (network access, about 50 MB) |
