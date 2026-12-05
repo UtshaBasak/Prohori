@@ -25,6 +25,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori audit verify` / `show`](#prohori-audit) | Check the endpoint audit log and show its records |
 | [`prohori respond list` / `undo` / `release` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, undo it, or get the recovery script |
 | [`prohori service status`](#prohori-service) | Whether the Prohori service is running, in which mode, and what needs attention |
+| [`prohori service install` / `start` / `stop` / `uninstall`](#prohori-service) | Install, start, stop or remove the background service (asks for the administrator prompt) |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -239,15 +240,29 @@ overwritten). See [ENDPOINT.md](ENDPOINT.md#the-response-engine) and
 
 ```bash
 prohori service status [-f table|json]
+prohori service install --from FOLDER [--no-start] [--yes]
+prohori service start
+prohori service stop [--yes]
+prohori service uninstall [--remove-data] [--yes]
 ```
 
 Asks the Prohori service, over its named pipe, whether it is running, its mode, the actions
 in effect, proposals waiting for you, whether it limited itself, and any policy or audit-log
 problem; it also says when the service was stopped without notice. Before sending anything
 it checks that the pipe is served by the installed service under `C:\Program Files\Prohori`
-and refuses with a warning otherwise. Exit codes: `0` running, `1` not running or not
-trusted. Installing, starting and stopping arrive with the Windows service wrapper. See
-[ENDPOINT.md](ENDPOINT.md#the-service).
+and refuses with a warning otherwise. When it is not running, `status` says whether it is
+installed. Exit codes: `0` running, `1` not running or not trusted.
+
+`install`, `start`, `stop` and `uninstall` ask Windows for the administrator prompt and run
+only Prohori's own executable behind it: the build's `prohori-service.exe` for `install`, the
+installed one under `C:\Program Files\Prohori` for the others. `install --from FOLDER` takes the
+unpacked build, starts the service in `observe` mode and admits you to its pipe. `stop` and
+`uninstall` ask for confirmation (`--yes` skips it). `uninstall` first undoes temporary
+containment (frozen processes, network blocks, isolation) and removes nothing if that fails;
+quarantined files and disabled startup entries stay, and the data folder with the audit log is
+kept unless `--remove-data`, which is refused while any of them is recorded. Exit codes: `0`
+done, `1` failed or the prompt was declined, `2` invalid usage. See
+[ENDPOINT.md](ENDPOINT.md#installing-it-on-your-pc).
 
 ## `prohori enrich`
 

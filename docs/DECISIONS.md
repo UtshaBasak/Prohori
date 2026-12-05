@@ -3290,3 +3290,49 @@ antivirus may flag it; the attestation is the proof of origin. Locking the scree
 in session 0 needs a helper in the user's session (planned with 45c). The Windows-only modules
 (`acl.py`, `installer.py`, `winservice.py`) are left out of SonarCloud's Linux coverage; their
 unit tests run in the Windows CI job and the live job.
+
+## ADR-0068: Installing and removing the service from the command line (step 45c)
+
+- **Date:** 2026-12-06
+- **Status:** Accepted
+
+**Context.** ADR-0067 made a service that can be installed; owners need commands to install,
+start, stop and remove it. Each needs administrator rights, and the threat Prohori guards
+against is a program (an AI agent included) running as the user. The plan said uninstall "runs
+`release --all`", which would also put quarantined files back.
+
+**Decision.**
+
+- **Only Prohori's frozen executable runs as administrator.** `prohori service
+  install|start|stop|uninstall` raise the prompt with `ShellExecuteEx` (`runas`) on
+  `prohori-service.exe --admin ACTION`: the installed `C:\Program Files\Prohori\prohori-service.exe`
+  for start, stop and uninstall (only administrators can change it), the build's own executable
+  for install. The user's Python, whose files any program running as the user can change, never
+  runs elevated. From a prompt that is already elevated the same steps run in-process.
+- **Nothing comes back but the exit code** (`AdminExit`; 1223 when the prompt is declined). The
+  elevated side writes no file the unelevated side named; the command then reads the state
+  itself (the service control manager and the pipe answer ordinary users). The installing
+  user's SID is read unelevated and passed as an argument, and validated again.
+- **Uninstall releases temporary containment only** (`CONTAINMENT`: suspend, lower priority,
+  process and address blocks, isolation), through the service when it runs
+  (`release_all` with `only: containment`) or on its journal when it is stopped, then stops and
+  deletes the service. If any release fails, nothing is removed. Quarantined files and disabled
+  startup entries stay; the whole data folder is kept unless `--remove-data`, which is refused
+  while any of them is recorded. `prohori respond release --all` still undoes everything.
+- **Removing a folder in use.** Files Windows still holds (the uninstaller's own executable and
+  libraries) are renamed into a sibling `….removed-<hex>` folder, the install folder is removed at
+  once, and only the sibling folder is scheduled for deletion at the next restart, so a
+  reinstall before then is never deleted at boot.
+- **Lock screen from session 0:** `WTSQueryUserToken` for the active console session and
+  `CreateProcessAsUser` running `rundll32 user32.dll,LockWorkStation` on `winsta0\default`; an
+  error when no one is at the console.
+- **Tests:** an autouse fixture makes `run_admin` fail unless faked and blocks the real prompt.
+  The live job sets `PROHORI_ALWAYS_PROMPT=1` (when the runner's prompt is silent) so the
+  commands take the prompt path and uninstall runs from the installed executable, then
+  reinstalls at once; a throwaway standard account, given as the installing user, checks that
+  the user can read the status but gets `not_permitted` for `reset_breaker`, and that another
+  non-admin token is refused by the pipe.
+
+**Consequences.** Installing still trusts the downloaded build, which is not code-signed; the
+owner docs ask for the provenance check first. Builds of `main` are kept 90 days so owners can
+download one before a release carries it. The lock-screen path is tested with stand-ins only.
