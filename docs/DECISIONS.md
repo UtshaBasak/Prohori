@@ -3401,3 +3401,50 @@ is too much for one PR.
 home PC leaves out process starts and network activity; the status says so until 46b and 47.
 Events Windows itself overwrote while the service was stopped are lost. The hold adds 300 ms to
 every alert, within the one-second target.
+
+## ADR-0070: Setting up Sysmon, and process starts without it (step 46, part B)
+
+- **Date:** 2026-12-06
+- **Status:** Accepted
+
+**Context.** Without Sysmon, a home PC logs no process starts, network connections or file
+changes. Step 46 asked for `prohori agent sysmon`: install from the built-in Windows feature,
+else with `winget`, with Prohori's own configuration. Microsoft's Sysinternals terms allow no
+redistribution. Built-in Sysmon came with the March 2026 update of Windows 11 24H2 and 25H2 and
+is in Windows Server 2025; it cannot run beside Sysinternals Sysmon.
+
+**Decision.**
+
+- **`prohori service sysmon [--install]`** (not `prohori agent ...`, ADR-0069). It runs the
+  installed `prohori-service.exe --admin sysmon` behind the administrator prompt, as the other
+  service commands do (ADR-0068), and needs the service installed: the configuration comes
+  from its install folder, which only administrators can change.
+- **What `--install` does:** an installed Sysmon is reconfigured (`-c`) with the program the
+  service control manager names, accepted only inside the Windows folder, after its driver's
+  `Parameters` key is saved with `reg export` to `C:\ProgramData\Prohori\state` (the first copy
+  is never overwritten). Otherwise the built-in feature is turned on with `dism.exe` (exit 3010:
+  restart and run again) and Sysmon installed (`-accepteula -i`). Otherwise nothing is done.
+- **No winget.** winget installs Sysmon into the user's own folder, which any program running as
+  the user can change; running it elevated would hand such a program administrator rights. On
+  PCs without the built-in feature the user installs Sysinternals Sysmon and Prohori then
+  reconfigures it.
+- **Licence acceptance** (`-accepteula`) is stated in the command's question and passed to the
+  elevated step only as `--accept-eula`; reconfiguring needs none.
+- **The configuration** gives every event type an explicit filter: process starts, network
+  connections and DNS lookups whole; unsigned image loads, remote threads, `lsass` access,
+  executable and script files written or deleted (26, logged only), and autostart, service,
+  Winlogon, Defender and LSA registry keys. Clipboard capture (24), file-delete archiving (23)
+  and the blocking events (27, 28) are off. It is under the repository's licence (the plan said
+  MIT; changing a file's licence is the owner's decision).
+- **One event per process start:** while the Sysmon channel is read, Security 4688 process starts
+  are skipped and counted.
+- **Polling without Sysmon and auditing:** a `ProcessPoller` (psutil) lists processes every
+  second when Sysmon is not read and process creation auditing is not known to be on. The first
+  list is a baseline; a process is its pid and start time; its event carries the time it was
+  seen (the start time in `extra.started`); its events pass the own-activity filter and the hold;
+  it has its own status row and gap.
+
+**Consequences.** On PCs without the built-in feature Prohori cannot install Sysmon itself. A
+user's own Sysmon configuration is replaced, with a saved copy. Polling misses programs that
+run for less than a second. The live test uses the built-in feature when the runner has it;
+otherwise it downloads Sysinternals Sysmon for that run only (signature checked, never kept).

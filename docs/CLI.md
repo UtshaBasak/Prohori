@@ -244,6 +244,7 @@ prohori service install --from FOLDER [--no-start] [--yes]
 prohori service start
 prohori service stop [--yes]
 prohori service uninstall [--remove-data] [--yes]
+prohori service sysmon [--install] [--yes] [-f table|json]
 ```
 
 Asks the Prohori service, over its named pipe, whether it is running, its mode, the actions
@@ -265,6 +266,13 @@ quarantined files and disabled startup entries stay, and the data folder with th
 kept unless `--remove-data`, which is refused while any of them is recorded. Exit codes: `0`
 done, `1` failed or the prompt was declined, `2` invalid usage. See
 [ENDPOINT.md](ENDPOINT.md#installing-it-on-your-pc).
+
+`sysmon` says whether Sysmon is installed (built in to Windows or from Sysinternals), whether
+Windows has it built in, and whether the service reads it. `sysmon --install` (administrator
+prompt, after asking) turns the built-in feature on and installs Sysmon with Prohori's
+configuration, or saves an installed Sysmon's configuration and replaces it; it needs the
+service installed, accepts Microsoft's licence terms for Sysmon when it installs, and says when
+Windows needs a restart first. See [ENDPOINT.md](ENDPOINT.md#sysmon).
 
 ## `prohori enrich`
 
