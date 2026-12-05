@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Tamper-evident audit log** (`prohori audit verify` and `prohori audit show`, the new
+  `endpoint` extra, ADR-0063). Append-only JSON Lines where each record carries the
+  SHA-256 of the one before, a signed head replaced after every record, signed
+  checkpoints every 100 records or 5 minutes with an optional copy in a second folder,
+  and rotation that keeps the chain. `verify` reports the first changed, removed, moved
+  or cut-off record with its file and line; a crash in the middle of a write leaves a
+  log that still verifies. The signing key is kept in the operating system's
+  credential store (keyring). The low-latency endpoint path can record each alert and
+  decision.
 - **Low-latency endpoint path and scenario harness** (ADR-0062). Endpoint events are
   evaluated as soon as they arrive (`RuleEngine(ordered=True)`; log files keep their
   reorder buffer), and each alert gets its policy decision at once, without waiting

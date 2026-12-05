@@ -123,7 +123,9 @@ on macOS (Python 3.13), and every release is installed and its demo run on all t
   the streaming pipeline (DuckDB, confluent-kafka, psycopg), `pip install "prohori[llm]"` for the
   Gemini provider of the LLM analyst (google-genai), `pip install "prohori[evtx]"` for native
   Windows `.evtx` files (evtx), `pip install "prohori[pdf]"` for PDF reports (ReportLab with
-  HarfBuzz shaping), and `pip install "prohori[all]"` for all of them. The base install never needs them.
+  HarfBuzz shaping), `pip install "prohori[endpoint]"` for the audit log's key in the
+  operating system's credential store (keyring), and `pip install "prohori[all]"` for all
+  of them. The base install never needs them.
 - **As a Docker image:** `docker run --rm ghcr.io/utshabasak/prohori:latest demo` runs the same
   command line with the pipeline extra, for linux/amd64 and linux/arm64. Mount a folder to read
   your own logs: `docker run --rm -v "$PWD:/data" ghcr.io/utshabasak/prohori triage /data/auth.log`.
@@ -213,6 +215,7 @@ To see it yourself: `uv run prohori incidents samples/logs/account-takeover.json
 | `prohori score FLOWS --model NAME` | Score a CSV of network flows with a saved model; needs the `ml` extra (`--fpr`, `--top`, `-f json`) | [CLI.md](docs/CLI.md#prohori-score) |
 | `prohori pipeline replay FILE...` / `tail FILE...` | Stream log files through the lite pipeline into DuckDB, or with `--bootstrap` into the Docker stack; `tail` follows live logs until Ctrl+C; needs the `pipeline` extra | [PIPELINE.md](docs/PIPELINE.md) |
 | `prohori policy validate` / `explain` | Check an endpoint policy file and show which playbook would fire for an alert, at which mode and why; nothing is acted on yet | [ENDPOINT.md](docs/ENDPOINT.md#the-policy-file) |
+| `prohori audit verify` / `show` | Check the endpoint defenses' tamper-evident audit log (every changed, removed, moved or cut-off record is reported where it happened) and show its records | [ENDPOINT.md](docs/ENDPOINT.md#the-audit-log) |
 | `prohori pipeline up` / `status` / `down` | Start, check and stop the Docker stack (Redpanda, PostgreSQL, one container per stage); needs Docker and a clone | [PIPELINE.md](docs/PIPELINE.md#the-docker-stack) |
 | `prohori version` | The version, ATT&CK release and built-in rule set | |
 
@@ -803,7 +806,7 @@ Prohori is honest about what it does not do:
 | v1.1.0 | Hardening: new licence (PolyForm Strict), deterministic stream rebuilds, evasion-resistant per-account sign-in rules with a before-and-after score, warehouse and broker hardening, safer model files, a cross-dataset generalisation study, logins for the stack, SBOMs, suppressions and allow-lists | Released |
 | v1.2.0 | More log sources: Suricata `eve.json` and Zeek `conn.log` with six network rules; Windows Security events (and `.evtx`), Sysmon and the systemd journal with ten Windows and host rules; AWS CloudTrail and gzip input with eight cloud rules; a Sigma rule importer; three new simulator scenarios | Released |
 | Next | Analysis: offline threat-intel blocklists (done), impossible travel and per-account baselines (done), local and OpenAI-compatible LLM providers (done), PDF reports and alert forwarding (done) | Done, not released yet |
-| v1.3.0 to v1.7.0 | A real-time defender for your own PC: a Windows security checkup, behaviour-based detection with reversible containment, ransomware, network, spyware, boot and device defenses, a guard for AI coding agents and MCP tools, supply-chain and phishing checks, attack drills, Linux. Done so far: the design, safety rules and policy file ([ENDPOINT.md](docs/ENDPOINT.md)) | In progress |
+| v1.3.0 to v1.7.0 | A real-time defender for your own PC: a Windows security checkup, behaviour-based detection with reversible containment, ransomware, network, spyware, boot and device defenses, a guard for AI coding agents and MCP tools, supply-chain and phishing checks, attack drills, Linux. Done so far: the design, safety rules and policy file ([ENDPOINT.md](docs/ENDPOINT.md)); endpoint event fields and a fake PC for tests; a low-latency path from event to decision; a tamper-evident audit log | In progress |
 | v1.8.0, v2.0.0 | A desktop security assistant, web UI, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 
 ## Development

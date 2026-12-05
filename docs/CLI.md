@@ -22,6 +22,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori score FLOWS --model NAME`](#prohori-score) | Score a CSV of network flows with a saved model (`ml` extra) |
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
 | [`prohori policy validate` / `explain`](#prohori-policy) | Check an endpoint policy file and show what it would decide for alerts; nothing is acted on |
+| [`prohori audit verify` / `show`](#prohori-audit) | Check the endpoint audit log and show its records |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -39,7 +40,7 @@ Tables never interpret text from logs as markup, and every report format escapes
 | Code | Meaning |
 | ------ | --------- |
 | `0` | Success, nothing found (or `--exit-zero`) |
-| `1` | Nothing could be processed: every line failed to parse, a rule file is invalid, redaction could not hide every value (nothing is written), `score` lacks the `ml` extra, a loadable model or a scorable file, or `pipeline` lacks the `pipeline` extra, cannot reach the broker, Docker or the database, found an unhealthy stack, or every replayed line was rejected |
+| `1` | The audit log does not verify (`audit verify`); nothing could be processed: every line failed to parse, a rule file is invalid, redaction could not hide every value (nothing is written), `score` lacks the `ml` extra, a loadable model or a scorable file, or `pipeline` lacks the `pipeline` extra, cannot reach the broker, Docker or the database, found an unhealthy stack, or every replayed line was rejected |
 | `2` | Invalid usage, input or setting (including an invalid `--suppressions` file or endpoint policy) |
 | `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows |
 
@@ -183,6 +184,22 @@ which mode, which actions, and why; without `--policy` it uses the built-in poli
 which only observes. Neither acts on anything. Exit codes: `0` valid (warnings such as
 an expired allow entry are printed), `2` an invalid policy or input. See
 [ENDPOINT.md](ENDPOINT.md#the-policy-file).
+
+## `prohori audit`
+
+```bash
+prohori audit verify [--dir DIR] [--copy DIR] [--key/--no-key] [-f table|json]
+prohori audit show [--dir DIR] [--kind KIND]... [--last N] [-f table|json]
+```
+
+`--dir` defaults to `PROHORI_AUDIT_DIR`. `verify` checks the chain of records, the signed
+checkpoints and head (with the key from the credential store; the `endpoint` extra), and
+with `--copy` the checkpoint copy in a second folder; it reports the first broken link
+with its file, line and the last record that checks out. It only reads the key, never
+creates one. `show` prints the last records (50 by default), optionally of some kinds
+(`open`, `alert`, `decision`, `action`, `undo`, `agent`, `note`, `checkpoint`, `rotate`,
+`recovered`). Exit codes: `0` the log checks out (warnings are printed), `1` a broken
+link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
 
 ## `prohori enrich`
 

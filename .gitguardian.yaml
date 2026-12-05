@@ -1,0 +1,9 @@
+# ggshield settings (the GitGuardian scan workflow reads this file).
+version: 2
+secret:
+  ignored-matches:
+    # Not a secret: the credential-store service name "prohori-audit", which a test of the
+    # audit key store once passed to keyring.set_password (step 43, PR #107). The match is
+    # GitGuardian's hash of that value, so nothing else is ignored.
+    - name: audit key store test (service name, not a secret)
+      match: 7965c793a5fdd862213fd770ed08e02f91108abcde283c6889eaf8d27b331b9c

@@ -71,7 +71,9 @@ llm = [
 evtx = ["evtx>=0.15,<0.16"]  # native Windows .evtx files (step 34)
 # PDF reports (step 40): ReportLab (BSD) with HarfBuzz shaping (uharfbuzz) for Bangla
 pdf = ["reportlab[shaping]>=5.1"]
-all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf]"]
+# endpoint audit log (step 43): the checkpoint key in the OS credential store
+endpoint = ["keyring>=25"]
+all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint]"]
 
 [project.urls]
 Homepage = "https://github.com/UtshaBasak/Prohori"
@@ -114,6 +116,7 @@ dev = [
     "reportlab[shaping]>=5.1",
     "pypdf>=7.0",
     "types-reportlab>=5.1.0.20261204",
+    "keyring>=25",
 ]
 
 # --------------------------------------------------------------------------- build
