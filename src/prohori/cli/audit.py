@@ -4,7 +4,7 @@
 
 import json
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
 import typer
 from rich.console import Console
@@ -18,7 +18,7 @@ from prohori.endpoint.audit import (
     KeyringKeyStore,
     KeyStoreError,
     key_id,
-    log_files,
+    read_records,
     verify,
 )
 from prohori.parsers import sanitize
@@ -119,22 +119,6 @@ def verify_command(
         raise typer.Exit(ExitCode.AUDIT_BROKEN)
 
 
-def _records(folder: Path) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-    for path in log_files(folder):
-        for raw in path.read_bytes().split(b"\n"):
-            if not raw:
-                continue
-            try:
-                record = json.loads(raw)
-            except ValueError:
-                continue  # `verify` reports it
-            if isinstance(record, dict) and isinstance(record.get("seq"), int):
-                records.append(record)
-    records.sort(key=lambda r: r["seq"])
-    return records
-
-
 @audit_app.command("show")
 def show_command(
     directory: DirOption,
@@ -151,7 +135,7 @@ def show_command(
     if unknown:
         allowed = ", ".join(sorted(KINDS))
         raise typer.BadParameter(f"unknown kind {unknown[0]!r}; use {allowed}", param_hint="--kind")
-    records = [r for r in _records(folder) if not kind or r.get("kind") in kind][-last:]
+    records = [r for r in read_records(folder) if not kind or r.get("kind") in kind][-last:]
     if output is OutputFormat.JSON:
         for record in records:
             typer.echo(json.dumps(record, sort_keys=True))

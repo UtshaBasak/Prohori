@@ -1,0 +1,396 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Each response action, as a plan (checked, not yet carried out) and its undo.
+
+A plan function looks at the alert and the machine, refuses with
+:class:`~prohori.endpoint.response.targets.RefusedError` when a safety check fails, and returns a
+:class:`Plan`: what will be touched, how to undo it, and a function that does it. The engine
+writes the plan to the journal first and only then runs it, so the undo is on disk before
+anything changes.
+
+Every undo is safe to run whether or not the action happened, because the journal cannot always
+tell (a crash between the action and its ``done`` record).
+"""
+
+import json
+import ntpath
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from prohori.endpoint.os import (
+    Direction,
+    FirewallRule,
+    OperatingSystem,
+    PathError,
+    Priority,
+    ProcessChangedError,
+    ProcessNotFoundError,
+    ProcessRef,
+)
+from prohori.endpoint.policy import Action, Policy, never_touch_reason
+from prohori.endpoint.response.targets import (
+    RefusedError,
+    path_key,
+    protected_by,
+    resolve_address,
+    resolve_process,
+)
+from prohori.schema import Alert
+
+DEFAULT_QUARANTINE_DIR = "C:\\ProgramData\\Prohori\\quarantine"
+DEFAULT_SNAPSHOT_DIR = "C:\\ProgramData\\Prohori\\snapshots"
+
+#: Every address except loopback, so the Prohori window (served on loopback) keeps working.
+NOT_LOOPBACK = (
+    "0.0.0.0-126.255.255.255,128.0.0.0-255.255.255.255,"
+    "::,::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+)
+
+#: Actions whose effect ends when the playbook's ``ttl`` passes. The others stay until undone:
+#: resuming a suspended process or restoring a quarantined file by timer would hand the threat
+#: back, while a network block or isolation left on could lock the user out (R7).
+TIMED = frozenset(
+    {
+        Action.LOWER_PRIORITY,
+        Action.BLOCK_PROCESS_NETWORK,
+        Action.BLOCK_ADDRESS,
+        Action.ISOLATE_HOST,
+    }
+)
+
+_RUN_VALUE = re.compile(
+    r".*\\software\\(?:wow6432node\\)?microsoft\\windows\\currentversion\\run(?:once)?\\[^\\]+"
+)
+_STARTUP_ITEM = re.compile(r".*\\microsoft\\windows\\start menu\\programs\\startup\\[^\\]+")
+
+
+@dataclass(frozen=True)
+class Context:
+    machine: OperatingSystem
+    policy: Policy
+    quarantine_dir: str = DEFAULT_QUARANTINE_DIR
+    snapshot_dir: str = DEFAULT_SNAPSHOT_DIR
+    own_pids: frozenset[int] = frozenset()
+
+
+@dataclass(frozen=True)
+class Plan:
+    """A checked action, not yet carried out."""
+
+    #: What is touched, for people.
+    target: str
+    #: How to undo it (JSON), or ``None`` when there is nothing to undo.
+    undo: dict[str, Any] | None
+    run: Callable[[], None]
+
+
+#: (context, alert, journal id, when a timed action ends) -> plan
+PlanFunction = Callable[[Context, Alert, str, datetime], Plan]
+
+
+def _ref(entry_pid: int, started: datetime) -> dict[str, Any]:
+    return {"pid": entry_pid, "started": started.isoformat()}
+
+
+def _ref_from(undo: dict[str, Any]) -> ProcessRef:
+    return ProcessRef(int(undo["pid"]), datetime.fromisoformat(str(undo["started"])))
+
+
+def _describe(name: str, pid: int) -> str:
+    return f"{name} (pid {pid})"
+
+
+# ---------------------------------------------------------------------- processes
+
+
+def plan_suspend(ctx: Context, alert: Alert, _id: str, _expires: datetime) -> Plan:
+    entry = resolve_process(ctx.machine, alert, ctx.own_pids)
+    return Plan(
+        _describe(entry.name, entry.pid),
+        {"kind": "resume", **_ref(entry.pid, entry.ref.started)},
+        lambda: ctx.machine.suspend_process(entry.ref),
+    )
+
+
+def plan_kill(ctx: Context, alert: Alert, _id: str, _expires: datetime) -> Plan:
+    entry = resolve_process(ctx.machine, alert, ctx.own_pids)
+    return Plan(_describe(entry.name, entry.pid), None, lambda: ctx.machine.kill_process(entry.ref))
+
+
+def plan_lower_priority(ctx: Context, alert: Alert, _id: str, _expires: datetime) -> Plan:
+    entry = resolve_process(ctx.machine, alert, ctx.own_pids)
+    return Plan(
+        _describe(entry.name, entry.pid),
+        {
+            "kind": "priority",
+            **_ref(entry.pid, entry.ref.started),
+            "priority": entry.priority.value,
+        },
+        lambda: ctx.machine.set_priority(entry.ref, Priority.IDLE),
+    )
+
+
+def undo_resume(ctx: Context, undo: dict[str, Any]) -> str:
+    try:
+        ctx.machine.resume_process(_ref_from(undo))
+    except (ProcessNotFoundError, ProcessChangedError):
+        return "the process has ended; nothing to resume"
+    return "resumed"
+
+
+def undo_priority(ctx: Context, undo: dict[str, Any]) -> str:
+    try:
+        ctx.machine.set_priority(_ref_from(undo), Priority(undo["priority"]))
+    except (ProcessNotFoundError, ProcessChangedError):
+        return "the process has ended; nothing to restore"
+    return f"priority back to {undo['priority']}"
+
+
+# ---------------------------------------------------------------------- network
+
+
+def _add_rules(ctx: Context, rules: list[FirewallRule]) -> None:
+    for rule in rules:
+        ctx.machine.add_firewall_rule(rule)
+
+
+def _firewall_plan(ctx: Context, target: str, rules: list[FirewallRule]) -> Plan:
+    return Plan(
+        target,
+        {"kind": "firewall", "rules": [r.name for r in rules]},
+        lambda: _add_rules(ctx, rules),
+    )
+
+
+def _pair(
+    id_: str, expires: datetime, *, program: str | None = None, remote_address: str | None = None
+) -> list[FirewallRule]:
+    """An outbound and an inbound block, named after the journal id."""
+    return [
+        FirewallRule(
+            f"Prohori {id_} {d.value}", d, expires, program=program, remote_address=remote_address
+        )
+        for d in (Direction.OUTBOUND, Direction.INBOUND)
+    ]
+
+
+def plan_block_process_network(ctx: Context, alert: Alert, id_: str, expires: datetime) -> Plan:
+    if alert.entities.get("process.pid", "").strip():
+        entry = resolve_process(ctx.machine, alert, ctx.own_pids)
+        program = entry.executable
+    else:
+        program = alert.entities.get("process.executable", "").strip() or None
+    if not program:
+        msg = "the alert names no executable to block"
+        raise RefusedError(msg)
+    reason = never_touch_reason({"process.executable": program})
+    if reason is not None:
+        raise RefusedError(f"{reason}; Prohori never acts on it")
+    return _firewall_plan(ctx, program, _pair(id_, expires, program=program))
+
+
+def plan_block_address(ctx: Context, alert: Alert, id_: str, expires: datetime) -> Plan:
+    address = resolve_address(alert)
+    return _firewall_plan(ctx, address, _pair(id_, expires, remote_address=address))
+
+
+def plan_isolate(ctx: Context, _alert: Alert, id_: str, expires: datetime) -> Plan:
+    rules = _pair(id_, expires, remote_address=NOT_LOOPBACK)
+    return _firewall_plan(ctx, "all traffic except loopback", rules)
+
+
+def undo_firewall(ctx: Context, undo: dict[str, Any]) -> str:
+    names = [str(n) for n in undo["rules"]]
+    for name in names:
+        ctx.machine.remove_firewall_rule(name)
+    return f"removed {len(names)} firewall rules"
+
+
+# ---------------------------------------------------------------------- files
+
+
+def _json(data: dict[str, Any]) -> str:
+    return json.dumps(data, indent=2, sort_keys=True) + "\n"
+
+
+def _quarantine_plan(ctx: Context, alert: Alert, id_: str, path: str) -> Plan:
+    folder = protected_by(ctx.machine, path, ctx.policy.protected_paths)
+    if folder is not None:
+        msg = f"{path} is in the protected folder {folder}; Prohori does not move files there"
+        raise RefusedError(msg)
+    if not ctx.machine.file_exists(path):
+        msg = f"{path} does not exist"
+        raise RefusedError(msg)
+    sha256 = ctx.machine.file_sha256(path)
+    folder_path = f"{ctx.quarantine_dir}\\{id_}"
+    quarantined = f"{folder_path}\\{ntpath.basename(path)}.quarantine"
+    record_file = f"{folder_path}\\record.json"
+    record = {
+        "format": "prohori.quarantine/1",
+        "id": id_,
+        "original": path,
+        "quarantined": quarantined,
+        "sha256": sha256,
+        "alert": alert.id,
+        "rule": alert.detector_id,
+        "time": ctx.machine.now().isoformat(),
+    }
+
+    def run() -> None:
+        # The record goes first, so a person (or the recovery script) can always tell where a
+        # file in the quarantine came from.
+        ctx.machine.write_text(record_file, _json(record))
+        ctx.machine.move_file(path, quarantined)
+        ctx.machine.set_execute_denied(quarantined, denied=True)
+
+    undo = {
+        "kind": "restore",
+        "original": path,
+        "quarantined": quarantined,
+        "sha256": sha256,
+        "record": record_file,
+    }
+    return Plan(path, undo, run)
+
+
+def plan_quarantine(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
+    path = alert.entities.get("file.path", "").strip()
+    if not path:
+        msg = "the alert names no file (file.path)"
+        raise RefusedError(msg)
+    return _quarantine_plan(ctx, alert, id_, path)
+
+
+def undo_restore(ctx: Context, undo: dict[str, Any]) -> str:
+    original, quarantined = str(undo["original"]), str(undo["quarantined"])
+    machine = ctx.machine
+    if not machine.file_exists(quarantined):
+        if machine.file_exists(original):
+            return "the file was never moved; nothing to restore"
+        msg = f"{quarantined} is missing; the file cannot be restored"
+        raise PathError(msg)
+    if machine.file_exists(original):
+        msg = f"{original} exists again; move it away, then undo"
+        raise PathError(msg)
+    if machine.file_sha256(quarantined) != undo["sha256"]:
+        msg = f"{quarantined} changed while in quarantine; it is left there"
+        raise PathError(msg)
+    machine.set_execute_denied(quarantined, denied=False)
+    machine.move_file(quarantined, original)
+    record = {k: undo[k] for k in ("original", "quarantined", "sha256")}
+    record |= {"format": "prohori.quarantine/1", "restored": machine.now().isoformat()}
+    machine.write_text(str(undo["record"]), _json(record))
+    return f"restored to {original}"
+
+
+# ---------------------------------------------------------------------- persistence
+
+
+def plan_disable_persistence(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
+    registry = alert.entities.get("registry.path", "").strip()
+    if registry and _RUN_VALUE.fullmatch(path_key(registry)):
+        data = ctx.machine.registry_read(registry)
+        if data is None:
+            msg = f"{registry} is not set"
+            raise RefusedError(msg)
+        key = registry.rsplit("\\", 1)[0]
+        backup = f"{ctx.snapshot_dir}\\{id_}\\run-key.reg.txt"
+
+        def run() -> None:
+            ctx.machine.write_text(backup, ctx.machine.registry_export(key))
+            ctx.machine.registry_delete(registry)
+
+        return Plan(registry, {"kind": "registry", "path": registry, "data": data}, run)
+    path = alert.entities.get("file.path", "").strip()
+    if path and _STARTUP_ITEM.fullmatch(path_key(path)):
+        return _quarantine_plan(ctx, alert, id_, path)
+    msg = (
+        "the alert names no Run registry value or Startup folder item; scheduled tasks and "
+        "services are not handled yet"
+    )
+    raise RefusedError(msg)
+
+
+def undo_registry(ctx: Context, undo: dict[str, Any]) -> str:
+    path, data = str(undo["path"]), str(undo["data"])
+    current = ctx.machine.registry_read(path)
+    if current == data:
+        return "the value is in place; nothing to restore"
+    if current is not None:
+        msg = f"{path} was set to something else since; it is left as it is"
+        raise PathError(msg)
+    ctx.machine.registry_set(path, data)
+    return f"restored {path}"
+
+
+# ---------------------------------------------------------------------- snapshot and screen
+
+
+def plan_snapshot(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
+    machine = ctx.machine
+    folder = f"{ctx.snapshot_dir}\\{id_}"
+    files = [
+        path
+        for field in ("file.path", "process.executable")
+        if (path := alert.entities.get(field, "").strip()) and machine.file_exists(path)
+    ]
+    registry = alert.entities.get("registry.path", "").strip()
+    keys = [registry.rsplit("\\", 1)[0]] if "\\" in registry else []
+    if not files and not keys:
+        msg = "the alert names no existing file and no registry key to copy"
+        raise RefusedError(msg)
+    copies = [(p, f"{folder}\\{n:02d}-{ntpath.basename(p)}") for n, p in enumerate(files, 1)]
+    exports = [(k, f"{folder}\\registry-{n:02d}.reg.txt") for n, k in enumerate(keys, 1)]
+
+    def run() -> None:
+        manifest: dict[str, Any] = {"format": "prohori.snapshot/1", "id": id_, "alert": alert.id}
+        manifest["files"] = []
+        for source, copy in copies:
+            machine.copy_file(source, copy)
+            manifest["files"].append(
+                {"source": source, "copy": copy, "sha256": machine.file_sha256(copy)}
+            )
+        manifest["registry"] = []
+        for key, file in exports:
+            machine.write_text(file, machine.registry_export(key))
+            manifest["registry"].append({"key": key, "file": file})
+        machine.write_text(f"{folder}\\manifest.json", _json(manifest))
+
+    return Plan(f"{len(copies)} files, {len(exports)} registry keys -> {folder}", None, run)
+
+
+def plan_lock_screen(ctx: Context, _alert: Alert, _id: str, _expires: datetime) -> Plan:
+    return Plan("the screen", None, ctx.machine.lock_screen)
+
+
+def plan_alert(_ctx: Context, _alert: Alert, _id: str, _expires: datetime) -> Plan:
+    msg = "alert is not carried out by the response engine"  # the engine skips it
+    raise RefusedError(msg)
+
+
+#: How to plan each action. Every policy action has one (a test checks it).
+PLANS: dict[Action, PlanFunction] = {
+    Action.ALERT: plan_alert,
+    Action.SUSPEND_PROCESS: plan_suspend,
+    Action.KILL_PROCESS: plan_kill,
+    Action.LOWER_PRIORITY: plan_lower_priority,
+    Action.BLOCK_PROCESS_NETWORK: plan_block_process_network,
+    Action.SNAPSHOT_TARGETS: plan_snapshot,
+    Action.BLOCK_ADDRESS: plan_block_address,
+    Action.QUARANTINE_FILE: plan_quarantine,
+    Action.DISABLE_PERSISTENCE: plan_disable_persistence,
+    Action.ISOLATE_HOST: plan_isolate,
+    Action.LOCK_SCREEN: plan_lock_screen,
+}
+
+#: How to undo, by the ``kind`` of a plan's undo.
+UNDO: dict[str, Callable[[Context, dict[str, Any]], str]] = {
+    "resume": undo_resume,
+    "priority": undo_priority,
+    "firewall": undo_firewall,
+    "restore": undo_restore,
+    "registry": undo_registry,
+}

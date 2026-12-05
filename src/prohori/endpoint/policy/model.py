@@ -61,7 +61,7 @@ class Target(StrEnum):
 
 class Action(StrEnum):
     """Response actions. Every one is reversible (R3) except ``kill_process``, which no default
-    uses; the response engine that carries them out arrives in step 44."""
+    uses; :mod:`prohori.endpoint.response` carries them out."""
 
     ALERT = "alert"
     SUSPEND_PROCESS = "suspend_process"

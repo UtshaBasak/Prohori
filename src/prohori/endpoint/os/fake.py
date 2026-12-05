@@ -19,6 +19,7 @@ processes that ended are reused first, so pid reuse is easy to test. Paths are c
 regard to letter case, as on Windows, and kept as written for display.
 """
 
+import hashlib
 import json
 import ntpath
 from collections import deque
@@ -31,6 +32,7 @@ from prohori.endpoint.os.base import (
     FirewallRule,
     NotPermittedError,
     PathError,
+    Priority,
     ProcessChangedError,
     ProcessEntry,
     ProcessNotFoundError,
@@ -72,11 +74,37 @@ class Call:
     args: tuple[object, ...] = ()
 
 
+#: What ``FakeOS.expand_path`` replaces, compared without regard to letter case.
+_VARIABLES = {
+    "%systemroot%": "C:\\Windows",
+    "%windir%": "C:\\Windows",
+    "%programfiles%": "C:\\Program Files",
+    "%programfiles(x86)%": "C:\\Program Files (x86)",
+    "%programdata%": "C:\\ProgramData",
+    "%userprofile%": "C:\\Users\\me",
+    "%appdata%": "C:\\Users\\me\\AppData\\Roaming",
+    "%localappdata%": "C:\\Users\\me\\AppData\\Local",
+    "%temp%": "C:\\Users\\me\\AppData\\Local\\Temp",
+}
+
+
 @dataclass(frozen=True)
 class FakeFile:
     path: str
     size: int = 0
     entropy: float | None = None
+    data: bytes = b""
+    execute_denied: bool = False
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.data).hexdigest()
+
+
+def _filler(path: str, size: int) -> bytes:
+    """Content for a file a test did not give content to: fixed by its path and size."""
+    seed = hashlib.sha256(_key(path).encode()).digest()
+    return (seed * (size // len(seed) + 1))[:size]
 
 
 def _key(path: str) -> str:
@@ -166,6 +194,23 @@ class FakeOS:
         self._record("resume_process", ref)
         self._set_suspended(ref, suspended=False)
 
+    def _changeable(self, ref: ProcessRef) -> ProcessEntry:
+        entry = self._resolve(ref)
+        if ref.pid in self._protected:
+            msg = f"Windows protects {entry.name} ({ref.pid}); access is denied"
+            raise NotPermittedError(msg)
+        return entry
+
+    def kill_process(self, ref: ProcessRef) -> None:
+        self._record("kill_process", ref)
+        self._changeable(ref)
+        self._exit(ref.pid)
+
+    def set_priority(self, ref: ProcessRef, priority: Priority) -> None:
+        self._record("set_priority", ref, priority)
+        entry = self._changeable(ref)
+        self._processes[ref.pid] = replace(entry, priority=priority)
+
     def firewall_rules(self, group: str = FIREWALL_GROUP) -> list[FirewallRule]:
         self._record("firewall_rules", group)
         return [r for name, r in sorted(self._firewall.items()) if r.group == group]
@@ -208,6 +253,48 @@ class FakeOS:
         del self._files[_key(source)]
         self._files[_key(destination)] = replace(found, path=destination)
 
+    def copy_file(self, source: str, destination: str) -> None:
+        self._record("copy_file", source, destination)
+        found = self._files.get(_key(source))
+        if found is None:
+            msg = f"no file {source}"
+            raise PathError(msg)
+        if _key(destination) in self._files:
+            msg = f"{destination} exists"
+            raise PathError(msg)
+        self._files[_key(destination)] = replace(found, path=destination, execute_denied=False)
+
+    def file_exists(self, path: str) -> bool:
+        self._record("file_exists", path)
+        return _key(path) in self._files
+
+    def file_sha256(self, path: str) -> str:
+        self._record("file_sha256", path)
+        found = self._files.get(_key(path))
+        if found is None:
+            msg = f"no file {path}"
+            raise PathError(msg)
+        return found.sha256
+
+    def write_text(self, path: str, text: str) -> None:
+        self._record("write_text", path)
+        data = text.encode()
+        self._files[_key(path)] = FakeFile(path, len(data), data=data)
+
+    def set_execute_denied(self, path: str, denied: bool) -> None:
+        self._record("set_execute_denied", path, denied)
+        found = self._files.get(_key(path))
+        if found is None:
+            msg = f"no file {path}"
+            raise PathError(msg)
+        self._files[_key(path)] = replace(found, execute_denied=denied)
+
+    def expand_path(self, path: str) -> str:
+        self._record("expand_path", path)
+        head, sep, rest = path.partition("\\")
+        expanded = _VARIABLES.get(head.casefold())
+        return path if expanded is None else expanded + sep + rest
+
     def registry_read(self, path: str) -> str | None:
         self._record("registry_read", path)
         found = self._registry.get(_key(path))
@@ -224,6 +311,14 @@ class FakeOS:
             f"{json.dumps(ntpath.basename(shown))}={json.dumps(data)}" for shown, data in values
         ]
         return "\n".join(lines) + "\n"
+
+    def registry_set(self, path: str, data: str) -> None:
+        self._record("registry_set", path, data)
+        self._registry[_key(path)] = (path, data)
+
+    def registry_delete(self, path: str) -> None:
+        self._record("registry_delete", path)
+        self._registry.pop(_key(path), None)
 
     def devices(self) -> list[Device]:
         self._record("devices")
@@ -251,6 +346,9 @@ class FakeOS:
             "processes",
             "process",
             "firewall_rules",
+            "file_exists",
+            "file_sha256",
+            "expand_path",
             "registry_read",
             "registry_export",
             "devices",
@@ -331,21 +429,37 @@ class FakeOS:
 
     def end_process(self, pid: int) -> None:
         """A process exits; its pid becomes free for reuse. Queues ``process.terminated``."""
-        actor = self._actor(pid)
         if pid in self._protected or pid < FIRST_PID:
+            self._actor(pid)
             msg = "the boot processes do not exit in a FakeOS"
             raise NotPermittedError(msg)
+        self._exit(pid)
+
+    def _exit(self, pid: int) -> None:
+        actor = self._actor(pid)
         del self._processes[pid]
         self._free_pids.append(pid)
         self._emit("process.terminated", "process", process=actor)
 
     def write_file(
-        self, path: str, *, by: int, size: int = 1024, entropy: float | None = None
+        self,
+        path: str,
+        *,
+        by: int,
+        size: int = 1024,
+        entropy: float | None = None,
+        data: bytes | None = None,
     ) -> FakeFile:
-        """A process creates or overwrites a file; queues ``file.created`` or ``file.modified``."""
+        """A process creates or overwrites a file; queues ``file.created`` or ``file.modified``.
+
+        Without ``data`` the content is ``size`` bytes fixed by the path; with it, ``size`` is
+        its length.
+        """
         actor = self._actor(by)
         action = "file.modified" if _key(path) in self._files else "file.created"
-        written = FakeFile(path, size, entropy)
+        content = _filler(path, size) if data is None else data
+        size = len(content)
+        written = FakeFile(path, size, entropy, data=content)
         self._files[_key(path)] = written
         name = ntpath.basename(path)
         extension = ntpath.splitext(name)[1].lstrip(".").lower() or None

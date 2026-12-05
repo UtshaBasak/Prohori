@@ -12,8 +12,8 @@ replay:
   alerts; a response cannot wait for that.
 
 The clock is the operating system's (:meth:`OperatingSystem.now`), so on ``FakeOS`` the whole
-path is deterministic. Nothing here acts on the machine: the response engine (step 44) will
-carry out the decisions.
+path is deterministic. Nothing here acts on the machine:
+:class:`~prohori.endpoint.response.ResponseEngine` carries out the decisions.
 """
 
 from collections.abc import Iterable, Sequence

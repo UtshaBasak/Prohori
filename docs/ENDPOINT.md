@@ -23,6 +23,7 @@ targets, the policy file and how to recover.
 - [Testing without a real PC](#testing-without-a-real-pc)
 - [Scenarios](#scenarios)
 - [The audit log](#the-audit-log)
+- [The response engine](#the-response-engine)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -233,19 +234,19 @@ list is built in.
 
 ### Actions
 
-| Action | Needs the alert to name | Undo |
-| --- | --- | --- |
-| `alert` | nothing | nothing to undo |
-| `suspend_process` | a process (`process.pid`, `process.executable` or `process.name`) | resume |
-| `kill_process` | a process | none: avoid it; suspending is as fast and can be undone |
-| `lower_priority` | a process | restore the priority |
-| `block_process_network` | a process | remove the firewall rule (it also expires) |
-| `snapshot_targets` | a process | nothing to undo |
-| `block_address` | an address (`destination.ip` or `source.ip`) | remove the firewall rule |
-| `quarantine_file` | a file (`file.path` or `registry.path`) | restore the file |
-| `disable_persistence` | a file or registry path | re-enable it |
-| `isolate_host` | nothing | ends by itself after the TTL; loopback always stays open |
-| `lock_screen` | nothing | sign in as usual |
+| Action | Needs the alert to name | What it does | Undo |
+| --- | --- | --- | --- |
+| `alert` | nothing | nothing more: the alert is the notice | nothing to undo |
+| `suspend_process` | `process.pid` and its executable or name | suspends every thread | resume (stays until undone) |
+| `kill_process` | as above | ends the process | none: avoid it; suspending is as fast and can be undone |
+| `lower_priority` | as above | idle priority | the old priority comes back after the TTL |
+| `block_process_network` | a process (`process.pid`, or `process.executable` alone) | firewall blocks for its program, both directions | removed after the TTL |
+| `snapshot_targets` | an existing `file.path` or `process.executable`, or a `registry.path` | copies the files and exports the registry key | nothing to undo; the copies stay |
+| `block_address` | `destination.ip`, else `source.ip` | firewall blocks for that address, both directions | removed after the TTL |
+| `quarantine_file` | `file.path` | moves the file to the quarantine with a record, denies running it | moved back, byte-identical (stays until undone) |
+| `disable_persistence` | a `Run`/`RunOnce` registry value, or a file in a Startup folder | removes the value (after a backup), or quarantines the file | the value or file comes back |
+| `isolate_host` | nothing | blocks every address except loopback | removed after the TTL |
+| `lock_screen` | nothing | the Windows lock screen | sign in as usual |
 
 ### How a decision is made
 
@@ -313,9 +314,9 @@ process arrive with the sensors.
 ## Testing without a real PC
 
 Every endpoint feature reads and acts on the machine through one interface,
-`prohori.endpoint.os.OperatingSystem`: list processes, suspend and resume one, add and remove
-firewall blocks, move a file, read and export registry values, list devices, lock the screen,
-and read the clock. Tests run on `FakeOS`, an in-memory Windows machine; nothing in the test
+`prohori.endpoint.os.OperatingSystem`: list processes, suspend, resume, end or reprioritise
+one, add and remove firewall blocks, move, copy and hash files, deny running a file, read,
+export, set and remove registry values, list devices, lock the screen, and read the clock. Tests run on `FakeOS`, an in-memory Windows machine; nothing in the test
 suite touches a real PC (rule R8). The real Windows backend arrives with the live sensors.
 
 - **Processes are named by pid and start time.** Windows reuses process ids, so an action is
@@ -375,8 +376,8 @@ expect:
 ## The audit log
 
 Every alert, decision and action is recorded in an append-only log that shows any change
-afterwards. Today the low-latency path can write to it (`EndpointPath(audit=...)`); the response
-engine and the service will record every action and undo.
+afterwards. The low-latency path writes alerts and decisions to it (`EndpointPath(audit=...)`),
+and the [response engine](#the-response-engine) writes every action and undo.
 
 ```powershell
 prohori audit verify --dir C:\ProgramData\Prohori\audit --copy E:\prohori-checkpoints
@@ -414,10 +415,64 @@ administrator rights can delete the whole log, its head and the key: the copy in
 and the service's heartbeat are what make that visible, not prevent it. Records written after
 the last copy can be removed along with the head without the copy noticing.
 
+## The response engine
+
+The response engine carries out decisions and records how to undo each action. It is built and
+tested on `FakeOS`; it does not act on a real PC yet. The Windows backend, `prohori respond undo`
+and `release --all`, and the recovery script arrive in the next part of v1.3.0.
+
+```powershell
+prohori respond list --dir C:\ProgramData\Prohori\audit
+prohori respond list --dir C:\ProgramData\Prohori\audit --all -f json
+```
+
+**Only `enforce` acts.** An `ask` decision becomes a proposal that acts only when you approve it;
+`observe` does nothing.
+
+**Every action is checked again just before it runs**, against the machine as it is then:
+
+- **The process.** Alerts carry a pid but no start time, and Windows reuses pids. The process
+  now holding the pid is acted on only if it started no later than the alert's first event and
+  its executable (or, if the alert has none, its name) matches the alert. A pid alone is not
+  enough.
+- **The never-touch list** is checked on the live process, not only on the alert, along with
+  Prohori's own processes.
+- **Files** in a protected folder (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramData%\Prohori`,
+  `.ssh`, `.git` and the policy's `protected_paths`) are never moved.
+- **Addresses** that are loopback, unspecified or multicast are never blocked.
+
+A refused action changes nothing and is recorded with the reason.
+
+**The undo journal.** Each action is written to the audit log *before* it runs, with what is
+touched, how to undo it and when it ends; then `done` or `failed` is written. If Prohori stops
+between the two, the action is undone at the next start: every undo is safe to repeat (resuming a
+running process or removing a missing rule changes nothing). A failed action is undone at once.
+The journal is only trusted when the audit log checks out; if `verify` finds a problem, Prohori
+does not act on the actions it lists, and `respond list` says so.
+
+**How long actions last.**
+
+- Network blocks, isolation and lowered priority end when the playbook's `ttl` passes (15 minutes
+  by default). The service checks at start-up and on a timer.
+- A suspended process, a quarantined file and a disabled start-up entry stay until you undo them.
+  Ending these by timer would hand the threat back.
+
+**Undo never overwrites.** A file is restored only if its original path is still free and its
+content is unchanged in the quarantine; a registry value only if nothing else was written there
+since. Otherwise the undo is refused and recorded, and the action stays in effect.
+
+**Quarantine** is a folder per action under `C:\ProgramData\Prohori\quarantine\<id>\`: the file
+with `.quarantine` added to its name and running it denied, and `record.json` with its original
+path and SHA-256, so it can be restored by hand.
+
+**Prohori limits itself (R5).** More than 10 enforced actions in one minute trip a breaker: from
+then on Prohori proposes instead of acting, raises a `PRH-SELF-001` alert, and stays that way,
+across restarts, until you reset it. Actions you approve do not count.
+
 ## Recovery
 
-Prohori does not act on your PC yet, so there is nothing to recover today. Once it does, every
-action can be undone by hand, without Prohori:
+The response engine does not act on a real PC yet, so there is nothing to recover today. Once it
+does, every action can be undone by hand, without Prohori:
 
 1. **Processes Prohori suspended.** Open Resource Monitor (`resmon`), find the process on the
    CPU tab (suspended ones are shown as such), right-click it and choose **Resume process**. A
@@ -426,10 +481,13 @@ action can be undone by hand, without Prohori:
    `Get-NetFirewallRule -Group Prohori` and remove them with
    `Remove-NetFirewallRule -Group Prohori`. Network isolation and blocks also end by themselves
    when their TTL passes.
-3. **Disabled start-up items.** Turn them back on in Task Manager (Startup apps) or Task
-   Scheduler; Prohori only disables, never deletes.
-4. **Quarantined files.** They are moved, never deleted, with a record of where they came
-   from; move them back to the path in their record.
+3. **Disabled start-up items.** Prohori removes a `Run` value only after exporting its key to
+   `C:\ProgramData\Prohori\snapshots\<id>\run-key.reg.txt`; the value's name and data are
+   there and in the audit log (`prohori audit show --kind action`). A Startup-folder item is
+   quarantined like a file.
+4. **Quarantined files.** They are moved, never deleted. Each one is in
+   `C:\ProgramData\Prohori\quarantine\<id>\` with `record.json`, which gives its original
+   path; move it back there and remove the `.quarantine` ending.
 
 A recovery script, `prohori-recover.ps1`, will do steps 1 to 3 and list the quarantine. It
 arrives with the response engine in v1.3.0 and needs no Python. Before you install the service
@@ -437,8 +495,11 @@ or turn on `enforce`, create a System Restore point.
 
 ## Limitations
 
-- Nothing is watched or contained yet; this release has the design, the policy format and the
-  decision function only.
+- Nothing is watched or contained on a real PC yet: the response engine runs on `FakeOS` only,
+  until the Windows backend arrives.
+- `disable_persistence` handles `Run`/`RunOnce` values and Startup-folder items; scheduled tasks
+  and services wait for sensors that name them.
+- Proposals (`ask`) are kept in memory; the service and its approval window come later.
 - Prohori's containment reacts after an event, not before it; up-front blocking comes from the
   Windows features it turns on.
 - The never-touch list matches by name, so malware that copies a protected name is left alone

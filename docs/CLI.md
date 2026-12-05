@@ -23,6 +23,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
 | [`prohori policy validate` / `explain`](#prohori-policy) | Check an endpoint policy file and show what it would decide for alerts; nothing is acted on |
 | [`prohori audit verify` / `show`](#prohori-audit) | Check the endpoint audit log and show its records |
+| [`prohori respond list`](#prohori-respond) | Show what the endpoint response engine did and what is still in effect |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -197,9 +198,23 @@ checkpoints and head (with the key from the credential store; the `endpoint` ext
 with `--copy` the checkpoint copy in a second folder; it reports the first broken link
 with its file, line and the last record that checks out. It only reads the key, never
 creates one. `show` prints the last records (50 by default), optionally of some kinds
-(`open`, `alert`, `decision`, `action`, `undo`, `agent`, `note`, `checkpoint`, `rotate`,
-`recovered`). Exit codes: `0` the log checks out (warnings are printed), `1` a broken
-link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
+(`open`, `alert`, `decision`, `action`, `undo`, `agent`, `breaker`, `note`, `checkpoint`,
+`rotate`, `recovered`). Exit codes: `0` the log checks out (warnings are printed), `1` a
+broken link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
+
+## `prohori respond`
+
+```bash
+prohori respond list [--dir DIR] [--all] [--key/--no-key] [-f table|json]
+```
+
+Reads the undo journal in the audit log (`--dir` defaults to `PROHORI_AUDIT_DIR`) and
+lists the actions still in effect, or with `--all` every action, with its state
+(`pending`, `active`, `permanent`, `undone`, `failed`, `refused`), target and expiry. It
+checks the log first: if the log is broken it warns that the list cannot be trusted
+(JSON: `journal_trusted: false`). It also says when Prohori limited itself (too many
+actions in a minute). It only reads. `undo ID` and `release --all` arrive with the Windows
+backend. See [ENDPOINT.md](ENDPOINT.md#the-response-engine).
 
 ## `prohori enrich`
 

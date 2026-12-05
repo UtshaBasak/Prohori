@@ -9,6 +9,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Response engine with an undo journal** (`prohori respond list`, ADR-0064), built and
+  tested on `FakeOS`; it does not act on a real PC yet. Every policy action has an
+  executor and an undo: suspend, kill (opt-in, permanent), lower priority, firewall
+  blocks for a program or an address, host isolation that keeps loopback, quarantine
+  with a record and execution denied, disabling `Run` values and Startup items, snapshots
+  and the lock screen. Each action is checked again on the live machine (pid reuse, the
+  never-touch list, protected folders), written to the audit log before it runs, and
+  undone at the next start if Prohori stopped part-way. Network blocks, isolation and
+  lowered priority end after the playbook's TTL. More than 10 enforced actions in a minute
+  trip a breaker that drops Prohori to asking and raises `PRH-SELF-001` until reset (R5).
+  The journal is not acted on when the audit log does not verify.
 - **Tamper-evident audit log** (`prohori audit verify` and `prohori audit show`, the new
   `endpoint` extra, ADR-0063). Append-only JSON Lines where each record carries the
   SHA-256 of the one before, a signed head replaced after every record, signed

@@ -3075,3 +3075,49 @@ not against a same-user process. An administrator can delete everything; the che
 and the heartbeat make that visible. Records after the last copy can be cut together with the
 head without the copy noticing. Every record costs a few disk syncs, so the latency benchmark
 runs without the audit log.
+
+## ADR-0064: The response engine and the undo journal (step 44, part A)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** Policy decisions must become actions that are fast, checked against the machine as
+it is when they run, and undoable by Prohori or without it (rules R2, R3, R4, R5). Step 44 is
+split: part A is the engine, the journal and the self-limit on `FakeOS`; part B is the Windows
+backend, `respond undo` and `release --all`, the recovery script and the live test on a GitHub
+Windows runner.
+
+**Decision.**
+
+- **One plan and one undo per action.** A plan checks the target and returns what will be
+  touched, the undo (JSON) and a function that acts. A test checks that every policy action has
+  a plan.
+- **Checked again at the moment of acting.** Alerts carry a pid but no start time, so the process
+  holding the pid is accepted only if it started no later than the alert's first event and its
+  executable (or name) matches the alert; a pid alone is refused. The never-touch list is checked
+  on the live process. Files in protected folders (built-in and the policy's) are never moved;
+  loopback, unspecified and multicast addresses are never blocked.
+- **The journal lives in the audit log** as `action` and `undo` records: `intent` (with the
+  undo) before acting, then `done` or `failed`; `refused` when a check stops it. Undos are
+  idempotent, so an `intent` without an outcome is simply undone at the next start, and a failed
+  action is undone at once. The journal is replayed only when the audit log verifies; otherwise
+  its actions are not acted on, so an edited record cannot steer an undo.
+- **TTL only where staying on hurts the user.** Network blocks, isolation and lowered priority
+  end after the playbook's `ttl`; suspension, quarantine and disabled persistence stay until
+  undone, because ending them by timer would release the threat.
+- **Undo never overwrites**: a file comes back only to a free path with unchanged content, a
+  registry value only if nothing else was written there since.
+- **The breaker (R5):** more than 10 enforced actions in a sliding minute turn later `enforce`
+  decisions into proposals, raise a `PRH-SELF-001` alert (it reuses the triggering alert's event
+  ids, as `Alert` needs at least one), and stay tripped across restarts (a `breaker` record)
+  until the user resets it. Approved proposals do not count.
+- **Scope of `disable_persistence`:** `Run`/`RunOnce` values (exported first) and Startup-folder
+  items (quarantined). Scheduled tasks and services wait until sensors name them.
+- **`ask`** produces in-memory proposals; the approval window comes with the service.
+- **The interface grew** `kill_process`, `set_priority`, `copy_file`, `file_exists`,
+  `file_sha256`, `write_text`, `set_execute_denied`, `expand_path`, `registry_set` and
+  `registry_delete`, all on `FakeOS` with their calls recorded.
+
+**Consequences.** Nothing acts on a real PC until part B. `respond list` only reads. A
+same-user process that can read the audit key (until step 45) could forge a consistent journal;
+the service account closes that.
