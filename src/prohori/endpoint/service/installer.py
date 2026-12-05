@@ -258,10 +258,12 @@ def pending_in(folder: Path) -> list[str]:
 def _remove_later(path: Path) -> None:
     """Delete ``path`` now.
 
-    Files Windows still holds open (the uninstaller's own executable and libraries, when it runs
-    from the install folder) cannot be deleted but can be renamed. They are moved to a sibling
-    folder, ``path`` itself is removed at once, and only that sibling folder is deleted at the
-    next restart, so a reinstall before then is never touched.
+    The uninstaller runs from the install folder, so its own executable and libraries are still
+    in use: Windows refuses to delete them (and on older systems keeps deleted files listed until
+    their last user closes them), but allows renaming them and their folder. So what cannot be
+    deleted is moved, with its folder, to a sibling ``….removed-<hex>`` folder, ``path`` is gone
+    at once, and only that sibling is deleted at the next restart: a reinstall before then is
+    never touched.
     """
     if not path.exists():
         return
@@ -272,32 +274,22 @@ def _remove_later(path: Path) -> None:
     else:
         return
     aside = path.with_name(f"{path.name}.removed-{secrets.token_hex(4)}")
-    aside.mkdir()
-    moved: list[Path] = []
-    stuck: list[Path] = []
-    for item in sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True):
-        if item.is_dir():
-            item.rmdir()
-            continue
-        try:
-            item.unlink()
-        except OSError:
-            target = aside / f"{len(moved)}-{item.name}"
-            try:
-                item.replace(target)
-            except OSError:
-                # Held without permission to rename: it can only go at the next restart, and
-                # install refuses until then (see pending_in).
-                stuck.append(item)
-            else:
-                moved.append(target)
-    if stuck:
-        for item in stuck:
-            _delete_at_restart(item)
+    try:
+        path.replace(aside)
+    except OSError:
+        # Something holds it without letting it be renamed: it can only go at the next restart,
+        # and install refuses until then (see pending_in).
+        _schedule_tree(path)
         return
-    path.rmdir()
-    for item in [*moved, aside]:
-        _delete_at_restart(item)
+    _schedule_tree(aside)
+
+
+def _schedule_tree(root: Path) -> None:
+    """Delete what is under ``root`` at the next restart, deepest first, then ``root``."""
+    items = sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=True)
+    for item in [*items, root]:
+        with contextlib.suppress(pywintypes.error):  # a file already deleted, waiting to close
+            _delete_at_restart(item)
 
 
 def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> None:
