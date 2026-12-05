@@ -161,7 +161,7 @@ def test_a_reused_pid_is_never_touched(bench: Make) -> None:
     b = bench(["suspend_process"])
     alert = b.alert()
     b.machine.end_process(b.app.pid)
-    b.machine.advance(1)
+    b.machine.advance(5)
     other = b.machine.start_process("C:\\Program Files\\Editor\\editor.exe")
     assert other.pid == b.app.pid  # Windows handed the id on
     before = len(b.machine.actions())
@@ -169,6 +169,29 @@ def test_a_reused_pid_is_never_touched(bench: Make) -> None:
     assert statuses == [Status.REFUSED]
     assert b.machine.actions()[before:] == []
     assert "reused" in (b.engine.actions[next(iter(b.engine.actions))].error or "")
+
+
+def test_a_reused_pid_of_the_same_program_is_refused(bench: Make) -> None:
+    b = bench(["suspend_process"])
+    alert = b.alert()
+    b.machine.end_process(b.app.pid)
+    b.machine.advance(5)
+    again = b.machine.start_process(EXE)  # the same program started again, with the same pid
+    assert again.pid == b.app.pid
+    statuses = [r.status for r in b.engine.handle(Response(alert, decide(alert, b.policy))).results]
+    assert statuses == [Status.REFUSED]
+    assert not b.entry().suspended
+
+
+def test_a_start_time_rounded_by_the_source_is_accepted(bench: Make) -> None:
+    b = bench(["suspend_process"])
+    started = b.entry().ref.started.replace(microsecond=654_321)
+    b.machine._processes[b.app.pid] = b.entry().__class__(
+        ref=type(b.entry().ref)(b.app.pid, started), name="invoice.exe", executable=EXE
+    )
+    rounded = started.replace(microsecond=654_000)  # Sysmon logs milliseconds
+    alert = b.alert().model_copy(update={"first_seen": rounded, "last_seen": rounded})
+    assert b.respond(alert) == [Status.DONE]
 
 
 def test_a_pid_now_running_another_program_is_refused(bench: Make) -> None:

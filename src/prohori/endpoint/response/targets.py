@@ -8,9 +8,9 @@ alert's fields can be missing or wrong, so every check that protects the machine
 here against the machine as it is now:
 
 - **A process** is named by its pid in the alert. Alerts carry no start time, so the process now
-  holding that pid is accepted only if it started no later than the alert's first event and its
-  executable (or, failing that, its name) matches the alert. Otherwise Windows reused the id and
-  nothing is done.
+  holding that pid is accepted only if it started no later than the alert's first event (give or
+  take :data:`START_TOLERANCE`, for rounded times) and its executable (or, failing that, its
+  name) matches the alert. Otherwise Windows reused the id and nothing is done.
 - **The never-touch list** (R2) is checked on the live process, not only on the alert.
 - **Files** under a protected folder are never quarantined.
 """
@@ -18,10 +18,17 @@ here against the machine as it is now:
 import ipaddress
 import re
 from collections.abc import Iterable
+from datetime import timedelta
 
 from prohori.endpoint.os import OperatingSystem, ProcessEntry
 from prohori.endpoint.policy import never_touch_reason, process_key
 from prohori.schema import Alert
+
+#: How much later than the alert's first event a process may appear to have started. Sources
+#: round times (Sysmon logs milliseconds) while the OS gives finer start times, so an alert on a
+#: process's own creation can carry a time just before its start. The executable or name must
+#: still match, which is what guards against a reused pid.
+START_TOLERANCE = timedelta(seconds=1)
 
 
 class RefusedError(Exception):
@@ -66,7 +73,7 @@ def resolve_process(
     if entry is None:
         msg = f"process {pid} has ended"
         raise RefusedError(msg)
-    if entry.ref.started > alert.first_seen:
+    if entry.ref.started > alert.first_seen + START_TOLERANCE:
         msg = (
             f"pid {pid} now belongs to {entry.name}, which started after the alert; "
             "Windows reused the id"
