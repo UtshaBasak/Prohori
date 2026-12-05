@@ -52,4 +52,4 @@ repos:
         name: licence headers (SPDX)
         entry: uv run --frozen python scripts/licence_headers.py
         language: system
-        files: '(\.py|\.sql|Dockerfile|\.j2|^src/prohori/rules/builtin/.*\.yml)$'
+        files: '(\.py|\.sql|\.ps1|Dockerfile|\.j2|^src/prohori/rules/builtin/.*\.yml)$'

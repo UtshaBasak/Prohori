@@ -3121,3 +3121,53 @@ Windows runner.
 **Consequences.** Nothing acts on a real PC until part B. `respond list` only reads. A
 same-user process that can read the audit key (until step 45) could forge a consistent journal;
 the service account closes that.
+
+## ADR-0065: The Windows backend, undo commands and recovery script (step 44, part B)
+
+- **Date:** 2026-12-05
+- **Status:** Accepted
+
+**Context.** The response engine (ADR-0064) acted only on `FakeOS`. Part B gives it the real PC,
+ways to undo everything with and without Prohori (R4), and a live test, while keeping the rule
+that tests never act on the developer's or the owner's PC (R8, R12).
+
+**Decision.**
+
+- **`WindowsOS`** uses psutil for processes (added to the `endpoint` extra; BSD 3-Clause), the
+  NetSecurity PowerShell module for firewall rules, `icacls` to deny execution, `winreg` (64-bit
+  view) for the registry and `LockWorkStation`. No pywin32. System tools are called by full path
+  under `%SystemRoot%\System32`, never found through `PATH`.
+- **PowerShell gets data, not code.** Each script is a fixed text sent with `-EncodedCommand`; the
+  values (rule names, program paths, addresses) go in one environment variable as JSON. A unit
+  test checks that a hostile path never appears in the command line or the script.
+- **The expiry of a firewall rule** is kept in its description (`prohori-expires=<ISO time>`);
+  a rule in the group whose expiry cannot be read counts as long expired.
+- **Every part that reaches the machine is injectable** (the command runner, psutil, the
+  registry, the lock), so unit tests check the commands and the parsing on any OS. Building the
+  real backend fails in unit tests (`REAL_MACHINE_BLOCKED`, set by an autouse fixture).
+- **Live tests** live in `tests_live/`, outside `testpaths`, and are collected only when Windows,
+  `GITHUB_ACTIONS=true`, `RUNNER_OS=Windows` and `PROHORI_LIVE_OS_TESTS=1` all hold. The
+  `Endpoint live` workflow runs them on `windows-latest` and fails if a rule is left in the
+  `Prohori` group.
+- **What "the block works" means.** The live tests check that rules are in Windows' active store
+  with the right program or address, direction and action, not that packets are dropped: the
+  firewall does not filter loopback, and tests do not use the network. Isolation is checked by
+  adding its rule disabled, since enabling it would cut the runner off from GitHub. This
+  narrows the plan's definition of done, and is stated in ENDPOINT.md.
+- **`respond undo` and `release --all`** open the audit log with a read-only key store (a
+  missing key is an error, never a new credential entry) and exit 1 when the log does not
+  verify. `make_machine()` refuses anything but Windows.
+- **`prohori-recover.ps1`** is plain Windows PowerShell 5.1, shipped in the package and printed
+  by `respond recovery-script`. It always clears the `Prohori` group and resumes or
+  re-prioritises journaled processes whose start time still matches. It cannot check the audit
+  log's HMAC, so restoring `Run` values and quarantined files, which write what the journal
+  says, needs `-RestoreRegistry` and `-RestoreFiles`; without them it lists what it would do.
+- **Rounded alert times.** Sysmon logs milliseconds while psutil gives finer start times, so an
+  alert on a process's own creation could carry a time just before its start. Up to 1 second is
+  allowed; the executable or name must still match.
+- **Scenario expectations for executed actions** are left for a later step, to keep this one
+  reviewable.
+
+**Consequences.** The engine can contain and undo on Windows, but nothing runs it on a user's PC
+until the service (step 45). A restored `Run` value is written as `REG_SZ`. The lock screen will
+not work from a service in session 0; step 45 must reach the user's session.

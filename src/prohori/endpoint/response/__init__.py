@@ -4,7 +4,7 @@
 (ADR-0064, ``docs/ENDPOINT.md#the-response-engine``).
 
 It acts only through :class:`~prohori.endpoint.os.OperatingSystem`; the tests run it on
-``FakeOS`` (R8). The Windows backend arrives in step 44b.
+``FakeOS`` (R8); on Windows it uses :class:`~prohori.endpoint.os.windows.WindowsOS`.
 """
 
 from prohori.endpoint.response.actions import (

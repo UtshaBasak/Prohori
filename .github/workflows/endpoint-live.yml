@@ -1,0 +1,68 @@
+name: Endpoint live (Windows)
+
+# Real containment on a disposable GitHub Windows runner (safety rule R8): the response engine
+# suspends a helper process it started, adds and removes firewall rules in the "Prohori" group,
+# quarantines and restores a dummy file, and runs prohori-recover.ps1. Never on anyone's PC.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/prohori/endpoint/**"
+      - "src/prohori/cli/respond.py"
+      - "tests_live/**"
+      - ".github/workflows/endpoint-live.yml"
+  pull_request:
+    paths:
+      - "src/prohori/endpoint/**"
+      - "src/prohori/cli/respond.py"
+      - "tests_live/**"
+      - ".github/workflows/endpoint-live.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  live:
+    name: Live containment (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --extra endpoint
+      - name: Firewall state of the runner
+        shell: powershell
+        run: |
+          Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+          $left = @(Get-NetFirewallRule -Group Prohori -ErrorAction SilentlyContinue)
+          if ($left.Count -gt 0) { throw "the Prohori group is not empty before the tests" }
+      - name: Live tests
+        env:
+          PROHORI_LIVE_OS_TESTS: "1"
+        run: uv run pytest tests_live -v -s -p no:cacheprovider
+      - name: The Prohori group is empty afterwards
+        if: always()
+        shell: powershell
+        run: |
+          $left = @(Get-NetFirewallRule -Group Prohori -ErrorAction SilentlyContinue)
+          if ($left.Count -gt 0) {
+            $left | Format-Table Name, Direction, Action
+            Remove-NetFirewallRule -Group Prohori
+            throw "$($left.Count) firewall rule(s) were left in the Prohori group"
+          }
+          Write-Host "The Prohori group is empty."

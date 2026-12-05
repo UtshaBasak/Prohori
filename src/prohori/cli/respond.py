@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori respond``: what the response engine has done and what is still in effect.
+"""``prohori respond``: what the response engine did, and undoing it.
 
-``list`` only reads the undo journal in the audit log. Undoing and releasing actions arrive with
-the Windows backend (step 44b).
+``list`` and ``recovery-script`` only read. ``undo`` and ``release`` act on this PC through the
+Windows backend: they are for the owner to run (R12), never for tests, which replace
+:func:`make_machine` with ``FakeOS``.
 """
 
 import json
+import sys
+from importlib import resources
 from pathlib import Path
 from typing import Annotated
 
@@ -15,30 +18,44 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
-from prohori.endpoint.audit import KeyringKeyStore, KeyStoreError, verify
-from prohori.endpoint.response import load_journal
+from prohori.endpoint.audit import (
+    AuditError,
+    AuditLog,
+    KeyringKeyStore,
+    KeyStore,
+    KeyStoreError,
+    verify,
+)
+from prohori.endpoint.os import OperatingSystem
+from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult, load_journal
 from prohori.parsers import sanitize
+
+RECOVERY_SCRIPT = "prohori-recover.ps1"
 
 respond_app = typer.Typer(
     name="respond",
-    help="Show what the endpoint response engine did and what is still in effect.",
+    help="Show what the endpoint response engine did, undo it, and get the recovery script.",
     no_args_is_help=True,
     add_completion=False,
 )
 
 
+DirOption = Annotated[
+    Path,
+    typer.Option(
+        "--dir",
+        envvar="PROHORI_AUDIT_DIR",
+        help="The audit folder (default: PROHORI_AUDIT_DIR).",
+        show_default=False,
+    ),
+]
+
+
 @respond_app.command("list")
 def list_command(
-    directory: Annotated[
-        Path,
-        typer.Option(
-            "--dir",
-            envvar="PROHORI_AUDIT_DIR",
-            help="The audit folder (default: PROHORI_AUDIT_DIR).",
-            show_default=False,
-        ),
-    ],
+    directory: DirOption,
     show_all: Annotated[
         bool,
         typer.Option("--all", help="Also list actions that were undone, failed or refused."),
@@ -96,3 +113,123 @@ def list_command(
             )
         )
     Console(highlight=False).print(table)
+
+
+# ---------------------------------------------------------------------- acting on this PC
+
+
+class ReadOnlyKeys:
+    """The stored audit key, never a new one: undoing must not create a credential entry."""
+
+    def __init__(self, keys: KeyStore) -> None:
+        self.keys = keys
+
+    def get(self) -> bytes | None:
+        return self.keys.get()
+
+    def get_or_create(self) -> bytes:
+        key = self.keys.get()
+        if key is None:
+            msg = "no audit key in the credential store, so the journal cannot be checked"
+            raise KeyStoreError(msg)
+        return key
+
+
+def make_machine() -> OperatingSystem:
+    """This PC. Replaced in tests; refused anywhere but Windows."""
+    if sys.platform == "win32":
+        from prohori.endpoint.os.windows import WindowsOS
+
+        return WindowsOS()
+    else:  # both branches written out, so mypy checks each platform without dead code
+        typer.echo("error: undoing actions works on Windows only", err=True)
+        raise typer.Exit(ExitCode.USAGE)
+
+
+def _engine(directory: Path) -> tuple[AuditLog, ResponseEngine]:
+    if not directory.is_dir():
+        raise typer.BadParameter(f"not a folder: {directory}", param_hint="--dir")
+    machine = make_machine()
+    try:
+        audit = AuditLog(directory, clock=machine.now, keys=ReadOnlyKeys(KeyringKeyStore()))
+    except (KeyStoreError, AuditError) as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(ExitCode.UNDO_FAILED) from None
+    engine = ResponseEngine(machine, audit)
+    if engine.journal_problems:
+        audit.close()
+        typer.echo(
+            "error: the audit log does not verify, so Prohori will not act on its journal: "
+            f"{sanitize(engine.journal_problems[0])}. Use prohori-recover.ps1 or the manual steps "
+            "in docs/ENDPOINT.md#recovery.",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.UNDO_FAILED)
+    return audit, engine
+
+
+def _report(results: list[UndoResult]) -> None:
+    for result in results:
+        mark = "OK  " if result.ok else "FAIL"
+        record = result.record
+        typer.echo(
+            f"{mark} {record.id} {record.action} {sanitize(record.target)}: "
+            f"{sanitize(result.detail)}"
+        )
+    if any(not r.ok for r in results):
+        raise typer.Exit(ExitCode.UNDO_FAILED)
+
+
+@respond_app.command("undo")
+def undo_command(
+    action_id: Annotated[str, typer.Argument(help="The action id, as `respond list` shows it.")],
+    directory: DirOption,
+) -> None:
+    """Undo one action on this PC. Needs an administrator prompt for firewall rules."""
+    audit, engine = _engine(directory)
+    with audit:
+        if action_id not in engine.actions:
+            raise typer.BadParameter(f"no action {action_id!r} in the journal")
+        _report([engine.undo(action_id, UndoReason.USER)])
+
+
+@respond_app.command("release")
+def release_command(
+    directory: DirOption,
+    release_all: Annotated[
+        bool, typer.Option("--all", help="Required: undo every action still in effect.")
+    ] = False,
+) -> None:
+    """Undo every action still in effect on this PC."""
+    if not release_all:
+        raise typer.BadParameter("say --all to undo every action still in effect")
+    audit, engine = _engine(directory)
+    with audit:
+        results = engine.release_all()
+        if not results:
+            typer.echo("Nothing is in effect.")
+        _report(results)
+
+
+def recovery_script() -> str:
+    """The text of ``prohori-recover.ps1``, which undoes Prohori's actions without Python."""
+    package = resources.files("prohori.endpoint.response")
+    return (package / RECOVERY_SCRIPT).read_text(encoding="utf-8")
+
+
+@respond_app.command("recovery-script")
+def recovery_script_command(
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write it to this file instead of printing it."),
+    ] = None,
+) -> None:
+    """Print prohori-recover.ps1: plain PowerShell that undoes Prohori's actions without Python."""
+    text = recovery_script()
+    if output is None:
+        typer.echo(text, nl=False)
+        return
+    if output.exists():
+        raise typer.BadParameter(f"{output} exists; choose another name", param_hint="--output")
+    output.write_text(text, encoding="utf-8-sig", newline="\r\n")
+    typer.echo(f"Wrote {output}. Run it in an administrator PowerShell: powershell -File {output}")

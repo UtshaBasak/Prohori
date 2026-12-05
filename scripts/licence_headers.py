@@ -27,6 +27,7 @@ COPYRIGHT = "Copyright (c) 2026 Utsha Basak"
 INCLUDE = (
     "*.py",
     "*.sql",
+    "*.ps1",
     "*Dockerfile",
     "src/prohori/reports/templates/*.j2",
     "src/prohori/rules/builtin/*.yml",

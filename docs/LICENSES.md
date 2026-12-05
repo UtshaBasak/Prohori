@@ -158,6 +158,8 @@ Checked on **2026-11-02** from each installed package's own metadata (the versio
 | keyring | `endpoint` extra | MIT (checked 2026-12-05) |
 | jaraco.classes, jaraco.context, jaraco.functools, more-itertools (keyring's dependencies) | `endpoint` extra | MIT (checked 2026-12-05) |
 | pywin32-ctypes (Windows), SecretStorage and jeepney (Linux) (keyring's dependencies) | `endpoint` extra | BSD 3-Clause; BSD 3-Clause and MIT (checked 2026-12-05) |
+| psutil | `endpoint` extra | BSD 3-Clause (checked 2026-12-05) |
+| types-psutil | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
 
 Their dependencies, installed with them, are under permissive licences (MIT, BSD, Apache 2.0,
 ISC, PSF) except **certifi** (MPL 2.0) and **psycopg** above. Both are used unmodified as

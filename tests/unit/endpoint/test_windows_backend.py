@@ -1,0 +1,451 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The Windows backend, with every part that would reach the real machine replaced: the
+commands it builds, how it reads their output, and how it maps errors. Nothing here runs
+PowerShell, icacls or psutil against this PC (R8); ``tests_live/`` does that on CI runners."""
+
+import base64
+import contextlib
+import json
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from prohori.endpoint.os import (
+    Direction,
+    FirewallRule,
+    NotPermittedError,
+    OSActionError,
+    PathError,
+    Priority,
+    ProcessChangedError,
+    ProcessNotFoundError,
+    ProcessRef,
+)
+from prohori.endpoint.os import windows as w
+
+HOSTILE = "C:\\x'; Remove-Item C:\\ -Recurse; '\\evil.exe"
+LATER = datetime.now(UTC) + timedelta(hours=1)
+
+
+@dataclass
+class FakeRunner:
+    outputs: list[w.Completed] = field(default_factory=list)
+    calls: list[tuple[list[str], dict[str, str]]] = field(default_factory=list)
+
+    def __call__(self, args: list[str], *, env: Mapping[str, str] | None = None) -> w.Completed:
+        self.calls.append((args, dict(env or {})))
+        return self.outputs.pop(0) if self.outputs else w.Completed(0, '"ok"', "")
+
+    def script(self, index: int = -1) -> str:
+        return base64.b64decode(self.calls[index][0][-1]).decode("utf-16-le")
+
+    def data(self, index: int = -1) -> Any:
+        return json.loads(self.calls[index][1][w.DATA_VARIABLE])
+
+
+@dataclass
+class FakeRegistry:
+    store: dict[str, str] = field(default_factory=dict)
+
+    def read(self, path: str) -> str | None:
+        return self.store.get(path)
+
+    def write(self, path: str, data: str) -> None:
+        self.store[path] = data
+
+    def delete(self, path: str) -> None:
+        self.store.pop(path, None)
+
+    def values(self, key: str) -> list[tuple[str, str]]:
+        return sorted(
+            (p.rsplit("\\", 1)[1], d) for p, d in self.store.items() if p.startswith(key + "\\")
+        )
+
+
+class _Error(Exception):
+    pass
+
+
+class FakePs:
+    """Just enough of psutil."""
+
+    NoSuchProcess = type("NoSuchProcess", (_Error,), {})
+    AccessDenied = type("AccessDenied", (_Error,), {})
+    ZombieProcess = type("ZombieProcess", (_Error,), {})
+    STATUS_STOPPED = "stopped"
+    IDLE_PRIORITY_CLASS = 0x40
+    NORMAL_PRIORITY_CLASS = 0x20
+    BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+    ABOVE_NORMAL_PRIORITY_CLASS = 0x8000
+    HIGH_PRIORITY_CLASS = 0x80
+
+    def __init__(self) -> None:
+        self.table: dict[int, FakeProc] = {}
+
+    def Process(self, pid: int) -> "FakeProc":  # noqa: N802 - psutil's name
+        if pid not in self.table:
+            raise self.NoSuchProcess(pid)
+        return self.table[pid]
+
+    def process_iter(self) -> Iterator["FakeProc"]:
+        return iter(list(self.table.values()))
+
+
+@dataclass
+class FakeProc:
+    ps: FakePs
+    pid: int
+    started: float
+    exe_path: str = "C:\\Tools\\helper.exe"
+    state: str = "running"
+    priority: int = 0x20
+    denied: bool = False
+    log: list[str] = field(default_factory=list)
+
+    @contextlib.contextmanager
+    def oneshot(self) -> Iterator[None]:
+        yield
+
+    def create_time(self) -> float:
+        return self.started
+
+    def name(self) -> str:
+        return self.exe_path.rsplit("\\", 1)[-1]
+
+    def exe(self) -> str:
+        if self.denied:
+            raise self.ps.AccessDenied(self.pid)
+        return self.exe_path
+
+    def cmdline(self) -> list[str]:
+        return [self.exe_path, "--flag", "a b"]
+
+    def username(self) -> str:
+        return "PC\\me"
+
+    def nice(self, value: int | None = None) -> int:
+        if value is not None:
+            self._guard()
+            self.priority = value
+        return self.priority
+
+    def ppid(self) -> int:
+        return 4312
+
+    def status(self) -> str:
+        return self.state
+
+    def _guard(self) -> None:
+        if self.denied:
+            raise self.ps.AccessDenied(self.pid)
+
+    def suspend(self) -> None:
+        self._guard()
+        self.state = "stopped"
+        self.log.append("suspend")
+
+    def resume(self) -> None:
+        self._guard()
+        self.state = "running"
+        self.log.append("resume")
+
+    def kill(self) -> None:
+        self._guard()
+        del self.ps.table[self.pid]
+
+
+def _machine(**parts: Any) -> w.WindowsOS:
+    defaults: dict[str, Any] = {
+        "runner": FakeRunner(),
+        "processes": FakePs(),
+        "registry": FakeRegistry(),
+        "lock": lambda: None,
+        "environ": {"SystemRoot": "C:\\Windows", "ProgramData": "C:\\ProgramData"},
+    }
+    return w.WindowsOS(**(defaults | parts))
+
+
+def test_the_real_backend_is_blocked_in_tests() -> None:
+    with pytest.raises(w.RealMachineBlockedError, match="runner"):
+        w.WindowsOS(processes=FakePs(), registry=FakeRegistry(), lock=lambda: None)
+    with pytest.raises(w.RealMachineBlockedError):
+        w.WindowsOS()
+    _machine()  # every part replaced: allowed
+
+
+# ---------------------------------------------------------------------- PowerShell
+
+
+def test_values_go_to_powershell_as_data_never_as_script() -> None:
+    runner = FakeRunner()
+    machine = _machine(runner=runner)
+    rule = FirewallRule("Prohori act-1 outbound", Direction.OUTBOUND, LATER, program=HOSTILE)
+    machine.add_firewall_rule(rule)
+    args, env = runner.calls[0]
+    assert args[:6] == [
+        w.POWERSHELL,
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-EncodedCommand",
+    ]
+    assert runner.script() == w.ADD_RULE
+    assert HOSTILE not in " ".join(args)
+    assert HOSTILE not in runner.script()
+    data = runner.data()
+    assert data == {
+        "name": "Prohori act-1 outbound",
+        "group": "Prohori",
+        "direction": "Outbound",
+        "description": "prohori-expires=" + LATER.isoformat(),
+        "program": HOSTILE,
+        "remote": None,
+    }
+    assert env["SystemRoot"] == "C:\\Windows"  # the environment is passed on
+
+
+@pytest.mark.parametrize(
+    ("rule", "message"),
+    [
+        (FirewallRule("x", Direction.INBOUND, LATER, program="a", group="Other"), "group"),
+        (
+            FirewallRule("x", Direction.INBOUND, datetime(2020, 1, 1, tzinfo=UTC), program="a"),
+            "future",
+        ),
+        (FirewallRule("x", Direction.INBOUND, LATER), "program or a remote"),
+    ],
+)
+def test_rules_prohori_must_not_add_are_refused_before_powershell(
+    rule: FirewallRule, message: str
+) -> None:
+    runner = FakeRunner()
+    with pytest.raises(NotPermittedError, match=message):
+        _machine(runner=runner).add_firewall_rule(rule)
+    assert runner.calls == []
+
+
+def test_listing_rules_reads_windows_output() -> None:
+    listing = [
+        {
+            "name": "Prohori act-3 outbound",
+            "group": "Prohori",
+            "direction": "Outbound",
+            "description": "prohori-expires=2026-12-05T08:00:00+00:00",
+            "program": "C:\\Tools\\helper.exe",
+            "remote": "Any",
+        },
+        {
+            "name": "Prohori act-4 inbound",
+            "group": "Prohori",
+            "direction": "Inbound",
+            "description": "made by hand",
+            "program": "Any",
+            "remote": "203.0.113.9",
+        },
+    ]
+    runner = FakeRunner([w.Completed(0, json.dumps(listing), "")])
+    rules = _machine(runner=runner).firewall_rules()
+    assert runner.data() == {"group": "Prohori"}
+    assert rules[0].program == "C:\\Tools\\helper.exe"
+    assert rules[0].remote_address is None
+    assert rules[0].expires == datetime(2026, 12, 5, 8, tzinfo=UTC)
+    assert rules[1].direction is Direction.INBOUND
+    assert rules[1].program is None
+    assert rules[1].expires == w.UNKNOWN_EXPIRY  # unreadable expiry: long expired
+
+
+def test_one_rule_comes_back_as_an_object_and_none_as_nothing() -> None:
+    one = {"name": "n", "group": "Prohori", "direction": "Inbound", "remote": "203.0.113.1"}
+    runner = FakeRunner([w.Completed(0, json.dumps(one), ""), w.Completed(0, "", "")])
+    machine = _machine(runner=runner)
+    assert [r.name for r in machine.firewall_rules()] == ["n"]
+    assert machine.firewall_rules() == []
+
+
+def test_removing_names_the_group() -> None:
+    runner = FakeRunner()
+    _machine(runner=runner).remove_firewall_rule("Prohori act-1 inbound")
+    assert runner.data() == {"name": "Prohori act-1 inbound", "group": "Prohori"}
+    assert runner.script() == w.REMOVE_RULE
+
+
+@pytest.mark.parametrize(
+    ("stderr", "error"),
+    [
+        ("New-NetFirewallRule : Access is denied.", NotPermittedError),
+        ("not a Prohori rule", NotPermittedError),
+        ("Something else broke", OSActionError),
+    ],
+)
+def test_powershell_errors_are_mapped(stderr: str, error: type[Exception]) -> None:
+    runner = FakeRunner([w.Completed(1, "", stderr)])
+    with pytest.raises(error):
+        _machine(runner=runner).remove_firewall_rule("x")
+
+
+def test_devices_are_read_with_their_ids() -> None:
+    items = [
+        {"id": "USB\\VID_046D&PID_C52B\\5&1", "type": "HIDClass", "name": "Receiver"},
+        {"id": "ROOT\\NET\\0000", "type": "Net", "name": None},
+    ]
+    runner = FakeRunner([w.Completed(0, json.dumps(items), "")])
+    devices = _machine(runner=runner).devices()
+    assert (devices[1].vendor_id, devices[1].product_id, devices[1].bus) == ("046d", "c52b", "usb")
+    assert devices[0].vendor_id is None
+
+
+# ---------------------------------------------------------------------- files
+
+
+def test_files(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    machine = _machine(runner=runner)
+    source = tmp_path / "a.txt"
+    source.write_bytes(b"content")
+    digest = machine.file_sha256(str(source))
+    copy = tmp_path / "copies" / "a.txt"
+    machine.copy_file(str(source), str(copy))
+    assert copy.read_bytes() == b"content"
+    with pytest.raises(PathError, match="exists"):
+        machine.copy_file(str(source), str(copy))
+    moved = tmp_path / "q" / "1" / "a.txt.quarantine"
+    machine.move_file(str(source), str(moved))
+    assert not machine.file_exists(str(source))
+    assert machine.file_sha256(str(moved)) == digest
+    with pytest.raises(PathError):
+        machine.move_file(str(source), str(moved))
+    with pytest.raises(PathError):
+        machine.file_sha256(str(source))
+    note = tmp_path / "q" / "1" / "record.json"
+    machine.write_text(str(note), "{}\n")
+    machine.write_text(str(note), '{"x": 1}\n')
+    assert note.read_text(encoding="utf-8") == '{"x": 1}\n'
+    machine.set_execute_denied(str(moved), denied=True)
+    machine.set_execute_denied(str(moved), denied=False)
+    assert runner.calls[0][0] == [w.ICACLS, str(moved), "/deny", "*S-1-1-0:(X)"]
+    assert runner.calls[1][0] == [w.ICACLS, str(moved), "/remove:d", "*S-1-1-0"]
+    with pytest.raises(PathError):
+        machine.set_execute_denied(str(source), denied=True)
+
+
+def test_icacls_failure_is_reported(tmp_path: Path) -> None:
+    target = tmp_path / "f"
+    target.write_bytes(b"x")
+    runner = FakeRunner([w.Completed(5, "Access is denied.", "")])
+    with pytest.raises(NotPermittedError):
+        _machine(runner=runner).set_execute_denied(str(target), denied=True)
+
+
+def test_expand_path() -> None:
+    machine = _machine()
+    assert machine.expand_path("%SystemRoot%") == "C:\\Windows"
+    assert machine.expand_path("%systemroot%\\System32") == "C:\\Windows\\System32"
+    assert machine.expand_path("%Unknown%\\x") == "%Unknown%\\x"
+
+
+# ---------------------------------------------------------------------- registry
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("HKCU\\Software\\X", ("HKEY_CURRENT_USER", "Software\\X")),
+        ("hkey_local_machine\\Software", ("HKEY_LOCAL_MACHINE", "Software")),
+        ("\\REGISTRY\\MACHINE\\Software\\X", ("HKEY_LOCAL_MACHINE", "Software\\X")),
+        ("HKU\\S-1-5-21-1\\Software", ("HKEY_USERS", "S-1-5-21-1\\Software")),
+    ],
+)
+def test_registry_paths(path: str, expected: tuple[str, str]) -> None:
+    assert w.split_registry_path(path) == expected
+
+
+def test_registry_paths_that_cannot_be_used() -> None:
+    with pytest.raises(PathError):
+        w.split_registry_path("HKCR\\x")
+    with pytest.raises(PathError):
+        w.split_value_path("HKCU")
+
+
+def test_registry_through_the_backend() -> None:
+    registry = FakeRegistry()
+    machine = _machine(registry=registry)
+    run = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+    machine.registry_set(run + "\\Updater", '"C:\\x.exe"')
+    assert machine.registry_read(run + "\\Updater") == '"C:\\x.exe"'
+    assert machine.registry_export(run) == f'[{run}]\n"Updater"="\\"C:\\\\x.exe\\""\n'
+    machine.registry_delete(run + "\\Updater")
+    assert machine.registry_read(run + "\\Updater") is None
+
+
+# ---------------------------------------------------------------------- processes
+
+
+def _with_process(**fields: Any) -> tuple[w.WindowsOS, FakeProc, ProcessRef]:
+    ps = FakePs()
+    proc = FakeProc(ps, 6120, 1_780_000_000.25, **fields)
+    ps.table[proc.pid] = proc
+    machine = _machine(processes=ps)
+    return machine, proc, ProcessRef(6120, datetime.fromtimestamp(proc.started, UTC))
+
+
+def test_a_process_is_listed_with_its_start_time() -> None:
+    machine, _proc, ref = _with_process()
+    entry = machine.process(6120)
+    assert entry is not None
+    assert entry.ref == ref
+    assert entry.executable == "C:\\Tools\\helper.exe"
+    assert entry.command_line == 'C:\\Tools\\helper.exe --flag "a b"'
+    assert entry.priority is Priority.NORMAL
+    assert machine.process(1) is None
+    assert [e.pid for e in machine.processes()] == [6120]
+
+
+def test_suspend_resume_kill_and_priority() -> None:
+    machine, proc, ref = _with_process()
+    machine.suspend_process(ref)
+    entry = machine.process(6120)
+    assert entry is not None
+    assert entry.suspended
+    machine.resume_process(ref)
+    machine.set_priority(ref, Priority.IDLE)
+    assert proc.priority == 0x40
+    assert proc.log == ["suspend", "resume"]
+    machine.kill_process(ref)
+    assert machine.process(6120) is None
+    with pytest.raises(ProcessNotFoundError):
+        machine.resume_process(ref)
+
+
+def test_a_reused_pid_is_refused() -> None:
+    machine, proc, ref = _with_process()
+    proc.started += 0.001
+    with pytest.raises(ProcessChangedError):
+        machine.suspend_process(ref)
+    assert proc.log == []
+
+
+def test_access_denied_is_not_permitted() -> None:
+    machine, _proc, ref = _with_process(denied=True)
+    with pytest.raises(NotPermittedError):
+        machine.suspend_process(ref)
+    entry = machine.process(6120)
+    assert entry is not None
+    assert entry.executable is None  # a protected process still lists, without its path
+
+
+def test_lock_screen_uses_the_given_function() -> None:
+    locked: list[bool] = []
+    _machine(lock=lambda: locked.append(True)).lock_screen()
+    assert locked == [True]
+
+
+def test_parse_helpers() -> None:
+    assert w.parse_expiry(None) == w.UNKNOWN_EXPIRY
+    assert w.parse_expiry("prohori-expires=nonsense") == w.UNKNOWN_EXPIRY
+    assert w.powershell_args("x")[-1] == base64.b64encode("x".encode("utf-16-le")).decode()

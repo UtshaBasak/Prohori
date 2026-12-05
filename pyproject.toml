@@ -71,8 +71,8 @@ llm = [
 evtx = ["evtx>=0.15,<0.16"]  # native Windows .evtx files (step 34)
 # PDF reports (step 40): ReportLab (BSD) with HarfBuzz shaping (uharfbuzz) for Bangla
 pdf = ["reportlab[shaping]>=5.1"]
-# endpoint audit log (step 43): the checkpoint key in the OS credential store
-endpoint = ["keyring>=25"]
+# endpoint defenses: the audit key in the OS credential store (step 43), processes (step 44b)
+endpoint = ["keyring>=25", "psutil>=7"]
 all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint]"]
 
 [project.urls]
@@ -117,6 +117,8 @@ dev = [
     "pypdf>=7.0",
     "types-reportlab>=5.1.0.20261204",
     "keyring>=25",
+    "psutil>=7",
+    "types-psutil>=7",
 ]
 
 # --------------------------------------------------------------------------- build
@@ -181,6 +183,7 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "ANN"]
+"tests_live/**" = ["S101", "ANN", "T201", "S607"]  # timings printed; Windows tools by name
 "scripts/**" = ["T201"]  # command-line scripts report on stdout/stderr
 
 [tool.ruff.lint.isort]
@@ -196,7 +199,7 @@ python_version = "3.11"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests", "scripts"]
+files = ["src", "tests", "tests_live", "scripts"]
 
 # --------------------------------------------------------------------------- pytest
 

@@ -9,6 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Windows backend for the response engine, undo commands and a recovery script**
+  (ADR-0065). `WindowsOS` acts through psutil (now in the `endpoint` extra), the NetSecurity
+  PowerShell module (values passed as JSON data, never as script text), `icacls` and the
+  registry, with system tools called by full path. `prohori respond undo ID` and
+  `prohori respond release --all` undo actions on this PC; they never create an audit key
+  and refuse a journal that does not verify. `prohori respond recovery-script` gives
+  `prohori-recover.ps1`, plain PowerShell that clears the `Prohori` firewall group and resumes
+  suspended processes, and restores `Run` values and quarantined files only when asked. A
+  new `Endpoint live` workflow runs real containment on a disposable GitHub Windows runner.
+  Unit tests can no longer build the real backend.
 - **Response engine with an undo journal** (`prohori respond list`, ADR-0064), built and
   tested on `FakeOS`; it does not act on a real PC yet. Every policy action has an
   executor and an undo: suspend, kill (opt-in, permanent), lower priority, firewall
@@ -174,6 +184,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   so PRH-ACCT-001 matches an attacker who signs in while the owner's 30-minute window is still
   open. Its recall on the simulator is now 100 % in every variant. Alert and incident ids that
   included an earlier sign-in change; the sample incident is now `INC-50346218c2074354`.
+
+### Fixed
+
+- The response engine refused an alert whose time a source had rounded (Sysmon logs
+  milliseconds) to just before the process's own start time; up to 1 second is now allowed,
+  and the program must still match.
 
 ## [1.2.0] - 2026-11-28
 

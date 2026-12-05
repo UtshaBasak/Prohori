@@ -1,0 +1,302 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The response engine on a real Windows machine (a disposable GitHub runner only; see
+``conftest.py``). Every test acts only on helper processes and files it created itself, and
+checks that the ``Prohori`` firewall group is empty afterwards."""
+
+import json
+import os
+import secrets
+import statistics
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from prohori.cli import app
+from prohori.cli.respond import recovery_script
+from prohori.endpoint.audit import AuditLog, KeyringKeyStore
+from prohori.endpoint.os.windows import ADD_RULE, WindowsOS
+from prohori.endpoint.pipeline import Response
+from prohori.endpoint.policy import Policy, decide, parse_policy
+from prohori.endpoint.response import NOT_LOOPBACK, ResponseEngine, Status
+from prohori.schema import Alert, Severity
+from tests_live.conftest import LIVE
+
+if not LIVE:  # a second guard, should the collection rule ever change
+    pytest.skip("live Windows tests run only on GitHub Windows runners", allow_module_level=True)
+
+#: A plain Python, not a virtual-environment launcher (which would run the real interpreter as
+#: a child process, so suspending the launcher would not stop the helper).
+PYTHON = getattr(sys, "_base_executable", sys.executable)
+HEARTBEAT = """
+import pathlib, sys, time
+beat = pathlib.Path(sys.argv[1])
+n = 0
+while True:
+    n += 1
+    beat.write_text(str(n))
+    time.sleep(0.02)
+"""
+RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+P95_LIMIT = 0.5
+
+
+def _policy(do: list[str]) -> Policy:
+    policy, errors = parse_policy(
+        {
+            "version": 1,
+            "mode": "enforce",
+            "playbooks": [{"id": "live", "when": {"rule": "*"}, "do": do, "mode": "enforce"}],
+        }
+    )
+    assert policy is not None, errors
+    return policy
+
+
+def _group(machine: WindowsOS) -> list[str]:
+    return [r.name for r in machine.firewall_rules()]
+
+
+@pytest.fixture
+def machine() -> Iterator[WindowsOS]:
+    real = WindowsOS()
+    assert _group(real) == [], "the Prohori group must be empty before a live test"
+    yield real
+    left = _group(real)
+    for name in left:
+        real.remove_firewall_rule(name)
+    assert left == [], f"firewall rules were left behind: {left}"
+
+
+class Helper:
+    """A process this test started, writing a heartbeat file every 20 ms."""
+
+    def __init__(self, folder: Path) -> None:
+        script = folder / "heartbeat.py"
+        script.write_text(HEARTBEAT, encoding="utf-8")
+        self.beat = folder / "beat.txt"
+        self.process = subprocess.Popen([PYTHON, str(script), str(self.beat)])  # noqa: S603
+        deadline = time.monotonic() + 10
+        while self.count() == 0:
+            assert time.monotonic() < deadline, "the helper did not start"
+            time.sleep(0.05)
+
+    def count(self) -> int:
+        try:
+            return int(self.beat.read_text() or 0)
+        except (OSError, ValueError):
+            return 0
+
+    def running(self) -> bool:
+        first = self.count()
+        time.sleep(0.25)
+        return self.count() > first
+
+    def stop(self) -> None:
+        self.process.kill()
+        self.process.wait(timeout=10)
+
+
+@pytest.fixture
+def helper(tmp_path: Path) -> Iterator[Helper]:
+    started = Helper(tmp_path)
+    yield started
+    started.stop()
+
+
+def _alert(machine: WindowsOS, helper: Helper, **extra: str) -> Alert:
+    entry = machine.process(helper.process.pid)
+    assert entry is not None
+    assert entry.executable is not None
+    # Sysmon logs milliseconds: use the start time cut to milliseconds, not "now".
+    seen = entry.ref.started.replace(microsecond=entry.ref.started.microsecond // 1000 * 1000)
+    return Alert(
+        detector_id="PRH-LIVE-001",
+        title="live test",
+        severity=Severity.HIGH,
+        event_ids=("evt-live",),
+        entities={
+            "process.pid": str(entry.pid),
+            "process.executable": entry.executable,
+            **extra,
+        },
+        first_seen=seen,
+        last_seen=seen,
+    )
+
+
+def test_suspend_is_fast_and_resume_works(
+    machine: WindowsOS, helper: Helper, tmp_path: Path
+) -> None:
+    policy = _policy(["suspend_process"])
+    alert = _alert(machine, helper)
+    timings: list[float] = []
+    with AuditLog(tmp_path / "audit", clock=machine.now, keys=KeyringKeyStore()) as log:
+        engine = ResponseEngine(
+            machine, log, policy, own_pids=frozenset({os.getpid()}), breaker_limit=1000
+        )
+        for _ in range(20):
+            started = time.perf_counter()
+            handled = engine.handle(Response(alert, decide(alert, policy)))
+            timings.append(time.perf_counter() - started)
+            assert [r.status for r in handled.results] == [Status.DONE], handled
+            assert not helper.running(), "the helper kept writing while suspended"
+            assert engine.undo(handled.results[0].id).ok
+            assert helper.running(), "the helper did not continue after resume"
+    p95 = statistics.quantiles(timings, n=20)[-1]
+    print(json.dumps({"suspend_p95_seconds": p95, "max": max(timings)}))
+    assert p95 < P95_LIMIT
+
+
+def test_a_process_block_is_in_windows_and_release_all_removes_it(
+    machine: WindowsOS, helper: Helper, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    policy = _policy(["block_process_network"])
+    alert = _alert(machine, helper)
+    audit = tmp_path / "audit"
+    with AuditLog(audit, clock=machine.now, keys=KeyringKeyStore()) as log:
+        engine = ResponseEngine(machine, log, policy)
+        assert [
+            r.status for r in engine.handle(Response(alert, decide(alert, policy))).results
+        ] == [Status.DONE]
+    rules = machine.firewall_rules()
+    assert len(rules) == 2
+    assert {r.program for r in rules} == {alert.entities["process.executable"]}
+    active = machine.powershell(
+        "$out = @(Get-NetFirewallRule -Group 'Prohori' -PolicyStore ActiveStore | "
+        "ForEach-Object { [pscustomobject]@{ action = [string]$_.Action; "
+        "enabled = [string]$_.Enabled; direction = [string]$_.Direction } })\n"
+        "ConvertTo-Json -InputObject $out -Compress",
+        {},
+    )
+    assert sorted(a["direction"] for a in active) == ["Inbound", "Outbound"]
+    assert {a["action"] for a in active} == {"Block"}
+    assert {a["enabled"] for a in active} == {"True"}
+    result = CliRunner().invoke(app, ["respond", "release", "--all", "--dir", str(audit)])
+    assert result.exit_code == 0, result.output
+    assert _group(machine) == []
+
+
+def test_the_recovery_script_undoes_without_python(
+    machine: WindowsOS, helper: Helper, tmp_path: Path
+) -> None:
+    policy = _policy(["suspend_process", "block_address"])
+    alert = _alert(machine, helper, **{"destination.ip": "203.0.113.77"})
+    audit = tmp_path / "audit"
+    with AuditLog(audit, clock=machine.now, keys=KeyringKeyStore()) as log:
+        engine = ResponseEngine(machine, log, policy)
+        statuses = [r.status for r in engine.handle(Response(alert, decide(alert, policy))).results]
+    assert statuses == [Status.DONE, Status.DONE]
+    assert not helper.running()
+    assert len(_group(machine)) == 2
+    script = tmp_path / "prohori-recover.ps1"
+    script.write_text(recovery_script(), encoding="utf-8-sig", newline="\r\n")
+    done = subprocess.run(  # noqa: S603
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(script),
+            "-AuditDir",
+            str(audit),
+            "-QuarantineDir",
+            str(tmp_path / "quarantine"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    print(done.stdout)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _group(machine) == []
+    assert helper.running()
+
+
+def test_a_quarantined_file_comes_back_byte_identical(machine: WindowsOS, tmp_path: Path) -> None:
+    original = tmp_path / "docs" / "dummy.bin"
+    original.parent.mkdir()
+    content = secrets.token_bytes(64 * 1024)
+    original.write_bytes(content)
+    policy = _policy(["quarantine_file"])
+    alert = Alert(
+        detector_id="PRH-LIVE-002",
+        title="live test",
+        severity=Severity.HIGH,
+        event_ids=("evt-live",),
+        entities={"file.path": str(original)},
+        first_seen=machine.now(),
+        last_seen=machine.now(),
+    )
+    with AuditLog(tmp_path / "audit", clock=machine.now, keys=KeyringKeyStore()) as log:
+        engine = ResponseEngine(machine, log, policy, quarantine_dir=str(tmp_path / "q"))
+        result = engine.handle(Response(alert, decide(alert, policy))).results[0]
+        assert result.status is Status.DONE, result
+        assert not original.exists()
+        stored = Path(str(engine.actions[result.id].undo["quarantined"]))  # type: ignore[index]
+        acl = subprocess.run(  # noqa: S603
+            ["icacls.exe", str(stored)], capture_output=True, text=True, check=True
+        ).stdout
+        assert "(DENY)" in acl
+        assert engine.undo(result.id).ok
+    assert original.read_bytes() == content
+
+
+def test_a_run_value_is_disabled_and_restored(machine: WindowsOS, tmp_path: Path) -> None:
+    name = f"ProhoriLiveTest{secrets.token_hex(4)}"
+    path = f"{RUN_KEY}\\{name}"
+    machine.registry_set(path, '"C:\\Tools\\never-run.exe" --quiet')
+    try:
+        policy = _policy(["disable_persistence"])
+        alert = Alert(
+            detector_id="PRH-LIVE-003",
+            title="live test",
+            severity=Severity.HIGH,
+            event_ids=("evt-live",),
+            entities={"registry.path": path},
+            first_seen=machine.now(),
+            last_seen=machine.now(),
+        )
+        with AuditLog(tmp_path / "audit", clock=machine.now, keys=KeyringKeyStore()) as log:
+            engine = ResponseEngine(machine, log, policy, snapshot_dir=str(tmp_path / "s"))
+            result = engine.handle(Response(alert, decide(alert, policy))).results[0]
+            assert result.status is Status.DONE, result
+            assert machine.registry_read(path) is None
+            assert engine.undo(result.id).ok
+        assert machine.registry_read(path) == '"C:\\Tools\\never-run.exe" --quiet'
+    finally:
+        machine.registry_delete(path)
+
+
+def test_windows_accepts_the_isolation_ranges(machine: WindowsOS) -> None:
+    """Isolating the runner would cut it off from GitHub, so the rule is added disabled: this
+    checks that Windows accepts the address ranges, not the isolation itself."""
+    disabled = ADD_RULE.replace("Enabled = 'True'", "Enabled = 'False'")
+    assert disabled != ADD_RULE
+    name = "Prohori live isolation check"
+    expires = machine.now() + timedelta(minutes=5)
+    try:
+        machine.powershell(
+            disabled,
+            {
+                "name": name,
+                "group": "Prohori",
+                "direction": "Outbound",
+                "description": f"prohori-expires={expires.isoformat()}",
+                "program": None,
+                "remote": NOT_LOOPBACK,
+            },
+        )
+        rules = machine.firewall_rules()
+        assert [r.name for r in rules] == [name]
+        assert "127.0.0.1" not in (rules[0].remote_address or "")
+    finally:
+        machine.remove_firewall_rule(name)
