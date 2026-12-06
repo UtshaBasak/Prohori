@@ -193,7 +193,7 @@ def test_the_status_shows_sysmon_and_no_polling(with_sysmon: Setup) -> None:
     sensors = _status()["sensors"]
     states = {c["name"]: c["state"] for c in sensors["channels"]}
     assert states[SYSMON_CHANNEL] == "reading"
-    assert states["process polling"] == "idle"
+    _wait_for(lambda: _channel("process polling").get("state") == "idle", seconds=10)
     assert not any("Sysmon" in g for g in sensors["gaps"])
 
 
@@ -235,10 +235,10 @@ def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
             }
         )
     )
+    channels = _status()["sensors"]["channels"]
+    print({c["name"]: (c["arrival_ms"], c["release_ms"]) for c in channels if c["mapped"]})
     assert _channel(SYSMON_CHANNEL)["mapped"] - sysmon_before >= STARTS
     assert _channel(SECURITY_CHANNEL)["mapped"] - security_before < STARTS  # not from 4688
     assert p95 < 1.0
-    channels = _status()["sensors"]["channels"]
-    print({c["name"]: (c["arrival_ms"], c["release_ms"]) for c in channels if c["mapped"]})
     late = {c["name"]: c["late"] for c in channels}
     assert set(late.values()) == {0}, late

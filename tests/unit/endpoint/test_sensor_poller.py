@@ -2,8 +2,9 @@
 # Copyright (c) 2026 Utsha Basak
 """Process starts by polling (step 46b), with fake process lists, and in the hub."""
 
+import time
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from prohori.endpoint.sensors import SECURITY_CHANNEL, SYSMON_CHANNEL, Channel, SensorHub
 from prohori.endpoint.sensors.channels import event_query
@@ -200,3 +201,28 @@ def test_security_process_starts_are_skipped_while_sysmon_is_read() -> None:
     hub.put([security_process(2, T0, pid=901, parent=1, command_line="x")])
     hub.drain(fed.extend, 0)
     assert [e.process.pid for e in fed if e.process] == [901]
+
+
+def test_once_started_the_hub_polls_on_its_own_thread() -> None:
+    processes = Processes()
+    hub = SensorHub(
+        FakeSource(),
+        channels=(SECURITY,),
+        now=lambda: datetime.now(UTC),
+        hold=timedelta(0),
+        start_wait=0.0,
+        poller=ProcessPoller(processes, host="pc01"),
+        poll_every=timedelta(seconds=0.01),
+    )
+    fed: list[Event] = []
+    hub.start()
+    try:
+        deadline = time.monotonic() + 5
+        while _row(hub)["state"] != "reading" and time.monotonic() < deadline:
+            time.sleep(0.01)
+        processes.start(11, 2.0)
+        while not fed and time.monotonic() < deadline:
+            hub.drain(fed.extend, 0.01)
+    finally:
+        hub.stop()
+    assert [e.process.pid for e in fed if e.process] == [11]

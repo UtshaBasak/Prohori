@@ -32,6 +32,8 @@ OS; :mod:`~prohori.endpoint.sensors.winevent` only subscribes to real Windows ch
 - **Polling when nothing logs process starts** (step 46b): with no Sysmon and process creation
   auditing not known to be on, a :class:`~prohori.endpoint.sensors.poller.ProcessPoller` lists
   the processes every :data:`POLL_EVERY` and reports new ones, through the same filter and hold.
+  It runs on a thread of its own: listing every process can take a moment, and the thread that
+  feeds the rules must never wait for it.
 - **Channels that cannot be read are gaps, not errors.** A missing channel (no Sysmon, no
   Defender) or a disabled one is retried every :data:`RETRY`, so Sysmon installed later is
   picked up without a restart; :meth:`SensorHub.status` lists what is missing and what that means.
@@ -326,6 +328,8 @@ class SensorHub:
         self.poll_every = poll_every
         self._polling = False
         self._last_poll: float | None = None
+        self._polled: list[Event] = []
+        self._poll_thread: threading.Thread | None = None
         if poller is not None:
             self.stats[POLLER] = ChannelStats(state=ChannelState.IDLE, caught_up=True)
         self._own = frozenset(own_pids)
@@ -357,6 +361,17 @@ class SensorHub:
             )
             self._threads.append(thread)
             thread.start()
+        if self.poller is not None:
+            self._poll_thread = threading.Thread(
+                target=self._poll_loop, name="sensor process polling", daemon=True
+            )
+            self._threads.append(self._poll_thread)
+            self._poll_thread.start()
+
+    def _poll_loop(self) -> None:
+        while not self._stop.is_set():
+            self.poll_once()
+            self._stop.wait(self.poll_every.total_seconds())
 
     def stop(self) -> None:
         """Stop the readers and save the bookmarks."""
@@ -453,7 +468,9 @@ class SensorHub:
             self._queue.clear()
         for item in items:
             self._accept(item)
-        self._poll()
+        if self._poll_thread is None:  # tests drive the hub without threads
+            self.poll_once()
+        self._take_polled()
         due = self._due()
         try:
             if due:
@@ -518,8 +535,9 @@ class SensorHub:
             and self._sysmon_reading()
         )
 
-    def _poll(self) -> None:
-        """List the processes when nothing else logs process starts (and is due)."""
+    def poll_once(self) -> None:
+        """List the processes when nothing else logs process starts (and is due); the new ones
+        wait for the feeding thread."""
         if self.poller is None:
             return
         with self._lock:
@@ -546,10 +564,18 @@ class SensorHub:
                 stats.state, stats.note = ChannelState.FAILED, str(error)[:200]
                 stats.errors += 1
             return
-        stats.state, stats.note = ChannelState.READING, None
+        with self._lock:
+            stats.state, stats.note = ChannelState.READING, None
+            stats.received += len(events)
+            self._polled.extend(events)
+
+    def _take_polled(self) -> None:
+        with self._lock:
+            events, self._polled = self._polled, []
+        stats = self.stats.get(POLLER)
         for event in events:
-            stats.received += 1
             if self._is_own(event, POLLER, None):
+                assert stats is not None  # noqa: S101 - events come only from the poller
                 stats.own += 1
                 continue
             self._hold(event, POLLER, -1)
