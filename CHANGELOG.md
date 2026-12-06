@@ -7,6 +7,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-07
+
+The first endpoint release. A Windows background service watches your own PC in observe mode:
+it reads live Windows events and Sysmon, evaluates them within milliseconds, records everything
+in a tamper-evident audit log, and runs a security checkup every day. Nothing is contained
+unless you write a policy that says so, and every action has an undo.
+
+### Highlights
+
+- **The Prohori service** (ADR-0066 to ADR-0068): a Windows service built with its own Python
+  (`prohori-service.exe`, attached to the GitHub release), installed, started, stopped and
+  removed with `prohori service`, behind the administrator prompt; a named pipe only you and
+  administrators can use.
+- **Live Windows events** (ADR-0069, ADR-0070, ADR-0073): Security, PowerShell, Task Scheduler,
+  Defender, System and Sysmon, read as they are written; `prohori service sysmon` sets Sysmon up;
+  process listing when nothing logs process starts. On a GitHub runner an alert follows a
+  Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own
+  share is about 6 ms.
+- **A response engine with an undo journal** and a Windows backend (suspend, block, isolate,
+  quarantine, with a plain-PowerShell recovery script), driven by a policy file that starts in
+  observe mode (ADR-0060 to ADR-0065).
+- **A tamper-evident audit log** (`prohori audit verify`), signed with a key only the service
+  can read, and checked by the service every day (ADR-0063, ADR-0074).
+- **`prohori checkup`**: 30 Windows protections with what each is for and what to do; 21 fixes
+  with an undo (`prohori checkup fix`); run daily by the service, which alerts when a protection
+  is switched off (ADR-0071, ADR-0072, ADR-0074, ADR-0075).
+- **Beyond the endpoint:** PDF reports, alert forwarding (`prohori notify`), offline threat-intel
+  blocklists, Azure Activity, Google Cloud audit, Microsoft Entra ID and Linux audit logs, more
+  of Sigma, two more LLM providers and a twelfth simulator scenario.
+
 ### Added
 
 - **`prohori checkup` asks the service** when it runs: a fresh run read as SYSTEM, so the checks
@@ -1166,7 +1196,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/UtshaBasak/Prohori/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/UtshaBasak/Prohori/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/UtshaBasak/Prohori/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/UtshaBasak/Prohori/compare/v1.0.0...v1.0.1

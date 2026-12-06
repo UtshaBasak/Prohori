@@ -61,6 +61,7 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    gh run download <run-id> --name provenance --dir dist
    gh run download <run-id> --name sbom-package --dir dist
    gh run download <run-id> --name sbom-image-published --dir dist
+   gh run download <live-run-id> --name prohori-service-windows-x64 --dir dist
    uv run python scripts/release_notes.py 0.2.0 > notes.md
    gh release create v0.2.0 dist/* --title "Prohori 0.2.0" --notes-file notes.md --verify-tag
    ```
@@ -70,6 +71,10 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    is the signed one: add `--predicate-type https://cyclonedx.org/bom`. For the image:
    `gh attestation verify oci://ghcr.io/utshabasak/prohori:0.2.0 --owner UtshaBasak
    --predicate-type https://cyclonedx.org/bom`.
+
+   `<live-run-id>` is the *Endpoint live (Windows)* run of the tag: a `v*` tag builds the
+   Windows service and attests it (`gh attestation verify prohori-service-windows-x64.zip
+   --repo UtshaBasak/Prohori`); wait for it to succeed before creating the release.
 
    The workflow does not do this itself on purpose: creating a release needs a token that can
    write to the repository, and no job in the release workflow has one.
@@ -85,16 +90,16 @@ one:
 
 ```bash
 # A wheel, sdist or other file attached to a GitHub release (needs the GitHub CLI):
-gh attestation verify prohori-1.2.0-py3-none-any.whl --owner UtshaBasak
+gh attestation verify prohori-1.3.0-py3-none-any.whl --owner UtshaBasak
 # The container image:
-gh attestation verify oci://ghcr.io/utshabasak/prohori:1.2.0 --owner UtshaBasak
+gh attestation verify oci://ghcr.io/utshabasak/prohori:1.3.0 --owner UtshaBasak
 # The release tag (after git fetch --tags):
-git verify-tag v1.2.0
+git verify-tag v1.3.0
 ```
 
 Without the GitHub CLI, compare the file's SHA-256 with the one GitHub shows next to the asset
-on the release page: `Get-FileHash .\prohori-1.2.0-py3-none-any.whl` in PowerShell, or
-`sha256sum prohori-1.2.0-py3-none-any.whl` on Linux and macOS. PyPI shows the same attestation
+on the release page: `Get-FileHash .\prohori-1.3.0-py3-none-any.whl` in PowerShell, or
+`sha256sum prohori-1.3.0-py3-none-any.whl` on Linux and macOS. PyPI shows the same attestation
 under the file's *Verified details*.
 
 ## Signing tags

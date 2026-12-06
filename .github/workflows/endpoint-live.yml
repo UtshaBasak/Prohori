@@ -10,6 +10,8 @@ name: Endpoint live (Windows)
 on:
   push:
     branches: [main]
+    # a release tag builds and attests the service build attached to the GitHub release
+    tags: ["v*"]
     paths:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/respond.py"
