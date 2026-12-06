@@ -541,3 +541,18 @@ def test_the_probe_script_only_reads() -> None:
         assert verb not in script, verb
     encoded = encoded_command("exit 0")
     assert encoded == "ZQB4AGkAdAAgADAA"
+
+
+def test_results_and_versions_read_back_from_the_service() -> None:
+    from prohori.endpoint.checkup import Result
+
+    shown = facts()
+    for found in run_checks(shown):
+        assert Result.from_dict(found.as_dict()) == found
+    assert WindowsVersion.from_dict(shown.windows.as_dict()) == shown.windows
+    with pytest.raises(ValueError, match="not a checkup result"):
+        Result.from_dict({"id": "x"})
+    with pytest.raises(ValueError, match="not a Windows version"):
+        WindowsVersion.from_dict({"build": 1})
+    with pytest.raises(ValueError, match="bogus"):
+        Result.from_dict({**run_checks(shown)[0].as_dict(), "status": "bogus"})

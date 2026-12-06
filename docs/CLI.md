@@ -280,7 +280,7 @@ Windows needs a restart first. See [ENDPOINT.md](ENDPOINT.md#sysmon).
 ## `prohori checkup`
 
 ```bash
-prohori checkup [--check ID]... [--details] [-f table|json]
+prohori checkup [--check ID]... [--details] [--local] [-f table|json]
 prohori checkup --list
 prohori checkup fix ID [--yes] [--allow-remote-session] [-f table|json]
 prohori checkup fix --undo ID [--yes]
@@ -290,8 +290,12 @@ prohori checkup fix --list [-f table|json]
 Reads about 30 Windows protections (antivirus, apps and browsing, firewall and network, device
 security, updates and accounts, remote access, logging) and gives each a status (OK, weak, at
 risk, needs admin, unknown, N/A), a short state and, for those that need attention, why it
-matters and what to do, most important first. Nothing on the PC is changed. From an ordinary
-prompt a few checks need an administrator prompt to read and say so. `--check` runs only the
+matters and what to do, most important first. Nothing on the PC is changed. When the Prohori
+service runs, it asks the service for a fresh run (or shows one from the last 30 seconds): the
+service reads as SYSTEM, so every check has an answer, with the settings of the account that
+installed it; the output says so (`source: service` in the JSON). If the service is not
+running, cannot run it or takes over two minutes, or with `--local`, it reads from this prompt,
+where a few checks need an administrator prompt to read and say so. `--check` shows only the
 named checks (with their explanations); `--details` explains every check; `--list` prints the
 check IDs. Text read from the PC is sanitized before it is printed. Windows only. Exit codes:
 `0` whatever was found, `2` invalid usage or not Windows. A finding Prohori can fix says

@@ -4,6 +4,7 @@
 
 import json
 import sys
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -20,16 +21,19 @@ from prohori.endpoint.service import LoopbackClient
 from prohori.endpoint.service.layout import ServiceState
 from tests.unit.cli.test_service_cli import INSTALLED
 from tests.unit.endpoint.test_checkup import DENIED, HOME_24H2_OLD, facts
+from tests.unit.endpoint.test_service_checkups import Rig as CheckupRig
 from tests.unit.endpoint.test_service_hardening import ADMIN, USER
 from tests.unit.endpoint.test_service_hardening import Rig as HardeningRig
 
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
+WINDOWS_INFO = facts().windows.as_dict()
 
 
 @pytest.fixture
 def scripted(monkeypatch: pytest.MonkeyPatch) -> list[Facts]:
     shown = [facts()]
     monkeypatch.setattr(checkup_cli, "collect_facts", lambda: shown[0])
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)  # no service runs
     return shown
 
 
@@ -212,3 +216,102 @@ def test_the_checkup_points_to_fixes(scripted: list[Facts]) -> None:
     fixes = {r["id"]: r["fix"] for r in data["results"]}
     assert fixes["script-block-logging"] == "script-block-logging"
     assert fixes["secure-boot"] is None
+
+
+# ---------------------------------------------------------------------- asking the service
+
+FIREWALL_OFF = {
+    "firewall": [
+        {"Name": n, "Enabled": "False", "LogBlocked": "True"}
+        for n in ("Domain", "Private", "Public")
+    ]
+}
+
+
+@pytest.fixture
+def with_service(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[CheckupRig]:
+    rig = CheckupRig(tmp_path)
+    rig.facts = facts(FIREWALL_OFF)
+    monkeypatch.setattr(
+        service_cli, "connect_service", lambda: LoopbackClient(rig.core.handle, USER)
+    )
+    monkeypatch.setattr(checkup_cli, "SERVICE_POLL_SECONDS", 0.01)
+    local = facts()
+
+    def read_here() -> Facts:
+        rig.reading_here = True
+        return local
+
+    monkeypatch.setattr(checkup_cli, "collect_facts", read_here)
+    yield rig
+    rig.close()
+
+
+def test_the_service_answers_when_it_runs(with_service: CheckupRig) -> None:
+    done = runner.invoke(app, ["checkup"])
+    assert done.exit_code == 0, done.output
+    assert "Read by the Prohori service (as SYSTEM, with your settings)" in done.output
+    assert "Windows Firewall" in done.output
+    assert "Not run as administrator" not in done.output
+    assert not with_service.reading_here
+    (record,) = with_service.records("checkup")
+    assert record["data"]["trigger"] == "request"
+    as_json = json.loads(runner.invoke(app, ["checkup", "-f", "json", "-c", "firewall"]).stdout)
+    assert as_json["source"] == "service"
+    assert as_json["checked_at"] == record["time"]  # a run a moment ago is shown, not repeated
+    assert [r["id"] for r in as_json["results"]] == ["firewall"]
+    assert as_json["windows"]["build"] == 26300
+    assert len(with_service.records("checkup")) == 1
+
+
+def test_local_reads_from_this_prompt(with_service: CheckupRig) -> None:
+    done = runner.invoke(app, ["checkup", "--local", "-f", "json"])
+    assert json.loads(done.stdout)["source"] == "prompt"
+    assert with_service.reading_here
+    assert with_service.records("checkup") == []
+
+
+def test_a_failed_service_run_falls_back_to_this_prompt(with_service: CheckupRig) -> None:
+    with_service.failure = OSError("PowerShell did not answer")
+    done = runner.invoke(app, ["checkup", "-f", "json"])
+    assert json.loads(done.stdout)["source"] == "prompt"
+    assert "could not run the checkup" in done.stderr
+    assert with_service.reading_here
+
+
+def test_a_service_that_takes_too_long_is_not_waited_for(
+    with_service: CheckupRig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checkup_cli, "SERVICE_WAIT_SECONDS", 0.05)
+    with_service.gate = threading.Event()  # the run never finishes reading
+    done = runner.invoke(app, ["checkup", "-f", "json"])
+    assert json.loads(done.stdout)["source"] == "prompt"
+    with_service.gate.set()
+
+
+def test_a_service_without_the_checkup_is_not_asked(
+    monkeypatch: pytest.MonkeyPatch, scripted: list[Facts], tmp_path: Path
+) -> None:
+    rig = HardeningRig(tmp_path)  # a core with no checkup reader
+    try:
+        monkeypatch.setattr(
+            service_cli, "connect_service", lambda: LoopbackClient(rig.core.handle, USER)
+        )
+        done = runner.invoke(app, ["checkup", "-f", "json"])
+        assert json.loads(done.stdout)["source"] == "prompt"
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize(
+    "latest",
+    [
+        {"error": "OSError: x"},
+        {"windows_info": None},
+        {"windows_info": {"build": 1}},
+        {"windows_info": WINDOWS_INFO, "results": [{"id": "x"}]},
+        {"windows_info": WINDOWS_INFO, "results": []},
+    ],
+)
+def test_an_odd_service_answer_is_not_used(latest: dict[str, object]) -> None:
+    assert checkup_cli._reading_of(latest) is None

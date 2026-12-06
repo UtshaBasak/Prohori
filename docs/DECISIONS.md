@@ -3659,3 +3659,25 @@ change and its reversal between two runs is not seen; Defender's real-time prote
 one alerted at once. A drop in the first run's minutes after the very first start is part of
 the baseline. The live test makes a real drop on a GitHub runner (script block logging) and
 checks the alert, and that the service's own PowerShell probe raises no PRH-PROC-001.
+
+## ADR-0075: `prohori checkup` shows the service's answer (step 47, part D)
+
+- **Date:** 2026-12-07
+- **Status:** Accepted
+
+**Context.** From an ordinary prompt a few checks cannot be read (the TPM, the audit policy,
+optional features). The service reads them all as SYSTEM and, since 47c, can run the checkup on
+request over the pipe.
+
+**Decision.** When the service runs, `prohori checkup` asks it for a run (`checkup_run`) and
+waits up to two minutes for it (`checkup`); a run finished in the last 30 seconds is shown
+instead of starting another. The answer carries the results and the Windows version, read back
+into the same table and JSON, which say where it came from (`source: service` or `prompt`). The
+command reads from the prompt when the service is not running, has no checkup, failed to read,
+answered with something it cannot read back, or took too long; and always with `--local`.
+
+**Consequences.** Every check has an answer without an administrator prompt. The service reads
+the per-user settings (AutoRun) of the account that installed it, so another account sees that
+account's; `--local` reads its own. The live test runs `prohori checkup` on a runner with the
+service installed and checks that the answer came from the service, with nothing needing an
+administrator.

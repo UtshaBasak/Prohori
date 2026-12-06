@@ -49,6 +49,8 @@ class Rig:
         self.folder = folder
         self.facts: Facts = facts()
         self.failure: Exception | None = None
+        #: Set by tests whose own local reader stands in for "read from this prompt".
+        self.reading_here = False
         self.gate: threading.Event | None = None
         self.reading = threading.Event()
         self.options = options

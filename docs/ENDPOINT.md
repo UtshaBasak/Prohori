@@ -867,8 +867,11 @@ live by PRH-WIN-005 (Security event 1102 and System event 104).
 
 `prohori service status` shows when the checkup last ran and how many checks need attention.
 Over the pipe, `checkup` (any user) returns the last run in full, read as SYSTEM, and
-`checkup_run` (any user) starts one, at most once every 30 seconds. `prohori checkup` itself
-still reads from your prompt; asking the service for its answer comes next (step 47d).
+`checkup_run` (any user) starts one, at most once every 30 seconds. `prohori checkup` uses them:
+when the service runs it shows the service's answer, read as SYSTEM, and reads from your prompt
+only when the service is not running or cannot answer, or with `--local` (step 47d). The
+service reads the per-user settings of the account that installed it, so another account on
+the same PC sees that account's, not its own (`--local` reads its own).
 
 ## Recovery
 

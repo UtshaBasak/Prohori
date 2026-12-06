@@ -242,6 +242,7 @@ class Checkups:
             "error": error,
             "elevated": facts.elevated if facts is not None else None,
             "windows": facts.windows.describe() if facts is not None else None,
+            "windows_info": facts.windows.as_dict() if facts is not None else None,
             "results": [r.as_dict() for r in results],
             "attention": [r.id for r in attention_order(results)],
             "alerted": [d.as_dict() for d in alerted],
