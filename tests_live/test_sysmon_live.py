@@ -59,7 +59,12 @@ STARTS = 20
 
 def _run(*args: str | Path, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(a) for a in args], check=check, capture_output=True, text=True, timeout=600
+        [str(a) for a in args],
+        check=check,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=600,
     )
 
 
@@ -233,5 +238,7 @@ def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
     assert _channel(SYSMON_CHANNEL)["mapped"] - sysmon_before >= STARTS
     assert _channel(SECURITY_CHANNEL)["mapped"] - security_before < STARTS  # not from 4688
     assert p95 < 1.0
-    late = {c["name"]: c["late"] for c in _status()["sensors"]["channels"]}
+    channels = _status()["sensors"]["channels"]
+    print({c["name"]: (c["arrival_ms"], c["release_ms"]) for c in channels if c["mapped"]})
+    late = {c["name"]: c["late"] for c in channels}
     assert set(late.values()) == {0}, late

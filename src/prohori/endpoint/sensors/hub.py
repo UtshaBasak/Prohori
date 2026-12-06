@@ -167,9 +167,24 @@ SETTING_GAPS: Mapping[str, str] = {
 }
 
 
+#: Settings whose gap Sysmon fills: it logs every process start with its command line.
+COVERED_BY_SYSMON = frozenset({"process_creation_audit", "command_lines"})
+
+
 class NoProbe:
     def settings(self) -> Mapping[str, bool | None]:
         return {}
+
+
+#: How many recent events each channel's delay figures are taken from.
+DELAY_SAMPLES = 200
+
+
+def _percentile(values: Iterable[float], share: float) -> int | None:
+    ordered = sorted(values)
+    if not ordered:
+        return None
+    return round(1000 * ordered[int(share * (len(ordered) - 1))])
 
 
 @dataclass
@@ -184,6 +199,9 @@ class ChannelStats:
     skipped: int = 0
     errors: int = 0
     caught_up: bool = False
+    #: Seconds from each recent event's time to its arrival, and to its release to the rules.
+    arrival: deque[float] = field(default_factory=lambda: deque(maxlen=DELAY_SAMPLES))
+    release: deque[float] = field(default_factory=lambda: deque(maxlen=DELAY_SAMPLES))
 
     def as_dict(self, name: str) -> dict[str, Any]:
         return {
@@ -197,6 +215,14 @@ class ChannelStats:
             "own": self.own,
             "skipped": self.skipped,
             "errors": self.errors,
+            "arrival_ms": {
+                "p50": _percentile(self.arrival, 0.5),
+                "p95": _percentile(self.arrival, 0.95),
+            },
+            "release_ms": {
+                "p50": _percentile(self.release, 0.5),
+                "p95": _percentile(self.release, 0.95),
+            },
         }
 
 
@@ -469,7 +495,9 @@ class SensorHub:
         self._hold(event, item.channel, item.record_id)
 
     def _hold(self, event: Event, channel: str, record_id: int) -> None:
+        delay = (self.now() - event.timestamp).total_seconds()
         with self._lock:
+            self.stats[channel].arrival.append(delay)
             self.stats[channel].mapped += 1
             heapq.heappush(
                 self._held,
@@ -569,6 +597,9 @@ class SensorHub:
                 or len(self._held) > MAX_HELD
             ):
                 held = heapq.heappop(self._held)
+                self.stats[held.channel].release.append(
+                    (self.now() - held.timestamp).total_seconds()
+                )
                 if self._released is not None and held.timestamp < self._released:
                     self.stats[held.channel].late += 1
                 else:
@@ -625,5 +656,13 @@ class SensorHub:
                 found.append(f"{name} is {state}: no {covers[name]}")
             if channel["dropped"]:
                 found.append(f"{name}: {channel['dropped']} events dropped (too many at once)")
-        found.extend(text for key, text in SETTING_GAPS.items() if settings.get(key) is False)
+        sysmon = any(
+            c["name"] == SYSMON_CHANNEL and c["state"] == ChannelState.READING.value
+            for c in channels
+        )
+        found.extend(
+            text
+            for key, text in SETTING_GAPS.items()
+            if settings.get(key) is False and not (sysmon and key in COVERED_BY_SYSMON)
+        )
         return found

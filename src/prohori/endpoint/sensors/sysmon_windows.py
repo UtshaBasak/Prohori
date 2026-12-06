@@ -48,7 +48,8 @@ def _run(args: list[str | Path], timeout: float = _TIMEOUT) -> subprocess.Comple
     return subprocess.run(  # noqa: S603 - fixed Windows programs, no shell
         [str(a) for a in args],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",  # Sysmon's banner has a non-UTF-8 "(R)"
         timeout=timeout,
         check=False,
         creationflags=subprocess.CREATE_NO_WINDOW,

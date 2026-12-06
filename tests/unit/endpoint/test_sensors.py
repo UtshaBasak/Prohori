@@ -15,6 +15,7 @@ from prohori.endpoint.sensors import (
     SYSMON_CHANNEL,
     BookmarkStore,
     Channel,
+    ChannelState,
     RenderedEvent,
     SensorHub,
     record_id_of,
@@ -399,3 +400,29 @@ def _until(condition: object, timeout: float = 5.0) -> None:
             msg = "condition not met in time"
             raise AssertionError(msg)
         time.sleep(0.005)
+
+
+def test_gaps_sysmon_fills_are_not_listed_while_it_is_read() -> None:
+    hub = make_hub(
+        Clock(),
+        probe=Settings(
+            {"process_creation_audit": False, "command_lines": False, "script_block_logging": False}
+        ),
+    )
+    hub.refresh_settings()
+    assert len(hub.status()["gaps"]) == 3
+    hub.stats[SYSMON_CHANNEL].state = ChannelState.READING
+    assert hub.status()["gaps"] == [
+        "PowerShell script block logging is off: only script blocks Windows itself flags as "
+        "suspicious are logged"
+    ]
+
+
+def test_each_channel_reports_how_late_events_arrive_and_are_fed() -> None:
+    clock = Clock(T0 + timedelta(seconds=0.5))
+    hub = make_hub(clock)
+    assert stats(hub, SYSMON_CHANNEL)["arrival_ms"] == {"p50": None, "p95": None}
+    hub.put([sysmon_process(1, T0, pid=11, parent=1)])
+    hub.drain(Fed(), 0)
+    assert stats(hub, SYSMON_CHANNEL)["arrival_ms"] == {"p50": 500, "p95": 500}
+    assert stats(hub, SYSMON_CHANNEL)["release_ms"] == {"p50": 500, "p95": 500}
