@@ -19,6 +19,7 @@ PowerShell and the tools run from System32. Unit tests cannot reach any of this:
 :data:`HARDEN_BLOCKED` is set by an autouse fixture (R8).
 """
 
+import contextlib
 import json
 import re
 import subprocess
@@ -144,13 +145,14 @@ class WindowsHardener:
     def _registry_write(self, path: str, value: object) -> None:
         key, name = _key(path)
         if value is None:
-            try:
-                with winreg.OpenKey(
+            # A value (or key) that is already gone is what an undo wants: nothing to do.
+            with (
+                contextlib.suppress(FileNotFoundError),
+                winreg.OpenKey(
                     winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_SET_VALUE | _VIEW_64
-                ) as h:
-                    winreg.DeleteValue(h, name)
-            except FileNotFoundError:
-                pass
+                ) as h,
+            ):
+                winreg.DeleteValue(h, name)
             return
         if not isinstance(value, dict) or value.get("type") not in _WRITE_TYPES:
             msg = f"not a registry value Prohori writes: {value!r}"
