@@ -11,6 +11,7 @@ anyone's PC (R12). Run by the ``Service live`` job; skipped without ``PROHORI_SE
    process starts are Prohori's own and are dropped.
 """
 
+import contextlib
 import os
 import sys
 import time
@@ -48,13 +49,11 @@ def _set_script_block(on: bool) -> None:
         ) as key:
             winreg.SetValueEx(key, VALUE, 0, winreg.REG_DWORD, 1)
         return
-    try:
-        with winreg.OpenKey(
-            winreg.HKEY_LOCAL_MACHINE, SCRIPT_BLOCK_KEY, 0, winreg.KEY_SET_VALUE
-        ) as key:
-            winreg.DeleteValue(key, VALUE)
-    except FileNotFoundError:
-        pass
+    with (
+        contextlib.suppress(FileNotFoundError),  # already gone: nothing to remove
+        winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SCRIPT_BLOCK_KEY, 0, winreg.KEY_SET_VALUE) as key,
+    ):
+        winreg.DeleteValue(key, VALUE)
 
 
 def _send(cmd: str) -> Any:
