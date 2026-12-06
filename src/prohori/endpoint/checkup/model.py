@@ -108,6 +108,32 @@ class WindowsVersion:
         version = f" {self.display_version}" if self.display_version else ""
         return f"{name}{version}, build {self.build}.{self.ubr}"
 
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "edition": self.edition,
+            "build": self.build,
+            "ubr": self.ubr,
+            "server": self.server,
+            "product": self.product,
+            "display_version": self.display_version,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "WindowsVersion":
+        """Read back :meth:`as_dict` (from the service); raises ``ValueError`` if it is not."""
+        try:
+            return cls(
+                str(data["edition"]),
+                int(data["build"]),
+                int(data["ubr"]),
+                bool(data["server"]),
+                str(data["product"]),
+                str(data["display_version"]),
+            )
+        except (KeyError, TypeError) as error:
+            msg = f"not a Windows version: {error}"
+            raise ValueError(msg) from None
+
 
 @dataclass(frozen=True)
 class Facts:
@@ -154,6 +180,24 @@ class Result:
             "why": self.why,
             "advice": self.advice,
         }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Result":
+        """Read back :meth:`as_dict` (from the service); raises ``ValueError`` if it is not."""
+        try:
+            return cls(
+                str(data["id"]),
+                Area(data["area"]),
+                str(data["title"]),
+                Status(data["status"]),
+                str(data["state"]),
+                Risk(data["risk"]),
+                str(data["why"]),
+                str(data.get("advice", "")),
+            )
+        except (KeyError, TypeError) as error:
+            msg = f"not a checkup result: {error}"
+            raise ValueError(msg) from None
 
 
 def attention_order(results: list[Result]) -> list[Result]:

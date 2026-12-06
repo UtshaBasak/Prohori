@@ -2,9 +2,11 @@
 # Copyright (c) 2026 Utsha Basak
 """``prohori checkup``: which Windows protections are on, what each means, and what to do.
 
-``prohori checkup`` only reads. Run from an ordinary prompt, a few checks need an administrator
-prompt to read (the TPM's state, the audit policy, optional features), and say so; nothing is
-guessed.
+``prohori checkup`` only reads. When the Prohori service runs, it asks the service for a fresh
+run (step 47d): the service reads as SYSTEM, so every check has an answer, and reads the
+installing user's own settings. Otherwise, or with ``--local``, it reads from this prompt, where
+a few checks need an administrator prompt (the TPM's state, the audit policy, optional
+features) and say so; nothing is guessed.
 
 ``prohori checkup fix ID`` (step 47b) makes one fix through the running service, behind the
 administrator prompt, after saying what it changes and asking; ``--undo ID`` puts back what
@@ -14,9 +16,11 @@ Prohori recorded before; ``--list`` shows the fixes and those in effect.
 import json
 import os
 import sys
+import time
 from collections import Counter
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -30,6 +34,7 @@ from prohori.endpoint.checkup import (
     Facts,
     Result,
     Status,
+    WindowsVersion,
     attention_order,
     run_checks,
 )
@@ -44,6 +49,20 @@ checkup_app = typer.Typer(
 )
 
 _STATUS_WIDTH = max(len(label) for label in STATUS_LABELS.values()) + 2
+#: How long to wait for the service's run (reading takes a few seconds; one may be running).
+SERVICE_WAIT_SECONDS = 120.0
+#: How often to ask whether it has finished.
+SERVICE_POLL_SECONDS = 1.0
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What was read, and where: by the service (as SYSTEM) or in this prompt."""
+
+    facts: Facts
+    results: list[Result]
+    source: str
+    checked_at: str
 
 
 def collect_facts() -> Facts:
@@ -59,6 +78,59 @@ def collect_facts() -> Facts:
         raise typer.Exit(ExitCode.USAGE)
 
 
+def _service_reading(client: Client) -> Reading | None:
+    """A fresh run by the service, or ``None`` (the caller then reads locally)."""
+    first = client.send("checkup")
+    if not first.ok:
+        return None  # an older service, or one without the checkup
+    before = (first.result.get("latest") or {}).get("time")
+    asked = client.send("checkup_run")
+    if not asked.ok and "running" not in asked.message and "ago" not in asked.message:
+        return None
+    deadline = time.monotonic() + SERVICE_WAIT_SECONDS
+    while True:
+        answer = client.send("checkup")
+        if not answer.ok:
+            return None
+        latest = answer.result.get("latest")
+        fresh = isinstance(latest, dict) and (not asked.ok or latest.get("time") != before)
+        if answer.result.get("running") is None and fresh:
+            break
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(SERVICE_POLL_SECONDS)
+    return _reading_of(latest)
+
+
+def _reading_of(latest: dict[str, Any]) -> Reading | None:
+    if latest.get("error") or not isinstance(latest.get("windows_info"), dict):
+        return None
+    try:
+        windows = WindowsVersion.from_dict(latest["windows_info"])
+        results = [Result.from_dict(r) for r in latest.get("results") or []]
+    except ValueError:
+        return None
+    if not results:
+        return None
+    facts = Facts({}, windows, elevated=bool(latest.get("elevated")))
+    return Reading(facts, results, "service", str(latest.get("time")))
+
+
+def _read(*, local: bool) -> Reading:
+    if not local:
+        client = service_cli.connect_service()
+        if client is not None:
+            found = _service_reading(client)
+            if found is not None:
+                return found
+            typer.echo(
+                "The Prohori service could not run the checkup; reading from this prompt.",
+                err=True,
+            )
+    facts = collect_facts()
+    return Reading(facts, run_checks(facts), "prompt", datetime.now(UTC).isoformat())
+
+
 def summary(results: list[Result]) -> dict[str, int]:
     counts = Counter(r.status.value for r in results)
     return {status.value: counts.get(status.value, 0) for status in Status}
@@ -70,8 +142,14 @@ def _summary_line(results: list[Result]) -> str:
     return "Summary: " + ", ".join(parts) + "."
 
 
-def _echo_table(facts: Facts, results: list[Result], *, details: bool) -> None:
+def _echo_table(reading: Reading, results: list[Result], *, details: bool) -> None:
+    facts = reading.facts
     typer.echo(f"Security checkup: {sanitize(facts.windows.describe())}")
+    if reading.source == "service":
+        typer.echo(
+            f"Read by the Prohori service (as SYSTEM, with your settings) at "
+            f"{sanitize(reading.checked_at)}."
+        )
     admin_needed = sum(r.status is Status.NEEDS_ADMIN for r in results)
     if admin_needed:
         typer.echo(
@@ -118,12 +196,17 @@ def checkup_command(
     details: Annotated[
         bool, typer.Option("--details", help="Say why each check matters, not only the flagged.")
     ] = False,
+    local: Annotated[
+        bool,
+        typer.Option("--local", help="Read from this prompt instead of asking the service."),
+    ] = False,
     output: Annotated[
         OutputFormat, typer.Option("--format", "-f", help="Output format.")
     ] = OutputFormat.TABLE,
 ) -> None:
     """Check which Windows protections are on: antivirus, firewall, device security, updates,
-    remote access and logging. Read-only; nothing is changed."""
+    remote access and logging. Read-only; nothing is changed. Asks the Prohori service when it
+    runs (it reads everything, as SYSTEM)."""
     if ctx.invoked_subcommand is not None:
         return
     if list_checks:
@@ -136,13 +219,16 @@ def checkup_command(
             f"error: no check named {', '.join(unknown)}; see `prohori checkup --list`", err=True
         )
         raise typer.Exit(ExitCode.USAGE)
-    facts = collect_facts()
-    results = run_checks(facts, check or None)
+    reading = _read(local=local)
+    facts = reading.facts
+    wanted = set(check or ())
+    results = [r for r in reading.results if not wanted or r.id in wanted]
     if output is OutputFormat.JSON:
         typer.echo(
             json.dumps(
                 {
-                    "checked_at": datetime.now(UTC).isoformat(),
+                    "checked_at": reading.checked_at,
+                    "source": reading.source,
                     "windows": {
                         "product": facts.windows.product,
                         "edition": facts.windows.edition,
@@ -160,7 +246,7 @@ def checkup_command(
             )
         )
         return
-    _echo_table(facts, results, details=details or bool(check))
+    _echo_table(reading, results, details=details or bool(check))
 
 
 def _remote_session() -> bool:
