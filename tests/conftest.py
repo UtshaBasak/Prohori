@@ -20,6 +20,7 @@ collect_ignore = (
         "unit/endpoint/test_service_pipe.py",
         "unit/endpoint/test_service_windows.py",
         "unit/endpoint/test_sensors_windows.py",
+        "unit/endpoint/test_checkup_windows.py",
     ]
 )
 
@@ -102,7 +103,7 @@ def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may read the event logs of the PC running the tests, or look at or change its
     Sysmon (R8): subscribing to a real channel, checking the real logging settings or calling
     the Sysmon functions fails, so a test that forgets its fakes fails instead of reading the
-    developer's Security log."""
+    developer's Security log. The same goes for the security checkup's readings."""
     if sys.platform == "win32":
         from prohori.endpoint.sensors import winevent
 
@@ -110,6 +111,9 @@ def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
         from prohori.endpoint.sensors import sysmon_windows
 
         monkeypatch.setattr(sysmon_windows, "SYSMON_BLOCKED", True)
+        from prohori.endpoint.checkup import windows as checkup_windows
+
+        monkeypatch.setattr(checkup_windows, "COLLECT_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

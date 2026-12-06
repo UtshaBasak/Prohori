@@ -11,6 +11,7 @@ from typing import Annotated
 import typer
 
 from prohori.cli.audit import audit_app
+from prohori.cli.checkup import checkup_app
 from prohori.cli.demo import demo_command
 from prohori.cli.detect import detect_command
 from prohori.cli.enrich import enrich_command
@@ -99,6 +100,7 @@ app.add_typer(policy_app)
 app.add_typer(audit_app)
 app.add_typer(respond_app)
 app.add_typer(service_app)
+app.add_typer(checkup_app)
 
 
 def main() -> None:

@@ -26,8 +26,13 @@ NAME = "prohori-service"
 #: by name, so PyInstaller's analysis would miss them.
 HIDDEN_IMPORTS = ("win32timezone",)
 #: Package data the service reads: the built-in rules, the recovery script and Prohori's Sysmon
-#: configuration.
-DATA_PACKAGES = ("prohori.rules", "prohori.endpoint.response", "prohori.endpoint.sensors")
+#: configuration and the security checkup's PowerShell probe.
+DATA_PACKAGES = (
+    "prohori.rules",
+    "prohori.endpoint.response",
+    "prohori.endpoint.sensors",
+    "prohori.endpoint.checkup",
+)
 #: Large optional parts of Prohori and its extras the service never uses.
 EXCLUDES = (
     "tkinter",

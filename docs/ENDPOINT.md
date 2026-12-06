@@ -26,6 +26,7 @@ targets, the policy file and how to recover.
 - [The response engine](#the-response-engine)
 - [The service](#the-service)
 - [Live Windows events](#live-windows-events)
+- [Security checkup](#security-checkup)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -649,8 +650,8 @@ Each channel's query selects only these events, so Windows filters the rest.
 - **What is missing is said plainly.** `prohori service status` lists each channel (`reading`,
   `missing`, `disabled`, `denied`) and, under *What Prohori cannot see*, every gap: no Sysmon,
   a log that is off, process creation auditing or command lines off, script block logging off,
-  file system auditing off. These checks only read settings; turning them on is the checkup's
-  job (step 47).
+  file system auditing off. These checks only read settings; `prohori checkup` lists them too,
+  and turning them on from Prohori comes with its fixes (step 47b).
 - **Prohori does not alert on itself.** The response backend runs PowerShell (with
   `-EncodedCommand`, which a rule looks for), `icacls` and `netsh`. Events from the service's
   own process, from the processes it starts and from theirs are dropped and counted (`own`); a
@@ -731,6 +732,71 @@ The built-in and the Sysinternals Sysmon write the same channel
 (`Microsoft-Windows-Sysmon/Operational`), provider and event schema, and cannot be installed
 together; the live test checks the one its runner has and prints what it found.
 
+## Security checkup
+
+`prohori checkup` shows which Windows protections are on, what each one is for, and what to do
+about those that are not (ADR-0071). It only reads: nothing on the PC is changed. Fixes that
+Prohori can make for you, each with an undo, come next (step 47b), and the service will run the
+checkup daily and alert when a protection is switched off (step 47c).
+
+```bash
+prohori checkup                 # every check, then what needs attention, most important first
+prohori checkup --details       # also say why each check matters
+prohori checkup -c smb1 -c uac  # only these checks
+prohori checkup --list          # the check IDs
+prohori checkup -f json         # for scripts
+```
+
+Each check gives one status:
+
+| Status | Meaning |
+| ------ | ------- |
+| OK | The protection is on and set well. |
+| Weak | On but weaker than it should be (audit only, part of it off, out of date), or off where turning it on can get in the way of something. |
+| At risk | A protection that is on by default was turned off, or a setting is dangerous in itself. |
+| Needs admin | It could not be read from an ordinary prompt; run the command from an administrator prompt. |
+| Unknown | It could not be read, or Windows' answer was not understood. Nothing is guessed. |
+| N/A | It does not exist on this edition, or another antivirus is in charge. |
+
+| Check | ID | Area | Risk when not right |
+| ----- | -- | ---- | ------------------- |
+| Antivirus real-time protection | `defender-realtime` | Antivirus | high |
+| Cloud-delivered protection | `defender-cloud` | Antivirus | medium |
+| Tamper protection | `defender-tamper` | Antivirus | high |
+| Potentially unwanted app blocking | `defender-pua` | Antivirus | medium |
+| Antivirus definitions | `defender-signatures` | Antivirus | high |
+| Controlled folder access (ransomware protection) | `controlled-folder-access` | Antivirus | medium |
+| Network protection | `network-protection` | Antivirus | medium |
+| Attack surface reduction rules | `asr-rules` | Antivirus | low |
+| SmartScreen for apps and files | `smartscreen` | Apps and browsing | medium |
+| Smart App Control | `smart-app-control` | Apps and browsing | low |
+| Windows Firewall | `firewall` | Firewall and network | high |
+| Firewall logging | `firewall-logging` | Firewall and network | low |
+| Encrypted DNS | `encrypted-dns` | Firewall and network | low |
+| Memory integrity (core isolation) | `memory-integrity` | Device security | medium |
+| Local Security Authority protection | `lsa-protection` | Device security | medium |
+| Vulnerable driver blocklist | `driver-blocklist` | Device security | medium |
+| Secure Boot | `secure-boot` | Device security | medium |
+| TPM security chip | `tpm` | Device security | low |
+| Kernel DMA protection | `kernel-dma` | Device security | low |
+| Drive encryption | `device-encryption` | Device security | medium |
+| Windows Update | `windows-update` | Updates and accounts | high |
+| User Account Control | `uac` | Updates and accounts | high |
+| Everyday account | `local-admin` | Updates and accounts | low |
+| SMBv1 file sharing | `smb1` | Remote access | high |
+| Remote Desktop | `remote-desktop` | Remote access | medium |
+| Remote Registry service | `remote-registry` | Remote access | low |
+| PowerShell 2.0 | `powershell-2` | Logging | medium |
+| PowerShell script block logging | `script-block-logging` | Logging | low |
+| Process start logging with command lines | `command-line-auditing` | Logging | low |
+| AutoRun | `autorun` | Logging | low |
+| Security log size | `security-log-size` | Logging | low |
+
+Where each reading comes from, and which editions have it, is in ADR-0071. Smart App Control is
+suggested only where Windows can turn it back on without a reset (24H2 and 25H2 from the April
+2026 update, and 26H2); elsewhere an "off" Smart App Control is shown as N/A, with the reason.
+Unit tests never read the PC running them; the live job reads a GitHub Windows runner.
+
 ## Recovery
 
 Nothing starts the response engine on your PC yet, so there is nothing to recover today. Once the
@@ -781,7 +847,8 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 - Without Sysmon Prohori sees only what Windows logs, which by default on a home PC leaves out
   network connections, DNS lookups and file changes; process starts then come from listing the
   processes once a second, which misses programs that run for less than that. The status lists
-  what is missing. Turning on the Windows logging settings comes with the checkup (step 47).
+  what is missing. `prohori checkup` shows which logging settings are off; turning them on
+  from Prohori comes with its fixes (step 47b).
 - Prohori cannot install Sysmon on a PC without the built-in feature; the user installs it from
   Sysinternals.
 - Events Windows itself dropped (a full log that wrapped while the service was stopped) are
@@ -809,3 +876,7 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 - Quotas and protected paths are checked but not used until their features arrive.
 - An attacker with administrator rights can stop Prohori; the audit log makes that visible but
   does not prevent it.
+- `prohori checkup` reads; it does not fix yet (step 47b). Run from an ordinary prompt, a few
+  checks need an administrator prompt to read. It was tested live on Windows Server (GitHub's
+  runner, as administrator); Windows Home and the ordinary-prompt path are covered by unit tests
+  only.

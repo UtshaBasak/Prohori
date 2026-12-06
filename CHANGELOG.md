@@ -9,6 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`prohori checkup`** (ADR-0071) shows which Windows protections are on: 30 read-only checks
+  of Microsoft Defender (real-time, cloud, tamper and potentially unwanted app protection,
+  definitions, Controlled Folder Access, network protection, attack surface reduction rules),
+  SmartScreen and Smart App Control, the firewall and its logging, encrypted DNS, memory
+  integrity, LSA protection, the vulnerable driver blocklist, Secure Boot, the TPM, Kernel DMA
+  protection, drive encryption, Windows Update, UAC, an everyday administrator account, SMBv1,
+  Remote Desktop, Remote Registry, PowerShell 2.0, script block logging, process command-line
+  auditing, AutoRun and the Security log's size. Each says OK, weak, at risk, needs admin,
+  unknown or N/A (edition differences and another antivirus in charge are N/A), with why it
+  matters and what to do, most important first; `-f json` for scripts. Facts that cannot be read
+  are never guessed. Smart App Control is suggested only on builds where it can be turned back
+  on without resetting Windows.
 - **`prohori service sysmon`** (ADR-0070) shows whether Sysmon is installed and, with
   `--install`, sets it up behind the administrator prompt: it turns on Windows' built-in Sysmon
   (Windows 11 24H2/25H2 from the March 2026 update, Windows Server 2025) and installs it with
