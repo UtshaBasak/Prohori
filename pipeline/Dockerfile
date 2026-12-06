@@ -4,9 +4,9 @@
 # this checkout with the versions pinned in uv.lock. Build context: the repository root.
 #   docker build -f pipeline/Dockerfile -t prohori:local .
 
-FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
-FROM python:3.13.18-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS build
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -17,7 +17,7 @@ COPY pyproject.toml uv.lock README.md LICENSE CHANGELOG.md ./
 COPY src ./src
 RUN uv sync --frozen --no-dev --extra pipeline --no-editable
 
-FROM python:3.13.18-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 # The enrichment cache directory exists in the image so a volume mounted on it is owned by prohori.
 RUN useradd --create-home --uid 10001 prohori \
     && install -d -o prohori -g prohori /home/prohori/.cache/prohori
