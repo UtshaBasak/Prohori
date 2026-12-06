@@ -1,0 +1,251 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Sysmon set up by Prohori on a disposable GitHub Windows runner (R8), never on anyone's PC
+(R12). Run by the ``Service live`` job after the other service tests; skipped without
+``PROHORI_SERVICE_BUILD``.
+
+1. The service is installed, then ``prohori-service.exe --admin sysmon --accept-eula`` sets up
+   Sysmon: the built-in feature when the runner has it; otherwise (here only) Sysinternals
+   Sysmon is downloaded from Microsoft, its signature checked, installed with its defaults, and
+   the admin step replaces its configuration after saving the old one. It is never cached or
+   kept: Microsoft's terms allow no redistribution.
+2. What was found is printed (feature, service, program, driver, a real event's provider and
+   the configuration), so the docs can state both builds.
+3. With process creation auditing off, PowerShell started with an encoded command is alerted
+   from Sysmon's events. Sysmon itself writes its events up to about a second after their time
+   (measured: arrival p50 0.62 s, p95 1.10 s on the runner, while PowerShell's channel arrives
+   in 18 ms), so the test checks Prohori's own share (from arrival to the rules, p95 under
+   100 ms) and keeps the whole path under 1.5 s as a guard; both are printed.
+"""
+
+import base64
+import contextlib
+import json
+import os
+import statistics
+import subprocess
+import sys
+import time
+import zipfile
+from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests_live.conftest import LIVE
+
+if not LIVE:  # a second guard, should the collection rule ever change
+    pytest.skip("live Windows tests run only on GitHub Windows runners", allow_module_level=True)
+
+BUILD = os.environ.get("PROHORI_SERVICE_BUILD")
+if not BUILD:
+    pytest.skip("PROHORI_SERVICE_BUILD names no service build", allow_module_level=True)
+
+assert sys.platform == "win32"  # mypy: the rest of this module is Windows only
+
+import httpx
+
+from prohori.endpoint.audit import read_records
+from prohori.endpoint.sensors import SECURITY_CHANNEL, SYSMON_CHANNEL, sysmon_windows
+from prohori.endpoint.sensors.sysmon import BACKUP_NAME, Plan, config_in, plan, trusted_binary
+from prohori.endpoint.service import acl, installer, pipe
+from prohori.endpoint.service.admin import AdminExit
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT
+
+SYSTEM32 = Path(os.environ.get("SYSTEMROOT", "C:\\Windows")) / "System32"
+POWERSHELL = SYSTEM32 / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+SYSINTERNALS = "https://download.sysinternals.com/files/Sysmon.zip"
+STARTS = 20
+
+
+def _run(*args: str | Path, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(a) for a in args],
+        check=check,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=600,
+    )
+
+
+def _signed_by_microsoft(path: Path) -> bool:
+    script = (
+        f"$s = Get-AuthenticodeSignature -LiteralPath '{path}'; "
+        "if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -like '*O=Microsoft "
+        "Corporation*') { 'yes' } else { \"$($s.Status) $($s.SignerCertificate.Subject)\" }"
+    )
+    done = _run(POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", script)
+    print(f"signature of {path.name}: {done.stdout.strip()}")
+    return done.stdout.strip() == "yes"
+
+
+def _install_sysinternals(folder: Path) -> None:
+    """Download, check and install Sysinternals Sysmon with its defaults (CI only)."""
+    archive = folder / "Sysmon.zip"
+    with httpx.stream("GET", SYSINTERNALS, follow_redirects=True, timeout=120) as response:
+        response.raise_for_status()
+        with archive.open("wb") as out:
+            for chunk in response.iter_bytes():
+                out.write(chunk)
+    with zipfile.ZipFile(archive) as zipped:
+        zipped.extract("Sysmon64.exe", folder)
+    program = folder / "Sysmon64.exe"
+    assert _signed_by_microsoft(program), "the downloaded Sysmon is not signed by Microsoft"
+    _run(program, "-accepteula", "-i")
+
+
+class Setup:
+    path = ""
+    binary: Path | None = None
+
+
+def _executable() -> Path:
+    executable = DEFAULT_LAYOUT.installed(installer.query().command_line)
+    assert executable is not None
+    return executable
+
+
+def _wait_for(check: Any, seconds: float = 120) -> None:
+    deadline = time.monotonic() + seconds
+    while not check():
+        if time.monotonic() > deadline:
+            pytest.fail("timed out")
+        time.sleep(0.5)
+
+
+def _status() -> dict[str, Any]:
+    answer = pipe.PipeClient().send("status")
+    assert answer.ok, answer.message
+    return dict(answer.result)
+
+
+def _channel(name: str) -> dict[str, Any]:
+    sensors = _status().get("sensors") or {}
+    return next((c for c in sensors.get("channels", []) if c["name"] == name), {})
+
+
+@pytest.fixture(scope="module")
+def with_sysmon(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Setup]:
+    assert not installer.query().installed, "the runner already has a Prohori service"
+    setup = Setup()
+    before = sysmon_windows.sysmon_state()
+    print(f"before: {before}")
+    acl.enable_privileges()
+    installer.install(Path(BUILD or ""), pipe.current_user_sid())
+    installer.start()
+    _wait_for(pipe.service_available)
+    try:
+        if plan(before) is Plan.UNAVAILABLE:
+            setup.path = "sysinternals"
+            _install_sysinternals(tmp_path_factory.mktemp("sysmon"))
+        else:
+            setup.path = "built-in"
+        done = _run(_executable(), "--admin", "sysmon", "--accept-eula", check=False)
+        print(f"admin step: exit {done.returncode} {done.stdout} {done.stderr}")
+        if done.returncode == AdminExit.RESTART_NEEDED:
+            pytest.skip("the built-in Sysmon needs a restart on this runner; not tested live")
+        assert done.returncode == AdminExit.OK
+        after = sysmon_windows.sysmon_state()
+        print(f"after: {after}")
+        found = trusted_binary(after.binary)
+        setup.binary = Path(found) if found else None
+        _wait_for(lambda: _channel(SYSMON_CHANNEL).get("state") == "reading")
+        yield setup
+    finally:
+        installer.uninstall(keep_data=False)
+        if setup.binary is not None:
+            with contextlib.suppress(subprocess.SubprocessError):
+                _run(setup.binary, "-u", "force", check=False)
+        if setup.path == "built-in":
+            _run(
+                SYSTEM32 / "dism.exe",
+                "/Online",
+                "/Disable-Feature",
+                "/FeatureName:Sysmon",
+                "/NoRestart",
+                "/Quiet",
+                check=False,
+            )
+
+
+def test_the_configuration_comes_from_the_frozen_build(with_sysmon: Setup) -> None:
+    config = config_in(_executable().parent)
+    assert config is not None
+    print(f"configuration: {config}")
+
+
+def test_what_was_found_is_stated(with_sysmon: Setup) -> None:
+    assert with_sysmon.binary is not None
+    print(f"path tested: {with_sysmon.path}, program: {with_sysmon.binary}")
+    dump = _run(with_sysmon.binary, "-c", check=False)
+    print(dump.stdout[:3000])
+    assert "SHA256" in dump.stdout
+    latest = _run(
+        SYSTEM32 / "wevtutil.exe", "qe", SYSMON_CHANNEL, "/c:1", "/rd:true", "/f:xml", check=False
+    )
+    print(f"a real event: {latest.stdout[:600]}")
+    assert "Microsoft-Windows-Sysmon" in latest.stdout
+    if with_sysmon.path == "sysinternals":
+        assert (DEFAULT_LAYOUT.state_dir / BACKUP_NAME).exists()  # the old settings were saved
+
+
+def test_the_status_shows_sysmon_and_no_polling(with_sysmon: Setup) -> None:
+    sensors = _status()["sensors"]
+    states = {c["name"]: c["state"] for c in sensors["channels"]}
+    assert states[SYSMON_CHANNEL] == "reading"
+    _wait_for(lambda: _channel("process polling").get("state") == "idle", seconds=10)
+    assert not any("Sysmon" in g for g in sensors["gaps"])
+
+
+def _encoded(text: str) -> str:
+    return base64.b64encode(text.encode("utf-16-le")).decode("ascii")
+
+
+def _alerts() -> list[dict[str, Any]]:
+    return [
+        r
+        for r in read_records(DEFAULT_LAYOUT.audit_dir)
+        if r["kind"] == "alert" and r["data"]["rule"] == "PRH-PROC-001"
+    ]
+
+
+def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
+    sysmon_before = _channel(SYSMON_CHANNEL)["mapped"]
+    security_before = _channel(SECURITY_CHANNEL)["mapped"]
+    before = len(_alerts())
+    for number in range(STARTS):
+        _run(POWERSHELL, "-NoProfile", "-EncodedCommand", _encoded(f"exit 0 # sysmon {number}"))
+        time.sleep(0.2)
+    _wait_for(lambda: len(_alerts()) >= before + STARTS, seconds=60)
+    latencies = sorted(
+        (
+            datetime.fromisoformat(r["time"]) - datetime.fromisoformat(r["data"]["first_seen"])
+        ).total_seconds()
+        for r in _alerts()[before:]
+    )
+    p95 = latencies[int(0.95 * (len(latencies) - 1))]
+    print(
+        json.dumps(
+            {
+                "source": f"Sysmon event 1 ({with_sysmon.path})",
+                "alerts": len(latencies),
+                "p50_seconds": round(statistics.median(latencies), 3),
+                "p95_seconds": round(p95, 3),
+                "max_seconds": round(latencies[-1], 3),
+            }
+        )
+    )
+    channels = _status()["sensors"]["channels"]
+    print({c["name"]: (c["arrival_ms"], c["release_ms"]) for c in channels if c["mapped"]})
+    assert _channel(SYSMON_CHANNEL)["mapped"] - sysmon_before >= STARTS
+    assert _channel(SECURITY_CHANNEL)["mapped"] - security_before < STARTS  # not from 4688
+    sysmon = next(c for c in channels if c["name"] == SYSMON_CHANNEL)
+    own_share = sysmon["release_ms"]["p95"] - sysmon["arrival_ms"]["p95"]
+    print(f"Prohori's own share (p95 release minus p95 arrival): {own_share} ms")
+    assert own_share < 100
+    assert p95 < 1.5
+    late = {c["name"]: c["late"] for c in channels}
+    assert set(late.values()) == {0}, late

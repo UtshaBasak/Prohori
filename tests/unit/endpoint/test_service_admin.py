@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from prohori.endpoint.sensors.sysmon import Feature, SysmonState
 from prohori.endpoint.service.admin import (
     ACTIONS,
     AdminExit,
@@ -65,6 +66,32 @@ class FakeControl:
     def remove(self, *, keep_data: bool) -> None:
         self._call(f"remove keep_data={keep_data}")
         self.state = ServiceState(installed=False)
+
+    sysmon: SysmonState = field(default_factory=lambda: SysmonState(Feature.DISABLED))
+    config: Path | None = field(default_factory=lambda: Path("C:/Program Files/Prohori/x/c.xml"))
+    restart: bool = False
+    builtin: Path | None = field(default_factory=lambda: Path("C:/Windows/System32/Sysmon.exe"))
+    saved: Path | None = field(default_factory=lambda: Path("C:/ProgramData/Prohori/state/b.reg"))
+
+    def sysmon_state(self) -> SysmonState:
+        return self.sysmon
+
+    def sysmon_config(self) -> Path | None:
+        return self.config
+
+    def backup_sysmon(self, state: SysmonState) -> Path | None:
+        self._call(f"backup {state.driver}")
+        return self.saved
+
+    def enable_sysmon(self) -> bool:
+        self._call("enable")
+        return self.restart
+
+    def builtin_sysmon(self) -> Path | None:
+        return self.builtin
+
+    def apply_sysmon(self, binary: Path, config: Path, *, install: bool, accept_eula: bool) -> None:
+        self._call(f"apply {binary.name} {'-i' if install else '-c'} eula={accept_eula}")
 
 
 def _running() -> FakeControl:
@@ -182,4 +209,71 @@ def test_every_code_has_a_message() -> None:
         assert message(code)
     assert "declined" in message(1223)
     assert "code 77" in message(77)
-    assert set(ACTIONS) == {"install", "start", "stop", "uninstall"}
+    assert set(ACTIONS) == {"install", "start", "stop", "uninstall", "sysmon"}
+
+
+# ---------------------------------------------------------------------- Sysmon (step 46b)
+
+
+def _installed(**sysmon: object) -> FakeControl:
+    control = FakeControl(state=ServiceState(installed=True, state="running", pid=10))
+    for name, value in sysmon.items():
+        setattr(control, name, value)
+    return control
+
+
+def test_sysmon_turns_the_feature_on_and_installs_with_the_eula_accepted() -> None:
+    control = _installed()
+    assert run(["sysmon", "--accept-eula"], control) == AdminExit.OK
+    assert control.calls == ["enable", "apply Sysmon.exe -i eula=True"]
+
+
+def test_sysmon_installs_when_the_feature_is_already_on() -> None:
+    control = _installed(sysmon=SysmonState(Feature.ENABLED))
+    assert run(["sysmon", "--accept-eula"], control) == AdminExit.OK
+    assert control.calls == ["apply Sysmon.exe -i eula=True"]
+
+
+def test_installing_sysmon_needs_the_eula() -> None:
+    control = _installed()
+    assert run(["sysmon"], control) == AdminExit.USAGE
+    assert control.calls == []
+
+
+def test_a_needed_restart_stops_before_installing() -> None:
+    control = _installed(restart=True)
+    assert run(["sysmon", "--accept-eula"], control) == AdminExit.RESTART_NEEDED
+    assert control.calls == ["enable"]
+
+
+def test_an_installed_sysmon_is_reconfigured_after_saving_its_settings() -> None:
+    state = SysmonState(Feature.ABSENT, "Sysmon64", r"C:\Windows\Sysmon64.exe", True, "SysmonDrv")
+    control = _installed(sysmon=state)
+    assert run(["sysmon"], control) == AdminExit.OK  # no new licence to accept
+    assert control.calls == ["backup SysmonDrv", "apply Sysmon64.exe -c eula=False"]
+
+
+def test_nothing_is_reconfigured_if_the_settings_were_not_saved() -> None:
+    state = SysmonState(Feature.ABSENT, "Sysmon64", r"C:\Windows\Sysmon64.exe", True, None)
+    control = _installed(sysmon=state, saved=None)
+    assert run(["sysmon"], control) == AdminExit.FAILED
+    assert not any(c.startswith("apply") for c in control.calls)
+
+
+def test_a_sysmon_outside_the_windows_folder_is_not_run() -> None:
+    state = SysmonState(Feature.ABSENT, "Sysmon64", r"C:\Users\me\Sysmon64.exe", True, "Drv")
+    control = _installed(sysmon=state)
+    assert run(["sysmon"], control) == AdminExit.FAILED
+    assert control.calls == []
+
+
+def test_without_built_in_or_installed_sysmon_nothing_is_done() -> None:
+    control = _installed(sysmon=SysmonState(Feature.ABSENT))
+    assert run(["sysmon", "--accept-eula"], control) == AdminExit.SYSMON_UNAVAILABLE
+    assert control.calls == []
+
+
+def test_sysmon_needs_the_service_and_its_configuration() -> None:
+    assert run(["sysmon", "--accept-eula"], FakeControl()) == AdminExit.NOT_INSTALLED
+    assert run(["sysmon", "--accept-eula"], _installed(config=None)) == AdminExit.FAILED
+    assert run(["sysmon", "--accept-eula"], _installed(builtin=None)) == AdminExit.FAILED

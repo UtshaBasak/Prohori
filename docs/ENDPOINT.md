@@ -501,8 +501,8 @@ The service is the part of Prohori that runs all the time in the background, wit
 needs, while everything you (or an AI agent) run stays unprivileged. It is built as a Windows
 service with its own copy of Python, and a GitHub test machine installs, queries, stops and
 removes it with `prohori service` on every change. It reads Windows' own event logs as they
-are written ([Live Windows events](#live-windows-events)); Sysmon, which shows much more, is
-set up by a command that comes next (step 46b). See
+are written ([Live Windows events](#live-windows-events)); `prohori service sysmon` sets up
+Sysmon, which shows much more ([Sysmon](#sysmon)). See
 [Installing it on your PC](#installing-it-on-your-pc) for when and how to install it.
 
 ```powershell
@@ -581,9 +581,8 @@ development `.venv`, and it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomiz
 
 ### Installing it on your PC
 
-It is worth waiting for `prohori service sysmon` (step 46b): without Sysmon, Prohori sees only
+It is a few minutes, and everything can be undone. Without Sysmon (step 5), Prohori sees only
 what Windows itself logs, which on a home PC is little ([Live Windows events](#live-windows-events)).
-When you do install it, it is a few minutes, and everything can be undone.
 
 1. **Create a System Restore point.** Start menu, type *Create a restore point*, open it,
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
@@ -601,6 +600,9 @@ When you do install it, it is a few minutes, and everything can be undone.
 
    Read what it will do, answer `y`, and approve the administrator prompt: it names
    `prohori-service.exe`. Then `prohori service status` shows it running in `observe` mode.
+5. **Set up Sysmon** (recommended): `prohori service sysmon` says what your PC has, and
+   `prohori service sysmon --install` sets it up behind the same prompt
+   ([Sysmon](#sysmon)). If Windows asks for a restart, restart and run it again.
 
 **Why the prompt runs Prohori's executable and not Python.** Any program running as you, an AI
 agent included, can change the files of a Python installed for you. If the administrator prompt
@@ -668,8 +670,66 @@ Each channel's query selects only these events, so Windows filters the rest.
 
 The live test turns on process creation auditing on a GitHub Windows runner, starts PowerShell
 with an encoded command 20 times and measures the time from each event to its alert in the
-installed service's audit log (p95 under one second); with Sysmon (step 46b) the same is
-measured for Sysmon's events.
+installed service's audit log (p95 under one second); a second test does the same with
+Sysmon's events ([Sysmon](#sysmon)). Each channel's status reports how long after their time
+events arrive and are fed to the rules (`arrival_ms`, `release_ms`).
+
+| Source (GitHub Windows runner) | Event to alert, p50 / p95 | Arrival after the event's time, p50 / p95 | Prohori's own share |
+| ------------------------------ | ------------------------- | ----------------------------------------- | ------------------- |
+| Security 4688 | 0.35 s / 0.67 s | 0.33 s / 0.55 s | about 5 ms |
+| Sysmon event 1 (built-in Sysmon) | 0.74 s / 1.06 s | 0.62 s / 1.10 s | about 5 ms |
+
+Sysmon writes its events up to about a second after their time (PowerShell's channel, in the
+same run, arrived in 18 ms), so with Sysmon the one-second target is missed at the 95th
+percentile by Sysmon's own delivery, not by Prohori. Figures from one run each; they vary a
+little between runs (Sysmon p95 1.04 to 1.07 s over three runs).
+
+**Without Sysmon and without process creation auditing**, Windows logs no process starts at
+all. Then the service lists the running processes once a second and reports each new one as a
+process start (log source `process-poll`), so the process rules still work; the status says
+that programs running for less than a second are missed. It stops as soon as Sysmon is read or
+auditing is known to be on. While Sysmon is read, Security 4688 process starts are skipped
+(counted as `skipped`), so one start is never counted twice.
+
+### Sysmon
+
+[Sysmon](https://learn.microsoft.com/windows/security/operating-system-security/sysmon/overview)
+(Microsoft) logs process starts with hashes, network connections, DNS lookups and file and
+registry changes. Prohori never ships it: Microsoft's Sysinternals terms allow no
+redistribution ([LICENSES.md](LICENSES.md#sysmon)).
+
+```powershell
+prohori service sysmon              # what this PC has
+prohori service sysmon --install    # set it up for Prohori (administrator prompt)
+```
+
+| Your PC | What `--install` does |
+| ------- | --------------------- |
+| Windows 11 24H2 or 25H2 with the March 2026 update, or Windows Server 2025 (built-in Sysmon, off) | turns the optional feature `Sysmon` on (DISM), then installs Sysmon with Prohori's configuration; if Windows needs a restart first, it says so and you run it again after restarting |
+| Sysmon already installed (built-in, or from Sysinternals) | saves its current configuration to `C:\ProgramData\Prohori\state\sysmon-before-prohori.reg` (restore with `reg import` from an administrator prompt), then replaces it with Prohori's |
+| neither | nothing: install the latest Windows updates, or Sysmon from Sysinternals, and run it again |
+
+- **Only Windows' own programs and the installed Sysmon run elevated.** The step runs in the
+  installed `prohori-service.exe`, calls `dism.exe` and runs the Sysmon program the service
+  manager names, accepted only inside the Windows folder. Prohori does not use `winget` to get
+  Sysmon: winget puts it in a folder you (and so any program running as you) can change, and
+  that program would then run as administrator.
+- **Installing accepts Microsoft's licence terms for Sysmon** for you; the command says so and
+  asks first.
+- **Prohori's configuration** comes from the install folder (only administrators can change
+  it). It logs every process start, network connection and DNS lookup; unsigned libraries;
+  remote threads; access to `lsass.exe`; programs, scripts and startup items written; changes to
+  autostart, service, Winlogon, Defender and LSA registry keys; and programs and scripts
+  deleted. It turns off clipboard capture, copies of deleted files (which can fill a disk) and
+  Sysmon's blocking features: Prohori only watches.
+- **The service picks Sysmon up within a minute**, without a restart.
+- **Removing Sysmon** is yours to decide: `prohori service uninstall` leaves it. To remove it,
+  run `sysmon -u` from an administrator prompt (built-in: then turn the feature off in *Windows
+  features*).
+
+The built-in and the Sysinternals Sysmon write the same channel
+(`Microsoft-Windows-Sysmon/Operational`), provider and event schema, and cannot be installed
+together; the live test checks the one its runner has and prints what it found.
 
 ## Recovery
 
@@ -718,10 +778,12 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 
 ## Limitations
 
-- Without Sysmon (set up by step 46b) Prohori sees only what Windows logs, which by default on a
-  home PC leaves out process starts, network connections, DNS lookups and file changes; the
-  status lists what is missing. Turning on the Windows logging settings comes with the checkup
-  (step 47).
+- Without Sysmon Prohori sees only what Windows logs, which by default on a home PC leaves out
+  network connections, DNS lookups and file changes; process starts then come from listing the
+  processes once a second, which misses programs that run for less than that. The status lists
+  what is missing. Turning on the Windows logging settings comes with the checkup (step 47).
+- Prohori cannot install Sysmon on a PC without the built-in feature; the user installs it from
+  Sysinternals.
 - Events Windows itself dropped (a full log that wrapped while the service was stopped) are
   gone; Prohori says when its bookmark's record no longer exists.
 - The build is not code-signed, so antivirus may warn about it; the provenance attestation is

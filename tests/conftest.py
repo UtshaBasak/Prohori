@@ -99,13 +99,17 @@ def no_real_service_manager(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No test may read the event logs of the PC running the tests (R8): subscribing to a real
-    channel or checking the real logging settings fails, so a test that forgets its fake event
-    source fails instead of reading the developer's Security log."""
+    """No test may read the event logs of the PC running the tests, or look at or change its
+    Sysmon (R8): subscribing to a real channel, checking the real logging settings or calling
+    the Sysmon functions fails, so a test that forgets its fakes fails instead of reading the
+    developer's Security log."""
     if sys.platform == "win32":
         from prohori.endpoint.sensors import winevent
 
         monkeypatch.setattr(winevent, "SUBSCRIBE_BLOCKED", True)
+        from prohori.endpoint.sensors import sysmon_windows
+
+        monkeypatch.setattr(sysmon_windows, "SYSMON_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

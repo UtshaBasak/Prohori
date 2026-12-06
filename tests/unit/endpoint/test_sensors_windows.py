@@ -3,6 +3,7 @@
 """The real Windows reader, with the Win32 calls faked: no event log is read (R8)."""
 
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -12,7 +13,7 @@ import pywintypes
 import win32event
 import win32evtlog
 
-from prohori.endpoint.sensors import ChannelState, SubscribeError, winevent
+from prohori.endpoint.sensors import ChannelState, SubscribeError, sysmon_windows, winevent
 from prohori.endpoint.sensors.channels import CHANNELS
 from tests.unit.endpoint.sensor_fakes import T0, sysmon_process
 
@@ -176,3 +177,71 @@ def test_access_denied_is_reported_as_denied(monkeypatch: pytest.MonkeyPatch) ->
     with pytest.raises(SubscribeError) as raised:
         winevent.WinEventSource().subscribe(SYSMON, None)
     assert raised.value.state is ChannelState.DENIED
+
+
+# ---------------------------------------------------------------------- Sysmon (step 46b)
+
+
+def test_unit_tests_cannot_look_at_or_change_sysmon() -> None:
+    assert sysmon_windows.SYSMON_BLOCKED
+    for call in (
+        sysmon_windows.sysmon_state,
+        sysmon_windows.feature_state,
+        sysmon_windows.enable_feature,
+    ):
+        with pytest.raises(AssertionError, match="fake the Sysmon calls"):
+            call()
+
+
+def test_no_sysmon_outside_the_windows_folder_is_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sysmon_windows, "SYSMON_BLOCKED", False)
+
+    def never(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("nothing may run")
+
+    monkeypatch.setattr(sysmon_windows, "_run", never)
+    with pytest.raises(RuntimeError, match="must be inside"):
+        sysmon_windows.apply(
+            tmp_path / "Sysmon64.exe", tmp_path / "c.xml", install=True, accept_eula=True
+        )
+
+
+class Done:
+    def __init__(self, code: int, out: str = "") -> None:
+        self.returncode = code
+        self.stdout = out
+        self.stderr = ""
+
+
+def test_the_feature_state_comes_from_the_install_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sysmon_windows, "SYSMON_BLOCKED", False)
+    for out, expected in (("1\n", "enabled"), ("2", "disabled"), ("3", "absent"), ("", "absent")):
+        monkeypatch.setattr(sysmon_windows, "_run", lambda *_a, out=out, **_k: Done(0, out))
+        assert sysmon_windows.feature_state().value == expected
+    monkeypatch.setattr(sysmon_windows, "_run", lambda *_a, **_k: Done(1))
+    assert sysmon_windows.feature_state().value == "unknown"
+
+
+def test_dism_restart_and_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sysmon_windows, "SYSMON_BLOCKED", False)
+    monkeypatch.setattr(sysmon_windows, "_run", lambda *_a, **_k: Done(3010))
+    assert sysmon_windows.enable_feature() is True
+    monkeypatch.setattr(sysmon_windows, "_run", lambda *_a, **_k: Done(0))
+    assert sysmon_windows.enable_feature() is False
+    monkeypatch.setattr(sysmon_windows, "_run", lambda *_a, **_k: Done(87, "bad"))
+    with pytest.raises(RuntimeError, match="exit 87"):
+        sysmon_windows.enable_feature()
+
+
+def test_a_saved_configuration_is_never_overwritten(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sysmon_windows, "SYSMON_BLOCKED", False)
+    saved = tmp_path / "state" / "b.reg"
+    saved.parent.mkdir()
+    saved.write_text("first", encoding="utf-8")
+    monkeypatch.setattr(sysmon_windows, "_run", lambda *_a, **_k: Done(1))
+    assert sysmon_windows.backup_config("SysmonDrv", saved) is True
+    assert saved.read_text(encoding="utf-8") == "first"

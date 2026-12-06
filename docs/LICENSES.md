@@ -23,6 +23,7 @@ change, so check them again before relying on them.
 - [Sigma rules](#sigma-rules)
 - [Threat-intel blocklists](#threat-intel-blocklists)
 - [Fonts in PDF reports](#fonts-in-pdf-reports)
+- [Sysmon](#sysmon)
 
 ## MITRE ATT&CK
 
@@ -288,3 +289,25 @@ They were taken from the Google Fonts repository at commit
 | ------ | --------- |
 | `HindSiliguri-Regular.ttf` | `45071a7da902a74877f432722f525d00502d61aef71fca4cab3da8a23156c33d` |
 | `HindSiliguri-Bold.ttf` | `d135765781d1a4aebc7dd4a2af221427ec8689060121d8a48b19bca3eeb3977e` |
+
+## Sysmon
+
+- **Used for:** the endpoint service reads Sysmon's events, and `prohori service sysmon
+  --install` sets Sysmon up (checked **2026-12-06**).
+- **Two sources, two sets of terms:**
+  - **Built-in Sysmon** is an optional feature of Windows 11 (24H2 and 25H2, from the March 2026
+    update) and Windows Server 2025, covered by the Windows licence the PC already has; Prohori
+    turns the feature on with DISM.
+  - **Sysinternals Sysmon** is under the Sysinternals Software License Terms,
+    <https://learn.microsoft.com/sysinternals/license-terms>: "You may install and use any number
+    of copies of the software on your devices", but not "publish the software for others to
+    copy" or "transfer the software ... to any third party". The Sysinternals Licensing FAQ,
+    <https://learn.microsoft.com/sysinternals/license-faq>, says: "We are not offering any
+    distribution licenses, even if the 3rd party is distributing them for free."
+- **Prohori ships no Sysmon** and never downloads it for the user. Users get it from Windows or
+  from Microsoft. Installing it accepts Microsoft's terms, which the command says before asking.
+- **The live test** downloads Sysinternals Sysmon from Microsoft on a GitHub runner only when the
+  runner has no built-in Sysmon, checks Microsoft's signature, installs it for the test and
+  removes it afterwards; it is never cached, kept as an artifact or shipped.
+- **Prohori's Sysmon configuration** (`src/prohori/endpoint/sensors/sysmon-config.xml`) was
+  written for Prohori and is under Prohori's licence.

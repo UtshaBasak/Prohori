@@ -18,6 +18,7 @@ from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore
 from prohori.endpoint.os import FakeOS
 from prohori.endpoint.scenario import builtin
+from prohori.endpoint.sensors.sysmon import Feature, SysmonState
 from prohori.endpoint.service import (
     Caller,
     LoopbackClient,
@@ -331,3 +332,78 @@ def test_status_tells_installed_from_not_installed(monkeypatch: pytest.MonkeyPat
     assert "It is installed (stopped)" in text
     data = json.loads(runner.invoke(app, ["service", "status", "-f", "json"]).stdout)
     assert data == {"running": False, "installed": True}
+
+
+# ---------------------------------------------------------------------- sysmon (step 46b)
+
+
+def _sysmon(monkeypatch: pytest.MonkeyPatch, state: SysmonState) -> None:
+    monkeypatch.setattr(service_cli, "query_sysmon", lambda: state)
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+
+
+def test_sysmon_shows_what_this_pc_has(monkeypatch: pytest.MonkeyPatch) -> None:
+    _sysmon(monkeypatch, SysmonState(Feature.DISABLED))
+    result = runner.invoke(app, ["service", "sysmon"])
+    assert result.exit_code == 0, result.output
+    assert "built in, ready to turn on" in result.stdout
+    assert "prohori service sysmon --install" in result.stdout
+    data = json.loads(runner.invoke(app, ["service", "sysmon", "-f", "json"]).stdout)
+    assert data == {
+        "feature": "disabled",
+        "service": None,
+        "running": False,
+        "plan": "enable_and_install",
+        "prohori_reads_it": False,
+    }
+
+
+def test_sysmon_install_accepts_the_terms_only_after_asking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _sysmon(monkeypatch, SysmonState(Feature.DISABLED))
+    _state(monkeypatch, installed=True)
+    admin_step = Admin(monkeypatch)
+    declined = runner.invoke(app, ["service", "sysmon", "--install"], input="n\n")
+    assert "licence terms" in declined.stdout
+    assert "Nothing changed." in declined.stdout
+    assert admin_step.calls == []
+    result = runner.invoke(app, ["service", "sysmon", "--install", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert admin_step.calls == [("prohori-service.exe", ["--admin", "sysmon", "--accept-eula"])]
+    assert "within a minute" in result.stdout
+
+
+def test_reconfiguring_says_the_old_settings_are_saved(monkeypatch: pytest.MonkeyPatch) -> None:
+    state = SysmonState(Feature.ABSENT, "Sysmon64", r"C:\Windows\Sysmon64.exe", True, "SysmonDrv")
+    _sysmon(monkeypatch, state)
+    _state(monkeypatch, installed=True)
+    admin_step = Admin(monkeypatch)
+    result = runner.invoke(app, ["service", "sysmon", "--install", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert "will be replaced" in result.stdout
+    assert "sysmon-before-prohori.reg" in result.stdout
+    assert admin_step.calls == [("prohori-service.exe", ["--admin", "sysmon"])]
+
+
+def test_sysmon_install_explains_a_restart_and_an_unavailable_sysmon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _sysmon(monkeypatch, SysmonState(Feature.DISABLED))
+    _state(monkeypatch, installed=True)
+    Admin(monkeypatch, code=AdminExit.RESTART_NEEDED)
+    restart = runner.invoke(app, ["service", "sysmon", "--install", "--yes"])
+    assert restart.exit_code == ExitCode.SERVICE_FAILED
+    assert "restart the PC" in restart.output
+    _sysmon(monkeypatch, SysmonState(Feature.ABSENT))
+    missing = runner.invoke(app, ["service", "sysmon", "--install", "--yes"])
+    assert missing.exit_code == ExitCode.SERVICE_FAILED
+    assert "no built-in Sysmon" in missing.output
+
+
+def test_sysmon_install_needs_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    _sysmon(monkeypatch, SysmonState(Feature.DISABLED))
+    _state(monkeypatch, installed=False)
+    result = runner.invoke(app, ["service", "sysmon", "--install", "--yes"])
+    assert result.exit_code == ExitCode.SERVICE_FAILED
+    assert "not installed" in result.output
