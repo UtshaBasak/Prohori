@@ -3444,6 +3444,12 @@ is in Windows Server 2025; it cannot run beside Sysinternals Sysmon.
   seen (the start time in `extra.started`); its events pass the own-activity filter and the hold;
   it has its own status row and gap.
 
+**Latency.** The plan's target was event-to-alert p95 under one second with Sysmon. On the
+runner it was 1.04 to 1.07 s over three runs: Sysmon's events arrive 0.62 s (p50) and 1.10 s
+(p95) after their own time, while Prohori adds about 5 ms (Security events arrived in 0.33 s
+p50, PowerShell's in 18 ms). Prohori cannot shorten Sysmon's own delivery, so the live test
+checks Prohori's share (under 100 ms at p95) and keeps the whole path under 1.5 s.
+
 **Consequences.** On PCs without the built-in feature Prohori cannot install Sysmon itself. A
 user's own Sysmon configuration is replaced, with a saved copy. Polling misses programs that
 run for less than a second. The live test uses the built-in feature when the runner has it;

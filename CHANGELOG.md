@@ -18,8 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `lsass` access, programs and scripts written or deleted and autostart registry changes, with
   clipboard capture, copies of deleted files and blocking off. Without Sysmon and process
   creation auditing, the service lists processes once a second for process starts; while Sysmon
-  is read, Security 4688 starts are skipped so none is counted twice. The live job measures
-  event-to-alert time for Sysmon's events.
+  is read, Security 4688 starts are skipped so none is counted twice. Each channel's status
+  reports how late its events arrive and are fed. On the live runner Sysmon's events reach an
+  alert in 1.06 s at p95, almost all of it Sysmon's own delivery (Prohori adds about 5 ms).
 - **Live Windows events in the service** (ADR-0069). The service subscribes to the Sysmon,
   Security, PowerShell, Task Scheduler, Defender and System channels (`EvtSubscribe`, each with
   a query selecting only the mapped events), maps every event with the same code that reads

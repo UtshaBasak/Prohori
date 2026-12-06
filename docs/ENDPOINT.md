@@ -671,7 +671,18 @@ Each channel's query selects only these events, so Windows filters the rest.
 The live test turns on process creation auditing on a GitHub Windows runner, starts PowerShell
 with an encoded command 20 times and measures the time from each event to its alert in the
 installed service's audit log (p95 under one second); a second test does the same with
-Sysmon's events ([Sysmon](#sysmon)).
+Sysmon's events ([Sysmon](#sysmon)). Each channel's status reports how long after their time
+events arrive and are fed to the rules (`arrival_ms`, `release_ms`).
+
+| Source (GitHub Windows runner) | Event to alert, p50 / p95 | Arrival after the event's time, p50 / p95 | Prohori's own share |
+| ------------------------------ | ------------------------- | ----------------------------------------- | ------------------- |
+| Security 4688 | 0.35 s / 0.67 s | 0.33 s / 0.55 s | about 5 ms |
+| Sysmon event 1 (built-in Sysmon) | 0.74 s / 1.06 s | 0.62 s / 1.10 s | about 5 ms |
+
+Sysmon writes its events up to about a second after their time (PowerShell's channel, in the
+same run, arrived in 18 ms), so with Sysmon the one-second target is missed at the 95th
+percentile by Sysmon's own delivery, not by Prohori. Figures from one run each; they vary a
+little between runs (Sysmon p95 1.04 to 1.07 s over three runs).
 
 **Without Sysmon and without process creation auditing**, Windows logs no process starts at
 all. Then the service lists the running processes once a second and reports each new one as a
