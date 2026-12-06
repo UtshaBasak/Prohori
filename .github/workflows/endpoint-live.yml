@@ -2,7 +2,8 @@ name: Endpoint live (Windows)
 
 # Real containment on a disposable GitHub Windows runner (safety rule R8): the response engine
 # suspends a helper process it started, adds and removes firewall rules in the "Prohori" group,
-# quarantines and restores a dummy file, and runs prohori-recover.ps1. The frozen service is
+# quarantines and restores a dummy file, runs prohori-recover.ps1, and the security checkup
+# reads the runner's settings (read-only). The frozen service is
 # built, installed as a real Windows service, queried, stopped and uninstalled. Never on anyone's
 # PC (R12).
 
@@ -13,6 +14,7 @@ on:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/service.py"
+      - "src/prohori/cli/checkup.py"
       - "tests_live/**"
       - "packaging/**"
       - "scripts/build_service.py"
@@ -24,6 +26,7 @@ on:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/service.py"
+      - "src/prohori/cli/checkup.py"
       - "tests_live/**"
       - "packaging/**"
       - "scripts/build_service.py"
