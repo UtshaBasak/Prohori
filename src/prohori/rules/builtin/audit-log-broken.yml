@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-010
+title: Prohori's audit log no longer verifies
+status: experimental
+severity: high
+description: >-
+  The Prohori service checks its own tamper-evident audit log every day, with the key it signs
+  with. A record was changed, removed or reordered, or the log was rolled back to an earlier
+  state. Someone with administrator rights may be hiding what Prohori recorded about them.
+  Each break is alerted once.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: admin}
+detection:
+  broken:
+    event.action: prohori.audit.broken
+  condition: broken
+falsepositives:
+  - A disk or file system fault damaging the log
+  - Restoring the data folder from a backup
+response: runbooks/audit-log-broken.md

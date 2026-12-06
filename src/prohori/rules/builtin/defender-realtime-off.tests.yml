@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-007
+start: 2026-12-06T09:00:00Z
+defaults:
+  log_source: windows-defender
+  event.category: admin
+  host: pc01.example.test
+cases:
+  - name: real-time protection turned off alerts
+    expect: {alerts: 1, entities: [{host: pc01.example.test}]}
+    events:
+      - {event.action: defender.realtime.disabled}
+
+  - name: other Defender events do not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: defender.realtime.enabled}
+      - {event.action: defender.setting.changed}
+
+  - name: an event 5001 from the Defender channel
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - <Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name="Microsoft-Windows-Windows Defender"/><EventID>5001</EventID><Version>0</Version><Level>4</Level><TimeCreated SystemTime='2026-12-06T09:00:00.0000000Z'/><EventRecordID>7</EventRecordID><Execution ProcessID='4' ThreadID='8'/><Channel>Microsoft-Windows-Windows Defender/Operational</Channel><Computer>pc01.example.test</Computer></System><EventData><Data Name="Product Name">Microsoft Defender Antivirus</Data><Data Name="Product Version">4.18.25110.5</Data></EventData></Event>

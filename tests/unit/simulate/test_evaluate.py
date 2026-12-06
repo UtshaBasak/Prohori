@@ -38,7 +38,8 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
     assert results["parse_errors"] == 0
     # The simulator writes no network sensor logs, so the network rules are not evaluated; nor is
     # root use in AWS (the aws-intrusion attacker never has the root password), nor the cloud
-    # rules of 1.3 (no scenario writes those calls, Azure or Google Cloud logs).
+    # rules of 1.3 (no scenario writes those calls, Azure or Google Cloud logs), nor the PC's own
+    # health rules (Defender switched off, the service's checkup and audit log).
     assert results["not_evaluated"] == [
         "PRH-ABUSE-001",
         "PRH-AUTH-004",
@@ -61,6 +62,10 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
         "PRH-NET-003",
         "PRH-WIN-005",
         "PRH-WIN-006",
+        "PRH-WIN-007",
+        "PRH-WIN-008",
+        "PRH-WIN-009",
+        "PRH-WIN-010",
     ]
 
 

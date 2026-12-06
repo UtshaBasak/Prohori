@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-007
+title: Defender real-time protection turned off
+status: test
+severity: high
+description: >-
+  Microsoft Defender reported that its real-time protection was turned off (event 5001). Malware
+  and attackers switch it off before they run their tools; with it off, files are no longer
+  scanned when they are opened or downloaded. Prohori's daily checkup does not alert again on
+  the same change.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: admin}
+detection:
+  turned_off:
+    event.action: defender.realtime.disabled
+  condition: turned_off
+falsepositives:
+  - Someone turning it off by hand for a moment, for example to install trusted software
+  - Another antivirus taking over (Defender then reports its own protection as off)
+response: runbooks/defender-realtime-off.md

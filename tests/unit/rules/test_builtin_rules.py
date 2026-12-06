@@ -47,6 +47,9 @@ EXPECTED_IDS = {
 #: Rules that pass another detector's alerts through. Their technique depends on the signature
 #: that matched, so they carry no ATT&CK tags rather than an invented one (ADR-0044).
 PASSTHROUGH_IDS = {"PRH-IDS-001", "PRH-IDS-002", "PRH-IDS-003"}
+#: Rules on events the Prohori service makes itself (the daily checkup, the audit log's own
+#: check): no log line exists to parse, so their fixtures give the events (ADR-0074).
+GENERATED_IDS = {"PRH-WIN-008", "PRH-WIN-009", "PRH-WIN-010"}
 
 REPORTS = load_rules([builtin_rules_dir()])
 
@@ -138,4 +141,7 @@ def test_fixture_runs_real_log_lines_through_a_parser(report: RuleReport) -> Non
     fixture = fixture_file_for(report.file)
     assert fixture is not None
     cases = yaml.safe_load(fixture.read_text(encoding="utf-8"))["cases"]
+    if report.rule is not None and report.rule.meta.id in GENERATED_IDS:
+        assert not any("log" in case for case in cases)
+        return
     assert any("log" in case and case["expect"]["alerts"] > 0 for case in cases)

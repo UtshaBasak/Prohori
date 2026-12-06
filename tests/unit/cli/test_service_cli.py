@@ -114,6 +114,37 @@ def test_status_shows_gaps_and_problems(monkeypatch: pytest.MonkeyPatch, core: S
     assert "audit log problem" in text
 
 
+@pytest.mark.parametrize(
+    ("checkup", "shown"),
+    [
+        (
+            {
+                "running": None,
+                "last_run": "2026-12-07T09:00:00+00:00",
+                "attention": 3,
+                "audit_ok": True,
+            },
+            "last run 2026-12-07T09:00:00+00:00, 3 need attention",
+        ),
+        (
+            {"running": "start", "last_run": None, "attention": None, "audit_ok": None},
+            "not run yet",
+        ),
+        (
+            {"running": None, "last_run": "2026-12-07", "attention": None, "audit_ok": False},
+            "no longer verifies",
+        ),
+    ],
+)
+def test_status_shows_the_daily_checkup(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore, checkup: dict[str, object], shown: str
+) -> None:
+    monkeypatch.setattr(core, "status", lambda: {"mode": "observe", "checkup": checkup})
+    _connect(monkeypatch, core, USER)
+    text = runner.invoke(app, ["service", "status"]).stdout
+    assert shown in text
+
+
 def test_status_lists_the_event_channels_and_what_is_missing(
     monkeypatch: pytest.MonkeyPatch, core: ServiceCore
 ) -> None:

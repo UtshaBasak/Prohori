@@ -34,7 +34,7 @@ import win32evtlogutil
 import win32service
 import win32serviceutil
 
-from prohori.endpoint.checkup import Status, run_checks
+from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
 from prohori.endpoint.os.windows import WindowsOS
@@ -117,10 +117,16 @@ def self_check() -> dict[str, Any]:
     }
 
 
+def read_checkup() -> Facts:
+    """The checkup's facts as the service reads them: as SYSTEM, with the installing user's own
+    settings (``HKU\\<sid>``) instead of SYSTEM's."""
+    return collect(user_sid=installing_user())
+
+
 def check_again(fix_id: str) -> Status | None:
     """Run one check of the checkup again, as the service sees it, after a fix."""
     try:
-        (result,) = run_checks(collect(), [fix_id])
+        (result,) = run_checks(read_checkup(), [fix_id])
     except Exception:
         return None
     return result.status
@@ -135,6 +141,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             outside_code=outside(code_origins(), install_root()),
             hardener=WindowsHardener(),
             verify=check_again,
+            checkup=read_checkup,
         )
 
     def open_server(core: ServiceCore) -> PipeServer:

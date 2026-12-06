@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-008
+start: 2026-12-06T09:00:00Z
+defaults:
+  log_source: prohori-checkup
+  event.category: admin
+  event.action: windows.protection.weakened
+  extra.before: ok
+  extra.after: at_risk
+cases:
+  - name: a high-risk protection switched off alerts
+    expect: {alerts: 1}
+    events:
+      - {extra.check: firewall, extra.risk: high}
+
+  - name: lower-risk protections are left to PRH-WIN-009
+    expect: {alerts: 0}
+    events:
+      - {extra.check: remote-desktop, extra.risk: medium}
+      - {extra.check: autorun, extra.risk: low}
