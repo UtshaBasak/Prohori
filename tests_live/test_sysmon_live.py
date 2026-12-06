@@ -15,7 +15,10 @@
    from Sysmon's events. Sysmon itself writes its events up to about a second after their time
    (measured: arrival p50 0.62 s, p95 1.10 s on the runner, while PowerShell's channel arrives
    in 18 ms), so the test checks Prohori's own share (from arrival to the rules, p95 under
-   100 ms) and keeps the whole path under 1.5 s as a guard; both are printed.
+   100 ms) and keeps the whole path under 1.5 s as a guard; both are printed. Each start must
+   give exactly one alert: a Sysmon event that sorts behind a faster channel's newer event is
+   late, but single-event rules still evaluate it (the status counts it as late), and a Security
+   4688 for the same start must not add a second alert.
 """
 
 import base64
@@ -216,13 +219,13 @@ def _alerts() -> list[dict[str, Any]]:
 
 def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
     sysmon_before = _channel(SYSMON_CHANNEL)["mapped"]
-    security_before = _channel(SECURITY_CHANNEL)["mapped"]
     before = len(_alerts())
     for number in range(STARTS):
         _run(POWERSHELL, "-NoProfile", "-EncodedCommand", _encoded(f"exit 0 # sysmon {number}"))
         time.sleep(0.2)
     try:
         _wait_for(lambda: len(_alerts()) >= before + STARTS, seconds=60)
+        time.sleep(3)  # a second alert for the same start would come within the hold
     finally:
         print(f"alerts: {len(_alerts()) - before} of {STARTS}")
         for name in (SYSMON_CHANNEL, SECURITY_CHANNEL):
@@ -259,15 +262,13 @@ def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
     )
     channels = _status()["sensors"]["channels"]
     print({c["name"]: (c["arrival_ms"], c["release_ms"]) for c in channels if c["mapped"]})
+    assert len(_alerts()) - before == STARTS  # one alert per start, none twice
     assert _channel(SYSMON_CHANNEL)["mapped"] - sysmon_before >= STARTS
-    assert _channel(SECURITY_CHANNEL)["mapped"] - security_before < STARTS  # not from 4688
     sysmon = next(c for c in channels if c["name"] == SYSMON_CHANNEL)
     own_share = sysmon["release_ms"]["p95"] - sysmon["arrival_ms"]["p95"]
     print(f"Prohori's own share (p95 release minus p95 arrival): {own_share} ms")
     assert own_share < 100
     assert p95 < 1.5
     late = {c["name"]: c["late"] for c in channels}
-    print(f"late events per channel: {late}")
-    # Only the measured channel must have none: slower channels (System, process polling) can
-    # deliver an event after the hold has released later ones, which the status counts.
-    assert late[SYSMON_CHANNEL] == 0, late
+    # Late events are counted, not lost: the single-event rule above alerted on every start.
+    print(f"late events per channel: {late}; events late for the rules: {_status()['events_late']}")

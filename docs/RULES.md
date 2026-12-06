@@ -632,7 +632,7 @@ events, holding only bounded state.
 | ------- | ----------- |
 | Order | Events are evaluated in one total order: by timestamp, ties broken by event id. A reorder buffer holds events until the newest timestamp seen (the *watermark*) is more than `lateness` past them |
 | Out-of-order events | An event that arrives with a timestamp of at least `watermark - lateness` is never late, so any arrival order within that bound produces identical alerts |
-| Late events | An event that would sort before one already evaluated is dropped and counted (`late_events`) |
+| Late events | An event that would sort before one already evaluated is dropped and counted (`late_events`). In ordered mode (the live endpoint path) the stateless rules still evaluate it, counted in `late_evaluated`; threshold and sequence rules skip it |
 | Held events | Events at the newest timestamp (or within `lateness` of it) wait until a later event arrives or the input ends (`flush()`, or `finish()` at the end of the input, which also decides the events an `unless_followed` rule holds). With `lateness` 0 this only delays ties |
 | Future timestamps | With a reference time ("now"), events more than one day after it are dropped and counted (`future_events`). Without one, a bogus future timestamp still lets in-order events through, but it disables out-of-order tolerance for the rest of the input. The engine never reads the clock itself |
 | Sliding windows | An event is inside the window at time `t` when `t - event time < window`; an event exactly `window` old is outside |

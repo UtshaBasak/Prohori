@@ -12,6 +12,7 @@ from prohori.cli import app
 from prohori.rules import CompiledRule, RuleEngine, builtin_rules_dir, compile_rule, load_rules
 from prohori.schema import Event, read_jsonl
 from prohori.simulate import SCENARIOS, simulate, write
+from tests.unit.rules.test_engine import count_rule, ev
 
 ROOT = Path(__file__).resolve().parents[3]
 SAMPLES = sorted((ROOT / "samples" / "logs").iterdir())
@@ -101,12 +102,33 @@ def test_ordered_mode_keeps_ties_in_arrival_order() -> None:
     assert engine.stats.late_events == 0
 
 
-def test_ordered_mode_counts_earlier_events_as_late() -> None:
+def test_ordered_mode_counts_earlier_events_as_late_and_still_runs_single_event_rules() -> None:
     engine = RuleEngine([_rule()], ordered=True)
     engine.process(_event("a"))
-    assert engine.process(_event("b", WHEN - timedelta(microseconds=1))) == []
+    (alert,) = engine.process(_event("b", WHEN - timedelta(microseconds=1)))
+    assert alert.first_seen == WHEN - timedelta(microseconds=1)
     assert engine.stats.late_events == 1
-    assert engine.stats.events_evaluated == 1
+    assert engine.stats.late_evaluated == 1
+    assert engine.stats.events_evaluated == 1  # fully evaluated: only the first
+    assert engine.stats.alerts == 2
+
+
+def test_late_events_skip_threshold_rules_in_ordered_mode() -> None:
+    engine = RuleEngine([count_rule(threshold=2)], ordered=True)
+    assert engine.process(ev(10)) == []
+    assert engine.process(ev(5)) == []  # late: a threshold counts only in time order
+    assert engine.stats.late_events == 1
+    assert engine.stats.late_evaluated == 1
+    assert len(engine.process(ev(11))) == 1  # the late one was not counted
+
+
+def test_late_events_are_still_dropped_whole_without_ordered_mode() -> None:
+    engine = RuleEngine([_rule()])
+    engine.process(_event("a"))
+    engine.flush()
+    assert engine.process(_event("b", WHEN - timedelta(seconds=1))) == []
+    assert engine.stats.late_events == 1
+    assert engine.stats.late_evaluated == 0
 
 
 def test_ordered_mode_still_drops_future_events() -> None:

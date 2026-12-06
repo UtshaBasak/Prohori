@@ -135,7 +135,7 @@ def test_status_lists_the_event_channels_and_what_is_missing(
     _connect(monkeypatch, core, USER)
     text = runner.invoke(app, ["service", "status"]).stdout
     assert "events evaluated" in text
-    assert "2 events arrived too late" in text
+    assert "2 events not seen by every rule" in text
     assert "Security: reading, 118 events" in text
     assert "Sysmon/Operational: missing" in text
     assert "What Prohori cannot see:" in text

@@ -264,7 +264,7 @@ class ScenarioResult:
                         )
         if self.counts.lost:
             found.append(
-                f"{self.counts.lost} event(s) never reached the rules (late "
+                f"{self.counts.lost} event(s) not seen by every rule (late "
                 f"{self.counts.late_events}, future {self.counts.future_events}, unreadable "
                 f"{self.counts.dead_letters})"
             )

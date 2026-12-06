@@ -9,6 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from prohori.endpoint.os import FakeOS
+from prohori.endpoint.pipeline import EndpointPath
+from prohori.endpoint.scenario import builtin
 from prohori.endpoint.sensors import (
     CHANNELS,
     SECURITY_CHANNEL,
@@ -133,6 +136,39 @@ def test_an_event_older_than_one_already_fed_is_counted_as_late() -> None:
     hub.drain(fed, 0)
     assert fed.pids == [11, 10]  # still evaluated; the rules count it as late too
     assert stats(hub, SECURITY_CHANNEL)["late"] == 1
+
+
+ENCODED = "powershell.exe -NoProfile -EncodedCommand ZQB4AGkAdAAgADAAIAAjACAAcwB5AHMAbQBvAG4A"
+
+
+def test_a_slow_channel_behind_a_fast_one_still_gets_its_single_event_alerts() -> None:
+    """Sysmon delivers about a second late; a faster channel's newer event goes first."""
+    clock = Clock(T0 + timedelta(seconds=1))
+    hub = make_hub(clock)
+    path = EndpointPath(FakeOS(start=T0 + timedelta(seconds=1)), builtin())
+    alerts: list[str] = []
+
+    def feed(events: list[Event]) -> None:
+        alerts.extend(r.alert.detector_id for r in path.feed(events))
+
+    hub.put([script_block(1, T0 + timedelta(seconds=0.5), text="Get-Date", writer_pid=900)])
+    hub.drain(feed, 0)  # 500 ms old: past the hold, released
+    hub.put(
+        [
+            sysmon_process(
+                1,
+                T0,
+                pid=11,
+                parent=1,
+                image=r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                command_line=ENCODED,
+            )
+        ]
+    )
+    hub.drain(feed, 0)
+    assert stats(hub, SYSMON_CHANNEL)["late"] == 1  # it sorts before the script block
+    assert alerts == ["PRH-PROC-001"]  # exactly one alert, from the late event
+    assert path.counts.late_events == path.counts.late_evaluated == 1
 
 
 def test_an_event_with_a_time_far_ahead_is_not_held_for_ever() -> None:

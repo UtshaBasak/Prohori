@@ -305,6 +305,7 @@ class ServiceCore:
             "events": counts.events,
             "alerts": counts.alerts,
             "events_lost": counts.lost,
+            "events_late": counts.late_events,
             "sensors": self.sensor_status() if self.sensor_status is not None else None,
         }
 

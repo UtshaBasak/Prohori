@@ -7,7 +7,9 @@ replay:
 
 - **Each event is evaluated on arrival** (``RuleEngine(ordered=True)``). Log files are held in a
   reorder buffer for up to five minutes, because their lines can arrive out of order; a live
-  Windows event channel delivers in time order, so a single-event rule alerts at once.
+  Windows event channel delivers in time order, so a single-event rule alerts at once. An event
+  older than one already evaluated (a slow channel such as Sysmon, behind a faster one) is late:
+  the single-event rules still evaluate it, the threshold and sequence rules do not.
 - **Decisions are made on alerts, never on incidents.** An incident waits to group related
   alerts; a response cannot wait for that.
 
@@ -45,11 +47,14 @@ class Response:
 
 @dataclass
 class PathCounts:
-    """What could go wrong silently. Any nonzero count means an event was not evaluated."""
+    """What could go wrong silently. Any nonzero count means an event was not evaluated by
+    every rule."""
 
     events: int = 0
     alerts: int = 0
     late_events: int = 0
+    #: Of the late events, those the single-event rules still evaluated (all of them, live).
+    late_evaluated: int = 0
     future_events: int = 0
     duplicates: int = 0
     dead_letters: int = 0
@@ -57,7 +62,8 @@ class PathCounts:
 
     @property
     def lost(self) -> int:
-        """Events that never reached the rules (late, future or unreadable)."""
+        """Events that some or all rules never saw: late ones (missed by the threshold and
+        sequence rules), future ones and unreadable ones."""
         return self.late_events + self.future_events + self.dead_letters
 
 
@@ -153,6 +159,7 @@ class EndpointPath:
             events=self._events,
             alerts=self.detector.metrics.produced,
             late_events=engine.late_events,
+            late_evaluated=engine.late_evaluated,
             future_events=engine.future_events,
             duplicates=self.detector.metrics.duplicates,
             dead_letters=self.detector.metrics.dead_letters,

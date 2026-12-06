@@ -11,10 +11,14 @@ Evaluation semantics (see ``docs/RULES.md``, "Evaluation semantics"):
   one Windows event channel). Each event is evaluated as soon as it arrives, with no reorder
   buffer: an event with the same timestamp as the last one evaluated is evaluated after it,
   in arrival order, and one with an earlier timestamp is late. Input already sorted by
-  timestamp and id gives the same alerts as the default mode.
+  timestamp and id gives the same alerts as the default mode. A late event still goes through
+  the stateless rules, which do not depend on order (one slow source, such as Sysmon, must not
+  lose its single-event alerts because a faster source delivered something newer); it skips
+  the threshold and sequence rules, and is counted in both :attr:`EngineStats.late_events` and
+  :attr:`EngineStats.late_evaluated`.
 * **Late events.** An event that arrives with a timestamp at least ``watermark - lateness`` is
   never late. One that sorts before an event already released is dropped and counted in
-  :attr:`EngineStats.late_events`.
+  :attr:`EngineStats.late_events` (in ordered mode, only the stateful rules drop it).
 * **Future events.** With a ``reference_time``, events more than ``max_future`` after it are
   dropped and counted in :attr:`EngineStats.future_events`, so one bogus timestamp cannot push the
   watermark ahead and make every later event "late". The engine never reads the clock itself.
@@ -67,6 +71,8 @@ class EngineStats:
     events_in: int = 0
     events_evaluated: int = 0
     late_events: int = 0
+    #: Late events that still went through the stateless rules (ordered mode only).
+    late_evaluated: int = 0
     future_events: int = 0
     ungrouped_events: int = 0
     groups_expired: int = 0
@@ -563,7 +569,8 @@ class RuleEngine:
         max_buffered: Upper bound on events held in the reorder buffer.
         max_groups: Upper bound on groups (entities) tracked per stateful rule.
         ordered: Evaluate each event as it arrives, without a reorder buffer (``lateness``
-            is ignored); an event earlier than the last one evaluated is late.
+            is ignored); an event earlier than the last one evaluated is late, and only the
+            stateless rules evaluate it.
     """
 
     def __init__(
@@ -611,7 +618,7 @@ class RuleEngine:
         if self.ordered:
             if self._released is not None and event.timestamp < self._released[0]:
                 self.stats.late_events += 1
-                return []
+                return self._release_stateless(event)
             if self._watermark is None or event.timestamp > self._watermark:
                 self._watermark = event.timestamp
             return self._release(event)
@@ -667,6 +674,16 @@ class RuleEngine:
             "rule_state": sum(e.state_size() for e in self._evaluators),
             "waiting_events": sum(e.waiting_size() for e in self._evaluators),
         }
+
+    def _release_stateless(self, event: Event) -> list[Alert]:
+        """A late event in ordered mode: only rules that look at one event at a time see it."""
+        self.stats.late_evaluated += 1
+        alerts: list[Alert] = []
+        for evaluator in self._evaluators:
+            if isinstance(evaluator, _StatelessEvaluator):
+                alerts.extend(evaluator.process(event))
+        self.stats.alerts += len(alerts)
+        return alerts
 
     def _release(self, event: Event) -> list[Alert]:
         self._released = (event.timestamp, event.id)

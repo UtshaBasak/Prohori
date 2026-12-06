@@ -201,7 +201,10 @@ def _echo_sensors(status: dict[str, Any]) -> None:
         return
     typer.echo(_line("events evaluated", status.get("events")))
     if status.get("events_lost"):
-        typer.echo(f"  {status['events_lost']} events arrived too late or unreadable to evaluate")
+        typer.echo(
+            f"  {status['events_lost']} events not seen by every rule: late ones (only the "
+            "single-event rules saw them) or unreadable ones"
+        )
     typer.echo("  Event channels:")
     for channel in sensors.get("channels") or []:
         if not isinstance(channel, dict):
