@@ -26,6 +26,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori respond list` / `undo` / `release` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, undo it, or get the recovery script |
 | [`prohori service status`](#prohori-service) | Whether the Prohori service is running, in which mode, and what needs attention |
 | [`prohori service install` / `start` / `stop` / `uninstall`](#prohori-service) | Install, start, stop or remove the background service (asks for the administrator prompt) |
+| [`prohori checkup`](#prohori-checkup) | Which Windows protections are on, what each is for and what to do about the rest; read-only |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -273,6 +274,23 @@ prompt, after asking) turns the built-in feature on and installs Sysmon with Pro
 configuration, or saves an installed Sysmon's configuration and replaces it; it needs the
 service installed, accepts Microsoft's licence terms for Sysmon when it installs, and says when
 Windows needs a restart first. See [ENDPOINT.md](ENDPOINT.md#sysmon).
+
+## `prohori checkup`
+
+```bash
+prohori checkup [--check ID]... [--details] [-f table|json]
+prohori checkup --list
+```
+
+Reads about 30 Windows protections (antivirus, apps and browsing, firewall and network, device
+security, updates and accounts, remote access, logging) and gives each a status (OK, weak, at
+risk, needs admin, unknown, N/A), a short state and, for those that need attention, why it
+matters and what to do, most important first. Nothing on the PC is changed. From an ordinary
+prompt a few checks need an administrator prompt to read and say so. `--check` runs only the
+named checks (with their explanations); `--details` explains every check; `--list` prints the
+check IDs. Text read from the PC is sanitized before it is printed. Windows only. Exit codes:
+`0` whatever was found, `2` invalid usage or not Windows. See
+[ENDPOINT.md](ENDPOINT.md#security-checkup).
 
 ## `prohori enrich`
 

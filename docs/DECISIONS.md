@@ -3454,3 +3454,74 @@ checks Prohori's share (under 100 ms at p95) and keeps the whole path under 1.5 
 user's own Sysmon configuration is replaced, with a saved copy. Polling misses programs that
 run for less than a second. The live test uses the built-in feature when the runner has it;
 otherwise it downloads Sysinternals Sysmon for that run only (signature checked, never kept).
+
+## ADR-0071: The security checkup, read-only first (step 47, part A)
+
+- **Date:** 2026-12-06
+- **Status:** Accepted
+
+**Context.** Step 47 asks for `prohori checkup` (about 30 Windows protections, each explained
+with a risk level), reversible fixes behind the administrator prompt, a daily run in the
+service that alerts when a protection is switched off, a live test of two fixes and the v1.3.0
+release. That is too much for one review, so the step is split: **47a** the read-only checkup,
+**47b** fixes and undo, **47c** the daily service run, its alerts (S2.7) and the release.
+
+**Decision.**
+
+- **Facts, then checks.** The Windows side reads raw facts once; each check is a pure function
+  from facts to a result (status, short state, why it matters, what to do). Checks are tested
+  with scripted machine states on every OS; no unit test reads a real PC (`COLLECT_BLOCKED`, set
+  by an autouse fixture). The plan said "FakeOS states": posture readings are not actions, so a
+  separate fact set is used instead of growing the `OperatingSystem` interface.
+- **Statuses:** OK, weak, at risk, needs admin, unknown, N/A. A fact that could not be read is
+  never guessed: it says whether an administrator prompt would help. *At risk* is kept for
+  protections on by default and turned off, or settings dangerous in themselves (no firewall
+  or antivirus, UAC off, SMBv1, stale updates or definitions, Secure Boot off). Protections off
+  by default that can get in the way (Controlled Folder Access, network protection) are *weak*,
+  and their advice says what they may break.
+- **How each fact is read** (read-only; the 64-bit registry view; `HKCU`, or `HKU\<sid>` for a
+  given user):
+  - **One PowerShell run** from System32 with `-EncodedCommand` (no script file, no execution
+    policy): `Get-MpComputerStatus` and `Get-MpPreference` (real-time, tamper, cloud, PUA,
+    signature age, running mode, Controlled Folder Access, network protection, ASR rules),
+    `SecurityCenter2\AntiVirusProduct` (another antivirus; client Windows only),
+    `Get-NetFirewallProfile -PolicyStore ActiveStore` (the profiles in force),
+    `Win32_DeviceGuard` (memory integrity configured and running), the TPM (the PnP security
+    device for any user, `Get-Tpm` as administrator), drive encryption (`Get-BitLockerVolume` as
+    administrator, else the shell's `System.Volume.BitLockerProtection` value), the Windows
+    Update history (the last successful cumulative, security or quality update; Defender's
+    definition updates are left out, as they arrive daily) and, as administrator,
+    `Get-WindowsOptionalFeature` for SMB1 and PowerShell 2.0.
+  - **Registry values:** SmartScreen (policy, then Explorer's setting), Smart App Control
+    (`CI\Policy\VerifiedAndReputablePolicyState`), memory integrity's fallback
+    (`CI\State\HVCIEnabled`), LSA protection (`Lsa\RunAsPPL`), the vulnerable driver blocklist
+    (`CI\Config\VulnerableDriverBlocklistEnable`; unset means on from Windows 11 22H2), Secure
+    Boot (`SecureBoot\State\UEFISecureBootEnabled`, readable by any user), UAC, the Windows
+    Update service and policy, SMB1's fallback (the `mrxsmb10` driver and the server's `SMB1`
+    value), Remote Desktop and its Network Level Authentication, Remote Registry, PowerShell 2.0's
+    fallback (`PowerShellEngine\PowerShellVersion`), script block logging, command lines in
+    4688, AutoRun (`NoDriveTypeAutoRun`, `NoAutorun`, machine and user), the DNS over HTTPS
+    policy and the Security log's size.
+  - **Windows calls:** Kernel DMA protection (`NtQuerySystemInformation`, class 202, what
+    msinfo32 shows), whether the user is an administrator (the token's groups, counting the
+    deny-only group UAC uses), DNS over HTTPS servers set per adapter (`DohFlags` under the
+    DNS client's interface keys) and the process creation audit policy (the sensor hub's
+    `AuditQuerySystemPolicy` call, which needs SYSTEM or an administrator's privilege).
+- **Edition support:** attack surface reduction rules and Remote Desktop are N/A on Windows
+  Home; Smart App Control is Windows 11 client only; a Defender setting is N/A while another
+  antivirus is in charge.
+- **Smart App Control** is suggested only where it can be turned on without resetting Windows:
+  24H2 and 25H2 from the April 2026 update (KB5083769: builds 26100.8246 and 26200.8246) and
+  26H2 (26300) and later, per Microsoft's Smart App Control FAQ and the update's notes. On older
+  builds an "off" Smart App Control is shown as N/A with the reason, and nothing is suggested.
+- **Output:** a table grouped by area, then what needs attention in order (at risk before weak,
+  then by risk), with why and what to do; `-f json` for scripts; `--check ID`, `--list`,
+  `--details`. The exit code is 0 whatever is found. Text that comes from the PC (an antivirus
+  name) is sanitized before it is printed.
+
+**Consequences.** Run from an ordinary prompt, a few checks need an administrator to read (the
+TPM's readiness, the audit policy, optional features), and say so; in 47c the service (as
+SYSTEM) will supply the full answer. The DNS over HTTPS adapter count and the shell's BitLocker
+codes are the least documented readings: they are read defensively, and an unknown value is
+reported as unknown. The live test reads a GitHub runner as administrator (Windows Server);
+the unelevated path and Windows Home are covered by unit tests only.
