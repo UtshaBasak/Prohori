@@ -1,4 +1,4 @@
-                                            Rules (56)
+                                            Rules (60)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -174,4 +174,13 @@
 |               |          |              | cleared                   | , attack.t1685.005        |
 | PRH-WIN-006   | high     | experimental | Windows account lockouts  | attack.credential_access, |
 |               |          |              | across many accounts      | attack.t1110              |
+| PRH-WIN-007   | high     | test         | Defender real-time        | attack.defense_impairment |
+|               |          |              | protection turned off     | , attack.t1685            |
+| PRH-WIN-008   | high     | experimental | A high-risk Windows       | attack.defense_impairment |
+|               |          |              | protection was switched   | , attack.t1685            |
+|               |          |              | off                       |                           |
+| PRH-WIN-009   | medium   | experimental | A Windows protection was  | attack.defense_impairment |
+|               |          |              | weakened                  | , attack.t1685            |
+| PRH-WIN-010   | high     | experimental | Prohori's audit log no    | attack.defense_impairment |
+|               |          |              | longer verifies           | , attack.t1685            |
 +---------------+----------+--------------+---------------------------+---------------------------+

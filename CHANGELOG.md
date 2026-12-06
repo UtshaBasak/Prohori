@@ -9,6 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The daily checkup in the service** (ADR-0074): a few minutes after each start and once a
+  day, the service runs the security checkup as SYSTEM, records it in the audit log (a new
+  `checkup` record kind) and alerts when a protection got weaker since the run before:
+  PRH-WIN-008 for high-risk protections, PRH-WIN-009 for the others. Checks that only go out of
+  date, changes made with `prohori checkup fix` and what Defender's own event already alerted
+  are left out, with the reason recorded. New rule PRH-WIN-007 alerts at once on Defender's
+  event 5001 (real-time protection turned off). The same run checks the audit log itself
+  (PRH-WIN-010, once per break). `prohori service status` shows the last run; the pipe has
+  `checkup` and `checkup_run`.
+
 - **`prohori checkup fix ID`** and **`--undo ID`** (ADR-0072): 21 fixes for what the checkup
   finds (Defender settings, ASR standard rules, SmartScreen, the firewall and its logging, memory
   integrity, LSA protection, the vulnerable driver blocklist, UAC, SMBv1, Remote Desktop, Remote
@@ -285,6 +295,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- After `prohori checkup fix`, the service checked the result with SYSTEM's own settings for
+  the per-user AutoRun value; it now reads the installing user's.
 - **Sysmon alerts were lost behind faster channels** (ADR-0073). Sysmon writes its events up to
   a second late; when a Security or PowerShell event with a later time had already been
   evaluated, the Sysmon event was dropped as late and its alert never came (one of 20 on a

@@ -88,6 +88,10 @@ verified ATT&CK tags.
 | PRH-WIN-004 | high | Account added to a Windows administrators group | every 4728/4732/4756 for Administrators (S-1-5-32-544), Domain, Schema or Enterprise Admins (-512, -518, -519) |
 | PRH-WIN-005 | high | Windows Security log cleared | every 1102 (experimental) |
 | PRH-WIN-006 | high | Windows account lockouts across many accounts | 4740 for >= 3 distinct `user.name` per `log_source` in 15 min (experimental) |
+| PRH-WIN-007 | high | Defender real-time protection turned off | every Defender 5001 (`defender.realtime.disabled`) |
+| PRH-WIN-008 | high | A high-risk Windows protection was switched off | `windows.protection.weakened` from the service's daily checkup with `extra.risk` high (experimental) |
+| PRH-WIN-009 | medium | A Windows protection was weakened | the same with `extra.risk` medium or low (experimental) |
+| PRH-WIN-010 | high | Prohori's audit log no longer verifies | `prohori.audit.broken` from the service's daily check of its own log (experimental) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
@@ -246,7 +250,10 @@ free Event history record; data events (S3 objects, Lambda invocations) are not 
 The `windows_security` parser ([PARSERS.md](PARSERS.md#windows_security)) turns Windows Security
 events into `windows.*` actions, and six rules use them. PRH-WIN-001 to PRH-WIN-004 are scored
 on the simulator's `windows-signin` scenario (default and held-out); PRH-WIN-005 and PRH-WIN-006
-are `experimental`, because the scenario does not exercise them.
+are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-010 watch
+the PC itself; PRH-WIN-008 to PRH-WIN-010 read events the Prohori service makes (its daily
+checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service)), so their fixtures give events, not log
+lines.
 
 - **Thresholds** follow the sign-in rules of the web app and SSH (10 failures in 5 minutes,
   5 accounts in 10 minutes, 5 failures then a success in 15 minutes). The source is the client

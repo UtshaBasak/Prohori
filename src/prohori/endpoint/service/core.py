@@ -24,6 +24,10 @@ point takes one lock, because those calls come from different threads.
   thread of its own and answers at once; ``checkup_fixes`` (any user) says how it went and which
   fixes are in effect. The job writes ``hardening`` records under the core's lock, so events go
   on being evaluated while it works.
+- **The daily checkup** (step 47c): with a ``checkup`` reader, the checkup runs a few minutes
+  after each start and once a day on a thread of its own, alerts when a protection got weaker
+  and checks the audit log itself (:mod:`prohori.endpoint.service.checkups`). ``checkup`` (any
+  user) shows the last run, read as SYSTEM; ``checkup_run`` (any user) asks for a new one.
 - **The policy file is the only source of truth.** Changing the mode or an allow entry means
   editing the policy file (which only administrators can change) and asking for a reload; an
   invalid file is refused and the policy in force stays.
@@ -38,11 +42,15 @@ from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
 from prohori.endpoint.audit import AuditLog, read_records
+from prohori.endpoint.audit.verify import Report, verify
+from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import FIXES, Hardener, Journal, Verify
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import DEFAULT_POLICY, Policy, PolicyFileError, load_policy
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
+from prohori.endpoint.service import checkups as checkup_runs
+from prohori.endpoint.service.checkups import Checkups
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.protocol import PROTOCOL_VERSION, ErrorCode, Request, Response
 from prohori.rules import CompiledRule
@@ -131,6 +139,8 @@ class ServiceCore:
         engine_options: dict[str, Any] | None = None,
         hardener: Hardener | None = None,
         verify: Verify | None = None,
+        checkup: Callable[[], Facts] | None = None,
+        checkup_options: dict[str, Any] | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -160,15 +170,44 @@ class ServiceCore:
                 self.lock,
                 machine.now,
             )
+        self.checkups: Checkups | None = None
+        if checkup is not None:
+            self.checkups = Checkups(
+                checkup,
+                self._verify_audit,
+                self._record_checkup,
+                self.feed,
+                self.lock,
+                machine.now,
+                **(checkup_options or {}),
+            )
+            self.checkups.load(read_records(audit.directory))
 
     def _record_hardening(self, data: dict[str, Any]) -> str:
+        if self.checkups is not None and isinstance(data.get("fix"), str):
+            self.checkups.note_fix(data["fix"])
         return self.audit.append("hardening", data).time
+
+    def _record_checkup(self, data: dict[str, Any]) -> str:
+        return self.audit.append(checkup_runs.RECORD_KIND, data).time
+
+    def _verify_audit(self) -> Report:
+        return verify(self.audit.directory, key=self.audit.key, copy_dir=self.audit.copy_dir)
 
     def wait_for_fixes(self, timeout: float) -> None:
         """Let a running fix finish before the service stops (not under the core's lock: the
         fix needs it to record its outcome)."""
         if self.hardening is not None:
             self.hardening.wait(timeout)
+
+    def stop_checkups(self, timeout: float) -> None:
+        """Let no checkup record anything any more, and give a running one ``timeout`` seconds
+        to see that (not under the core's lock: the run takes it to finish)."""
+        if self.checkups is None:
+            return
+        with self.lock:
+            self.checkups.stop()
+        self.checkups.wait(timeout)
 
     # ------------------------------------------------------------------ life cycle
 
@@ -208,6 +247,8 @@ class ServiceCore:
         if now - self._last_expire >= self.expire_every:
             self.engine.expire()
             self._last_expire = now
+        if self.checkups is not None:
+            self.checkups.tick(now)
 
     @_serialized
     def note(self, event: str, **data: Any) -> None:  # noqa: ANN401 - JSON values
@@ -217,6 +258,8 @@ class ServiceCore:
     @_serialized
     def on_stop(self, reason: str) -> None:
         """The service is stopping (a user stop, a shutdown or a restart)."""
+        if self.checkups is not None:
+            self.checkups.stop()
         self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
 
     @_serialized
@@ -232,6 +275,9 @@ class ServiceCore:
     @_serialized
     def feed(self, events: Iterable[Event]) -> None:
         """Run events through the rules, the policy and the response engine."""
+        events = list(events)
+        if self.checkups is not None:
+            self.checkups.note_events(events)
         for response in self.path.feed(events):
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
@@ -307,6 +353,7 @@ class ServiceCore:
             "events_lost": counts.lost,
             "events_late": counts.late_events,
             "sensors": self.sensor_status() if self.sensor_status is not None else None,
+            "checkup": self.checkups.status() if self.checkups is not None else None,
         }
 
 
@@ -389,6 +436,24 @@ def _cmd_checkup_fixes(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # no
     return _hardening(core).status()
 
 
+def _checkups(core: ServiceCore) -> Checkups:
+    if core.checkups is None:
+        raise CommandError(ErrorCode.FAILED, "this service does not run the checkup")
+    return core.checkups
+
+
+def _cmd_checkup(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    runs = _checkups(core)
+    return {"running": runs.running, "latest": runs.latest, **runs.status()}
+
+
+def _cmd_checkup_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    try:
+        return _checkups(core).request()
+    except checkup_runs.BusyError as error:
+        raise CommandError(ErrorCode.FAILED, str(error)) from None
+
+
 #: Every command, and whether it needs an elevated caller.
 COMMANDS: dict[str, tuple[Handler, bool]] = {
     "ping": (_cmd_ping, False),
@@ -401,4 +466,6 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "stop": (_cmd_stop, True),
     "checkup_fix": (_cmd_checkup_fix, True),
     "checkup_fixes": (_cmd_checkup_fixes, False),
+    "checkup": (_cmd_checkup, False),
+    "checkup_run": (_cmd_checkup_run, False),
 }

@@ -191,7 +191,26 @@ def status_command(
         typer.echo(f"  policy problem (the previous policy stays in force): {sanitize(problem)}")
     for problem in status.get("journal_problems") or []:
         typer.echo(f"  audit log problem: {sanitize(problem)}")
+    _echo_checkup(status)
     _echo_sensors(status)
+
+
+def _echo_checkup(status: dict[str, Any]) -> None:
+    """The service's own checkup: when it last ran, and whether its audit log checks out."""
+    checkup = status.get("checkup")
+    if not isinstance(checkup, dict):
+        return
+    if checkup.get("running"):
+        typer.echo("  Security checkup: running now")
+    last = checkup.get("last_run")
+    if not last:
+        typer.echo("  Security checkup: not run yet (it runs a few minutes after the start)")
+        return
+    attention = checkup.get("attention")
+    found = "" if attention is None else f", {attention} need attention (prohori checkup)"
+    typer.echo(f"  Security checkup: last run {sanitize(str(last))}{found}")
+    if checkup.get("audit_ok") is False:
+        typer.echo("  The audit log no longer verifies: run prohori audit verify")
 
 
 def _echo_sensors(status: dict[str, Any]) -> None:

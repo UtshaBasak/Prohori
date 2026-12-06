@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-009
+title: A Windows protection was weakened
+status: experimental
+severity: medium
+description: >-
+  Prohori's daily checkup found a protection weaker than at its last run, rated medium or low
+  risk: cloud protection, SmartScreen, memory integrity, Remote Desktop, script block logging or
+  command-line auditing, for example. Attackers weaken logging and hardening to hide what they
+  do next. Checks that only went out of date, and changes made with prohori checkup fix, do not
+  alert.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: admin}
+detection:
+  weakened:
+    event.action: windows.protection.weakened
+    extra.risk: [medium, low]
+  condition: weakened
+falsepositives:
+  - Someone changing the setting on purpose (Windows Security, a group policy, an installer)
+response: runbooks/protection-switched-off.md
