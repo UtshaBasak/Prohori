@@ -27,6 +27,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori service status`](#prohori-service) | Whether the Prohori service is running, in which mode, and what needs attention |
 | [`prohori service install` / `start` / `stop` / `uninstall`](#prohori-service) | Install, start, stop or remove the background service (asks for the administrator prompt) |
 | [`prohori checkup`](#prohori-checkup) | Which Windows protections are on, what each is for and what to do about the rest; read-only |
+| [`prohori checkup fix ID` / `--undo ID`](#prohori-checkup) | Make one fix of the checkup through the service (administrator prompt), or undo it |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -203,8 +204,8 @@ extra), and
 with `--copy` the checkpoint copy in a second folder; it reports the first broken link
 with its file, line and the last record that checks out. It only reads the key, never
 creates one. `show` prints the last records (50 by default), optionally of some kinds
-(`open`, `alert`, `decision`, `action`, `undo`, `agent`, `breaker`, `note`, `checkpoint`,
-`rotate`, `recovered`). Exit codes: `0` the log checks out (warnings are printed), `1` a
+(`open`, `alert`, `decision`, `action`, `undo`, `agent`, `breaker`, `hardening`, `note`,
+`checkpoint`, `rotate`, `recovered`). Exit codes: `0` the log checks out (warnings are printed), `1` a
 broken link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
 
 ## `prohori respond`
@@ -280,6 +281,9 @@ Windows needs a restart first. See [ENDPOINT.md](ENDPOINT.md#sysmon).
 ```bash
 prohori checkup [--check ID]... [--details] [-f table|json]
 prohori checkup --list
+prohori checkup fix ID [--yes] [--allow-remote-session] [-f table|json]
+prohori checkup fix --undo ID [--yes]
+prohori checkup fix --list [-f table|json]
 ```
 
 Reads about 30 Windows protections (antivirus, apps and browsing, firewall and network, device
@@ -289,8 +293,15 @@ matters and what to do, most important first. Nothing on the PC is changed. From
 prompt a few checks need an administrator prompt to read and say so. `--check` runs only the
 named checks (with their explanations); `--details` explains every check; `--list` prints the
 check IDs. Text read from the PC is sanitized before it is printed. Windows only. Exit codes:
-`0` whatever was found, `2` invalid usage or not Windows. See
-[ENDPOINT.md](ENDPOINT.md#security-checkup).
+`0` whatever was found, `2` invalid usage or not Windows. A finding Prohori can fix says
+`Prohori can do it: prohori checkup fix ID` (and `fix` in the JSON).
+
+`fix ID` says what the fix changes and asks (`--yes` skips it), then has the running service
+make it behind the administrator prompt; the previous values are recorded in the audit log, and
+the check is run again. `--undo ID` puts them back; `--list` shows the fixes and which are in
+effect. Exit codes: `0` done (or already so), `1` the service is not running, the prompt was
+declined, or the change was refused, not taken by Windows or failed (the reason is printed),
+`2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#fixes).
 
 ## `prohori enrich`
 

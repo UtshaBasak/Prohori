@@ -3529,3 +3529,58 @@ the unelevated path and Windows Home are covered by unit tests only. On the firs
 call answered, no check needed an administrator or failed to understand its facts, and the
 runner came out as expected for a build machine: real-time, tamper and cloud protection off,
 Secure Boot off, UAC never asking administrators, no TPM, no update history.
+
+## ADR-0072: Security fixes, made by the service and undoable (step 47, part B)
+
+- **Date:** 2026-12-06
+- **Status:** Accepted
+
+**Context.** Step 47 asks for `prohori checkup fix ID` and `--undo ID`: each fix records the
+previous value, asks for the administrator prompt, is reversible, and says first when it could
+break something. A fix may take a minute (several PowerShell calls, an optional feature, the
+check run again), while a pipe request may take five seconds and the service must keep
+evaluating events.
+
+**Decision.**
+
+- **The service makes the fix**, as SYSTEM, so every step lands in its audit log. The command
+  line says what changes and asks, then runs the installed `prohori-service.exe --admin
+  checkup-fix --fix ID [--undo]` behind the administrator prompt (never the user's Python,
+  ADR-0068); that step asks the service over the pipe as an elevated caller and waits. From an
+  elevated prompt the same step runs in the command itself.
+- **Jobs.** `checkup_fix` (elevated) starts the fix on a thread of its own and answers at once;
+  `checkup_fixes` (any user) shows the job and the fixes in effect. One job at a time. The job
+  takes the core's lock only to write each record, so events, ticks and status go on.
+- **A fix is a list of settings**, each read and written by a hardener: `HKLM` registry values
+  (type kept), Defender preferences, single ASR rules (`Add-`/`Remove-MpPreference` per ID, so
+  other rules stay), firewall profile properties (persistent store), the Process Creation audit
+  subcategory by GUID (success and failure both restored), optional features
+  (`Enable-`/`Disable-WindowsOptionalFeature -NoRestart`, never `-Remove`) and an event log's
+  size (only ever raised). Targets come from the fix list; values are checked against each kind
+  before PowerShell, `auditpol` or `wevtutil` (all from System32) get them.
+- **Applying:** settings already right are skipped ("already"); an `intent` record holds each
+  previous value before anything changes; after writing, each is read back and, for fixes
+  without a restart, the check runs again as the service sees it. If any did not take (Tamper
+  Protection, a Group Policy, another antivirus), everything written is put back and the outcome
+  is `not_accepted`; an error half-way puts back what was written (`failed`).
+- **Only fixes an undo truly reverses:** LSA protection with `RunAsPPL=2` and only on Windows 11
+  22H2+ (1 also sets a UEFI variable a registry undo cannot remove); features disabled, never
+  removed; a registry value that did not exist is deleted on undo, never set to 0 (a key Prohori
+  created is left, empty). No fix for Tamper Protection (by design only the user can turn it
+  on), Smart App Control, Secure Boot, the TPM, Kernel DMA protection, drive encryption (a
+  recovery key must be kept first), encrypted DNS (needs a choice of server) or Windows Update.
+  A fix is refused where it does not apply (ASR rules and Remote Desktop on Home) or when a
+  Group Policy value controls it (SmartScreen).
+- **Hardening is not containment.** The records have their own kind, `hardening`; the response
+  engine's journal, `release`, recovery at start and the recovery script never read them, and
+  uninstalling leaves the fixes in place. `uninstall --remove-data` is refused while a fix is in
+  effect, since the audit log holds what it replaced.
+- **Remote Desktop** is not turned off from a Remote Desktop session (`SESSIONNAME` `RDP-*`)
+  without `--allow-remote-session`.
+
+**Consequences.** Fixes need the service installed and running. A job interrupted by a power
+cut leaves an `intent` without an outcome; it is shown as pending and can be undone (every undo
+writes the recorded previous values, which is safe either way). The live test makes and undoes
+two fixes on a GitHub runner (script block logging, a registry value; firewall logging,
+PowerShell), through the administrator step and through the command; the other fixes are tested
+on a fake hardener, with the real hardener's commands checked with Windows faked.

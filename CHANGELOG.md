@@ -9,6 +9,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`prohori checkup fix ID`** and **`--undo ID`** (ADR-0072): 21 fixes for what the checkup
+  finds (Defender settings, ASR standard rules, SmartScreen, the firewall and its logging, memory
+  integrity, LSA protection, the vulnerable driver blocklist, UAC, SMBv1, Remote Desktop, Remote
+  Registry, PowerShell 2.0, script block logging, command-line auditing, AutoRun, the Security
+  log's size). Each says what it changes and asks; the service makes it behind the
+  administrator prompt on a thread of its own, records every previous value in the audit log
+  first (a new `hardening` record kind), checks it took, and puts everything back if Windows did
+  not take it (Tamper Protection, a Group Policy). Undo restores the recorded values; a value
+  that did not exist is deleted again. Only fixes an undo truly reverses are offered. Fixes are
+  not containment: release, the recovery script and uninstall leave them; `uninstall
+  --remove-data` is refused while any is in effect. `--list` shows them and those in effect.
 - **`prohori checkup`** (ADR-0071) shows which Windows protections are on: 30 read-only checks
   of Microsoft Defender (real-time, cloud, tamper and potentially unwanted app protection,
   definitions, Controlled Folder Access, network protection, attack surface reduction rules),

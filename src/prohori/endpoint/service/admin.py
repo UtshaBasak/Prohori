@@ -29,6 +29,10 @@ replaces the configuration of a Sysmon already installed after saving the previo
 configuration comes from its install folder, and ``--accept-eula`` to install (the user
 accepted Microsoft's terms in the command before the prompt).
 
+**Security fixes** (step 47b): ``--admin checkup-fix --fix ID [--undo]`` asks the running service,
+over its pipe and as an administrator, to make (or undo) one fix of the checkup, waits for the
+job and reports through the exit code; the command line then reads the outcome from the service.
+
 Everything here is plain logic over a :class:`Control`, so it is tested with a fake one; the real
 one is :class:`prohori.endpoint.service.installer.SystemControl`.
 """
@@ -42,6 +46,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import Any, Protocol
 
+from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.sensors.sysmon import Plan, SysmonState, plan, trusted_binary
 from prohori.endpoint.service.layout import ServiceState, valid_user_sid
 
@@ -60,6 +65,10 @@ class AdminExit(IntEnum):
     RESTART_NEEDED = 7
     #: No built-in Sysmon and none installed.
     SYSMON_UNAVAILABLE = 8
+    #: The service is installed but not running.
+    SERVICE_STOPPED = 9
+    #: A security fix (or its undo) was refused, not accepted by Windows, or failed.
+    FIX_NOT_MADE = 10
     #: Not an exit code of ours: Windows' ERROR_CANCELLED, when the prompt was declined.
     DECLINED = 1223
 
@@ -77,8 +86,9 @@ MESSAGES = {
         "list`, or undo it without Prohori with `prohori respond recovery-script`"
     ),
     AdminExit.DATA_IN_USE: (
-        "quarantined files or disabled startup entries are still recorded; restore or keep them "
-        "(`prohori respond undo ID`) before removing the data folder"
+        "quarantined files, disabled startup entries or security fixes are still recorded; undo "
+        "or keep them (`prohori respond undo ID`, `prohori checkup fix --undo ID`) before "
+        "removing the data folder, which holds what they changed"
     ),
     AdminExit.ALREADY_INSTALLED: "the Prohori service is already installed",
     AdminExit.NOT_INSTALLED: "the Prohori service is not installed",
@@ -90,6 +100,10 @@ MESSAGES = {
         "this Windows has no built-in Sysmon and none is installed; install the latest Windows "
         "updates, or Sysmon from Microsoft Sysinternals, then run the command again"
     ),
+    AdminExit.SERVICE_STOPPED: (
+        "the Prohori service is not running; start it with `prohori service start`"
+    ),
+    AdminExit.FIX_NOT_MADE: "the change was not made; `prohori checkup fix --list` says why",
     AdminExit.DECLINED: "the administrator prompt was declined; nothing changed",
 }
 
@@ -143,6 +157,9 @@ class Control(Protocol):
 
     def apply_sysmon(self, binary: Path, config: Path, *, install: bool, accept_eula: bool) -> None:
         """Install Sysmon with ``config``, or replace its configuration."""
+
+    def checkup_fix(self, fix_id: str, *, undo: bool) -> dict[str, Any]:
+        """Ask the running service to make (or undo) a fix and wait; the job's result."""
 
 
 @dataclass
@@ -226,7 +243,22 @@ def sysmon(control: Control, *, accept_eula: bool) -> Outcome:
     return Outcome(AdminExit.OK)
 
 
-ACTIONS = ("install", "start", "stop", "uninstall", "sysmon")
+def checkup_fix(control: Control, fix_id: str | None, *, undo: bool) -> Outcome:
+    """Make (or undo) one security fix through the running service."""
+    if fix_id not in FIXES:
+        return Outcome(AdminExit.USAGE, [f"no fix {fix_id!r}"])
+    state = control.query()
+    if not state.installed:
+        return Outcome(AdminExit.NOT_INSTALLED)
+    if state.state != "running":
+        return Outcome(AdminExit.SERVICE_STOPPED)
+    result = control.checkup_fix(fix_id, undo=undo)
+    if not result.get("ok"):
+        return Outcome(AdminExit.FIX_NOT_MADE, [str(result.get("detail", ""))[:300]])
+    return Outcome(AdminExit.OK)
+
+
+ACTIONS = ("install", "start", "stop", "uninstall", "sysmon", "checkup-fix")
 
 
 def parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -237,6 +269,8 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--no-start", action="store_true")
     parser.add_argument("--remove-data", action="store_true")
     parser.add_argument("--accept-eula", action="store_true")
+    parser.add_argument("--fix")
+    parser.add_argument("--undo", action="store_true")
     args = parser.parse_args(list(argv))
     if (args.action == "install") != (args.source is not None):
         parser.error("--source is for install, and install needs it")
@@ -266,6 +300,8 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = stop(control)
         elif args.action == "sysmon":
             outcome = sysmon(control, accept_eula=args.accept_eula)
+        elif args.action == "checkup-fix":
+            outcome = checkup_fix(control, args.fix, undo=args.undo)
         else:
             outcome = uninstall(control, remove_data=args.remove_data)
     except Exception:
@@ -283,6 +319,8 @@ def admin_arguments(
     user_sid: str | None = None,
     start: bool = True,
     remove_data: bool = False,
+    fix: str | None = None,
+    undo: bool = False,
 ) -> list[str]:
     """The arguments of ``prohori-service.exe --admin ...`` for one action."""
     args = ["--admin", action]
@@ -294,6 +332,10 @@ def admin_arguments(
         args.append("--no-start")
     if remove_data:
         args.append("--remove-data")
+    if fix is not None:
+        args += ["--fix", fix]
+    if undo:
+        args.append("--undo")
     return args
 
 

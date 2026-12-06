@@ -63,6 +63,8 @@ from prohori.endpoint.service.layout import (
 #: Windows service (R8, R12).
 SCM_BLOCKED = False
 RESTART_AFTER_MS = 5000
+#: How long the administrator step waits for a security fix to finish.
+FIX_TIMEOUT = 15 * 60
 
 
 class InstallError(Exception):
@@ -383,15 +385,43 @@ class SystemControl:
 
         if not self.layout.audit_dir.is_dir():
             return []
+        from prohori.endpoint.audit import read_records
+        from prohori.endpoint.checkup.fixes import Journal
+
         journal = load_journal(self.layout.audit_dir)
-        return [
+        found = [
             a.as_dict()
             for a in journal.actions.values()
             if a.in_effect and a.action not in CONTAINMENT
         ]
+        fixes = Journal.replay(read_records(self.layout.audit_dir))
+        return found + [{**a.as_dict(), "action": f"fix {a.fix}"} for a in fixes.in_effect()]
 
     def remove(self, *, keep_data: bool) -> None:
         uninstall(self.layout, keep_data=keep_data)
+
+    # ------------------------------------------------------------------ fixes (step 47b)
+
+    def checkup_fix(self, fix_id: str, *, undo: bool) -> dict[str, Any]:
+        from prohori.endpoint.service.pipe import PipeClient
+
+        client = PipeClient()
+        answer = client.send("checkup_fix", id=fix_id, undo=undo)
+        if not answer.ok:
+            return {"ok": False, "detail": answer.message}
+        number = (answer.result or {}).get("job")
+        deadline = time.monotonic() + FIX_TIMEOUT
+        while time.monotonic() < deadline:
+            time.sleep(0.5)
+            status = client.send("checkup_fixes")
+            if not status.ok:
+                return {"ok": False, "detail": status.message}
+            job = next((j for j in status.result["jobs"] if j["job"] == number), None)
+            if job is None:
+                return {"ok": False, "detail": "the service no longer knows the job"}
+            if not job["running"]:
+                return dict(job["result"] or {"ok": False, "detail": "no result"})
+        return {"ok": False, "detail": "the fix did not finish in time"}
 
     # ------------------------------------------------------------------ Sysmon (step 46b)
 

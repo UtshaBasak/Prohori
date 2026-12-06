@@ -166,7 +166,14 @@ def test_an_answer_too_large_becomes_an_error(rig: Rig, monkeypatch: pytest.Monk
 
 def test_exactly_the_weakening_commands_need_elevation() -> None:
     elevated = {name for name, (_handler, needs) in COMMANDS.items() if needs}
-    assert elevated == {"undo", "release_all", "reset_breaker", "reload_policy", "stop"}
+    assert elevated == {
+        "undo",
+        "release_all",
+        "reset_breaker",
+        "reload_policy",
+        "stop",
+        "checkup_fix",
+    }
 
 
 @pytest.mark.parametrize("cmd", ["undo", "release_all", "reset_breaker", "reload_policy", "stop"])
