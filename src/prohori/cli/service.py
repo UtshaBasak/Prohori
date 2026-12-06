@@ -263,7 +263,7 @@ def install_command(
         typer.echo("It is running. Check it any time with: prohori service status")
 
 
-def _installed_executable() -> Path:
+def installed_executable() -> Path:
     """The installed service's own executable, from the service control manager; refused if it
     is not a Prohori executable in the install folder."""
     state = query_service()
@@ -284,7 +284,7 @@ def _installed_executable() -> Path:
 @service_app.command("start")
 def start_command() -> None:
     """Start the installed service (asks for the administrator prompt)."""
-    executable = _installed_executable()
+    executable = installed_executable()
     _admin(executable, ["--admin", "start"], "The Prohori service is running.")
 
 
@@ -294,7 +294,7 @@ def stop_command(yes: YesOption = False) -> None:
 
     Nothing watches the PC until it is started again; actions in effect stay in effect.
     """
-    executable = _installed_executable()
+    executable = installed_executable()
     typer.echo("While the service is stopped, nothing watches this PC.")
     _confirm("Stop the Prohori service?", yes)
     _admin(executable, ["--admin", "stop"], "The Prohori service is stopped.")
@@ -326,7 +326,7 @@ def uninstall_command(
     if that fails, nothing is removed. Quarantined files and disabled startup entries stay as
     they are, and the data folder with the audit log is kept unless --remove-data.
     """
-    executable = _installed_executable()
+    executable = installed_executable()
     actions = _actions_in_effect()
     containment = [a for a in actions if a.get("action") in CONTAINMENT]
     kept = [a for a in actions if a.get("action") not in CONTAINMENT]
@@ -410,7 +410,7 @@ def sysmon_command(
         if step is not Plan.UNAVAILABLE:
             typer.echo("Set it up for Prohori: prohori service sysmon --install")
         return
-    executable = _installed_executable()
+    executable = installed_executable()
     if step is Plan.UNAVAILABLE:
         typer.echo(f"error: {admin.message(admin.AdminExit.SYSMON_UNAVAILABLE)}", err=True)
         raise typer.Exit(ExitCode.SERVICE_FAILED)

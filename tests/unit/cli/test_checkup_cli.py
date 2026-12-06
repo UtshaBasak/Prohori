@@ -4,16 +4,24 @@
 
 import json
 import sys
+from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from prohori.cli import app
 from prohori.cli import checkup as checkup_cli
+from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.checkup import CHECK_IDS, Facts
 from prohori.endpoint.checkup import checks as c
+from prohori.endpoint.service import LoopbackClient
+from prohori.endpoint.service.layout import ServiceState
+from tests.unit.cli.test_service_cli import INSTALLED
 from tests.unit.endpoint.test_checkup import DENIED, HOME_24H2_OLD, facts
+from tests.unit.endpoint.test_service_hardening import ADMIN, USER
+from tests.unit.endpoint.test_service_hardening import Rig as HardeningRig
 
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
 
@@ -107,3 +115,100 @@ def test_other_systems_are_told_it_is_for_windows() -> None:
     done = runner.invoke(app, ["checkup"])
     assert done.exit_code == ExitCode.USAGE
     assert "runs on Windows only" in done.output
+
+
+# ---------------------------------------------------------------- fixes (step 47b)
+
+
+class FixRig(HardeningRig):
+    calls: list[list[str]]
+
+
+@pytest.fixture
+def service(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[FixRig]:
+    """A running service core with a fake hardener; the administrator step drives it."""
+    rig = FixRig(tmp_path)
+    monkeypatch.setattr(
+        service_cli, "connect_service", lambda: LoopbackClient(rig.core.handle, USER)
+    )
+    monkeypatch.setattr(
+        service_cli,
+        "query_service",
+        lambda: ServiceState(installed=True, state="running", command_line=INSTALLED),
+    )
+    calls: list[list[str]] = []
+
+    def admin_step(_executable: Path, args: list[str]) -> int:
+        calls.append(args)
+        fix_id = args[args.index("--fix") + 1]
+        answer = LoopbackClient(rig.core.handle, ADMIN).send(
+            "checkup_fix", id=fix_id, undo="--undo" in args
+        )
+        assert rig.core.hardening is not None
+        rig.core.hardening.wait(10)
+        job = rig.core.hardening.jobs[-1]
+        return 0 if answer.ok and job.result is not None and job.result.ok else 10
+
+    monkeypatch.setattr(service_cli, "run_admin", admin_step)
+    rig.calls = calls
+    yield rig
+    rig.close()
+
+
+def test_fix_says_what_it_changes_asks_and_undoes(service: FixRig) -> None:
+    declined = runner.invoke(app, ["checkup", "fix", "firewall"], input="n\n")
+    assert "Turn Windows Firewall on for every profile. It changes:" in declined.output
+    assert "Firewall, Public profile" in declined.output
+    assert "Note: Programs that wait for connections" in declined.output
+    assert "Nothing changed." in declined.output
+    assert service.calls == []
+    done = runner.invoke(app, ["checkup", "fix", "firewall", "--yes"])
+    assert done.exit_code == 0, done.output
+    assert service.calls == [["--admin", "checkup-fix", "--fix", "firewall"]]
+    assert service.hardener.values["Public:Enabled"] == "True"
+    assert "done" in done.output
+    listed = runner.invoke(app, ["checkup", "fix", "--list"])
+    assert "firewall" in listed.output
+    assert "in effect" in listed.output
+    undone = runner.invoke(app, ["checkup", "fix", "--undo", "firewall", "--yes"])
+    assert undone.exit_code == 0, undone.output
+    assert "put back as it was" in undone.output
+    assert service.hardener.values["Public:Enabled"] == "False"
+
+
+def test_a_fix_windows_refuses_fails_with_the_reason(service: FixRig) -> None:
+    service.hardener.ignore.add("Public:Enabled")
+    done = runner.invoke(app, ["checkup", "fix", "firewall", "--yes", "-f", "json"])
+    assert done.exit_code == ExitCode.SERVICE_FAILED
+    data = json.loads(done.stdout)
+    assert data["job"]["result"]["outcome"] == "not_accepted"
+    assert "checkup fix --list" in done.stderr
+
+
+def test_fix_refusals_before_anything_runs(
+    service: FixRig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unknown = runner.invoke(app, ["checkup", "fix", "defender-tamper"])
+    assert unknown.exit_code == ExitCode.USAGE
+    assert "no fix for 'defender-tamper'" in unknown.output
+    monkeypatch.setenv("SESSIONNAME", "RDP-Tcp#3")
+    remote = runner.invoke(app, ["checkup", "fix", "remote-desktop", "--yes"])
+    assert remote.exit_code == ExitCode.USAGE
+    assert "Remote Desktop session" in remote.output
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    down = runner.invoke(app, ["checkup", "fix", "autorun", "--yes"])
+    assert down.exit_code == ExitCode.SERVICE_DOWN
+    assert service.calls == []
+    offline = runner.invoke(app, ["checkup", "fix", "--list", "-f", "json"])
+    assert len(json.loads(offline.stdout)["fixes"]) >= 20
+
+
+def test_the_checkup_points_to_fixes(scripted: list[Facts]) -> None:
+    scripted[0] = facts({f"reg:{c.REG_SCRIPT_BLOCK}": None, f"reg:{c.REG_SECURE_BOOT}": 0})
+    done = runner.invoke(app, ["checkup"])
+    assert "Prohori can do it: prohori checkup fix script-block-logging" in done.output
+    assert "fix secure-boot" not in done.output
+    data = json.loads(runner.invoke(app, ["checkup", "-f", "json"]).output)
+    fixes = {r["id"]: r["fix"] for r in data["results"]}
+    assert fixes["script-block-logging"] == "script-block-logging"
+    assert fixes["secure-boot"] is None

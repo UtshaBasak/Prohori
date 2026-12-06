@@ -161,7 +161,8 @@ jobs:
           PROHORI_SERVICE_BUILD: ${{ runner.temp }}\build\prohori-service
         run: >-
           uv run pytest tests_live/test_service_cli_live.py tests_live/test_service_live.py
-          tests_live/test_sensors_live.py tests_live/test_sysmon_live.py -v -s -p no:cacheprovider
+          tests_live/test_sensors_live.py tests_live/test_sysmon_live.py
+          tests_live/test_checkup_fix_live.py -v -s -p no:cacheprovider
       - name: Prohori's errors in the Windows event log
         if: failure()
         shell: powershell

@@ -34,6 +34,9 @@ import win32evtlogutil
 import win32service
 import win32serviceutil
 
+from prohori.endpoint.checkup import Status, run_checks
+from prohori.endpoint.checkup.harden_windows import WindowsHardener
+from prohori.endpoint.checkup.windows import collect
 from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
@@ -114,10 +117,25 @@ def self_check() -> dict[str, Any]:
     }
 
 
+def check_again(fix_id: str) -> Status | None:
+    """Run one check of the checkup again, as the service sees it, after a fix."""
+    try:
+        (result,) = run_checks(collect(), [fix_id])
+    except Exception:
+        return None
+    return result.status
+
+
 def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
     def open_service_core() -> ServiceCore:
         acl.secure_data(layout)
-        return open_core(WindowsOS(), layout, outside_code=outside(code_origins(), install_root()))
+        return open_core(
+            WindowsOS(),
+            layout,
+            outside_code=outside(code_origins(), install_root()),
+            hardener=WindowsHardener(),
+            verify=check_again,
+        )
 
     def open_server(core: ServiceCore) -> PipeServer:
         return PipeServer(core.handle, user_sid=installing_user())

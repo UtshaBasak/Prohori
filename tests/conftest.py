@@ -103,7 +103,7 @@ def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may read the event logs of the PC running the tests, or look at or change its
     Sysmon (R8): subscribing to a real channel, checking the real logging settings or calling
     the Sysmon functions fails, so a test that forgets its fakes fails instead of reading the
-    developer's Security log. The same goes for the security checkup's readings."""
+    developer's Security log. The same goes for the security checkup's readings and fixes."""
     if sys.platform == "win32":
         from prohori.endpoint.sensors import winevent
 
@@ -114,6 +114,9 @@ def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
         from prohori.endpoint.checkup import windows as checkup_windows
 
         monkeypatch.setattr(checkup_windows, "COLLECT_BLOCKED", True)
+        from prohori.endpoint.checkup import harden_windows
+
+        monkeypatch.setattr(harden_windows, "HARDEN_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

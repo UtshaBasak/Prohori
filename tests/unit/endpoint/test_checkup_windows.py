@@ -177,3 +177,157 @@ def test_the_audit_policy_without_rights_needs_an_administrator(
     )
     unblocked.setattr(winevent, "audit_success", lambda _guid: True)
     assert reader.process_creation_audit(False) is True
+
+
+# ---------------------------------------------------------------- the hardener (step 47b)
+
+from prohori.endpoint.checkup import harden_windows
+from prohori.endpoint.checkup.fixes import FIXES, Kind, Setting
+
+
+def test_unit_tests_cannot_change_the_pc() -> None:
+    assert harden_windows.HARDEN_BLOCKED
+    hardener = harden_windows.WindowsHardener()
+    setting = FIXES["autorun"].settings[0]
+    for call in (
+        hardener.windows,
+        lambda: hardener.read(setting),
+        lambda: hardener.write(setting, None),
+    ):
+        with pytest.raises(AssertionError, match="fake Hardener"):
+            call()
+
+
+@pytest.fixture
+def commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    monkeypatch.setattr(harden_windows, "HARDEN_BLOCKED", False)
+    seen: list[list[str]] = []
+    answers = {"Get-MpPreference": "1", "wevtutil": "maxSize: 20971520", "Get-NetFirewall": "False"}
+
+    def fake_run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        text = " ".join(args)
+        if "-EncodedCommand" in args:
+            import base64
+
+            text = base64.b64decode(args[-1]).decode("utf-16-le")
+        seen.append([*args[:-1], text] if "-EncodedCommand" in args else args)
+        out = next((v for k, v in answers.items() if k in text), "")
+        return subprocess.CompletedProcess(args, 0, out, "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    return seen
+
+
+def test_powershell_settings_are_built_from_the_fix_list(commands: list[list[str]]) -> None:
+    hardener = harden_windows.WindowsHardener()
+    assert hardener.read(FIXES["defender-pua"].settings[0]) == 1
+    hardener.write(FIXES["defender-realtime"].settings[0], False)
+    hardener.write(FIXES["firewall-logging"].settings[2], "True")
+    assert hardener.read(FIXES["firewall-logging"].settings[2]) == "False"
+    rule = FIXES["asr-rules"].settings[0]
+    hardener.write(rule, 1)
+    hardener.write(rule, None)
+    hardener.write(FIXES["smb1"].settings[0], "Disabled")
+    hardener.write(FIXES["smb1"].settings[0], "Enabled")
+    assert hardener.read(FIXES["security-log-size"].settings[0]) == 20971520
+    hardener.write(FIXES["security-log-size"].settings[0], 134217728)
+    scripts = [c[-1] for c in commands]
+    assert any("Set-MpPreference -DisableRealtimeMonitoring $false" in s for s in scripts)
+    assert any(
+        "Set-NetFirewallProfile -Name Public -PolicyStore PersistentStore -LogBlocked True" in s
+        for s in scripts
+    )
+    assert any(
+        f"Add-MpPreference -AttackSurfaceReductionRules_Ids {rule.target}" in s for s in scripts
+    )
+    assert any(
+        f"Remove-MpPreference -AttackSurfaceReductionRules_Ids {rule.target}" in s for s in scripts
+    )
+    assert any(
+        "Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -NoRestart" in s
+        for s in scripts
+    )
+    assert not any("-Remove" in s.replace("Remove-MpPreference", "") for s in scripts)
+    assert commands[-1][-2:] == ["Security", "/ms:134217728"]
+    for command in commands:
+        assert command[0].lower().startswith(str(harden_windows._system32()).lower())
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        (Setting(Kind.DEFENDER, "MAPSReporting; Remove-Item C:\\", 1, "x"), 1),
+        (Setting(Kind.DEFENDER, "MAPSReporting", 1, "x"), "2; evil"),
+        (Setting(Kind.DEFENDER, "MAPSReporting", 1, "x"), None),
+        (Setting(Kind.ASR, "not-a-rule", 1, "x"), 1),
+        (Setting(Kind.FIREWALL, "Public:DefaultInboundAction", "Allow", "x"), "Allow"),
+        (Setting(Kind.FIREWALL, "Public:Enabled", "True", "x"), "Maybe"),
+        (Setting(Kind.FEATURE, "SMB1Protocol", "Disabled", "x"), "Removed"),
+        (Setting(Kind.LOG_SIZE, "Security", 1, "x"), -5),
+        (Setting(Kind.AUDIT, "not-a-guid", None, "x"), {"success": True}),
+        (Setting(Kind.REGISTRY, r"HKCU\Software\X\Y", None, "x"), {"type": "dword", "data": 1}),
+        (Setting(Kind.REGISTRY, r"HKLM\Software\X\Y", None, "x"), {"type": "binary", "data": 1}),
+        (Setting(Kind.REGISTRY, r"HKLM\Software\X\Y", None, "x"), {"type": "dword", "data": "1"}),
+    ],
+)
+def test_values_outside_the_fix_list_are_refused(
+    commands: list[list[str]], setting: Setting, value: object
+) -> None:
+    with pytest.raises(harden_windows.HardenError):
+        harden_windows.WindowsHardener().write(setting, value)
+    assert commands == []
+
+
+def test_registry_values_keep_their_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(harden_windows, "HARDEN_BLOCKED", False)
+    store: dict[str, tuple[object, int]] = {}
+
+    class Handle:
+        def __enter__(self) -> "Handle":
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+    monkeypatch.setattr(winreg, "OpenKey", lambda *_a: Handle())
+    monkeypatch.setattr(winreg, "CreateKeyEx", lambda *_a: Handle())
+
+    def query(_h: Handle, name: str) -> tuple[object, int]:
+        if name not in store:
+            raise FileNotFoundError
+        return store[name]
+
+    def delete(_h: Handle, name: str) -> None:
+        if name not in store:
+            raise FileNotFoundError
+        del store[name]
+
+    monkeypatch.setattr(winreg, "QueryValueEx", query)
+    monkeypatch.setattr(
+        winreg, "SetValueEx", lambda _h, name, _r, kind, data: store.update({name: (data, kind)})
+    )
+    monkeypatch.setattr(winreg, "DeleteValue", delete)
+    hardener = harden_windows.WindowsHardener()
+    setting = FIXES["script-block-logging"].settings[0]
+    assert hardener.read(setting) is None
+    hardener.write(setting, {"type": "dword", "data": 1})
+    assert hardener.read(setting) == {"type": "dword", "data": 1}
+    hardener.write(setting, None)
+    hardener.write(setting, None)  # deleting what is gone is fine
+    assert hardener.read(setting) is None
+    smartscreen = FIXES["smartscreen"].settings[0]
+    hardener.write(smartscreen, {"type": "string", "data": "Warn"})
+    assert hardener.read(smartscreen) == {"type": "string", "data": "Warn"}
+    store["SmartScreenEnabled"] = (b"\x00", winreg.REG_BINARY)
+    assert hardener.read(smartscreen) == {"type": "other", "data": None}
+
+
+def test_a_tool_that_fails_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(harden_windows, "HARDEN_BLOCKED", False)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda args, **_k: subprocess.CompletedProcess(args, 1, "", "Access is denied."),
+    )
+    with pytest.raises(harden_windows.HardenError, match="Access is denied"):
+        harden_windows.WindowsHardener().write(FIXES["defender-pua"].settings[0], 1)

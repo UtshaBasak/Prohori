@@ -20,6 +20,10 @@ point takes one lock, because those calls come from different threads.
   weaken protection or change what Prohori did (undo, release, resetting the self-limit,
   reloading the policy, stopping) need an elevated caller; reading the status and the actions
   does not.
+- **Security fixes** (step 47b): ``checkup_fix`` (elevated) starts a fix or its undo on a
+  thread of its own and answers at once; ``checkup_fixes`` (any user) says how it went and which
+  fixes are in effect. The job writes ``hardening`` records under the core's lock, so events go
+  on being evaluated while it works.
 - **The policy file is the only source of truth.** Changing the mode or an allow entry means
   editing the policy file (which only administrators can change) and asking for a reload; an
   invalid file is refused and the policy in force stays.
@@ -34,10 +38,12 @@ from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
 from prohori.endpoint.audit import AuditLog, read_records
+from prohori.endpoint.checkup.fixes import FIXES, Hardener, Journal, Verify
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import DEFAULT_POLICY, Policy, PolicyFileError, load_policy
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
+from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.protocol import PROTOCOL_VERSION, ErrorCode, Request, Response
 from prohori.rules import CompiledRule
 from prohori.schema import Alert, Event
@@ -123,6 +129,8 @@ class ServiceCore:
         heartbeat_interval: timedelta = DEFAULT_HEARTBEAT,
         expire_every: timedelta = DEFAULT_EXPIRE_EVERY,
         engine_options: dict[str, Any] | None = None,
+        hardener: Hardener | None = None,
+        verify: Verify | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -142,6 +150,25 @@ class ServiceCore:
         self._last_expire = self.started
         #: The live sensors' status (set by the runner when it starts them), shown by ``status``.
         self.sensor_status: Callable[[], dict[str, Any]] | None = None
+        self.hardening: Hardening | None = None
+        if hardener is not None:
+            self.hardening = Hardening(
+                hardener,
+                verify or _no_verify,
+                self._record_hardening,
+                Journal.replay(read_records(audit.directory)),
+                self.lock,
+                machine.now,
+            )
+
+    def _record_hardening(self, data: dict[str, Any]) -> str:
+        return self.audit.append("hardening", data).time
+
+    def wait_for_fixes(self, timeout: float) -> None:
+        """Let a running fix finish before the service stops (not under the core's lock: the
+        fix needs it to record its outcome)."""
+        if self.hardening is not None:
+            self.hardening.wait(timeout)
 
     # ------------------------------------------------------------------ life cycle
 
@@ -282,6 +309,10 @@ class ServiceCore:
         }
 
 
+def _no_verify(_fix_id: str) -> None:
+    return None
+
+
 def _undo_results(results: list[UndoResult]) -> list[dict[str, Any]]:
     return [
         {"id": r.record.id, "action": r.record.action, "ok": r.ok, "detail": r.detail}
@@ -333,6 +364,30 @@ def _cmd_stop(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN40
     return {"stopping": True}
 
 
+def _hardening(core: ServiceCore) -> Hardening:
+    if core.hardening is None:
+        raise CommandError(ErrorCode.FAILED, "this service cannot make security fixes")
+    return core.hardening
+
+
+def _cmd_checkup_fix(core: ServiceCore, request: Request, caller: Caller) -> Any:  # noqa: ANN401
+    fix_id = request.args.get("id")
+    undo = request.args.get("undo", False)
+    if not isinstance(fix_id, str) or fix_id not in FIXES:
+        raise CommandError(ErrorCode.NOT_FOUND, f"no fix {fix_id!r}")
+    if not isinstance(undo, bool):
+        raise CommandError(ErrorCode.BAD_REQUEST, "undo must be true or false")
+    try:
+        job = _hardening(core).start(fix_id, undo=undo, user=caller.user)
+    except BusyError as error:
+        raise CommandError(ErrorCode.FAILED, str(error)) from None
+    return job.as_dict()
+
+
+def _cmd_checkup_fixes(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    return _hardening(core).status()
+
+
 #: Every command, and whether it needs an elevated caller.
 COMMANDS: dict[str, tuple[Handler, bool]] = {
     "ping": (_cmd_ping, False),
@@ -343,4 +398,6 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "reset_breaker": (_cmd_reset_breaker, True),
     "reload_policy": (_cmd_reload_policy, True),
     "stop": (_cmd_stop, True),
+    "checkup_fix": (_cmd_checkup_fix, True),
+    "checkup_fixes": (_cmd_checkup_fixes, False),
 }

@@ -14,6 +14,7 @@ from prohori.endpoint.service.admin import (
     ACTIONS,
     AdminExit,
     admin_arguments,
+    checkup_fix,
     command_line,
     install,
     message,
@@ -92,6 +93,12 @@ class FakeControl:
 
     def apply_sysmon(self, binary: Path, config: Path, *, install: bool, accept_eula: bool) -> None:
         self._call(f"apply {binary.name} {'-i' if install else '-c'} eula={accept_eula}")
+
+    fix_result: dict[str, Any] = field(default_factory=lambda: {"ok": True, "detail": "done"})
+
+    def checkup_fix(self, fix_id: str, *, undo: bool) -> dict[str, Any]:
+        self._call(f"fix {fix_id} undo={undo}")
+        return self.fix_result
 
 
 def _running() -> FakeControl:
@@ -209,7 +216,7 @@ def test_every_code_has_a_message() -> None:
         assert message(code)
     assert "declined" in message(1223)
     assert "code 77" in message(77)
-    assert set(ACTIONS) == {"install", "start", "stop", "uninstall", "sysmon"}
+    assert set(ACTIONS) == {"install", "start", "stop", "uninstall", "sysmon", "checkup-fix"}
 
 
 # ---------------------------------------------------------------------- Sysmon (step 46b)
@@ -277,3 +284,33 @@ def test_sysmon_needs_the_service_and_its_configuration() -> None:
     assert run(["sysmon", "--accept-eula"], FakeControl()) == AdminExit.NOT_INSTALLED
     assert run(["sysmon", "--accept-eula"], _installed(config=None)) == AdminExit.FAILED
     assert run(["sysmon", "--accept-eula"], _installed(builtin=None)) == AdminExit.FAILED
+
+
+def test_checkup_fix_goes_through_the_running_service() -> None:
+    control = _running()
+    assert checkup_fix(control, "autorun", undo=False).code is AdminExit.OK
+    assert checkup_fix(control, "autorun", undo=True).code is AdminExit.OK
+    assert control.calls == ["fix autorun undo=False", "fix autorun undo=True"]
+
+
+def test_checkup_fix_refusals() -> None:
+    assert checkup_fix(_running(), "defender-tamper", undo=False).code is AdminExit.USAGE
+    assert checkup_fix(_running(), None, undo=False).code is AdminExit.USAGE
+    assert checkup_fix(FakeControl(), "autorun", undo=False).code is AdminExit.NOT_INSTALLED
+    stopped = FakeControl(state=ServiceState(installed=True, state="stopped"))
+    assert checkup_fix(stopped, "autorun", undo=False).code is AdminExit.SERVICE_STOPPED
+    refused = _running()
+    refused.fix_result = {"ok": False, "detail": "Windows did not take the change"}
+    outcome = checkup_fix(refused, "autorun", undo=False)
+    assert outcome.code is AdminExit.FIX_NOT_MADE
+    assert outcome.notes == ["Windows did not take the change"]
+
+
+def test_checkup_fix_arguments_and_run() -> None:
+    args = admin_arguments("checkup-fix", fix="firewall-logging", undo=True)
+    assert args == ["--admin", "checkup-fix", "--fix", "firewall-logging", "--undo"]
+    control = _running()
+    assert run(args[1:], control) == AdminExit.OK
+    assert control.calls == ["fix firewall-logging undo=True"]
+    assert "not running" in message(AdminExit.SERVICE_STOPPED)
+    assert "checkup fix --list" in message(AdminExit.FIX_NOT_MADE)

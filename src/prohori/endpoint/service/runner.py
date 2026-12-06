@@ -25,6 +25,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from prohori.endpoint.audit import AuditLog, FileKeyStore
+from prohori.endpoint.checkup.fixes import Hardener, Verify
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import Layout
@@ -42,6 +43,8 @@ PBT_APMRESUMESUSPEND = 7
 PBT_APMRESUMEAUTOMATIC = 18
 #: How long the loop waits for live events before it looks at the clock again.
 POLL_SECONDS = 0.05
+#: How long a stop waits for a security fix that is running to finish.
+FIX_WAIT_SECONDS = 60.0
 
 
 class Control(StrEnum):
@@ -168,6 +171,7 @@ class ServiceRunner:
                     if server is not None:
                         server.stop()
             finally:
+                core.wait_for_fixes(FIX_WAIT_SECONDS)
                 core.on_stop(self.reason)
                 core.audit.close()
 
@@ -190,6 +194,8 @@ def open_core(
     rules: Sequence[CompiledRule] | None = None,
     outside_code: Sequence[str] = (),
     fsync: bool = True,
+    hardener: Hardener | None = None,
+    verify: Verify | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -212,6 +218,8 @@ def open_core(
                 "snapshot_dir": str(layout.snapshot_dir),
                 "own_pids": frozenset({os.getpid()}),
             },
+            hardener=hardener,
+            verify=verify,
         )
     except BaseException:
         audit.close()

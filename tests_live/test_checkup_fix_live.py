@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Two security fixes made and undone by the installed service on a disposable GitHub Windows
+runner (R8), never on anyone's PC (R12). Run by the ``Service live`` job; skipped without
+``PROHORI_SERVICE_BUILD``.
+
+- **Script block logging** (a registry value): made by ``prohori-service.exe --admin
+  checkup-fix``, the way the administrator prompt runs it; the check is then OK; the undo deletes
+  the value again (it did not exist before), rather than writing 0.
+- **Firewall logging** (``Set-NetFirewallProfile``): made and undone through ``prohori checkup
+  fix`` with ``PROHORI_ALWAYS_PROMPT=1``, so the command takes the same path as from an ordinary
+  prompt (the runner's administrator is never asked, so the prompt passes by itself).
+
+Both are reversible at once, need no restart and break nothing. The audit log must hold every
+step, and the fixes must be listed while in effect.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from typer.testing import CliRunner
+
+from tests_live.conftest import LIVE
+
+if not LIVE:  # a second guard, should the collection rule ever change
+    pytest.skip("live Windows tests run only on GitHub Windows runners", allow_module_level=True)
+
+BUILD = os.environ.get("PROHORI_SERVICE_BUILD")
+if not BUILD:
+    pytest.skip("PROHORI_SERVICE_BUILD names no service build", allow_module_level=True)
+
+assert sys.platform == "win32"  # mypy: the rest of this module is Windows only
+
+import winreg
+
+from prohori.cli import app
+from prohori.endpoint.audit import read_records
+from prohori.endpoint.checkup import Status, run_checks
+from prohori.endpoint.checkup.windows import collect
+from prohori.endpoint.service import acl, installer, pipe
+from prohori.endpoint.service.admin import AdminExit
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT
+
+runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
+POWERSHELL = (
+    Path(os.environ.get("SYSTEMROOT", "C:\\Windows"))
+    / "System32"
+    / ("WindowsPowerShell\\v1.0\\powershell.exe")
+)
+SCRIPT_BLOCK_KEY = r"SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
+
+
+def _script_block_value() -> object:
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SCRIPT_BLOCK_KEY) as key:
+            return winreg.QueryValueEx(key, "EnableScriptBlockLogging")[0]
+    except FileNotFoundError:
+        return None
+
+
+def _log_blocked(store: str = "PersistentStore") -> dict[str, str]:
+    done = subprocess.run(
+        [
+            str(POWERSHELL),
+            "-NoProfile",
+            "-Command",
+            f"Get-NetFirewallProfile -PolicyStore {store} | ForEach-Object "
+            '{ "$($_.Name)=$($_.LogBlocked)" }',
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+        timeout=120,
+    )
+    return dict(line.split("=", 1) for line in done.stdout.split() if "=" in line)
+
+
+def _check(check_id: str) -> Status:
+    (result,) = run_checks(collect(), [check_id])
+    print(f"{check_id}: {result.status.value} ({result.state})")
+    return result.status
+
+
+def _hardening() -> list[dict[str, Any]]:
+    return [r["data"] for r in read_records(DEFAULT_LAYOUT.audit_dir) if r["kind"] == "hardening"]
+
+
+def _executable() -> Path:
+    executable = DEFAULT_LAYOUT.installed(installer.query().command_line)
+    assert executable is not None
+    return executable
+
+
+@pytest.fixture(scope="module")
+def service() -> Iterator[dict[str, Any]]:
+    assert not installer.query().installed, "the runner already has a Prohori service"
+    baseline = {"script_block": _script_block_value(), "log_blocked": _log_blocked()}
+    print(f"before: {baseline}")
+    acl.enable_privileges()
+    installer.install(Path(BUILD or ""), pipe.current_user_sid())
+    installer.start()
+    deadline = time.monotonic() + 120
+    while not pipe.service_available() and time.monotonic() < deadline:
+        time.sleep(1)
+    try:
+        yield baseline
+    finally:
+        installer.uninstall(keep_data=False)
+
+
+def test_script_block_logging_fixed_and_undone_by_the_admin_step(service: dict[str, Any]) -> None:
+    assert service["script_block"] is None  # the runner's baseline, seen in 47a
+    exe = str(_executable())
+    done = subprocess.run(
+        [exe, "--admin", "checkup-fix", "--fix", "script-block-logging"], check=False, timeout=900
+    )
+    assert done.returncode == AdminExit.OK
+    assert _script_block_value() == 1
+    assert _check("script-block-logging") is Status.OK
+    listed = pipe.PipeClient().send("checkup_fixes")
+    assert [a["fix"] for a in listed.result["in_effect"]] == ["script-block-logging"]
+    undone = subprocess.run(
+        [exe, "--admin", "checkup-fix", "--fix", "script-block-logging", "--undo"],
+        check=False,
+        timeout=900,
+    )
+    assert undone.returncode == AdminExit.OK
+    assert _script_block_value() is None  # deleted again, not set to 0
+    assert _check("script-block-logging") is Status.WEAK
+    phases = [d["phase"] for d in _hardening()]
+    assert phases == ["intent", "done", "undo_intent", "undone"]
+
+
+def test_firewall_logging_fixed_and_undone_through_the_command(service: dict[str, Any]) -> None:
+    before = service["log_blocked"]
+    print(f"LogBlocked before: {before}")
+    os.environ["PROHORI_ALWAYS_PROMPT"] = "1"
+    try:
+        done = runner.invoke(app, ["checkup", "fix", "firewall-logging", "--yes"])
+        print(done.output)
+        assert done.exit_code == 0
+        assert set(_log_blocked("ActiveStore").values()) == {"True"}
+        assert _check("firewall-logging") is Status.OK
+        listed = runner.invoke(app, ["checkup", "fix", "--list", "-f", "json"])
+        in_effect = json.loads(listed.stdout)["in_effect"]
+        assert [a["fix"] for a in in_effect] == ["firewall-logging"]
+        undone = runner.invoke(app, ["checkup", "fix", "--undo", "firewall-logging", "--yes"])
+        print(undone.output)
+        assert undone.exit_code == 0
+    finally:
+        os.environ.pop("PROHORI_ALWAYS_PROMPT", None)
+    assert _log_blocked() == before
+    assert _check("firewall-logging") is Status.WEAK
+    last = _hardening()[-1]
+    assert last["phase"] == "undone"
+
+
+def test_a_fix_windows_already_has_changes_nothing(service: dict[str, Any]) -> None:
+    exe = str(_executable())
+    count = len(_hardening())
+    done = subprocess.run(
+        [exe, "--admin", "checkup-fix", "--fix", "smb1"], check=False, timeout=900
+    )
+    assert done.returncode == AdminExit.OK  # SMBv1 is not installed on the runner: "already"
+    assert len(_hardening()) == count
+    job = pipe.PipeClient().send("checkup_fixes").result["jobs"][-1]
+    print(job)
+    assert job["result"]["outcome"] == "already"

@@ -243,6 +243,12 @@ class _AuditPolicy(ctypes.Structure):
 
 def audit_success(subcategory: uuid.UUID) -> bool | None:
     """Whether success auditing is on for ``subcategory`` (``None`` if it cannot be read)."""
+    flags = audit_flags(subcategory)
+    return None if flags is None else bool(flags & _POLICY_SUCCESS)
+
+
+def audit_flags(subcategory: uuid.UUID) -> int | None:
+    """The auditing flags of ``subcategory`` (1 success, 2 failure), ``None`` if unreadable."""
     _blocked()
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     query = advapi32.AuditQuerySystemPolicy
@@ -259,7 +265,7 @@ def audit_success(subcategory: uuid.UUID) -> bool | None:
     if not query(ctypes.byref(guid), 1, ctypes.byref(result)):
         return None
     try:
-        return bool(result.contents.auditing & _POLICY_SUCCESS)
+        return int(result.contents.auditing)
     finally:
         advapi32.AuditFree(result)
 
