@@ -285,6 +285,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Sysmon alerts were lost behind faster channels** (ADR-0073). Sysmon writes its events up to
+  a second late; when a Security or PowerShell event with a later time had already been
+  evaluated, the Sysmon event was dropped as late and its alert never came (one of 20 on a
+  GitHub runner). On the live path a late event now still goes through the single-event rules;
+  threshold and sequence rules skip it, and the service status counts it (`events_late`).
 - The response engine refused an alert whose time a source had rounded (Sysmon logs
   milliseconds) to just before the process's own start time; up to 1 second is now allowed,
   and the program must still match.

@@ -182,7 +182,8 @@ sensors -> Event -> rules and detectors -> Alert -> policy decision -> response 
   held up to five minutes so lines that arrive out of order are put back in order; a
   live Windows event channel delivers in time order, so endpoint events skip that wait
   and a single-event rule alerts at once. An event older than the last one evaluated
-  is counted as late and not evaluated, and the scenario harness fails on any. Responses
+  is counted as late: the single-event rules still evaluate it, the threshold and sequence
+  rules do not (ADR-0073), and the scenario harness fails on any. Responses
   are decided on alerts, never on incidents, which wait to group related alerts.
 - **The policy** decides what to do about each alert: the [decision](#how-a-decision-is-made)
   below, which `prohori policy explain` already runs.
@@ -664,7 +665,9 @@ Each channel's query selects only these events, so Windows filters the rest.
   and the channel's status says so. The very first start reads only new events.
 - **Channels race each other**, so events wait 300 ms (by their own time) and are released
   oldest first; an event that still arrives after a newer one is counted as late for its
-  channel. A storm of events cannot exhaust memory: at most 50,000 wait to be read, and any
+  channel. Sysmon often is (it writes up to a second after an event's time): its late events
+  still get their single-event alerts, but threshold and sequence rules skip them (ADR-0073);
+  the status counts them (`late` per channel, `events_late` for the rules). A storm of events cannot exhaust memory: at most 50,000 wait to be read, and any
   beyond that are dropped, counted and shown as a gap.
 - **One bad event never stops the service.** A batch that fails is recorded in the audit log and
   reading goes on; an unreadable event is counted per channel.

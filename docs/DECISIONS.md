@@ -3584,3 +3584,33 @@ writes the recorded previous values, which is safe either way). The live test ma
 two fixes on a GitHub runner (script block logging, a registry value; firewall logging,
 PowerShell), through the administrator step and through the command; the other fixes are tested
 on a fake hardener, with the real hardener's commands checked with Windows faked.
+
+## ADR-0073: Late events on the live path still reach single-event rules
+
+- **Date:** 2026-12-07
+- **Status:** Accepted
+
+**Context.** The service evaluates each event on arrival (`RuleEngine(ordered=True)`, ADR-0062)
+after a 300 ms hold that lets channels sort among themselves (ADR-0069). Sysmon writes its
+events 0.6 to 1.1 s after their time, so a Security, PowerShell or System event that is newer
+but faster is often released first, and the Sysmon event then sorts before it. The engine
+dropped such late events whole: on a GitHub runner 20 Sysmon events were late in one run and
+one of 20 encoded PowerShell starts got no alert. Holding every event as long as the slowest
+channel (System and process polling arrive after about 1.1 s) would delay every alert by about
+a second, the fast ones included.
+
+**Decision.**
+
+- In ordered mode a late event still goes through the **stateless** rules (one event, one
+  alert), which do not depend on order. Threshold and sequence rules skip it, since counting
+  out of order would change their windows. It is counted in `late_events` and in
+  `late_evaluated`; the default (reorder buffer) mode is unchanged.
+- The hold stays at 300 ms. The status shows each channel's `late` count and the service's
+  `events_late`, so a stateful rule missing a slow channel's events is visible.
+- The pipeline's "too late" warning is logged only in reorder-buffer mode: on the live path a
+  late event is expected and counted.
+
+**Consequences.** A slow channel no longer loses its single-event alerts, and alerts stay as
+fast as before. A threshold or sequence rule can still miss a late Sysmon event when other
+channels are busy; the counts show how often. A per-channel hold for stateful rules can follow
+if those counts show it matters.
