@@ -82,7 +82,7 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 | S2.4 | Indirect prompt injection | v1.4.0 | N for content routed through Prohori, P otherwise |
 | S2.5 | Compute and bandwidth hijacking | v1.6.0 | N |
 | S2.6 | Coordinated agent swarms | v1.6.0, v1.8.0 | N |
-| S2.7 | Log tampering and self-concealment | v1.3.0 | N for Prohori's log, D for Windows logs |
+| S2.7 | Log tampering and self-concealment | v1.3.0 | N for Prohori's log (PRH-WIN-010), D for Windows logs (PRH-WIN-005) |
 | S2.8 | Spear-phishing and deepfakes | v1.4.0, v1.5.0 | P; X deepfake media |
 | S3.1 | Your AI assistant deleting too much | v1.4.0 | N for guarded agents |
 | S3.2 | Configuration and registry corruption | v1.4.0 | N |
@@ -740,7 +740,8 @@ together; the live test checks the one its runner has and prints what it found.
 `prohori checkup` shows which Windows protections are on, what each one is for, and what to do
 about those that are not (ADR-0071). It only reads: nothing on the PC is changed. For most
 findings Prohori can make the change for you, with an undo (`prohori checkup fix`, below). The
-service will run the checkup daily and alert when a protection is switched off (step 47c).
+service runs the checkup every day and alerts when a protection is switched off
+([In the service](#in-the-service)).
 
 ```bash
 prohori checkup                 # every check, then what needs attention, most important first
@@ -831,6 +832,43 @@ Where each reading comes from, and which editions have it, is in ADR-0071. Smart
 suggested only where Windows can turn it back on without a reset (24H2 and 25H2 from the April
 2026 update, and 26H2); elsewhere an "off" Smart App Control is shown as N/A, with the reason.
 Unit tests never read the PC running them; the live job reads a GitHub Windows runner.
+
+### In the service
+
+The service runs the checkup a few minutes after it starts and again whenever a day has passed
+since its last run, on a thread of its own so events go on being evaluated (ADR-0074). It reads
+as SYSTEM, so every check has an answer, and reads your own settings (AutoRun, for example) from
+the account that installed it. Each run is recorded in the audit log (a `checkup` record with
+every check's status) and compared with the run before, a run from before a restart too, so a
+protection switched off while Prohori was stopped shows at the next start.
+
+| Rule | Alerts when |
+| ---- | ----------- |
+| PRH-WIN-008 (high) | A high-risk protection got weaker: real-time or tamper protection, the firewall, UAC, SMBv1 |
+| PRH-WIN-009 (medium) | A medium or low-risk one did: cloud protection, SmartScreen, memory integrity, Remote Desktop, logging |
+| PRH-WIN-007 (high) | Defender reports real-time protection turned off (event 5001), at once, from the live Defender log |
+| PRH-WIN-010 (high) | The audit log no longer verifies (below) |
+
+Only a drop alerts: OK to weak or at risk, weak to at risk. The first run is a baseline (what is
+off then is shown by `prohori checkup`, not alerted); a check that cannot be read in one run
+keeps its last status, so OK, then unknown, then weak still alerts. Left out, and recorded with
+the reason: signatures and Windows Update going out of date (nobody switched them off), changes
+made with `prohori checkup fix` or its undo, and real-time protection when Defender's own event
+5001 already raised PRH-WIN-007. Defender's event 5007 (any setting changed) gets no rule of its
+own: it fires for every preference change; the daily run catches the settings that matter.
+With the default policy these alerts are only recorded; no policy action fits them.
+
+**The audit log checks itself** (threat S2.7) in the same run, with the key and checkpoint copy
+the service signs with: a changed, removed or reordered record, or a log rolled back, raises
+PRH-WIN-010 once (the same break is not alerted again the next day). The check runs without
+holding up events; if it finds a problem it runs again while nothing is written, so a record
+being written at that moment is never taken for tampering. Cleared Windows logs are alerted
+live by PRH-WIN-005 (Security event 1102 and System event 104).
+
+`prohori service status` shows when the checkup last ran and how many checks need attention.
+Over the pipe, `checkup` (any user) returns the last run in full, read as SYSTEM, and
+`checkup_run` (any user) starts one, at most once every 30 seconds. `prohori checkup` itself
+still reads from your prompt; asking the service for its answer comes next (step 47d).
 
 ## Recovery
 

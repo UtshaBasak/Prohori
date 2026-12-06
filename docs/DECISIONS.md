@@ -3614,3 +3614,48 @@ a second, the fast ones included.
 fast as before. A threshold or sequence rule can still miss a late Sysmon event when other
 channels are busy; the counts show how often. A per-channel hold for stateful rules can follow
 if those counts show it matters.
+
+## ADR-0074: The daily checkup in the service (step 47, part C)
+
+- **Date:** 2026-12-07
+- **Status:** Accepted
+
+**Context.** Step 47 asks the service to run the checkup daily and alert when a protection is
+switched off, deduplicated against Defender's events 5001 and 5007, and to cover S2.7: Prohori's
+own audit log being tampered with. Reading the facts takes seconds (PowerShell, as SYSTEM) and
+must not hold up live events; a laptop may restart daily, so a 24-hour timer counted from the
+start might never fire.
+
+**Decision.**
+
+- **When:** a few minutes after every start, then whenever a day has passed since the last run
+  the audit log records; on request over the pipe (`checkup_run`, any user, one at a time, at
+  most every 30 s). A thread of its own reads without the core's lock; comparing, recording and
+  feeding take it.
+- **State lives in the audit log:** a new record kind, `checkup`, holds every check's status,
+  what was alerted, what was left out and why, and how the audit log checked out. Replaying it
+  at start lets the first run after a restart compare with the last one before it.
+- **Only drops alert** (OK to weak or at risk, weak to at risk); unread checks keep their last
+  rated status; the first run ever is a baseline. Left out: checks that only age (signatures,
+  Windows Update), checks changed by `checkup fix` or its undo since the last run (the
+  `hardening` records say which), and real-time protection after Defender's event 5001.
+- **Alerts are events fed to the rules** (`log_source: prohori-checkup`, category `admin`):
+  PRH-WIN-008 (high risk) and PRH-WIN-009 (medium and low), PRH-WIN-010 for the audit log, and
+  PRH-WIN-007 for Defender's live event 5001. No rule for 5007: it fires for every Defender
+  preference change. The rules on Prohori's own events have fixtures with events, not log
+  lines, since no log line exists; the built-in rule test lists them.
+- **The audit log checks itself** with the service's key and checkpoint copy. A problem found
+  without the lock is checked again under it before alerting; each first broken link is
+  alerted once and remembered in the `checkup` record.
+- **The service reads the installing user's own settings** (`HKU\<sid>`), in the daily run
+  and in the check after a fix, which read SYSTEM's own hive before.
+- **Stopping:** the runner stops the checkups before the last record; a run still reading then
+  records nothing.
+- `prohori checkup` asking the service for its answer moves to a step 47d, to keep this one
+  reviewable.
+
+**Consequences.** A protection switched off is alerted within a day, or at the next start. A
+change and its reversal between two runs is not seen; Defender's real-time protection is the
+one alerted at once. A drop in the first run's minutes after the very first start is part of
+the baseline. The live test makes a real drop on a GitHub runner (script block logging) and
+checks the alert, and that the service's own PowerShell probe raises no PRH-PROC-001.
