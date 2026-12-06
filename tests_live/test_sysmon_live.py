@@ -219,7 +219,12 @@ def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
     for number in range(STARTS):
         _run(POWERSHELL, "-NoProfile", "-EncodedCommand", _encoded(f"exit 0 # sysmon {number}"))
         time.sleep(0.2)
-    _wait_for(lambda: len(_alerts()) >= before + STARTS, seconds=60)
+    try:
+        _wait_for(lambda: len(_alerts()) >= before + STARTS, seconds=60)
+    finally:
+        print(f"alerts: {len(_alerts()) - before} of {STARTS}")
+        for name in (SYSMON_CHANNEL, SECURITY_CHANNEL):
+            print(json.dumps(_channel(name), default=str))
     latencies = sorted(
         (
             datetime.fromisoformat(r["time"]) - datetime.fromisoformat(r["data"]["first_seen"])
