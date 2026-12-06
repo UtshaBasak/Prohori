@@ -9,9 +9,11 @@ anyone's PC (R12). Run by the ``Service live`` job; skipped without ``PROHORI_SE
    and asks for another: the service must alert PRH-WIN-009 for it, once, and record why.
 3. The service's own PowerShell probe (``-EncodedCommand``) must not raise PRH-PROC-001: its
    process starts are Prohori's own and are dropped.
+4. ``prohori checkup`` shows the service's answer (step 47d), with every check read.
 """
 
 import contextlib
+import json
 import os
 import sys
 import time
@@ -137,3 +139,17 @@ def test_logging_switched_off_is_alerted_once(service: None) -> None:
     again = _run()
     assert again["alerted"] == []  # still off: not alerted again
     assert len(_alerts("PRH-PROC-001")) == probe_alerts  # the probe is Prohori's own
+
+
+def test_prohori_checkup_shows_the_services_answer(service: None) -> None:
+    from typer.testing import CliRunner
+
+    from prohori.cli import app
+
+    done = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"}).invoke(app, ["checkup", "-f", "json"])
+    assert done.exit_code == 0, done.output
+    shown = json.loads(done.stdout)
+    print(f"prohori checkup: source {shown['source']}, checked at {shown['checked_at']}")
+    assert shown["source"] == "service"
+    assert shown["elevated"] is True
+    assert not [r["id"] for r in shown["results"] if r["status"] == "needs_admin"]
