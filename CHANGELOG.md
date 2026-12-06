@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`prohori checkup` asks the service** when it runs: a fresh run read as SYSTEM, so the checks
+  an ordinary prompt cannot read (the TPM, the audit policy, optional features) have an answer.
+  It falls back to reading from the prompt when the service is not running or cannot answer;
+  `--local` always reads from the prompt. The JSON says which (`source`).
+
 - **The daily checkup in the service** (ADR-0074): a few minutes after each start and once a
   day, the service runs the security checkup as SYSTEM, records it in the audit log (a new
   `checkup` record kind) and alerts when a protection got weaker since the run before:
