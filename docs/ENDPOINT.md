@@ -651,7 +651,7 @@ Each channel's query selects only these events, so Windows filters the rest.
   `missing`, `disabled`, `denied`) and, under *What Prohori cannot see*, every gap: no Sysmon,
   a log that is off, process creation auditing or command lines off, script block logging off,
   file system auditing off. These checks only read settings; `prohori checkup` lists them too,
-  and turning them on from Prohori comes with its fixes (step 47b).
+  and `prohori checkup fix` turns them on.
 - **Prohori does not alert on itself.** The response backend runs PowerShell (with
   `-EncodedCommand`, which a rule looks for), `icacls` and `netsh`. Events from the service's
   own process, from the processes it starts and from theirs are dropped and counted (`own`); a
@@ -735,9 +735,9 @@ together; the live test checks the one its runner has and prints what it found.
 ## Security checkup
 
 `prohori checkup` shows which Windows protections are on, what each one is for, and what to do
-about those that are not (ADR-0071). It only reads: nothing on the PC is changed. Fixes that
-Prohori can make for you, each with an undo, come next (step 47b), and the service will run the
-checkup daily and alert when a protection is switched off (step 47c).
+about those that are not (ADR-0071). It only reads: nothing on the PC is changed. For most
+findings Prohori can make the change for you, with an undo (`prohori checkup fix`, below). The
+service will run the checkup daily and alert when a protection is switched off (step 47c).
 
 ```bash
 prohori checkup                 # every check, then what needs attention, most important first
@@ -758,39 +758,71 @@ Each check gives one status:
 | Unknown | It could not be read, or Windows' answer was not understood. Nothing is guessed. |
 | N/A | It does not exist on this edition, or another antivirus is in charge. |
 
-| Check | ID | Area | Risk when not right |
-| ----- | -- | ---- | ------------------- |
-| Antivirus real-time protection | `defender-realtime` | Antivirus | high |
-| Cloud-delivered protection | `defender-cloud` | Antivirus | medium |
-| Tamper protection | `defender-tamper` | Antivirus | high |
-| Potentially unwanted app blocking | `defender-pua` | Antivirus | medium |
-| Antivirus definitions | `defender-signatures` | Antivirus | high |
-| Controlled folder access (ransomware protection) | `controlled-folder-access` | Antivirus | medium |
-| Network protection | `network-protection` | Antivirus | medium |
-| Attack surface reduction rules | `asr-rules` | Antivirus | low |
-| SmartScreen for apps and files | `smartscreen` | Apps and browsing | medium |
-| Smart App Control | `smart-app-control` | Apps and browsing | low |
-| Windows Firewall | `firewall` | Firewall and network | high |
-| Firewall logging | `firewall-logging` | Firewall and network | low |
-| Encrypted DNS | `encrypted-dns` | Firewall and network | low |
-| Memory integrity (core isolation) | `memory-integrity` | Device security | medium |
-| Local Security Authority protection | `lsa-protection` | Device security | medium |
-| Vulnerable driver blocklist | `driver-blocklist` | Device security | medium |
-| Secure Boot | `secure-boot` | Device security | medium |
-| TPM security chip | `tpm` | Device security | low |
-| Kernel DMA protection | `kernel-dma` | Device security | low |
-| Drive encryption | `device-encryption` | Device security | medium |
-| Windows Update | `windows-update` | Updates and accounts | high |
-| User Account Control | `uac` | Updates and accounts | high |
-| Everyday account | `local-admin` | Updates and accounts | low |
-| SMBv1 file sharing | `smb1` | Remote access | high |
-| Remote Desktop | `remote-desktop` | Remote access | medium |
-| Remote Registry service | `remote-registry` | Remote access | low |
-| PowerShell 2.0 | `powershell-2` | Logging | medium |
-| PowerShell script block logging | `script-block-logging` | Logging | low |
-| Process start logging with command lines | `command-line-auditing` | Logging | low |
-| AutoRun | `autorun` | Logging | low |
-| Security log size | `security-log-size` | Logging | low |
+| Check | ID | Area | Risk when not right | Prohori can fix it |
+| ----- | -- | ---- | ------------------- | ------------------ |
+| Antivirus real-time protection | `defender-realtime` | Antivirus | high | yes |
+| Cloud-delivered protection | `defender-cloud` | Antivirus | medium | yes |
+| Tamper protection | `defender-tamper` | Antivirus | high | no (advice only) |
+| Potentially unwanted app blocking | `defender-pua` | Antivirus | medium | yes |
+| Antivirus definitions | `defender-signatures` | Antivirus | high | no (advice only) |
+| Controlled folder access (ransomware protection) | `controlled-folder-access` | Antivirus | medium | yes |
+| Network protection | `network-protection` | Antivirus | medium | yes |
+| Attack surface reduction rules | `asr-rules` | Antivirus | low | yes |
+| SmartScreen for apps and files | `smartscreen` | Apps and browsing | medium | yes |
+| Smart App Control | `smart-app-control` | Apps and browsing | low | no (advice only) |
+| Windows Firewall | `firewall` | Firewall and network | high | yes |
+| Firewall logging | `firewall-logging` | Firewall and network | low | yes |
+| Encrypted DNS | `encrypted-dns` | Firewall and network | low | no (advice only) |
+| Memory integrity (core isolation) | `memory-integrity` | Device security | medium | yes, after a restart |
+| Local Security Authority protection | `lsa-protection` | Device security | medium | yes, after a restart |
+| Vulnerable driver blocklist | `driver-blocklist` | Device security | medium | yes, after a restart |
+| Secure Boot | `secure-boot` | Device security | medium | no (advice only) |
+| TPM security chip | `tpm` | Device security | low | no (advice only) |
+| Kernel DMA protection | `kernel-dma` | Device security | low | no (advice only) |
+| Drive encryption | `device-encryption` | Device security | medium | no (advice only) |
+| Windows Update | `windows-update` | Updates and accounts | high | no (advice only) |
+| User Account Control | `uac` | Updates and accounts | high | yes, after a restart |
+| Everyday account | `local-admin` | Updates and accounts | low | no (advice only) |
+| SMBv1 file sharing | `smb1` | Remote access | high | yes, after a restart |
+| Remote Desktop | `remote-desktop` | Remote access | medium | yes |
+| Remote Registry service | `remote-registry` | Remote access | low | yes, after a restart |
+| PowerShell 2.0 | `powershell-2` | Logging | medium | yes |
+| PowerShell script block logging | `script-block-logging` | Logging | low | yes |
+| Process start logging with command lines | `command-line-auditing` | Logging | low | yes |
+| AutoRun | `autorun` | Logging | low | yes |
+| Security log size | `security-log-size` | Logging | low | yes |
+
+### Fixes
+
+```bash
+prohori checkup fix --list                    # the fixes, and those in effect
+prohori checkup fix script-block-logging      # say what changes, ask, then do it
+prohori checkup fix --undo script-block-logging
+```
+
+A fix is made by the running service, behind the Windows administrator prompt, never by your
+own Python (ADR-0072). It says what it changes, warns when it can get in the way of something
+(Controlled folder access, network protection, the firewall, SMBv1, Remote Desktop) and asks
+first. Then the service:
+
+1. reads every setting the fix changes and keeps only those not already right;
+2. records each one's previous value in the audit log before anything changes;
+3. writes them, reads them back and runs the check again; if Windows did not take the change
+   (Tamper Protection, a Group Policy, another antivirus in charge), it puts back what it wrote
+   and says so;
+4. records the outcome. Fixes that need a restart say so instead of checking again.
+
+`--undo` writes the recorded previous values back: a value that did not exist is deleted again,
+never set to 0. Only fixes that an undo truly reverses are offered: LSA protection is turned on
+without its firmware lock; SMBv1 and PowerShell 2.0 are disabled, never removed; attack surface
+reduction rules are added and removed one by one, so your other rules stay. Tamper Protection,
+Smart App Control, Secure Boot, the TPM, Kernel DMA protection, drive encryption, encrypted DNS
+and Windows Update stay advice only. A fix is refused where it does not apply (attack surface
+reduction rules and Remote Desktop on Home, LSA protection before Windows 11 22H2) or a Group
+Policy controls the setting, and turning Remote Desktop off from a Remote Desktop session needs
+`--allow-remote-session`. Fixes are not containment: releasing containment, the recovery script
+and uninstalling Prohori leave them as they are, and `uninstall --remove-data` is refused while
+any is in effect, because the audit log holds what they replaced.
 
 Where each reading comes from, and which editions have it, is in ADR-0071. Smart App Control is
 suggested only where Windows can turn it back on without a reset (24H2 and 25H2 from the April
@@ -847,8 +879,8 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 - Without Sysmon Prohori sees only what Windows logs, which by default on a home PC leaves out
   network connections, DNS lookups and file changes; process starts then come from listing the
   processes once a second, which misses programs that run for less than that. The status lists
-  what is missing. `prohori checkup` shows which logging settings are off; turning them on
-  from Prohori comes with its fixes (step 47b).
+  what is missing. `prohori checkup` shows which logging settings are off, and
+  `prohori checkup fix` turns them on.
 - Prohori cannot install Sysmon on a PC without the built-in feature; the user installs it from
   Sysinternals.
 - Events Windows itself dropped (a full log that wrapped while the service was stopped) are
@@ -876,7 +908,9 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 - Quotas and protected paths are checked but not used until their features arrive.
 - An attacker with administrator rights can stop Prohori; the audit log makes that visible but
   does not prevent it.
-- `prohori checkup` reads; it does not fix yet (step 47b). Run from an ordinary prompt, a few
-  checks need an administrator prompt to read. It was tested live on Windows Server (GitHub's
-  runner, as administrator); Windows Home and the ordinary-prompt path are covered by unit tests
-  only.
+- Run from an ordinary prompt, `prohori checkup` needs an administrator prompt to read a few
+  checks. It was tested live on Windows Server (GitHub's runner, as administrator); Windows Home
+  and the ordinary-prompt path are covered by unit tests only. Of the fixes, script block
+  logging and firewall logging are made and undone live; the others are tested on a fake PC.
+- Fixes need the service installed and running. A key Prohori created for a registry value is
+  left, empty, after an undo.
