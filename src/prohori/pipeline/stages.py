@@ -379,7 +379,7 @@ class Detector(Stage):
             self.engine.set_reference_time(self.now())
         late = self.engine.stats.late_events
         count = super().step(max_records)
-        if self.engine.stats.late_events > late:
+        if self.engine.stats.late_events > late and not self.ordered:
             logger.warning(
                 "%d event(s) arrived too late for the rules and were not evaluated (older than "
                 "events already processed); replay older logs first or start with fresh topics",

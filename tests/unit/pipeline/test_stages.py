@@ -198,6 +198,21 @@ class TestDetector:
         assert detector.engine_counts["late_events"] == 1
         assert "1 event(s) arrived too late" in caplog.text
 
+    def test_late_events_in_ordered_mode_are_counted_not_logged(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        transport = MemoryTransport()
+        (alice,) = _events(transport, [_signin("alice", 60)])
+        detector = Detector(transport, RULES, lateness=timedelta(0), ordered=True)
+        detector.step(1)
+        bob = alice.model_copy(update={"timestamp": T0, "id": "evt-bob"})
+        transport.publish(Topic.EVENTS, bob.id, bob.model_dump(mode="json"))
+        with caplog.at_level("WARNING"):
+            detector.step(10)  # bob is late: only single-event rules see it
+        assert detector.engine_counts["late_events"] == 1
+        assert detector.engine_counts["late_evaluated"] == 1
+        assert "too late" not in caplog.text
+
     def test_idle_releases_the_reorder_buffer(self) -> None:
         transport = MemoryTransport()
         _events(transport, [_signin("alice", m // 2) for m in range(12)])
