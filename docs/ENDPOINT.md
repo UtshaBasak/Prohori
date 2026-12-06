@@ -588,10 +588,12 @@ what Windows itself logs, which on a home PC is little ([Live Windows events](#l
 
 1. **Create a System Restore point.** Start menu, type *Create a restore point*, open it,
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
-2. **Get the build.** From v1.3.0 it is attached to the release. Until then, open the newest
-   successful *Endpoint live (Windows)* run of `main` under the repository's **Actions** tab and
-   download **prohori-service-windows-x64** (kept for 90 days). Unzip it, for example to
-   `Downloads\prohori-service`.
+2. **Get the build.** Download `prohori-service-windows-x64.zip` from the newest
+   [release](https://github.com/UtshaBasak/Prohori/releases) (from v1.3.0), and install the
+   same version of the command line (`pipx install prohori==1.3.0`). Unzip it, for example to
+   `Downloads\prohori-service`. A build of unreleased changes is the
+   **prohori-service-windows-x64** artifact of the newest successful *Endpoint live (Windows)*
+   run of `main`, under the repository's **Actions** tab (kept for 90 days).
 3. **Check where it came from** (optional, needs the GitHub CLI):
    `gh attestation verify prohori-service-windows-x64.zip --repo UtshaBasak/Prohori`.
 4. **Install** from an ordinary PowerShell window:

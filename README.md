@@ -45,13 +45,15 @@ reports, with honest machine-learning evaluation and a streaming data pipeline.*
 security-operations toolkit in Python that runs on a single laptop with free tools only, offline
 by default. It is free for personal and other non-commercial use ([License](#license)).
 
-> **Status: v1.2.0, stable.** One command goes from a log file to scored incidents and
+> **Status: v1.3.0, stable.** One command goes from a log file to scored incidents and
 > shareable reports, and a labelled attack simulator measures the rules. Machine learning
 > (anomaly detectors over your own logs, flow models evaluated with leakage controls), a
 > streaming pipeline with warehouse models, dashboards and scheduled jobs, and an opt-in LLM
-> analyst build on that core. The command line and file formats follow semantic versioning from
-> here on. See the [CHANGELOG](CHANGELOG.md), the [threat model](docs/THREAT_MODEL.md) and the
-> [roadmap](#roadmap).
+> analyst build on that core. New in 1.3: the first endpoint release for your own Windows PC, a
+> background service that watches live Windows events in observe mode, with a security checkup,
+> undoable fixes and a tamper-evident audit log ([ENDPOINT.md](docs/ENDPOINT.md)). The command
+> line and file formats follow semantic versioning. See the [CHANGELOG](CHANGELOG.md), the
+> [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
 
@@ -816,7 +818,8 @@ Prohori is honest about what it does not do:
 | v1.1.0 | Hardening: new licence (PolyForm Strict), deterministic stream rebuilds, evasion-resistant per-account sign-in rules with a before-and-after score, warehouse and broker hardening, safer model files, a cross-dataset generalisation study, logins for the stack, SBOMs, suppressions and allow-lists | Released |
 | v1.2.0 | More log sources: Suricata `eve.json` and Zeek `conn.log` with six network rules; Windows Security events (and `.evtx`), Sysmon and the systemd journal with ten Windows and host rules; AWS CloudTrail and gzip input with eight cloud rules; a Sigma rule importer; three new simulator scenarios | Released |
 | Next | Analysis: offline threat-intel blocklists (done), impossible travel and per-account baselines (done), local and OpenAI-compatible LLM providers (done), PDF reports and alert forwarding (done) | Done, not released yet |
-| v1.3.0 to v1.8.0 | A real-time defender for your own PC, with a guard for AI coding agents and MCP tools as its main feature. v1.3.0: the background service, live Windows events and a security checkup. v1.4.0: the AI agent guard (approval rules, undoable deletes and sessions, MCP checks, network limits for agents, a published attack benchmark). v1.5.0: supply-chain and phishing checks, "Has my PC been hacked?" and a guided "I think I've been hacked" plan. v1.6.0 and v1.7.0: malware, ransomware, spyware, network, boot and device defenses. v1.8.0: correlation, drills, evidence bundles for small teams, Linux. Done so far: the design, safety rules and policy file ([ENDPOINT.md](docs/ENDPOINT.md)); endpoint event fields and a fake PC for tests; a low-latency path from event to decision; a tamper-evident audit log; a response engine with an undo journal and a Windows backend tested on GitHub's Windows machines, with a recovery script; the background service and its protected named pipe, built as a Windows service with its own Python, with `prohori service install`, `stop` and `uninstall`, tested by installing it on GitHub's Windows machines on every change; live Windows events (Security, PowerShell, Task Scheduler, Defender, System and Sysmon) read by the service as they are written, with what it cannot see listed by `prohori service status`; `prohori service sysmon` to set up Sysmon; `prohori checkup`, a check of 30 Windows protections, with 21 undoable fixes, run daily by the service, which alerts when a protection is switched off and checks its own audit log | In progress |
+| v1.3.0 | The first endpoint release: a Windows background service (installed and removed with `prohori service`, its own Python, a protected named pipe) that reads live Windows events and Sysmon in observe mode, a low-latency path from event to decision, a response engine with an undo journal and a recovery script, a tamper-evident audit log, and `prohori checkup`: 30 Windows protections checked, 21 undoable fixes, run daily by the service with alerts when a protection is switched off. Also: PDF reports, alert forwarding, offline threat-intel blocklists, Azure, Google Cloud, Entra ID and Linux audit logs | Released |
+| v1.4.0 to v1.8.0 | The AI agent guard (v1.4.0: approval rules, undoable deletes and sessions, MCP checks, network limits for agents, a published attack benchmark); supply-chain and phishing checks, "Has my PC been hacked?" and a guided "I think I've been hacked" plan (v1.5.0); malware, ransomware, spyware, network, boot and device defenses (v1.6.0, v1.7.0); correlation, drills, evidence bundles for small teams, Linux (v1.8.0) | Planned |
 | v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 
 ## Development

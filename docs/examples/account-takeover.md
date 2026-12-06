@@ -161,10 +161,10 @@ Confidence: **high**.
 
 ### Versions
 
-- Incident built with: prohori 1.2.0 (enrichment: offline)
-- Report rendered with: prohori 1.2.0
+- Incident built with: prohori 1.3.0 (enrichment: offline)
+- Report rendered with: prohori 1.3.0
 - ATT&CK: Enterprise v20.0
-- Incident file: `INC-50346218c2074354.json`, SHA-256 `377ac89250e8f287b5b55d31e45fcbd4db0c67776cabc27e69790643ae3f136d`
+- Incident file: `INC-50346218c2074354.json`, SHA-256 `3bf4364c89adb069c3a1d0402d0ee7ea170e80fb56ed298a1163c1229011e33f`
 
 ### Privacy
 
