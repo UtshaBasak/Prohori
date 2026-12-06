@@ -7,7 +7,7 @@
 read-only). See ADR-0071.
 """
 
-from prohori.endpoint.checkup.checks import CHECK_IDS, CHECKS, REGISTRY_VALUES, Check, run_checks
+from prohori.endpoint.checkup.checks import CHECK_IDS, CHECKS, Check, registry_values, run_checks
 from prohori.endpoint.checkup.model import (
     STATUS_LABELS,
     Area,
@@ -24,7 +24,6 @@ from prohori.endpoint.checkup.model import (
 __all__ = [
     "CHECKS",
     "CHECK_IDS",
-    "REGISTRY_VALUES",
     "STATUS_LABELS",
     "Area",
     "Check",
@@ -36,5 +35,6 @@ __all__ = [
     "Unreadable",
     "WindowsVersion",
     "attention_order",
+    "registry_values",
     "run_checks",
 ]

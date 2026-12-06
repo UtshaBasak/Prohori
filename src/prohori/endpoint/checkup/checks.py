@@ -1049,8 +1049,11 @@ CHECKS: tuple[Check, ...] = (
 )
 
 CHECK_IDS = tuple(c.id for c in CHECKS)
-#: Every registry value the checks read.
-REGISTRY_VALUES: tuple[str, ...] = tuple(dict.fromkeys(p for c in CHECKS for p in c.registry))
+
+
+def registry_values() -> tuple[str, ...]:
+    """Every registry value the checks read, once each, in check order."""
+    return tuple(dict.fromkeys(p for c in CHECKS for p in c.registry))
 
 
 def run_checks(facts: Facts, only: Iterable[str] | None = None) -> list[Result]:

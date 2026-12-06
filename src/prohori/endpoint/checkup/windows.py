@@ -39,7 +39,7 @@ import win32api
 import win32net
 import win32security
 
-from prohori.endpoint.checkup.checks import REGISTRY_VALUES
+from prohori.endpoint.checkup.checks import registry_values
 from prohori.endpoint.checkup.collect import (
     VERSION_VALUES,
     encoded_command,
@@ -262,7 +262,7 @@ def collect(*, now: datetime | None = None, user_sid: str | None = None) -> Fact
     now = now or datetime.now(UTC)
     elevated = is_elevated()
     registry = read_registry(
-        (*VERSION_VALUES, *REGISTRY_VALUES), user_sid=user_sid, elevated=elevated
+        (*VERSION_VALUES, *registry_values()), user_sid=user_sid, elevated=elevated
     )
     values: dict[str, Any] = {f"reg:{path}": value for path, value in registry.items()}
     values.update(run_probe(now))

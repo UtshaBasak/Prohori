@@ -11,13 +11,13 @@ import pytest
 from prohori.endpoint.checkup import (
     CHECK_IDS,
     CHECKS,
-    REGISTRY_VALUES,
     Facts,
     Reason,
     Status,
     Unreadable,
     WindowsVersion,
     attention_order,
+    registry_values,
     run_checks,
 )
 from prohori.endpoint.checkup import checks as c
@@ -134,7 +134,7 @@ def test_a_hardened_pc_passes_every_check() -> None:
 
 def test_check_ids_are_unique_and_registry_paths_are_valid() -> None:
     assert len(set(CHECK_IDS)) == len(CHECKS) >= 30
-    for path in REGISTRY_VALUES:
+    for path in registry_values():
         split_registry_path(path)
     for check in CHECKS:
         assert check.why.endswith(".")
