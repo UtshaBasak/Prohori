@@ -4,7 +4,7 @@
 name: pytest
 # Windows-only test files (named in tests/conftest.py's collect_ignore) are left out: this runs on
 # Linux, and naming a file explicitly bypasses collect_ignore.
-discover: find tests -type f -name 'test_*.py' -not -path '*/__pycache__/*' -not -name 'test_service_pipe.py' -not -name 'test_service_windows.py' -not -name 'test_sensors_windows.py'
+discover: find tests -type f -name 'test_*.py' -not -path '*/__pycache__/*' -not -name 'test_service_pipe.py' -not -name 'test_service_windows.py' -not -name 'test_sensors_windows.py' -not -name 'test_checkup_windows.py'
 run: uv run --no-sync pytest --disable-pytest-warnings --no-header --quiet --tb=short --override-ini=junit_family=legacy --junit-xml="<< outputs.junit >>" << test.atoms >>
 options:
   store-test-results: true

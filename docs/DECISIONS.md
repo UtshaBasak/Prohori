@@ -3524,4 +3524,8 @@ TPM's readiness, the audit policy, optional features), and say so; in 47c the se
 SYSTEM) will supply the full answer. The DNS over HTTPS adapter count and the shell's BitLocker
 codes are the least documented readings: they are read defensively, and an unknown value is
 reported as unknown. The live test reads a GitHub runner as administrator (Windows Server);
-the unelevated path and Windows Home are covered by unit tests only.
+the unelevated path and Windows Home are covered by unit tests only. On the first live run
+(Windows Server 2025, build 26100.33828) reading took 11 s, every PowerShell section and Windows
+call answered, no check needed an administrator or failed to understand its facts, and the
+runner came out as expected for a build machine: real-time, tamper and cloud protection off,
+Secure Boot off, UAC never asking administrators, no TPM, no update history.
