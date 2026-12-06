@@ -22,11 +22,13 @@ import base64
 import contextlib
 import json
 import os
+import re
 import statistics
 import subprocess
 import sys
 import time
 import zipfile
+from collections import Counter
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -225,6 +227,18 @@ def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
         print(f"alerts: {len(_alerts()) - before} of {STARTS}")
         for name in (SYSMON_CHANNEL, SECURITY_CHANNEL):
             print(json.dumps(_channel(name), default=str))
+        if _alerts()[before:]:
+            print(json.dumps(_alerts()[before], default=str)[:1500])
+        recent = _run(
+            SYSTEM32 / "wevtutil.exe",
+            "qe",
+            "Security",
+            "/q:*[System[TimeCreated[timediff(@SystemTime) <= 180000]]]",
+            "/f:xml",
+            check=False,
+        ).stdout
+        ids = Counter(re.findall(r"<EventID>(\d+)</EventID>", recent))
+        print(f"Security events in the last 3 minutes: {dict(ids)}")
     latencies = sorted(
         (
             datetime.fromisoformat(r["time"]) - datetime.fromisoformat(r["data"]["first_seen"])
