@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The README opening now describes both halves of Prohori, the log toolkit and the Windows
+  defender, with a section on the endpoint service; the package description and keywords say the
+  same. Corrected: ending a process is the one endpoint action without an undo (the 1.3.0 notes
+  said every action has one).
+
 ## [1.3.0] - 2026-12-07
 
 The first endpoint release. A Windows background service watches your own PC in observe mode:

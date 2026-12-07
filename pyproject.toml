@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "prohori"
 dynamic = ["version", "readme"]
-description = "A laptop-sized mini-SOC: from raw logs to detections, enriched incidents and analyst-ready reports."
+description = "A security operations center for one laptop: raw logs to ATT&CK-mapped incidents and reports, and a Windows defender with live detection, a security checkup and undoable response."
 requires-python = ">=3.11"
 # PolyForm Strict 1.0.0 from 1.1.0 (versions up to 1.0.1: MIT); see LICENSE and ADR-0033.
 license = "LicenseRef-PolyForm-Strict-1.0.0"
@@ -19,6 +19,13 @@ keywords = [
     "log-analysis",
     "incident-response",
     "threat-detection",
+    "mitre-attack",
+    "sigma",
+    "sysmon",
+    "endpoint-security",
+    "edr",
+    "windows-security",
+    "blue-team",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
