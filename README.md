@@ -38,21 +38,32 @@
 [![Pull requests](https://img.shields.io/github/issues-pr/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/pulls)
 [![Wiki](https://img.shields.io/badge/docs-wiki-blue?logo=github)](https://github.com/UtshaBasak/Prohori/wiki)
 
-**A mini-SOC: from raw logs to detections, enriched incidents and analyst-ready
-reports, with honest machine-learning evaluation and a streaming data pipeline.**
+**A security operations center that fits on one laptop: turn raw logs into scored,
+ATT&CK-mapped incidents and clear reports, and guard your own Windows PC with live detection,
+a security checkup and responses you can undo.**
 
-*Prohori*™ (প্রহরী) is Bengali for "guard". It is a source-available, defensive
-security-operations toolkit in Python that runs on a single laptop with free tools only, offline
-by default. It is free for personal and other non-commercial use ([License](#license)).
+*Prohori*™ (প্রহরী) is Bengali for "guard". It is a defensive security toolkit in Python for
+people who look after their own systems without a security team: students and analysts learning
+detection engineering, small teams, and anyone who wants to know what their logs and their PC
+are telling them. It has two halves that share one rule engine:
 
-> **Status: v1.3.0, stable.** One command goes from a log file to scored incidents and
-> shareable reports, and a labelled attack simulator measures the rules. Machine learning
-> (anomaly detectors over your own logs, flow models evaluated with leakage controls), a
-> streaming pipeline with warehouse models, dashboards and scheduled jobs, and an opt-in LLM
-> analyst build on that core. New in 1.3: the first endpoint release for your own Windows PC, a
-> background service that watches live Windows events in observe mode, with a security checkup,
-> undoable fixes and a tamper-evident audit log ([ENDPOINT.md](docs/ENDPOINT.md)). The command
-> line and file formats follow semantic versioning. See the [CHANGELOG](CHANGELOG.md), the
+- **Investigate logs.** Point it at a log file (Linux, web servers, Windows, Sysmon, network
+  sensors, AWS, Azure, Google Cloud, Entra ID) and get alerts from 60 tested detection rules,
+  grouped into incidents with a score you can read line by line, enrichment, MITRE ATT&CK
+  techniques and a Markdown, HTML or PDF report. Offline by default; free tools only.
+- **Guard your Windows PC.** A background service reads Windows and Sysmon events as they
+  happen, raises an alert within about a second, checks 30 Windows protections every day and
+  tells you when one is switched off. It starts in observe mode: it acts only when your policy
+  says so, and what it does can be undone.
+
+Prohori is source-available and free for personal and other non-commercial use
+([License](#license)).
+
+> **Status: v1.3.0, stable.** The log toolkit is complete: one command from a log file to
+> incidents and reports, a labelled attack simulator that measures every rule, anomaly detection,
+> a streaming pipeline with dashboards, and an opt-in LLM analyst. v1.3.0 is the first release
+> of the Windows defender ([ENDPOINT.md](docs/ENDPOINT.md)); a guard for AI coding agents and
+> MCP tools comes next, in v1.4.0. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -70,12 +81,22 @@ sends nothing over the network. Sample reports: [Markdown](docs/examples/account
 [HTML](docs/examples/account-takeover.html) (download and open it) and
 [redacted](docs/examples/account-takeover-redacted.md).
 
+On Windows, see what your PC's protections look like (read-only, nothing is changed):
+
+```powershell
+prohori checkup
+```
+
+To have Prohori watch the PC all the time, install the background service: the steps, starting
+with a restore point, are in [Endpoint defense](#endpoint-defense-for-your-windows-pc).
+
 ## Contents
 
 - [What it does](#what-it-does)
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Example: an account takeover](#example-an-account-takeover)
+- [Endpoint defense for your Windows PC](#endpoint-defense-for-your-windows-pc)
 - [Commands](#commands)
 - [Built-in detection rules](#built-in-detection-rules)
 - [How well the rules work](#how-well-the-rules-work)
@@ -94,7 +115,7 @@ sends nothing over the network. Sample reports: [Markdown](docs/examples/account
 ```mermaid
 flowchart LR
     A[Log files<br>auth.log, nginx, app JSON,<br>Windows, network, CloudTrail] --> B[parse<br>common event schema]
-    B --> C[detect<br>45 YAML rules<br>+ anomaly detectors]
+    B --> C[detect<br>60 YAML rules<br>+ anomaly detectors]
     C --> D[incidents<br>group, score, ATT&CK]
     E[enrich<br>GeoLite2, AbuseIPDB, VirusTotal] --> D
     D --> F[report<br>Markdown, HTML, JSON, CSV]
@@ -110,8 +131,9 @@ flowchart LR
 | **Report** | Markdown, a self-contained HTML page, JSON or a CSV timeline, with an appendix of input and rule-file SHA-256 hashes. `--redact` replaces account names, ids and emails (and optionally IPs) with keyed pseudonyms, and refuses to write a report that would still leak one. |
 | **Stream** | The same parsers, rules and incident builder, continuously: lite mode in one process with DuckDB (no Docker), or a Docker stack with Redpanda, one container per stage and a PostgreSQL warehouse. Follow live logs through rotation or replay files, with at-least-once delivery, dead letters and each row stored once. |
 
-Prohori only **recommends** actions. It never blocks addresses, disables accounts or touches
-remote systems.
+On logs, Prohori only **recommends** actions: it never blocks addresses, disables accounts or
+touches remote systems. Only the endpoint service acts, on the PC it is installed on, and only
+as its policy file allows ([below](#endpoint-defense-for-your-windows-pc)).
 
 ## Install
 
@@ -195,6 +217,33 @@ The report adds the timeline, the IP's enrichment, the ATT&CK techniques (T1078 
 
 To see it yourself: `uv run prohori incidents samples/logs/account-takeover.jsonl` and
 `uv run prohori report samples/incidents/INC-50346218c2074354.json`.
+
+## Endpoint defense for your Windows PC
+
+```mermaid
+flowchart LR
+    A[Windows and Sysmon<br>event logs] --> B[service<br>read as written]
+    B --> C[same rule engine<br>alert in about a second]
+    C --> D[policy<br>observe by default]
+    D --> E[response with undo<br>suspend, block, isolate, quarantine]
+    F[daily checkup<br>30 protections] --> C
+    C --> G[tamper-evident<br>audit log]
+    D --> G
+    E --> G
+```
+
+| Part | Today (v1.3.0) |
+| ---- | -------------- |
+| **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
+| **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
+| **Response** | A policy file decides what happens to each alert: observe (the default), ask, or act. Actions (suspend a process, cut its network, block an address, isolate the PC, quarantine a file, disable a startup entry) are written to the audit log before they run, checked on the live machine, and undone with `prohori respond undo` or `release --all`; a plain PowerShell recovery script undoes them even without Python. Ending a process is the one action that cannot be undone, and the docs advise suspending instead. A never-touch list protects Windows and Prohori itself. |
+| **Audit log** | Every alert, decision and action, chained by hash and signed with a key only the service can read; `prohori audit verify` shows where a changed or removed record breaks the chain, and the service checks itself daily. |
+| **Security checkup** | `prohori checkup` explains 30 Windows protections (antivirus, SmartScreen, firewall, memory integrity, Secure Boot, drive encryption, updates, UAC, SMBv1, Remote Desktop, logging) and what to do about each one that is off. 21 of them have a fix with an undo (`prohori checkup fix ID`). The service runs it every day and alerts when a protection got weaker. |
+
+It adds to Microsoft Defender, it does not replace it, and it runs in user mode: it reacts
+within a second of an event, after the event, not before. Installing it takes a few minutes and
+is fully reversible: see [Installing it on your PC](docs/ENDPOINT.md#installing-it-on-your-pc).
+Safety rules, threats covered and recovery are in [docs/ENDPOINT.md](docs/ENDPOINT.md).
 
 ## Commands
 
@@ -733,6 +782,10 @@ How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORM
 - **Shareable reports.** `--redact` / `--redact-ips` use keyed pseudonyms and fail closed.
 - **No secrets in the repository.** API keys live in the environment or a git-ignored `.env`;
   gitleaks runs on every commit and in CI.
+- **The endpoint service acts only within its policy**, on the PC it is installed on. It starts
+  in observe mode, never touches Windows' own processes or Prohori itself, records every action
+  before it runs, and every action but ending a process can be undone, by the command line or by
+  a recovery script that needs no Python ([docs/ENDPOINT.md](docs/ENDPOINT.md#safety-rules-for-your-pc)).
 - **Samples are synthetic** and use documentation address ranges only. Public datasets are
   downloaded only on an explicit command, never committed and never fetched at import time.
 
@@ -752,7 +805,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Incidents](docs/INCIDENTS.md) | Grouping, the scoring table, confidence and limitations |
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
-| [Endpoint defense](docs/ENDPOINT.md) | The planned PC defender: threats covered, safety rules, speed targets, the policy file and recovery |
+| [Endpoint defense](docs/ENDPOINT.md) | The Windows defender: installing the service, live events and Sysmon, the policy file and responses, the audit log, the security checkup, safety rules, threats covered and recovery |
 | [Simulator](docs/SIMULATOR.md) | Attack scenarios, labels, and rule precision and recall |
 | [Datasets](docs/DATASETS.md) | UNSW-NB15 and CIC-IDS-2017: getting them, licences, leakage controls |
 | [Model card](docs/MODEL_CARD.md) | Flow detectors: intended use, evaluation, results, failure cases |
@@ -774,8 +827,12 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 Prohori is honest about what it does not do:
 
 - **The streaming stack runs on one machine.** It is a single-node broker built from a clone,
-  with logins (Grafana, Airflow, SASL/SCRAM on Kafka) but no TLS, on 127.0.0.1 only. Prohori never
-  blocks, disables or changes anything.
+  with logins (Grafana, Airflow, SASL/SCRAM on Kafka) but no TLS, on 127.0.0.1 only. The log
+  toolkit and the pipeline never block, disable or change anything.
+- **The endpoint defender is Windows only and young.** It runs in user mode and reacts after an
+  event, so it cannot stop what happens in the first second; it sees little on a home PC
+  without Sysmon; its response rules are tested on simulated scenarios and GitHub's Windows
+  machines, not yet across many real PCs. Keep Microsoft Defender on.
 - **Rules see only what the logs say.** Request bodies, headers and encrypted traffic are not
   inspected; the web rules use the request line only.
 - **Thresholds can be evaded.** Since 1.1 slow and distributed credential stuffing and SSH
