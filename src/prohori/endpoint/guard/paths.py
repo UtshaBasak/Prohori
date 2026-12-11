@@ -138,8 +138,7 @@ class Environment:
         return expanded
 
     def _normalise(self, path: str, base: str) -> str | None:
-        relative = not (path.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:[\\/]", path))
-        if relative and not self.cwd_known and base == self.cwd:
+        if not self.cwd_known and base == self.cwd and not _absolute(path):
             return None
         if not self.windows:
             return posixpath.normpath(posixpath.join(base, path))
@@ -236,6 +235,11 @@ class Environment:
 
     def parent(self, path: str) -> str:
         return str((ntpath if self.windows else posixpath).dirname(path))
+
+
+def _absolute(path: str) -> bool:
+    """Rooted (``/x``, ``\\x``) or with a drive (``C:\\x``, ``C:/x``)."""
+    return path.startswith(("/", "\\")) or bool(re.match(r"^[A-Za-z]:[\\/]", path))
 
 
 def _is_settings(name: str) -> bool:

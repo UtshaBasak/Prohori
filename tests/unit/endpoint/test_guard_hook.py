@@ -12,7 +12,7 @@ import io
 import json
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import pytest
@@ -194,7 +194,8 @@ def test_installed_policy(tmp_path: Path) -> None:
 def test_policy_file_matches_the_service_layout() -> None:
     from prohori.endpoint.service.layout import DEFAULT_LAYOUT
 
-    assert DEFAULT_LAYOUT.policy_file == hook_module.POLICY_FILE
+    # Compared as Windows paths: on Linux and macOS a Path joins with "/".
+    assert PureWindowsPath(DEFAULT_LAYOUT.policy_file) == PureWindowsPath(hook_module.POLICY_FILE)
 
 
 def test_hook_process_end_to_end() -> None:
