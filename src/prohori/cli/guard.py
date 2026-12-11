@@ -105,18 +105,30 @@ def _print(decision: Decision) -> None:
         )
 
 
+#: The tools the guard has an opinion on; other calls (MCP, web) do not start it.
+HOOK_MATCHER = "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob"
+
+
 def hook_settings(python: str) -> dict[str, object]:
-    """The Claude Code settings that run the guard before every tool call."""
+    """The Claude Code settings that run the guard before the tools it checks.
+
+    ``args`` makes Claude Code start Python directly, with no shell, so the same settings work
+    with Git Bash, PowerShell or neither, and a path with spaces needs no quoting.
+    ``onFailure: block`` stops the call if the hook cannot start, fails or times out, so a
+    broken guard does not let actions through.
+    """
     return {
         "hooks": {
             "PreToolUse": [
                 {
-                    "matcher": "*",
+                    "matcher": HOOK_MATCHER,
                     "hooks": [
                         {
                             "type": "command",
-                            "command": f'"{python}" -m prohori.endpoint.guard.hook',
+                            "command": python,
+                            "args": ["-m", "prohori.endpoint.guard.hook"],
                             "timeout": 30,
+                            "onFailure": "block",
                         }
                     ],
                 }

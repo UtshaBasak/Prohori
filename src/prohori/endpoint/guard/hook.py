@@ -7,7 +7,8 @@ standard input. The hook answers on standard output:
 
 - **No objection:** nothing, exit 0. The hook never answers ``allow``, because that would skip
   Claude Code's own permission prompt: the guard only ever adds questions and refusals.
-- **Ask:** ``permissionDecision: ask`` with the reason; Claude Code asks the user.
+- **Ask:** ``permissionDecision: ask`` with the reason; Claude Code asks the user. In
+  ``bypassPermissions`` mode, where a prompt is not promised, the guard refuses instead.
 - **Deny:** ``permissionDecision: deny`` with the reason, which Claude reads.
 
 It fails closed: if the guard itself fails on a call it asks, and input it cannot read at all
@@ -35,6 +36,10 @@ POLICY_FILE = Path("C:\\ProgramData\\Prohori\\policy.yml")
 #: Larger input is refused rather than read (Claude Code's own calls are far smaller).
 MAX_INPUT_BYTES = 8 * 1024 * 1024
 PREFIX = "Prohori guard: "
+#: Permission modes in which Claude Code's documentation does not promise that a hook's "ask"
+#: reaches a person; there the guard refuses instead (``dontAsk`` already turns asks into
+#: refusals).
+NO_PROMPT_MODES = frozenset({"bypassPermissions"})
 
 _SHELL_TOOLS = {"Bash": Shell.BASH, "PowerShell": Shell.POWERSHELL}
 #: File tools and the input field that names the file.
@@ -77,10 +82,14 @@ def answer(payload: Mapping[str, Any], env: Environment) -> dict[str, Any] | Non
     )
     if decision.verdict is Verdict.ALLOW:
         return None
+    verdict, reason = decision.verdict, decision.reason
+    if verdict is Verdict.ASK and payload.get("permission_mode") in NO_PROMPT_MODES:
+        verdict = Verdict.DENY
+        reason += "; Prohori would ask you first, but this session skips permission prompts"
     checks = ", ".join(
         dict.fromkeys(f.check.value for f in decision.findings if f.verdict is decision.verdict)
     )
-    return _output(decision.verdict, f"{decision.reason} [{checks}]")
+    return _output(verdict, f"{reason} [{checks}]")
 
 
 def _output(verdict: Verdict, reason: str) -> dict[str, Any]:

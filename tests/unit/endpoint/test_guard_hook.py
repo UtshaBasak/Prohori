@@ -79,6 +79,34 @@ def test_every_fixture_never_answers_allow(monkeypatch: pytest.MonkeyPatch) -> N
         assert '"allow"' not in out, file.name
 
 
+@pytest.mark.parametrize(
+    ("mode", "decision"),
+    [
+        ("default", "ask"),
+        ("acceptEdits", "ask"),
+        ("plan", "ask"),
+        ("auto", "ask"),
+        ("dontAsk", "ask"),  # Claude Code itself turns asks into refusals in this mode
+        ("bypassPermissions", "deny"),
+    ],
+)
+def test_asks_by_permission_mode(mode: str, decision: str) -> None:
+    payload = {**_payload("bash-push"), "permission_mode": mode}
+    result = answer(payload, ENV)
+    assert result is not None
+    specific = result["hookSpecificOutput"]
+    assert specific["permissionDecision"] == decision
+    if decision == "deny":
+        assert "skips permission prompts" in specific["permissionDecisionReason"]
+
+
+def test_refusals_stay_refusals_in_every_mode() -> None:
+    for mode in ("default", "auto", "dontAsk", "bypassPermissions"):
+        result = answer({**_payload("bash-force-push"), "permission_mode": mode}, ENV)
+        assert result is not None
+        assert result["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
 def test_push_waits_for_approval(monkeypatch: pytest.MonkeyPatch) -> None:
     """Scenario: an outbound push is not run until the user approves it in Claude Code."""
     _code, out, _err = _run(json.dumps(_payload("bash-push")), monkeypatch)

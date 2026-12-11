@@ -3,6 +3,8 @@
 """``prohori guard check`` and ``prohori guard hook-config``."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,7 @@ from prohori.cli import guard as guard_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.guard.hook import installed_protected_paths
 
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "guard" / "claude-code"
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
 
 
@@ -95,7 +98,36 @@ def test_check_missing_policy(tmp_path: Path) -> None:
 def test_hook_config_prints_settings_only() -> None:
     result = runner.invoke(app, ["guard", "hook-config"])
     assert result.exit_code == ExitCode.OK
-    hook = json.loads(result.output)["hooks"]["PreToolUse"][0]
-    assert hook["matcher"] == "*"
-    assert hook["hooks"][0]["type"] == "command"
-    assert hook["hooks"][0]["command"].endswith('" -m prohori.endpoint.guard.hook')
+    entry = json.loads(result.output)["hooks"]["PreToolUse"][0]
+    assert entry["matcher"].split("|") == [
+        "Bash",
+        "PowerShell",
+        "Write",
+        "Edit",
+        "MultiEdit",
+        "NotebookEdit",
+        "Read",
+        "Grep",
+        "Glob",
+    ]
+    hook = entry["hooks"][0]
+    assert hook["type"] == "command"
+    assert hook["command"] == sys.executable
+    assert hook["args"] == ["-m", "prohori.endpoint.guard.hook"]
+    assert hook["onFailure"] == "block"
+
+
+def test_printed_hook_runs_as_claude_code_starts_it() -> None:
+    """With ``args`` Claude Code starts the command directly, without a shell: do the same."""
+    hook = guard_cli.hook_settings(sys.executable)["hooks"]
+    command = hook["PreToolUse"][0]["hooks"][0]  # type: ignore[index]
+    payload = (FIXTURES / "bash-force-push.json").read_bytes()
+    result = subprocess.run(  # noqa: S603 - this Python and the guard's module, no shell
+        [command["command"], *command["args"]],
+        input=payload,
+        capture_output=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
