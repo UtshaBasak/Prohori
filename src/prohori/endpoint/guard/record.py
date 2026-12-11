@@ -21,7 +21,6 @@ import hashlib
 import importlib
 import os
 import re
-import sys
 import threading
 from collections.abc import Mapping
 from typing import Any
@@ -157,12 +156,9 @@ def _item_problem(item: object) -> str | None:
 
 def service_listening() -> bool:
     """Whether the service's pipe exists (listing the pipes connects to nothing)."""
-    if sys.platform == "win32":
-        try:
-            return PIPE_BASENAME in os.listdir(PIPE_FOLDER)  # noqa: PTH208 - the pipe namespace
-        except OSError:
-            return False
-    else:  # both branches written out, so mypy checks each platform
+    try:  # outside Windows there is no such folder: OSError
+        return PIPE_BASENAME in os.listdir(PIPE_FOLDER)  # noqa: PTH208 - the pipe namespace
+    except OSError:
         return False
 
 
