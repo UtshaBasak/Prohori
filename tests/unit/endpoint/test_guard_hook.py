@@ -10,6 +10,7 @@ from its hooks reference: ``session_id``, ``transcript_path``, ``cwd``, ``permis
 
 import io
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path, PureWindowsPath
@@ -17,9 +18,16 @@ from typing import Any
 
 import pytest
 
-from prohori.endpoint.guard import Environment, Verdict
+from prohori.endpoint.guard import Environment, Verdict, staging
 from prohori.endpoint.guard import hook as hook_module
-from prohori.endpoint.guard.hook import answer, check_tool, installed_protected_paths, run
+from prohori.endpoint.guard.hook import Context, answer, check_tool, installed_settings, run
+from prohori.endpoint.guard.settings import DEFAULT_SETTINGS
+
+
+def _private_state(folder: Path) -> dict[str, str]:
+    """The hook's environment with its state folder (the breaker's record) in ``folder``."""
+    return {**os.environ, "LOCALAPPDATA": str(folder), "XDG_STATE_HOME": str(folder)}
+
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "guard" / "claude-code"
 ENV = Environment(cwd="C:\\Users\\me\\proj", home="C:\\Users\\me")
@@ -31,7 +39,7 @@ def _payload(name: str) -> dict[str, Any]:
 
 
 def _run(text: str, monkeypatch: pytest.MonkeyPatch) -> tuple[int, str, str]:
-    monkeypatch.setattr(hook_module, "environment", lambda payload: ENV)
+    monkeypatch.setattr(hook_module, "context", lambda payload: Context(ENV))
     stdout, stderr = io.StringIO(), io.StringIO()
     code = run(io.StringIO(text), stdout, stderr)
     return code, stdout.getvalue(), stderr.getvalue()
@@ -92,7 +100,7 @@ def test_every_fixture_never_answers_allow(monkeypatch: pytest.MonkeyPatch) -> N
 )
 def test_asks_by_permission_mode(mode: str, decision: str) -> None:
     payload = {**_payload("bash-push"), "permission_mode": mode}
-    result = answer(payload, ENV)
+    result = answer(payload, Context(ENV))
     assert result is not None
     specific = result["hookSpecificOutput"]
     assert specific["permissionDecision"] == decision
@@ -102,7 +110,7 @@ def test_asks_by_permission_mode(mode: str, decision: str) -> None:
 
 def test_refusals_stay_refusals_in_every_mode() -> None:
     for mode in ("default", "auto", "dontAsk", "bypassPermissions"):
-        result = answer({**_payload("bash-force-push"), "permission_mode": mode}, ENV)
+        result = answer({**_payload("bash-force-push"), "permission_mode": mode}, Context(ENV))
         assert result is not None
         assert result["hookSpecificOutput"]["permissionDecision"] == "deny"
 
@@ -162,7 +170,7 @@ def test_a_failing_check_asks(monkeypatch: pytest.MonkeyPatch) -> None:
     ],
 )
 def test_odd_payloads_get_no_objection(payload: dict[str, Any]) -> None:
-    assert answer(payload, ENV) is None
+    assert answer(payload, Context(ENV)) is None
 
 
 def test_tools() -> None:
@@ -173,22 +181,38 @@ def test_tools() -> None:
     assert check_tool("MultiEdit", {"file_path": "C:\\Windows\\x"}, ENV).verdict is Verdict.DENY
 
 
-def test_environment_uses_the_payload_cwd(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hook_module, "installed_protected_paths", lambda: ("%USERPROFILE%\\x",))
-    env = hook_module.environment({"cwd": "C:\\work"})
-    assert env.cwd == "C:\\work"
-    assert env.extra_protected == ("%USERPROFILE%\\x",)
-    assert hook_module.environment({"cwd": 3}).cwd
+def test_context_uses_the_payload_and_the_policy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    settings = DEFAULT_SETTINGS.__class__(extra_protected=("%USERPROFILE%\\x",), velocity_actions=9)
+    monkeypatch.setattr(hook_module, "installed_settings", lambda: settings)
+    monkeypatch.setattr(staging, "default_root", lambda: tmp_path)
+    ctx = hook_module.context({"cwd": "C:\\work"})
+    assert ctx.env.cwd == "C:\\work"
+    assert ctx.env.extra_protected == ("%USERPROFILE%\\x",)
+    assert ctx.breaker is not None
+    assert ctx.breaker.limit == 9
+    assert ctx.breaker.file == tmp_path / "breaker.db"
+    assert ctx.counter is not None
+    assert ctx.counter.limit == DEFAULT_SETTINGS.bulk_delete_files
+    assert hook_module.context({"cwd": 3}).env.cwd
 
 
 def test_installed_policy(tmp_path: Path) -> None:
-    assert installed_protected_paths(tmp_path / "missing.yml") == ()
+    assert installed_settings(tmp_path / "missing.yml") == DEFAULT_SETTINGS
     good = tmp_path / "policy.yml"
-    good.write_text("version: 1\nprotected_paths: ['%USERPROFILE%\\Photos']\n", encoding="utf-8")
-    assert installed_protected_paths(good) == ("%USERPROFILE%\\Photos",)
+    good.write_text(
+        "version: 1\nprotected_paths: ['%USERPROFILE%\\Photos']\n"
+        "guard: {bulk_delete_files: 20, velocity: {actions: 10, per: 30s}}\n",
+        encoding="utf-8",
+    )
+    settings = installed_settings(good)
+    assert settings.extra_protected == ("%USERPROFILE%\\Photos",)
+    assert (settings.bulk_delete_files, settings.velocity_actions) == (20, 10)
+    assert settings.velocity_window_seconds == 30
     bad = tmp_path / "bad.yml"
     bad.write_text("version: 7\n", encoding="utf-8")
-    assert installed_protected_paths(bad) == ()
+    assert installed_settings(bad) == DEFAULT_SETTINGS
 
 
 def test_policy_file_matches_the_service_layout() -> None:
@@ -198,12 +222,13 @@ def test_policy_file_matches_the_service_layout() -> None:
     assert PureWindowsPath(DEFAULT_LAYOUT.policy_file) == PureWindowsPath(hook_module.POLICY_FILE)
 
 
-def test_hook_process_end_to_end() -> None:
+def test_hook_process_end_to_end(tmp_path: Path) -> None:
     """The real entry point: a byte-order mark (PowerShell pipes add one) is accepted."""
     payload = json.dumps(_payload("bash-force-push")).encode("utf-8")
     result = subprocess.run(
         [sys.executable, "-m", "prohori.endpoint.guard.hook"],
         input=b"\xef\xbb\xbf" + payload,
+        env=_private_state(tmp_path),
         capture_output=True,
         timeout=60,
         check=False,

@@ -2,13 +2,23 @@
 # Copyright (c) 2026 Utsha Basak
 """``prohori guard``: the AI-agent guard (step 48).
 
-``prohori guard check COMMAND`` shows what the guard decides about a command line, exactly as
-the Claude Code hook would. ``prohori guard hook-config`` prints the settings that wire the hook
-into Claude Code; it writes nothing, so adding the hook stays the user's choice.
+- ``check COMMAND`` shows what the guard decides about a command line, as the hook would.
+- ``hook-config`` prints the settings that wire the hook into Claude Code; it writes nothing.
+- ``exec -- COMMAND`` runs a command for an agent without hooks, under the same decision: a
+  refusal stops it, a question is asked at your terminal, a delete it asks about is staged.
+- ``rm`` stages a delete (what the hook rewrites a delete to); ``staged``, ``restore`` and
+  ``purge`` manage the staging folder.
+- ``status`` and ``resume`` show and end the velocity breaker's pauses.
+
+What only the user may do (``resume``, ``purge``, approving in ``exec``) is asked at a terminal:
+an answer piped in, as a program would send, is not accepted.
 """
 
 import json
+import shlex
+import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -17,12 +27,18 @@ import typer
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.guard import Decision, Environment, Shell, Verdict, check_command
-from prohori.endpoint.guard.hook import POLICY_FILE, installed_protected_paths
+from prohori.endpoint.guard import staging as staging_module
+from prohori.endpoint.guard.decide import FileCounter, check_commands
+from prohori.endpoint.guard.hook import POLICY_FILE, breaker_for, installed_settings
+from prohori.endpoint.guard.settings import GuardSettings
+from prohori.endpoint.guard.shell import Command
+from prohori.endpoint.guard.staging import Staging, StagingError, Store
+from prohori.endpoint.guard.state import BreakerBusyError, BreakerResetError
 from prohori.parsers import sanitize
 
 guard_app = typer.Typer(
     name="guard",
-    help="Check what an AI agent wants to do: allow, ask you, or refuse.",
+    help="Check what an AI agent wants to do: allow, ask you, or refuse; undo its deletes.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -33,9 +49,48 @@ _SAYS = {
     Verdict.DENY: "deny: refused",
 }
 
+FormatOption = Annotated[OutputFormat, typer.Option("--format", "-f", help="Output format.")]
+ShellOption = Annotated[
+    Shell | None,
+    typer.Option(
+        "--shell", "-s", help="The shell it runs in (default: PowerShell on Windows, else bash)."
+    ),
+]
+CwdOption = Annotated[
+    Path | None, typer.Option("--cwd", help="The agent's working folder (default: here).")
+]
+
 
 def _default_shell() -> Shell:
     return Shell.POWERSHELL if sys.platform == "win32" else Shell.BASH
+
+
+def _settings(policy: Path | None = None) -> GuardSettings:
+    if policy is not None and not policy.is_file():
+        raise typer.BadParameter(f"not found: {policy}", param_hint="--policy")
+    return installed_settings(policy) if policy else installed_settings()
+
+
+def _counter(settings: GuardSettings) -> FileCounter:
+    limit = settings.bulk_delete_files
+    return FileCounter(limit, lambda path: staging_module.count_files(path, limit))
+
+
+def at_terminal() -> bool:
+    """Whether a person can answer here: standard input and error are a terminal."""
+    return sys.stdin.isatty() and sys.stderr.isatty()
+
+
+def _confirm(question: str) -> bool:
+    if not at_terminal():
+        typer.echo(
+            "this needs your answer at a terminal; an answer piped in is not accepted", err=True
+        )
+        return False
+    return typer.confirm(question, default=False, err=True)
+
+
+# ---------------------------------------------------------------- check and hook-config
 
 
 @guard_app.command("check")
@@ -44,40 +99,29 @@ def check_cmd(
         list[str],
         typer.Argument(metavar="COMMAND...", help="The command line, as the agent would run it."),
     ],
-    shell: Annotated[
-        Shell | None,
-        typer.Option(
-            "--shell",
-            "-s",
-            help="The shell it runs in (default: PowerShell on Windows, else bash).",
-        ),
-    ] = None,
-    cwd: Annotated[
-        Path | None, typer.Option("--cwd", help="The agent's working folder (default: here).")
-    ] = None,
+    shell: ShellOption = None,
+    cwd: CwdOption = None,
     policy: Annotated[
         Path | None,
         typer.Option(
             "--policy",
-            help=f"Add this policy's protected_paths (default: {POLICY_FILE}, if it exists).",
+            help=f"Use this policy's guard settings (default: {POLICY_FILE}, if it exists).",
         ),
     ] = None,
-    output_format: Annotated[
-        OutputFormat, typer.Option("--format", "-f", help="Output format.")
-    ] = (OutputFormat.TABLE),
+    output_format: FormatOption = OutputFormat.TABLE,
 ) -> None:
     """Show the guard's decision for COMMAND. Exit code 0: no objection; 3: ask or deny.
 
     Quote the command so your own shell passes it unchanged, for example
-    ``prohori guard check --shell bash 'rm -rf ~/Documents'``.
+    ``prohori guard check --shell bash 'rm -rf ~/Documents'``. Recursive deletes are checked
+    against the files on this PC, as the hook does.
     """
-    if policy and not policy.is_file():
-        raise typer.BadParameter(f"not found: {policy}", param_hint="--policy")
-    extra = installed_protected_paths(policy) if policy else installed_protected_paths()
-    env = Environment.from_os(cwd=str(cwd) if cwd else None, extra_protected=extra)
-    text = " ".join(command)
+    settings = _settings(policy)
+    env = Environment.from_os(
+        cwd=str(cwd) if cwd else None, extra_protected=settings.extra_protected
+    )
     chosen = shell or _default_shell()
-    decision = check_command(text, chosen, env)
+    decision = check_command(" ".join(command), chosen, env, _counter(settings))
     if output_format is OutputFormat.JSON:
         typer.echo(json.dumps(_as_json(decision, chosen), indent=2))
     else:
@@ -145,3 +189,288 @@ def hook_config_cmd() -> None:
     .claude/settings.json. The command uses this Python, so Prohori must stay installed there.
     """
     typer.echo(json.dumps(hook_settings(sys.executable), indent=2))
+
+
+# ---------------------------------------------------------------- exec
+
+
+@guard_app.command(
+    "exec",
+    context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+)
+def exec_cmd(
+    command: Annotated[
+        list[str],
+        typer.Argument(
+            metavar="-- COMMAND...",
+            help="One word: a command line for --shell. Several: a program and its arguments.",
+        ),
+    ],
+    shell: ShellOption = None,
+    session: Annotated[
+        str, typer.Option("--session", help="Name for the velocity breaker's count.")
+    ] = "exec",
+    cwd: CwdOption = None,
+) -> None:
+    """Run COMMAND for an agent that has no hooks, if the guard allows it.
+
+    Refused: exit code 4 and nothing runs. Asked: you answer at this terminal (an answer piped
+    in is refused); a delete it asks about is moved to the staging folder instead. Otherwise
+    the command runs and its exit code is returned.
+    """
+    settings = installed_settings()
+    folder = str(cwd) if cwd else None
+    env = Environment.from_os(cwd=folder, extra_protected=settings.extra_protected)
+    chosen = shell or _default_shell()
+    if len(command) == 1:
+        line, argv = command[0], _shell_argv(chosen, command[0])
+        decision = check_command(line, chosen, env, _counter(settings))
+    else:
+        line, argv = shlex.join(command), list(command)
+        chosen = Shell.BASH  # words passed straight to a program: read them literally
+        decision = check_commands([Command(tuple(command), Shell.BASH)], env, _counter(settings))
+    _exec_breaker(settings, session, decision)
+    if decision.verdict is Verdict.DENY:
+        typer.echo(f"refused: {sanitize(decision.reason)}", err=True)
+        raise typer.Exit(ExitCode.GUARD_REFUSED)
+    if decision.verdict is Verdict.ASK:
+        plan = staging_module.plan(line, chosen, env)
+        typer.echo(f"Prohori asks: {sanitize(decision.reason)}", err=True)
+        question = (
+            f"Move the {len(plan.paths)} item(s) to the staging folder instead of deleting them?"
+            if plan
+            else "Run it?"
+        )
+        if not _confirm(question):
+            typer.echo("not run", err=True)
+            raise typer.Exit(ExitCode.GUARD_REFUSED)
+        if plan:
+            staged = Store().stage(
+                list(plan.paths), recursive=plan.recursive, session=session, missing_ok=True
+            )
+            _report_stage(staged)
+            raise typer.Exit(ExitCode.OK if staged.state == "staged" else 1)
+    completed = subprocess.run(argv, cwd=folder, check=False)  # noqa: S603 - the user's command
+    raise typer.Exit(completed.returncode)
+
+
+def _shell_argv(shell: Shell, line: str) -> list[str]:
+    if shell is Shell.BASH:
+        return ["bash", "-c", line]
+    if shell is Shell.CMD:
+        return ["cmd", "/d", "/c", line]
+    program = "powershell" if sys.platform == "win32" else "pwsh"
+    return [program, "-NoProfile", "-NonInteractive", "-Command", line]
+
+
+def _exec_breaker(settings: GuardSettings, session: str, decision: Decision) -> None:
+    try:
+        pause = breaker_for(settings).check(
+            session, decision.changes and decision.verdict is not Verdict.DENY
+        )
+    except (BreakerBusyError, BreakerResetError) as exc:
+        typer.echo(f"warning: the velocity breaker could not count this ({exc})", err=True)
+        return
+    if pause is not None and decision.changes:
+        typer.echo(
+            f"refused: session {sanitize(session)!r} is paused ({pause.reason}); "
+            f"run `prohori guard resume {sanitize(session)}` yourself to go on",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.GUARD_REFUSED)
+
+
+# ---------------------------------------------------------------- staging
+
+
+@guard_app.command("rm")
+def rm_cmd(
+    paths: Annotated[list[str], typer.Argument(metavar="PATH...", help="Files or folders.")],
+    recursive: Annotated[
+        bool, typer.Option("--recursive", "-r", "-R", help="Stage folders too.")
+    ] = False,
+    force: Annotated[
+        bool, typer.Option("--force", "-f", help="Skip paths that do not exist.")
+    ] = False,
+    session: Annotated[str, typer.Option("--session", help="The agent session, if any.")] = "",
+) -> None:
+    """Move PATHs to the staging folder instead of deleting them; restore with `restore ID`.
+
+    Exit code 0: everything staged; 1: something was left in place (each one says why).
+    """
+    staged = Store().stage(paths, recursive=recursive, session=session, missing_ok=force)
+    _report_stage(staged)
+    failed = any(item.state == "failed" for item in staged.items)
+    raise typer.Exit(1 if failed else ExitCode.OK)
+
+
+def _report_stage(staged: Staging) -> None:
+    for item in staged.items:
+        if item.state == "staged":
+            typer.echo(f"staged  {sanitize(item.original)}")
+        else:
+            typer.echo(f"left    {sanitize(item.original)}: {sanitize(item.error)}", err=True)
+    if staged.files or any(i.state == "staged" for i in staged.items):
+        typer.echo(
+            f"staging {staged.id}: {staged.files} file(s), {_size(staged.bytes)}; "
+            f"restore with: prohori guard restore {staged.id}"
+        )
+
+
+def _size(count: int) -> str:
+    size = float(count)
+    for unit in ("bytes", "KiB", "MiB", "GiB"):
+        if size < 1024 or unit == "GiB":
+            return f"{size:.0f} {unit}" if unit == "bytes" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} GiB"  # pragma: no cover - the loop always returns
+
+
+@guard_app.command("staged")
+def staged_cmd(output_format: FormatOption = OutputFormat.TABLE) -> None:
+    """List the stagings: what each holds, its size, and whether it was restored."""
+    stagings = Store().stagings()
+    if output_format is OutputFormat.JSON:
+        rows = [
+            {
+                "id": s.id,
+                "created": s.created,
+                "state": s.state,
+                "session": s.session,
+                "files": s.files,
+                "bytes": s.bytes,
+                "items": [{"original": i.original, "state": i.state} for i in s.items],
+            }
+            for s in stagings
+        ]
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    if not stagings:
+        typer.echo("nothing is staged")
+        return
+    for s in stagings:
+        first = sanitize(s.items[0].original) if s.items else ""
+        more = f" and {len(s.items) - 1} more" if len(s.items) > 1 else ""
+        typer.echo(f"{s.id}  {s.state:14} {s.files:>7} file(s) {_size(s.bytes):>10}  {first}{more}")
+    held = sum(s.bytes for s in stagings)
+    typer.echo(f"staged in total: {_size(held)}")
+
+
+@guard_app.command("restore")
+def restore_cmd(staging_id: Annotated[str, typer.Argument(metavar="ID")]) -> None:
+    """Move a staging's items back where they were (never over something there now)."""
+    try:
+        restored = Store().restore(staging_id)
+    except StagingError as exc:
+        typer.echo(f"error: {sanitize(str(exc))}", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    failed = False
+    for item in restored.items:
+        if item.state == "restored" and not item.error:
+            typer.echo(f"restored  {sanitize(item.original)}")
+        elif item.state == "staged":
+            failed = True
+            typer.echo(f"left      {sanitize(item.original)}: {sanitize(item.error)}", err=True)
+    raise typer.Exit(1 if failed else ExitCode.OK)
+
+
+@guard_app.command("purge")
+def purge_cmd(
+    staging_id: Annotated[str | None, typer.Argument(metavar="[ID]")] = None,
+    older_than: Annotated[
+        int | None, typer.Option("--older-than", help="Every staging older than this many days.")
+    ] = None,
+) -> None:
+    """Delete staged items for good, after asking you at this terminal."""
+    store = Store()
+    if (staging_id is None) == (older_than is None):
+        raise typer.BadParameter("give an ID or --older-than DAYS")
+    try:
+        if staging_id is not None:
+            chosen = [store.get(staging_id)]
+        else:
+            cutoff = datetime.now(UTC) - timedelta(days=older_than or 0)
+            chosen = [s for s in store.stagings() if datetime.fromisoformat(s.created) < cutoff]
+    except StagingError as exc:
+        typer.echo(f"error: {sanitize(str(exc))}", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    chosen = [s for s in chosen if any(i.state == "staged" for i in s.items)]
+    if not chosen:
+        typer.echo("nothing to purge")
+        return
+    total = sum(s.bytes for s in chosen)
+    if not _confirm(f"Delete {len(chosen)} staging(s), {_size(total)}, for good?"):
+        raise typer.Exit(ExitCode.GUARD_REFUSED)
+    for staging in chosen:
+        result = store.purge(staging.id)
+        typer.echo(f"purged {result.id}")
+
+
+# ---------------------------------------------------------------- the velocity breaker
+
+
+@guard_app.command("status")
+def status_cmd(output_format: FormatOption = OutputFormat.TABLE) -> None:
+    """Agent sessions the velocity breaker counted or paused, and what is staged."""
+    settings = installed_settings()
+    breaker = breaker_for(settings)
+    try:
+        sessions = breaker.sessions()
+    except (BreakerBusyError, BreakerResetError) as exc:
+        typer.echo(f"error: the breaker's record cannot be read ({exc})", err=True)
+        raise typer.Exit(1) from None
+    stagings = Store().stagings()
+    held = [s for s in stagings if any(i.state == "staged" for i in s.items)]
+    if output_format is OutputFormat.JSON:
+        data = {
+            "limit": {"actions": breaker.limit, "seconds": breaker.window},
+            "bulk_delete_files": settings.bulk_delete_files,
+            "sessions": [
+                {
+                    "session": s.session,
+                    "recent": s.recent,
+                    "paused": s.paused.reason if s.paused else None,
+                }
+                for s in sessions
+            ],
+            "staged": {"stagings": len(held), "bytes": sum(s.bytes for s in held)},
+        }
+        typer.echo(json.dumps(data, indent=2))
+        return
+    typer.echo(
+        f"limit: {breaker.limit} changing calls in {breaker.window:g} s; bulk deletes over "
+        f"{settings.bulk_delete_files} files are asked about"
+    )
+    for s in sessions:
+        state = f"PAUSED: {s.paused.reason}" if s.paused else f"{s.recent} recent"
+        typer.echo(f"  {sanitize(s.session)}  {state}")
+    if not sessions:
+        typer.echo("  no agent session counted recently")
+    typer.echo(f"staged: {len(held)} staging(s), {_size(sum(s.bytes for s in held))}")
+
+
+@guard_app.command("resume")
+def resume_cmd(
+    session: Annotated[str | None, typer.Argument(metavar="[SESSION]")] = None,
+    all_sessions: Annotated[bool, typer.Option("--all", help="End every pause.")] = False,
+    reset: Annotated[
+        bool, typer.Option("--reset", help="Start the breaker's record again (if it is broken).")
+    ] = False,
+) -> None:
+    """End a paused agent session's pause, after asking you at this terminal."""
+    if not (session or all_sessions or reset):
+        raise typer.BadParameter("give a SESSION, --all or --reset")
+    what = "every pause" if all_sessions or reset else f"the pause of {session}"
+    if not _confirm(f"End {what}? Check what the agent did first."):
+        raise typer.Exit(ExitCode.GUARD_REFUSED)
+    breaker = breaker_for(installed_settings())
+    if reset:
+        breaker.reset()
+        typer.echo("the breaker's record was started again")
+        return
+    try:
+        ended = breaker.resume(None if all_sessions else session)
+    except (BreakerBusyError, BreakerResetError) as exc:
+        typer.echo(f"error: {exc}; run `prohori guard resume --reset`", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"ended {ended} pause(s)")

@@ -29,3 +29,6 @@ quotas:
     cpu_percent: 90
     for: 10m
     do: [lower_priority, alert]
+guard:                          # the AI-agent guard's limits (these are the defaults)
+  bulk_delete_files: 100        # a recursive delete of more files is asked about and staged
+  velocity: {actions: 40, per: 1m}   # more changing calls than this pause the agent session

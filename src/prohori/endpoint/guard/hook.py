@@ -14,6 +14,16 @@ standard input. The hook answers on standard output:
 It fails closed: if the guard itself fails on a call it asks, and input it cannot read at all
 blocks the call (exit 2, the reason on standard error).
 
+Step 48b adds two things that look at this PC, not only at the command:
+
+- **Staged deletes.** A delete the guard asks about (a wide, home-folder or bulk delete) that
+  is a single plain delete command is rewritten with ``updatedInput`` to ``prohori guard rm``,
+  still with ``ask``: if the user allows it, the files go to the staging folder instead of
+  being deleted. Bulk means more files than the policy's ``guard.bulk_delete_files``.
+- **The velocity breaker.** Each changing call is counted per Claude Code session; above
+  ``guard.velocity`` the session is paused and its changes refused until the user runs
+  ``prohori guard resume``.
+
 A new process starts for every tool call, so this module imports only the guard (no command
 line framework, no policy model unless a policy file exists). The policy is read only from
 ``C:\\ProgramData\\Prohori\\policy.yml``, which only administrators can change (R6): nothing an
@@ -23,13 +33,25 @@ agent running as the user can write loosens the guard.
 import json
 import sys
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
-from prohori.endpoint.guard.decide import check_command, check_paths
-from prohori.endpoint.guard.model import Decision, PathKind, PathOp, Verdict
+from prohori.endpoint.guard import staging
+from prohori.endpoint.guard.decide import FileCounter, check_command, check_paths
+from prohori.endpoint.guard.model import (
+    Check,
+    Decision,
+    Finding,
+    PathKind,
+    PathOp,
+    Verdict,
+    combine,
+)
 from prohori.endpoint.guard.paths import Environment
+from prohori.endpoint.guard.settings import DEFAULT_SETTINGS, GuardSettings
 from prohori.endpoint.guard.shell import Shell
+from prohori.endpoint.guard.state import Breaker, BreakerBusyError, BreakerResetError
 
 #: The installed service's policy (``Layout.policy_file``); only administrators can change it.
 POLICY_FILE = Path("C:\\ProgramData\\Prohori\\policy.yml")
@@ -50,15 +72,34 @@ _WRITE_TOOLS = {
     "NotebookEdit": "notebook_path",
 }
 _READ_TOOLS = {"Read": "file_path", "Grep": "path", "Glob": "path"}
+#: Asks that a staged delete answers: the delete can be taken back.
+_STAGEABLE = frozenset({Check.DELETE_WIDE, Check.DELETE_HOME, Check.BULK_DELETE})
 
 
-def check_tool(tool_name: str, tool_input: Mapping[str, Any], env: Environment) -> Decision:
+@dataclass(frozen=True)
+class Context:
+    """What the hook needs besides the payload; tests build their own."""
+
+    env: Environment
+    settings: GuardSettings = DEFAULT_SETTINGS
+    breaker: Breaker | None = None
+    counter: FileCounter | None = None
+    #: The Python a staged delete runs ``prohori guard rm`` with.
+    python: str = sys.executable
+
+
+def check_tool(
+    tool_name: str,
+    tool_input: Mapping[str, Any],
+    env: Environment,
+    counter: FileCounter | None = None,
+) -> Decision:
     """The guard's decision for one Claude Code tool call; unknown tools get no objection."""
     if tool_name in _SHELL_TOOLS:
         command = tool_input.get("command")
         if not isinstance(command, str):
             return Decision(Verdict.ALLOW)
-        return check_command(command, _SHELL_TOOLS[tool_name], env)
+        return check_command(command, _SHELL_TOOLS[tool_name], env, counter)
     for tools, kind in ((_WRITE_TOOLS, PathKind.WRITE), (_READ_TOOLS, PathKind.READ)):
         field = tools.get(tool_name)
         if field is None:
@@ -70,16 +111,18 @@ def check_tool(tool_name: str, tool_input: Mapping[str, Any], env: Environment) 
     return Decision(Verdict.ALLOW)
 
 
-def answer(payload: Mapping[str, Any], env: Environment) -> dict[str, Any] | None:
+def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     """The hook's JSON answer to one payload, or ``None`` for no objection."""
     if payload.get("hook_event_name") != "PreToolUse":
         return None
-    tool_input = payload.get("tool_input")
-    decision = check_tool(
-        str(payload.get("tool_name", "")),
-        tool_input if isinstance(tool_input, Mapping) else {},
-        env,
-    )
+    raw_input = payload.get("tool_input")
+    tool_input = raw_input if isinstance(raw_input, Mapping) else {}
+    tool_name = str(payload.get("tool_name", ""))
+    session = str(payload.get("session_id") or "unknown")
+    decision = check_tool(tool_name, tool_input, ctx.env, ctx.counter)
+    decision, paused = _breaker(ctx, session, decision)
+    if paused is not None:
+        return _output(Verdict.DENY, paused)
     if decision.verdict is Verdict.ALLOW:
         return None
     verdict, reason = decision.verdict, decision.reason
@@ -89,7 +132,66 @@ def answer(payload: Mapping[str, Any], env: Environment) -> dict[str, Any] | Non
     checks = ", ".join(
         dict.fromkeys(f.check.value for f in decision.findings if f.verdict is decision.verdict)
     )
-    return _output(verdict, f"{reason} [{checks}]")
+    output = _output(verdict, f"{reason} [{checks}]")
+    if verdict is Verdict.ASK:
+        _stage_instead(output, decision, tool_name, tool_input, session, ctx)
+    return output
+
+
+def _breaker(ctx: Context, session: str, decision: Decision) -> tuple[Decision, str | None]:
+    """Count a changing call; the refusal to give when the session is paused."""
+    if ctx.breaker is None:
+        return decision, None
+    counts = decision.changes and decision.verdict is not Verdict.DENY
+    try:
+        pause = ctx.breaker.check(session, counts)
+    except BreakerBusyError:
+        extra = "the velocity breaker's record was busy, so this call could not be counted"
+        return _add(decision, extra), None
+    except BreakerResetError:
+        extra = "the velocity breaker's record could not be read and was started again"
+        return _add(decision, extra), None
+    if pause is None or not decision.changes:
+        return decision, None
+    reason = (
+        f"this agent session is paused ({pause.reason}), so Prohori refuses its changes. "
+        f"Tell the user; they can check what happened and run "
+        f"`prohori guard resume {session}` at their own terminal [{Check.PAUSED.value}]"
+    )
+    return decision, reason
+
+
+def _add(decision: Decision, reason: str) -> Decision:
+    extra = Finding(Check.PAUSED, Verdict.ASK, reason)
+    return combine([*decision.findings, extra], decision.changes)
+
+
+def _stage_instead(
+    output: dict[str, Any],
+    decision: Decision,
+    tool_name: str,
+    tool_input: Mapping[str, Any],
+    session: str,
+    ctx: Context,
+) -> None:
+    """Rewrite a plain delete the guard asks about into ``prohori guard rm`` (staged)."""
+    shell = _SHELL_TOOLS.get(tool_name)
+    asked = {f.check for f in decision.findings if f.verdict is Verdict.ASK}
+    command = tool_input.get("command")
+    if shell is None or not isinstance(command, str) or not asked <= _STAGEABLE:
+        return
+    plan = staging.plan(command, shell, ctx.env)
+    if plan is None:
+        return
+    specific = output["hookSpecificOutput"]
+    specific["updatedInput"] = {
+        **tool_input,
+        "command": staging.command_for(plan, shell, ctx.python, session),
+    }
+    specific["permissionDecisionReason"] += (
+        f". If you allow it, Prohori moves the {len(plan.paths)} item(s) to its staging folder "
+        "instead of deleting them; `prohori guard restore` brings them back"
+    )
 
 
 def _output(verdict: Verdict, reason: str) -> dict[str, Any]:
@@ -102,25 +204,48 @@ def _output(verdict: Verdict, reason: str) -> dict[str, Any]:
     }
 
 
-def environment(payload: Mapping[str, Any]) -> Environment:
+def context(payload: Mapping[str, Any]) -> Context:
     """Where the call runs: the payload's working folder, this user, the installed policy."""
     cwd = payload.get("cwd")
-    return Environment.from_os(
+    settings = installed_settings()
+    env = Environment.from_os(
         cwd=cwd if isinstance(cwd, str) and cwd else None,
-        extra_protected=installed_protected_paths(),
+        extra_protected=settings.extra_protected,
+    )
+    limit = settings.bulk_delete_files
+    return Context(
+        env=env,
+        settings=settings,
+        breaker=breaker_for(settings),
+        counter=FileCounter(limit, lambda path: staging.count_files(path, limit)),
     )
 
 
-def installed_protected_paths(file: Path = POLICY_FILE) -> tuple[str, ...]:
-    """The installed policy's ``protected_paths``; none when there is no readable policy."""
+def breaker_for(settings: GuardSettings) -> Breaker:
+    """The velocity breaker in this user's Prohori folder, with the policy's limits."""
+    return Breaker(
+        staging.default_root() / "breaker.db",
+        settings.velocity_actions,
+        settings.velocity_window_seconds,
+    )
+
+
+def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
+    """The installed policy's guard settings; the defaults when there is no readable policy."""
     if not file.is_file():
-        return ()
+        return DEFAULT_SETTINGS
     from prohori.endpoint.policy import PolicyFileError, load_policy  # only when needed: slow
 
     try:
-        return load_policy(file).extra_protected_paths
+        policy = load_policy(file)
     except (PolicyFileError, OSError):
-        return ()
+        return DEFAULT_SETTINGS
+    return GuardSettings(
+        extra_protected=policy.extra_protected_paths,
+        bulk_delete_files=policy.guard_bulk_delete_files,
+        velocity_actions=policy.guard_velocity_actions,
+        velocity_window_seconds=policy.guard_velocity_window.total_seconds(),
+    )
 
 
 def run(stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:
@@ -136,7 +261,7 @@ def run(stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:
         stderr.write(f"{PREFIX}cannot read the hook input ({exc}); the call is blocked\n")
         return 2
     try:
-        result = answer(payload, environment(payload))
+        result = answer(payload, context(payload))
     except Exception as exc:
         result = _output(
             Verdict.ASK, f"the check failed ({type(exc).__name__}), so you are asked instead"

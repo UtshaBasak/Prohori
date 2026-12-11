@@ -26,6 +26,8 @@ class Check(StrEnum):
     DELETE_HOME = "delete-home"
     DELETE_WIDE = "delete-wide"
     DELETE_UNKNOWN = "delete-unknown"
+    BULK_DELETE = "bulk-delete"
+    PAUSED = "paused"
     WRITE_PROTECTED = "write-protected"
     WRITE_SENSITIVE = "write-sensitive"
     READ_KEYS = "read-keys"
@@ -68,6 +70,9 @@ class PathOp:
 class Decision:
     verdict: Verdict
     findings: tuple[Finding, ...] = ()
+    #: The action changes something: it writes or deletes a file, or the guard found anything
+    #: to say about it. Changing actions count towards the velocity breaker.
+    changes: bool = False
 
     @property
     def reason(self) -> str:
@@ -76,9 +81,9 @@ class Decision:
         return "; ".join(dict.fromkeys(reasons))
 
 
-def combine(findings: list[Finding]) -> Decision:
+def combine(findings: list[Finding], changes: bool = False) -> Decision:
     """The strictest verdict among the findings (``allow`` when there are none)."""
     unique = tuple(dict.fromkeys(findings))
     verdict = max((f.verdict for f in unique), key=lambda v: v.rank, default=Verdict.ALLOW)
     ordered = tuple(sorted(unique, key=lambda f: -f.verdict.rank))
-    return Decision(verdict, ordered)
+    return Decision(verdict, ordered, changes or bool(unique))

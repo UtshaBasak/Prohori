@@ -145,6 +145,9 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         allow=tuple(allow),
         playbooks=tuple(playbooks),
         quotas=tuple(quotas),
+        guard_bulk_delete_files=top.guard.bulk_delete_files,
+        guard_velocity_actions=top.guard.velocity.actions,
+        guard_velocity_window=parse_duration(top.guard.velocity.window),
     )
     return policy, []
 

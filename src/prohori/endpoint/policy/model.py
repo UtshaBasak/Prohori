@@ -16,6 +16,11 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 # Re-exported: the list lives in a module without imports, for the guard's hook.
+from prohori.endpoint.guard.settings import (
+    DEFAULT_BULK_DELETE_FILES,
+    DEFAULT_VELOCITY_ACTIONS,
+    DEFAULT_VELOCITY_WINDOW_SECONDS,
+)
 from prohori.endpoint.protected import BUILTIN_PROTECTED_PATHS as BUILTIN_PROTECTED_PATHS
 from prohori.schema import Severity
 from prohori.suppress import Entry, EntryDocument
@@ -244,6 +249,26 @@ class QuotaDocument(BaseModel):
         return self
 
 
+class VelocityDocument(BaseModel):
+    """``guard.velocity``: how many changing calls an agent session may make in a window."""
+
+    model_config = _CONFIG
+
+    actions: Annotated[int, Field(ge=5, le=10_000)] = DEFAULT_VELOCITY_ACTIONS
+    window: Annotated[
+        str, Field(max_length=8), _bounded_duration(timedelta(seconds=10), timedelta(hours=1))
+    ] = Field(default="1m", alias="per")
+
+
+class GuardDocument(BaseModel):
+    """``guard``: the AI-agent guard's limits (step 48)."""
+
+    model_config = _CONFIG
+
+    bulk_delete_files: Annotated[int, Field(ge=1, le=1_000_000)] = DEFAULT_BULK_DELETE_FILES
+    velocity: VelocityDocument = VelocityDocument()
+
+
 class AllowDocument(EntryDocument):
     """``allow[]``: a suppression entry, optionally limited to programs signed by ``signer``."""
 
@@ -264,6 +289,7 @@ class TopDocument(BaseModel):
     allow: Annotated[list[object], Field(max_length=1_000)] = []
     playbooks: Annotated[list[object], Field(max_length=MAX_PLAYBOOKS)] = []
     quotas: Annotated[list[object], Field(max_length=MAX_QUOTAS)] = []
+    guard: GuardDocument = GuardDocument()
 
 
 # ---------------------------------------------------------------- compiled policy
@@ -339,6 +365,9 @@ class Policy:
     allow: tuple[AllowEntry, ...] = ()
     playbooks: tuple[Playbook, ...] = ()
     quotas: tuple[Quota, ...] = ()
+    guard_bulk_delete_files: int = DEFAULT_BULK_DELETE_FILES
+    guard_velocity_actions: int = DEFAULT_VELOCITY_ACTIONS
+    guard_velocity_window: timedelta = timedelta(seconds=DEFAULT_VELOCITY_WINDOW_SECONDS)
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

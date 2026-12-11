@@ -23,6 +23,7 @@ from prohori.endpoint.guard import (
     check_paths,
     judge_path,
 )
+from prohori.endpoint.guard.decide import FileCounter
 from prohori.endpoint.guard.paths import Area, Wildcard, glob_base
 
 B, P, C = Shell.BASH, Shell.POWERSHELL, Shell.CMD
@@ -399,3 +400,48 @@ def test_never_raises(text: str, shell: Shell) -> None:
 )
 def test_destructive_deletes_are_never_allowed(prefix: str, target: str) -> None:
     assert _decide(f"{prefix}rm -rf {target}", B)[0] is DENY
+
+
+# ---------------------------------------------------------------- step 48b
+
+
+def test_bulk_deletes_need_a_counter() -> None:
+    counts = {"c:\\users\\me\\proj\\data": 5000, "c:\\users\\me\\proj\\small": 3}
+    counter = FileCounter(100, lambda path: counts.get(path, 0))
+    big = check_command("rm -rf data", B, WIN, counter)
+    assert big.verdict is ASK
+    assert {f.check for f in big.findings} == {Check.BULK_DELETE}
+    assert "more than 100 files" in big.reason
+    assert check_command("rm -rf small", B, WIN, counter).verdict is ALLOW
+    assert check_command("rm -rf data", B, WIN).verdict is ALLOW  # no counter: pure
+    # A refusal is not counted again; a non-recursive delete is not counted at all.
+    refused = check_command("rm -rf .git", B, WIN, counter)
+    assert Check.BULK_DELETE not in {f.check for f in refused.findings}
+    assert check_command("rm data", B, WIN, counter).verdict is ALLOW
+
+
+def test_changes_flag() -> None:
+    assert not check_command("ls -la && git status", B, WIN).changes
+    assert check_command("rm build.log", B, WIN).changes
+    assert check_command("echo x > out.txt", B, WIN).changes
+    assert check_command("git push", B, WIN).changes  # a finding counts as a change
+    assert not check_paths([PathOp(PathKind.READ, "a.txt")], WIN).changes
+    assert check_paths([PathOp(PathKind.WRITE, "a.txt")], WIN).changes
+
+
+@pytest.mark.parametrize(
+    ("text", "verdict"),
+    [
+        ("rm -rf ~/AppData/Local/Prohori/guard", DENY),
+        ("echo {} > $LOCALAPPDATA/Prohori/guard/breaker.db", DENY),
+        ("rm -rf /d/.prohori-staging", DENY),
+        ("cat ~/AppData/Local/Prohori/guard/staging/x/manifest.json", ALLOW),
+    ],
+)
+def test_prohori_own_folders_are_protected(text: str, verdict: Verdict) -> None:
+    assert _decide(text, B)[0] is verdict
+
+
+def test_posix_prohori_folder() -> None:
+    assert POSIX.prohori_user_path() == "/home/me/.local/state/prohori"
+    assert _decide("rm -rf ~/.local/state/prohori", B, POSIX)[0] is DENY

@@ -3,6 +3,7 @@
 """``prohori guard check`` and ``prohori guard hook-config``."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -13,18 +14,27 @@ from typer.testing import CliRunner
 from prohori.cli import app
 from prohori.cli import guard as guard_cli
 from prohori.cli.exit_codes import ExitCode
-from prohori.endpoint.guard.hook import installed_protected_paths
+from prohori.endpoint.guard import Shell, staging
+from prohori.endpoint.guard.hook import breaker_for, installed_settings
+
+
+def _private_state(folder: Path) -> dict[str, str]:
+    """The hook's environment with its state folder (the breaker's record) in ``folder``."""
+    return {**os.environ, "LOCALAPPDATA": str(folder), "XDG_STATE_HOME": str(folder)}
+
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "guard" / "claude-code"
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
 
 
 @pytest.fixture(autouse=True)
-def _no_installed_policy(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """No installed policy, and the guard's state in a temporary folder."""
     missing = tmp_path / "none.yml"
     monkeypatch.setattr(
-        guard_cli, "installed_protected_paths", lambda file=missing: installed_protected_paths(file)
+        guard_cli, "installed_settings", lambda file=missing: installed_settings(file)
     )
+    monkeypatch.setattr(staging, "default_root", lambda: tmp_path / "guard-state")
 
 
 def test_check_refuses(tmp_path: Path) -> None:
@@ -117,7 +127,7 @@ def test_hook_config_prints_settings_only() -> None:
     assert hook["onFailure"] == "block"
 
 
-def test_printed_hook_runs_as_claude_code_starts_it() -> None:
+def test_printed_hook_runs_as_claude_code_starts_it(tmp_path: Path) -> None:
     """With ``args`` Claude Code starts the command directly, without a shell: do the same."""
     hook = guard_cli.hook_settings(sys.executable)["hooks"]
     command = hook["PreToolUse"][0]["hooks"][0]  # type: ignore[index]
@@ -125,9 +135,140 @@ def test_printed_hook_runs_as_claude_code_starts_it() -> None:
     result = subprocess.run(  # noqa: S603 - this Python and the guard's module, no shell
         [command["command"], *command["args"]],
         input=payload,
+        env=_private_state(tmp_path),
         capture_output=True,
         timeout=60,
         check=False,
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+# ---------------------------------------------------------------- step 48b
+
+
+def _staged_ids() -> list[str]:
+    return [s.id for s in staging.Store().stagings()]
+
+
+def test_rm_staged_restore(tmp_path: Path) -> None:
+    target = tmp_path / "work" / "data"
+    target.mkdir(parents=True)
+    (target / "a.txt").write_text("a")
+    result = runner.invoke(app, ["guard", "rm", "-r", str(target), str(tmp_path / "missing")])
+    assert result.exit_code == 1
+    assert "does not exist" in result.output
+    assert not target.exists()
+    [staging_id] = _staged_ids()
+    listed = runner.invoke(app, ["guard", "staged"])
+    assert staging_id in listed.output
+    assert "staged in total: 1 bytes" in listed.output
+    data = json.loads(runner.invoke(app, ["guard", "staged", "-f", "json"]).output)
+    assert data[0]["files"] == 1
+    restored = runner.invoke(app, ["guard", "restore", staging_id])
+    assert restored.exit_code == ExitCode.OK
+    assert (target / "a.txt").read_text() == "a"
+    assert runner.invoke(app, ["guard", "restore", "nope"]).exit_code == ExitCode.USAGE
+
+
+def test_rm_force_and_nothing_staged(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["guard", "rm", "-f", str(tmp_path / "missing")])
+    assert result.exit_code == ExitCode.OK
+    assert runner.invoke(app, ["guard", "staged"]).output.strip() == "nothing is staged"
+
+
+def test_purge_needs_a_person(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "x").write_text("x")
+    runner.invoke(app, ["guard", "rm", str(tmp_path / "x")])
+    [staging_id] = _staged_ids()
+    piped = runner.invoke(app, ["guard", "purge", staging_id], input="y\n")
+    assert piped.exit_code == ExitCode.GUARD_REFUSED
+    assert "answer piped in is not accepted" in piped.output
+    monkeypatch.setattr(guard_cli, "at_terminal", lambda: True)
+    declined = runner.invoke(app, ["guard", "purge", staging_id], input="n\n")
+    assert declined.exit_code == ExitCode.GUARD_REFUSED
+    done = runner.invoke(app, ["guard", "purge", "--older-than", "0"], input="y\n")
+    assert done.exit_code == ExitCode.OK
+    assert f"purged {staging_id}" in done.output
+    assert runner.invoke(app, ["guard", "purge", staging_id]).output.strip() == "nothing to purge"
+    assert runner.invoke(app, ["guard", "purge"]).exit_code == ExitCode.USAGE
+    assert runner.invoke(app, ["guard", "purge", "bad-id"]).exit_code == ExitCode.USAGE
+
+
+def test_status_and_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    breaker = breaker_for(installed_settings())
+    for _ in range(41):
+        breaker.check("agent-1", changes=True)
+    status = runner.invoke(app, ["guard", "status"])
+    assert "agent-1  PAUSED: 41 changing calls in 60 s" in status.output
+    data = json.loads(runner.invoke(app, ["guard", "status", "-f", "json"]).output)
+    assert data["limit"] == {"actions": 40, "seconds": 60.0}
+    piped = runner.invoke(app, ["guard", "resume", "agent-1"], input="y\n")
+    assert piped.exit_code == ExitCode.GUARD_REFUSED
+    monkeypatch.setattr(guard_cli, "at_terminal", lambda: True)
+    resumed = runner.invoke(app, ["guard", "resume", "agent-1"], input="y\n")
+    assert resumed.output.strip().endswith("ended 1 pause(s)")
+    assert "no agent session counted recently" in runner.invoke(app, ["guard", "status"]).output
+    reset = runner.invoke(app, ["guard", "resume", "--reset"], input="y\n")
+    assert "started again" in reset.output
+    assert runner.invoke(app, ["guard", "resume"]).exit_code == ExitCode.USAGE
+
+
+def test_exec_runs_refuses_and_asks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    python = sys.executable
+    ran = runner.invoke(
+        app, ["guard", "exec", "--cwd", str(tmp_path), "--", python, "-c", "raise SystemExit(7)"]
+    )
+    assert ran.exit_code == 7
+    refused = runner.invoke(app, ["guard", "exec", "--", "git", "push", "--force"])
+    assert refused.exit_code == ExitCode.GUARD_REFUSED
+    assert "refused: a force push" in refused.output
+    marker = tmp_path / "pushed"
+    code = f"open(r'{marker}', 'w').close()"
+    # An outbound push is asked about: an answer piped in is refused and nothing runs.
+    asked = runner.invoke(
+        app, ["guard", "exec", "--", "git", "push", "origin", "main"], input="y\n"
+    )
+    assert asked.exit_code == ExitCode.GUARD_REFUSED
+    assert "not run" in asked.output
+    monkeypatch.setattr(guard_cli, "at_terminal", lambda: True)
+    monkeypatch.setattr(guard_cli, "_shell_argv", lambda _shell, _line: [python, "-c", code])
+    approved = runner.invoke(
+        app, ["guard", "exec", "-s", "bash", "--", "git push origin main"], input="y\n"
+    )
+    assert approved.exit_code == ExitCode.OK
+    assert marker.exists()
+
+
+def test_exec_stages_a_delete_it_asks_about(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "proj" / "data"
+    data.mkdir(parents=True)
+    for index in range(150):
+        (data / f"{index}.txt").write_text("x")
+    monkeypatch.setattr(guard_cli, "at_terminal", lambda: True)
+    result = runner.invoke(
+        app,
+        ["guard", "exec", "-s", "bash", "--cwd", str(tmp_path / "proj"), "--", "rm -rf data"],
+        input="y\n",
+    )
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "Move the 1 item(s) to the staging folder" in result.output
+    assert not data.exists()
+    assert len(_staged_ids()) == 1
+
+
+def test_exec_respects_a_pause(tmp_path: Path) -> None:
+    breaker = breaker_for(installed_settings())
+    for _ in range(41):
+        breaker.check("exec", changes=True)
+    result = runner.invoke(app, ["guard", "exec", "--", "touch", str(tmp_path / "x")])
+    assert result.exit_code == ExitCode.GUARD_REFUSED
+    assert "is paused" in result.output
+
+
+def test_shell_argv() -> None:
+    assert guard_cli._shell_argv(Shell.BASH, "ls") == ["bash", "-c", "ls"]
+    assert guard_cli._shell_argv(Shell.CMD, "dir") == ["cmd", "/d", "/c", "dir"]
+    assert guard_cli._shell_argv(Shell.POWERSHELL, "ls")[-2:] == ["-Command", "ls"]
