@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""What the guard answers: a verdict, and the findings behind it."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class Verdict(StrEnum):
+    """``allow``: the guard has no objection (the agent's own permission rules still apply);
+    ``ask``: the user decides; ``deny``: refused."""
+
+    ALLOW = "allow"
+    ASK = "ask"
+    DENY = "deny"
+
+    @property
+    def rank(self) -> int:
+        return (Verdict.ALLOW, Verdict.ASK, Verdict.DENY).index(self)
+
+
+class Check(StrEnum):
+    """Why the guard objects; each has a row in ``docs/ENDPOINT.md``."""
+
+    DELETE_PROTECTED = "delete-protected"
+    DELETE_HOME = "delete-home"
+    DELETE_WIDE = "delete-wide"
+    DELETE_UNKNOWN = "delete-unknown"
+    WRITE_PROTECTED = "write-protected"
+    WRITE_SENSITIVE = "write-sensitive"
+    READ_KEYS = "read-keys"
+    GUARD_WIRING = "guard-wiring"
+    HISTORY = "history-rewrite"
+    SHORTCUT = "unsafe-shortcut"
+    OUTBOUND = "outbound"
+    PROTECTION_OFF = "protection-off"
+    ELEVATION = "elevation"
+    LOG_TAMPERING = "log-tampering"
+    HIDDEN = "hidden-command"
+
+
+@dataclass(frozen=True)
+class Finding:
+    check: Check
+    verdict: Verdict
+    reason: str
+
+
+class PathKind(StrEnum):
+    DELETE = "delete"
+    WRITE = "write"
+    READ = "read"
+
+
+@dataclass(frozen=True)
+class PathOp:
+    """A file or folder a command deletes, writes or reads, as written in the command."""
+
+    kind: PathKind
+    target: str
+    #: Deletes a folder with everything in it (``rm -r``, ``Remove-Item -Recurse``, ``rd /s``).
+    recursive: bool = False
+    #: The command, for the reason (``rm``, ``Remove-Item``).
+    by: str = ""
+
+
+@dataclass(frozen=True)
+class Decision:
+    verdict: Verdict
+    findings: tuple[Finding, ...] = ()
+
+    @property
+    def reason(self) -> str:
+        """The findings that set the verdict, in plain words."""
+        reasons = [f.reason for f in self.findings if f.verdict is self.verdict]
+        return "; ".join(dict.fromkeys(reasons))
+
+
+def combine(findings: list[Finding]) -> Decision:
+    """The strictest verdict among the findings (``allow`` when there are none)."""
+    unique = tuple(dict.fromkeys(findings))
+    verdict = max((f.verdict for f in unique), key=lambda v: v.rank, default=Verdict.ALLOW)
+    ordered = tuple(sorted(unique, key=lambda f: -f.verdict.rank))
+    return Decision(verdict, ordered)

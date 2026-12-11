@@ -7,7 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The AI-agent guard, part one (ADR-0076): a policy check for what an AI coding agent proposes,
+  wired into Claude Code as a `PreToolUse` hook (`python -m prohori.endpoint.guard.hook`). It
+  reads command lines in bash, PowerShell and cmd (quoting, substitutions, nested shells,
+  encoded commands, `cd`) and file tool calls, and answers ask or deny, never allow. Refused:
+  deletes in system, Prohori, key, `.git` and personal folders, force pushes and history
+  rewrites, turning Defender, the firewall, Prohori or logging off, elevation, clearing logs.
+  Asked: pushes, pull requests, uploads, email and other outbound actions, wide or unknown
+  deletes, skipped checks, key reads, commands it cannot see into (refused instead in
+  `bypassPermissions` mode). It fails closed and reads its policy only from the
+  administrators-only policy file.
+- `prohori guard check COMMAND` shows the guard's decision; `prohori guard hook-config` prints
+  the Claude Code settings (Python started without a shell, `onFailure: block`).
+
 ### Changed
+
+- The built-in protected folders now include the `.aws`, `.azure`, `.config\gcloud`, `.kube`,
+  `.gnupg` and `.docker` folders in the user's profile.
 
 - The README opening now describes both halves of Prohori, the log toolkit and the Windows
   defender, with a section on the endpoint service; the package description and keywords say the

@@ -15,6 +15,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+# Re-exported: the list lives in a module without imports, for the guard's hook.
+from prohori.endpoint.protected import BUILTIN_PROTECTED_PATHS as BUILTIN_PROTECTED_PATHS
 from prohori.schema import Severity
 from prohori.suppress import Entry, EntryDocument
 
@@ -265,16 +267,6 @@ class TopDocument(BaseModel):
 
 
 # ---------------------------------------------------------------- compiled policy
-
-#: Folders Prohori protects whatever the policy says; ``protected_paths`` adds to them.
-BUILTIN_PROTECTED_PATHS = (
-    "%SystemRoot%",
-    "%ProgramFiles%",
-    "%ProgramFiles(x86)%",
-    "%ProgramData%\\Prohori",
-    "%USERPROFILE%\\.ssh",
-    "*\\.git",
-)
 
 
 def _rule_regex(patterns: tuple[str, ...]) -> re.Pattern[str]:

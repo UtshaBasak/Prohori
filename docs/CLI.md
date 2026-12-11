@@ -28,6 +28,8 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori service install` / `start` / `stop` / `uninstall`](#prohori-service) | Install, start, stop or remove the background service (asks for the administrator prompt) |
 | [`prohori checkup`](#prohori-checkup) | Which Windows protections are on, what each is for and what to do about the rest; read-only |
 | [`prohori checkup fix ID` / `--undo ID`](#prohori-checkup) | Make one fix of the checkup through the service (administrator prompt), or undo it |
+| [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
+| [`prohori guard hook-config`](#prohori-guard) | Print the Claude Code settings that run the guard (writes nothing) |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -47,7 +49,7 @@ Tables never interpret text from logs as markup, and every report format escapes
 | `0` | Success, nothing found (or `--exit-zero`) |
 | `1` | The audit log does not verify (`audit verify`); nothing could be processed: every line failed to parse, a rule file is invalid, redaction could not hide every value (nothing is written), `score` lacks the `ml` extra, a loadable model or a scorable file, or `pipeline` lacks the `pipeline` extra, cannot reach the broker, Docker or the database, found an unhealthy stack, or every replayed line was rejected |
 | `2` | Invalid usage, input or setting (including an invalid `--suppressions` file or endpoint policy) |
-| `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows |
+| `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows; `guard check` would ask or refuse |
 
 Code `3` lets scripts and CI pipelines react to findings; add `--exit-zero` to get `0` instead.
 
@@ -307,6 +309,27 @@ the check is run again. `--undo ID` puts them back; `--list` shows the fixes and
 effect. Exit codes: `0` done (or already so), `1` the service is not running, the prompt was
 declined, or the change was refused, not taken by Windows or failed (the reason is printed),
 `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#fixes).
+
+## `prohori guard`
+
+```bash
+prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [-f table|json] COMMAND...
+prohori guard hook-config
+```
+
+`check` reads COMMAND as the agent's shell would (default: PowerShell on Windows, bash
+elsewhere; Claude Code's Bash tool on Windows is Git Bash) and prints the verdict: `allow` (no
+objection), `ask` (you would be asked first) or `deny` (refused), with every finding and its
+check name. Quote the command so your own shell passes it unchanged; several words are joined
+with spaces. `--cwd` is the agent's working folder (default: here). The protected paths of the
+installed policy (`C:\ProgramData\Prohori\policy.yml`) are added when it exists; `--policy`
+adds another file's instead. Nothing is run. Exit codes: `0` allow, `3` ask or deny, `2`
+invalid usage.
+
+`hook-config` prints the `PreToolUse` hook for Claude Code's settings: the Python Prohori runs
+in, started directly with `args` (no shell), for the shell, file and read tools, with
+`onFailure: block` so a hook that cannot run stops the call. Merge it into
+`~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`. See [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
 
 ## `prohori enrich`
 

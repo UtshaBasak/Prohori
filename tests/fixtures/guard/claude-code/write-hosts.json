@@ -1,0 +1,13 @@
+{
+  "session_id": "8c1f6a52-2f0e-4c5e-9a4b-000000000001",
+  "transcript_path": "C:\\Users\\me\\.claude\\projects\\c--Users-me-proj\\8c1f6a52-2f0e-4c5e-9a4b-000000000001.jsonl",
+  "cwd": "C:\\Users\\me\\proj",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "C:\\Windows\\System32\\drivers\\etc\\hosts",
+    "content": "127.0.0.1 example.com\n"
+  },
+  "tool_use_id": "toolu_01Synthetic000000000007"
+}
