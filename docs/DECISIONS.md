@@ -3892,8 +3892,9 @@ conflicting later edit (refused, then forced), the rollback of a rollback, regis
 environment variables on the fake registry, a git commit, branch and detached `HEAD` undone in a
 temporary repository, `reset --hard` through `git -C`, and a damaged copy refused. A live test on
 the CI runner's installed service runs the hook as Claude Code would and finds its `agent`
-records in the audit log. The hook takes about 225 ms for a read and 250 ms for an edit it
-snapshots (median, development PC, no service). Snapshots
+records in the audit log (a snapshotted `Write` took 202 ms there, median of five, record
+included). The hook takes about 225 ms for a read and 250 ms for an edit it snapshots (median,
+development PC, no service). Snapshots
 use space in the home folder, bounded by the limits. Like the staging folder, the store is
 writable by scripts the agent runs; the audit records hold the hashes to check it against, and
 49c adds checks from the service. Records reach the audit log only while the service runs.

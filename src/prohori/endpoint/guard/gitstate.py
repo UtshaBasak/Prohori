@@ -85,12 +85,11 @@ def _gitdir_file(path: str) -> str | None:
 
 
 def _repository(top: str, git_dir: str) -> Repository:
-    common = git_dir
     try:
         with open(os.path.join(git_dir, "commondir"), encoding="utf-8") as handle:
             common = os.path.normpath(os.path.join(git_dir, handle.read().strip()))
     except OSError:
-        pass
+        common = git_dir  # not a linked worktree: everything is in its own git folder
     return Repository(top, git_dir, common)
 
 
@@ -120,7 +119,7 @@ def _packed(common: str) -> dict[str, str]:
                 if name:
                     refs[name] = sha
     except FileNotFoundError:
-        pass
+        return refs  # every ref is loose
     except OSError as exc:
         raise GitStateError(f"cannot read packed-refs ({exc.strerror or exc})") from exc
     return refs

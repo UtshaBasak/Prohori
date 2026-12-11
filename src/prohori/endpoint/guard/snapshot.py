@@ -574,10 +574,10 @@ class SnapshotStore:
         large = added * 20 > settings.snapshot_total_bytes
         try:
             recent = time.time() - stamp.stat().st_mtime < PRUNE_EVERY.total_seconds()
-            if recent and not large:
-                return
         except FileNotFoundError:
-            pass
+            recent = False  # never pruned
+        if recent and not large:
+            return
         self.root.mkdir(parents=True, exist_ok=True)
         stamp.touch()
         self.prune(settings.snapshot_keep_days, settings.snapshot_total_bytes, keep=keep)

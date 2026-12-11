@@ -1171,8 +1171,9 @@ that can be told to run its commands through it:
   setting an agent running as you could write. A policy can only add protected places.
 - **Light.** A new process starts for each tool call. On a development PC a call takes about
   225 ms for a read and 250 ms for an edit it snapshots (median, no service running), of which
-  starting Python takes about 140 ms. Sending a record to a running service adds at most half a
-  second; the live test on a CI runner prints the time it measured.
+  starting Python takes about 140 ms. Sending a record to a running service waits at most half
+  a second; on a GitHub Windows runner with the service installed, a snapshotted `Write` took
+  202 ms (median of five, record included).
 - **Your home folder is writable by the agent.** The breaker's record, the staging folder and
   the snapshots are in `.prohori` in your home folder, where the guard refuses an agent's
   writes and deletes through hooked tools, but a program the agent starts (a script) can still

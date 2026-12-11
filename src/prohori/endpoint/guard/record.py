@@ -20,6 +20,7 @@ goes on: the snapshot is still kept.
 import hashlib
 import importlib
 import os
+import queue
 import re
 import threading
 from collections.abc import Mapping
@@ -169,19 +170,21 @@ def send(record: Mapping[str, Any], deadline: float = DEADLINE_SECONDS) -> bool:
     the hook's process leaves behind when it exits."""
     if not service_listening():
         return False
-    result: list[bool] = []
-    worker = threading.Thread(target=_exchange, args=(record, result), daemon=True)
+    answers: queue.Queue[bool] = queue.Queue(maxsize=1)
+    worker = threading.Thread(target=_exchange, args=(record, answers), daemon=True)
     worker.start()
-    worker.join(deadline)
-    return bool(result and result[0])
+    try:
+        return answers.get(timeout=deadline)
+    except queue.Empty:
+        return False
 
 
-def _exchange(record: Mapping[str, Any], result: list[bool]) -> None:
+def _exchange(record: Mapping[str, Any], result: queue.Queue[bool]) -> None:
     try:
         # Loaded only with a service listening (Windows only, so not imported by name).
         pipe = importlib.import_module("prohori.endpoint.service.pipe")
         response = pipe.PipeClient(timeout_ms=TIMEOUT_MS).send(COMMAND, **record)
     except Exception:  # best effort; the reason is not the agent's business
-        result.append(False)
+        result.put(False)
         return
-    result.append(bool(response.ok))
+    result.put(bool(response.ok))

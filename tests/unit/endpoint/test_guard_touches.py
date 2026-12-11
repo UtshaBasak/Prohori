@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """What a command is about to change (the targets of a snapshot), and the ``agent`` record."""
 
+import queue
 import sys
 from pathlib import Path
 from typing import Any
@@ -269,9 +270,9 @@ def test_a_service_that_does_not_answer_in_time_is_left_behind(
 
     release = threading.Event()
 
-    def stuck(_record: object, result: list[bool]) -> None:
+    def stuck(_record: object, result: "queue.Queue[bool]") -> None:
         release.wait(5)
-        result.append(True)
+        result.put(True)
 
     monkeypatch.setattr(record, "service_listening", lambda: True)
     monkeypatch.setattr(record, "_exchange", stuck)
