@@ -16,10 +16,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   deletes in system, Prohori, key, `.git` and personal folders, force pushes and history
   rewrites, turning Defender, the firewall, Prohori or logging off, elevation, clearing logs.
   Asked: pushes, pull requests, uploads, email and other outbound actions, wide or unknown
-  deletes, skipped checks, key reads, commands it cannot see into. It fails closed and reads
-  its policy only from the administrators-only policy file.
+  deletes, skipped checks, key reads, commands it cannot see into (refused instead in
+  `bypassPermissions` mode). It fails closed and reads its policy only from the
+  administrators-only policy file.
 - `prohori guard check COMMAND` shows the guard's decision; `prohori guard hook-config` prints
-  the Claude Code settings.
+  the Claude Code settings (Python started without a shell, `onFailure: block`).
 
 ### Changed
 

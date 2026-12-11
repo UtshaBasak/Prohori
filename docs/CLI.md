@@ -326,9 +326,10 @@ installed policy (`C:\ProgramData\Prohori\policy.yml`) are added when it exists;
 adds another file's instead. Nothing is run. Exit codes: `0` allow, `3` ask or deny, `2`
 invalid usage.
 
-`hook-config` prints the `PreToolUse` hook for Claude Code's settings, using the Python Prohori
-runs in; merge it into `~/.claude/settings.json` yourself. The hook itself runs as
-`python -m prohori.endpoint.guard.hook`. See [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
+`hook-config` prints the `PreToolUse` hook for Claude Code's settings: the Python Prohori runs
+in, started directly with `args` (no shell), for the shell, file and read tools, with
+`onFailure: block` so a hook that cannot run stops the call. Merge it into
+`~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`. See [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
 
 ## `prohori enrich`
 

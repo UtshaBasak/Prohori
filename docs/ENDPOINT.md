@@ -896,12 +896,17 @@ part A (ADR-0076); staging deletes so they can be restored, the action-velocity 
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "*",
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",
-            "command": "\"A:\\Prohori\\.venv\\Scripts\\python.exe\" -m prohori.endpoint.guard.hook",
-            "timeout": 30
+            "command": "A:\\Prohori\\.venv\\Scripts\\python.exe",
+            "args": [
+              "-m",
+              "prohori.endpoint.guard.hook"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       }
@@ -911,10 +916,14 @@ part A (ADR-0076); staging deletes so they can be restored, the action-velocity 
 ```
 
 Merge the `hooks` part into `%USERPROFILE%\.claude\settings.json` (every project) or a
-project's `.claude\settings.json`. The command names the Python Prohori is installed in, so keep
-Prohori installed there. Claude Code then runs the guard before every tool call. The guard never
-answers "allow": when it has no objection it says nothing, so Claude Code's own permission rules
-and prompts still apply. It only adds questions and refusals.
+project's `.claude\settings.json`. The command is the Python Prohori is installed in, so keep
+Prohori installed there. With `args`, Claude Code starts it directly, without Git Bash or
+PowerShell, so the same settings work with either shell and with paths that contain spaces.
+`onFailure: block` stops the tool call if the hook cannot start, fails or times out, so a broken
+guard does not let actions through. Claude Code then runs the guard before every shell command,
+file change and file read. The guard never answers "allow": when it has no objection it says
+nothing, so Claude Code's own permission rules and prompts still apply. It only adds questions
+and refusals.
 
 ### What it checks
 
@@ -980,7 +989,11 @@ judged by the same path rules. MCP tools and web fetches get no objection here; 
 ### Where it stands
 
 - **It fails closed.** If the check itself fails, the hook asks. Input it cannot read at all
-  blocks the call.
+  blocks the call, and with `onFailure: block` so does a hook that cannot start or times out.
+- **Asking needs someone to ask.** In Claude Code's `bypassPermissions` mode, where its
+  documentation does not promise that a hook's question reaches you, the guard refuses what it
+  would otherwise ask about. In `dontAsk` mode Claude Code itself turns questions into refusals.
+  Refusals hold in every mode.
 - **Only administrators can loosen it.** The hook takes `protected_paths` from the installed
   policy, `C:\ProgramData\Prohori\policy.yml`, which only administrators can change; there is no
   setting an agent running as you could write. A policy can only add protected places.

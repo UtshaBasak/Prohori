@@ -3717,8 +3717,22 @@ Choices in 48a:
 - **The hook never answers `allow`.** No objection is no output, so Claude Code's permission
   rules and prompts still apply: the guard only adds questions and refusals.
 - **It fails closed.** A failure inside the guard asks; input it cannot read at all (not JSON,
-  too large, nested too deeply) exits 2, which blocks the call. Unknown tools and fields get no
-  objection, since MCP tools are step 50's proxy.
+  too large, nested too deeply) exits 2, which blocks the call. The printed settings set
+  `onFailure: block`, which Claude Code documents as blocking the call when the hook fails to
+  start, exits with another code or times out (by default such failures let the call proceed).
+  Unknown tools and fields get no objection, since MCP tools are step 50's proxy.
+- **The printed settings start Python directly** (`command` plus `args`, which Claude Code runs
+  without a shell). A quoted path followed by `-m` is a valid bash command but a syntax error
+  in PowerShell, which Claude Code uses on Windows without Git Bash; found by running the
+  printed command in both shells. The matcher lists the tools the guard judges (`Bash`,
+  `PowerShell`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Read`, `Grep`, `Glob`), so MCP
+  and web calls do not start a process.
+- **Asks where nobody is asked.** Claude Code documents that a hook's `ask` goes to the
+  permission prompt (in auto mode too) and that `dontAsk` turns prompts into refusals; it does
+  not say what `bypassPermissions` does with a hook's `ask`. There the guard answers `deny`
+  instead, with the reason. Its deny rules "block in every mode, including
+  `bypassPermissions`"; a hook's own `deny` is not stated separately, so it is not claimed
+  beyond that.
 - **Refused (`deny`):** deletes in system folders, Prohori's data, key folders, `.git` and the
   policy's `protected_paths`; deleting a drive, the home folder, a personal folder in it or a
   folder that holds a protected one; writes to system folders; force pushes, `push --mirror`,
@@ -3748,7 +3762,6 @@ Choices in 48a:
 **Consequences.** Claude Code users get the guard by adding the printed hook to their settings;
 nothing is installed for them. The guard reads command lines, not what scripts do: `python
 script.py` or `npm test` can still delete anything, which the process sensors and step 52's
-attribution cover. A missing interpreter (the hook's Python removed) makes Claude Code report a
-hook error and run the call, so the guard fails open in that case. Agents without hooks are
-not covered until step 52. Whether Claude Code still asks in `bypassPermissions` mode is up to
-Claude Code; `deny` applies in every mode.
+attribution cover. Settings written without `onFailure: block` let a call through when the hook
+cannot start (its Python removed) or times out. Agents without hooks are not covered until step
+52. In `bypassPermissions` mode outbound actions are refused rather than asked about.
