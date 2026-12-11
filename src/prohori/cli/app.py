@@ -16,6 +16,7 @@ from prohori.cli.demo import demo_command
 from prohori.cli.detect import detect_command
 from prohori.cli.enrich import enrich_command
 from prohori.cli.explain import ask_command, explain_command
+from prohori.cli.guard import guard_app
 from prohori.cli.incidents import incidents_command
 from prohori.cli.intel import intel_app
 from prohori.cli.notify import notify_command
@@ -101,6 +102,7 @@ app.add_typer(audit_app)
 app.add_typer(respond_app)
 app.add_typer(service_app)
 app.add_typer(checkup_app)
+app.add_typer(guard_app)
 
 
 def main() -> None:
