@@ -24,7 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `prohori guard rm`, which renames the files into a staging folder (never copies; another drive
   gets its own `.prohori-staging`); `prohori guard staged`, `restore ID` and `purge` manage it.
 - The action-velocity breaker: more than 40 changing calls a minute (2.5 times the busiest
-  minute in the owner's own sessions) pauses a Claude Code session until
+  minute measured on real coding-agent sessions) pauses a Claude Code session until
   `prohori guard resume`; `prohori guard status` shows it.
 - `prohori guard exec -- COMMAND` runs commands for agents without hooks under the same checks
   (exit code 4 when refused). Approving there, `resume` and `purge` need a person at a terminal;

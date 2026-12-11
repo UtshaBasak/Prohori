@@ -10,7 +10,7 @@ from dataclasses import dataclass
 #: A recursive delete of more files than this is asked about (and staged). Folders that tools
 #: rebuild (``node_modules``, ``.venv``, caches) are not counted.
 DEFAULT_BULK_DELETE_FILES = 100
-#: More changing calls than this in one window pause the session. The owner's own sessions
+#: More changing calls than this in one window pause the session. Real coding-agent sessions
 #: (8 sessions, 8,345 changing calls, measured 2026-12-12) peaked at 16 in a minute, so the
 #: default leaves 2.5 times that.
 DEFAULT_VELOCITY_ACTIONS = 40

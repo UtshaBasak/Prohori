@@ -47,10 +47,10 @@ def _env(cwd: Path) -> Environment:
 
 @pytest.fixture
 def state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """The guard's state folder, in a temporary folder (also for child processes)."""
+    """A temporary home folder, so the guard's state is there (also for child processes)."""
     folder = tmp_path / "state"
-    monkeypatch.setenv("LOCALAPPDATA", str(folder))
-    monkeypatch.setenv("XDG_STATE_HOME", str(folder))
+    monkeypatch.setenv("USERPROFILE", str(folder))  # Path.home() on Windows
+    monkeypatch.setenv("HOME", str(folder))
     return staging.default_root()
 
 
@@ -68,6 +68,22 @@ def test_count_files(tmp_path: Path) -> None:
     assert count_files(str(tmp_path / "data" / "sub" / "*.txt"), 100) == 15
     assert count_files(str(tmp_path / "missing"), 10) == 0
     assert count_files(str(tmp_path / "data" / "sub" / "file 1.txt"), 10) == 1
+
+
+def test_counting_stops_on_deep_trees(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    deep = tmp_path / "deep"
+    (deep / "a" / "b" / "c" / "d").mkdir(parents=True)
+    monkeypatch.setattr(staging, "MAX_COUNT_FOLDERS", 2)
+    assert count_files(str(deep), 100) == 101  # treated as more than the limit
+    monkeypatch.setattr(staging, "MAX_COUNT_FOLDERS", 20_000)
+    monkeypatch.setattr(staging, "MAX_COUNT_SECONDS", -1.0)
+    assert count_files(str(deep), 100) == 101
+    monkeypatch.setattr(staging, "MAX_COUNT_SECONDS", 1.0)
+    assert count_files(str(deep), 100) == 0
+
+
+def test_state_is_in_the_home_folder(state: Path, tmp_path: Path) -> None:
+    assert state == tmp_path / "state" / ".prohori" / "guard"
 
 
 # ---------------------------------------------------------------- the plan

@@ -353,7 +353,7 @@ code is returned. `--session` names the count the velocity breaker keeps (defaul
 missing paths) and prints the staging's ID; exit `1` if anything was left in place, with the
 reason. `staged` lists stagings with their size and state; `restore ID` moves the items back,
 never over something there now (exit `1` if any is left); `purge` deletes staged items for good
-after asking at the terminal. `status` shows the breaker's limit, the sessions it counted or
+after asking at the terminal. `status` shows the state folder (`~/.prohori/guard`), the breaker's limit, the sessions it counted or
 paused, and how much is staged; `resume` ends a pause (one session, `--all`, or `--reset` to
 start a broken record again), after asking at the terminal. See
 [ENDPOINT.md](ENDPOINT.md#deletes-you-can-take-back). See [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).

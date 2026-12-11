@@ -432,10 +432,11 @@ def test_changes_flag() -> None:
 @pytest.mark.parametrize(
     ("text", "verdict"),
     [
-        ("rm -rf ~/AppData/Local/Prohori/guard", DENY),
-        ("echo {} > $LOCALAPPDATA/Prohori/guard/breaker.db", DENY),
+        ("rm -rf ~/.prohori/guard", DENY),
+        ("echo {} > $USERPROFILE/.prohori/guard/breaker.db", DENY),
+        ("rm -r $USERPROFILE/.prohori", DENY),
         ("rm -rf /d/.prohori-staging", DENY),
-        ("cat ~/AppData/Local/Prohori/guard/staging/x/manifest.json", ALLOW),
+        ("cat ~/.prohori/guard/staging/x/manifest.json", ALLOW),
     ],
 )
 def test_prohori_own_folders_are_protected(text: str, verdict: Verdict) -> None:
@@ -443,5 +444,5 @@ def test_prohori_own_folders_are_protected(text: str, verdict: Verdict) -> None:
 
 
 def test_posix_prohori_folder() -> None:
-    assert POSIX.prohori_user_path() == "/home/me/.local/state/prohori"
-    assert _decide("rm -rf ~/.local/state/prohori", B, POSIX)[0] is DENY
+    assert POSIX.prohori_user_path() == "/home/me/.prohori"
+    assert _decide("rm -rf ~/.prohori", B, POSIX)[0] is DENY

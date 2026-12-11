@@ -19,8 +19,8 @@ from prohori.endpoint.guard.hook import breaker_for, installed_settings
 
 
 def _private_state(folder: Path) -> dict[str, str]:
-    """The hook's environment with its state folder (the breaker's record) in ``folder``."""
-    return {**os.environ, "LOCALAPPDATA": str(folder), "XDG_STATE_HOME": str(folder)}
+    """The hook's environment with its home (and so its state folder) in ``folder``."""
+    return {**os.environ, "USERPROFILE": str(folder), "HOME": str(folder)}
 
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "guard" / "claude-code"

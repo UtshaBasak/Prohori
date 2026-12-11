@@ -9,8 +9,8 @@ into what it points to, and a file comes back byte for byte. What cannot be rena
 drive without a staging folder, a file in use) is not staged and not deleted, and the command
 says so.
 
-- Staging root: ``%LOCALAPPDATA%\\Prohori\\guard\\staging`` (``~/.local/state/prohori/...``
-  elsewhere), one folder per staging with a ``manifest.json``.
+- Staging root: ``~/.prohori/guard/staging`` in the user's home folder, one folder per staging
+  with a ``manifest.json``.
 - A path on another drive goes to ``.prohori-staging`` at the top of that drive, so a large
   folder never lands on the system drive; the manifest stays in the staging root.
 - The manifest is written before the first move and after each one, so a staging cut short can
@@ -31,7 +31,7 @@ import os
 import re
 import secrets
 import shutil
-import sys
+import time
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -73,6 +73,10 @@ REBUILDABLE = frozenset(
 #: this many characters (Windows allows 32,767 for a whole command line).
 MAX_EXPANDED = 500
 MAX_COMMAND_CHARS = 24_000
+#: Counting stops after this long or this many folders, and the delete counts as bulk, so a
+#: deep tree cannot make the hook time out.
+MAX_COUNT_SECONDS = 1.0
+MAX_COUNT_FOLDERS = 20_000
 #: Programs whose deletes are rewritten.
 _DELETERS = frozenset({"rm", "remove-item", "rd", "rmdir", "del", "erase", "unlink"})
 
@@ -82,13 +86,12 @@ class StagingError(Exception):
 
 
 def default_root() -> Path:
-    """Prohori's folder for the guard's state in this user's profile."""
-    if sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        return Path(local) / "Prohori" / "guard"
-    else:  # mypy checks one platform at a time
-        state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-        return Path(state) / "prohori" / "guard"
+    """The guard's state in this user's home folder: ``~/.prohori/guard``.
+
+    Not under ``AppData``: Python from the Microsoft Store writes there into its own package
+    folder instead, where the agent's shells and the guard's protected areas would not find it.
+    """
+    return Path.home() / ".prohori" / "guard"
 
 
 # ---------------------------------------------------------------- counting
@@ -123,11 +126,14 @@ def _count(path: Path, budget: int) -> int:
     except OSError:
         return 0
     total = 0
-    for _root, dirs, files in os.walk(path, followlinks=False):
+    deadline = time.monotonic() + MAX_COUNT_SECONDS
+    for folders, (_root, dirs, files) in enumerate(os.walk(path, followlinks=False), start=1):
         dirs[:] = [d for d in dirs if d not in REBUILDABLE]
         total += len(files)
         if total > budget:
             break
+        if folders > MAX_COUNT_FOLDERS or time.monotonic() > deadline:
+            return budget + 1  # too large to count quickly: treat it as a bulk delete
     return total
 
 

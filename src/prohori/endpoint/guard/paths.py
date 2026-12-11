@@ -178,12 +178,11 @@ class Environment:
         return [*found, self.prohori_user_path()]
 
     def prohori_user_path(self) -> str:
-        """Prohori's own folder in the user's profile: the guard's state and staged deletes."""
+        """Prohori's own folder in the home folder (``~/.prohori``): the guard's state and staged
+        deletes."""
         if self.windows:
-            local = self.variable("LOCALAPPDATA") or ntpath.join(self.home, "AppData", "Local")
-            return self._normalise(ntpath.join(local, "Prohori"), self.home) or self.home
-        state = self.variable("XDG_STATE_HOME") or posixpath.join(self.home, ".local", "state")
-        return posixpath.normpath(posixpath.join(state, "prohori"))
+            return self._normalise(ntpath.join(self.home, ".prohori"), self.home) or self.home
+        return posixpath.normpath(posixpath.join(self.home, ".prohori"))
 
     def key_paths(self) -> list[str]:
         return [p for p in map(self._template, KEY_PROTECTED_PATHS + KEY_FILES) if p]

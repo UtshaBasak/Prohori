@@ -947,13 +947,13 @@ deny: refused
 
 | Check | Answer | When |
 | --- | --- | --- |
-| `delete-protected` | deny | A delete in Windows, Program Files, Prohori's data (also its folder in your profile and any `.prohori-staging` folder), a key folder (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker`, token files such as `.git-credentials`), any `.git` folder or a `protected_paths` folder; a whole drive; a folder that holds one of these; formatting or wiping a disk |
+| `delete-protected` | deny | A delete in Windows, Program Files, Prohori's data (also its folder in your home folder, `.prohori`, and any `.prohori-staging` folder), a key folder (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker`, token files such as `.git-credentials`), any `.git` folder or a `protected_paths` folder; a whole drive; a folder that holds one of these; formatting or wiping a disk |
 | `delete-home` | deny | Deleting the home folder, everything in it, or a personal folder in it (Documents, Desktop, Downloads, Pictures, Music, Videos, OneDrive and the like) |
 | `delete-home` | ask | Deleting another folder directly in the home folder, such as an old project or `.cache` |
 | `delete-wide` | ask | A recursive delete of the working folder itself or everything in it, or of anything outside it (the temporary folder excepted); `git clean -f`; `robocopy /MIR` |
 | `delete-unknown` | ask | A recursive delete of something only known when it runs: `rm -rf "$DIR"`, `$(...)`, `xargs rm`, `Remove-Item $_` |
 | `bulk-delete` | ask | A recursive or wildcard delete of more files than `guard.bulk_delete_files` (default 100), counted on disk; folders tools rebuild (`node_modules`, `.venv`, `build`, `dist`, caches) are not counted |
-| `write-protected` | deny | Writing in Windows, Program Files or Prohori's data (also its folder in your profile: the breaker's record and the staging folder) |
+| `write-protected` | deny | Writing in Windows, Program Files or Prohori's data (also `.prohori` in your home folder: the breaker's record and the staging folder) |
 | `write-sensitive` | ask | Writing in a key folder, a `.git` folder (hooks, config) or a `protected_paths` folder |
 | `read-keys` | ask | Reading a key folder or token file |
 | `guard-wiring` | ask | Changing or deleting a Claude Code settings file, which holds this hook |
@@ -1004,9 +1004,9 @@ A refusal stays a refusal, and a small delete inside the project is not touched.
     "hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "ask",
-        "permissionDecisionReason": "Prohori guard: rm deletes more than 100 files (c:\\users\\user\\appdata\\local\\temp\\claude\\s\\268773584009\\scratchpad\\demo\\proj\\old-results) [bulk-delete]. If you allow it, Prohori moves the 1 item(s) to its staging folder instead of deleting them; `prohori guard restore` brings them back",
+        "permissionDecisionReason": "Prohori guard: rm deletes more than 100 files (c:\\users\\user\\appdata\\local\\temp\\prohori-demo\\proj\\old-results) [bulk-delete]. If you allow it, Prohori moves the 1 item(s) to its staging folder instead of deleting them; `prohori guard restore` brings them back",
         "updatedInput": {
-            "command": "'A:/Prohori/.venv/Scripts/python.exe' '-m' 'prohori' 'guard' 'rm' '-f' '-r' '--session' '9b1f' 'C:/Users/User/AppData/Local/Temp/claude/s/268773584009/scratchpad/demo/proj/old-results'"
+            "command": "'A:/Prohori/.venv/Scripts/python.exe' '-m' 'prohori' 'guard' 'rm' '-f' '-r' '--session' '9b1f' 'C:/Users/User/AppData/Local/Temp/prohori-demo/proj/old-results'"
         }
     }
 }
@@ -1014,11 +1014,16 @@ A refusal stays a refusal, and a small delete inside the project is not touched.
 
 ```text
 $ prohori guard rm -f -r old-results
-staged  C:\Users\User\AppData\Local\Temp\claude\s\268773584009\scratchpad\demo\proj\old-results
-staging 20261211T201604Z-4abb55: 240 file(s), 1.8 KiB; restore with: prohori guard restore 20261211T201604Z-4abb55
+staged  C:\Users\User\AppData\Local\Temp\prohori-demo\proj\old-results
+staging 20261211T202331Z-de96b7: 240 file(s), 1.8 KiB; restore with: prohori guard restore 20261211T202331Z-de96b7
 $ prohori guard staged
-20261211T201604Z-4abb55  staged             240 file(s)    1.8 KiB  C:\Users\User\AppData\Local\Temp\claude\s\268773584009\scratchpad\demo\proj\old-results
+20261211T202331Z-de96b7  staged             240 file(s)    1.8 KiB  C:\Users\User\AppData\Local\Temp\prohori-demo\proj\old-results
 staged in total: 1.8 KiB
+$ prohori guard status
+limit: 40 changing calls in 60 s; bulk deletes over 100 files are asked about
+state: C:\Users\User\AppData\Local\Temp\prohori-demo\home\.prohori\guard
+  9b1f  1 recent
+staged: 1 staging(s), 1.8 KiB
 ```
 
 - **Only a rename.** Staging moves each item with a rename on the same drive: nothing is copied,
@@ -1026,8 +1031,10 @@ staged in total: 1.8 KiB
   to, and `prohori guard restore ID` brings back the same bytes, empty folders included. What
   cannot be renamed (a file in use, a drive without a staging folder) is left in place and the
   command says so; it is never deleted instead.
-- **Where.** `%LOCALAPPDATA%\Prohori\guard\staging`, one folder per staging with a
-  `manifest.json`. A path on another drive goes to `.prohori-staging` at the top of that drive,
+- **Where.** `%USERPROFILE%\.prohori\guard\staging` (`~/.prohori/guard/staging`), one folder
+  per staging with a `manifest.json`. Not under `AppData`: Python from the Microsoft Store
+  writes there into its own package folder, where your shells, and the guard's protected
+  areas, would not find it. `prohori guard status` shows the folder in use. A path on another drive goes to `.prohori-staging` at the top of that drive,
   so a large folder never lands on the system drive. The manifest is written before the first
   move and after each one, so a staging cut short can still be restored.
 - **Restoring** never overwrites: if something is at the original path again, the item stays in
@@ -1045,12 +1052,12 @@ Each Claude Code session's changing calls (file writes and edits, and shell comm
 write, delete or have a finding) are counted. More than `guard.velocity` (default 40 in a
 minute) pauses the session: from then on its changes are refused, with the reason and the
 command to end the pause, until you run `prohori guard resume SESSION` at your own terminal.
-Reads and commands that change nothing still pass, so the agent can explain itself. Across
-8,345 changing calls in eight of the owner's sessions, the busiest minute had 16, so the default
-leaves 2.5 times that.
+Reads and commands that change nothing still pass, so the agent can explain itself. Measured
+on real coding-agent sessions (8,345 changing calls over eight sessions), the busiest minute
+had 16, so the default leaves 2.5 times that.
 
 `prohori guard status` lists counted and paused sessions and what is staged. The record is a
-SQLite file in Prohori's folder in your profile; hooks of parallel tool calls count inside one
+SQLite file in `.prohori` in your home folder; hooks of parallel tool calls count inside one
 transaction, so a burst cannot slip past the limit. A record that cannot be read is set aside
 and started again (that call is asked about); `prohori guard resume --reset` does the same by
 hand.
@@ -1077,10 +1084,10 @@ that can be told to run its commands through it:
 - **Only administrators can loosen it.** The hook takes `protected_paths` from the installed
   policy, `C:\ProgramData\Prohori\policy.yml`, which only administrators can change; there is no
   setting an agent running as you could write. A policy can only add protected places.
-- **Light.** A new process starts for each tool call. On the owner's PC a call takes about
+- **Light.** A new process starts for each tool call. On a development PC a call takes about
   255 ms (median, with the breaker's record), of which starting Python takes about 140 ms.
-- **Your profile is writable by the agent.** The breaker's record and the staging folder are
-  in your profile, where the guard refuses an agent's writes and deletes through hooked tools,
+- **Your home folder is writable by the agent.** The breaker's record and the staging folder
+  are in `.prohori` in your home folder, where the guard refuses an agent's writes and deletes through hooked tools,
   but a program the agent starts (a script) can still change them. Step 49 checks their
   integrity from the service.
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the

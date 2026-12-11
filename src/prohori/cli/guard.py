@@ -84,7 +84,10 @@ def at_terminal() -> bool:
 def _confirm(question: str) -> bool:
     if not at_terminal():
         typer.echo(
-            "this needs your answer at a terminal; an answer piped in is not accepted", err=True
+            "this needs your answer at a terminal (PowerShell, cmd, Windows Terminal or the VS "
+            "Code terminal; on Windows, Git Bash's own window does not count as one); an answer "
+            "piped in is not accepted",
+            err=True,
         )
         return False
     return typer.confirm(question, default=False, err=True)
@@ -434,6 +437,7 @@ def status_cmd(output_format: FormatOption = OutputFormat.TABLE) -> None:
                 for s in sessions
             ],
             "staged": {"stagings": len(held), "bytes": sum(s.bytes for s in held)},
+            "state": str(staging_module.default_root()),
         }
         typer.echo(json.dumps(data, indent=2))
         return
@@ -441,6 +445,7 @@ def status_cmd(output_format: FormatOption = OutputFormat.TABLE) -> None:
         f"limit: {breaker.limit} changing calls in {breaker.window:g} s; bulk deletes over "
         f"{settings.bulk_delete_files} files are asked about"
     )
+    typer.echo(f"state: {staging_module.default_root()}")
     for s in sessions:
         state = f"PAUSED: {s.paused.reason}" if s.paused else f"{s.recent} recent"
         typer.echo(f"  {sanitize(s.session)}  {state}")

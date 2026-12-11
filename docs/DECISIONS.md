@@ -3786,20 +3786,22 @@ works with `ask`; hooks of parallel tool calls run in separate processes at once
   Refusals stay refusals; small deletes inside the project are not touched, so everyday work
   is not slowed. Only for the Bash and PowerShell tools; cmd lines only through `guard exec`.
 - **Staging is a rename, never a copy.** No copy-then-delete fallback: a copy could follow a
-  junction into what it points to and would fill the system drive, where the owner has little
-  space. A path on another drive goes to `.prohori-staging` at the top of that drive; what
+  junction into what it points to and would fill the system drive. A path on another drive goes to `.prohori-staging` at the top of that drive; what
   cannot be renamed is left in place, never deleted. The manifest is written before the first
   move and after each one.
 - **Bulk is counted on disk** by the hook (a walk that stops after the limit, never following
   links), skipping folders tools rebuild (`node_modules`, `.venv`, `build`, `dist`, caches).
   The decision itself stays pure: the count comes in through a `FileCounter`, and without one
   bulk is not judged.
-- **Defaults from the owner's sessions.** The owner's Claude Code transcripts (8 sessions, 8,345
-  changing calls, read on 2026-12-12) peaked at 16 changing calls in any 60 seconds (99.9th
+- **Defaults from real sessions.** Real coding-agent sessions (8 sessions, 8,345 changing
+  calls, measured on 2026-12-12) peaked at 16 changing calls in any 60 seconds (99.9th
   percentile 14). The breaker's default is 40 a minute, 2.5 times the peak. The bulk default is
   100 files. Both are set in a new `guard:` policy section (administrators only, R6).
-- **The breaker** counts per Claude Code `session_id` in a SQLite file in Prohori's folder in
-  the user's profile, inside one `BEGIN IMMEDIATE` transaction per call, so parallel hooks cannot
+- **State in `~/.prohori/guard`**, not under `AppData`: Python from the Microsoft Store writes
+  `AppData` into its own package folder, so the agent's shells and the protected areas would
+  look in the wrong place (found while testing: a record written by the hook appeared only in
+  that package folder). The home folder is not redirected.
+- **The breaker** counts per Claude Code `session_id` in a SQLite file there, inside one `BEGIN IMMEDIATE` transaction per call, so parallel hooks cannot
   both see a count just under the limit. A pause lasts until the user runs `prohori guard
   resume`; there is no timer, since a timer would let a runaway agent go on unattended. A
   paused session's changes are refused; reads pass. A record that cannot be read is set aside
@@ -3807,8 +3809,9 @@ works with `ask`; hooks of parallel tool calls run in separate processes at once
 - **Only a person ends a pause or purges.** `prohori guard resume` and `purge`, and approving a
   question in `guard exec`, need standard input and error to be a terminal; an answer piped in
   (`echo y | ...`) is refused. Through the hook, an agent's `prohori guard resume` or `purge` is
-  refused outright, and Prohori's folder in the profile and `.prohori-staging` are protected
-  areas.
+  refused outright, and `~/.prohori` and `.prohori-staging` are protected areas. An agent that
+  drives its own pseudo-terminal could still answer; for hooked agents the barrier is the hook's
+  refusal of `resume` and `purge`.
 - **No `PostToolUse` hook.** Counting in `PreToolUse` is enough for the breaker (refused calls
   are not counted), and a second process per tool call would add about 200 ms to every call.
 - **`guard exec`:** one word is a command line for `--shell`, several are a program and its
@@ -3819,7 +3822,7 @@ works with `ask`; hooks of parallel tool calls run in separate processes at once
 with the rewritten command, the command is run through real Git Bash and Windows PowerShell 5.1
 (a path with an apostrophe), the files are staged, and restore brings back an identical tree; a
 burst of 41 writes pauses the session, reads still pass, and `resume` ends it. The hook now
-takes about 255 ms per call on the owner's PC (210 ms before). Staged files take space until
+takes about 255 ms per call on a development PC (210 ms before). Staged files take space until
 purged, which `staged` and `status` show. The breaker's record and the staging folder are in the
-user's profile: hooked tools cannot change them, but a script the agent runs can (step 49 adds
+user's home folder: hooked tools cannot change them, but a script the agent runs can (step 49 adds
 integrity checks from the service).

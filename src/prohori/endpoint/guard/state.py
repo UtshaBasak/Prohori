@@ -7,7 +7,7 @@ changing call it makes after that is refused until the user runs ``prohori guard
 A runaway agent (a loop rewriting files, a mistake repeated across a folder) is stopped after a
 few seconds instead of after the damage is done (S3.7).
 
-State is a SQLite database in Prohori's folder in the user's profile. Claude Code runs the
+State is a SQLite database in ``~/.prohori/guard`` in the home folder. Claude Code runs the
 hooks of parallel tool calls in separate processes, so each check counts and records inside one
 ``BEGIN IMMEDIATE`` transaction: two calls cannot both see a count just under the limit.
 
