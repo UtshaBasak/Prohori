@@ -3765,3 +3765,61 @@ script.py` or `npm test` can still delete anything, which the process sensors an
 attribution cover. Settings written without `onFailure: block` let a call through when the hook
 cannot start (its Python removed) or times out. Agents without hooks are not covered until step
 52. In `bypassPermissions` mode outbound actions are refused rather than asked about.
+
+## ADR-0077: Staged deletes, bulk limits, the velocity breaker and `guard exec` (step 48, part B)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** Step 48b finishes the guard: deletes routed to a restorable staging quarantine,
+bulk thresholds, an action-velocity breaker that pauses the agent, and `prohori guard exec` for
+agents without hooks. Its definition of done asks for a mass delete staged and restorable and a
+burst of writes tripping the breaker. Claude Code's `updatedInput` replaces a call's input and
+works with `ask`; hooks of parallel tool calls run in separate processes at once.
+
+**Decision.**
+
+- **Only asked deletes are staged.** A delete the guard asks about (`delete-wide`,
+  `delete-home` ask, the new `bulk-delete`) that is a single plain delete command is rewritten
+  through `updatedInput` to `prohori guard rm`, still with `ask`, so the user sees the
+  rewritten command. Never with `allow` (ADR-0076: that would skip Claude Code's prompt).
+  Refusals stay refusals; small deletes inside the project are not touched, so everyday work
+  is not slowed. Only for the Bash and PowerShell tools; cmd lines only through `guard exec`.
+- **Staging is a rename, never a copy.** No copy-then-delete fallback: a copy could follow a
+  junction into what it points to and would fill the system drive, where the owner has little
+  space. A path on another drive goes to `.prohori-staging` at the top of that drive; what
+  cannot be renamed is left in place, never deleted. The manifest is written before the first
+  move and after each one.
+- **Bulk is counted on disk** by the hook (a walk that stops after the limit, never following
+  links), skipping folders tools rebuild (`node_modules`, `.venv`, `build`, `dist`, caches).
+  The decision itself stays pure: the count comes in through a `FileCounter`, and without one
+  bulk is not judged.
+- **Defaults from the owner's sessions.** The owner's Claude Code transcripts (8 sessions, 8,345
+  changing calls, read on 2026-12-12) peaked at 16 changing calls in any 60 seconds (99.9th
+  percentile 14). The breaker's default is 40 a minute, 2.5 times the peak. The bulk default is
+  100 files. Both are set in a new `guard:` policy section (administrators only, R6).
+- **The breaker** counts per Claude Code `session_id` in a SQLite file in Prohori's folder in
+  the user's profile, inside one `BEGIN IMMEDIATE` transaction per call, so parallel hooks cannot
+  both see a count just under the limit. A pause lasts until the user runs `prohori guard
+  resume`; there is no timer, since a timer would let a runaway agent go on unattended. A
+  paused session's changes are refused; reads pass. A record that cannot be read is set aside
+  and started again (that one call is asked about); a record that stays locked asks.
+- **Only a person ends a pause or purges.** `prohori guard resume` and `purge`, and approving a
+  question in `guard exec`, need standard input and error to be a terminal; an answer piped in
+  (`echo y | ...`) is refused. Through the hook, an agent's `prohori guard resume` or `purge` is
+  refused outright, and Prohori's folder in the profile and `.prohori-staging` are protected
+  areas.
+- **No `PostToolUse` hook.** Counting in `PreToolUse` is enough for the breaker (refused calls
+  are not counted), and a second process per tool call would add about 200 ms to every call.
+- **`guard exec`:** one word is a command line for `--shell`, several are a program and its
+  arguments run directly (classified as words, not re-read by a shell). Refused or not approved:
+  exit code 4.
+
+**Consequences.** The DoD scenarios are tests: a hook payload for a 150-file delete gets `ask`
+with the rewritten command, the command is run through real Git Bash and Windows PowerShell 5.1
+(a path with an apostrophe), the files are staged, and restore brings back an identical tree; a
+burst of 41 writes pauses the session, reads still pass, and `resume` ends it. The hook now
+takes about 255 ms per call on the owner's PC (210 ms before). Staged files take space until
+purged, which `staged` and `status` show. The breaker's record and the staging folder are in the
+user's profile: hooked tools cannot change them, but a script the agent runs can (step 49 adds
+integrity checks from the service).
