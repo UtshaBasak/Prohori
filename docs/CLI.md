@@ -33,6 +33,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
 | [`prohori guard rm` / `staged` / `restore` / `purge`](#prohori-guard) | Stage a delete instead of deleting, list stagings, put one back, or delete staged files for good |
 | [`prohori guard status` / `resume`](#prohori-guard) | The velocity breaker's counted and paused agent sessions; end a pause |
+| [`prohori guard snapshots` / `show` / `rollback`](#prohori-guard) | The copies taken before agent changes; compare one with now; put it back |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -326,6 +327,9 @@ prohori guard restore ID
 prohori guard purge ID | --older-than DAYS
 prohori guard status [-f table|json]
 prohori guard resume SESSION | --all | --reset
+prohori guard snapshots [--session NAME] [-f table|json]
+prohori guard show ID [-f table|json]
+prohori guard rollback ID [--force]
 ```
 
 `check` reads COMMAND as the agent's shell would (default: PowerShell on Windows, bash
@@ -356,7 +360,15 @@ never over something there now (exit `1` if any is left); `purge` deletes staged
 after asking at the terminal. `status` shows the state folder (`~/.prohori/guard`), the breaker's limit, the sessions it counted or
 paused, and how much is staged; `resume` ends a pause (one session, `--all`, or `--reset` to
 start a broken record again), after asking at the terminal. See
-[ENDPOINT.md](ENDPOINT.md#deletes-you-can-take-back). See [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
+[ENDPOINT.md](ENDPOINT.md#deletes-you-can-take-back).
+
+`snapshots` lists the snapshots taken before agent changes (and before rollbacks), oldest first,
+with their size. `show ID` compares each item with how it is now (`as before`, `as recorded`,
+`changed`, `not kept`) with a diff for text files, and checks each recorded diff against its
+hash. `rollback ID` puts back what the snapshot kept, after snapshotting what it overwrites
+(the new snapshot's ID is printed, to undo the rollback); a file changed after the agent wrote
+it is left unless `--force` is given. Exit `1` if anything conflicted or failed. See
+[ENDPOINT.md](ENDPOINT.md#snapshots-and-rollback) and [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
 
 ## `prohori enrich`
 

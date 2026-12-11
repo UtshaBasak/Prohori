@@ -233,7 +233,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
-| `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100) and `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`). |
+| `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14). |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
 
 Ids are unique across `allow`, `playbooks` and `quotas`. A `never_touch` key is refused: the
@@ -887,7 +887,10 @@ to do *before* it runs and answers **allow** (no objection), **ask** (you decide
 much as an agent misled by something it read (S3.1, S3.3, S3.6, S3.7, S2.8). A delete it asks
 about can be [taken back](#deletes-you-can-take-back), a runaway agent is
 [paused](#the-velocity-breaker), and agents without hooks can run commands through
-[`prohori guard exec`](#agents-without-hooks) (step 48, ADR-0076 and ADR-0077).
+[`prohori guard exec`](#agents-without-hooks) (step 48, ADR-0076 and ADR-0077). Before a
+change, what it is about to change is copied into a [snapshot](#snapshots-and-rollback) that
+`prohori guard rollback` puts back, and the service's audit log records each change with its
+hashes (S3.2, S3.4; step 49a, ADR-0078).
 
 ### Adding it to Claude Code
 
@@ -965,6 +968,8 @@ deny: refused
 | `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori service sysmon` |
 | `protection-off` | deny | `prohori guard resume` and `prohori guard purge`: only you end a pause or delete staged files |
 | `paused` | deny | Any change by a session the velocity breaker paused |
+| `no-snapshot` | ask | A change Prohori cannot keep a copy of first: a file or folder over the [snapshot limits](#snapshots-and-rollback), one it cannot read, or a snapshot it cannot write |
+| `history-rewrite` | ask | `prohori guard rollback` run by the agent |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
 | `hidden-command` | ask | What the guard cannot see into: a script piped from a download into a shell (`curl ... \| sh`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
@@ -1062,6 +1067,86 @@ transaction, so a burst cannot slip past the limit. A record that cannot be read
 and started again (that call is asked about); `prohori guard resume --reset` does the same by
 hand.
 
+### Snapshots and rollback
+
+Before a changing call the guard allows or asks about, the hook copies what the call is about to
+change into a snapshot in `.prohori\guard\snapshots` in your home folder:
+
+| What | Kept | Put back by `rollback` |
+| ---- | ---- | ---------------------- |
+| A file a tool writes or edits, or a command writes to (`>`, `cp`, `Set-Content`, ...) | Its content, or that it did not exist | The content; a file that did not exist is removed |
+| A folder a command deletes | Every file in it (up to 200 files) and its empty folders | Missing or changed files; files added since stay |
+| A registry key (`reg add`, `Set-ItemProperty HKCU:\...`, `Remove-Item HKCU:\...`) | The key, its values with their types and its subkeys | Values and subkeys as they were; a key the agent created is removed |
+| An environment variable (`setx`, `[Environment]::SetEnvironmentVariable(..., 'User' or 'Machine')`) | Its value and type, or that it was not set | The value (programs started afterwards see it); a new one is removed |
+| A git repository (`git commit`, `reset`, `checkout`, `rebase`, `stash`, `branch`, `add`, ...) | `HEAD`, every branch and tag, and the index (staged changes) | Refs and `HEAD` with `git update-ref`, and the index; refs made since are removed |
+
+```bash
+prohori guard snapshots                 # what was kept, oldest first
+prohori guard show ID                   # compared with now, with the diff
+prohori guard rollback ID [--force]     # put it back
+```
+
+`prohori guard show` after an agent's `Edit` (real output, from a temporary folder):
+
+```text
+snapshot 20261211T214632Z-b64a0f (agent, 2026-12-11T21:46:32.815795+00:00)
+  Edit: Edit C:\Users\User\AppData\Local\Temp\prohori-demo\shop\config.py
+  session: demo
+as recorded  file        C:\Users\User\AppData\Local\Temp\prohori-demo\shop\config.py
+    --- a/config.py
+    +++ b/config.py
+    @@ -1,2 +1,2 @@
+     PRICE = 10
+    -TAX = 0.15
+    +TAX = 0
+recorded diff diff-1.patch: matches its recorded hash
+```
+
+and `prohori guard rollback` of it:
+
+```text
+restored   file        C:\Users\User\AppData\Local\Temp\prohori-demo\shop\config.py
+what was there is kept in snapshot 20261211T214637Z-7e8b78 (roll that back to undo)
+```
+
+- **A rollback can be rolled back.** It first snapshots everything it is about to overwrite; an
+  item it cannot keep that way (too many files now) is skipped unless you add `--force`.
+- **Your later edits are not overwritten.** For `Write`, `Edit` and `MultiEdit` the guard knows
+  exactly what the file will hold (from the tool's input, matching Windows line endings and
+  keeping a byte-order mark as the file tools do), so it records the hash before and after, and
+  the diff. A file that now matches neither was changed by someone else afterwards:
+  `rollback` leaves it and says so, unless you add `--force` (and then the current file is in
+  the rollback's own snapshot). For shell commands only the state before is known; the diff is
+  made by `show` against the file as it is now.
+- **What cannot be kept is asked about first** (`no-snapshot`): a file over `max_file_mb`, a
+  change whose copies would take more than `max_action_mb`, a folder of more than 200 files, a
+  file it cannot read. Links are left as they are, and folders tools rebuild (`node_modules`,
+  `.venv`, caches) are not copied. A delete that is [staged](#deletes-you-can-take-back) is not
+  copied as well.
+- **Targets only known when a command runs** (`> "$OUT"`, `rm $(cat list)`) cannot be copied;
+  the snapshot lists them. Scripts the agent runs are not looked into.
+- **Space.** Snapshots are kept for `keep_days` (default 14) and the store is held under
+  `max_total_mb` (default 1 GB), the oldest going first; the hook checks at most once an hour.
+- **Commits are not copied.** A ref is set back to a commit still in the repository (git keeps
+  unreferenced commits for two weeks by default; `git gc --prune=now` is asked about), and a
+  rollback checks first. Repositories using the newer `reftable` format, or with more than 5,000
+  loose refs, are not snapshotted (and not asked about).
+- **The registry** is read and written through `winreg` (64-bit view). Machine-wide values
+  (`HKLM`, `setx /M`) can only be put back from an administrator prompt.
+
+**Records in the audit log.** When the Prohori service runs, the hook sends each call that
+changes something or is refused or asked about to the service, which appends it as an `agent`
+record to the [audit log](#the-audit-log), signed and chained, where the agent cannot change it.
+A record carries the session, tool, verdict and checks, the programs a command ran, the SHA-256
+of the command line, and for each item its SHA-256 before and after and the SHA-256 and line
+counts of the diff; it carries no file content or command text, which could hold secrets.
+`prohori guard show` checks each diff in the snapshot against the hash in its manifest, and the
+same hashes in the audit log show whether the snapshot was changed since. The service accepts
+any user's records (the transport, not the record, names the user) and writes at most 120 a
+minute and 2,000 an hour, since the audit log keeps every file. The hook waits at most half a
+second for the service, then goes on; without a service nothing is sent. The snapshot is kept
+either way.
+
 ### Agents without hooks
 
 `prohori guard exec -- COMMAND` runs a command under the same decision, for an agent or script
@@ -1085,11 +1170,14 @@ that can be told to run its commands through it:
   policy, `C:\ProgramData\Prohori\policy.yml`, which only administrators can change; there is no
   setting an agent running as you could write. A policy can only add protected places.
 - **Light.** A new process starts for each tool call. On a development PC a call takes about
-  255 ms (median, with the breaker's record), of which starting Python takes about 140 ms.
-- **Your home folder is writable by the agent.** The breaker's record and the staging folder
-  are in `.prohori` in your home folder, where the guard refuses an agent's writes and deletes through hooked tools,
-  but a program the agent starts (a script) can still change them. Step 49 checks their
-  integrity from the service.
+  225 ms for a read and 250 ms for an edit it snapshots (median, no service running), of which
+  starting Python takes about 140 ms. Sending a record to a running service adds at most half a
+  second; the live test on a CI runner prints the time it measured.
+- **Your home folder is writable by the agent.** The breaker's record, the staging folder and
+  the snapshots are in `.prohori` in your home folder, where the guard refuses an agent's
+  writes and deletes through hooked tools, but a program the agent starts (a script) can still
+  change them. The `agent` records in the service's audit log hold the hashes to check a
+  snapshot against; step 49c adds checks from the service.
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
   script then does. The live sensors still see those programs, and step 52 ties them to the
   agent that started them.

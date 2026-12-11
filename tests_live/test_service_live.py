@@ -17,6 +17,7 @@ skipped. In order, it:
 
 import base64
 import contextlib
+import hashlib
 import json
 import os
 import secrets
@@ -331,6 +332,53 @@ def test_anyone_else_without_administrator_rights_cannot_connect(installed: Inst
     finally:
         win32security.RevertToSelf()
     assert refused.value.winerror == 5  # access denied by the pipe's access list
+
+
+def test_the_agent_guard_hook_records_through_the_service(
+    installed: Installed, tmp_path: Path
+) -> None:
+    """The hook, as Claude Code starts it, sends an ``agent`` record to the installed service."""
+    home, project = tmp_path / "home", tmp_path / "proj"
+    home.mkdir()
+    project.mkdir()
+    target = project / "notes.txt"
+    target.write_bytes(b"one\n")
+    payload = json.dumps(
+        {
+            "hook_event_name": "PreToolUse",
+            "session_id": "live-49a",
+            "cwd": str(project),
+            "permission_mode": "default",
+            "tool_name": "Write",
+            "tool_input": {"file_path": str(target), "content": "two\n"},
+        }
+    )
+    env = {**os.environ, "USERPROFILE": str(home), "HOME": str(home)}
+    before = len([r for r in _records() if r["kind"] == "agent"])
+    times = []
+    for _ in range(5):
+        start = time.perf_counter()
+        result = subprocess.run(
+            [sys.executable, "-m", "prohori.endpoint.guard.hook"],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=60,
+            check=False,
+        )
+        times.append(time.perf_counter() - start)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == ""  # no objection
+    records = [r["data"] for r in _records() if r["kind"] == "agent"]
+    print({"hook_median_ms": round(sorted(times)[2] * 1000), "records": len(records) - before})
+    assert len(records) == before + 5
+    last = records[-1]
+    assert (last["session"], last["tool"], last["verdict"]) == ("live-49a", "Write", "allow")
+    assert last["items"][0]["after"] == hashlib.sha256(b"two\n").hexdigest()
+    assert last["items"][0]["before"] == hashlib.sha256(b"one\n").hexdigest()
+    assert last["user"]
+    assert len(list((home / ".prohori" / "guard" / "snapshots").glob("2*"))) == 5
 
 
 def test_a_stop_is_recorded_and_the_restart_reports_no_gap(installed: Installed) -> None:

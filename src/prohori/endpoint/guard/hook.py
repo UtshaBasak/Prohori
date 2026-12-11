@@ -24,20 +24,33 @@ Step 48b adds two things that look at this PC, not only at the command:
   ``guard.velocity`` the session is paused and its changes refused until the user runs
   ``prohori guard resume``.
 
+Step 49a adds snapshots and records:
+
+- **Snapshots.** Before a changing call the guard may allow or ask about, what it is about to
+  change (files, folders, registry keys, environment variables, a repository's refs and index)
+  is copied into a snapshot that ``prohori guard rollback`` puts back. What cannot be kept
+  (too large, unreadable) is asked about first. A delete that is staged is not copied as well.
+- **Records.** Each changing or refused call is sent to the Prohori service, when one is
+  running, as an ``agent`` audit record with hashes of the command, the files and the diffs
+  (:mod:`~prohori.endpoint.guard.record`).
+
 A new process starts for every tool call, so this module imports only the guard (no command
 line framework, no policy model unless a policy file exists). The policy is read only from
 ``C:\\ProgramData\\Prohori\\policy.yml``, which only administrators can change (R6): nothing an
 agent running as the user can write loosens the guard.
 """
 
+import contextlib
 import json
+import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
-from prohori.endpoint.guard import staging
+from prohori.endpoint.guard import record, staging
+from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard.decide import FileCounter, check_command, check_paths
 from prohori.endpoint.guard.model import (
     Check,
@@ -51,7 +64,9 @@ from prohori.endpoint.guard.model import (
 from prohori.endpoint.guard.paths import Environment
 from prohori.endpoint.guard.settings import DEFAULT_SETTINGS, GuardSettings
 from prohori.endpoint.guard.shell import Shell
+from prohori.endpoint.guard.snapshot import Limits, Snapshot, SnapshotStore
 from prohori.endpoint.guard.state import Breaker, BreakerBusyError, BreakerResetError
+from prohori.endpoint.guard.touches import Touch, TouchKind, program_names, shell_touches
 
 #: The installed service's policy (``Layout.policy_file``); only administrators can change it.
 POLICY_FILE = Path("C:\\ProgramData\\Prohori\\policy.yml")
@@ -74,6 +89,10 @@ _WRITE_TOOLS = {
 _READ_TOOLS = {"Read": "file_path", "Grep": "path", "Glob": "path"}
 #: Asks that a staged delete answers: the delete can be taken back.
 _STAGEABLE = frozenset({Check.DELETE_WIDE, Check.DELETE_HOME, Check.BULK_DELETE})
+#: The content an ``Edit`` is computed from is read only up to this size.
+MAX_EDIT_INPUT_BYTES = 8 * 1024 * 1024
+
+Reporter = Callable[[Mapping[str, Any]], bool]
 
 
 @dataclass(frozen=True)
@@ -86,6 +105,10 @@ class Context:
     counter: FileCounter | None = None
     #: The Python a staged delete runs ``prohori guard rm`` with.
     python: str = sys.executable
+    #: Where snapshots go; ``None`` takes none.
+    snapshots: SnapshotStore | None = None
+    #: Sends the call's ``agent`` record to the service; ``None`` sends nothing.
+    report: Reporter | None = None
 
 
 def check_tool(
@@ -122,19 +145,36 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     decision = check_tool(tool_name, tool_input, ctx.env, ctx.counter)
     decision, paused = _breaker(ctx, session, decision)
     if paused is not None:
+        refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
+        _report(ctx, payload, refused, None, Verdict.DENY)
         return _output(Verdict.DENY, paused)
-    if decision.verdict is Verdict.ALLOW:
-        return None
+    staged = None
+    if decision.verdict is Verdict.ASK:
+        staged = _staged_command(decision, tool_name, tool_input, session, ctx)
+    snapshot = None
+    if decision.verdict is not Verdict.DENY and staged is None:
+        snapshot, extra = _snapshot(ctx, tool_name, tool_input, session)
+        if extra:
+            decision = combine([*decision.findings, *extra], True)
     verdict, reason = decision.verdict, decision.reason
     if verdict is Verdict.ASK and payload.get("permission_mode") in NO_PROMPT_MODES:
         verdict = Verdict.DENY
         reason += "; Prohori would ask you first, but this session skips permission prompts"
+    _report(ctx, payload, decision, snapshot, verdict)
+    if verdict is Verdict.ALLOW:
+        return None
     checks = ", ".join(
         dict.fromkeys(f.check.value for f in decision.findings if f.verdict is decision.verdict)
     )
     output = _output(verdict, f"{reason} [{checks}]")
-    if verdict is Verdict.ASK:
-        _stage_instead(output, decision, tool_name, tool_input, session, ctx)
+    if verdict is Verdict.ASK and staged is not None:
+        command, count = staged
+        specific = output["hookSpecificOutput"]
+        specific["updatedInput"] = {**tool_input, "command": command}
+        specific["permissionDecisionReason"] += (
+            f". If you allow it, Prohori moves the {count} item(s) to its staging folder "
+            "instead of deleting them; `prohori guard restore` brings them back"
+        )
     return output
 
 
@@ -166,31 +206,156 @@ def _add(decision: Decision, reason: str) -> Decision:
     return combine([*decision.findings, extra], decision.changes)
 
 
-def _stage_instead(
-    output: dict[str, Any],
+def _staged_command(
     decision: Decision,
     tool_name: str,
     tool_input: Mapping[str, Any],
     session: str,
     ctx: Context,
-) -> None:
-    """Rewrite a plain delete the guard asks about into ``prohori guard rm`` (staged)."""
+) -> tuple[str, int] | None:
+    """A plain delete the guard asks about, rewritten into ``prohori guard rm`` (staged), and
+    how many items it stages; ``None`` when it is not such a delete."""
     shell = _SHELL_TOOLS.get(tool_name)
     asked = {f.check for f in decision.findings if f.verdict is Verdict.ASK}
     command = tool_input.get("command")
     if shell is None or not isinstance(command, str) or not asked <= _STAGEABLE:
-        return
+        return None
     plan = staging.plan(command, shell, ctx.env)
     if plan is None:
+        return None
+    return staging.command_for(plan, shell, ctx.python, session), len(plan.paths)
+
+
+# ---------------------------------------------------------------- snapshots and records
+
+
+def _snapshot(
+    ctx: Context, tool_name: str, tool_input: Mapping[str, Any], session: str
+) -> tuple[Snapshot | None, list[Finding]]:
+    """Copy what the call is about to change; findings for what could not be kept."""
+    if ctx.snapshots is None:
+        return None, []
+    after: dict[str, bytes | None] = {}
+    unknown: tuple[str, ...] = ()
+    shell = _SHELL_TOOLS.get(tool_name)
+    command = tool_input.get("command")
+    field = _WRITE_TOOLS.get(tool_name)
+    target = tool_input.get(field) if field else None
+    if shell is not None and isinstance(command, str):
+        found = shell_touches(command, shell, ctx.env)
+        touches, unknown, summary = list(found.found), found.unknown, command
+    elif isinstance(target, str) and target:
+        path = os.path.normpath(os.path.join(ctx.env.cwd, target))  # noqa: PTH118 - no links
+        touches, summary = [Touch(TouchKind.FILE, path, tool_name)], f"{tool_name} {target}"
+        after[path] = after_content(tool_name, tool_input, path)
+    else:
+        return None, []
+    if not touches:
+        return None, []
+    try:
+        snapshot = ctx.snapshots.take(
+            touches,
+            session=session,
+            tool=tool_name,
+            cwd=ctx.env.cwd,
+            summary=summary,
+            unknown=unknown,
+            after=after,
+            limits=Limits.of(ctx.settings),
+        )
+    except OSError as exc:
+        reason = f"Prohori could not keep a copy before this change ({exc.strerror or exc})"
+        return None, [Finding(Check.NO_SNAPSHOT, Verdict.ASK, reason)]
+    with contextlib.suppress(OSError):  # pruning waits for the next call
+        ctx.snapshots.prune_now_and_then(ctx.settings, keep=[snapshot.id], added=snapshot.bytes)
+    findings = [
+        Finding(
+            Check.NO_SNAPSHOT,
+            Verdict.ASK,
+            f"Prohori cannot keep a copy of {item.target} ({item.reason}), so this change "
+            "could not be rolled back",
+        )
+        for item in snapshot.asks
+    ]
+    return snapshot, findings
+
+
+def after_content(tool_name: str, tool_input: Mapping[str, Any], path: str) -> bytes | None:
+    """What a file tool will leave in ``path``, when the input says exactly: ``Write``'s
+    content, or ``Edit`` / ``MultiEdit`` applied to the file as it is now."""
+    if tool_name == "Write":
+        content = tool_input.get("content")
+        return content.encode("utf-8") if isinstance(content, str) else None
+    if tool_name == "Edit":
+        edits: Any = [tool_input]
+    elif tool_name == "MultiEdit":
+        edits = tool_input.get("edits")
+    else:
+        return None
+    if not isinstance(edits, list):
+        return None
+    try:
+        with open(path, "rb") as handle:  # noqa: PTH123 - the path as given
+            data = handle.read(MAX_EDIT_INPUT_BYTES + 1)
+        text = data.decode("utf-8")
+    except FileNotFoundError:
+        text = ""
+    except (OSError, UnicodeDecodeError):
+        return None
+    if len(text) > MAX_EDIT_INPUT_BYTES:
+        return None
+    for edit in edits:
+        changed = _apply(text, edit)
+        if changed is None:
+            return None
+        text = changed
+    return text.encode("utf-8")
+
+
+def _apply(text: str, edit: object) -> str | None:
+    if not isinstance(edit, Mapping):
+        return None
+    old, new = edit.get("old_string"), edit.get("new_string")
+    if not isinstance(old, str) or not isinstance(new, str):
+        return None
+    if old == "":
+        return new if text == "" else None
+    if old not in text and "\r\n" in text and "\n" in old:
+        old, new = old.replace("\n", "\r\n"), new.replace("\n", "\r\n")
+    count = text.count(old)
+    if edit.get("replace_all") is True:
+        return text.replace(old, new) if count else None
+    return text.replace(old, new, 1) if count == 1 else None
+
+
+def _report(
+    ctx: Context,
+    payload: Mapping[str, Any],
+    decision: Decision,
+    snapshot: Snapshot | None,
+    verdict: Verdict,
+) -> None:
+    """Send the call's ``agent`` record, with the verdict Claude Code gets, when the call
+    changes something or is asked about or refused."""
+    if ctx.report is None or not (decision.changes or snapshot or verdict.rank):
         return
-    specific = output["hookSpecificOutput"]
-    specific["updatedInput"] = {
-        **tool_input,
-        "command": staging.command_for(plan, shell, ctx.python, session),
-    }
-    specific["permissionDecisionReason"] += (
-        f". If you allow it, Prohori moves the {len(plan.paths)} item(s) to its staging folder "
-        "instead of deleting them; `prohori guard restore` brings them back"
+    raw_input = payload.get("tool_input")
+    tool_input = raw_input if isinstance(raw_input, Mapping) else {}
+    tool_name = str(payload.get("tool_name", ""))
+    command = tool_input.get("command")
+    shell = _SHELL_TOOLS.get(tool_name)
+    is_command = shell is not None and isinstance(command, str)
+    ctx.report(
+        record.build(
+            session=str(payload.get("session_id") or "unknown"),
+            tool=tool_name,
+            decision=decision,
+            verdict=verdict,
+            cwd=ctx.env.cwd,
+            command=command if is_command else None,
+            programs=program_names(command, shell) if shell and isinstance(command, str) else [],
+            snapshot=snapshot,
+        )
     )
 
 
@@ -218,6 +383,8 @@ def context(payload: Mapping[str, Any]) -> Context:
         settings=settings,
         breaker=breaker_for(settings),
         counter=FileCounter(limit, lambda path: staging.count_files(path, limit)),
+        snapshots=SnapshotStore(registry=registry_module.system_registry()),
+        report=record.send,
     )
 
 
@@ -245,6 +412,10 @@ def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
         bulk_delete_files=policy.guard_bulk_delete_files,
         velocity_actions=policy.guard_velocity_actions,
         velocity_window_seconds=policy.guard_velocity_window.total_seconds(),
+        snapshot_file_bytes=policy.guard_snapshot_file_mb * 1024 * 1024,
+        snapshot_action_bytes=policy.guard_snapshot_action_mb * 1024 * 1024,
+        snapshot_total_bytes=policy.guard_snapshot_total_mb * 1024 * 1024,
+        snapshot_keep_days=policy.guard_snapshot_keep_days,
     )
 
 

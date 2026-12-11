@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The ``agent`` audit record: what an agent's tool call did, sent to the Prohori service.
+
+The hook runs as the user and cannot write the audit log, which belongs to the service. So for
+each tool call that changes something (or that the guard refuses), the hook sends a record over
+the service's pipe (the ``agent_record`` command) and the service appends it, signed and
+chained, to the audit log. Once there, the agent cannot change it.
+
+A record says what happened without carrying content that could hold secrets: the programs a
+command ran and the SHA-256 of the whole command line, and for each file its SHA-256 before
+and after and the SHA-256 and size of the diff. The content itself (the command, the copies,
+the diff) stays in the user's snapshot, where ``prohori guard show`` checks it against these
+hashes.
+
+Without a service (or when it does not answer within a moment) nothing is sent and the call
+goes on: the snapshot is still kept.
+"""
+
+import hashlib
+import os
+import re
+import sys
+import threading
+from collections.abc import Mapping
+from typing import Any
+
+from prohori.endpoint.guard.model import Decision, Verdict
+from prohori.endpoint.guard.snapshot import Snapshot
+
+#: The service's pipe, as :mod:`prohori.endpoint.service.pipe` names it.
+PIPE_FOLDER = "\\\\.\\pipe\\"
+PIPE_BASENAME = "prohori-service-v1"
+#: How long the hook waits for a busy pipe, and for the whole exchange: a service that does
+#: not answer in time (busy, or stuck) is left behind, and the call goes on.
+TIMEOUT_MS = 200
+DEADLINE_SECONDS = 0.5
+COMMAND = "agent_record"
+
+MAX_TEXT = 1024
+MAX_ITEMS = 50
+MAX_LIST = 20
+_SHA = re.compile(r"^[0-9a-f]{64}$")
+_SNAPSHOT_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$")
+_FIELDS: dict[str, type | tuple[type, ...]] = {
+    "session": str,
+    "tool": str,
+    "verdict": str,
+    "checks": list,
+    "programs": list,
+    "command_sha256": (str, type(None)),
+    "cwd": str,
+    "snapshot": (str, type(None)),
+    "items": list,
+    "not_kept": int,
+    "unknown": int,
+}
+_ITEM_FIELDS: dict[str, type | tuple[type, ...]] = {
+    "kind": str,
+    "target": str,
+    "kept": bool,
+    "before": (str, type(None)),
+    "after": (str, type(None)),
+    "diff_sha256": (str, type(None)),
+    "added": int,
+    "removed": int,
+}
+
+
+def build(
+    *,
+    session: str,
+    tool: str,
+    decision: Decision,
+    verdict: Verdict | None = None,
+    cwd: str,
+    command: str | None,
+    programs: list[str],
+    snapshot: Snapshot | None,
+) -> dict[str, Any]:
+    """The record for one tool call; ``verdict`` is the one given to the agent when it differs
+    from the decision's (an ask refused because the session skips prompts)."""
+    items: list[dict[str, Any]] = []
+    for item in snapshot.items[:MAX_ITEMS] if snapshot else []:
+        data = item.data
+        items.append(
+            {
+                "kind": item.kind,
+                "target": item.target[:MAX_TEXT],
+                "kept": item.kept,
+                "before": data.get("sha256") or data.get("index_sha256"),
+                "after": data.get("after_sha256"),
+                "diff_sha256": data.get("diff_sha256"),
+                "added": int(data.get("added", 0)),
+                "removed": int(data.get("removed", 0)),
+            }
+        )
+    checks = list(dict.fromkeys(f.check.value for f in decision.findings))
+    return {
+        "session": session[:128],
+        "tool": tool[:64],
+        "verdict": (verdict or decision.verdict).value,
+        "checks": checks[:MAX_LIST],
+        "programs": [p[:64] for p in programs[:MAX_LIST]],
+        "command_sha256": (
+            hashlib.sha256(command.encode("utf-8")).hexdigest() if command is not None else None
+        ),
+        "cwd": cwd[:MAX_TEXT],
+        "snapshot": snapshot.id if snapshot else None,
+        "items": items,
+        "not_kept": len(snapshot.not_kept) if snapshot else 0,
+        "unknown": len(snapshot.unknown) if snapshot else 0,
+    }
+
+
+def problem(record: Mapping[str, Any]) -> str | None:
+    """Why ``record`` is not a well-formed agent record, or ``None`` (the service checks)."""
+    if set(record) != set(_FIELDS):
+        return "the record's fields are not the agent record's"
+    for name, kind in _FIELDS.items():
+        value = record[name]
+        if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
+            return f"{name} has the wrong type"
+    if record["verdict"] not in ("allow", "ask", "deny"):
+        return "verdict is not allow, ask or deny"
+    for name in ("session", "tool", "cwd"):
+        if len(record[name]) > MAX_TEXT:
+            return f"{name} is too long"
+    for name in ("checks", "programs"):
+        values = record[name]
+        if len(values) > MAX_LIST or not all(isinstance(v, str) and len(v) <= 64 for v in values):
+            return f"{name} must be a short list of short strings"
+    if record["command_sha256"] is not None and not _SHA.match(record["command_sha256"]):
+        return "command_sha256 is not a SHA-256"
+    if record["snapshot"] is not None and not _SNAPSHOT_ID.match(record["snapshot"]):
+        return "snapshot is not a snapshot id"
+    if len(record["items"]) > MAX_ITEMS:
+        return "too many items"
+    return next((p for p in map(_item_problem, record["items"]) if p), None)
+
+
+def _item_problem(item: object) -> str | None:
+    if not isinstance(item, dict) or set(item) != set(_ITEM_FIELDS):
+        return "an item's fields are not an agent record item's"
+    for name, kind in _ITEM_FIELDS.items():
+        value = item[name]
+        if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
+            return f"item {name} has the wrong type"
+    if len(item["kind"]) > 16 or len(item["target"]) > MAX_TEXT:
+        return "an item's kind or target is too long"
+    for name in ("before", "after", "diff_sha256"):
+        if item[name] is not None and not _SHA.match(item[name]):
+            return f"item {name} is not a SHA-256"
+    return None
+
+
+def service_listening() -> bool:
+    """Whether the service's pipe exists (listing the pipes connects to nothing)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        return PIPE_BASENAME in os.listdir(PIPE_FOLDER)  # noqa: PTH208 - the pipe namespace
+    except OSError:
+        return False
+
+
+def send(record: Mapping[str, Any], deadline: float = DEADLINE_SECONDS) -> bool:
+    """Send ``record`` to the service; whether it was recorded within ``deadline`` seconds.
+    Never raises and never waits longer: a record that cannot be sent must not hold up the
+    agent's call (the snapshot is kept either way). The exchange runs in a daemon thread, which
+    the hook's process leaves behind when it exits."""
+    if not service_listening():
+        return False
+    result: list[bool] = []
+    worker = threading.Thread(target=_exchange, args=(record, result), daemon=True)
+    worker.start()
+    worker.join(deadline)
+    return bool(result and result[0])
+
+
+def _exchange(record: Mapping[str, Any], result: list[bool]) -> None:
+    try:
+        from prohori.endpoint.service.pipe import PipeClient  # only with a service
+
+        response = PipeClient(timeout_ms=TIMEOUT_MS).send(COMMAND, **record)
+    except Exception:  # best effort; the reason is not the agent's business
+        result.append(False)
+        return
+    result.append(response.ok)

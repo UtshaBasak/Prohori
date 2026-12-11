@@ -41,6 +41,11 @@ def _make(folder: Path, files: int) -> None:
         target.write_bytes(f"content {index}\n".encode() * (index + 1))
 
 
+#: The real ``default_root`` (the tests' autouse fixture points it at a temporary folder);
+#: these tests move the home folder instead, so child processes find the same state.
+REAL_DEFAULT_ROOT = staging.default_root
+
+
 def _env(cwd: Path) -> Environment:
     return Environment.from_os(cwd=str(cwd))
 
@@ -51,6 +56,7 @@ def state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     folder = tmp_path / "state"
     monkeypatch.setenv("USERPROFILE", str(folder))  # Path.home() on Windows
     monkeypatch.setenv("HOME", str(folder))
+    monkeypatch.setattr(staging, "default_root", REAL_DEFAULT_ROOT)
     return staging.default_root()
 
 

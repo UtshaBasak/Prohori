@@ -4,16 +4,20 @@
 
 The core and the protocol work on every OS and are tested on ``FakeOS``; the named pipe
 (:mod:`prohori.endpoint.service.pipe`) and the Windows service wrapper are Windows only.
+
+The core (and everything it loads: rules, response, audit) is imported only when one of its
+names is used, so a light client (the AI-agent guard's hook) can use the protocol and the pipe
+without loading it.
 """
 
 import sys
-from typing import Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
-from prohori.endpoint.service.core import COMMANDS, Caller, Gap, ServiceCore
 from prohori.endpoint.service.protocol import (
     MAX_REQUEST_BYTES,
     MAX_RESPONSE_BYTES,
     PROTOCOL_VERSION,
+    Caller,
     ErrorCode,
     ProtocolError,
     Request,
@@ -22,6 +26,19 @@ from prohori.endpoint.service.protocol import (
     UntrustedServerError,
 )
 from prohori.endpoint.service.transport import LoopbackClient, call, new_request, serve_one
+
+if TYPE_CHECKING:
+    from prohori.endpoint.service.core import COMMANDS, Gap, ServiceCore
+
+_FROM_CORE = frozenset({"COMMANDS", "Gap", "ServiceCore"})
+
+
+def __getattr__(name: str) -> Any:  # noqa: ANN401 - module attribute
+    if name in _FROM_CORE:
+        from prohori.endpoint.service import core
+
+        return getattr(core, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class Client(Protocol):

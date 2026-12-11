@@ -34,6 +34,7 @@ point takes one lock, because those calls come from different threads.
 """
 
 import functools
+import json
 import threading
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
@@ -45,6 +46,7 @@ from prohori.endpoint.audit import AuditLog, read_records
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import FIXES, Hardener, Journal, Verify
+from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import DEFAULT_POLICY, Policy, PolicyFileError, load_policy
@@ -52,24 +54,26 @@ from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.checkups import Checkups
 from prohori.endpoint.service.hardening import BusyError, Hardening
-from prohori.endpoint.service.protocol import PROTOCOL_VERSION, ErrorCode, Request, Response
+from prohori.endpoint.service.protocol import (
+    PROTOCOL_VERSION,
+    Caller,
+    ErrorCode,
+    Request,
+    Response,
+)
 from prohori.rules import CompiledRule
 from prohori.schema import Alert, Event
 from prohori.version import __version__
 
 DEFAULT_HEARTBEAT = timedelta(minutes=1)
 DEFAULT_EXPIRE_EVERY = timedelta(seconds=30)
+#: Agent records written per minute at most (a runaway or hostile sender cannot flood the log).
+AGENT_RECORDS_PER_MINUTE = 120
+AGENT_RECORDS_PER_HOUR = 2000
+#: An agent record larger than this (as written, ASCII-escaped) is refused.
+MAX_AGENT_RECORD_BYTES = 48 * 1024
 #: A gap longer than this many heartbeats, with no stop or sleep record before it, is reported.
 GAP_HEARTBEATS = 3
-
-
-@dataclass(frozen=True)
-class Caller:
-    """Who sent a request, as the transport established it (never as the request claims)."""
-
-    user: str | None
-    elevated: bool
-    pid: int | None = None
 
 
 @dataclass(frozen=True)
@@ -158,6 +162,12 @@ class ServiceCore:
         self.gap = self._find_gap()
         self._last_beat = self.started
         self._last_expire = self.started
+        #: Agent records accepted in the current minute and hour, and those dropped over a limit.
+        self._agent_minute = self.started
+        self._agent_hour = self.started
+        self._agent_count = 0
+        self._agent_hour_count = 0
+        self._agent_dropped = 0
         #: The live sensors' status (set by the runner when it starts them), shown by ``status``.
         self.sensor_status: Callable[[], dict[str, Any]] | None = None
         self.hardening: Hardening | None = None
@@ -307,6 +317,39 @@ class ServiceCore:
         self.audit.append("note", {"event": "policy reloaded", "mode": policy.mode.value})
         return {"reloaded": True, "mode": policy.mode.value, "problems": []}
 
+    # ------------------------------------------------------------------ agent records
+
+    @_serialized
+    def agent_record(self, args: dict[str, Any], caller: Caller) -> dict[str, Any]:
+        """Append what an AI agent's tool call did, as the guard's hook reports it (any user
+        may send one; the caller is recorded as the transport established it). At most
+        :data:`AGENT_RECORDS_PER_MINUTE` a minute and :data:`AGENT_RECORDS_PER_HOUR` an hour are
+        written (the audit log keeps every file, so a flood would fill the disk); the rest are
+        counted and the count is written with the next accepted record."""
+        problem = agent_record_problem(args)
+        if problem is None and len(json.dumps(args)) > MAX_AGENT_RECORD_BYTES:
+            problem = "the record is too large"
+        if problem is not None:
+            raise CommandError(ErrorCode.BAD_REQUEST, problem)
+        now = self.machine.now()
+        if now - self._agent_minute >= timedelta(minutes=1):
+            self._agent_minute, self._agent_count = now, 0
+        if now - self._agent_hour >= timedelta(hours=1):
+            self._agent_hour, self._agent_hour_count = now, 0
+        if (
+            self._agent_count >= AGENT_RECORDS_PER_MINUTE
+            or self._agent_hour_count >= AGENT_RECORDS_PER_HOUR
+        ):
+            self._agent_dropped += 1
+            raise CommandError(ErrorCode.FAILED, "too many agent records; try later")
+        self._agent_count += 1
+        self._agent_hour_count += 1
+        data = {**args, "user": caller.user, "pid": caller.pid}
+        if self._agent_dropped:
+            data["dropped_before"], self._agent_dropped = self._agent_dropped, 0
+        self.audit.append("agent", data)
+        return {"seq": self.audit.seq}
+
     # ------------------------------------------------------------------ requests
 
     @_serialized
@@ -407,6 +450,10 @@ def _cmd_reload_policy(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # no
     return core.reload_policy()
 
 
+def _cmd_agent_record(core: ServiceCore, request: Request, caller: Caller) -> Any:  # noqa: ANN401
+    return core.agent_record(request.args, caller)
+
+
 def _cmd_stop(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     core.stop_requested = True
     return {"stopping": True}
@@ -464,6 +511,7 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "reset_breaker": (_cmd_reset_breaker, True),
     "reload_policy": (_cmd_reload_policy, True),
     "stop": (_cmd_stop, True),
+    "agent_record": (_cmd_agent_record, False),
     "checkup_fix": (_cmd_checkup_fix, True),
     "checkup_fixes": (_cmd_checkup_fixes, False),
     "checkup": (_cmd_checkup, False),

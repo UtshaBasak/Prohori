@@ -32,3 +32,8 @@ quotas:
 guard:                          # the AI-agent guard's limits (these are the defaults)
   bulk_delete_files: 100        # a recursive delete of more files is asked about and staged
   velocity: {actions: 40, per: 1m}   # more changing calls than this pause the agent session
+  snapshots:                    # copies taken before agent changes (prohori guard rollback)
+    max_file_mb: 32             # a larger file is not copied: the guard asks first
+    max_action_mb: 64           # nor is a change whose copies would take more
+    max_total_mb: 1024          # the oldest snapshots go first above this
+    keep_days: 14

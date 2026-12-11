@@ -18,6 +18,10 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Fie
 # Re-exported: the list lives in a module without imports, for the guard's hook.
 from prohori.endpoint.guard.settings import (
     DEFAULT_BULK_DELETE_FILES,
+    DEFAULT_SNAPSHOT_ACTION_BYTES,
+    DEFAULT_SNAPSHOT_FILE_BYTES,
+    DEFAULT_SNAPSHOT_KEEP_DAYS,
+    DEFAULT_SNAPSHOT_TOTAL_BYTES,
     DEFAULT_VELOCITY_ACTIONS,
     DEFAULT_VELOCITY_WINDOW_SECONDS,
 )
@@ -260,13 +264,28 @@ class VelocityDocument(BaseModel):
     ] = Field(default="1m", alias="per")
 
 
+_MB = 1024 * 1024
+
+
+class SnapshotsDocument(BaseModel):
+    """``guard.snapshots``: what is copied before agent changes, and how long it is kept."""
+
+    model_config = _CONFIG
+
+    max_file_mb: Annotated[int, Field(ge=1, le=4096)] = DEFAULT_SNAPSHOT_FILE_BYTES // _MB
+    max_action_mb: Annotated[int, Field(ge=1, le=16_384)] = DEFAULT_SNAPSHOT_ACTION_BYTES // _MB
+    max_total_mb: Annotated[int, Field(ge=16, le=1_048_576)] = DEFAULT_SNAPSHOT_TOTAL_BYTES // _MB
+    keep_days: Annotated[int, Field(ge=1, le=365)] = DEFAULT_SNAPSHOT_KEEP_DAYS
+
+
 class GuardDocument(BaseModel):
-    """``guard``: the AI-agent guard's limits (step 48)."""
+    """``guard``: the AI-agent guard's limits (steps 48 and 49)."""
 
     model_config = _CONFIG
 
     bulk_delete_files: Annotated[int, Field(ge=1, le=1_000_000)] = DEFAULT_BULK_DELETE_FILES
     velocity: VelocityDocument = VelocityDocument()
+    snapshots: SnapshotsDocument = SnapshotsDocument()
 
 
 class AllowDocument(EntryDocument):
@@ -368,6 +387,10 @@ class Policy:
     guard_bulk_delete_files: int = DEFAULT_BULK_DELETE_FILES
     guard_velocity_actions: int = DEFAULT_VELOCITY_ACTIONS
     guard_velocity_window: timedelta = timedelta(seconds=DEFAULT_VELOCITY_WINDOW_SECONDS)
+    guard_snapshot_file_mb: int = DEFAULT_SNAPSHOT_FILE_BYTES // _MB
+    guard_snapshot_action_mb: int = DEFAULT_SNAPSHOT_ACTION_BYTES // _MB
+    guard_snapshot_total_mb: int = DEFAULT_SNAPSHOT_TOTAL_BYTES // _MB
+    guard_snapshot_keep_days: int = DEFAULT_SNAPSHOT_KEEP_DAYS
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

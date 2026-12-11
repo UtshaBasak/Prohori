@@ -42,10 +42,10 @@ import win32security
 import win32service
 import winerror
 
-from prohori.endpoint.service.core import Caller
 from prohori.endpoint.service.layout import DEFAULT_LAYOUT, SERVICE_NAME, server_problem
 from prohori.endpoint.service.protocol import (
     HEADER,
+    Caller,
     Request,
     Response,
     ServiceUnavailableError,

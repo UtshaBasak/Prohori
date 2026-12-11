@@ -148,6 +148,10 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_bulk_delete_files=top.guard.bulk_delete_files,
         guard_velocity_actions=top.guard.velocity.actions,
         guard_velocity_window=parse_duration(top.guard.velocity.window),
+        guard_snapshot_file_mb=top.guard.snapshots.max_file_mb,
+        guard_snapshot_action_mb=top.guard.snapshots.max_action_mb,
+        guard_snapshot_total_mb=top.guard.snapshots.max_total_mb,
+        guard_snapshot_keep_days=top.guard.snapshots.keep_days,
     )
     return policy, []
 

@@ -39,6 +39,7 @@ class Check(StrEnum):
     ELEVATION = "elevation"
     LOG_TAMPERING = "log-tampering"
     HIDDEN = "hidden-command"
+    NO_SNAPSHOT = "no-snapshot"
 
 
 @dataclass(frozen=True)

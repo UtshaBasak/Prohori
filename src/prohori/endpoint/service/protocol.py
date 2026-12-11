@@ -54,6 +54,15 @@ class UntrustedServerError(Exception):
 
 
 @dataclass(frozen=True)
+class Caller:
+    """Who sent a request, as the transport established it (never as the request claims)."""
+
+    user: str | None
+    elevated: bool
+    pid: int | None = None
+
+
+@dataclass(frozen=True)
 class Request:
     id: str
     cmd: str

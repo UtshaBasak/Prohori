@@ -15,6 +15,13 @@ DEFAULT_BULK_DELETE_FILES = 100
 #: default leaves 2.5 times that.
 DEFAULT_VELOCITY_ACTIONS = 40
 DEFAULT_VELOCITY_WINDOW_SECONDS = 60.0
+#: Snapshots: a file larger than this, or an action whose copies would take more, is not kept
+#: (and the guard asks first); the store keeps snapshots for this many days and within this
+#: total size, removing the oldest first.
+DEFAULT_SNAPSHOT_FILE_BYTES = 32 * 1024 * 1024
+DEFAULT_SNAPSHOT_ACTION_BYTES = 64 * 1024 * 1024
+DEFAULT_SNAPSHOT_TOTAL_BYTES = 1024 * 1024 * 1024
+DEFAULT_SNAPSHOT_KEEP_DAYS = 14
 
 
 @dataclass(frozen=True)
@@ -24,6 +31,10 @@ class GuardSettings:
     bulk_delete_files: int = DEFAULT_BULK_DELETE_FILES
     velocity_actions: int = DEFAULT_VELOCITY_ACTIONS
     velocity_window_seconds: float = DEFAULT_VELOCITY_WINDOW_SECONDS
+    snapshot_file_bytes: int = DEFAULT_SNAPSHOT_FILE_BYTES
+    snapshot_action_bytes: int = DEFAULT_SNAPSHOT_ACTION_BYTES
+    snapshot_total_bytes: int = DEFAULT_SNAPSHOT_TOTAL_BYTES
+    snapshot_keep_days: int = DEFAULT_SNAPSHOT_KEEP_DAYS
 
 
 DEFAULT_SETTINGS = GuardSettings()
