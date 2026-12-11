@@ -272,3 +272,91 @@ def test_shell_argv() -> None:
     assert guard_cli._shell_argv(Shell.BASH, "ls") == ["bash", "-c", "ls"]
     assert guard_cli._shell_argv(Shell.CMD, "dir") == ["cmd", "/d", "/c", "dir"]
     assert guard_cli._shell_argv(Shell.POWERSHELL, "ls")[-2:] == ["-Command", "ls"]
+
+
+# ---------------------------------------------------------------- snapshots and rollback
+
+
+def _snapshot_of(target: Path) -> str:
+    from prohori.endpoint.guard.snapshot import SnapshotStore
+    from prohori.endpoint.guard.touches import Touch, TouchKind
+
+    snapshot = SnapshotStore().take(
+        [Touch(TouchKind.FILE, str(target))],
+        session="s1",
+        tool="Write",
+        summary=f"Write {target.name}",
+        after={str(target): lambda _before: b"agent\n"},
+        unknown=["rm $X"],
+    )
+    return snapshot.id
+
+
+def test_snapshots_show_and_rollback(tmp_path: Path) -> None:
+    target = tmp_path / "notes.md"
+    target.write_bytes(b"mine\n")
+    snapshot_id = _snapshot_of(target)
+    target.write_bytes(b"agent\n")
+
+    listed = runner.invoke(app, ["guard", "snapshots"])
+    assert listed.exit_code == ExitCode.OK
+    assert snapshot_id in listed.output
+    assert "Write notes.md" in listed.output
+    rows = json.loads(runner.invoke(app, ["guard", "snapshots", "-f", "json"]).output)
+    assert rows[0]["items"][0]["kept"] is True
+    assert runner.invoke(app, ["guard", "snapshots", "--session", "other"]).output == (
+        "no snapshots\n"
+    )
+
+    shown = runner.invoke(app, ["guard", "show", snapshot_id])
+    assert shown.exit_code == ExitCode.OK
+    assert "as recorded" in shown.output
+    assert "-mine" in shown.output
+    assert "+agent" in shown.output
+    assert "matches its recorded hash" in shown.output
+    assert "not known before it ran: rm $X" in shown.output
+    data = json.loads(runner.invoke(app, ["guard", "show", snapshot_id, "-f", "json"]).output)
+    assert data["items"][0]["state"] == "as recorded"
+    assert list(data["diffs"].values()) == ["matches its recorded hash"]
+
+    done = runner.invoke(app, ["guard", "rollback", snapshot_id])
+    assert done.exit_code == ExitCode.OK, done.output
+    assert done.output.startswith("restored")
+    assert "kept in snapshot" in done.output
+    assert target.read_bytes() == b"mine\n"
+    assert "rolled back" in runner.invoke(app, ["guard", "snapshots"]).output
+    assert "rolled back" in runner.invoke(app, ["guard", "show", snapshot_id]).output
+
+
+def test_rollback_reports_a_conflict(tmp_path: Path) -> None:
+    target = tmp_path / "notes.md"
+    target.write_bytes(b"mine\n")
+    snapshot_id = _snapshot_of(target)
+    target.write_bytes(b"someone else\n")
+    done = runner.invoke(app, ["guard", "rollback", snapshot_id])
+    assert done.exit_code == 1
+    assert "conflict" in done.output
+    assert target.read_bytes() == b"someone else\n"
+    forced = runner.invoke(app, ["guard", "rollback", snapshot_id, "--force"])
+    assert forced.exit_code == ExitCode.OK
+    assert target.read_bytes() == b"mine\n"
+
+
+def test_a_damaged_diff_is_shown(tmp_path: Path) -> None:
+    from prohori.endpoint.guard.snapshot import SnapshotStore
+
+    target = tmp_path / "notes.md"
+    target.write_bytes(b"mine\n")
+    snapshot_id = _snapshot_of(target)
+    (SnapshotStore().folder(snapshot_id) / "diff-1.patch").write_bytes(b"forged")
+    assert "DAMAGED" in runner.invoke(app, ["guard", "show", snapshot_id]).output
+    (SnapshotStore().folder(snapshot_id) / "diff-1.patch").unlink()
+    assert "missing" in runner.invoke(app, ["guard", "show", snapshot_id]).output
+
+
+def test_unknown_snapshots(tmp_path: Path) -> None:
+    assert runner.invoke(app, ["guard", "snapshots"]).output == "no snapshots\n"
+    for command in ("show", "rollback"):
+        result = runner.invoke(app, ["guard", command, "nope"])
+        assert result.exit_code == ExitCode.USAGE
+        assert "not a snapshot id" in result.output

@@ -11,11 +11,11 @@ import itertools
 from collections.abc import Callable
 from typing import Protocol
 
-from prohori.endpoint.service.core import Caller
 from prohori.endpoint.service.protocol import (
     HEADER,
     MAX_REQUEST_BYTES,
     MAX_RESPONSE_BYTES,
+    Caller,
     ErrorCode,
     ProtocolError,
     Request,

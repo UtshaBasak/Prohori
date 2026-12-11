@@ -195,6 +195,10 @@ def test_context_uses_the_payload_and_the_policy(
     assert ctx.breaker.file == tmp_path / "breaker.db"
     assert ctx.counter is not None
     assert ctx.counter.limit == DEFAULT_SETTINGS.bulk_delete_files
+    assert ctx.snapshots is not None
+    assert ctx.snapshots.root == tmp_path / "snapshots"
+    assert ctx.snapshots.registry is None  # tests never see the real registry
+    assert ctx.report is not None
     assert hook_module.context({"cwd": 3}).env.cwd
 
 
@@ -203,13 +207,17 @@ def test_installed_policy(tmp_path: Path) -> None:
     good = tmp_path / "policy.yml"
     good.write_text(
         "version: 1\nprotected_paths: ['%USERPROFILE%\\Photos']\n"
-        "guard: {bulk_delete_files: 20, velocity: {actions: 10, per: 30s}}\n",
+        "guard: {bulk_delete_files: 20, velocity: {actions: 10, per: 30s},\n"
+        "        snapshots: {max_file_mb: 2, max_action_mb: 3, max_total_mb: 40, keep_days: 5}}\n",
         encoding="utf-8",
     )
     settings = installed_settings(good)
     assert settings.extra_protected == ("%USERPROFILE%\\Photos",)
     assert (settings.bulk_delete_files, settings.velocity_actions) == (20, 10)
     assert settings.velocity_window_seconds == 30
+    mb = 1024 * 1024
+    assert (settings.snapshot_file_bytes, settings.snapshot_action_bytes) == (2 * mb, 3 * mb)
+    assert (settings.snapshot_total_bytes, settings.snapshot_keep_days) == (40 * mb, 5)
     bad = tmp_path / "bad.yml"
     bad.write_text("version: 7\n", encoding="utf-8")
     assert installed_settings(bad) == DEFAULT_SETTINGS

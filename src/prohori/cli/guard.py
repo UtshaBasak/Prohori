@@ -9,6 +9,8 @@
 - ``rm`` stages a delete (what the hook rewrites a delete to); ``staged``, ``restore`` and
   ``purge`` manage the staging folder.
 - ``status`` and ``resume`` show and end the velocity breaker's pauses.
+- ``snapshots``, ``show ID`` and ``rollback ID`` list the copies taken before agent changes,
+  compare one with how things are now, and put it back (step 49a).
 
 What only the user may do (``resume``, ``purge``, approving in ``exec``) is asked at a terminal:
 an answer piped in, as a program would send, is not accepted.
@@ -27,11 +29,13 @@ import typer
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.guard import Decision, Environment, Shell, Verdict, check_command
+from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard import staging as staging_module
 from prohori.endpoint.guard.decide import FileCounter, check_commands
 from prohori.endpoint.guard.hook import POLICY_FILE, breaker_for, installed_settings
 from prohori.endpoint.guard.settings import GuardSettings
 from prohori.endpoint.guard.shell import Command
+from prohori.endpoint.guard.snapshot import SnapshotError, SnapshotStore, sha256_bytes
 from prohori.endpoint.guard.staging import Staging, StagingError, Store
 from prohori.endpoint.guard.state import BreakerBusyError, BreakerResetError
 from prohori.parsers import sanitize
@@ -479,3 +483,149 @@ def resume_cmd(
         typer.echo(f"error: {exc}; run `prohori guard resume --reset`", err=True)
         raise typer.Exit(1) from None
     typer.echo(f"ended {ended} pause(s)")
+
+
+# ---------------------------------------------------------------- snapshots and rollback
+
+
+def _snapshot_store() -> SnapshotStore:
+    return SnapshotStore(registry=registry_module.system_registry())
+
+
+@guard_app.command("snapshots")
+def snapshots_cmd(
+    session: Annotated[str | None, typer.Option("--session", help="Only this session's.")] = None,
+    output_format: FormatOption = OutputFormat.TABLE,
+) -> None:
+    """List the snapshots taken before agent changes, oldest first."""
+    found = [s for s in _snapshot_store().snapshots() if session is None or s.session == session]
+    if output_format is OutputFormat.JSON:
+        rows = [
+            {
+                "id": s.id,
+                "created": s.created,
+                "origin": s.origin,
+                "session": s.session,
+                "tool": s.tool,
+                "summary": s.summary,
+                "bytes": s.bytes,
+                "items": [
+                    {"kind": i.kind, "target": i.target, "kept": i.kept, "reason": i.reason}
+                    for i in s.items
+                ],
+                "unknown": s.unknown,
+                "rolled_back": len(s.rollbacks),
+            }
+            for s in found
+        ]
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    if not found:
+        typer.echo("no snapshots")
+        return
+    for s in found:
+        summary = sanitize(s.summary)
+        summary = summary if len(summary) <= 60 else summary[:57] + "..."
+        mark = " (rolled back)" if s.rollbacks else ""
+        typer.echo(
+            f"{s.id}  {s.origin:8} {len(s.items):>3} item(s) {_size(s.bytes):>10}  {summary}{mark}"
+        )
+    typer.echo(f"kept in total: {_size(sum(s.bytes for s in found))}")
+
+
+@guard_app.command("show")
+def show_cmd(
+    snapshot_id: Annotated[str, typer.Argument(metavar="ID")],
+    output_format: FormatOption = OutputFormat.TABLE,
+) -> None:
+    """Compare a snapshot with how things are now; check its diffs against their hashes."""
+    store = _snapshot_store()
+    try:
+        snapshot = store.get(snapshot_id)
+        statuses = store.status(snapshot_id)
+    except SnapshotError as exc:
+        typer.echo(f"error: {sanitize(str(exc))}", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    diffs = _diff_checks(store, snapshot_id)
+    if output_format is OutputFormat.JSON:
+        data = {
+            "id": snapshot.id,
+            "created": snapshot.created,
+            "origin": snapshot.origin,
+            "session": snapshot.session,
+            "tool": snapshot.tool,
+            "summary": snapshot.summary,
+            "unknown": snapshot.unknown,
+            "items": [
+                {"kind": s.kind, "target": s.target, "state": s.state, "lines": list(s.lines)}
+                for s in statuses
+            ],
+            "diffs": diffs,
+            "rollbacks": snapshot.rollbacks,
+        }
+        typer.echo(json.dumps(data, indent=2))
+        return
+    typer.echo(f"snapshot {snapshot.id} ({snapshot.origin}, {snapshot.created})")
+    typer.echo(f"  {sanitize(snapshot.tool)}: {sanitize(snapshot.summary)}")
+    if snapshot.session:
+        typer.echo(f"  session: {sanitize(snapshot.session)}")
+    for text in snapshot.unknown:
+        typer.echo(f"  not known before it ran: {sanitize(text)}")
+    for status in statuses:
+        typer.echo(f"{status.state:12} {status.kind:11} {sanitize(status.target)}")
+        for line in status.lines:
+            typer.echo(f"    {sanitize(line)}")
+    for name, result in diffs.items():
+        typer.echo(f"recorded diff {name}: {result}")
+    for done in snapshot.rollbacks:
+        typer.echo(f"rolled back {done['time']} (undo with snapshot {done['undo']})")
+
+
+def _diff_checks(store: SnapshotStore, snapshot_id: str) -> dict[str, str]:
+    """Each recorded diff, checked against the hash written in the manifest (and sent to the
+    service's audit log)."""
+    results: dict[str, str] = {}
+    folder = store.folder(snapshot_id)
+    for item in store.get(snapshot_id).items:
+        name, wanted = item.data.get("diff"), item.data.get("diff_sha256")
+        if not name or not wanted:
+            continue
+        try:
+            actual = sha256_bytes((folder / name).read_bytes())
+        except OSError:
+            results[name] = "missing"
+            continue
+        results[name] = "matches its recorded hash" if actual == wanted else "DAMAGED"
+    return results
+
+
+@guard_app.command("rollback")
+def rollback_cmd(
+    snapshot_id: Annotated[str, typer.Argument(metavar="ID")],
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force", help="Put files back even where they were changed after the agent's write."
+        ),
+    ] = False,
+) -> None:
+    """Put back what a snapshot kept. What it overwrites is snapshotted first."""
+    try:
+        done = _snapshot_store().rollback(snapshot_id, force=force)
+    except SnapshotError as exc:
+        typer.echo(f"error: {sanitize(str(exc))}", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    problems = False
+    for outcome in done.outcomes:
+        detail = f": {sanitize(outcome.detail)}" if outcome.detail else ""
+        line = f"{outcome.result:10} {outcome.kind:11} {sanitize(outcome.target)}{detail}"
+        if outcome.result in ("conflict", "failed"):
+            problems = True
+            typer.echo(line, err=True)
+        else:
+            typer.echo(line)
+    for item in done.snapshot.not_kept:
+        typer.echo(f"{'not kept':10} {item.kind:11} {sanitize(item.target)}: {item.reason}")
+    if done.undo_id:
+        typer.echo(f"what was there is kept in snapshot {done.undo_id} (roll that back to undo)")
+    raise typer.Exit(1 if problems else ExitCode.OK)

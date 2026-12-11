@@ -191,6 +191,85 @@ def test_elevated_requests_are_recorded_with_the_user(rig: Rig) -> None:
     assert {"event": "request", "cmd": "stop", "user": ADMIN.user} in notes
 
 
+def _agent_record(**changes: Any) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "session": "s1",
+        "tool": "Bash",
+        "verdict": "allow",
+        "checks": [],
+        "programs": ["git"],
+        "command_sha256": "a" * 64,
+        "cwd": "C:\\proj",
+        "snapshot": "20261212T090000Z-abcdef",
+        "items": [],
+        "not_kept": 0,
+        "unknown": 0,
+    }
+    record.update(changes)
+    return record
+
+
+def test_any_user_can_record_an_agent_action(rig: Rig) -> None:
+    answer = rig.client(USER).send("agent_record", **_agent_record())
+    assert answer.ok
+    records = [r for r in read_records(rig.folder / "audit") if r["kind"] == "agent"]
+    assert answer.result == {"seq": records[-1]["seq"]}
+    assert records[-1]["data"] == {**_agent_record(), "user": USER.user, "pid": USER.pid}
+
+
+def test_a_malformed_agent_record_is_refused(rig: Rig) -> None:
+    answer = rig.client(USER).send("agent_record", **_agent_record(verdict="maybe"))
+    assert answer.error is ErrorCode.BAD_REQUEST
+    assert not [r for r in read_records(rig.folder / "audit") if r["kind"] == "agent"]
+
+
+def test_agent_records_are_limited_per_minute(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    from prohori.endpoint.service import core as core_module
+
+    monkeypatch.setattr(core_module, "AGENT_RECORDS_PER_MINUTE", 2)
+    client = rig.client(USER)
+    assert [client.send("agent_record", **_agent_record()).ok for _ in range(4)] == [
+        True,
+        True,
+        False,
+        False,
+    ]
+    rig.machine.advance(60)
+    assert client.send("agent_record", **_agent_record()).ok
+    last = [r for r in read_records(rig.folder / "audit") if r["kind"] == "agent"][-1]
+    assert last["data"]["dropped_before"] == 2
+
+
+def test_agent_records_are_limited_per_hour(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    from prohori.endpoint.service import core as core_module
+
+    monkeypatch.setattr(core_module, "AGENT_RECORDS_PER_HOUR", 3)
+    client = rig.client(USER)
+    results = []
+    for _ in range(4):
+        results.append(client.send("agent_record", **_agent_record()).ok)
+        rig.machine.advance(61)
+    assert results == [True, True, True, False]
+    rig.machine.advance(3600)
+    assert client.send("agent_record", **_agent_record()).ok
+
+
+def test_an_oversized_agent_record_is_refused(rig: Rig) -> None:
+    item = {
+        "kind": "file",
+        "target": "\u0995" * 1000,  # written ASCII-escaped: six bytes a character
+        "kept": True,
+        "before": None,
+        "after": None,
+        "diff_sha256": None,
+        "added": 0,
+        "removed": 0,
+    }
+    answer = rig.client(USER).send("agent_record", **_agent_record(items=[item] * 10))
+    assert answer.error is ErrorCode.BAD_REQUEST
+    assert "too large" in answer.message
+
+
 def test_a_failing_command_never_crashes_the_service(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:

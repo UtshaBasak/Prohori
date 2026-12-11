@@ -79,6 +79,20 @@ def no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_real_guard_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """The AI-agent guard keeps its state (snapshots, stagings, the breaker) in a temporary
+    folder, never in the developer's ``~/.prohori``, and no test reads or changes the real
+    registry through it: snapshots see no registry unless a test passes a fake one."""
+    from prohori.endpoint.guard import registry, staging
+
+    folder = tmp_path_factory.mktemp("guard-state")
+    monkeypatch.setattr(staging, "default_root", lambda: folder)
+    monkeypatch.setattr(registry, "REAL_REGISTRY_BLOCKED", True)
+
+
+@pytest.fixture(autouse=True)
 def no_real_service(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may talk to a Prohori service installed on the PC running the tests: the
     production pipe name is refused, so `respond undo` and friends fall back to what the test

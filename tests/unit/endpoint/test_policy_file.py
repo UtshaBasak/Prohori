@@ -277,5 +277,21 @@ def test_guard_section() -> None:
     assert policy.guard_velocity_actions == 12
     assert policy.guard_velocity_window == timedelta(seconds=30)
     assert DEFAULT_POLICY.guard_velocity_actions == 40
+    assert (DEFAULT_POLICY.guard_snapshot_file_mb, DEFAULT_POLICY.guard_snapshot_total_mb) == (
+        32,
+        1024,
+    )
+    snapshots = {"max_file_mb": 8, "max_action_mb": 16, "max_total_mb": 256, "keep_days": 3}
+    chosen, problems = parse_policy({"version": 1, "guard": {"snapshots": snapshots}})
+    assert problems == []
+    assert chosen is not None
+    assert (
+        chosen.guard_snapshot_file_mb,
+        chosen.guard_snapshot_action_mb,
+        chosen.guard_snapshot_total_mb,
+        chosen.guard_snapshot_keep_days,
+    ) == (8, 16, 256, 3)
+    _, wrong = parse_policy({"version": 1, "guard": {"snapshots": {"keep_days": 0}}})
+    assert {e.path for e in wrong} == {("guard", "snapshots", "keep_days")}
     _, bad = parse_policy({"version": 1, "guard": {"velocity": {"per": "2h"}, "other": 1}})
     assert {e.path for e in bad} == {("guard", "velocity", "per"), ("guard", "other")}

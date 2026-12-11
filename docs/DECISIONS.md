@@ -3826,3 +3826,75 @@ takes about 255 ms per call on a development PC (210 ms before). Staged files ta
 purged, which `staged` and `status` show. The breaker's record and the staging folder are in the
 user's home folder: hooked tools cannot change them, but a script the agent runs can (step 49 adds
 integrity checks from the service).
+
+## ADR-0078: Snapshots before agent changes, rollback and `agent` audit records (step 49, part A)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** Step 49 asks that any agent change can be rolled back in one step and that every
+change is provable (S3.2, S3.4), plus secret protection (S3.5) and memory integrity (S3.8).
+Those are four separate pieces of work, so step 49 is split: 49a snapshots, rollback and audit
+records; 49b the secret scanner; 49c integrity of instruction, memory and wiring files. ADR-0077
+chose to run the hook on `PreToolUse` only (a second process per call costs about 200 ms). The
+audit log has one writer, the service, running as SYSTEM; the hook runs as the user. The service
+package imported its whole core (rules, response engine, audit) on any import, about 520 ms.
+
+**Decision.**
+
+- **Still no `PostToolUse` hook.** The after-state of `Write`, `Edit` and `MultiEdit` is
+  computed from the tool input (Write's content; the edits applied to the file as it is, with a
+  CRLF-aware match and the byte-order mark kept), so their hashes after and their diffs are
+  exact. This was checked against the file tools' own results on a CRLF file, a file with a
+  byte-order mark and a Write over a CRLF file. Shell commands record the
+  before-state only; `show` diffs against the file as it is now.
+- **What is snapshotted.** Files and folders from the classifier's write and delete targets
+  (following `cd`, expanding wildcards up to 200 matches), registry keys (`reg`, PowerShell
+  item and item-property commands on registry paths), user and machine environment variables
+  (`setx`, `SetEnvironmentVariable` with `User` or `Machine`), and git refs, `HEAD` and index
+  for git commands that change them (`-C` followed). Targets only known at run time are listed,
+  not asked about. A staged delete is not copied as well.
+- **Rollback is undoable and careful.** It snapshots what it overwrites first and skips an item
+  that snapshot could not keep (unless `--force`); it refuses (exit `1`, `--force` to override)
+  a file whose content matches neither the copy nor the recorded after-state; a folder gets missing or changed files back and keeps files added since; a file
+  that did not exist is removed but a folder is not; copies are checked against their hashes.
+- **Git without git in the hook.** Refs, `HEAD` and `packed-refs` are read from files (linked
+  worktrees and `commondir` followed; `reftable` repositories not kept); rollback runs
+  `git update-ref` and `git symbolic-ref`, which take git's locks, after checking with
+  `git cat-file --batch-check` that every commit is still there, and copies the index back
+  unless `index.lock` exists. Commits themselves are not copied.
+- **Registry behind an interface.** `winreg` (64-bit view) in `WinRegistry`, `FakeRegistry` in
+  unit tests; an autouse fixture blocks the real registry and points the guard's state at a
+  temporary folder. The real `HKCU` round trip runs only in `tests_live` on CI runners.
+- **Limits, then ask.** Per file 32 MB, per action 64 MB, folders of up to 200 files; what is
+  over is not kept and the call is asked about (`no-snapshot`), as is a snapshot that fails.
+  Rebuildable folders, links, devices and pipes, `reftable` repositories and those with more
+  than 5,000 loose refs are not kept and not asked about. The store keeps 14 days and 1 GB
+  (oldest first), pruned at most hourly by the hook, or at once after a snapshot larger than a
+  twentieth of the limit. All four limits are in the policy's
+  `guard.snapshots`.
+- **Records carry hashes, not content.** A new non-elevated pipe command `agent_record`: the
+  service validates the record's shape, adds the caller as the transport established it, and
+  appends an `agent` record. The record holds the programs run, the SHA-256 of the command line,
+  and per item the hashes before and after and of the diff, but no command text or file
+  content, which could hold secrets (49b adds a redacted command). The audit log never deletes
+  its files, so a flood would fill the disk: at most 120 records a minute and 2,000 an hour,
+  each at most 48 KB as written; the number dropped is written with the next record.
+- **A light path to the service.** The hook checks the pipe's name in the pipe namespace (which
+  connects to nothing) and only then imports the pipe client. `Caller` moved to the protocol
+  module and the service package loads its core on first use, so importing the client no longer
+  loads the rules and response engine (about 0.5 s measured with `-X importtime`). The exchange
+  runs in a daemon thread the hook waits on for at most 0.5 s, so a busy or stuck service never
+  holds up the call (Claude Code would otherwise block it after the hook's 30 s timeout).
+
+**Consequences.** Rollback round trips are tests: Write, Edit, a new file, a deleted folder, a
+conflicting later edit (refused, then forced), the rollback of a rollback, registry keys and
+environment variables on the fake registry, a git commit, branch and detached `HEAD` undone in a
+temporary repository, `reset --hard` through `git -C`, and a damaged copy refused. A live test on
+the CI runner's installed service runs the hook as Claude Code would and finds its `agent`
+records in the audit log (a snapshotted `Write` took 202 ms there, median of five, record
+included). The hook takes about 225 ms for a read and 250 ms for an edit it snapshots (median,
+development PC, no service). Snapshots
+use space in the home folder, bounded by the limits. Like the staging folder, the store is
+writable by scripts the agent runs; the audit records hold the hashes to check it against, and
+49c adds checks from the service. Records reach the audit log only while the service runs.

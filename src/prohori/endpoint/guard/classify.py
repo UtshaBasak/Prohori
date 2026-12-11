@@ -896,7 +896,8 @@ def _prohori(call: Call, out: Result) -> None:
 
 
 def _prohori_guard(call: Call, sub: str, out: Result) -> None:
-    """``prohori guard``: resume and purge are the user's; rm and exec are read through."""
+    """``prohori guard``: resume and purge are the user's, rollback is asked about; rm and exec
+    are read through."""
     lowered = [a.lower() for a in call.args]
     if not sub or sub not in lowered:
         return
@@ -906,6 +907,11 @@ def _prohori_guard(call: Call, sub: str, out: Result) -> None:
         out.deny(
             Check.PROTECTION_OFF,
             f"prohori guard {sub} {what}; only the user runs it, at a terminal",
+        )
+    elif sub == "rollback":
+        out.ask(
+            Check.HISTORY,
+            "prohori guard rollback puts files, registry keys and git state back to a snapshot",
         )
     elif sub == "rm":
         operands, recursive, i = [], False, 0

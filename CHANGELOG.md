@@ -32,11 +32,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A `guard:` section in the endpoint policy sets the bulk and velocity limits.
 - `prohori guard check COMMAND` shows the guard's decision; `prohori guard hook-config` prints
   the Claude Code settings (Python started without a shell, `onFailure: block`).
+- Snapshots before agent changes (ADR-0078): files and folders an agent writes or deletes,
+  registry keys, user and machine environment variables, and a git repository's refs, `HEAD`
+  and index are copied before the change; `prohori guard snapshots`, `show ID` (compared with
+  now, with the diff) and `rollback ID` (which snapshots what it overwrites, and leaves files
+  changed after the agent's write unless `--force`). What cannot be kept is asked about
+  (`no-snapshot`); snapshots are pruned after 14 days or above 1 GB (`guard.snapshots` in the
+  policy).
+- `agent` audit records: with the service running, each changing, asked or refused agent call is
+  recorded in the signed audit log with hashes of the command, the files before and after and
+  the diff (no content), through a new `agent_record` pipe command (at most 120 a minute and
+  2,000 an hour; the hook waits at most half a second).
 
 ### Changed
 
 - The built-in protected folders now include the `.aws`, `.azure`, `.config\gcloud`, `.kube`,
   `.gnupg` and `.docker` folders in the user's profile.
+- The service package loads its core only when it is used, so a light client (the guard's hook)
+  can talk to the service without loading the rules and response engine.
 
 - The README opening now describes both halves of Prohori, the log toolkit and the Windows
   defender, with a section on the endpoint service; the package description and keywords say the
