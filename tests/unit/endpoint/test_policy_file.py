@@ -262,3 +262,20 @@ def test_bad_durations(text: str) -> None:
 
 def test_actions_name_their_targets() -> None:
     assert {a.target.value for a in Action} == {"none", "process", "file", "address"}
+
+
+def test_guard_section() -> None:
+    policy, errors = parse_policy(
+        {
+            "version": 1,
+            "guard": {"bulk_delete_files": 25, "velocity": {"actions": 12, "per": "30s"}},
+        }
+    )
+    assert errors == []
+    assert policy is not None
+    assert policy.guard_bulk_delete_files == 25
+    assert policy.guard_velocity_actions == 12
+    assert policy.guard_velocity_window == timedelta(seconds=30)
+    assert DEFAULT_POLICY.guard_velocity_actions == 40
+    _, bad = parse_policy({"version": 1, "guard": {"velocity": {"per": "2h"}, "other": 1}})
+    assert {e.path for e in bad} == {("guard", "velocity", "per"), ("guard", "other")}

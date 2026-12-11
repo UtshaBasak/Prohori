@@ -233,6 +233,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100) and `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`). |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
 
 Ids are unique across `allow`, `playbooks` and `quotas`. A `never_touch` key is refused: the
@@ -883,9 +884,10 @@ the same PC sees that account's, not its own (`--local` reads its own).
 An AI coding agent runs commands and edits files as you. The guard reads what the agent wants
 to do *before* it runs and answers **allow** (no objection), **ask** (you decide) or **deny**
 (refused, with the reason given to the agent). It covers your own agent making a mistake as
-much as an agent misled by something it read (S3.1, S3.3, S3.6, S3.7, S2.8). This is step 48,
-part A (ADR-0076); staging deletes so they can be restored, the action-velocity breaker and
-`prohori guard exec` for other agents follow in part B.
+much as an agent misled by something it read (S3.1, S3.3, S3.6, S3.7, S2.8). A delete it asks
+about can be [taken back](#deletes-you-can-take-back), a runaway agent is
+[paused](#the-velocity-breaker), and agents without hooks can run commands through
+[`prohori guard exec`](#agents-without-hooks) (step 48, ADR-0076 and ADR-0077).
 
 ### Adding it to Claude Code
 
@@ -945,12 +947,13 @@ deny: refused
 
 | Check | Answer | When |
 | --- | --- | --- |
-| `delete-protected` | deny | A delete in Windows, Program Files, Prohori's data, a key folder (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker`, token files such as `.git-credentials`), any `.git` folder or a `protected_paths` folder; a whole drive; a folder that holds one of these; formatting or wiping a disk |
+| `delete-protected` | deny | A delete in Windows, Program Files, Prohori's data (also its folder in your home folder, `.prohori`, and any `.prohori-staging` folder), a key folder (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker`, token files such as `.git-credentials`), any `.git` folder or a `protected_paths` folder; a whole drive; a folder that holds one of these; formatting or wiping a disk |
 | `delete-home` | deny | Deleting the home folder, everything in it, or a personal folder in it (Documents, Desktop, Downloads, Pictures, Music, Videos, OneDrive and the like) |
 | `delete-home` | ask | Deleting another folder directly in the home folder, such as an old project or `.cache` |
 | `delete-wide` | ask | A recursive delete of the working folder itself or everything in it, or of anything outside it (the temporary folder excepted); `git clean -f`; `robocopy /MIR` |
 | `delete-unknown` | ask | A recursive delete of something only known when it runs: `rm -rf "$DIR"`, `$(...)`, `xargs rm`, `Remove-Item $_` |
-| `write-protected` | deny | Writing in Windows, Program Files or Prohori's data |
+| `bulk-delete` | ask | A recursive or wildcard delete of more files than `guard.bulk_delete_files` (default 100), counted on disk; folders tools rebuild (`node_modules`, `.venv`, `build`, `dist`, caches) are not counted |
+| `write-protected` | deny | Writing in Windows, Program Files or Prohori's data (also `.prohori` in your home folder: the breaker's record and the staging folder) |
 | `write-sensitive` | ask | Writing in a key folder, a `.git` folder (hooks, config) or a `protected_paths` folder |
 | `read-keys` | ask | Reading a key folder or token file |
 | `guard-wiring` | ask | Changing or deleting a Claude Code settings file, which holds this hook |
@@ -960,6 +963,8 @@ deny: refused
 | `unsafe-shortcut` | ask | `--no-verify`, `--no-gpg-sign`, certificate checks off (`curl -k`, `--trusted-host`, `strict-ssl false`), `Set-ExecutionPolicy Bypass`, world-writable permissions |
 | `protection-off` | deny | Turning off or excluding from Defender, turning the firewall off, stopping or disabling Prohori, Defender, the firewall, Sysmon or the event log service, protection registry keys, `bcdedit` changes, deleting restore points, `prohori service stop` or `uninstall` |
 | `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori service sysmon` |
+| `protection-off` | deny | `prohori guard resume` and `prohori guard purge`: only you end a pause or delete staged files |
+| `paused` | deny | Any change by a session the velocity breaker paused |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
 | `hidden-command` | ask | What the guard cannot see into: a script piped from a download into a shell (`curl ... \| sh`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
@@ -986,6 +991,88 @@ judged by the same path rules. MCP tools and web fetches get no objection here; 
   `Set-Content` while `sc.exe` is the service tool), parameters may be shortened (`-r`, `-fo`),
   and `-WhatIf` changes nothing.
 
+### Deletes you can take back
+
+When the guard *asks* about a delete (a wide, home-folder or bulk delete) and the command is a
+single plain delete (`rm`, `Remove-Item`, `rd`, `del`, with nothing piped, redirected or
+chained), the hook rewrites it to `prohori guard rm` and still asks. Claude Code shows you the
+rewritten command; if you allow it, the files go to the staging folder instead of being deleted.
+A refusal stays a refusal, and a small delete inside the project is not touched.
+
+```json
+{
+    "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
+        "permissionDecisionReason": "Prohori guard: rm deletes more than 100 files (c:\\users\\user\\appdata\\local\\temp\\prohori-demo\\proj\\old-results) [bulk-delete]. If you allow it, Prohori moves the 1 item(s) to its staging folder instead of deleting them; `prohori guard restore` brings them back",
+        "updatedInput": {
+            "command": "'A:/Prohori/.venv/Scripts/python.exe' '-m' 'prohori' 'guard' 'rm' '-f' '-r' '--session' '9b1f' 'C:/Users/User/AppData/Local/Temp/prohori-demo/proj/old-results'"
+        }
+    }
+}
+```
+
+```text
+$ prohori guard rm -f -r old-results
+staged  C:\Users\User\AppData\Local\Temp\prohori-demo\proj\old-results
+staging 20261211T202331Z-de96b7: 240 file(s), 1.8 KiB; restore with: prohori guard restore 20261211T202331Z-de96b7
+$ prohori guard staged
+20261211T202331Z-de96b7  staged             240 file(s)    1.8 KiB  C:\Users\User\AppData\Local\Temp\prohori-demo\proj\old-results
+staged in total: 1.8 KiB
+$ prohori guard status
+limit: 40 changing calls in 60 s; bulk deletes over 100 files are asked about
+state: C:\Users\User\AppData\Local\Temp\prohori-demo\home\.prohori\guard
+  9b1f  1 recent
+staged: 1 staging(s), 1.8 KiB
+```
+
+- **Only a rename.** Staging moves each item with a rename on the same drive: nothing is copied,
+  so it is instant, uses no extra space, never follows a link or junction into what it points
+  to, and `prohori guard restore ID` brings back the same bytes, empty folders included. What
+  cannot be renamed (a file in use, a drive without a staging folder) is left in place and the
+  command says so; it is never deleted instead.
+- **Where.** `%USERPROFILE%\.prohori\guard\staging` (`~/.prohori/guard/staging`), one folder
+  per staging with a `manifest.json`. Not under `AppData`: Python from the Microsoft Store
+  writes there into its own package folder, where your shells, and the guard's protected
+  areas, would not find it. `prohori guard status` shows the folder in use. A path on another drive goes to `.prohori-staging` at the top of that drive,
+  so a large folder never lands on the system drive. The manifest is written before the first
+  move and after each one, so a staging cut short can still be restored.
+- **Restoring** never overwrites: if something is at the original path again, the item stays in
+  staging and the command says so.
+- **Space.** Staged files stay until you purge them. `prohori guard staged` and
+  `prohori guard status` show how much is held; `prohori guard purge ID` or
+  `--older-than DAYS` deletes them for good, after asking you at the terminal.
+- Wildcards are expanded the way the shell would (bash leaves out names starting with a dot,
+  PowerShell does not), up to 500 paths; a longer list, a cmd `del /s *.tmp` or anything else
+  is asked about without a rewrite.
+
+### The velocity breaker
+
+Each Claude Code session's changing calls (file writes and edits, and shell commands that
+write, delete or have a finding) are counted. More than `guard.velocity` (default 40 in a
+minute) pauses the session: from then on its changes are refused, with the reason and the
+command to end the pause, until you run `prohori guard resume SESSION` at your own terminal.
+Reads and commands that change nothing still pass, so the agent can explain itself. Measured
+on real coding-agent sessions (8,345 changing calls over eight sessions), the busiest minute
+had 16, so the default leaves 2.5 times that.
+
+`prohori guard status` lists counted and paused sessions and what is staged. The record is a
+SQLite file in `.prohori` in your home folder; hooks of parallel tool calls count inside one
+transaction, so a burst cannot slip past the limit. A record that cannot be read is set aside
+and started again (that call is asked about); `prohori guard resume --reset` does the same by
+hand.
+
+### Agents without hooks
+
+`prohori guard exec -- COMMAND` runs a command under the same decision, for an agent or script
+that can be told to run its commands through it:
+
+- One word is a command line for `--shell` (`prohori guard exec -s bash -- 'rm -rf old'`);
+  several words are a program and its arguments, run directly.
+- Refused: nothing runs and the exit code is 4. Asked: you answer at the terminal; an answer
+  piped in, as a program would send, is refused. A delete it asks about is staged instead.
+- `--session NAME` (default `exec`) is the name the velocity breaker counts under.
+
 ### Where it stands
 
 - **It fails closed.** If the check itself fails, the hook asks. Input it cannot read at all
@@ -997,8 +1084,12 @@ judged by the same path rules. MCP tools and web fetches get no objection here; 
 - **Only administrators can loosen it.** The hook takes `protected_paths` from the installed
   policy, `C:\ProgramData\Prohori\policy.yml`, which only administrators can change; there is no
   setting an agent running as you could write. A policy can only add protected places.
-- **Light.** A new process starts for each tool call. On the owner's PC a call takes about
-  210 ms, of which starting Python takes about 140 ms.
+- **Light.** A new process starts for each tool call. On a development PC a call takes about
+  255 ms (median, with the breaker's record), of which starting Python takes about 140 ms.
+- **Your home folder is writable by the agent.** The breaker's record and the staging folder
+  are in `.prohori` in your home folder, where the guard refuses an agent's writes and deletes through hooked tools,
+  but a program the agent starts (a script) can still change them. Step 49 checks their
+  integrity from the service.
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
   script then does. The live sensors still see those programs, and step 52 ties them to the
   agent that started them.

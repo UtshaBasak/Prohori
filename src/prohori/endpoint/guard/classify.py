@@ -891,6 +891,53 @@ def _prohori(call: Call, out: Result) -> None:
         out.ask(Check.PROTECTION_OFF, "prohori checkup fix --undo turns a protection back off")
     elif pair == ("service", "sysmon"):
         out.ask(Check.PROTECTION_OFF, "prohori service sysmon changes Sysmon's configuration")
+    elif pair[:1] == ("guard",):
+        _prohori_guard(call, pair[1] if len(pair) > 1 else "", out)
+
+
+def _prohori_guard(call: Call, sub: str, out: Result) -> None:
+    """``prohori guard``: resume and purge are the user's; rm and exec are read through."""
+    lowered = [a.lower() for a in call.args]
+    if not sub or sub not in lowered:
+        return
+    args = call.args[lowered.index(sub) + 1 :]
+    if sub in ("resume", "purge"):
+        what = "ends a pause" if sub == "resume" else "deletes staged files for good"
+        out.deny(
+            Check.PROTECTION_OFF,
+            f"prohori guard {sub} {what}; only the user runs it, at a terminal",
+        )
+    elif sub == "rm":
+        operands, recursive, i = [], False, 0
+        while i < len(args):
+            arg = args[i]
+            if arg == "--session":
+                i += 1
+            elif arg == "--recursive" or (
+                arg.startswith("-") and not arg.startswith("--") and "r" in arg[1:].lower()
+            ):
+                recursive = True
+            elif not arg.startswith("-"):
+                operands.append(arg)
+            i += 1
+        out.path(PathKind.DELETE, operands, "prohori guard rm", recursive)
+    elif sub == "exec":
+        _guard_exec(call, args, out)
+
+
+def _guard_exec(call: Call, args: list[str], out: Result) -> None:
+    shell = None
+    if "--" in args:
+        options, inner = args[: args.index("--")], args[args.index("--") + 1 :]
+    else:
+        options, inner = [], args
+    for index, option in enumerate(options):
+        if option in ("--shell", "-s") and index + 1 < len(options):
+            shell = Shell(options[index + 1]) if options[index + 1] in list(Shell) else None
+    if len(inner) == 1 and shell is not None:
+        call.text(inner[0], shell, out)
+    else:
+        call.again(inner, out, Shell.BASH)
 
 
 # ---------------------------------------------------------------- shells and interpreters

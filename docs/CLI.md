@@ -30,6 +30,9 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori checkup fix ID` / `--undo ID`](#prohori-checkup) | Make one fix of the checkup through the service (administrator prompt), or undo it |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard hook-config`](#prohori-guard) | Print the Claude Code settings that run the guard (writes nothing) |
+| [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
+| [`prohori guard rm` / `staged` / `restore` / `purge`](#prohori-guard) | Stage a delete instead of deleting, list stagings, put one back, or delete staged files for good |
+| [`prohori guard status` / `resume`](#prohori-guard) | The velocity breaker's counted and paused agent sessions; end a pause |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
@@ -49,6 +52,7 @@ Tables never interpret text from logs as markup, and every report format escapes
 | `0` | Success, nothing found (or `--exit-zero`) |
 | `1` | The audit log does not verify (`audit verify`); nothing could be processed: every line failed to parse, a rule file is invalid, redaction could not hide every value (nothing is written), `score` lacks the `ml` extra, a loadable model or a scorable file, or `pipeline` lacks the `pipeline` extra, cannot reach the broker, Docker or the database, found an unhealthy stack, or every replayed line was rejected |
 | `2` | Invalid usage, input or setting (including an invalid `--suppressions` file or endpoint policy) |
+| `4` | `guard exec`, `guard resume`, `guard purge`: refused by the guard, or not approved at the terminal |
 | `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows; `guard check` would ask or refuse |
 
 Code `3` lets scripts and CI pipelines react to findings; add `--exit-zero` to get `0` instead.
@@ -315,6 +319,13 @@ declined, or the change was refused, not taken by Windows or failed (the reason 
 ```bash
 prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [-f table|json] COMMAND...
 prohori guard hook-config
+prohori guard exec [--shell bash|powershell|cmd] [--session NAME] [--cwd DIR] -- COMMAND...
+prohori guard rm [-r] [-f] [--session NAME] PATH...
+prohori guard staged [-f table|json]
+prohori guard restore ID
+prohori guard purge ID | --older-than DAYS
+prohori guard status [-f table|json]
+prohori guard resume SESSION | --all | --reset
 ```
 
 `check` reads COMMAND as the agent's shell would (default: PowerShell on Windows, bash
@@ -323,13 +334,29 @@ objection), `ask` (you would be asked first) or `deny` (refused), with every fin
 check name. Quote the command so your own shell passes it unchanged; several words are joined
 with spaces. `--cwd` is the agent's working folder (default: here). The protected paths of the
 installed policy (`C:\ProgramData\Prohori\policy.yml`) are added when it exists; `--policy`
-adds another file's instead. Nothing is run. Exit codes: `0` allow, `3` ask or deny, `2`
-invalid usage.
+uses another file's `protected_paths` and `guard` limits instead. Recursive deletes are counted
+on disk as the hook does, so a large one shows as `bulk-delete`. Nothing is run. Exit codes: `0`
+allow, `3` ask or deny, `2` invalid usage.
 
 `hook-config` prints the `PreToolUse` hook for Claude Code's settings: the Python Prohori runs
 in, started directly with `args` (no shell), for the shell, file and read tools, with
 `onFailure: block` so a hook that cannot run stops the call. Merge it into
-`~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`. See [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
+`~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`.
+
+`exec` decides about COMMAND as the hook would and then runs it: one word is a command line for
+`--shell`, several words are a program and its arguments, run without a shell. A refusal prints
+the reason and exits `4`; a question is asked at the terminal (an answer piped in is refused,
+exit `4`), and a delete it asks about is staged instead of run. Otherwise the command's own exit
+code is returned. `--session` names the count the velocity breaker keeps (default `exec`).
+
+`rm` moves each PATH to the staging folder by renaming it (`-r` for folders, `-f` to skip
+missing paths) and prints the staging's ID; exit `1` if anything was left in place, with the
+reason. `staged` lists stagings with their size and state; `restore ID` moves the items back,
+never over something there now (exit `1` if any is left); `purge` deletes staged items for good
+after asking at the terminal. `status` shows the state folder (`~/.prohori/guard`), the breaker's limit, the sessions it counted or
+paused, and how much is staged; `resume` ends a pause (one session, `--all`, or `--reset` to
+start a broken record again), after asking at the terminal. See
+[ENDPOINT.md](ENDPOINT.md#deletes-you-can-take-back). See [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
 
 ## `prohori enrich`
 

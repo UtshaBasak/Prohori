@@ -33,6 +33,9 @@ KEY_FILES = (
     "%USERPROFILE%\\.config\\gh\\hosts.yml",
 )
 
+#: The folder at the top of another drive where deletes from that drive are staged.
+STAGING_FOLDER = ".prohori-staging"
+
 #: Folders of the operating system on Linux and macOS.
 POSIX_SYSTEM_PATHS = ("/etc", "/usr", "/bin", "/sbin", "/boot", "/lib", "/lib64", "/System")
 
@@ -169,8 +172,17 @@ class Environment:
         return self.resolve(text, base=self.home)
 
     def system_paths(self) -> list[str]:
+        """Windows (or the system folders elsewhere), Program Files and Prohori's data."""
         templates = SYSTEM_PROTECTED_PATHS if self.windows else POSIX_SYSTEM_PATHS
-        return [p for p in map(self._template, templates) if p]
+        found = [p for p in map(self._template, templates) if p]
+        return [*found, self.prohori_user_path()]
+
+    def prohori_user_path(self) -> str:
+        """Prohori's own folder in the home folder (``~/.prohori``): the guard's state and staged
+        deletes."""
+        if self.windows:
+            return self._normalise(ntpath.join(self.home, ".prohori"), self.home) or self.home
+        return posixpath.normpath(posixpath.join(self.home, ".prohori"))
 
     def key_paths(self) -> list[str]:
         return [p for p in map(self._template, KEY_PROTECTED_PATHS + KEY_FILES) if p]
@@ -214,6 +226,8 @@ class Environment:
         ):
             found.extend((area, f) for f in folders if self.under(path, f))
         parts = path.split(self.sep())
+        if STAGING_FOLDER in parts:
+            found.append((Area.SYSTEM, self.sep().join(parts[: parts.index(STAGING_FOLDER) + 1])))
         if ".git" in parts:
             found.append((Area.GIT, self.sep().join(parts[: parts.index(".git") + 1])))
         if len(parts) >= 2 and parts[-2] == ".claude" and _is_settings(parts[-1]):

@@ -19,6 +19,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   deletes, skipped checks, key reads, commands it cannot see into (refused instead in
   `bypassPermissions` mode). It fails closed and reads its policy only from the
   administrators-only policy file.
+- Deletes you can take back (ADR-0077): a delete the guard asks about (wide, home-folder, or
+  more than 100 files, counted on disk without rebuildable folders) is rewritten to
+  `prohori guard rm`, which renames the files into a staging folder (never copies; another drive
+  gets its own `.prohori-staging`); `prohori guard staged`, `restore ID` and `purge` manage it.
+- The action-velocity breaker: more than 40 changing calls a minute (2.5 times the busiest
+  minute measured on real coding-agent sessions) pauses a Claude Code session until
+  `prohori guard resume`; `prohori guard status` shows it.
+- `prohori guard exec -- COMMAND` runs commands for agents without hooks under the same checks
+  (exit code 4 when refused). Approving there, `resume` and `purge` need a person at a terminal;
+  an answer piped in is refused.
+- A `guard:` section in the endpoint policy sets the bulk and velocity limits.
 - `prohori guard check COMMAND` shows the guard's decision; `prohori guard hook-config` prints
   the Claude Code settings (Python started without a shell, `onFailure: block`).
 

@@ -148,6 +148,17 @@ CASES = [
     (B, "git push --delete origin old", ASK, Check.HISTORY),
     (B, "git push origin :old", ASK, Check.HISTORY),
     (B, "git -C", ALLOW, None),
+    # prohori guard itself
+    (B, "prohori guard resume s-1", DENY, Check.PROTECTION_OFF),
+    (P, "uv run prohori guard purge --older-than 1", DENY, Check.PROTECTION_OFF),
+    (B, "prohori guard restore 20261212T000000Z-abcdef", ALLOW, None),
+    (B, "prohori guard rm -rf .git", DENY, Check.DELETE_PROTECTED),
+    (B, "prohori guard rm --force --session s .git/x", DENY, Check.DELETE_PROTECTED),
+    (B, "prohori guard rm -f build.log", ALLOW, None),
+    (B, "prohori guard exec -- git push -f", DENY, Check.HISTORY),
+    (B, "prohori guard exec --shell bash -- 'rm -rf ~'", DENY, Check.DELETE_HOME),
+    (B, "prohori guard staged", ALLOW, None),
+    (B, "prohori guard", ALLOW, None),
 ]
 
 

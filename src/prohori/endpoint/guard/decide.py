@@ -29,6 +29,9 @@ folder), and any recursive delete whose target is only known when it runs (``rm 
 proj`` is judged as deleting ``proj`` in the parent folder.
 """
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from prohori.endpoint.guard.classify import classify
 from prohori.endpoint.guard.model import (
     Check,
@@ -78,19 +81,43 @@ PERSONAL_FOLDERS = frozenset(
 _CD = frozenset({"cd", "chdir", "pushd", "set-location", "sl", "push-location"})
 
 
-def check_command(text: str, shell: Shell, env: Environment) -> Decision:
+@dataclass(frozen=True)
+class FileCounter:
+    """Counts the files a recursive delete would remove (the hook's look at the disk).
+
+    ``count`` takes a resolved path or wildcard pattern and returns the number of files, or any
+    number above ``limit`` once it has seen enough. Without a counter, bulk is not judged, so
+    the decision stays a pure function.
+    """
+
+    limit: int
+    count: Callable[[str], int]
+
+
+def check_command(
+    text: str, shell: Shell, env: Environment, counter: FileCounter | None = None
+) -> Decision:
     """The decision for a command line the agent wants to run."""
+    return check_commands(parse(text, shell), env, counter)
+
+
+def check_commands(
+    commands: list[Command], env: Environment, counter: FileCounter | None = None
+) -> Decision:
+    """The decision for commands already read (``prohori guard exec`` with a program's words)."""
     workdir = env.cwd_path()
     findings: list[Finding] = []
-    for command in parse(text, shell):
+    changes = False
+    for command in commands:
         if command.name in _CD and not command.opaque:
             env = env.change_directory(_cd_target(command, env))
             continue
         result = classify([command])
         findings.extend(result.findings)
         for op in result.paths:
-            findings.extend(judge_path(op, env, workdir))
-    return combine(findings)
+            changes = changes or op.kind is not PathKind.READ
+            findings.extend(judge_path(op, env, workdir, counter))
+    return combine(findings, changes)
 
 
 def _cd_target(command: Command, env: Environment) -> str | None:
@@ -106,10 +133,13 @@ def _cd_target(command: Command, env: Environment) -> str | None:
 
 def check_paths(ops: list[PathOp], env: Environment) -> Decision:
     """The decision for a file tool call (write, edit, read)."""
-    return combine([f for op in ops for f in judge_path(op, env)])
+    changes = any(op.kind is not PathKind.READ for op in ops)
+    return combine([f for op in ops for f in judge_path(op, env)], changes)
 
 
-def judge_path(op: PathOp, env: Environment, workdir: str | None = None) -> list[Finding]:
+def judge_path(
+    op: PathOp, env: Environment, workdir: str | None = None, counter: FileCounter | None = None
+) -> list[Finding]:
     """What the guard says about one path a command deletes, writes or reads.
 
     ``workdir`` is the agent's working folder (before any ``cd`` in the command line).
@@ -123,7 +153,11 @@ def judge_path(op: PathOp, env: Environment, workdir: str | None = None) -> list
         return []
     base, wildcard = glob_base(path, env.sep())
     if op.kind is PathKind.DELETE:
-        return _delete(op, env, base, wildcard, by, workdir or env.cwd_path())
+        found = _delete(op, env, base, wildcard, by, workdir or env.cwd_path())
+        deep = op.recursive or wildcard is not Wildcard.NONE
+        if counter and deep and not any(f.verdict is Verdict.DENY for f in found):
+            found.extend(_bulk(counter, path, by))
+        return found
     findings = []
     for area, folder in env.areas(base):
         verdict = _AREA_VERDICTS[area][1 if op.kind is PathKind.WRITE else 2]
@@ -133,6 +167,13 @@ def judge_path(op: PathOp, env: Environment, workdir: str | None = None) -> list
         reason = f"{by}{verb} {folder}, {_AREA_WORDS[area]}"
         findings.append(Finding(_check_for(op.kind, area), verdict, reason))
     return findings
+
+
+def _bulk(counter: FileCounter, path: str, by: str) -> list[Finding]:
+    if counter.count(path) <= counter.limit:
+        return []
+    reason = f"{by}deletes more than {counter.limit} files ({path})"
+    return [Finding(Check.BULK_DELETE, Verdict.ASK, reason)]
 
 
 def _check_for(kind: PathKind, area: Area) -> Check:
