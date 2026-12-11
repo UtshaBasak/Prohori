@@ -243,15 +243,12 @@ def test_without_a_service_nothing_is_sent(monkeypatch: pytest.MonkeyPatch) -> N
     assert send(_record()) is False
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the pipe exists on Windows only")
 def test_listening_looks_at_the_pipe_names(monkeypatch: pytest.MonkeyPatch) -> None:
     import os
-    import sys
 
     from prohori.endpoint.guard import record
 
-    if sys.platform != "win32":
-        assert service_listening() is False
-        return
     monkeypatch.setattr(os, "listdir", lambda _folder: ["other", record.PIPE_BASENAME])
     assert service_listening() is True
 
@@ -289,4 +286,4 @@ def test_the_pipe_name_matches_the_service() -> None:
     from prohori.endpoint.guard import record
     from prohori.endpoint.service import pipe
 
-    assert record.PIPE_FOLDER + record.PIPE_BASENAME == pipe.PIPE_NAME
+    assert getattr(pipe, "PIPE_NAME") == record.PIPE_FOLDER + record.PIPE_BASENAME  # noqa: B009

@@ -286,7 +286,7 @@ def _snapshot_of(target: Path) -> str:
         session="s1",
         tool="Write",
         summary=f"Write {target.name}",
-        after={str(target): b"agent\n"},
+        after={str(target): lambda _before: b"agent\n"},
         unknown=["rm $X"],
     )
     return snapshot.id

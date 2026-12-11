@@ -18,6 +18,7 @@ goes on: the snapshot is still kept.
 """
 
 import hashlib
+import importlib
 import os
 import re
 import sys
@@ -156,11 +157,12 @@ def _item_problem(item: object) -> str | None:
 
 def service_listening() -> bool:
     """Whether the service's pipe exists (listing the pipes connects to nothing)."""
-    if sys.platform != "win32":
-        return False
-    try:
-        return PIPE_BASENAME in os.listdir(PIPE_FOLDER)  # noqa: PTH208 - the pipe namespace
-    except OSError:
+    if sys.platform == "win32":
+        try:
+            return PIPE_BASENAME in os.listdir(PIPE_FOLDER)  # noqa: PTH208 - the pipe namespace
+        except OSError:
+            return False
+    else:  # both branches written out, so mypy checks each platform
         return False
 
 
@@ -180,10 +182,10 @@ def send(record: Mapping[str, Any], deadline: float = DEADLINE_SECONDS) -> bool:
 
 def _exchange(record: Mapping[str, Any], result: list[bool]) -> None:
     try:
-        from prohori.endpoint.service.pipe import PipeClient  # only with a service
-
-        response = PipeClient(timeout_ms=TIMEOUT_MS).send(COMMAND, **record)
+        # Loaded only with a service listening (Windows only, so not imported by name).
+        pipe = importlib.import_module("prohori.endpoint.service.pipe")
+        response = pipe.PipeClient(timeout_ms=TIMEOUT_MS).send(COMMAND, **record)
     except Exception:  # best effort; the reason is not the agent's business
         result.append(False)
         return
-    result.append(response.ok)
+    result.append(bool(response.ok))

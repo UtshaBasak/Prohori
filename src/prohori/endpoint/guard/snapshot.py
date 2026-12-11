@@ -62,6 +62,11 @@ _ID = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}")
 _CHUNK = 1024 * 1024
 
 
+#: The content a file tool leaves, from the content before (``None``: missing); ``None`` when
+#: it is not known exactly.
+AfterContent = Callable[[bytes | None], bytes | None]
+
+
 class SnapshotError(Exception):
     """A snapshot cannot be read or used; the message says why."""
 
@@ -290,12 +295,13 @@ class SnapshotStore:
         cwd: str = "",
         summary: str = "",
         unknown: Iterable[str] = (),
-        after: Mapping[str, bytes | None] | None = None,
+        after: Mapping[str, AfterContent] | None = None,
         limits: Limits = DEFAULT_LIMITS,
         origin: str = "agent",
     ) -> Snapshot:
-        """Copy what ``touches`` name. ``after`` maps a file (as named in its touch) to the
-        content the action will leave there, when that is known (``Write``, ``Edit``)."""
+        """Copy what ``touches`` name. ``after`` maps a file (as named in its touch) to a
+        function giving the content the action will leave there from the content now (``None``:
+        missing), or ``None`` where that is not known (``Write`` and ``Edit`` know it)."""
         now = self.clock()
         snapshot = Snapshot(
             new_id(now),
@@ -586,7 +592,7 @@ class _Taker:
         store: SnapshotStore,
         snapshot: Snapshot,
         limits: Limits,
-        after: Mapping[str, bytes | None],
+        after: Mapping[str, AfterContent],
     ) -> None:
         self.store = store
         self.snapshot = snapshot
@@ -673,13 +679,13 @@ class _Taker:
     def _after(self, item: Item, touch: Touch, before_sha: str | None) -> None:
         if touch.target not in self.after:
             return
-        after = self.after[touch.target]
-        if after is None:
-            return
-        item.data["after_sha256"] = sha256_bytes(after)
         before = None
         if before_sha is not None:
             before = (self.blobs / before_sha).read_bytes()
+        after = self.after[touch.target](before)
+        if after is None:
+            return
+        item.data["after_sha256"] = sha256_bytes(after)
         diff = unified_diff(before, after, os.path.basename(item.target))
         if diff is None:
             return

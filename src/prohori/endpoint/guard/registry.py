@@ -161,7 +161,7 @@ class WinRegistry:  # pragma: no cover - Windows only; the live tests use it
         import winreg
 
         self._winreg = winreg
-        self._view = winreg.KEY_WOW64_64KEY
+        self._view = getattr(winreg, "KEY_WOW64_64KEY", 0x0100)
 
     def _split(self, key: str) -> tuple[Any, str]:
         root, _, rest = key.partition("\\")
@@ -252,13 +252,16 @@ def system_registry() -> Registry | None:
 
 def announce_environment_change() -> None:  # pragma: no cover - Windows only
     """Tell running programs that environment variables changed (``WM_SETTINGCHANGE``)."""
-    if sys.platform != "win32":
-        return
+    if sys.platform == "win32":
+        _broadcast_environment()
+
+
+def _broadcast_environment() -> None:  # pragma: no cover - Windows only
     import ctypes
 
     hwnd_broadcast, wm_settingchange, abort_if_hung = 0xFFFF, 0x001A, 0x0002
     result = ctypes.c_ulong()
-    ctypes.windll.user32.SendMessageTimeoutW(
+    getattr(ctypes, "windll").user32.SendMessageTimeoutW(  # noqa: B009 - Windows only
         hwnd_broadcast,
         wm_settingchange,
         0,

@@ -200,7 +200,7 @@ def test_a_file_changed_after_the_agent_is_not_overwritten_unless_forced(
 def test_edit_and_multiedit_after_states(tmp_path: Path) -> None:
     target = tmp_path / "a.txt"
     target.write_bytes(b"alpha\r\nbeta\r\nbeta\r\n")
-    path = str(target)
+    path = target.read_bytes()
     edit = {"old_string": "alpha\nbeta", "new_string": "ALPHA\nBETA"}
     assert after_content("Edit", edit, path) == b"ALPHA\r\nBETA\r\nbeta\r\n"
     ambiguous = {"old_string": "beta", "new_string": "x"}
@@ -211,9 +211,7 @@ def test_edit_and_multiedit_after_states(tmp_path: Path) -> None:
         {"old_string": "a\r\nbeta", "new_string": "z"},
     ]
     assert after_content("MultiEdit", {"edits": edits}, path) == b"z\r\nbeta\r\n"
-    assert after_content("Edit", {"old_string": "", "new_string": "new"}, str(tmp_path / "n")) == (
-        b"new"
-    )
+    assert after_content("Edit", {"old_string": "", "new_string": "new"}, None) == (b"new")
     assert after_content("Edit", {"old_string": "zzz", "new_string": "y"}, path) is None
     assert after_content("NotebookEdit", {"new_source": "x"}, path) is None
     assert after_content("Write", {"content": 3}, path) is None
@@ -712,7 +710,7 @@ def test_a_bom_file_edit(tmp_path: Path) -> None:
     target.write_bytes(b"\xef\xbb\xbfalpha\nbeta\n")
     edit = {"old_string": "alpha", "new_string": "ALPHA"}
     # what the file tools write: the byte-order mark stays
-    assert after_content("Edit", edit, str(target)) == b"\xef\xbb\xbfALPHA\nbeta\n"
+    assert after_content("Edit", edit, target.read_bytes()) == b"\xef\xbb\xbfALPHA\nbeta\n"
 
 
 def test_a_rollback_whose_own_copy_cannot_be_kept_skips_that_item(

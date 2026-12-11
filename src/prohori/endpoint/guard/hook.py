@@ -41,6 +41,7 @@ agent running as the user can write loosens the guard.
 """
 
 import contextlib
+import functools
 import json
 import os
 import sys
@@ -64,7 +65,7 @@ from prohori.endpoint.guard.model import (
 from prohori.endpoint.guard.paths import Environment
 from prohori.endpoint.guard.settings import DEFAULT_SETTINGS, GuardSettings
 from prohori.endpoint.guard.shell import Shell
-from prohori.endpoint.guard.snapshot import Limits, Snapshot, SnapshotStore
+from prohori.endpoint.guard.snapshot import AfterContent, Limits, Snapshot, SnapshotStore
 from prohori.endpoint.guard.state import Breaker, BreakerBusyError, BreakerResetError
 from prohori.endpoint.guard.touches import Touch, TouchKind, program_names, shell_touches
 
@@ -235,7 +236,7 @@ def _snapshot(
     """Copy what the call is about to change; findings for what could not be kept."""
     if ctx.snapshots is None:
         return None, []
-    after: dict[str, bytes | None] = {}
+    after: dict[str, AfterContent] = {}
     unknown: tuple[str, ...] = ()
     shell = _SHELL_TOOLS.get(tool_name)
     command = tool_input.get("command")
@@ -247,7 +248,7 @@ def _snapshot(
     elif isinstance(target, str) and target:
         path = os.path.normpath(os.path.join(ctx.env.cwd, target))  # noqa: PTH118 - no links
         touches, summary = [Touch(TouchKind.FILE, path, tool_name)], f"{tool_name} {target}"
-        after[path] = after_content(tool_name, tool_input, path)
+        after[path] = functools.partial(after_content, tool_name, tool_input)
     else:
         return None, []
     if not touches:
@@ -280,9 +281,12 @@ def _snapshot(
     return snapshot, findings
 
 
-def after_content(tool_name: str, tool_input: Mapping[str, Any], path: str) -> bytes | None:
-    """What a file tool will leave in ``path``, when the input says exactly: ``Write``'s
-    content, or ``Edit`` / ``MultiEdit`` applied to the file as it is now."""
+def after_content(
+    tool_name: str, tool_input: Mapping[str, Any], current: bytes | None
+) -> bytes | None:
+    """What a file tool will leave in a file that holds ``current`` (``None``: missing), when the
+    input says exactly: ``Write``'s content, or ``Edit`` / ``MultiEdit`` applied to it. The
+    snapshot calls this with the copy it just took, so the file is read once."""
     if tool_name == "Write":
         content = tool_input.get("content")
         return content.encode("utf-8") if isinstance(content, str) else None
@@ -294,15 +298,11 @@ def after_content(tool_name: str, tool_input: Mapping[str, Any], path: str) -> b
         return None
     if not isinstance(edits, list):
         return None
-    try:
-        with open(path, "rb") as handle:  # noqa: PTH123 - the path as given
-            data = handle.read(MAX_EDIT_INPUT_BYTES + 1)
-        text = data.decode("utf-8")
-    except FileNotFoundError:
-        text = ""
-    except (OSError, UnicodeDecodeError):
+    if current is not None and len(current) > MAX_EDIT_INPUT_BYTES:
         return None
-    if len(text) > MAX_EDIT_INPUT_BYTES:
+    try:
+        text = current.decode("utf-8") if current is not None else ""
+    except UnicodeDecodeError:
         return None
     for edit in edits:
         changed = _apply(text, edit)
