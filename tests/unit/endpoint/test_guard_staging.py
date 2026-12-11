@@ -265,6 +265,16 @@ def test_another_drive_gets_its_own_staging_folder(
 # ---------------------------------------------------------------- the whole path
 
 
+def _with_prohori() -> dict[str, str]:
+    """The environment, with this checkout's prohori importable from any folder (CI jobs that
+    run the tests from the source tree do not install it)."""
+    import prohori
+
+    source = str(Path(prohori.__file__).resolve().parents[1])
+    current = os.environ.get("PYTHONPATH")
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [source, current]))}
+
+
 def _shells() -> list[tuple[Shell, list[str]]]:
     found: list[tuple[Shell, list[str]]] = []
     if sys.platform == "win32":
@@ -317,7 +327,7 @@ def test_mass_delete_is_staged_and_restored(
         text=True,
         timeout=120,
         check=False,
-        env=os.environ.copy(),
+        env=_with_prohori(),
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert not target.exists()

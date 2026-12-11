@@ -481,6 +481,8 @@ def _drive_top(path: str) -> Path:
     if drive:
         return Path(drive + os.sep)
     current = Path(os.path.abspath(path))
+    while not os.path.lexists(current) and current.parent != current:
+        current = current.parent  # start from the nearest part that exists
     device = os.stat(current, follow_symlinks=False).st_dev
     while current.parent != current and os.stat(current.parent).st_dev == device:
         current = current.parent
