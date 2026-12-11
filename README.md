@@ -62,8 +62,10 @@ Prohori is source-available and free for personal and other non-commercial use
 > **Status: v1.3.0, stable.** The log toolkit is complete: one command from a log file to
 > incidents and reports, a labelled attack simulator that measures every rule, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. v1.3.0 is the first release
-> of the Windows defender ([ENDPOINT.md](docs/ENDPOINT.md)); a guard for AI coding agents and
-> MCP tools comes next, in v1.4.0. See the [CHANGELOG](CHANGELOG.md), the
+> of the Windows defender ([ENDPOINT.md](docs/ENDPOINT.md)). The guard for AI coding agents,
+> due in v1.4.0, has its first part on `main`: a check of every command and file change Claude
+> Code proposes, which asks you or refuses before damage is done. See the
+> [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -238,6 +240,7 @@ flowchart LR
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
 | **Response** | A policy file decides what happens to each alert: observe (the default), ask, or act. Actions (suspend a process, cut its network, block an address, isolate the PC, quarantine a file, disable a startup entry) are written to the audit log before they run, checked on the live machine, and undone with `prohori respond undo` or `release --all`; a plain PowerShell recovery script undoes them even without Python. Ending a process is the one action that cannot be undone, and the docs advise suspending instead. A never-touch list protects Windows and Prohori itself. |
 | **Audit log** | Every alert, decision and action, chained by hash and signed with a key only the service can read; `prohori audit verify` shows where a changed or removed record breaks the chain, and the service checks itself daily. |
+| **AI-agent guard** (on `main`, not released yet) | A Claude Code hook that reads each command and file change before it runs, in bash, PowerShell or cmd, and asks you or refuses: deletes in system, key, `.git` and personal folders, force pushes, turning Defender or the firewall off, elevation and clearing logs are refused; pushes, pull requests, uploads and email wait for your approval. `prohori guard check` shows the decision for any command. |
 | **Security checkup** | `prohori checkup` explains 30 Windows protections (antivirus, SmartScreen, firewall, memory integrity, Secure Boot, drive encryption, updates, UAC, SMBv1, Remote Desktop, logging) and what to do about each one that is off. 21 of them have a fix with an undo (`prohori checkup fix ID`). The service runs it every day and alerts when a protection got weaker. |
 
 It adds to Microsoft Defender, it does not replace it, and it runs in user mode: it reacts
@@ -271,6 +274,8 @@ Safety rules, threats covered and recovery are in [docs/ENDPOINT.md](docs/ENDPOI
 | `prohori service sysmon` | Show whether Sysmon is installed; `--install` turns on Windows' built-in Sysmon or reconfigures an installed one with Prohori's configuration | [ENDPOINT.md](docs/ENDPOINT.md#sysmon) |
 | `prohori checkup` | Show which Windows protections are on (antivirus, firewall, device security, updates, remote access, logging), what each is for and what to do about those that are not; read-only. Asks the Prohori service when it runs (it reads every check, as SYSTEM); `--local` reads from your prompt | [ENDPOINT.md](docs/ENDPOINT.md#security-checkup) |
 | `prohori checkup fix ID` | Have the service fix one finding (21 fixes) behind the administrator prompt, after saying what changes; the previous values are recorded and `--undo ID` puts them back | [ENDPOINT.md](docs/ENDPOINT.md#fixes) |
+| `prohori guard check COMMAND` | Show whether the AI-agent guard would allow a command line, ask you first or refuse it, and why; `--shell bash`, `powershell` or `cmd` | [ENDPOINT.md](docs/ENDPOINT.md#ai-agent-guard) |
+| `prohori guard hook-config` | Print the Claude Code settings that run the guard before every tool call (writes nothing) | [ENDPOINT.md](docs/ENDPOINT.md#adding-it-to-claude-code) |
 | `prohori service install` / `start` / `stop` / `uninstall` | Install, start, stop or remove the background service behind the administrator prompt; uninstall undoes containment first and keeps the audit log | [ENDPOINT.md](docs/ENDPOINT.md#installing-it-on-your-pc) |
 | `prohori respond list` / `undo` / `release` / `recovery-script` | Show what the endpoint response engine did and what is still in effect, undo one action or all of them, or get the recovery script (plain PowerShell, no Python) | [ENDPOINT.md](docs/ENDPOINT.md#the-response-engine) |
 | `prohori pipeline up` / `status` / `down` | Start, check and stop the Docker stack (Redpanda, PostgreSQL, one container per stage); needs Docker and a clone | [PIPELINE.md](docs/PIPELINE.md#the-docker-stack) |
@@ -805,7 +810,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Incidents](docs/INCIDENTS.md) | Grouping, the scoring table, confidence and limitations |
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
-| [Endpoint defense](docs/ENDPOINT.md) | The Windows defender: installing the service, live events and Sysmon, the policy file and responses, the audit log, the security checkup, safety rules, threats covered and recovery |
+| [Endpoint defense](docs/ENDPOINT.md) | The Windows defender: installing the service, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
 | [Simulator](docs/SIMULATOR.md) | Attack scenarios, labels, and rule precision and recall |
 | [Datasets](docs/DATASETS.md) | UNSW-NB15 and CIC-IDS-2017: getting them, licences, leakage controls |
 | [Model card](docs/MODEL_CARD.md) | Flow detectors: intended use, evaluation, results, failure cases |
@@ -876,6 +881,7 @@ Prohori is honest about what it does not do:
 | v1.2.0 | More log sources: Suricata `eve.json` and Zeek `conn.log` with six network rules; Windows Security events (and `.evtx`), Sysmon and the systemd journal with ten Windows and host rules; AWS CloudTrail and gzip input with eight cloud rules; a Sigma rule importer; three new simulator scenarios | Released |
 | Next | Analysis: offline threat-intel blocklists (done), impossible travel and per-account baselines (done), local and OpenAI-compatible LLM providers (done), PDF reports and alert forwarding (done) | Done, not released yet |
 | v1.3.0 | The first endpoint release: a Windows background service (installed and removed with `prohori service`, its own Python, a protected named pipe) that reads live Windows events and Sysmon in observe mode, a low-latency path from event to decision, a response engine with an undo journal and a recovery script, a tamper-evident audit log, and `prohori checkup`: 30 Windows protections checked, 21 undoable fixes, run daily by the service with alerts when a protection is switched off. Also: PDF reports, alert forwarding, offline threat-intel blocklists, Azure, Google Cloud, Entra ID and Linux audit logs | Released |
+| Next | The AI agent guard, part one: the policy check and the Claude Code hook (done); staged, restorable deletes, the velocity breaker and `prohori guard exec` (next) | In progress |
 | v1.4.0 to v1.8.0 | The AI agent guard (v1.4.0: approval rules, undoable deletes and sessions, MCP checks, network limits for agents, a published attack benchmark); supply-chain and phishing checks, "Has my PC been hacked?" and a guided "I think I've been hacked" plan (v1.5.0); malware, ransomware, spyware, network, boot and device defenses (v1.6.0, v1.7.0); correlation, drills, evidence bundles for small teams, Linux (v1.8.0) | Planned |
 | v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 

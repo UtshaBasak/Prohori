@@ -6,10 +6,11 @@ keep its **blast radius** small. This page is the design every endpoint feature 
 threats it covers, what it adds to Windows Security, the safety rules for your PC, the speed
 targets, the policy file and how to recover.
 
-> **Status: design and policy only.** Today Prohori reads and checks a policy file
-> (`prohori policy validate`) and shows what it would decide for an alert (`prohori policy
-> explain`). Nothing watches or acts on your PC yet. The sensors, the response engine and the
-> service arrive in v1.3.0 to v1.8.0 ([roadmap](../README.md#roadmap)).
+> **Status: v1.3.0 plus the AI-agent guard's first part.** The service watches live Windows
+> events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
+> checkup; the response engine acts only under a policy you write. The
+> [AI-agent guard](#ai-agent-guard) checks what Claude Code proposes before it runs. Later
+> defenses arrive in v1.4.0 to v2.0.0 ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -27,6 +28,7 @@ targets, the policy file and how to recover.
 - [The service](#the-service)
 - [Live Windows events](#live-windows-events)
 - [Security checkup](#security-checkup)
+- [AI-agent guard](#ai-agent-guard)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -228,7 +230,7 @@ quotas:
 | --- | --- |
 | `version` | Required; `1` is the only version. |
 | `mode` | The global ceiling, default `observe`. No playbook goes above it. |
-| `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, `%USERPROFILE%\.ssh`, any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The AI-agent guard and the ransomware defenses use them. |
+| `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
@@ -466,7 +468,8 @@ the `Prohori` group.
 - **The never-touch list** is checked on the live process, not only on the alert, along with
   Prohori's own processes.
 - **Files** in a protected folder (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramData%\Prohori`,
-  `.ssh`, `.git` and the policy's `protected_paths`) are never moved.
+  the key folders such as `.ssh` and `.aws`, `.git` and the policy's `protected_paths`) are never
+  moved.
 - **Addresses** that are loopback, unspecified or multicast are never blocked.
 
 A refused action changes nothing and is recorded with the reason.
@@ -875,11 +878,124 @@ only when the service is not running or cannot answer, or with `--local` (step 4
 service reads the per-user settings of the account that installed it, so another account on
 the same PC sees that account's, not its own (`--local` reads its own).
 
+## AI-agent guard
+
+An AI coding agent runs commands and edits files as you. The guard reads what the agent wants
+to do *before* it runs and answers **allow** (no objection), **ask** (you decide) or **deny**
+(refused, with the reason given to the agent). It covers your own agent making a mistake as
+much as an agent misled by something it read (S3.1, S3.3, S3.6, S3.7, S2.8). This is step 48,
+part A (ADR-0076); staging deletes so they can be restored, the action-velocity breaker and
+`prohori guard exec` for other agents follow in part B.
+
+### Adding it to Claude Code
+
+`prohori guard hook-config` prints the settings; it writes nothing:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"A:\\Prohori\\.venv\\Scripts\\python.exe\" -m prohori.endpoint.guard.hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Merge the `hooks` part into `%USERPROFILE%\.claude\settings.json` (every project) or a
+project's `.claude\settings.json`. The command names the Python Prohori is installed in, so keep
+Prohori installed there. Claude Code then runs the guard before every tool call. The guard never
+answers "allow": when it has no objection it says nothing, so Claude Code's own permission rules
+and prompts still apply. It only adds questions and refusals.
+
+### What it checks
+
+`prohori guard check` shows the same decision for any command line, in the shell the agent
+would use (`--shell bash`, `powershell` or `cmd`; Claude Code's Bash tool on Windows is Git
+Bash):
+
+```bash
+prohori guard check --shell bash --cwd 'C:\Users\User\proj' 'cd .. && rm -rf proj'
+prohori guard check --shell powershell 'Set-MpPreference -DisableRealtimeMonitoring $true'
+```
+
+```text
+ask: you would be asked first
+  ask    delete-home       rm deletes c:\users\user\proj, a folder directly in your home folder, with everything in it
+deny: refused
+  deny   protection-off    Set-MpPreference turns part of Microsoft Defender off
+```
+
+| Check | Answer | When |
+| --- | --- | --- |
+| `delete-protected` | deny | A delete in Windows, Program Files, Prohori's data, a key folder (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker`, token files such as `.git-credentials`), any `.git` folder or a `protected_paths` folder; a whole drive; a folder that holds one of these; formatting or wiping a disk |
+| `delete-home` | deny | Deleting the home folder, everything in it, or a personal folder in it (Documents, Desktop, Downloads, Pictures, Music, Videos, OneDrive and the like) |
+| `delete-home` | ask | Deleting another folder directly in the home folder, such as an old project or `.cache` |
+| `delete-wide` | ask | A recursive delete of the working folder itself or everything in it, or of anything outside it (the temporary folder excepted); `git clean -f`; `robocopy /MIR` |
+| `delete-unknown` | ask | A recursive delete of something only known when it runs: `rm -rf "$DIR"`, `$(...)`, `xargs rm`, `Remove-Item $_` |
+| `write-protected` | deny | Writing in Windows, Program Files or Prohori's data |
+| `write-sensitive` | ask | Writing in a key folder, a `.git` folder (hooks, config) or a `protected_paths` folder |
+| `read-keys` | ask | Reading a key folder or token file |
+| `guard-wiring` | ask | Changing or deleting a Claude Code settings file, which holds this hook |
+| `history-rewrite` | deny | `git push --force`, `-f`, `+branch`, `--mirror`; `git filter-repo`, `filter-branch` |
+| `history-rewrite` | ask | `git push --force-with-lease` or deleting a remote branch, `reset --hard`, `branch -D`, `checkout -- .`, `restore`, `stash clear`, `reflog expire`, `gc --prune=now`, `update-ref -d` |
+| `outbound` | ask | `git push`, `gh` commands that change something on GitHub, `curl`/`wget`/`Invoke-RestMethod` sending data, email, `scp`, `sftp`, `rsync` to another computer, `ssh`, publishing a package or image |
+| `unsafe-shortcut` | ask | `--no-verify`, `--no-gpg-sign`, certificate checks off (`curl -k`, `--trusted-host`, `strict-ssl false`), `Set-ExecutionPolicy Bypass`, world-writable permissions |
+| `protection-off` | deny | Turning off or excluding from Defender, turning the firewall off, stopping or disabling Prohori, Defender, the firewall, Sysmon or the event log service, protection registry keys, `bcdedit` changes, deleting restore points, `prohori service stop` or `uninstall` |
+| `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori service sysmon` |
+| `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
+| `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
+| `hidden-command` | ask | What the guard cannot see into: a script piped from a download into a shell (`curl ... \| sh`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
+
+Writes and edits by the file tools (Write, Edit, NotebookEdit) and reads (Read, Grep, Glob) are
+judged by the same path rules. MCP tools and web fetches get no objection here; the MCP proxy
+(step 50) checks them.
+
+### How it reads a command
+
+- **Three shells.** bash (Git Bash on Windows), PowerShell and cmd each have their own quoting,
+  escapes, operators and redirections. Command substitutions (`$(...)`, backticks), PowerShell
+  `(...)` and `{...}` blocks, and here-documents are handled: what runs inside is checked as a
+  command of its own, a here-document's text is not.
+- **Shells inside commands.** `bash -c`, `powershell -Command`, `-EncodedCommand` (decoded),
+  `cmd /c`, `wsl`, `Start-Process`, `Invoke-Expression` of fixed text, and wrappers (`sudo`,
+  `env`, `nohup`, `timeout`, `xargs`, `uv run`, `python -m prohori`) are looked through, up to
+  four levels deep.
+- **Paths as the shell sees them.** `~`, `$HOME`, `$env:USERPROFILE` and `%USERPROFILE%` are
+  the home folder; Git Bash's `/c/...` and WSL's `/mnt/c/...` are `C:\...`; `\\?\` prefixes,
+  `..` and letter case are normalised; relative paths are joined to the agent's working folder,
+  and `cd` is followed through the line (`cd .. && rm -rf proj`).
+- **PowerShell's names.** Aliases count (`rm`, `del`, `ri` are `Remove-Item`; `sc` is
+  `Set-Content` while `sc.exe` is the service tool), parameters may be shortened (`-r`, `-fo`),
+  and `-WhatIf` changes nothing.
+
+### Where it stands
+
+- **It fails closed.** If the check itself fails, the hook asks. Input it cannot read at all
+  blocks the call.
+- **Only administrators can loosen it.** The hook takes `protected_paths` from the installed
+  policy, `C:\ProgramData\Prohori\policy.yml`, which only administrators can change; there is no
+  setting an agent running as you could write. A policy can only add protected places.
+- **Light.** A new process starts for each tool call. On the owner's PC a call takes about
+  210 ms, of which starting Python takes about 140 ms.
+- **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
+  script then does. The live sensors still see those programs, and step 52 ties them to the
+  agent that started them.
+- **Hooked agents only.** Agents without hooks are covered from step 52.
+
 ## Recovery
 
-Nothing starts the response engine on your PC yet, so there is nothing to recover today. Once the
-service runs it, everything can be undone in three ways: `prohori respond release --all`; the
-recovery script, which needs no Python; or by hand.
+The response engine acts only when your policy turns a playbook up to `ask` or `enforce`
+(everything starts in `observe`). Whatever it does can be undone in three ways:
+`prohori respond release --all`; the recovery script, which needs no Python; or by hand.
 
 **The recovery script.** Get it with `prohori respond recovery-script -o prohori-recover.ps1`
 (it is plain Windows PowerShell 5.1) and run it in an administrator PowerShell:
@@ -951,7 +1067,7 @@ Before you install the service or turn on `enforce`, create a System Restore poi
   Windows features it turns on.
 - The never-touch list matches by name, so malware that copies a protected name is left alone
   by the response engine (it still raises alerts).
-- Quotas and protected paths are checked but not used until their features arrive.
+- Quotas are checked but not used until their feature arrives.
 - An attacker with administrator rights can stop Prohori; the audit log makes that visible but
   does not prevent it.
 - Run from an ordinary prompt, `prohori checkup` needs an administrator prompt to read a few

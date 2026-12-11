@@ -3681,3 +3681,74 @@ the per-user settings (AutoRun) of the account that installed it, so another acc
 account's; `--local` reads its own. The live test runs `prohori checkup` on a runner with the
 service installed and checks that the answer came from the service, with nothing needing an
 administrator.
+
+## ADR-0076: The AI-agent guard's policy check and Claude Code hook (step 48, part A)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** Step 48 asks for a policy check of what an AI agent proposes (commands, file writes
+and deletes, network calls), wired into Claude Code's `PreToolUse` and `PostToolUse` hooks and
+`prohori guard exec`, with protected paths, deletes staged in a restorable quarantine, forbidden
+actions, approval gates for outbound actions, and an action-velocity breaker. That is too much
+for one review. Claude Code's hooks reference (version 2.1) says a `PreToolUse` command hook
+reads the call as JSON on standard input and may answer `allow`, `ask`, `deny` or `defer`;
+`allow` skips Claude Code's own permission prompt; `updatedInput` replaces the call's input and
+works with `allow` or `ask`; exit code 2 blocks the call with standard error as the reason.
+
+**Decision.** Split step 48:
+
+- **48a (this record):** `endpoint/guard/`: a reader that splits bash, PowerShell and cmd lines
+  into simple commands (quotes, escapes, operators, redirections, here-documents, substitutions
+  and script blocks read as commands of their own; never raises: what it cannot read is
+  *opaque*); a classifier by program name and shell (PowerShell aliases, wrappers such as
+  `sudo`, `env`, `xargs`, `uv run`; shells inside commands, `-EncodedCommand` decoded); path
+  resolution (`~`, `$HOME`, `$env:`, `%VAR%`, Git Bash `/c/`, WSL `/mnt/c/`, `\\?\`, `..`, the
+  working folder, letter case) with `cd` followed through the line; a pure `decide` returning
+  `allow`, `ask` or `deny` with findings; the hook (`python -m prohori.endpoint.guard.hook`);
+  `prohori guard check` and `prohori guard hook-config`.
+- **48b (next):** deletes routed to a staging quarantine and `prohori guard restore`, bulk
+  thresholds that count files, the velocity breaker with per-session state, `PostToolUse`, and
+  `prohori guard exec`; the remaining scenarios (a staged mass delete restored, a burst tripping
+  the breaker).
+
+Choices in 48a:
+
+- **The hook never answers `allow`.** No objection is no output, so Claude Code's permission
+  rules and prompts still apply: the guard only adds questions and refusals.
+- **It fails closed.** A failure inside the guard asks; input it cannot read at all (not JSON,
+  too large, nested too deeply) exits 2, which blocks the call. Unknown tools and fields get no
+  objection, since MCP tools are step 50's proxy.
+- **Refused (`deny`):** deletes in system folders, Prohori's data, key folders, `.git` and the
+  policy's `protected_paths`; deleting a drive, the home folder, a personal folder in it or a
+  folder that holds a protected one; writes to system folders; force pushes, `push --mirror`,
+  `filter-repo` and `filter-branch`; turning Defender, the firewall, Prohori, Sysmon or event
+  logging off, Defender exclusions, boot and restore-point changes; elevation (`sudo`, `runas`,
+  `Start-Process -Verb RunAs`); clearing event logs, auditing and the change journal.
+- **Asked (`ask`):** every outbound action (`git push`, `gh` changes, POSTs and uploads, email,
+  `scp`, `ssh`, package publishing); other history changes (`reset --hard`, `branch -D`,
+  `--force-with-lease`, discarding changes); shortcuts (`--no-verify`, certificate checks off,
+  `Set-ExecutionPolicy Bypass`, world-writable permissions); writes to keys, `.git` and
+  protected paths; reading key files; Claude Code settings files (they hold the hook, and
+  Claude Code's own `update-config` flow edits them, so asked rather than refused); wide or
+  unknown recursive deletes; and commands it cannot see into (`curl | sh`, `iex`, `eval` of a
+  variable, inline code that deletes, writes, starts programs or sends data).
+- **Policy from the protected place only.** The hook reads `protected_paths` from
+  `C:\ProgramData\Prohori\policy.yml` (administrators only, R6) and has no user-writable
+  setting, so an agent cannot loosen it. The policy can only add protected places.
+- **One protected-path list.** The built-in folders move to `prohori.endpoint.protected` (no
+  imports, for the hook's start-up) and gain `.aws`, `.azure`, `.config\gcloud`, `.kube`,
+  `.gnupg` and `.docker`; the response engine's "never move files here" uses the same list.
+- **Light start.** The hook imports only the guard (no Typer, Rich, Pydantic or YAML unless a
+  policy file exists); a test checks this. Measured on the owner's PC: about 210 ms per call,
+  of which Python itself takes about 140 ms.
+- **For 48b:** a staged delete will rewrite the call with `updatedInput` paired with `ask` (never
+  `allow`), and only for a fully read simple delete; anything else stays a plain `ask`.
+
+**Consequences.** Claude Code users get the guard by adding the printed hook to their settings;
+nothing is installed for them. The guard reads command lines, not what scripts do: `python
+script.py` or `npm test` can still delete anything, which the process sensors and step 52's
+attribution cover. A missing interpreter (the hook's Python removed) makes Claude Code report a
+hook error and run the call, so the guard fails open in that case. Agents without hooks are
+not covered until step 52. Whether Claude Code still asks in `bypassPermissions` mode is up to
+Claude Code; `deny` applies in every mode.
