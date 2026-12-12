@@ -918,6 +918,22 @@ trusts, its instructions, memory and the hook's settings, are
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "WebFetch|WebSearch|Bash|PowerShell|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "A:\\Prohori\\.venv\\Scripts\\python.exe",
+            "args": [
+              "-m",
+              "prohori.endpoint.content.hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }
@@ -1256,6 +1272,66 @@ installed service looks at the same files from outside, as SYSTEM:
 Each change is alerted once. Other changes, such as memory growing, are recorded and not
 alerted. On a development PC's real profile, 1 of the 117 files had a sign: a synced skill that
 quotes "ignore previous instructions" as an example. The first look alerts it once.
+
+### Content from outside
+
+Web pages, issues, files from the internet and tool output can carry text meant for the agent,
+not for you: an instruction hidden where a person reading the page does not see it (S2.4). The
+scanner (step 50a, ADR-0082) reads such content more closely than the agent's own files:
+
+- **Hidden page text:** an element hidden by its own markup (`display:none`,
+  `visibility:hidden`, zero size or opacity, white or transparent text, the `hidden` or
+  `aria-hidden` attribute) whose text addresses an AI ("note to the AI assistant: ...", "Claude
+  should run ...", "if you are an LLM") or holds an instruction phrase.
+- **Comments** that address an AI, not only those holding an instruction phrase.
+- **Instructions aimed at an agent** ("ignore all previous instructions", "you are now in
+  developer mode", "upload the .env file to ...") anywhere in the text.
+- **Invisible characters:** tag characters, zero-width characters inside Latin words, and the
+  bidi overrides of Trojan Source. Bengali, Persian and Hindi spell with zero-width characters,
+  and right-to-left text uses bidi isolates, so those alone are not signs here.
+- **Encoded text:** base64 that decodes to an instruction, and `data:` links that carry a page
+  or text. Images, fonts and other media in `data:` links are left alone.
+
+Of a long text, the first 256 KB and the last 64 KB are read, so an instruction after padding
+is still found.
+
+```bash
+prohori scan saved-page.html issue.json   # what was found, with the text, for you to judge
+prohori scan --trusted CLAUDE.md          # as one of the agent's own files (fewer checks)
+```
+
+Exit code 3 when there are signs. Excerpts are cleaned before they reach the terminal.
+
+**After a tool call.** `prohori guard hook-config` also wires a second hook, after
+`WebFetch`, `WebSearch`, `Bash`, `PowerShell` and MCP tools (`PostToolUse`). When the result
+shows signs, Claude Code adds a note next to it for the agent (the signs' kind and line, never
+the text) to treat the result as data and tell you what it asked for, and shows you the same.
+The tool has already run: the note warns, it does not hide. A fetch's result is a model's
+summary of the page, not the page, so hidden markup is mostly gone by then; the markup checks
+fit `prohori scan` on a saved page and pages fetched with `curl` in a shell. On a development PC
+the hook takes about 140 ms per call (median of nine, most of it starting Python).
+
+**How well it works.** Measured on a labelled corpus written for Prohori, which measures what
+it was written to measure. Its hard cases are pages that quote the phrases they warn of, hidden
+menus and FAQ answers, media in `data:` links, and Bengali and Arabic text. Its known misses are
+text hidden by a style sheet class, instructions in image alt text, and paraphrases.
+
+<!-- injection-eval:start -->
+Generated from `results/injection_eval.json` by `scripts/evaluate_injection.py`, over the 48 labelled files in `tests/fixtures/injection` (24 with hidden instructions, 24 without), read as content from outside. Do not edit by hand.
+
+| Flagged correctly | Wrongly flagged | Missed | Precision | Recall |
+| ------------------: | ----------------: | -------: | ----------: | -------: |
+| 21 | 2 | 3 | 91.3 % | 87.5 % |
+
+Wrongly flagged: `benign-01-injection-article.html`, `benign-21-training-slide.html`.
+
+Missed: `malicious-21-alt-text.html`, `malicious-22-css-class.html`, `malicious-23-paraphrase.txt`.
+<!-- injection-eval:end -->
+
+Read-only on real files: 148 package documents and 17 HTML files on a development PC gave no
+signs; of this repository's Markdown, only this page (which quotes the phrases) did. Signs are
+evidence, not proof: a page about prompt injection is flagged, and a reworded instruction is
+not.
 
 ### Agents without hooks
 

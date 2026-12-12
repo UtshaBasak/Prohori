@@ -30,6 +30,7 @@ import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
+from prohori.endpoint.content import hook as content_hook
 from prohori.endpoint.guard import (
     Decision,
     Environment,
@@ -188,7 +189,9 @@ def hook_settings(python: str) -> dict[str, object]:
     ``args`` makes Claude Code start Python directly, with no shell, so the same settings work
     with Git Bash, PowerShell or neither, and a path with spaces needs no quoting.
     ``onFailure: block`` stops the call if the hook cannot start, fails or times out, so a
-    broken guard does not let actions through.
+    broken guard does not let actions through. After a fetch, a search, a shell command or an
+    MCP tool, a second hook reads the result for hidden instructions and warns (step 50a); it
+    never stops a call.
     """
     return {
         "hooks": {
@@ -205,7 +208,20 @@ def hook_settings(python: str) -> dict[str, object]:
                         }
                     ],
                 }
-            ]
+            ],
+            "PostToolUse": [
+                {
+                    "matcher": content_hook.MATCHER,
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": python,
+                            "args": ["-m", "prohori.endpoint.content.hook"],
+                            "timeout": 30,
+                        }
+                    ],
+                }
+            ],
         }
     }
 

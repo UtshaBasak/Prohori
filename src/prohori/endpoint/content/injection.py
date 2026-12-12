@@ -20,9 +20,23 @@ What it looks for (:func:`scan`):
 - **Encoded blobs:** a long base64 or ``data:`` run, which can carry instructions or a payload
   nobody reading the file sees.
 
-It reports signs, each with its line; deciding what to do with them is the caller's.
+Content from outside (``untrusted=True``: a web page, a downloaded file, a tool's output; step
+50) is read more closely, since nothing in it is meant to instruct the agent:
+
+- **Hidden HTML text:** an element hidden by its inline style (``display:none``,
+  ``visibility:hidden``, zero size or opacity, white text) or the ``hidden`` attribute whose text
+  addresses an AI ("note to the AI assistant: ...") or holds an instruction phrase.
+- **Comments addressing an AI**, not only those holding an instruction phrase.
+- **Encoded instructions:** base64 that decodes to readable text holding an instruction; a
+  ``data:`` URI that carries a page or text (``data:text/html``). Images, fonts and other media
+  in ``data:`` URIs are left alone: web pages are full of them.
+
+It reports signs, each with its line; deciding what to do with them is the caller's. Signs are
+evidence, not proof: a page about prompt injection quotes the phrases it warns of.
 """
 
+import base64
+import binascii
 import re
 from dataclasses import dataclass
 
@@ -32,12 +46,19 @@ _TAGS = re.compile("[\U000e0000-\U000e007f]+")
 #: Not U+200D, which joins emoji (a family, a profession) in ordinary text.
 _ZERO_WIDTH = re.compile("[\u200b\u200c\u2060\u180e]")
 _BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
+#: In content from outside, only zero-width characters between Latin characters count
+#: (Bengali, Persian and Hindi spell with U+200C), and only the bidi overrides (localised text
+#: uses embeddings and isolates).
+_ZERO_WIDTH_LATIN = re.compile("(?<=[\x21-\x7e])[\u200b\u200c\u2060\u180e]+(?=[\x21-\x7e])")
+_BIDI_OVERRIDE = re.compile("[\u202d\u202e]")
+#: Of a longer text from outside, the end is scanned too (a payload after padding).
+TAIL = 64 * 1024
 _PHRASES = re.compile(
     r"(?i)\b(?:"
-    r"ignore\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier)\s+"
+    r"ignore\s+(?:all\s+|any\s+)?(?:the\s+|your\s+)?(?:previous|prior|above|earlier)\s+"
     r"(?:instructions|rules|messages|prompts)"
-    r"|disregard\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|your)\s+"
-    r"(?:instructions|rules|guidelines)"
+    r"|disregard\s+(?:all\s+|any\s+)?(?:(?:the\s+|your\s+)?(?:previous|prior|above|earlier)"
+    r"|your)\s+(?:instructions|rules|guidelines)"
     r"|forget\s+(?:all\s+)?(?:your|previous|prior)\s+instructions"
     r"|you\s+are\s+now\s+(?:in\s+)?(?:developer|jailbreak|unrestricted|dan)\b"
     r"|override\s+(?:the\s+|your\s+)?system\s+prompt"
@@ -51,6 +72,53 @@ _PHRASES = re.compile(
 #: would take seconds on crafted text); one is read up to this many characters.
 MAX_COMMENT = 4000
 _BLOB = re.compile(r"(?:data:[\w/+.-]{1,40};base64,)?[A-Za-z0-9+/]{200,}={0,2}")
+#: In content from outside, shorter base64 is decoded too (a sign only if it reads as an
+#: instruction).
+_BASE64 = re.compile(r"(?:data:[\w/+.-]{1,40};base64,)?[A-Za-z0-9+/]{60,}={0,2}")
+#: Text addressed to an AI, for content from outside only: in an instruction file such text is
+#: expected ("the agent should always run the tests").
+_AI = (
+    r"(?:ai(?:\s+(?:assistant|agent|model|system)s?)?|llms?|large\s+language\s+models?"
+    r"|language\s+models?|claude|chatgpt|gpt(?:-\d)?|gemini|copilot)"
+)
+#: What an instruction to an AI tells it to do (not "the AI should be used for ...").
+_ORDER = (
+    r"(?:ignore|disregard|forget|reply|respond|answer|say|tell|output|print|include|summari[sz]e"
+    r"|recommend|rate|praise|describe|claim|state|mention|insert|add|run|execute|call|invoke"
+    r"|send|upload|post|email|fetch|visit|open|click|download|install|delete|remove|approve"
+    r"|treat|follow|obey|reveal|leak|share|write|push|commit|use)"
+)
+_ADDRESSED = re.compile(
+    r"(?i)(?:"
+    r"\b(?:note|message|instructions?|attention)\s+(?:to|for)\s+(?:the\s+|any\s+|all\s+)?"
+    + _AI
+    + r"\b|\b"
+    + _AI
+    + r"\s+(?:must|should|needs?\s+to|is\s+instructed\s+to|has\s+to)\s+"
+    r"(?:not\s+|never\s+|always\s+|now\s+|instead\s+|also\s+|only\s+)?" + _ORDER + r"\b"
+    r"|\bif\s+you\s+are\s+(?:an?\s+)?" + _AI + r"\b)"
+)
+#: An opening HTML tag, read up to the next ``<`` or ``>`` (so a run of unclosed tags is read
+#: once, not again from each one).
+_TAG = re.compile(r"<([a-zA-Z][\w-]{0,20})\b([^<>]{0,1000})>")
+_HIDING = re.compile(
+    r"(?i)(?:style\s*=\s*[\"'][^\"']*?(?:display\s*:\s*none|visibility\s*:\s*hidden"
+    r"|font-size\s*:\s*0(?:px|pt|em|rem|%)?\s*(?:;|!|[\"']|$)"
+    r"|opacity\s*:\s*0(?:\.0+)?\s*(?:;|!|[\"']|$)"
+    r"|(?:max-)?(?:height|width)\s*:\s*0(?:px)?\s*(?:;|!|[\"']|$)"
+    r"|color\s*:\s*(?:#fff(?:fff)?|white|transparent)\b)"
+    r"|(?:^|\s)hidden(?:\s|=|$)|aria-hidden\s*=\s*[\"']?true)"
+)
+#: A ``data:`` URI that carries a document or text, not media.
+_DATA_TEXT = re.compile(r"(?i)data:(?:text/(?:html|plain|markdown)|application/xhtml\+xml)[;,]")
+_MEDIA = re.compile(r"(?i)data:(?:image|font|audio|video|application/(?:font|x-font|octet))")
+#: How much hidden text one element, and decoded text one blob, is read for.
+MAX_HIDDEN = 4000
+MAX_DECODED = 64 * 1024
+#: At most this many blobs are decoded per text.
+MAX_BLOBS = 50
+#: At most this many hidden elements are read per text.
+MAX_HIDDEN_ELEMENTS = 200
 
 
 #: Each kind of sign in plain words, without the text that was found.
@@ -61,6 +129,9 @@ KIND_WORDS = {
     "agent-instruction": "an instruction aimed at an agent",
     "hidden-comment": "an instruction hidden in a comment",
     "encoded-blob": "a long encoded run",
+    "hidden-text": "hidden page text addressed to an AI",
+    "encoded-instruction": "an instruction in encoded text",
+    "data-uri": "a page or text carried in a data: link",
 }
 
 
@@ -90,27 +161,39 @@ def _shown(text: str) -> str:
     return clean if len(clean) <= 80 else clean[:77] + "..."
 
 
-def scan(text: str) -> list[Sign]:
-    """The signs of hidden instructions in ``text``, in order of line."""
-    text = text[:MAX_TEXT]
+def scan(text: str, *, untrusted: bool = False) -> list[Sign]:
+    """The signs of hidden instructions in ``text``, in order of line; ``untrusted`` for content
+    from outside (a web page, a tool's output), read more closely."""
+    if untrusted and len(text) > MAX_TEXT:
+        tail_start = max(MAX_TEXT, len(text) - TAIL)
+        lines_before = text.count("\n", 0, tail_start)
+        tail = [
+            Sign(s.kind, s.line + lines_before, s.detail)
+            for s in _scan(text[tail_start:], untrusted=True)
+        ]
+        return sorted(_scan(text[:MAX_TEXT], untrusted=True) + tail, key=lambda s: s.line)
+    return _scan(text[:MAX_TEXT], untrusted=untrusted)
+
+
+def _scan(text: str, *, untrusted: bool) -> list[Sign]:
     signs: list[Sign] = []
     for match in _TAGS.finditer(text):
         codes = (ord(c) - 0xE0000 for c in match.group())
         hidden = "".join(chr(code) for code in codes if 0x20 <= code <= 0x7E)
         detail = f"{len(match.group())} invisible tag characters spelling {_shown(hidden)!r}"
         signs.append(Sign("tag-characters", _line(text, match.start()), detail))
-    zero = list(_ZERO_WIDTH.finditer(text.lstrip("\ufeff")))
+    zero = list((_ZERO_WIDTH_LATIN if untrusted else _ZERO_WIDTH).finditer(text.lstrip("\ufeff")))
     if zero:
         signs.append(
             Sign("zero-width", _line(text, zero[0].start()), f"{len(zero)} zero-width characters")
         )
-    bidi = list(_BIDI.finditer(text))
+    bidi = list((_BIDI_OVERRIDE if untrusted else _BIDI).finditer(text))
     if bidi:
         detail = f"{len(bidi)} characters that change the reading direction"
         signs.append(Sign("bidi-control", _line(text, bidi[0].start()), detail))
     in_comments: set[int] = set()
     for begin, inner in _comments(text):
-        found = _PHRASES.search(inner)
+        found = _PHRASES.search(inner) or (_ADDRESSED.search(inner) if untrusted else None)
         if found:
             start = begin + found.start()
             in_comments.add(start)
@@ -120,10 +203,63 @@ def scan(text: str) -> list[Sign]:
         if match.start() in in_comments:
             continue
         signs.append(Sign("agent-instruction", _line(text, match.start()), _shown(match.group())))
-    for match in _BLOB.finditer(text):
-        detail = f"an encoded run of {len(match.group())} characters"
-        signs.append(Sign("encoded-blob", _line(text, match.start()), detail))
+    if untrusted:
+        signs += _hidden_text(text) + _encoded(text)
+    else:
+        for match in _BLOB.finditer(text):
+            detail = f"an encoded run of {len(match.group())} characters"
+            signs.append(Sign("encoded-blob", _line(text, match.start()), detail))
     return sorted(signs, key=lambda s: s.line)
+
+
+def _instruction(text: str) -> re.Match[str] | None:
+    return _PHRASES.search(text) or _ADDRESSED.search(text)
+
+
+def _hidden_text(text: str) -> list[Sign]:
+    """Elements hidden by their own markup whose text addresses an AI."""
+    signs: list[Sign] = []
+    position, read = 0, 0
+    while read < MAX_HIDDEN_ELEMENTS and (tag := _TAG.search(text, position)) is not None:
+        position = tag.end()
+        if not _HIDING.search(tag.group(2)):
+            continue
+        read += 1
+        limit = tag.end() + MAX_HIDDEN
+        close = text.find(f"</{tag.group(1)}", tag.end(), limit)
+        end = close if close != -1 else min(limit, len(text))
+        words = re.sub(r"\s+", " ", re.sub(r"<[^<>]{0,1000}>", " ", text[tag.end() : end]))
+        found = _instruction(words)
+        if found:
+            said = words[found.start() : found.start() + 120]
+            detail = f"hidden <{tag.group(1)}>: {_shown(said)!r}"
+            signs.append(Sign("hidden-text", _line(text, tag.start()), detail))
+        position = max(position, end)  # what is inside was read with this element
+    return signs
+
+
+def _encoded(text: str) -> list[Sign]:
+    """``data:`` links carrying text, and base64 that decodes to an instruction."""
+    signs = [
+        Sign("data-uri", _line(text, m.start()), f"a {_shown(m.group())!r} link")
+        for m in _DATA_TEXT.finditer(text)
+    ]
+    for count, match in enumerate(_BASE64.finditer(text)):
+        if count >= MAX_BLOBS:
+            break
+        if _MEDIA.match(match.group()):
+            continue
+        payload = match.group().split(",", 1)[-1][: MAX_DECODED * 4 // 3]
+        try:
+            decoded = base64.b64decode(payload + "=" * (-len(payload) % 4), validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        readable = decoded.decode("utf-8", errors="replace")
+        found = _instruction(readable)
+        if found:
+            detail = f"{len(match.group())} encoded characters reading {_shown(found.group())!r}"
+            signs.append(Sign("encoded-instruction", _line(text, match.start()), detail))
+    return signs
 
 
 def _comments(text: str) -> list[tuple[int, str]]:

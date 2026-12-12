@@ -16,6 +16,8 @@
   ``README.md``, between ``<!-- performance:start -->`` and ``<!-- performance:end -->``.
 * ``results/endpoint_latency.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- endpoint-latency:start -->`` and ``<!-- endpoint-latency:end -->``.
+* ``results/injection_eval.json`` into ``docs/ENDPOINT.md``, between
+  ``<!-- injection-eval:start -->`` and ``<!-- injection-eval:end -->``.
 * The README's worked example: from the sample incident and its log, between
   ``<!-- example:start -->`` and ``<!-- example:end -->``.
 * LLM analyst (``llm_eval.json``): full tables in ``docs/LLM_ANALYST.md``, a summary in
@@ -67,6 +69,8 @@ LLM_DOCUMENT = ROOT / "docs" / "LLM_ANALYST.md"
 ENDPOINT_DOCUMENT = ROOT / "docs" / "ENDPOINT.md"
 LATENCY_START = "<!-- endpoint-latency:start -->"
 LATENCY_END = "<!-- endpoint-latency:end -->"
+INJECTION_START = "<!-- injection-eval:start -->"
+INJECTION_END = "<!-- injection-eval:end -->"
 LLM_START = "<!-- llm-eval:start -->"
 LLM_END = "<!-- llm-eval:end -->"
 #: The LLM baselines in the order they are shown; any other system is a real model.
@@ -1074,6 +1078,36 @@ def render_llm_summary(results: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def render_injection(results: dict[str, Any] | None) -> str:
+    """The scanner's precision and recall on the labelled corpus, for docs/ENDPOINT.md."""
+    if results is None:
+        return "No scanner results yet."
+
+    def percent(value: float | None) -> str:
+        return "n/a" if value is None else f"{value * 100:.1f} %"
+
+    lines = [
+        "Generated from `results/injection_eval.json` by `scripts/evaluate_injection.py`, over "
+        f"the {results['files']} labelled files in `{results['corpus']}` "
+        f"({results['malicious']} with hidden instructions, {results['benign']} without), read "
+        "as content from outside. Do not edit by hand.",
+        "",
+        "| Flagged correctly | Wrongly flagged | Missed | Precision | Recall |",
+        "|------------------:|----------------:|-------:|----------:|-------:|",
+        f"| {results['true_positives']} | {results['false_positives']} | "
+        f"{results['false_negatives']} | {percent(results['precision'])} | "
+        f"{percent(results['recall'])} |",
+    ]
+    if results["flagged_benign"]:
+        lines += [
+            "",
+            "Wrongly flagged: " + ", ".join(f"`{f}`" for f in results["flagged_benign"]) + ".",
+        ]
+    if results["missed_malicious"]:
+        lines += ["", "Missed: " + ", ".join(f"`{f}`" for f in results["missed_malicious"]) + "."]
+    return "\n".join(lines)
+
+
 RUN_NAMES = {
     "incidents-access_log": "`incidents`, nginx/Apache access log",
     "incidents-auth_log": "`incidents`, auth.log (sshd)",
@@ -1328,6 +1362,10 @@ def main(argv: list[str] | None = None) -> int:
     latency = (
         json.loads(latency_path.read_text(encoding="utf-8")) if latency_path.is_file() else None
     )
+    injection_path = RESULTS.parent / "injection_eval.json"
+    injection = (
+        json.loads(injection_path.read_text(encoding="utf-8")) if injection_path.is_file() else None
+    )
     blocks = (
         (DOCUMENT, render(results), START, END),
         (README, render_summary(results), START, END),
@@ -1367,6 +1405,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         (README, render_performance_summary(perf), PERF_START, PERF_END),
         (ENDPOINT_DOCUMENT, render_latency(latency), LATENCY_START, LATENCY_END),
+        (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
     )
     stale: list[str] = []
     for path, block, start, end in blocks:

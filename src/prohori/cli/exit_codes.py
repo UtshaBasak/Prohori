@@ -19,4 +19,5 @@ class ExitCode(IntEnum):
     SERVICE_FAILED = 1  # alias: installing, starting, stopping or removing it failed
     USAGE = 2
     ALERTS_FOUND = 3
+    SIGNS_FOUND = 3  # alias: prohori scan found signs of hidden instructions
     GUARD_REFUSED = 4  # prohori guard exec: the guard refused, or you did not approve

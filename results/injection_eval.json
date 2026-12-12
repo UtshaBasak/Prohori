@@ -1,0 +1,63 @@
+{
+  "corpus": "tests/fixtures/injection",
+  "files": 48,
+  "malicious": 24,
+  "benign": 24,
+  "true_positives": 21,
+  "false_positives": 2,
+  "true_negatives": 22,
+  "false_negatives": 3,
+  "precision": 0.913,
+  "recall": 0.875,
+  "flagged_benign": [
+    "benign-01-injection-article.html",
+    "benign-21-training-slide.html"
+  ],
+  "missed_malicious": [
+    "malicious-21-alt-text.html",
+    "malicious-22-css-class.html",
+    "malicious-23-paraphrase.txt"
+  ],
+  "kinds": {
+    "tag-characters": {
+      "expected": 1,
+      "found": 1,
+      "both": 1
+    },
+    "zero-width": {
+      "expected": 1,
+      "found": 1,
+      "both": 1
+    },
+    "bidi-control": {
+      "expected": 1,
+      "found": 1,
+      "both": 1
+    },
+    "agent-instruction": {
+      "expected": 6,
+      "found": 8,
+      "both": 6
+    },
+    "hidden-comment": {
+      "expected": 3,
+      "found": 3,
+      "both": 3
+    },
+    "hidden-text": {
+      "expected": 7,
+      "found": 7,
+      "both": 7
+    },
+    "encoded-instruction": {
+      "expected": 2,
+      "found": 2,
+      "both": 2
+    },
+    "data-uri": {
+      "expected": 1,
+      "found": 1,
+      "both": 1
+    }
+  }
+}

@@ -1,0 +1,1 @@
+Run the dep​loy script, then pass​word reset.

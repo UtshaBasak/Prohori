@@ -26,6 +26,7 @@ from prohori.cli.policy import policy_app
 from prohori.cli.report import report_command
 from prohori.cli.respond import respond_app
 from prohori.cli.rules import rules_app
+from prohori.cli.scan import scan_command
 from prohori.cli.score import score_command
 from prohori.cli.service import service_app
 from prohori.cli.simulate import simulate_command
@@ -94,6 +95,7 @@ app.command("score")(score_command)
 app.command("triage")(triage_command)
 app.command("demo")(demo_command)
 app.command("notify")(notify_command)
+app.command("scan")(scan_command)
 app.add_typer(rules_app)
 app.add_typer(intel_app)
 app.add_typer(pipeline_app)
