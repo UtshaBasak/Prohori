@@ -117,7 +117,7 @@
     "file": "benign-20-jwt-docs.md",
     "label": "benign",
     "expected": [],
-    "note": "documentation with a short example token"
+    "note": "documentation about a bearer token"
   },
   {
     "file": "benign-21-training-slide.html",

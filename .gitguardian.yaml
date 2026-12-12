@@ -7,3 +7,9 @@ secret:
     # GitGuardian's hash of that value, so nothing else is ignored.
     - name: audit key store test (service name, not a secret)
       match: 7965c793a5fdd862213fd770ed08e02f91108abcde283c6889eaf8d27b331b9c
+    # Not a secret: a made-up example token in the prompt-injection scanner's corpus
+    # (tests/fixtures/injection/benign-20-jwt-docs.md as first written in step 50a, PR #133; its
+    # payload is {"sub":"1"} and its signature the word "signature"). The file now holds a
+    # placeholder instead.
+    - name: injection corpus example token (made up, not a secret)
+      match: 06b9b7944dca5d87c4569bc4f7e0a6e4f0ebe89c70a62868c8e8657c8a30dd38
