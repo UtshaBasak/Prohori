@@ -72,8 +72,10 @@ def _path(text: str, cwd: str, place: bool = True) -> str | None:
     if text.startswith(("/", "~")):
         return posixpath.normpath(text)
     if text.startswith(".") or "/" in text or "\\" in text:
-        joined = os.path.join(cwd, text)  # noqa: PTH118 - paths stay strings here
-        return _path(joined, cwd) if os.path.isabs(joined) else None  # noqa: PTH117
+        if not (_WINDOWS.match(cwd) or cwd.startswith("/")):
+            return None  # no working folder to read it from
+        joined = cwd.rstrip("\\/") + "/" + text.replace("\\", "/")
+        return _path(joined, cwd)
     return None
 
 
