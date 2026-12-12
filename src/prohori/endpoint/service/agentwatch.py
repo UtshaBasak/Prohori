@@ -35,7 +35,7 @@ session.
 # Paths stay strings, as the guard's paths do.
 # ruff: noqa: PTH110, PTH112, PTH115, PTH117, PTH118, PTH119, PTH206
 
-import ctypes
+import ctypes.wintypes
 import hashlib
 import json
 import os
@@ -43,7 +43,6 @@ import stat
 import threading
 from collections.abc import Callable, Iterable
 from contextlib import AbstractContextManager
-from ctypes import wintypes
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -107,8 +106,9 @@ def _final_path(fd: int, path: str) -> str:
         proc = f"/proc/self/fd/{fd}"
         return os.readlink(proc) if os.path.exists(proc) else os.path.realpath(path)
     get = kernel32.GetFinalPathNameByHandleW
-    get.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
-    get.restype = wintypes.DWORD
+    types = ctypes.wintypes
+    get.argtypes = [types.HANDLE, types.LPWSTR, types.DWORD, types.DWORD]
+    get.restype = types.DWORD
     buffer = ctypes.create_unicode_buffer(32768)
     length = get(handle, buffer, len(buffer), 0)
     if not length or length >= len(buffer):
@@ -214,10 +214,11 @@ def watched(home: str, projects: Iterable[str]) -> tuple[list[tuple[str, str]], 
     walk = _Walk()
     claude = os.path.join(home, ".claude")
     try:
-        if _linked(os.lstat(claude)):
-            return [], [claude]
+        linked = _linked(os.lstat(claude))
     except OSError:
-        pass
+        linked = False  # no .claude folder: its files are simply missing
+    if linked:
+        return [], [claude]
     for name in ("CLAUDE.md", "settings.json", "settings.local.json"):
         walk.add(os.path.join(claude, name))
     for sub in ("agents", "commands", "skills"):
