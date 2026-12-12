@@ -893,6 +893,16 @@ def _prohori(call: Call, out: Result) -> None:
         out.ask(Check.PROTECTION_OFF, "prohori service sysmon changes Sysmon's configuration")
     elif pair[:1] == ("guard",):
         _prohori_guard(call, pair[1] if len(pair) > 1 else "", out)
+    elif pair == ("mcp", "approve"):
+        out.deny(
+            Check.PROTECTION_OFF,
+            "prohori mcp approve lifts the suspension of an MCP server whose tools changed; only "
+            "the user does that, at a terminal",
+        )
+    elif pair == ("mcp", "wrap") and "--undo" in call.args and "--write" in call.args:
+        out.deny(Check.PROTECTION_OFF, "prohori mcp wrap --undo takes MCP servers out of the proxy")
+    elif pair == ("mcp", "wrap") and "--write" in call.args:
+        out.ask(Check.GUARD_WIRING, "prohori mcp wrap --write rewrites the MCP server settings")
 
 
 def _prohori_guard(call: Call, sub: str, out: Result) -> None:

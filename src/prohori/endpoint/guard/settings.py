@@ -25,6 +25,21 @@ DEFAULT_SNAPSHOT_KEEP_DAYS = 14
 
 
 @dataclass(frozen=True)
+class McpRule:
+    """``guard.mcp[]``: what one MCP tool (``*``: every tool of the server) may reach. A tool
+    no rule names is not limited; ``deny`` refuses it outright."""
+
+    server: str
+    tool: str = "*"
+    #: Folders the tool's path arguments must be inside (``None``: not limited).
+    paths: tuple[str, ...] | None = None
+    #: Hosts its URL arguments may name; ``*.example.com`` takes subdomains (``None``: not
+    #: limited).
+    hosts: tuple[str, ...] | None = None
+    deny: bool = False
+
+
+@dataclass(frozen=True)
 class GuardSettings:
     #: The policy's ``protected_paths``, as written there.
     extra_protected: tuple[str, ...] = ()
@@ -37,6 +52,8 @@ class GuardSettings:
     snapshot_keep_days: int = DEFAULT_SNAPSHOT_KEEP_DAYS
     #: Paths (patterns) where secrets are expected, such as test fixtures: not checked.
     secret_allow_paths: tuple[str, ...] = ()
+    #: Allow-lists for MCP tools run through the proxy (step 50b).
+    mcp_rules: tuple[McpRule, ...] = ()
 
 
 DEFAULT_SETTINGS = GuardSettings()

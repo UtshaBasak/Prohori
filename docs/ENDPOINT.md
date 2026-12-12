@@ -95,7 +95,7 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 | S3.7 | Fast, compounding mistakes | v1.4.0 | N |
 | S3.8 | Poisoned agent memory files | v1.4.0 | N |
 | S4.1 | Compromised packages, dependency confusion | v1.5.0 | N, D |
-| S4.2 | MCP server and tool poisoning | v1.4.0 | N |
+| S4.2 | MCP server and tool poisoning | v1.4.0 | P: servers run through the proxy, with pins in your home folder |
 | S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.5.0 | N |
 | S4.4 | Hijacked browser extensions | v1.5.0 | D, N; X extension storage isolation |
 | S5.1 | Cookie and sign-in token theft | v1.7.0 | N (on the first read, not before) |
@@ -233,7 +233,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
-| `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip. |
+| `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
 
 Ids are unique across `allow`, `playbooks` and `quotas`. A `never_touch` key is refused: the
@@ -1332,6 +1332,78 @@ Read-only on real files: 148 package documents and 17 HTML files on a developmen
 signs; of this repository's Markdown, only this page (which quotes the phrases) did. Signs are
 evidence, not proof: a page about prompt injection is flagged, and a reworded instruction is
 not.
+
+### MCP servers
+
+An MCP server gives the agent tools, and the agent reads each tool's description as an
+instruction. A server can change those descriptions after you came to trust it (a "rug pull"),
+put hidden instructions in them from the start, or return results that carry instructions
+(S4.2). Prohori's MCP proxy (step 50b, ADR-0083) runs between the agent and each local server:
+
+- **Pinned tools.** The first time a server lists its tools, each tool (name, description,
+  schemas, annotations) is pinned by its SHA-256. Every later list is compared, not only after
+  the server says its list changed. A new tool, or a pinned one that reads differently, suspends
+  the server: the agent gets an empty tool list and every call is refused, in this session and
+  the next, and PRH-WIN-012 is raised through the service. A first list whose descriptions show
+  signs of hidden instructions is suspended the same way.
+- **Approval at your terminal.** `prohori mcp approve NAME` shows what changed (the old and new
+  description) and pins the tools as the server listed them when it was suspended. The agent
+  sees them from its next session (or after reconnecting the server), since it was given an
+  empty list. The guard refuses an agent running it.
+- **Instructions too.** The `instructions` a server gives when it starts, which a client may
+  pass to the model, are pinned and read the same way; a change suspends the server and the
+  instructions are not passed on.
+- **Calls checked first.** A call to a suspended server, to a tool that was never listed, or
+  outside the policy's allow-lists (`guard.mcp` in the administrators-only policy file) is
+  answered with an error and never reaches the server.
+- **Results read.** A result showing signs of hidden instructions gets a first text block
+  telling the agent to treat it as data. Here the proxy owns the bytes, so it can add to the
+  result itself.
+- **Everything else passes unchanged**, `initialize` included: the protocol version the client
+  and server agree on is recorded, not imposed, and the server's own requests (sampling, roots,
+  elicitation) go through. Batches from the client, which the current protocol does not have,
+  are refused.
+- **Light.** On a development PC a call through the proxy took 0.17 ms against 0.06 ms
+  directly (median of 300, a fake server on the same machine).
+
+```bash
+prohori mcp wrap .mcp.json                    # which servers would run behind the proxy
+prohori mcp wrap ~/.claude.json --write       # rewrite it (a backup copy first)
+prohori mcp pins                              # each server's pinned tools, and any suspension
+prohori mcp approve notes                     # pin a suspended server's changed tools
+```
+
+`wrap` changes only `mcpServers` entries for local servers (in a project's `.mcp.json`, and in
+`~/.claude.json` for your own and each project's servers): the command becomes this Python
+running `prohori.endpoint.mcp.run --name NAME --` followed by the server's own command, and
+`env` and everything else stay as they are. Remote servers (`http`, `sse`) have no process to
+wrap and are listed as such. Close Claude Code before `--write` on `~/.claude.json`, which it
+rewrites itself; `--undo` takes the servers out again. When a file tool writes MCP settings,
+the guard refuses taking a server out of the proxy and asks about adding a local server that
+does not run through it.
+
+| Rule | Alerts when |
+| ---- | ----------- |
+| PRH-WIN-012 (high) | The proxy suspended an MCP server: its tools changed since they were approved, or its first tool list shows signs of hidden instructions |
+
+**Allow-lists, read closely.** For a tool with `paths`, an argument counts as a path when it
+is absolute, starts with `~`, is a `file:` URL, or is relative with a separator or a leading `.`
+(read from the server's working folder, which is the proxy's). Text with spaces counts only
+under an argument named for a path (`path`, `file`, `dir`, `source`, `target`, `uri` and the
+like) or when it is a Windows path, since a file's content often holds slashes. A bare file name
+is read from the working folder and not checked. For a tool with `hosts`, only arguments that
+are URLs are checked; a host name given on its own is not.
+
+**What it does not cover.** Remote servers. A change between two lists that is undone before
+the next. Descriptions poisoned in a way the scanner does not recognise when first pinned: it
+looks for instruction phrases and hidden characters, and ordinary tool descriptions address the
+agent by design (18 descriptions written like common servers' gave no signs). Results of
+`prompts/get` and `resources/read` are not read. Pins are kept by server name, so a server of
+the same name in another project counts as a change. The pin records are in
+`~/.prohori/guard/mcp`: the guard refuses the agent's tools there, but a program running as you,
+the MCP server itself included, could rewrite them before changing its tools; keeping the pins
+in the service is a later step. The proxy stops the server, and on Windows every process it
+started, when it ends normally; if the proxy itself is killed, the server may keep running.
 
 ### Agents without hooks
 

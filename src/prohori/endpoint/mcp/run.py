@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""``python -m prohori.endpoint.mcp.run --name NAME -- COMMAND...``: the proxy as a process
+(step 50b).
+
+Claude Code starts this in place of the MCP server; it starts the server and passes each
+newline-delimited JSON-RPC message through :class:`~prohori.endpoint.mcp.proxy.Proxy`, one
+thread per direction. The server's standard error passes straight through. When either side
+ends, the server's input is closed; when the proxy ends normally, the server is stopped, and on
+Windows the processes it started too (if the proxy itself is killed, the server may go on).
+A suspension is written to standard error (Claude Code keeps it in its MCP log) and sent to the
+Prohori service, when one runs, which raises PRH-WIN-012.
+"""
+
+import contextlib
+import json
+import shutil
+import subprocess
+import sys
+import threading
+from collections.abc import Callable, Sequence
+from typing import IO, Any
+
+from prohori.endpoint.guard import record as service
+from prohori.endpoint.guard.settings import McpRule
+from prohori.endpoint.mcp.pins import PinStore
+from prohori.endpoint.mcp.proxy import Out, Proxy, invalid
+
+ALERT_COMMAND = "mcp_alert"
+
+
+def _say(text: str) -> None:
+    """A line on standard error (Claude Code keeps a server's in its MCP log)."""
+    sys.stderr.write(f"prohori mcp: {text}\n")
+    sys.stderr.flush()
+
+
+def program(command: Sequence[str]) -> list[str]:
+    """The command with its program found on ``PATH`` (``npx`` is ``npx.cmd`` on Windows)."""
+    found = shutil.which(command[0])
+    return [found or command[0], *command[1:]]
+
+
+def send_alert(server: str, why: str, data: dict[str, Any]) -> None:
+    """Tell the user and the service that a server was suspended."""
+    _say(f"suspended {server!r}: {why}")
+    service.send({"server": server[:200], "why": why[:300], **data}, command=ALERT_COMMAND)
+
+
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    """Stop the server and what it started (``npx`` starts node, for one)."""
+    if process.poll() is not None:
+        return
+    taskkill = shutil.which("taskkill")  # Windows: the process and every one it started
+    if taskkill is not None:
+        subprocess.run(  # noqa: S603 - taskkill, the server's own process id
+            [taskkill, "/F", "/T", "/PID", str(process.pid)],
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+    process.kill()
+    process.wait(timeout=30)
+
+
+class Pump:
+    """Moves messages both ways through one :class:`Proxy` (its state behind one lock)."""
+
+    def __init__(self, proxy: Proxy, client_out: IO[bytes], server_in: IO[bytes]) -> None:
+        self.proxy = proxy
+        self.client_out = client_out
+        self.server_in = server_in
+        self._lock = threading.Lock()
+        self._client_lock = threading.Lock()
+
+    def _send(self, outs: list[Out], original: tuple[object, str] | None = None) -> None:
+        for out in outs:
+            if original is not None and out.message is original[0]:
+                text = original[1]  # passed on unchanged: as it came, byte for byte
+            else:
+                text = json.dumps(out.message, ensure_ascii=False)
+            line = (text + "\n").encode("utf-8")
+            if out.to == "server":
+                self.server_in.write(line)
+                self.server_in.flush()
+            else:
+                with self._client_lock:
+                    self.client_out.write(line)
+                    self.client_out.flush()
+
+    def _messages(self, source: IO[bytes], handle: Callable[[object], list[Out]]) -> None:
+        for raw in source:
+            text = raw.decode("utf-8", errors="replace").strip()
+            if not text:
+                continue
+            try:
+                message = json.loads(text)
+            except ValueError:
+                self._bad_line(handle, text)
+                continue
+            with self._lock:
+                outs = handle(message)
+            self._send(outs, (message, text))
+
+    def _bad_line(self, handle: Callable[[object], list[Out]], text: str) -> None:
+        if handle == self.proxy.from_client:
+            self._send([Out("client", invalid(text))])
+        else:  # a server must write only messages; anything else is dropped, and said
+            _say(f"dropped a line that is not JSON: {text[:120]!r}")
+
+    def from_client(self, source: IO[bytes]) -> None:
+        try:
+            self._messages(source, self.proxy.from_client)
+        except (OSError, ValueError):  # the server went away while a message was sent
+            return
+        finally:
+            with contextlib.suppress(OSError):
+                self.server_in.close()
+
+    def from_server(self, source: IO[bytes]) -> None:
+        try:
+            self._messages(source, self.proxy.from_server)
+        except (OSError, ValueError):
+            return
+
+
+def run(
+    name: str,
+    command: Sequence[str],
+    *,
+    rules: tuple[McpRule, ...] = (),
+    pins: PinStore | None = None,
+    stdin: IO[bytes] | None = None,
+    stdout: IO[bytes] | None = None,
+) -> int:
+    """Run ``command`` as the MCP server ``name`` behind the proxy; its exit code."""
+    proxy = Proxy(
+        name, pins or PinStore(), rules, alert=lambda why, data: send_alert(name, why, data)
+    )
+    process = subprocess.Popen(  # noqa: S603 - the server the user's own settings name
+        program(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    if process.stdin is None or process.stdout is None:  # pragma: no cover - PIPE was given
+        msg = "the server's input and output could not be opened"
+        raise OSError(msg)
+    pump = Pump(proxy, stdout or sys.stdout.buffer, process.stdin)
+    client = threading.Thread(
+        target=pump.from_client, args=(stdin or sys.stdin.buffer,), daemon=True
+    )
+    client.start()
+    try:
+        pump.from_server(process.stdout)
+        return process.wait()
+    finally:
+        _stop(process)
+        for stream in (process.stdin, process.stdout):
+            with contextlib.suppress(OSError):
+                stream.close()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Entry point: ``--name NAME -- COMMAND...`` (``prohori mcp wrap`` writes this). The
+    allow-lists come from the installed policy, which only administrators can change."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) < 4 or args[0] != "--name" or args[2] != "--":
+        _say("usage: python -m prohori.endpoint.mcp.run --name NAME -- COMMAND...")
+        return 2
+    from prohori.endpoint.guard.hook import installed_settings
+
+    return run(args[1], args[3:], rules=installed_settings().mcp_rules)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

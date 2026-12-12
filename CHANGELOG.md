@@ -39,6 +39,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed after the agent's write unless `--force`). What cannot be kept is asked about
   (`no-snapshot`); snapshots are pruned after 14 days or above 1 GB (`guard.snapshots` in the
   policy).
+- The MCP guard proxy (ADR-0083): `python -m prohori.endpoint.mcp.run --name NAME -- COMMAND`
+  runs a local MCP server behind Prohori. Each tool is pinned by hash on first listing; a new or
+  changed tool (or poisoned descriptions on first listing) suspends the server until `prohori
+  mcp approve NAME` at your terminal, and raises the new rule PRH-WIN-012 through the service.
+  Calls are checked against per-tool allow-lists (`guard.mcp` in the policy: paths, hosts,
+  deny), and results with signs of hidden instructions get a warning first. `prohori mcp wrap
+  FILE [--write] [--undo]` wraps the entries in `.mcp.json` or `~/.claude.json`; `prohori mcp
+  pins` lists them. The guard refuses an agent approving servers or taking them out of the proxy.
 - Content from outside (ADR-0082): the hidden-instruction scanner reads web pages, files and
   tool output more closely (hidden HTML text addressed to an AI, comments addressing an AI,
   base64 that decodes to an instruction, `data:` links carrying text, invisible characters

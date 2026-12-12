@@ -4109,3 +4109,68 @@ of base64, 2 MB of lines) scan in well under a second. The post-call hook takes 
 per call. A fetch's result is a model's summary of the page, so hidden markup is mostly gone
 before the hook sees it; the markup checks serve `prohori scan` and pages fetched with `curl`.
 Signs are evidence, not proof.
+
+## ADR-0083: The MCP guard proxy (step 50, part B)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** An MCP server's tool descriptions are instructions the agent reads, and a server
+can change them after it was trusted ("rug pull"), poison them from the start, or return results
+that carry instructions (S4.2). Claude Code runs local MCP servers as processes speaking
+newline-delimited JSON-RPC on standard input and output, configured in `.mcp.json` and
+`~/.claude.json`. Step 49c left MCP settings to this step.
+
+**Decision.**
+
+- **A stdio proxy per server.** `python -m prohori.endpoint.mcp.run --name NAME -- COMMAND`
+  starts the server and passes every message through `Proxy`, which does no input or output of
+  its own: each message in, the messages to send out, so it is tested message by message.
+  Requests are matched to answers by id in each direction separately; the server's own requests
+  (sampling, roots, elicitation) and `initialize` pass unchanged, and the negotiated protocol
+  version is recorded, not imposed, so no one protocol revision is assumed. Client batches,
+  which the current protocol does not have, are refused; server batches are read item by item.
+- **Pins per tool, trust on first use.** Each tool's pin is the SHA-256 of what the server says
+  about it (canonical JSON), so a changed description, schema or annotation changes it, and
+  paged lists are pinned page by page. The first listing is pinned unless the descriptions show
+  signs of hidden instructions. Every later `tools/list` answer is compared, not only after
+  `list_changed`. A new or changed tool suspends the server (an empty list to the agent, every
+  call refused) across sessions until `prohori mcp approve NAME`, which shows the old and new
+  descriptions and asks at the terminal; the guard refuses the agent running it. Removed tools
+  take nothing away from the user and are not a change.
+- **Allow-lists in the administrators-only policy** (`guard.mcp`: `server`, `tool`, `paths`,
+  `hosts`, `deny`), never in a file the user or agent can write. Path-like arguments
+  (absolute, `~`, or with a `..` step) must be inside a listed folder after normalising; URL
+  arguments must name a listed host. Tools no rule names are not limited.
+- **Results get a warning, not a rewrite.** A result with signs gets a first text block telling
+  the agent to treat it as data. Unlike 50a's post-call hook, the proxy owns the bytes, so the
+  addition is safe.
+- **The alert goes through the service.** A suspension is written to standard error and sent
+  (`mcp_alert`, any user, at most 20 an hour, checked field by field) to the service, which
+  records an `mcp` audit record and raises PRH-WIN-012.
+- **Wrapping is shown, then written.** `prohori mcp wrap FILE` reads only the `mcpServers`
+  parts, never shows `env`, keeps a backup before `--write`, and `--undo` reverses it. A file
+  tool's write to MCP settings that takes a server out of the proxy is refused, and one adding
+  an unwrapped local server is asked about; these files are not kept as approved copies, since
+  their `env` often holds keys.
+
+- **One pin file per server, read before every decision.** Claude Code starts every server's
+  proxy at once; one record rewritten whole would let the last writer drop the others' pins,
+  and a long-lived copy would undo an approval made during a session.
+- **Server instructions** (`instructions` in the `initialize` result) are pinned and read like
+  tool descriptions.
+- **Descriptions are read with the content-from-outside reading.** It flags instruction phrases
+  and hidden characters, not ordinary wording addressed to the agent: 18 descriptions written
+  like common servers' (file, search, database, browser, shell, issue tools, several addressing
+  "the AI assistant", "Claude" or "the LLM") gave no signs.
+
+**Consequences.** The definition of done runs as a test against a fake MCP server that changes a
+description mid-session: suspended, alerted once, tools hidden and calls refused until approved.
+On a development PC a call through the proxy took 0.17 ms against 0.06 ms directly (median of
+300). Not covered: remote (`http`, `sse`) servers; a change made and undone between two lists;
+first descriptions poisoned in a way the scanner does not recognise; `prompts/get` and
+`resources/read` results; host names given without a scheme; bare file names. The pin records
+are in the user's home folder, where a program running as the user (the MCP server itself
+included) could rewrite them, so S4.2 is marked partial until the service keeps them. The proxy
+stops the server when it ends normally (on Windows with the processes it started); if the proxy
+is killed, the server may go on.

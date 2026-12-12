@@ -275,7 +275,7 @@ def test_a_service_that_does_not_answer_in_time_is_left_behind(
 
     release = threading.Event()
 
-    def stuck(_record: object, result: "queue.Queue[bool]") -> None:
+    def stuck(_record: object, result: "queue.Queue[bool]", _command: str = "") -> None:
         release.wait(5)
         result.put(True)
 

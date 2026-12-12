@@ -53,6 +53,8 @@ FORMAT = "prohori.guard-integrity/1"
 MAX_BYTES = 1024 * 1024
 #: The hook's module, as ``hook-config`` writes it; a settings file holding it has the hook.
 HOOK_MODULE = "prohori.endpoint.guard.hook"
+#: The MCP proxy's module, as a wrapped server entry names it (step 50b).
+MCP_PROXY_MODULE = "prohori.endpoint.mcp.run"
 
 #: File names an agent reads as instructions, wherever they are (lower case).
 INSTRUCTION_NAMES = frozenset(
@@ -94,6 +96,8 @@ def kind_of(path: str) -> str | None:
         return "wiring"
     if name == "managed-settings.json":
         return "wiring"
+    if name in {".mcp.json", ".claude.json"}:
+        return "mcp"
     if "memory" in parts[:-1] and ".claude" in parts and name.endswith(".md"):
         return "memory"
     if name in INSTRUCTION_NAMES:
@@ -233,6 +237,8 @@ def check_write(
     after = after_content(tool_name, tool_input, before)
     if after is None:
         return WriteCheck()  # not known exactly; settings files are asked about anyway
+    if kind == "mcp":
+        return WriteCheck(tuple(check_mcp_write(tool_name, path, before, after)))
     hook_before = kind == "wiring" and before is not None and has_hook(_json(before))
     found = problems(kind, after, hook_expected=hook_before)
     if found.no_hook:
@@ -245,6 +251,63 @@ def check_write(
         reason = f"{tool_name} would leave {path} with {fresh.words()}"
         return WriteCheck((Finding(Check.AGENT_FILES, Verdict.ASK, reason),))
     return WriteCheck(approve=(path, after))
+
+
+def _servers(data: bytes | None) -> dict[str, dict[str, Any]] | None:
+    """Every MCP server entry in a settings file, by scope and name; ``None`` if not JSON."""
+    if data is None:
+        return {}
+    parsed = _json(data)
+    if not isinstance(parsed, Mapping):
+        return None
+    found: dict[str, dict[str, Any]] = {}
+    groups = [("", parsed.get("mcpServers"))]
+    projects = parsed.get("projects")
+    if isinstance(projects, Mapping):
+        groups += [
+            (f"{folder}: ", p.get("mcpServers"))
+            for folder, p in projects.items()
+            if isinstance(p, Mapping)
+        ]
+    for prefix, servers in groups:
+        if isinstance(servers, Mapping):
+            found.update({f"{prefix}{n}": e for n, e in servers.items() if isinstance(e, dict)})
+    return found
+
+
+def _wrapped(entry: Mapping[str, Any]) -> bool:
+    args = entry.get("args")
+    return isinstance(args, list) and MCP_PROXY_MODULE in args
+
+
+def check_mcp_write(tool_name: str, path: str, before: bytes | None, after: bytes) -> list[Finding]:
+    """A write to MCP server settings (``.mcp.json``, ``~/.claude.json``): taking a server out
+    of Prohori's proxy is refused; adding a local server the proxy does not run, or leaving the
+    file unreadable, is asked about."""
+    old, new = _servers(before), _servers(after)
+    if new is None:
+        reason = f"{tool_name} would leave {path} not valid JSON"
+        return [Finding(Check.AGENT_FILES, Verdict.ASK, reason)]
+    old = old or {}
+    unwrapped = sorted(n for n, e in old.items() if _wrapped(e) and not _wrapped(new.get(n, e)))
+    if unwrapped:
+        reason = (
+            f"{tool_name} takes the MCP server {', '.join(unwrapped[:5])} out of Prohori's proxy "
+            f"in {path}; only you change that"
+        )
+        return [Finding(Check.AGENT_FILES, Verdict.DENY, reason)]
+    added = sorted(
+        n
+        for n, e in new.items()
+        if n not in old and e.get("type", "stdio") == "stdio" and not _wrapped(e)
+    )
+    if added:
+        reason = (
+            f"{tool_name} adds the MCP server {', '.join(added[:5])} to {path}, not run through "
+            "Prohori's proxy (prohori mcp wrap)"
+        )
+        return [Finding(Check.AGENT_FILES, Verdict.ASK, reason)]
+    return []
 
 
 def check_shell_paths(ops: Iterable[tuple[PathKind, str, str]]) -> list[Finding]:
@@ -293,7 +356,13 @@ def watched_files(home: str, projects: Iterable[str]) -> Iterator[AgentFile]:
     def emit(path: str) -> Iterator[AgentFile]:
         kind = kind_of(path)
         key = os.path.normcase(path)
-        if kind and key not in seen and os.path.isfile(path) and not os.path.islink(path):
+        if (
+            kind
+            and kind != "mcp"
+            and key not in seen
+            and os.path.isfile(path)
+            and not os.path.islink(path)
+        ):
             seen.add(key)
             yield AgentFile(path, kind)
 

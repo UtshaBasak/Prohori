@@ -52,6 +52,8 @@ from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import FIXES, Hardener, Journal, Verify
 from prohori.endpoint.guard.record import problem as agent_record_problem
+from prohori.endpoint.mcp.alerts import event as mcp_event
+from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import DEFAULT_POLICY, Policy, PolicyFileError, load_policy
@@ -77,6 +79,8 @@ DEFAULT_EXPIRE_EVERY = timedelta(seconds=30)
 #: Agent records written per minute at most (a runaway or hostile sender cannot flood the log).
 AGENT_RECORDS_PER_MINUTE = 120
 AGENT_RECORDS_PER_HOUR = 2000
+#: MCP proxy alerts accepted an hour (any user may send one): a flood is counted, not raised.
+MCP_ALERTS_PER_HOUR = 20
 #: An agent record larger than this (as written, ASCII-escaped) is refused.
 MAX_AGENT_RECORD_BYTES = 48 * 1024
 #: A gap longer than this many heartbeats, with no stop or sleep record before it, is reported.
@@ -177,6 +181,8 @@ class ServiceCore:
         self._agent_count = 0
         self._agent_hour_count = 0
         self._agent_dropped = 0
+        self._mcp_hour = self.started
+        self._mcp_count = 0
         #: The live sensors' status (set by the runner when it starts them), shown by ``status``.
         self.sensor_status: Callable[[], dict[str, Any]] | None = None
         self.hardening: Hardening | None = None
@@ -320,6 +326,26 @@ class ServiceCore:
         for response in self.path.feed(events):
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
+
+    # ------------------------------------------------------------------ MCP proxy alerts
+
+    @_serialized
+    def mcp_alert(self, args: dict[str, Any], caller: Caller) -> dict[str, Any]:
+        """An MCP server was suspended by the proxy (step 50b): recorded, and raised as
+        PRH-WIN-012. Any user may send one; at most :data:`MCP_ALERTS_PER_HOUR` an hour."""
+        problem = mcp_alert_problem(args)
+        if problem is not None:
+            raise CommandError(ErrorCode.BAD_REQUEST, problem)
+        now = self.machine.now()
+        if now - self._mcp_hour >= timedelta(hours=1):
+            self._mcp_hour, self._mcp_count = now, 0
+        if self._mcp_count >= MCP_ALERTS_PER_HOUR:
+            raise CommandError(ErrorCode.FAILED, "too many MCP alerts; try later")
+        self._mcp_count += 1
+        data = {**args, "user": caller.user, "pid": caller.pid}
+        record = self.audit.append("mcp", data)
+        self.feed([mcp_event(args, caller.user, now)])
+        return {"seq": record.seq}
 
     # ------------------------------------------------------------------ policy
 
@@ -484,6 +510,10 @@ def _cmd_agent_record(core: ServiceCore, request: Request, caller: Caller) -> An
     return core.agent_record(request.args, caller)
 
 
+def _cmd_mcp_alert(core: ServiceCore, request: Request, caller: Caller) -> Any:  # noqa: ANN401
+    return core.mcp_alert(request.args, caller)
+
+
 def _cmd_stop(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     core.stop_requested = True
     return {"stopping": True}
@@ -560,6 +590,7 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "reload_policy": (_cmd_reload_policy, True),
     "stop": (_cmd_stop, True),
     "agent_record": (_cmd_agent_record, False),
+    "mcp_alert": (_cmd_mcp_alert, False),
     "checkup_fix": (_cmd_checkup_fix, True),
     "checkup_fixes": (_cmd_checkup_fixes, False),
     "checkup": (_cmd_checkup, False),

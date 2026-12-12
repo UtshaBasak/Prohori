@@ -493,6 +493,7 @@ def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
         snapshot_total_bytes=policy.guard_snapshot_total_mb * 1024 * 1024,
         snapshot_keep_days=policy.guard_snapshot_keep_days,
         secret_allow_paths=policy.guard_secret_allow_paths,
+        mcp_rules=policy.guard_mcp_rules,
     )
 
 
