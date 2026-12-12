@@ -451,15 +451,12 @@ def test_the_pipe_and_status(rig: Rig) -> None:
 
 
 def test_a_service_without_the_look_says_so(tmp_path: Path) -> None:
-    log = AuditLog(tmp_path / "audit", clock=FakeOS(start=T0).now, keys=KEY, fsync=False)
-    try:
+    with AuditLog(tmp_path / "audit", clock=FakeOS(start=T0).now, keys=KEY, fsync=False) as log:
         core = ServiceCore(FakeOS(start=T0), log, builtin())
         answer = LoopbackClient(core.handle, USER).send("agent_files")
         assert not answer.ok
         assert "does not look at the agent files" in answer.message
         assert core.status()["agent_files"] is None
-    finally:
-        log.close()
 
 
 def test_a_stopped_service_records_nothing(rig: Rig) -> None:
