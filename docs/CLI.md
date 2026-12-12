@@ -339,7 +339,8 @@ check name. Quote the command so your own shell passes it unchanged; several wor
 with spaces. `--cwd` is the agent's working folder (default: here). The protected paths of the
 installed policy (`C:\ProgramData\Prohori\policy.yml`) are added when it exists; `--policy`
 uses another file's `protected_paths` and `guard` limits instead. Recursive deletes are counted
-on disk as the hook does, so a large one shows as `bulk-delete`. Nothing is run. Exit codes: `0`
+on disk as the hook does, so a large one shows as `bulk-delete`, and secrets in what the command
+sends or reads are checked as the hook does (`secret`). Nothing is run. Exit codes: `0`
 allow, `3` ask or deny, `2` invalid usage.
 
 `hook-config` prints the `PreToolUse` hook for Claude Code's settings: the Python Prohori runs

@@ -3898,3 +3898,53 @@ development PC, no service). Snapshots
 use space in the home folder, bounded by the limits. Like the staging folder, the store is
 writable by scripts the agent runs; the audit records hold the hashes to check it against, and
 49c adds checks from the service. Records reach the audit log only while the service runs.
+
+## ADR-0079: Secrets in agent traffic (step 49, part B)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** Step 49b's goal is that secrets never leave in agent traffic (S3.5): a scanner by
+pattern and entropy, "reusing the redaction code", applied to agent reads of key files and to
+outbound payloads, blocking or redacting. `reports/redact.py` pseudonymises account names and
+addresses; it has no secret patterns. Claude Code's `PreToolUse` hook can refuse, ask or
+rewrite a call's input, but cannot change what a built-in tool returns. Since step 49a the
+`agent` audit record, which is never deleted, was to carry a redacted command.
+
+**Decision.**
+
+- **A new light module, not the report redaction.** `endpoint/guard/dlp.py` holds the scanner
+  (25 kinds: 17 by shape, 7 by where they stand, plus random values assigned to secret-like
+  names, entropy at least 3.5 bits a character over 12 or more characters) and the guard's
+  checks. It imports only the guard, so the hook stays light. Placeholders (`$TOKEN`,
+  `${...}`, `your-...`, `changeme`, documentation examples) and low-randomness values are left
+  alone; a value a shape pattern names keeps that kind when a header pattern also matches.
+- **Sending is refused, not redacted.** A command with an `outbound` finding is refused when its
+  text holds a secret, when it uploads a secret file or a file holding a secret, or when the same
+  line reads a secret file (a pipe or substitution into the sender). Rewriting the command to
+  leave the secret out would change what the agent meant to send, so it is refused with the
+  reason instead.
+- **Reads are asked about, for names and high-confidence shapes only.** Measured with the
+  scanner over this repository (916 files) and its installed Python packages (10,101 files):
+  the kinds known by place or randomness were found in 31 and 341 of them (about 3 %), the
+  shape kinds and secret file names in none. So a read asks only for a secret file name or a
+  shape kind in the first 256 KB of a text file; asking on 3 % of ordinary reads would teach
+  users to approve without reading. Scanning took 1.2 ms median, 22 to 38 ms at the 99th
+  percentile; binary files are skipped. Key folders already asked about (`read-keys`) are not
+  asked about twice.
+- **Writing a key into code is asked about**, except into secret files such as `.env`.
+- **Records keep no secrets.** The `agent` record gains `command`: redacted, cut to 500
+  characters. It is optional in the service's check, so a hook from 49a is still accepted.
+  Snapshot summaries are redacted too.
+- **Linear patterns.** No pattern starts with an unbounded repeat before its keyword; on
+  256 KB of adversarial input (repeated dots, hyphens, keywords) a scan takes at most 220 ms.
+- **Allow by path.** `guard.secrets.allow_paths` in the administrators-only policy exempts
+  test fixtures; there is no built-in exemption.
+
+**Consequences.** Every kind has a fake value and a near miss in the tests, built at run time from
+pieces so that gitleaks and GitGuardian do not flag the test file, and a test fails when a kind
+is added without one. The hook's median times are unchanged (about 225 ms for a read, 250 ms for
+an edit). Not covered: Grep over a folder returns matching lines without the files being
+checked; `gh --body-file`, `gh secret set`, notebook edits and `.envrc`; secrets split up or
+encoded; and what a script the agent runs sends (step 52 ties programs to the agent, step 51
+limits its network).

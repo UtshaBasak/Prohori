@@ -8,10 +8,11 @@ the service's pipe (the ``agent_record`` command) and the service appends it, si
 chained, to the audit log. Once there, the agent cannot change it.
 
 A record says what happened without carrying content that could hold secrets: the programs a
-command ran and the SHA-256 of the whole command line, and for each file its SHA-256 before
-and after and the SHA-256 and size of the diff. The content itself (the command, the copies,
-the diff) stays in the user's snapshot, where ``prohori guard show`` checks it against these
-hashes.
+command ran, the command line with every secret the scanner finds replaced by
+``[REDACTED:kind]`` (cut to 500 characters) and the SHA-256 of the whole original line, and for
+each file its SHA-256 before and after and the SHA-256 and size of the diff. The content itself
+(the full command, the copies, the diff) stays in the user's snapshot, where
+``prohori guard show`` checks it against these hashes.
 
 Without a service (or when it does not answer within a moment) nothing is sent and the call
 goes on: the snapshot is still kept.
@@ -26,6 +27,7 @@ import threading
 from collections.abc import Mapping
 from typing import Any
 
+from prohori.endpoint.guard import dlp
 from prohori.endpoint.guard.model import Decision, Verdict
 from prohori.endpoint.guard.snapshot import Snapshot
 
@@ -39,6 +41,8 @@ DEADLINE_SECONDS = 0.5
 COMMAND = "agent_record"
 
 MAX_TEXT = 1024
+#: The command, secrets replaced (step 49b), is cut to this many characters.
+MAX_COMMAND = 500
 MAX_ITEMS = 50
 MAX_LIST = 20
 _SHA = re.compile(r"^[0-9a-f]{64}$")
@@ -50,12 +54,15 @@ _FIELDS: dict[str, type | tuple[type, ...]] = {
     "checks": list,
     "programs": list,
     "command_sha256": (str, type(None)),
+    "command": (str, type(None)),
     "cwd": str,
     "snapshot": (str, type(None)),
     "items": list,
     "not_kept": int,
     "unknown": int,
 }
+#: Fields a hook from an earlier version does not send (step 49b added the command).
+OPTIONAL = frozenset({"command"})
 _ITEM_FIELDS: dict[str, type | tuple[type, ...]] = {
     "kind": str,
     "target": str,
@@ -106,6 +113,7 @@ def build(
         "command_sha256": (
             hashlib.sha256(command.encode("utf-8")).hexdigest() if command is not None else None
         ),
+        "command": dlp.redacted_command(command, MAX_COMMAND),
         "cwd": cwd[:MAX_TEXT],
         "snapshot": snapshot.id if snapshot else None,
         "items": items,
@@ -116,9 +124,11 @@ def build(
 
 def problem(record: Mapping[str, Any]) -> str | None:
     """Why ``record`` is not a well-formed agent record, or ``None`` (the service checks)."""
-    if set(record) != set(_FIELDS):
+    if not set(_FIELDS) - OPTIONAL <= set(record) <= set(_FIELDS):
         return "the record's fields are not the agent record's"
     for name, kind in _FIELDS.items():
+        if name not in record:
+            continue
         value = record[name]
         if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
             return f"{name} has the wrong type"
@@ -133,6 +143,8 @@ def problem(record: Mapping[str, Any]) -> str | None:
             return f"{name} must be a short list of short strings"
     if record["command_sha256"] is not None and not _SHA.match(record["command_sha256"]):
         return "command_sha256 is not a SHA-256"
+    if record.get("command") is not None and len(record["command"]) > MAX_COMMAND:
+        return "command is too long"
     if record["snapshot"] is not None and not _SNAPSHOT_ID.match(record["snapshot"]):
         return "snapshot is not a snapshot id"
     if len(record["items"]) > MAX_ITEMS:

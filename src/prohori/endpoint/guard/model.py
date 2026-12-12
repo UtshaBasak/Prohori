@@ -40,6 +40,7 @@ class Check(StrEnum):
     LOG_TAMPERING = "log-tampering"
     HIDDEN = "hidden-command"
     NO_SNAPSHOT = "no-snapshot"
+    SECRET = "secret"  # noqa: S105 - the check's name, not a password
 
 
 @dataclass(frozen=True)

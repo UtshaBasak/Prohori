@@ -233,7 +233,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
-| `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14). |
+| `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
 
 Ids are unique across `allow`, `playbooks` and `quotas`. A `never_touch` key is refused: the
@@ -890,7 +890,8 @@ about can be [taken back](#deletes-you-can-take-back), a runaway agent is
 [`prohori guard exec`](#agents-without-hooks) (step 48, ADR-0076 and ADR-0077). Before a
 change, what it is about to change is copied into a [snapshot](#snapshots-and-rollback) that
 `prohori guard rollback` puts back, and the service's audit log records each change with its
-hashes (S3.2, S3.4; step 49a, ADR-0078).
+hashes (S3.2, S3.4; step 49a, ADR-0078). Passwords and keys are kept from
+[leaving in what the agent sends](#secrets) (S3.5; step 49b, ADR-0079).
 
 ### Adding it to Claude Code
 
@@ -970,6 +971,8 @@ deny: refused
 | `paused` | deny | Any change by a session the velocity breaker paused |
 | `no-snapshot` | ask | A change Prohori cannot keep a copy of first: a file or folder over the [snapshot limits](#snapshots-and-rollback), one it cannot read, or a snapshot it cannot write |
 | `history-rewrite` | ask | `prohori guard rollback` run by the agent |
+| `secret` | deny | A command that sends data out and holds a password or key, or sends a file that is a secret file or holds one (also `curl -d "$(cat .env)"` and `cat .env \| curl -d @-`) |
+| `secret` | ask | Reading a secret file (`.env`, `id_ed25519`, `.git-credentials`, ...) or a file holding a recognised key; writing a key into a file other than a secret file |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
 | `hidden-command` | ask | What the guard cannot see into: a script piped from a download into a shell (`curl ... \| sh`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
@@ -1147,6 +1150,36 @@ minute and 2,000 an hour, since the audit log keeps every file. The hook waits a
 second for the service, then goes on; without a service nothing is sent. The snapshot is kept
 either way.
 
+### Secrets
+
+The guard looks for passwords and keys in what the agent sends, reads and writes (S3.5):
+
+- **Sending is refused.** A command that sends data out (the `outbound` check: `curl -d`,
+  `gh api -f`, `Invoke-RestMethod -Body`, `scp`, `gh gist create`, ...) is refused when its own
+  text holds a secret, when a file it uploads (`curl -F f=@file`, `-d @file`, `-T`, `-InFile`,
+  `wget --post-file`, `gh gist create`, `gh release upload`, `scp` and `rsync` sources) is a
+  secret file or holds one, or when the same command line reads a secret file
+  (`curl -d "$(cat .env)"`, `cat .env | curl -d @-`).
+- **Reading is asked about.** Reading a file whose name says it holds secrets, or whose first
+  256 KB hold a recognised key, is asked about. Claude Code does not let a hook change what a
+  built-in tool returns, so a read cannot be redacted, only asked about.
+- **Writing a key into code is asked about** (`Write`, `Edit`, `MultiEdit`), since keys in code
+  end up in commits; writing it into `.env` or another secret file is not.
+- **Records and snapshots keep no secrets.** The `agent` audit record carries the command with
+  every secret replaced by `[REDACTED:kind]`; a snapshot's summary is redacted the same way.
+
+| Recognised by its shape | Recognised by where it stands |
+| ----------------------- | ----------------------------- |
+| AWS access and secret keys, GitHub and GitLab tokens, Slack tokens and webhooks, Discord webhooks, Stripe live keys, Google API keys, Anthropic and OpenAI keys, Hugging Face, npm and PyPI tokens, SendGrid keys, Azure storage keys, private keys (header and body) | `Authorization` headers, bearer tokens, `X-Api-Key` and similar headers, `curl -u user:password`, `--password`, passwords in addresses (`postgres://user:password@host`), signed tokens (JWT), and random values assigned to names such as `password`, `secret`, `token` or `api_key` |
+
+Values that look like placeholders (`$TOKEN`, `${API_KEY}`, `your-key`, `changeme`, the
+documentation examples) and values that are not random enough are left alone. Only the kinds on
+the left make a read ask: measured over this repository (916 files) and its installed Python
+packages (10,101 files), the kinds on the right were found in 3 % of ordinary files, the kinds on
+the left in none. Scanning a file takes about 1 ms (median), 38 ms at the 99th percentile.
+Files where fake keys are expected (test fixtures) can be exempted with the policy's
+`guard.secrets.allow_paths`.
+
 ### Agents without hooks
 
 `prohori guard exec -- COMMAND` runs a command under the same decision, for an agent or script
@@ -1179,6 +1212,9 @@ that can be told to run its commands through it:
   writes and deletes through hooked tools, but a program the agent starts (a script) can still
   change them. The `agent` records in the service's audit log hold the hashes to check a
   snapshot against; step 49c adds checks from the service.
+- **Secrets: what it does not see.** Grep over a folder returns matching lines without the
+  files being checked; `gh --body-file`, `gh secret set`, notebook edits and `.envrc` files are
+  not covered; a secret in a form the scanner does not know, split up or encoded, passes.
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
   script then does. The live sensors still see those programs, and step 52 ties them to the
   agent that started them.

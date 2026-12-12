@@ -152,6 +152,7 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_snapshot_action_mb=top.guard.snapshots.max_action_mb,
         guard_snapshot_total_mb=top.guard.snapshots.max_total_mb,
         guard_snapshot_keep_days=top.guard.snapshots.keep_days,
+        guard_secret_allow_paths=top.guard.secrets.allow_paths,
     )
     return policy, []
 

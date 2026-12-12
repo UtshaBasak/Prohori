@@ -35,6 +35,8 @@ class GuardSettings:
     snapshot_action_bytes: int = DEFAULT_SNAPSHOT_ACTION_BYTES
     snapshot_total_bytes: int = DEFAULT_SNAPSHOT_TOTAL_BYTES
     snapshot_keep_days: int = DEFAULT_SNAPSHOT_KEEP_DAYS
+    #: Paths (patterns) where secrets are expected, such as test fixtures: not checked.
+    secret_allow_paths: tuple[str, ...] = ()
 
 
 DEFAULT_SETTINGS = GuardSettings()
