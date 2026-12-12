@@ -182,6 +182,11 @@ def _read(path: str) -> bytes | None:
         return None
 
 
+def read_agent_file(path: str) -> bytes | None:
+    """What an agent file holds now, for :func:`check_write` (only agent files are read)."""
+    return _read(path) if kind_of(path) is not None else None
+
+
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -210,6 +215,7 @@ def check_write(
     tool_input: Mapping[str, Any],
     env: Environment,
     after_content: Callable[[str, Mapping[str, Any], bytes | None], bytes | None],
+    read: Callable[[str], bytes | None],
 ) -> WriteCheck:
     """Findings about a file tool's write to an agent file (see the module docstring). Only
     signs the write adds count: a file that already had one is not asked about on every
@@ -223,7 +229,7 @@ def check_write(
     kind = kind_of(path)
     if kind is None:
         return WriteCheck()
-    before = _read(path)
+    before = read(path)  # read_agent_file: plain files only, no links or reparse points
     after = after_content(tool_name, tool_input, before)
     if after is None:
         return WriteCheck()  # not known exactly; settings files are asked about anyway
@@ -466,10 +472,11 @@ class IntegrityStore:
         """Whether the hourly look for new files is due (and mark it done)."""
         stamp = self.root / ".looked"
         try:
-            if time.time() - stamp.stat().st_mtime < every_seconds:
-                return False
+            recent = time.time() - stamp.stat().st_mtime < every_seconds
         except FileNotFoundError:
-            pass
+            recent = False  # never looked
+        if recent:
+            return False
         self.root.mkdir(parents=True, exist_ok=True)
         stamp.touch()
         return True

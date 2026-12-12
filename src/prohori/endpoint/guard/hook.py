@@ -308,7 +308,9 @@ def _agent_files(
     one, and any changed outside the guard since (raised once); the write to approve if the
     call goes ahead."""
     findings: list[Finding] = []
-    written = agentfiles.check_write(tool_name, tool_input, ctx.env, after_content)
+    written = agentfiles.check_write(
+        tool_name, tool_input, ctx.env, after_content, agentfiles.read_agent_file
+    )
     findings.extend(written.findings)
     shell = _SHELL_TOOLS.get(tool_name)
     command = tool_input.get("command")

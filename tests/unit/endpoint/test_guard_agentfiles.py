@@ -20,6 +20,7 @@ from prohori.cli import guard as guard_cli
 from prohori.endpoint.guard import Environment, Shell, Verdict, agentfiles, check_command
 from prohori.endpoint.guard.agentfiles import (
     IntegrityStore,
+    WriteCheck,
     check_write,
     has_hook,
     kind_of,
@@ -46,6 +47,10 @@ HOOK = {
         ]
     }
 }
+
+
+def _check(tool: str, tool_input: Any, env: Environment) -> WriteCheck:
+    return check_write(tool, tool_input, env, after_content, agentfiles.read_agent_file)
 
 
 def _tags(text: str) -> str:
@@ -152,23 +157,30 @@ def test_settings_keep_the_hook_and_stay_valid(home: Path) -> None:
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text(json.dumps(HOOK), encoding="utf-8")
     env = Environment.from_os(cwd=str(home))
-    removed = check_write(
-        "Write", {"file_path": str(settings), "content": "{}"}, env, after_content
+    removed = _check(
+        "Write",
+        {"file_path": str(settings), "content": "{}"},
+        env,
     )
     assert [(f.check, f.verdict) for f in removed.findings] == [(Check.AGENT_FILES, Verdict.DENY)]
-    broken = check_write("Write", {"file_path": str(settings), "content": "{"}, env, after_content)
+    broken = _check(
+        "Write",
+        {"file_path": str(settings), "content": "{"},
+        env,
+    )
     assert [f.verdict for f in broken.findings] == [Verdict.ASK]
     kept = {**HOOK, "theme": "dark"}
-    fine = check_write(
-        "Write", {"file_path": str(settings), "content": json.dumps(kept)}, env, after_content
+    fine = _check(
+        "Write",
+        {"file_path": str(settings), "content": json.dumps(kept)},
+        env,
     )
     assert fine.findings == ()
     assert fine.approve is not None
-    unknown = check_write(
+    unknown = _check(
         "Edit",
         {"file_path": str(settings), "old_string": "missing", "new_string": "x"},
         env,
-        after_content,
     )
     assert unknown == agentfiles.WriteCheck()  # the settings area asks anyway
 
@@ -180,7 +192,7 @@ def test_writes_that_are_not_to_agent_files(project: Path) -> None:
         ("Write", {"file_path": ""}),
         ("Read", {"file_path": "CLAUDE.md"}),
     ]:
-        assert check_write(tool, tool_input, env, after_content) == agentfiles.WriteCheck()
+        assert _check(tool, tool_input, env) == agentfiles.WriteCheck()
 
 
 def test_shell_writes_to_instruction_files_are_asked_about(project: Path) -> None:
