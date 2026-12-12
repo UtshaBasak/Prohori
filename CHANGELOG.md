@@ -39,6 +39,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed after the agent's write unless `--force`). What cannot be kept is asked about
   (`no-snapshot`); snapshots are pruned after 14 days or above 1 GB (`guard.snapshots` in the
   policy).
+- Secret checks in agent traffic (ADR-0079): a scanner for 25 kinds of passwords and keys (by
+  shape, by where they stand, and random values assigned to names such as `password`).
+  Commands that send data out are refused when they hold a secret or upload a secret file
+  (also `curl -d "$(cat .env)"`); reading a secret file or one holding a key, and writing a key
+  into code, are asked about. Audit records carry the command with secrets replaced by
+  `[REDACTED:kind]`, and snapshot summaries are redacted. `guard.secrets.allow_paths` in the
+  policy exempts test fixtures.
 - `agent` audit records: with the service running, each changing, asked or refused agent call is
   recorded in the signed audit log with hashes of the command, the files before and after and
   the diff (no content), through a new `agent_record` pipe command (at most 120 a minute and

@@ -24,6 +24,10 @@ Step 48b adds two things that look at this PC, not only at the command:
   ``guard.velocity`` the session is paused and its changes refused until the user runs
   ``prohori guard resume``.
 
+Step 49b adds secrets (:mod:`~prohori.endpoint.guard.dlp`): a sending command that holds a
+secret, or sends a file that does, is refused; reading a secret file and writing a key into code
+are asked about; the record carries the command with secrets replaced.
+
 Step 49a adds snapshots and records:
 
 - **Snapshots.** Before a changing call the guard may allow or ask about, what it is about to
@@ -50,7 +54,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
-from prohori.endpoint.guard import record, staging
+from prohori.endpoint.guard import dlp, record, staging
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard.decide import FileCounter, check_command, check_paths
 from prohori.endpoint.guard.model import (
@@ -144,6 +148,9 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     tool_name = str(payload.get("tool_name", ""))
     session = str(payload.get("session_id") or "unknown")
     decision = check_tool(tool_name, tool_input, ctx.env, ctx.counter)
+    secrets = dlp.check(tool_name, tool_input, ctx.env, decision, ctx.settings.secret_allow_paths)
+    if secrets:
+        decision = combine([*decision.findings, *secrets], decision.changes)
     decision, paused = _breaker(ctx, session, decision)
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
@@ -244,7 +251,8 @@ def _snapshot(
     target = tool_input.get(field) if field else None
     if shell is not None and isinstance(command, str):
         found = shell_touches(command, shell, ctx.env)
-        touches, unknown, summary = list(found.found), found.unknown, command
+        touches, unknown = list(found.found), found.unknown
+        summary = dlp.redact(command)  # the manifest keeps the command, not its secrets
     elif isinstance(target, str) and target:
         path = os.path.normpath(os.path.join(ctx.env.cwd, target))  # noqa: PTH118 - no links
         touches, summary = [Touch(TouchKind.FILE, path, tool_name)], f"{tool_name} {target}"
@@ -416,6 +424,7 @@ def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
         snapshot_action_bytes=policy.guard_snapshot_action_mb * 1024 * 1024,
         snapshot_total_bytes=policy.guard_snapshot_total_mb * 1024 * 1024,
         snapshot_keep_days=policy.guard_snapshot_keep_days,
+        secret_allow_paths=policy.guard_secret_allow_paths,
     )
 
 

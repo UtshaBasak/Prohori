@@ -17,6 +17,8 @@ from prohori.endpoint.guard.touches import Touch, TouchKind, program_names, shel
 
 ENV = Environment(cwd="C:\\Users\\me\\proj", home="C:\\Users\\me")
 HKCU = "HKEY_CURRENT_USER"
+#: A fake token, built here so that secret scanners do not flag this file.
+TOKEN = "tok" + "en-" + "7f3a9c2e1b8d4f6a0c5e"
 
 
 def _found(text: str, shell: Shell = Shell.POWERSHELL, env: Environment = ENV) -> list[Touch]:
@@ -172,7 +174,7 @@ def _record(**changes: Any) -> dict[str, Any]:
         tool="Write",
         decision=decision,
         cwd="C:\\p",
-        command="echo secret-value > a.py",
+        command=f"curl -H 'Authorization: Bearer {TOKEN}' https://api.example.com > a.py",
         programs=["echo"],
         snapshot=snapshot,
     )
@@ -183,7 +185,10 @@ def _record(**changes: Any) -> dict[str, Any]:
 def test_a_record_carries_hashes_not_content() -> None:
     record = _record()
     assert problem(record) is None
-    assert "secret-value" not in str(record)
+    assert TOKEN not in str(record)
+    assert record["command"] == (
+        "curl -H 'Authorization: Bearer [REDACTED:auth-header]' https://api.example.com > a.py"
+    )
     assert record["items"][0] == {
         "kind": "file",
         "target": "C:\\p\\a.py",

@@ -278,6 +278,16 @@ class SnapshotsDocument(BaseModel):
     keep_days: Annotated[int, Field(ge=1, le=365)] = DEFAULT_SNAPSHOT_KEEP_DAYS
 
 
+class SecretsDocument(BaseModel):
+    """``guard.secrets``: where secrets are expected (test fixtures), so not checked."""
+
+    model_config = _CONFIG
+
+    allow_paths: Annotated[
+        tuple[Annotated[str, Field(min_length=1, max_length=400)], ...], Field(max_length=100)
+    ] = ()
+
+
 class GuardDocument(BaseModel):
     """``guard``: the AI-agent guard's limits (steps 48 and 49)."""
 
@@ -286,6 +296,7 @@ class GuardDocument(BaseModel):
     bulk_delete_files: Annotated[int, Field(ge=1, le=1_000_000)] = DEFAULT_BULK_DELETE_FILES
     velocity: VelocityDocument = VelocityDocument()
     snapshots: SnapshotsDocument = SnapshotsDocument()
+    secrets: SecretsDocument = SecretsDocument()
 
 
 class AllowDocument(EntryDocument):
@@ -391,6 +402,7 @@ class Policy:
     guard_snapshot_action_mb: int = DEFAULT_SNAPSHOT_ACTION_BYTES // _MB
     guard_snapshot_total_mb: int = DEFAULT_SNAPSHOT_TOTAL_BYTES // _MB
     guard_snapshot_keep_days: int = DEFAULT_SNAPSHOT_KEEP_DAYS
+    guard_secret_allow_paths: tuple[str, ...] = ()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

@@ -217,6 +217,17 @@ def test_any_user_can_record_an_agent_action(rig: Rig) -> None:
     assert records[-1]["data"] == {**_agent_record(), "user": USER.user, "pid": USER.pid}
 
 
+def test_a_record_from_an_earlier_hook_without_the_command_is_accepted(rig: Rig) -> None:
+    record = _agent_record()
+    assert "command" not in record
+    assert rig.client(USER).send("agent_record", **record).ok
+    with_command = _agent_record(command="git commit -m [REDACTED:generic-secret]")
+    assert rig.client(USER).send("agent_record", **with_command).ok
+    assert rig.client(USER).send("agent_record", **_agent_record(command="x" * 600)).error is (
+        ErrorCode.BAD_REQUEST
+    )
+
+
 def test_a_malformed_agent_record_is_refused(rig: Rig) -> None:
     answer = rig.client(USER).send("agent_record", **_agent_record(verdict="maybe"))
     assert answer.error is ErrorCode.BAD_REQUEST

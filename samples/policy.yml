@@ -37,3 +37,5 @@ guard:                          # the AI-agent guard's limits (these are the def
     max_action_mb: 64           # nor is a change whose copies would take more
     max_total_mb: 1024          # the oldest snapshots go first above this
     keep_days: 14
+  secrets:                      # keys in agent traffic: sending them is refused
+    allow_paths: []             # where fake keys are expected, e.g. "*/tests/fixtures/*"

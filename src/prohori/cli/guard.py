@@ -28,11 +28,12 @@ import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
-from prohori.endpoint.guard import Decision, Environment, Shell, Verdict, check_command
+from prohori.endpoint.guard import Decision, Environment, Shell, Verdict, check_command, dlp
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard import staging as staging_module
 from prohori.endpoint.guard.decide import FileCounter, check_commands
 from prohori.endpoint.guard.hook import POLICY_FILE, breaker_for, installed_settings
+from prohori.endpoint.guard.model import combine
 from prohori.endpoint.guard.settings import GuardSettings
 from prohori.endpoint.guard.shell import Command
 from prohori.endpoint.guard.snapshot import SnapshotError, SnapshotStore, sha256_bytes
@@ -73,6 +74,14 @@ def _settings(policy: Path | None = None) -> GuardSettings:
     if policy is not None and not policy.is_file():
         raise typer.BadParameter(f"not found: {policy}", param_hint="--policy")
     return installed_settings(policy) if policy else installed_settings()
+
+
+def _with_secrets(
+    text: str, shell: Shell, env: Environment, decision: Decision, settings: GuardSettings
+) -> Decision:
+    """The decision with the secret checks added (as the hook adds them)."""
+    found = dlp.check_command(text, shell, env, decision, settings.secret_allow_paths)
+    return combine([*decision.findings, *found], decision.changes) if found else decision
 
 
 def _counter(settings: GuardSettings) -> FileCounter:
@@ -128,7 +137,9 @@ def check_cmd(
         cwd=str(cwd) if cwd else None, extra_protected=settings.extra_protected
     )
     chosen = shell or _default_shell()
-    decision = check_command(" ".join(command), chosen, env, _counter(settings))
+    text = " ".join(command)
+    decision = check_command(text, chosen, env, _counter(settings))
+    decision = _with_secrets(text, chosen, env, decision, settings)
     if output_format is OutputFormat.JSON:
         typer.echo(json.dumps(_as_json(decision, chosen), indent=2))
     else:
@@ -232,6 +243,7 @@ def exec_cmd(
     if len(command) == 1:
         line, argv = command[0], _shell_argv(chosen, command[0])
         decision = check_command(line, chosen, env, _counter(settings))
+        decision = _with_secrets(line, chosen, env, decision, settings)
     else:
         line, argv = shlex.join(command), list(command)
         chosen = Shell.BASH  # words passed straight to a program: read them literally
