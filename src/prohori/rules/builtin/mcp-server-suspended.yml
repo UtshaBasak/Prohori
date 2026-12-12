@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-012
+title: An MCP server's tools changed after approval
+status: experimental
+severity: high
+description: >-
+  Prohori's MCP proxy pins each server's tools (names, descriptions, schemas) by hash when they
+  are first listed. A tool was added, or a pinned one now reads differently ("rug pull"), or a
+  server's tool descriptions show signs of hidden instructions: the proxy suspended the server,
+  so the agent sees none of its tools until the user approves them at a terminal.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: admin}
+detection:
+  suspended:
+    event.action: prohori.mcp.server_suspended
+  condition: suspended
+falsepositives:
+  - An MCP server updated to a new version that changes its tools
+  - Tool descriptions that quote prompt-injection phrases (a security tool's documentation)
+response: runbooks/mcp-server-suspended.md

@@ -1,4 +1,4 @@
-                                            Rules (61)
+                                            Rules (62)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -186,4 +186,6 @@
 | PRH-WIN-011   | high     | experimental | An AI agent's instruction | attack.defense_impairment |
 |               |          |              | or settings file was      | , attack.t1685            |
 |               |          |              | tampered with             |                           |
+| PRH-WIN-012   | high     | experimental | An MCP server's tools     | attack.defense_impairment |
+|               |          |              | changed after approval    | , attack.t1685            |
 +---------------+----------+--------------+---------------------------+---------------------------+

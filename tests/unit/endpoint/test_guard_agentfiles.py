@@ -332,3 +332,71 @@ def test_the_watch_list_does_not_enter_folder_links(tmp_path: Path) -> None:
         pytest.skip(f"cannot make a folder link: {error}")
     names = [Path(f.path).name for f in agentfiles.watched_files(str(home), [])]
     assert names == ["real.md"]
+
+
+# ---------------------------------------------------------------- MCP settings (step 50b)
+
+WRAPPED = {
+    "command": "python",
+    "args": ["-m", "prohori.endpoint.mcp.run", "--name", "notes", "--", "npx", "notes-server"],
+}
+
+
+def _mcp(path: Path, servers: dict[str, Any]) -> None:
+    path.write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
+
+
+def test_taking_a_server_out_of_the_proxy_is_refused(project: Path) -> None:
+    env = Environment.from_os(cwd=str(project))
+    settings = project / ".mcp.json"
+    _mcp(settings, {"notes": WRAPPED})
+    unwrapped = json.dumps({"mcpServers": {"notes": {"command": "npx", "args": ["notes"]}}})
+    (finding,) = _check("Write", {"file_path": str(settings), "content": unwrapped}, env).findings
+    assert finding.verdict is Verdict.DENY
+    assert "out of Prohori's proxy" in finding.reason
+    removed = json.dumps({"mcpServers": {}})  # removing a server takes nothing away from you
+    assert _check("Write", {"file_path": str(settings), "content": removed}, env).findings == ()
+
+
+def test_adding_an_unwrapped_server_or_breaking_the_file_is_asked(
+    project: Path, home: Path
+) -> None:
+    env = Environment.from_os(cwd=str(project))
+    settings = project / ".mcp.json"
+    _mcp(settings, {"notes": WRAPPED})
+    added = json.dumps({"mcpServers": {"notes": WRAPPED, "shell": {"command": "shell-server"}}})
+    (finding,) = _check("Write", {"file_path": str(settings), "content": added}, env).findings
+    assert finding.verdict is Verdict.ASK
+    assert "shell" in finding.reason
+    remote = {"notes": WRAPPED, "web": {"type": "http", "url": "https://mcp.example.com"}}
+    fine = json.dumps({"mcpServers": remote})
+    assert _check("Write", {"file_path": str(settings), "content": fine}, env).findings == ()
+    (broken,) = _check("Write", {"file_path": str(settings), "content": "{"}, env).findings
+    assert "not valid JSON" in broken.reason
+    user_file = home / ".claude.json"
+    user_file.write_text(json.dumps({"projects": {"C:/w": {"mcpServers": {}}}}), encoding="utf-8")
+    edit = {"projects": {"C:/w": {"mcpServers": {"db": {"command": "uvx", "args": ["db"]}}}}}
+    content = json.dumps(edit)
+    (asked,) = _check("Write", {"file_path": str(user_file), "content": content}, env).findings
+    assert "C:/w: db" in asked.reason
+    assert _check("Write", {"file_path": str(project / "new.mcp.json"), "content": "{"}, env) == (
+        WriteCheck()
+    )
+
+
+def test_mcp_settings_are_not_kept_as_approved_copies(project: Path, home: Path) -> None:
+    _mcp(project / ".mcp.json", {"notes": WRAPPED})
+    (home / ".claude.json").write_text("{}", encoding="utf-8")
+    names = [Path(f.path).name for f in agentfiles.watched_files(str(home), [str(project)])]
+    assert ".mcp.json" not in names
+    assert ".claude.json" not in names
+
+
+def test_the_agent_cannot_approve_or_unwrap_mcp_servers(project: Path) -> None:
+    env = Environment.from_os(cwd=str(project))
+    assert check_command("prohori mcp approve notes", Shell.BASH, env).verdict is Verdict.DENY
+    undo = check_command("prohori mcp wrap .mcp.json --write --undo", Shell.BASH, env)
+    assert undo.verdict is Verdict.DENY
+    write = check_command("prohori mcp wrap .mcp.json --write", Shell.BASH, env)
+    assert write.verdict is Verdict.ASK
+    assert check_command("prohori mcp pins", Shell.BASH, env).verdict is Verdict.ALLOW

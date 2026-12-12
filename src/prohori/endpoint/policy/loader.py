@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from prohori.endpoint.guard.settings import McpRule
 from prohori.endpoint.policy.model import (
     Action,
     AllowDocument,
@@ -153,6 +154,9 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_snapshot_total_mb=top.guard.snapshots.max_total_mb,
         guard_snapshot_keep_days=top.guard.snapshots.keep_days,
         guard_secret_allow_paths=top.guard.secrets.allow_paths,
+        guard_mcp_rules=tuple(
+            McpRule(r.server, r.tool, r.paths, r.hosts, r.deny) for r in top.guard.mcp
+        ),
     )
     return policy, []
 

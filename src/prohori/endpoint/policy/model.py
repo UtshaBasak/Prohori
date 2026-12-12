@@ -24,6 +24,7 @@ from prohori.endpoint.guard.settings import (
     DEFAULT_SNAPSHOT_TOTAL_BYTES,
     DEFAULT_VELOCITY_ACTIONS,
     DEFAULT_VELOCITY_WINDOW_SECONDS,
+    McpRule,
 )
 from prohori.endpoint.protected import BUILTIN_PROTECTED_PATHS as BUILTIN_PROTECTED_PATHS
 from prohori.schema import Severity
@@ -288,8 +289,30 @@ class SecretsDocument(BaseModel):
     ] = ()
 
 
+_Entry = Annotated[str, Field(min_length=1, max_length=400)]
+
+
+class McpRuleDocument(BaseModel):
+    """``guard.mcp[]``: what one MCP tool may reach (step 50b)."""
+
+    model_config = _CONFIG
+
+    server: Annotated[str, Field(min_length=1, max_length=200)]
+    tool: Annotated[str, Field(min_length=1, max_length=200)] = "*"
+    paths: Annotated[tuple[_Entry, ...], Field(max_length=100)] | None = None
+    hosts: Annotated[tuple[_Entry, ...], Field(max_length=100)] | None = None
+    deny: bool = False
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if not self.deny and self.paths is None and self.hosts is None:
+            msg = "set paths, hosts or deny: true"
+            raise ValueError(msg)
+        return self
+
+
 class GuardDocument(BaseModel):
-    """``guard``: the AI-agent guard's limits (steps 48 and 49)."""
+    """``guard``: the AI-agent guard's limits (steps 48 to 50)."""
 
     model_config = _CONFIG
 
@@ -297,6 +320,7 @@ class GuardDocument(BaseModel):
     velocity: VelocityDocument = VelocityDocument()
     snapshots: SnapshotsDocument = SnapshotsDocument()
     secrets: SecretsDocument = SecretsDocument()
+    mcp: Annotated[tuple[McpRuleDocument, ...], Field(max_length=500)] = ()
 
 
 class AllowDocument(EntryDocument):
@@ -403,6 +427,7 @@ class Policy:
     guard_snapshot_total_mb: int = DEFAULT_SNAPSHOT_TOTAL_BYTES // _MB
     guard_snapshot_keep_days: int = DEFAULT_SNAPSHOT_KEEP_DAYS
     guard_secret_allow_paths: tuple[str, ...] = ()
+    guard_mcp_rules: tuple[McpRule, ...] = ()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

@@ -29,6 +29,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori checkup`](#prohori-checkup) | Which Windows protections are on, what each is for and what to do about the rest; read-only |
 | [`prohori checkup fix ID` / `--undo ID`](#prohori-checkup) | Make one fix of the checkup through the service (administrator prompt), or undo it |
 | [`prohori scan FILE...`](#prohori-scan) | Look for hidden instructions aimed at an AI agent in saved pages and files; exit code 3 when found |
+| [`prohori mcp wrap` / `pins` / `approve`](#prohori-mcp) | Run MCP servers behind Prohori's proxy, list their pinned tools, approve a change |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard hook-config`](#prohori-guard) | Print the Claude Code settings that run the guard (writes nothing) |
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
@@ -134,7 +135,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 61 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 62 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -399,6 +400,25 @@ sign shows its line and the text found, cleaned for the terminal. `--trusted` re
 one of the agent's own instruction files instead, with fewer checks. Of a long file, the first
 256 KB and the last 64 KB are read. Signs are evidence, not proof. Exit codes: `0` no signs,
 `3` signs found, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#content-from-outside).
+
+## `prohori mcp`
+
+```bash
+prohori mcp wrap FILE [--write] [--undo]
+prohori mcp pins [-f table|json]
+prohori mcp approve NAME
+```
+
+`wrap` shows which MCP servers in FILE (a project's `.mcp.json`, or `~/.claude.json`) would run
+behind Prohori's proxy; `--write` rewrites the file after keeping a backup copy next to it
+(`FILE.prohori-backup-<time>`), and `--undo` takes them out again. Only local servers'
+`command` and `args` change; `env` values are never shown. `pins` lists each server that has
+run through the proxy: how many tools are pinned, since when, and whether it is suspended and
+why. `approve` shows what a suspended server's tools now say against what was pinned, asks at
+your terminal (an answer piped in is refused, exit code `4`) and pins the tools as they were
+listed when the server was suspended; the agent sees them from its next session. The proxy itself is
+`python -m prohori.endpoint.mcp.run --name NAME -- COMMAND...`, which `wrap` writes. See
+[ENDPOINT.md](ENDPOINT.md#mcp-servers).
 
 ## `prohori enrich`
 

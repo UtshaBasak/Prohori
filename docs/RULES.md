@@ -93,6 +93,7 @@ verified ATT&CK tags.
 | PRH-WIN-009 | medium | A Windows protection was weakened | the same with `extra.risk` medium or low (experimental) |
 | PRH-WIN-010 | high | Prohori's audit log no longer verifies | `prohori.audit.broken` from the service's daily check of its own log (experimental) |
 | PRH-WIN-011 | high | An AI agent's instruction or settings file was tampered with | `prohori.agent_file.tampered` from the service's half-hourly look at the agent's files (experimental) |
+| PRH-WIN-012 | high | An MCP server's tools changed after approval | `prohori.mcp.server_suspended` from the MCP proxy, through the service (experimental) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
@@ -251,10 +252,10 @@ free Event history record; data events (S3 objects, Lambda invocations) are not 
 The `windows_security` parser ([PARSERS.md](PARSERS.md#windows_security)) turns Windows Security
 events into `windows.*` actions, and six rules use them. PRH-WIN-001 to PRH-WIN-004 are scored
 on the simulator's `windows-signin` scenario (default and held-out); PRH-WIN-005 and PRH-WIN-006
-are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-010 watch
-the PC itself; PRH-WIN-008 to PRH-WIN-010 read events the Prohori service makes (its daily
-checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service)), so their fixtures give events, not log
-lines.
+are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-012 watch
+the PC itself; PRH-WIN-008 to PRH-WIN-012 read events the Prohori service makes (its daily
+checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service); its look at the AI agent's files; the MCP
+proxy's suspensions), so their fixtures give events, not log lines.
 
 - **Thresholds** follow the sign-in rules of the web app and SSH (10 failures in 5 minutes,
   5 accounts in 10 minutes, 5 failures then a success in 15 minutes). The source is the client

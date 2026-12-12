@@ -175,15 +175,17 @@ def service_listening() -> bool:
         return False
 
 
-def send(record: Mapping[str, Any], deadline: float = DEADLINE_SECONDS) -> bool:
-    """Send ``record`` to the service; whether it was recorded within ``deadline`` seconds.
-    Never raises and never waits longer: a record that cannot be sent must not hold up the
-    agent's call (the snapshot is kept either way). The exchange runs in a daemon thread, which
-    the hook's process leaves behind when it exits."""
+def send(
+    record: Mapping[str, Any], deadline: float = DEADLINE_SECONDS, command: str = COMMAND
+) -> bool:
+    """Send ``record`` to the service (as ``command``: the agent record by default); whether it
+    was recorded within ``deadline`` seconds. Never raises and never waits longer: a record that
+    cannot be sent must not hold up the agent's call (the snapshot is kept either way). The
+    exchange runs in a daemon thread, which the hook's process leaves behind when it exits."""
     if not service_listening():
         return False
     answers: queue.Queue[bool] = queue.Queue(maxsize=1)
-    worker = threading.Thread(target=_exchange, args=(record, answers), daemon=True)
+    worker = threading.Thread(target=_exchange, args=(record, answers, command), daemon=True)
     worker.start()
     try:
         return answers.get(timeout=deadline)
@@ -191,11 +193,11 @@ def send(record: Mapping[str, Any], deadline: float = DEADLINE_SECONDS) -> bool:
         return False
 
 
-def _exchange(record: Mapping[str, Any], result: queue.Queue[bool]) -> None:
+def _exchange(record: Mapping[str, Any], result: queue.Queue[bool], command: str = COMMAND) -> None:
     try:
         # Loaded only with a service listening (Windows only, so not imported by name).
         pipe = importlib.import_module("prohori.endpoint.service.pipe")
-        response = pipe.PipeClient(timeout_ms=TIMEOUT_MS).send(COMMAND, **record)
+        response = pipe.PipeClient(timeout_ms=TIMEOUT_MS).send(command, **record)
     except Exception:  # best effort; the reason is not the agent's business
         result.put(False)
         return

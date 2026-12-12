@@ -164,7 +164,7 @@ class _Walk:
     def add(self, path: str) -> None:
         kind = agentfiles.kind_of(path)
         key = os.path.normcase(path)
-        if kind is None or key in self.seen or len(self.files) >= MAX_FILES:
+        if kind in {None, "mcp"} or key in self.seen or len(self.files) >= MAX_FILES:
             return
         try:
             info = os.lstat(path)

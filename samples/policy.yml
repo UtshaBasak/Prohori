@@ -39,3 +39,7 @@ guard:                          # the AI-agent guard's limits (these are the def
     keep_days: 14
   secrets:                      # keys in agent traffic: sending them is refused
     allow_paths: []             # where fake keys are expected, e.g. "*/tests/fixtures/*"
+  mcp: []                       # MCP tool allow-lists, e.g.
+                                # - {server: files, tool: read_file, paths: ["C:/work"]}
+                                # - {server: web, hosts: ["*.example.com"]}
+                                # - {server: shell, tool: run_command, deny: true}

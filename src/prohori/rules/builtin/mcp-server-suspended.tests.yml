@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-012
+start: 2026-12-12T09:00:00Z
+defaults:
+  log_source: prohori-mcp-proxy
+  event.category: admin
+cases:
+  - name: a changed tool list alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: prohori.mcp.server_suspended, event.outcome: success, extra.server: files, extra.why: "its tools changed since they were approved: read_file", extra.tools: read_file}
+
+  - name: a tampered agent file does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: prohori.agent_file.tampered, event.category: file, extra.why: signs of hidden instructions}
