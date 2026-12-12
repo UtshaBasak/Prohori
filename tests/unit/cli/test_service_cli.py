@@ -145,6 +145,27 @@ def test_status_shows_the_daily_checkup(
     assert shown in text
 
 
+@pytest.mark.parametrize(
+    ("watch", "shown"),
+    [
+        ({"last_look": None}, "Agent files: not looked at yet"),
+        ({"error": "no installing user's profile"}, "could not look (no installing user's"),
+        (
+            {"last_look": "2026-12-12T10:00:00+00:00", "files": 7, "with_problems": 1},
+            "Agent files: 7 looked at 2026-12-12T10:00:00+00:00, 1 with problems",
+        ),
+        ({"last_look": "2026-12-12T10:00:00+00:00", "files": 7, "with_problems": 0}, "7 looked"),
+    ],
+)
+def test_status_shows_the_look_at_the_agent_files(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore, watch: dict[str, object], shown: str
+) -> None:
+    monkeypatch.setattr(core, "status", lambda: {"mode": "observe", "agent_files": watch})
+    _connect(monkeypatch, core, USER)
+    text = runner.invoke(app, ["service", "status"]).stdout
+    assert shown in text
+
+
 def test_status_lists_the_event_channels_and_what_is_missing(
     monkeypatch: pytest.MonkeyPatch, core: ServiceCore
 ) -> None:

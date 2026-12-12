@@ -92,6 +92,7 @@ verified ATT&CK tags.
 | PRH-WIN-008 | high | A high-risk Windows protection was switched off | `windows.protection.weakened` from the service's daily checkup with `extra.risk` high (experimental) |
 | PRH-WIN-009 | medium | A Windows protection was weakened | the same with `extra.risk` medium or low (experimental) |
 | PRH-WIN-010 | high | Prohori's audit log no longer verifies | `prohori.audit.broken` from the service's daily check of its own log (experimental) |
+| PRH-WIN-011 | high | An AI agent's instruction or settings file was tampered with | `prohori.agent_file.tampered` from the service's half-hourly look at the agent's files (experimental) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |

@@ -1229,6 +1229,34 @@ prohori guard integrity --restore PATH      # put the approved copy back
 list shows the text found, for you; the agent never gets it. An agent running
 `prohori guard integrity --accept` is refused.
 
+**The service looks too** (step 49d, ADR-0081). The hook works from inside your session, so a
+script that strips the hook from the only settings file holding it also silences it. The
+installed service looks at the same files from outside, as SYSTEM:
+
+- **Whose files:** the account that installed Prohori (its profile folder comes from Windows'
+  `ProfileList`): the `.claude` folder and the project folders the guard has seen, when they are
+  inside that profile.
+- **When:** a few minutes after each start, then every half hour, and when asked
+  (`prohori service status` shows the last look). On a development PC a look at 117 files took
+  about 120 ms (median of seven).
+- **Read-only, and never through a link.** Nothing is written into your profile. A folder or
+  file that is a link, a junction or another reparse point is not entered or read, nor is a file
+  with a second name (a hard link), and after opening a file its real path must still be inside
+  the profile. Running as SYSTEM, the service must not be led into another user's files.
+- **Its own baseline.** What it saw is kept in its audit log (`agent_files` records: path,
+  hash, size and what was found, never the text), not in the guard's record in your profile,
+  which the agent can write. A record is written on the first look and then only when a file
+  is added, changed or removed, so a hook removed while Prohori was stopped shows at the next
+  start.
+
+| Rule | Alerts when |
+| ---- | ----------- |
+| PRH-WIN-011 (high) | A settings file that held Prohori's hook no longer does or is gone; a settings file is no longer valid JSON; an instruction or memory file has signs of hidden instructions it did not have before (on the first look: any) |
+
+Each change is alerted once. Other changes, such as memory growing, are recorded and not
+alerted. On a development PC's real profile, 1 of the 117 files had a sign: a synced skill that
+quotes "ignore previous instructions" as an example. The first look alerts it once.
+
 ### Agents without hooks
 
 `prohori guard exec -- COMMAND` runs a command under the same decision, for an agent or script
@@ -1260,16 +1288,17 @@ that can be told to run its commands through it:
   the snapshots are in `.prohori` in your home folder, where the guard refuses an agent's
   writes and deletes through hooked tools, but a program the agent starts (a script) can still
   change them. The `agent` records in the service's audit log hold the hashes to check a
-  snapshot against; step 49c adds checks from the service.
+  snapshot against.
 - **A removed hook cannot raise itself.** If a script takes Prohori's hook out of the only
   settings file that holds it, the hook no longer runs and cannot say so; `prohori guard
-  integrity` shows it and `--restore` puts it back. Step 49d adds a check from the service.
-  Putting the hook in Claude Code's `managed-settings.json`, which only administrators can
+  integrity` shows it and `--restore` puts it back, and the service alerts PRH-WIN-011 within
+  half an hour. Putting the hook in Claude Code's `managed-settings.json`, which only administrators can
   change, keeps it out of an agent's reach.
 - **The agent's files: what it does not see.** Plugin skills and agents under
   `~/.claude/plugins` are not watched. Hooks running at the same moment can each update the
   integrity record; one update can be lost, so a change is raised twice or approved a call
-  later. The service does not check these files yet (step 49d).
+  later. The service looks only at the installing account's profile, and at project folders
+  inside it; a project elsewhere (another drive) is checked by the hook alone.
 - **Secrets: what it does not see.** Grep over a folder returns matching lines without the
   files being checked; `gh --body-file`, `gh secret set`, notebook edits and `.envrc` files are
   not covered; a secret in a form the scanner does not know, split up or encoded, passes.

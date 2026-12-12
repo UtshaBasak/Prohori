@@ -22,6 +22,6 @@
 | parser       | access_log |
 | events       |         14 |
 | parse errors |          0 |
-| rules        |         60 |
+| rules        |         61 |
 | alerts       |          2 |
 +--------------+------------+

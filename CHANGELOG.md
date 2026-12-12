@@ -39,6 +39,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed after the agent's write unless `--force`). What cannot be kept is asked about
   (`no-snapshot`); snapshots are pruned after 14 days or above 1 GB (`guard.snapshots` in the
   policy).
+- The service looks at the agent's files too (ADR-0081): every half hour, read-only and as
+  SYSTEM, it reads the installing user's instruction, memory and settings files (never through
+  a link, junction or hard link) and keeps its own baseline in the audit log (`agent_files`
+  records, no text). New rule PRH-WIN-011 alerts once when Prohori's hook is removed from
+  settings, settings stop being valid JSON, or hidden instructions appear; `prohori service
+  status` shows the last look. The hook's own walk no longer enters junctions.
 - The agent's own files (ADR-0080): writes to instruction files (`CLAUDE.md`, `AGENTS.md`,
   editor rules), Claude Code memory and settings are checked first: new signs of hidden
   instructions (invisible tag, zero-width and direction characters, instructions aimed at an

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-011
+title: An AI agent's instruction or settings file was tampered with
+status: experimental
+severity: high
+description: >-
+  The Prohori service looks at the AI agent's instruction, memory and settings files every half
+  hour, read-only. Prohori's hook was removed from a settings file that held it (the guard is
+  then no longer asked before the agent's tool calls), a settings file stopped being valid JSON,
+  or an instruction or memory file now carries signs of hidden instructions (invisible
+  characters, instructions aimed at the agent, hidden comments, encoded blobs). Each change is
+  alerted once.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: file}
+detection:
+  tampered:
+    event.action: prohori.agent_file.tampered
+  condition: tampered
+falsepositives:
+  - Removing the hook on purpose, by editing the settings file by hand
+  - A half-saved settings file while it is being edited
+  - Documentation about prompt injection kept in an instruction or memory file
+response: runbooks/agent-file-tampered.md

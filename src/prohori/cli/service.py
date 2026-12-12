@@ -192,6 +192,7 @@ def status_command(
     for problem in status.get("journal_problems") or []:
         typer.echo(f"  audit log problem: {sanitize(problem)}")
     _echo_checkup(status)
+    _echo_agent_files(status)
     _echo_sensors(status)
 
 
@@ -211,6 +212,23 @@ def _echo_checkup(status: dict[str, Any]) -> None:
     typer.echo(f"  Security checkup: last run {sanitize(str(last))}{found}")
     if checkup.get("audit_ok") is False:
         typer.echo("  The audit log no longer verifies: run prohori audit verify")
+
+
+def _echo_agent_files(status: dict[str, Any]) -> None:
+    """The service's look at the AI agent's files: when, how many, and how many have problems."""
+    watch = status.get("agent_files")
+    if not isinstance(watch, dict):
+        return
+    if watch.get("error"):
+        typer.echo(f"  Agent files: could not look ({sanitize(str(watch['error']))})")
+        return
+    last = watch.get("last_look")
+    if not last:
+        typer.echo("  Agent files: not looked at yet (the service looks every half hour)")
+        return
+    problems = watch.get("with_problems") or 0
+    found = f", {problems} with problems (prohori guard integrity)" if problems else ""
+    typer.echo(f"  Agent files: {watch.get('files')} looked at {sanitize(str(last))}{found}")
 
 
 def _echo_sensors(status: dict[str, Any]) -> None:

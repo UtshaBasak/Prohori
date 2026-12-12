@@ -10,6 +10,9 @@ anyone's PC (R12). Run by the ``Service live`` job; skipped without ``PROHORI_SE
 3. The service's own PowerShell probe (``-EncodedCommand``) must not raise PRH-PROC-001: its
    process starts are Prohori's own and are dropped.
 4. ``prohori checkup`` shows the service's answer (step 47d), with every check read.
+5. The service looks at the runner user's AI agent files as SYSTEM (step 49d): it finds the
+   hook in a real ``~/.claude/settings.json``, does not enter a junction, and alerts PRH-WIN-011
+   once when the test strips the hook (the runner's own files are put back afterwards).
 """
 
 import contextlib
@@ -153,3 +156,75 @@ def test_prohori_checkup_shows_the_services_answer(service: None) -> None:
     assert shown["source"] == "service"
     assert shown["elevated"] is True
     assert not [r["id"] for r in shown["results"] if r["status"] == "needs_admin"]
+
+
+def _look() -> dict[str, Any]:
+    """Ask the service to look at the agent files and wait for that look's result."""
+    before = _send("agent_files")["last_look"]
+    deadline = time.monotonic() + 120
+    while True:
+        answer = pipe.PipeClient().send("agent_files_run")
+        if answer.ok:
+            break
+        assert "running" in answer.message or "ago" in answer.message, answer.message
+        assert time.monotonic() < deadline, "no look could be started"
+        time.sleep(3)
+    while True:
+        shown = _send("agent_files")
+        if shown["running"] is None and shown["last_look"] != before:
+            break
+        assert time.monotonic() < deadline, "the look did not finish"
+        time.sleep(1)
+    latest = shown["latest"]
+    print(
+        f"look at {latest.get('time')}: {len(latest.get('files') or [])} files, changes "
+        f"{latest.get('changes')}, alerted {latest.get('alerted')}, refused {latest.get('refused')}"
+    )
+    return dict(latest)
+
+
+def test_the_service_looks_at_the_agent_files(service: None) -> None:
+    import _winapi
+
+    from prohori.endpoint.guard.agentfiles import HOOK_MODULE
+
+    claude = Path.home() / ".claude"
+    settings = claude / "settings.json"
+    linked = claude / "projects" / "prohori-live-linked"
+    kept = settings.read_bytes() if settings.exists() else None
+    hooked = {
+        "hooks": {
+            "PreToolUse": [
+                {"matcher": "*", "hooks": [{"type": "command", "command": f"py -m {HOOK_MODULE}"}]}
+            ]
+        }
+    }
+    try:
+        claude.mkdir(exist_ok=True)
+        settings.write_text(json.dumps(hooked), encoding="utf-8")
+        linked.parent.mkdir(parents=True, exist_ok=True)
+        _winapi.CreateJunction(os.environ["WINDIR"], str(linked))
+        first = _look()
+        files = {f["path"]: f for f in first["files"]}
+        assert files[str(settings)]["hook"] is True
+        assert str(linked) in first["refused"]
+        assert not any("Windows" in p for p in files)
+        before = len(_alerts("PRH-WIN-011"))
+        settings.write_text(json.dumps({"hooks": {}}), encoding="utf-8")
+        stripped = _look()
+        assert stripped["alerted"] == [
+            {"path": str(settings), "why": "Prohori's hook removed from settings"}
+        ]
+        deadline = time.monotonic() + 30
+        while len(_alerts("PRH-WIN-011")) == before and time.monotonic() < deadline:
+            time.sleep(1)
+        assert len(_alerts("PRH-WIN-011")) == before + 1
+        assert _look()["alerted"] == []  # alerted once
+        assert _send("status")["agent_files"]["last_look"] is not None
+    finally:
+        if os.path.lexists(linked):
+            linked.rmdir()
+        if kept is None:
+            settings.unlink(missing_ok=True)
+        else:
+            settings.write_bytes(kept)

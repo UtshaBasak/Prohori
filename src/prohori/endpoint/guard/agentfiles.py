@@ -316,14 +316,25 @@ def watched_files(home: str, projects: Iterable[str]) -> Iterator[AgentFile]:
             yield from _walk(os.path.join(project, folder), emit, depth=3)
 
 
+def _reparse(path: str) -> bool:
+    """Whether ``path`` is a link, a junction or another reparse point (not entered)."""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return True
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
+
 def _walk(
     top: str, emit: Callable[[str], Iterator[AgentFile]], depth: int = 6, limit: int = 2000
 ) -> Iterator[AgentFile]:
+    if _reparse(top):
+        return
     count = 0
     for folder, dirs, files in os.walk(top):
         if folder[len(top) :].count(os.sep) >= depth:
             dirs[:] = []
-        dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(folder, d))]
+        dirs[:] = [d for d in dirs if not _reparse(os.path.join(folder, d))]
         for name in files:
             count += 1
             if count > limit:

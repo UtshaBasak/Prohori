@@ -28,6 +28,11 @@ point takes one lock, because those calls come from different threads.
   after each start and once a day on a thread of its own, alerts when a protection got weaker
   and checks the audit log itself (:mod:`prohori.endpoint.service.checkups`). ``checkup`` (any
   user) shows the last run, read as SYSTEM; ``checkup_run`` (any user) asks for a new one.
+- **The AI agent's files** (step 49d): with an ``agent_files`` reader, the service looks at the
+  installing user's agent instruction, memory and settings files every half hour, read-only,
+  and alerts when Prohori's hook is removed or hidden instructions appear
+  (:mod:`prohori.endpoint.service.agentwatch`). ``agent_files`` (any user) shows the last look;
+  ``agent_files_run`` (any user) asks for a new one.
 - **The policy file is the only source of truth.** Changing the mode or an allow entry means
   editing the policy file (which only administrators can change) and asking for a reload; an
   invalid file is refused and the policy in force stays.
@@ -51,7 +56,9 @@ from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import DEFAULT_POLICY, Policy, PolicyFileError, load_policy
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
+from prohori.endpoint.service import agentwatch
 from prohori.endpoint.service import checkups as checkup_runs
+from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.checkups import Checkups
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.protocol import (
@@ -145,6 +152,8 @@ class ServiceCore:
         verify: Verify | None = None,
         checkup: Callable[[], Facts] | None = None,
         checkup_options: dict[str, Any] | None = None,
+        agent_files: Callable[[], Reading] | None = None,
+        agent_files_options: dict[str, Any] | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -192,6 +201,17 @@ class ServiceCore:
                 **(checkup_options or {}),
             )
             self.checkups.load(read_records(audit.directory))
+        self.agent_watch: AgentWatch | None = None
+        if agent_files is not None:
+            self.agent_watch = AgentWatch(
+                agent_files,
+                self._record_agent_files,
+                self.feed,
+                self.lock,
+                machine.now,
+                **(agent_files_options or {}),
+            )
+            self.agent_watch.load(read_records(audit.directory))
 
     def _record_hardening(self, data: dict[str, Any]) -> str:
         if self.checkups is not None and isinstance(data.get("fix"), str):
@@ -200,6 +220,9 @@ class ServiceCore:
 
     def _record_checkup(self, data: dict[str, Any]) -> str:
         return self.audit.append(checkup_runs.RECORD_KIND, data).time
+
+    def _record_agent_files(self, data: dict[str, Any]) -> str:
+        return self.audit.append(agentwatch.RECORD_KIND, data).time
 
     def _verify_audit(self) -> Report:
         return verify(self.audit.directory, key=self.audit.key, copy_dir=self.audit.copy_dir)
@@ -211,13 +234,16 @@ class ServiceCore:
             self.hardening.wait(timeout)
 
     def stop_checkups(self, timeout: float) -> None:
-        """Let no checkup record anything any more, and give a running one ``timeout`` seconds
-        to see that (not under the core's lock: the run takes it to finish)."""
-        if self.checkups is None:
-            return
+        """Let no checkup or look at the agent files record anything any more, and give a
+        running one ``timeout`` seconds to see that (not under the core's lock: the run takes it
+        to finish)."""
         with self.lock:
-            self.checkups.stop()
-        self.checkups.wait(timeout)
+            for runs in (self.checkups, self.agent_watch):
+                if runs is not None:
+                    runs.stop()
+        for runs in (self.checkups, self.agent_watch):
+            if runs is not None:
+                runs.wait(timeout)
 
     # ------------------------------------------------------------------ life cycle
 
@@ -259,6 +285,8 @@ class ServiceCore:
             self._last_expire = now
         if self.checkups is not None:
             self.checkups.tick(now)
+        if self.agent_watch is not None:
+            self.agent_watch.tick(now)
 
     @_serialized
     def note(self, event: str, **data: Any) -> None:  # noqa: ANN401 - JSON values
@@ -268,8 +296,9 @@ class ServiceCore:
     @_serialized
     def on_stop(self, reason: str) -> None:
         """The service is stopping (a user stop, a shutdown or a restart)."""
-        if self.checkups is not None:
-            self.checkups.stop()
+        for runs in (self.checkups, self.agent_watch):
+            if runs is not None:
+                runs.stop()
         self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
 
     @_serialized
@@ -397,6 +426,7 @@ class ServiceCore:
             "events_late": counts.late_events,
             "sensors": self.sensor_status() if self.sensor_status is not None else None,
             "checkup": self.checkups.status() if self.checkups is not None else None,
+            "agent_files": self.agent_watch.status() if self.agent_watch is not None else None,
         }
 
 
@@ -501,6 +531,24 @@ def _cmd_checkup_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa
         raise CommandError(ErrorCode.FAILED, str(error)) from None
 
 
+def _agent_watch(core: ServiceCore) -> AgentWatch:
+    if core.agent_watch is None:
+        raise CommandError(ErrorCode.FAILED, "this service does not look at the agent files")
+    return core.agent_watch
+
+
+def _cmd_agent_files(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    watch = _agent_watch(core)
+    return {"latest": watch.latest, **watch.status()}
+
+
+def _cmd_agent_files_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    try:
+        return _agent_watch(core).request()
+    except agentwatch.BusyError as error:
+        raise CommandError(ErrorCode.FAILED, str(error)) from None
+
+
 #: Every command, and whether it needs an elevated caller.
 COMMANDS: dict[str, tuple[Handler, bool]] = {
     "ping": (_cmd_ping, False),
@@ -516,4 +564,6 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "checkup_fixes": (_cmd_checkup_fixes, False),
     "checkup": (_cmd_checkup, False),
     "checkup_run": (_cmd_checkup_run, False),
+    "agent_files": (_cmd_agent_files, False),
+    "agent_files_run": (_cmd_agent_files_run, False),
 }
