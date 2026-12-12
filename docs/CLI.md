@@ -33,6 +33,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
 | [`prohori guard rm` / `staged` / `restore` / `purge`](#prohori-guard) | Stage a delete instead of deleting, list stagings, put one back, or delete staged files for good |
 | [`prohori guard status` / `resume`](#prohori-guard) | The velocity breaker's counted and paused agent sessions; end a pause |
+| [`prohori guard integrity`](#prohori-guard) | The agent's instruction, memory and settings files against their approved copies; approve or restore one |
 | [`prohori guard snapshots` / `show` / `rollback`](#prohori-guard) | The copies taken before agent changes; compare one with now; put it back |
 | `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
@@ -330,6 +331,7 @@ prohori guard resume SESSION | --all | --reset
 prohori guard snapshots [--session NAME] [-f table|json]
 prohori guard show ID [-f table|json]
 prohori guard rollback ID [--force]
+prohori guard integrity [--accept [PATH...]] [--restore PATH] [-f table|json]
 ```
 
 `check` reads COMMAND as the agent's shell would (default: PowerShell on Windows, bash
@@ -368,7 +370,14 @@ with their size. `show ID` compares each item with how it is now (`as before`, `
 `changed`, `not kept`) with a diff for text files, and checks each recorded diff against its
 hash. `rollback ID` puts back what the snapshot kept, after snapshotting what it overwrites
 (the new snapshot's ID is printed, to undo the rollback); a file changed after the agent wrote
-it is left unless `--force` is given. Exit `1` if anything conflicted or failed. See
+it is left unless `--force` is given. Exit `1` if anything conflicted or failed.
+
+`integrity` lists the agent's instruction, memory and settings files with their state against
+the approved copies (`approved`, `changed`, `new`, `missing`) and what is wrong with them, quoting
+the text found. Exit `3` when a file changed or has problems. `--accept` approves what the files
+(or the PATHs) hold now, after asking at the terminal (exit `4` if not approved); `--restore PATH`
+puts the approved copy back, keeping what was there in a snapshot. See
+[ENDPOINT.md](ENDPOINT.md#the-agents-own-files). See
 [ENDPOINT.md](ENDPOINT.md#snapshots-and-rollback) and [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
 
 ## `prohori enrich`

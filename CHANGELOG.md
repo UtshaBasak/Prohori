@@ -39,6 +39,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed after the agent's write unless `--force`). What cannot be kept is asked about
   (`no-snapshot`); snapshots are pruned after 14 days or above 1 GB (`guard.snapshots` in the
   policy).
+- The agent's own files (ADR-0080): writes to instruction files (`CLAUDE.md`, `AGENTS.md`,
+  editor rules), Claude Code memory and settings are checked first: new signs of hidden
+  instructions (invisible tag, zero-width and direction characters, instructions aimed at an
+  agent, hidden comments, encoded runs) are asked about, removing Prohori's hook from settings
+  is refused. Approved copies are kept; a file changed outside the guard that now has signs or
+  lost the hook is raised once at the agent's next call. `prohori guard integrity` lists the
+  files, `--accept` approves them at a terminal and `--restore` puts one back.
 - Secret checks in agent traffic (ADR-0079): a scanner for 25 kinds of passwords and keys (by
   shape, by where they stand, and random values assigned to names such as `password`).
   Commands that send data out are refused when they hold a secret or upload a secret file

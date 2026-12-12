@@ -24,6 +24,10 @@ Step 48b adds two things that look at this PC, not only at the command:
   ``guard.velocity`` the session is paused and its changes refused until the user runs
   ``prohori guard resume``.
 
+Step 49c adds the agent's own files (:mod:`~prohori.endpoint.guard.agentfiles`): writes to
+instruction, memory and settings files are checked for hidden instructions and for Prohori's
+hook, and a file changed outside the guard that now carries problems is raised once.
+
 Step 49b adds secrets (:mod:`~prohori.endpoint.guard.dlp`): a sending command that holds a
 secret, or sends a file that does, is refused; reading a secret file and writing a key into code
 are asked about; the record carries the command with secrets replaced.
@@ -54,7 +58,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
-from prohori.endpoint.guard import dlp, record, staging
+from prohori.endpoint.guard import agentfiles, dlp, record, staging
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard.decide import FileCounter, check_command, check_paths
 from prohori.endpoint.guard.model import (
@@ -114,6 +118,8 @@ class Context:
     snapshots: SnapshotStore | None = None
     #: Sends the call's ``agent`` record to the service; ``None`` sends nothing.
     report: Reporter | None = None
+    #: Approved copies of the agent's instruction, memory and settings files; ``None``: none.
+    integrity: agentfiles.IntegrityStore | None = None
 
 
 def check_tool(
@@ -151,6 +157,9 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     secrets = dlp.check(tool_name, tool_input, ctx.env, decision, ctx.settings.secret_allow_paths)
     if secrets:
         decision = combine([*decision.findings, *secrets], decision.changes)
+    agent, approve = _agent_files(ctx, tool_name, tool_input)
+    if agent:
+        decision = combine([*decision.findings, *agent], decision.changes)
     decision, paused = _breaker(ctx, session, decision)
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
@@ -169,6 +178,9 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
         verdict = Verdict.DENY
         reason += "; Prohori would ask you first, but this session skips permission prompts"
     _report(ctx, payload, decision, snapshot, verdict)
+    if verdict is Verdict.ALLOW and approve is not None and ctx.integrity is not None:
+        with contextlib.suppress(OSError):  # the next look approves or reports it instead
+            ctx.integrity.expect(*approve, by=tool_name)
     if verdict is Verdict.ALLOW:
         return None
     checks = ", ".join(
@@ -289,6 +301,61 @@ def _snapshot(
     return snapshot, findings
 
 
+def _agent_files(
+    ctx: Context, tool_name: str, tool_input: Mapping[str, Any]
+) -> tuple[list[Finding], tuple[str, bytes] | None]:
+    """Findings about the agent's instruction, memory and settings files: this call's write to
+    one, and any changed outside the guard since (raised once); the write to approve if the
+    call goes ahead."""
+    findings: list[Finding] = []
+    written = agentfiles.check_write(
+        tool_name, tool_input, ctx.env, after_content, agentfiles.read_agent_file
+    )
+    findings.extend(written.findings)
+    shell = _SHELL_TOOLS.get(tool_name)
+    command = tool_input.get("command")
+    if shell is not None and isinstance(command, str):
+        ops = [
+            (PathKind.WRITE, t.target, t.by)
+            for t in shell_touches(command, shell, ctx.env).found
+            if t.kind is TouchKind.FILE and agentfiles.kind_of(t.target) not in (None, "wiring")
+        ]
+        findings.extend(agentfiles.check_shell_paths(ops))
+    if ctx.integrity is not None:
+        with contextlib.suppress(OSError):  # looked at again on the next call
+            findings.extend(_changed_outside(ctx.integrity, ctx.env.cwd))
+    return findings, written.approve
+
+
+def _changed_outside(store: agentfiles.IntegrityStore, cwd: str) -> list[Finding]:
+    store.remember_project(cwd)
+    states = store.first_seen() if store.due() else []
+    states += store.to_raise(cwd)
+    return [
+        Finding(
+            Check.AGENT_FILES,
+            Verdict.ASK,
+            _raised(state),
+        )
+        for state in states
+    ]
+
+
+def _raised(state: agentfiles.State) -> str:
+    """Why a file changed outside the guard is raised; it names what was found, never quotes
+    it, since the agent reads this."""
+    what = state.problems.words()
+    if state.state == "new":
+        return (
+            f"{state.path} has {what}; `prohori guard integrity` shows it, and "
+            "`prohori guard integrity --accept` approves it if it is yours"
+        )
+    return (
+        f"{state.path} was changed outside Prohori and now has {what}; "
+        "`prohori guard integrity` shows it and `--restore` puts the approved copy back"
+    )
+
+
 def after_content(
     tool_name: str, tool_input: Mapping[str, Any], current: bytes | None
 ) -> bytes | None:
@@ -393,6 +460,7 @@ def context(payload: Mapping[str, Any]) -> Context:
         counter=FileCounter(limit, lambda path: staging.count_files(path, limit)),
         snapshots=SnapshotStore(registry=registry_module.system_registry()),
         report=record.send,
+        integrity=agentfiles.IntegrityStore(),
     )
 
 

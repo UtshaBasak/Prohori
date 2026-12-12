@@ -9,6 +9,8 @@
 - ``rm`` stages a delete (what the hook rewrites a delete to); ``staged``, ``restore`` and
   ``purge`` manage the staging folder.
 - ``status`` and ``resume`` show and end the velocity breaker's pauses.
+- ``integrity`` lists the agent's instruction, memory and settings files against their approved
+  copies; ``--accept`` approves them (at a terminal), ``--restore PATH`` puts one back (49c).
 - ``snapshots``, ``show ID`` and ``rollback ID`` list the copies taken before agent changes,
   compare one with how things are now, and put it back (step 49a).
 
@@ -28,7 +30,15 @@ import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
-from prohori.endpoint.guard import Decision, Environment, Shell, Verdict, check_command, dlp
+from prohori.endpoint.guard import (
+    Decision,
+    Environment,
+    Shell,
+    Verdict,
+    agentfiles,
+    check_command,
+    dlp,
+)
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard import staging as staging_module
 from prohori.endpoint.guard.decide import FileCounter, check_commands
@@ -36,9 +46,10 @@ from prohori.endpoint.guard.hook import POLICY_FILE, breaker_for, installed_sett
 from prohori.endpoint.guard.model import combine
 from prohori.endpoint.guard.settings import GuardSettings
 from prohori.endpoint.guard.shell import Command
-from prohori.endpoint.guard.snapshot import SnapshotError, SnapshotStore, sha256_bytes
+from prohori.endpoint.guard.snapshot import Limits, SnapshotError, SnapshotStore, sha256_bytes
 from prohori.endpoint.guard.staging import Staging, StagingError, Store
 from prohori.endpoint.guard.state import BreakerBusyError, BreakerResetError
+from prohori.endpoint.guard.touches import Touch, TouchKind
 from prohori.parsers import sanitize
 
 guard_app = typer.Typer(
@@ -641,3 +652,80 @@ def rollback_cmd(
     if done.undo_id:
         typer.echo(f"what was there is kept in snapshot {done.undo_id} (roll that back to undo)")
     raise typer.Exit(1 if problems else ExitCode.OK)
+
+
+# ---------------------------------------------------------------- the agent's own files
+
+
+@guard_app.command("integrity")
+def integrity_cmd(
+    accept: Annotated[
+        bool,
+        typer.Option("--accept", help="Approve what the files hold now (asked at this terminal)."),
+    ] = False,
+    restore: Annotated[
+        str | None,
+        typer.Option("--restore", metavar="PATH", help="Put the approved copy of PATH back."),
+    ] = None,
+    paths: Annotated[
+        list[str] | None,
+        typer.Argument(metavar="[PATH]...", help="Only these files (with --accept)."),
+    ] = None,
+    output_format: FormatOption = OutputFormat.TABLE,
+) -> None:
+    """The agent's instruction, memory and settings files against their approved copies."""
+    store = agentfiles.IntegrityStore()
+    if restore is not None:
+        _restore_agent_file(store, restore)
+        return
+    if accept:
+        chosen = [str(Path(p).absolute()) for p in paths] if paths else None
+        count = len(chosen) if chosen is not None else len(store.files())
+        if not _confirm(f"Approve what {count} agent file(s) hold now?"):
+            raise typer.Exit(ExitCode.GUARD_REFUSED)
+        for path in store.accept(chosen):
+            typer.echo(f"approved  {sanitize(path)}")
+        return
+    states = store.states()
+    if output_format is OutputFormat.JSON:
+        rows = [
+            {
+                "path": s.path,
+                "kind": s.kind,
+                "state": s.state,
+                "problems": s.problems.words(excerpts=True),
+            }
+            for s in states
+        ]
+        typer.echo(json.dumps(rows, indent=2))
+    elif not states:
+        typer.echo("no agent files found")
+    for state in states if output_format is OutputFormat.TABLE else []:
+        found = state.problems.words(excerpts=True)
+        problem = f"  ({sanitize(found)})" if found else ""
+        typer.echo(f"{state.state:9} {state.kind:13} {sanitize(state.path)}{problem}")
+    bad = any(s.state == "changed" or s.problems for s in states)
+    raise typer.Exit(ExitCode.ALERTS_FOUND if bad else ExitCode.OK)
+
+
+def _restore_agent_file(store: agentfiles.IntegrityStore, target: str) -> None:
+    path = str(Path(target).absolute())
+
+    def keep(file: str) -> str | None:
+        snapshot = SnapshotStore().take(
+            [Touch(TouchKind.FILE, file)],
+            tool="prohori guard integrity",
+            summary=f"before restoring {file}",
+            limits=Limits(2**62, 2**62),
+            origin="rollback",
+        )
+        return snapshot.id
+
+    try:
+        kept = store.restore(path, keep)
+    except (LookupError, OSError) as exc:
+        typer.echo(f"error: {sanitize(str(exc))}", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"restored  {sanitize(path)}")
+    if kept:
+        typer.echo(f"what was there is kept in snapshot {kept} (prohori guard rollback {kept})")

@@ -85,10 +85,12 @@ def no_real_guard_state(
     """The AI-agent guard keeps its state (snapshots, stagings, the breaker) in a temporary
     folder, never in the developer's ``~/.prohori``, and no test reads or changes the real
     registry through it: snapshots see no registry unless a test passes a fake one."""
-    from prohori.endpoint.guard import registry, staging
+    from prohori.endpoint.guard import agentfiles, registry, staging
 
     folder = tmp_path_factory.mktemp("guard-state")
+    home = tmp_path_factory.mktemp("guard-home")
     monkeypatch.setattr(staging, "default_root", lambda: folder)
+    monkeypatch.setattr(agentfiles, "default_home", lambda: str(home))
     monkeypatch.setattr(registry, "REAL_REGISTRY_BLOCKED", True)
 
 
