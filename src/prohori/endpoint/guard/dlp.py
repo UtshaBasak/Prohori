@@ -124,7 +124,7 @@ PATTERNS: tuple[Pattern, ...] = (
         "a private key",
         # the header and a body: code that only names the header is not a key
         r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----"
-        r"[ \t]*\r?\n(?:[\w-]+:[^\n]*\r?\n)*\s*(?:[A-Za-z0-9+/=]{40,}\r?\n){2}",
+        r"[ \t]*\r?\n(?:[\w-]+:[^\r\n]*\r?\n){0,10}(?:\r?\n)?(?:[A-Za-z0-9+/=]{40,}\r?\n){2}",
     ),
     _p(
         "auth-header",
@@ -378,7 +378,8 @@ def check(
 
 
 def _absolute(target: str, env: Environment) -> str:
-    return os.path.normpath(os.path.join(env.cwd, target))
+    """The tool's path, made absolute the way the guard reads paths (for the agent's OS)."""
+    return env.resolve(target) or os.path.normpath(os.path.join(env.cwd, target))
 
 
 def _read(
