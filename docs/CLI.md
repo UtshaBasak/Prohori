@@ -133,7 +133,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 60 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 61 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -261,8 +261,9 @@ Asks the Prohori service, over its named pipe, whether it is running, its mode, 
 in effect, proposals waiting for you, whether it limited itself, and any policy or audit-log
 problem; it also says when the service was stopped without notice, which Windows event
 channels it reads, how many events it evaluated and what it cannot see (no Sysmon, a log or an
-audit setting that is off), and when its daily security checkup last ran, how many checks
-need attention and whether its audit log still verifies. Before sending anything
+audit setting that is off), when its daily security checkup last ran, how many checks
+need attention and whether its audit log still verifies, and when it last looked at the AI
+agent's files and how many have problems. Before sending anything
 it checks that the pipe is served by the installed service under `C:\Program Files\Prohori`
 and refuses with a warning otherwise. When it is not running, `status` says whether it is
 installed. Exit codes: `0` running, `1` not running or not trusted.

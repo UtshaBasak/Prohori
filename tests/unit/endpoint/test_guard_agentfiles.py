@@ -314,3 +314,21 @@ def test_a_broken_record_starts_again(tmp_path: Path) -> None:
     store.file.parent.mkdir(parents=True, exist_ok=True)
     store.file.write_text("{", encoding="utf-8")
     assert IntegrityStore().states() == []
+
+
+def test_the_watch_list_does_not_enter_folder_links(tmp_path: Path) -> None:
+    from tests.unit.endpoint.test_service_agentwatch import junction
+
+    home = tmp_path / "home"
+    (home / ".claude" / "agents").mkdir(parents=True)
+    (home / ".claude" / "agents" / "real.md").write_text("x", encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "other.md").write_text("x", encoding="utf-8")
+    try:
+        junction(home / ".claude" / "agents" / "linked", elsewhere)
+        junction(home / ".claude" / "commands", elsewhere)
+    except OSError as error:  # pragma: no cover - a system without folder links
+        pytest.skip(f"cannot make a folder link: {error}")
+    names = [Path(f.path).name for f in agentfiles.watched_files(str(home), [])]
+    assert names == ["real.md"]

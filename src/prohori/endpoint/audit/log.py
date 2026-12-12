@@ -53,6 +53,7 @@ KINDS = frozenset(
         "breaker",
         "hardening",
         "checkup",
+        "agent_files",
         "heartbeat",
         "note",
         "checkpoint",

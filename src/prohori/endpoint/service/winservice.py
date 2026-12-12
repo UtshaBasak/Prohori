@@ -42,6 +42,7 @@ from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.endpoint.sensors.winevent import WinEventSource, WinProbe
 from prohori.endpoint.service import acl
+from prohori.endpoint.service.agentwatch import Profile, Reading, read_profile
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import (
     DEFAULT_LAYOUT,
@@ -123,6 +124,33 @@ def read_checkup() -> Facts:
     return collect(user_sid=installing_user())
 
 
+#: Where Windows keeps each user's profile folder, by SID.
+PROFILE_LIST_KEY = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList"
+
+
+def installing_profile() -> Profile | None:
+    """The installing user's profile folder (read from ``ProfileList``, never written)."""
+    sid = installing_user()
+    if sid is None:
+        return None
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{PROFILE_LIST_KEY}\{sid}") as key:
+            value, _kind = winreg.QueryValueEx(key, "ProfileImagePath")
+    except OSError:
+        return None
+    if not isinstance(value, str) or not value:
+        return None
+    return Profile(os.path.expandvars(value), sid)
+
+
+def read_agent_files() -> Reading:
+    """The installing user's agent files, as the service reads them (read-only, as SYSTEM)."""
+    profile = installing_profile()
+    if profile is None:
+        return Reading({}, [], "no installing user's profile to look at")
+    return read_profile(profile)
+
+
 def check_again(fix_id: str) -> Status | None:
     """Run one check of the checkup again, as the service sees it, after a fix."""
     try:
@@ -142,6 +170,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             hardener=WindowsHardener(),
             verify=check_again,
             checkup=read_checkup,
+            agent_files=read_agent_files,
         )
 
     def open_server(core: ServiceCore) -> PipeServer:

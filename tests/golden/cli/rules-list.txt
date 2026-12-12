@@ -1,4 +1,4 @@
-                                            Rules (60)
+                                            Rules (61)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -183,4 +183,7 @@
 |               |          |              | weakened                  | , attack.t1685            |
 | PRH-WIN-010   | high     | experimental | Prohori's audit log no    | attack.defense_impairment |
 |               |          |              | longer verifies           | , attack.t1685            |
+| PRH-WIN-011   | high     | experimental | An AI agent's instruction | attack.defense_impairment |
+|               |          |              | or settings file was      | , attack.t1685            |
+|               |          |              | tampered with             |                           |
 +---------------+----------+--------------+---------------------------+---------------------------+

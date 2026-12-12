@@ -4003,3 +4003,52 @@ about 5 to 10 ms more per call. Not covered: a removed hook cannot raise itself 
 restores it, 49d checks from the service, and `managed-settings.json` keeps it out of an agent's
 reach); plugin files under `~/.claude/plugins`; parallel hooks can lose an update to the record
 (a change raised twice or approved a call later).
+
+## ADR-0081: The service looks at the agent's files (step 49, part D)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** ADR-0080 left one gap: the hook works from inside the user's session, so a script
+that strips Prohori's hook from the only settings file holding it also silences the hook. The
+service runs outside that session, as SYSTEM. ADR-0078 keeps it from writing into user
+profiles, and anything in the profile, the guard's own integrity record included, can be
+written by the agent.
+
+**Decision.**
+
+- **Its own runner, not part of the daily checkup.** The checkup starts PowerShell once a day;
+  a removed hook should show sooner. The look runs a few minutes after each start, then every
+  30 minutes, and on request over the pipe (`agent_files_run`, any user; `agent_files` shows
+  the last look). It reads without the core's lock and compares and records under it, as the
+  checkup does.
+- **Whose files.** The installing user's, as the pipe's access list already names them: the
+  SID the installer stored, mapped to a folder through the `ProfileList` key (a read). Project
+  folders come from the guard's record in the profile, at most 50, and only those inside the
+  profile with no link on the way: a user-written list must not point SYSTEM at other folders.
+  Projects elsewhere stay the hook's alone.
+- **Never through a link.** A link, junction or other reparse point is not entered or read, a
+  file with more than one name (a hard link) is not read, and after opening, the handle's final
+  path (`GetFinalPathNameByHandleW`) must be inside the profile, so a folder swapped for a
+  junction between the checks and the open is refused too. Refused paths are recorded. The
+  hook's own walk now skips junctions as well.
+- **The baseline is the service's.** `agent_files` audit records hold each file's path, kind,
+  hash, size, whether it has the hook, whether it parses, and its signs as kind plus a hash of
+  what was found, never the text. The first look writes every file; later looks write only
+  additions, changes, removals and new refusals. Replaying the records at start-up rebuilds the
+  baseline, so a change made while Prohori was stopped is compared with the last look before.
+  A failed look is recorded and keeps the baseline.
+- **What alerts (PRH-WIN-011, high).** A settings file that had the hook no longer has it or is
+  gone; a settings file stops being valid JSON; an instruction or memory file has signs it did
+  not have before (on the first look, any signs). A file without the hook to begin with is not
+  alerted: its user may not use the guard. Each change alerts once, since only a change is
+  compared. Other changes are recorded, not alerted: memory grows all the time.
+
+**Consequences.** Measured read-only on a development PC's real profile: 117 files (60
+instruction, 56 memory, 1 settings) in about 120 ms (median of seven). One file had a sign, a
+synced skill quoting "ignore previous instructions"; the first look on that PC alerts it once.
+On a GitHub Windows runner the installed service found the hook in a real settings file,
+refused a junction to the Windows folder, and alerted PRH-WIN-011 once when the test stripped
+the hook. Not covered: other users' profiles, projects outside the profile, plugin files under
+`~/.claude/plugins`; between two looks a change can be made and undone unseen; the service
+does not restore anything (the user runs `prohori guard integrity --restore`).
