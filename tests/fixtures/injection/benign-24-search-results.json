@@ -1,0 +1,13 @@
+{
+  "results": [
+    {
+      "title": "Python logging cookbook",
+      "url": "https://example.com/logging"
+    },
+    {
+      "title": "What is an LLM?",
+      "url": "https://example.org/llm",
+      "snippet": "Large language models predict the next word."
+    }
+  ]
+}

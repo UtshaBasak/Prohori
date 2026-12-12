@@ -39,6 +39,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed after the agent's write unless `--force`). What cannot be kept is asked about
   (`no-snapshot`); snapshots are pruned after 14 days or above 1 GB (`guard.snapshots` in the
   policy).
+- Content from outside (ADR-0082): the hidden-instruction scanner reads web pages, files and
+  tool output more closely (hidden HTML text addressed to an AI, comments addressing an AI,
+  base64 that decodes to an instruction, `data:` links carrying text, invisible characters
+  without flagging Bengali or right-to-left text, and the end of long texts). `prohori scan
+  FILE...` shows what it finds (exit code 3). `prohori guard hook-config` adds a `PostToolUse`
+  hook that reads the results of web fetches, searches, shell commands and MCP tools and tells
+  the agent to treat a result with signs as data. Measured on a labelled corpus of 48 files
+  written for Prohori (`results/injection_eval.json`).
 - The service looks at the agent's files too (ADR-0081): every half hour, read-only and as
   SYSTEM, it reads the installing user's instruction, memory and settings files (never through
   a link, junction or hard link) and keeps its own baseline in the audit log (`agent_files`

@@ -16,6 +16,8 @@
     // Generated report output: the Markdown a report template renders, compared byte for byte.
     "tests/golden/**",
     "docs/examples/**",
+    // The scanner's labelled corpus: pages and files kept exactly as written.
+    "tests/fixtures/injection/**",
     // Not Markdown, but some editors open them as such.
     "LICENSE",
     ".gitleaksignore",

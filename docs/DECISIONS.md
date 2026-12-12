@@ -4052,3 +4052,60 @@ refused a junction to the Windows folder, and alerted PRH-WIN-011 once when the 
 the hook. Not covered: other users' profiles, projects outside the profile, plugin files under
 `~/.claude/plugins`; between two looks a change can be made and undone unseen; the service
 does not restore anything (the user runs `prohori guard integrity --restore`).
+
+## ADR-0082: Content from outside: the scanner, `prohori scan` and a warning after tool calls (step 50, part A)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** Step 50 asks that untrusted content is checked before an AI agent acts on it
+(S2.4) and that MCP tools cannot change behind the user's back (S4.2). Step 49c built the first
+part of the scanner for the agent's own files, where text addressed to the agent is expected.
+Claude Code's `PostToolUse` hook gets each call's result after the tool ran; according to its
+documentation it can add context next to the result, and can replace the output when the
+replacement matches the tool's output shape. The shapes of the built-in fetch and read results
+are not documented.
+
+**Decision.**
+
+- **Split.** 50a is the scanner for content from outside, `prohori scan`, the labelled corpus
+  and the warning after tool calls. 50b is the stdio MCP proxy (pinned tool lists, suspension
+  and an alert on a change, per-tool allow-lists, scanned outputs), the command that wraps MCP
+  server entries, and the MCP configuration checks moved from 49c.
+- **Two readings of one scanner.** `scan(text, untrusted=True)` adds what only makes sense for
+  content from outside:
+  - hidden HTML elements (inline style or the `hidden` and `aria-hidden` attributes) whose text
+    addresses an AI;
+  - comments addressing an AI;
+  - base64 of 60 or more characters that decodes to an instruction;
+  - `data:` links carrying a page or text, with media left alone;
+  - the last 64 KB of a long text as well as the first 256 KB.
+
+  "Addresses an AI" needs AI-specific words (AI, LLM, language model, Claude, ChatGPT, GPT,
+  Gemini, Copilot) and an order verb, so "our support agents should respond" and "the model
+  should converge" are not signs. Zero-width characters count only inside Latin words and bidi
+  characters only as overrides, because Bengali, Persian and Hindi spell with zero-width
+  non-joiners and right-to-left interfaces use isolates. The agent's own files keep 49c's
+  reading.
+- **Warn after a call, do not replace.** The `PostToolUse` hook (`python -m
+  prohori.endpoint.content.hook`, matcher `WebFetch|WebSearch|Bash|PowerShell|mcp__.*`) adds
+  `additionalContext` naming the signs' kind and line, never the text, and asks the agent to
+  treat the result as data and tell the user what it asked for; `systemMessage` tells the user.
+  Output is not replaced: a replacement of the wrong shape would pass the original through
+  while the guard believed it had hidden it. Replacing output belongs in the 50b proxy, which
+  owns the bytes. The hook fails quietly and has no `onFailure: block`: a warning must not stop
+  work. `Read` is not matched (it would warn on every document that quotes the phrases and
+  costs a Python start per read).
+- **Measured, with the numbers generated.** A labelled corpus of 48 files written for Prohori
+  (`tests/fixtures/injection`, a manifest with the label and the expected kinds) is scored by
+  `scripts/evaluate_injection.py` into `results/injection_eval.json`, rendered into ENDPOINT.md;
+  a test fails when the file no longer matches the scanner.
+
+**Consequences.** On the corpus: 21 of 24 planted files flagged, 2 of 24 clean files flagged
+(an article and a training slide that quote the phrases), 3 missed (text hidden by a style
+sheet class, image alt text, a paraphrase). Read-only on real files of a development PC, 148
+package documents and 17 HTML files gave no signs. Crafted inputs (20,000 hiding tags, 280 KB
+of base64, 2 MB of lines) scan in well under a second. The post-call hook takes about 140 ms
+per call. A fetch's result is a model's summary of the page, so hidden markup is mostly gone
+before the hook sees it; the markup checks serve `prohori scan` and pages fetched with `curl`.
+Signs are evidence, not proof.

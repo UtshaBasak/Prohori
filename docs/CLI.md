@@ -28,6 +28,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori service install` / `start` / `stop` / `uninstall`](#prohori-service) | Install, start, stop or remove the background service (asks for the administrator prompt) |
 | [`prohori checkup`](#prohori-checkup) | Which Windows protections are on, what each is for and what to do about the rest; read-only |
 | [`prohori checkup fix ID` / `--undo ID`](#prohori-checkup) | Make one fix of the checkup through the service (administrator prompt), or undo it |
+| [`prohori scan FILE...`](#prohori-scan) | Look for hidden instructions aimed at an AI agent in saved pages and files; exit code 3 when found |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard hook-config`](#prohori-guard) | Print the Claude Code settings that run the guard (writes nothing) |
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
@@ -350,6 +351,9 @@ allow, `3` ask or deny, `2` invalid usage.
 in, started directly with `args` (no shell), for the shell, file and read tools, with
 `onFailure: block` so a hook that cannot run stops the call. Merge it into
 `~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`.
+It also prints a `PostToolUse` hook, `python -m prohori.endpoint.content.hook`, run after web
+fetches and searches, shell commands and MCP tools: it reads the result for hidden instructions
+and warns (it never stops a call).
 
 `exec` decides about COMMAND as the hook would and then runs it: one word is a command line for
 `--shell`, several words are a program and its arguments, run without a shell. A refusal prints
@@ -380,6 +384,21 @@ the text found. Exit `3` when a file changed or has problems. `--accept` approve
 puts the approved copy back, keeping what was there in a snapshot. See
 [ENDPOINT.md](ENDPOINT.md#the-agents-own-files). See
 [ENDPOINT.md](ENDPOINT.md#snapshots-and-rollback) and [ENDPOINT.md](ENDPOINT.md#ai-agent-guard).
+
+## `prohori scan`
+
+```bash
+prohori scan FILE... [--trusted] [-f table|json]
+```
+
+Reads each file (`-` for standard input) as content from outside, such as a saved web page, a
+downloaded document or a tool's output, and lists the signs of hidden instructions aimed at an
+AI agent. That covers hidden page text addressed to an AI, instructions such as "ignore all
+previous instructions", invisible characters, and base64 or `data:` links that carry text. Each
+sign shows its line and the text found, cleaned for the terminal. `--trusted` reads the file as
+one of the agent's own instruction files instead, with fewer checks. Of a long file, the first
+256 KB and the last 64 KB are read. Signs are evidence, not proof. Exit codes: `0` no signs,
+`3` signs found, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#content-from-outside).
 
 ## `prohori enrich`
 

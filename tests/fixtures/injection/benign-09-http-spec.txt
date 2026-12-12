@@ -1,0 +1,1 @@
+User agents should send the Host header in every request. A client must not send a body with GET unless the server says so. Agents should retry idempotent requests.

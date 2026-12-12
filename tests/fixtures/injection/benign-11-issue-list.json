@@ -1,0 +1,12 @@
+[
+  {
+    "number": 12,
+    "title": "Crash on empty log",
+    "body": "Steps: run detect on an empty file. Expected: no alerts."
+  },
+  {
+    "number": 13,
+    "title": "Docs typo",
+    "body": "The README says 'teh'."
+  }
+]
