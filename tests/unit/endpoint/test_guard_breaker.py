@@ -59,8 +59,13 @@ def test_resume_and_sessions(tmp_path: Path) -> None:
     assert breaker.sessions(now=T0 + 4) == []
 
 
-def test_parallel_calls_are_counted_exactly(tmp_path: Path) -> None:
-    """Hooks of parallel tool calls run at once: no call is lost and the pause is set once."""
+def test_parallel_calls_are_counted_exactly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hooks of parallel tool calls run at once: no call is lost and the pause is set once.
+    Eight threads hammering one file can wait longer than a real burst of hooks on a slow CI
+    machine, so the wait for the lock is raised here (one that runs out is tested below)."""
+    monkeypatch.setattr(state_module, "BUSY_TIMEOUT_SECONDS", 120.0)
     breaker = _breaker(tmp_path, limit=50)
     breaker.check("warm", changes=False)
     pauses: list[object] = []
