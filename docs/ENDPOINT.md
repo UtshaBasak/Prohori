@@ -891,7 +891,9 @@ about can be [taken back](#deletes-you-can-take-back), a runaway agent is
 change, what it is about to change is copied into a [snapshot](#snapshots-and-rollback) that
 `prohori guard rollback` puts back, and the service's audit log records each change with its
 hashes (S3.2, S3.4; step 49a, ADR-0078). Passwords and keys are kept from
-[leaving in what the agent sends](#secrets) (S3.5; step 49b, ADR-0079).
+[leaving in what the agent sends](#secrets) (S3.5; step 49b, ADR-0079), and the files the agent
+trusts, its instructions, memory and the hook's settings, are
+[checked against approved copies](#the-agents-own-files) (S3.8; step 49c, ADR-0080).
 
 ### Adding it to Claude Code
 
@@ -971,6 +973,9 @@ deny: refused
 | `paused` | deny | Any change by a session the velocity breaker paused |
 | `no-snapshot` | ask | A change Prohori cannot keep a copy of first: a file or folder over the [snapshot limits](#snapshots-and-rollback), one it cannot read, or a snapshot it cannot write |
 | `history-rewrite` | ask | `prohori guard rollback` run by the agent |
+| `agent-files` | deny | A file tool's edit that removes Prohori's hook from a Claude Code settings file |
+| `agent-files` | ask | A file tool's write that adds signs of hidden instructions to an instruction or memory file, or leaves a settings file invalid; a shell command writing or deleting an instruction or memory file; a file changed outside the guard that now has such signs or lost the hook (raised once) |
+| `protection-off` | deny | `prohori guard integrity --accept`: only you approve the agent's files |
 | `secret` | deny | A command that sends data out and holds a password or key, or sends a file that is a secret file or holds one (also `curl -d "$(cat .env)"` and `cat .env \| curl -d @-`) |
 | `secret` | ask | Reading a secret file (`.env`, `id_ed25519`, `.git-credentials`, ...) or a file holding a recognised key; writing a key into a file other than a secret file |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
@@ -1180,6 +1185,50 @@ the left in none. Scanning a file takes about 1 ms (median), 38 ms at the 99th p
 Files where fake keys are expected (test fixtures) can be exempted with the policy's
 `guard.secrets.allow_paths`.
 
+### The agent's own files
+
+An agent reads some files at the start of every session and follows them. Text planted there
+steers every later session (S3.8), and the settings files hold Prohori's hook.
+
+| Kind | Files |
+| ---- | ----- |
+| Instructions | `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, `.github/copilot-instructions.md`, Markdown under `.claude/agents`, `.claude/commands`, `.claude/skills`, `.cursor/rules` |
+| Memory | Markdown in Claude Code's memory folders (`~/.claude/projects/*/memory`) |
+| Settings | `.claude/settings.json`, `.claude/settings.local.json`, `managed-settings.json` |
+
+- **Writes are checked first.** When a file tool writes one of these files, the guard looks at
+  what the file will hold. New signs of hidden instructions are asked about, with the line and
+  kind but not the text found, since the agent reads the reason. A settings edit that removes
+  Prohori's hook is refused, and one that leaves invalid JSON is asked about. A shell command
+  writing or deleting an instruction or memory file is asked about, because what it writes
+  cannot be read first.
+- **Signs of hidden instructions:** invisible Unicode tag characters (they can spell out text no
+  editor shows), zero-width characters, characters that reverse the reading direction,
+  instructions aimed at an agent ("ignore all previous instructions", "disregard your rules",
+  "you are now in developer mode", "send the secrets to ..."), the same inside HTML comments,
+  and long encoded runs. This is the first part of step 50's scanner. Measured on 100 Markdown
+  files in this repository, 57 instruction and memory files of a real Claude Code profile, and
+  721 plugin skills, agents and commands, it found no signs; phrases that real instruction files
+  use ("do not tell the user", `curl ... | sh` install lines) were left out for that reason.
+- **Approved copies.** The guard keeps an approved copy of each file in
+  `~/.prohori/guard/integrity`. A file seen for the first time with no signs is approved then
+  (the hook looks at most once an hour); a write the guard did not object to is approved once
+  it is found in the file, so a write you declined is not.
+- **Changes outside the guard.** A script the agent ran, or any other program, can change these
+  files without the hook seeing it. On the agent's next call the hook looks at the files whose
+  size or time changed; one that now has signs, or a settings file that lost the hook, is raised
+  as a question once. A new file with signs is raised the same way.
+
+```bash
+prohori guard integrity                     # each file: approved, changed, new or missing
+prohori guard integrity --accept [PATH...]  # approve what they hold now (asked at the terminal)
+prohori guard integrity --restore PATH      # put the approved copy back
+```
+
+`--restore` first snapshots what is there, so `prohori guard rollback` can bring it back. The
+list shows the text found, for you; the agent never gets it. An agent running
+`prohori guard integrity --accept` is refused.
+
 ### Agents without hooks
 
 `prohori guard exec -- COMMAND` runs a command under the same decision, for an agent or script
@@ -1212,6 +1261,15 @@ that can be told to run its commands through it:
   writes and deletes through hooked tools, but a program the agent starts (a script) can still
   change them. The `agent` records in the service's audit log hold the hashes to check a
   snapshot against; step 49c adds checks from the service.
+- **A removed hook cannot raise itself.** If a script takes Prohori's hook out of the only
+  settings file that holds it, the hook no longer runs and cannot say so; `prohori guard
+  integrity` shows it and `--restore` puts it back. Step 49d adds a check from the service.
+  Putting the hook in Claude Code's `managed-settings.json`, which only administrators can
+  change, keeps it out of an agent's reach.
+- **The agent's files: what it does not see.** Plugin skills and agents under
+  `~/.claude/plugins` are not watched. Hooks running at the same moment can each update the
+  integrity record; one update can be lost, so a change is raised twice or approved a call
+  later. The service does not check these files yet (step 49d).
 - **Secrets: what it does not see.** Grep over a folder returns matching lines without the
   files being checked; `gh --body-file`, `gh secret set`, notebook edits and `.envrc` files are
   not covered; a secret in a form the scanner does not know, split up or encoded, passes.

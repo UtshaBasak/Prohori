@@ -902,7 +902,13 @@ def _prohori_guard(call: Call, sub: str, out: Result) -> None:
     if not sub or sub not in lowered:
         return
     args = call.args[lowered.index(sub) + 1 :]
-    if sub in ("resume", "purge"):
+    if sub == "integrity" and any(a.lower() == "--accept" for a in args):
+        out.deny(
+            Check.PROTECTION_OFF,
+            "prohori guard integrity --accept approves the agent's instruction and settings "
+            "files as they are; only the user does that, at a terminal",
+        )
+    elif sub in ("resume", "purge"):
         what = "ends a pause" if sub == "resume" else "deletes staged files for good"
         out.deny(
             Check.PROTECTION_OFF,

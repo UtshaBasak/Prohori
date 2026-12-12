@@ -199,6 +199,9 @@ def test_context_uses_the_payload_and_the_policy(
     assert ctx.snapshots.root == tmp_path / "snapshots"
     assert ctx.snapshots.registry is None  # tests never see the real registry
     assert ctx.report is not None
+    assert ctx.integrity is not None
+    assert ctx.integrity.root == tmp_path / "integrity"
+    assert ctx.integrity.home != str(Path.home())  # tests never read the real profile
     assert hook_module.context({"cwd": 3}).env.cwd
 
 

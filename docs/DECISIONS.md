@@ -3948,3 +3948,58 @@ an edit). Not covered: Grep over a folder returns matching lines without the fil
 checked; `gh --body-file`, `gh secret set`, notebook edits and `.envrc`; secrets split up or
 encoded; and what a script the agent runs sends (step 52 ties programs to the agent, step 51
 limits its network).
+
+## ADR-0080: The agent's own files: checks on writes and approved copies (step 49, part C)
+
+- **Date:** 2026-12-12
+- **Status:** Accepted
+
+**Context.** Step 49's last part asks that long-term agent memory cannot be poisoned (S3.8):
+instruction and memory files (`CLAUDE.md`, memory folders, `AGENTS.md`, editor rules) and the
+guard's wiring (the settings files that hold the hook) get hashes, schema checks and an
+injection scan before a write is accepted, a removed hook is an alert and is restored, and the
+service checks them too since an agent can edit them outside the guard. Step 50's scanner does
+not exist yet. ADR-0078 kept the service from writing into user profiles. The MCP proxy that
+MCP configurations would hold is step 50's.
+
+**Decision.**
+
+- **Split again.** 49c is the user side, done in the hook and the command line; 49d adds the
+  read-only check from the service, with audit records and status. Checking MCP configurations
+  for the proxy moves to step 50, which builds the proxy.
+- **The first part of step 50's scanner** lives at `endpoint/content/injection.py`: Unicode tag
+  characters (decoded for people), zero-width characters (not U+200D, which joins emoji) and
+  bidirectional controls, a short list of instructions aimed at an agent, the same inside HTML
+  comments (found in one pass, so an unclosed `<!--` cannot slow it down), and encoded runs.
+  Measured read-only on 100 Markdown files in this repository, 57 instruction and memory files
+  of a real profile and 721 plugin skills, agents and commands: with the first phrase list, 13
+  files matched, all on "do not tell the user", "without informing the user", "new system
+  prompt" or `curl ... | sh`, which real instruction files use; with those dropped, none
+  matched. Scanning took 0.1 to 0.5 ms (median). Crafted text (256 KB of unclosed comments,
+  199-character runs) takes at most about 50 ms.
+- **Writes through file tools are checked.** Signs the write adds (compared by kind and text with
+  the file before, so an existing sign does not ask on every edit) are asked about; a settings
+  write that removes Prohori's hook is refused; invalid settings JSON is asked about. Shell
+  writes to instruction and memory files are asked about.
+- **Reasons never quote what was found.** The agent reads the reason (and a refusal), so it
+  names the kind and line only; `prohori guard integrity` shows the text to the user.
+- **Approved copies, trust on first sight.** The integrity record in `~/.prohori/guard/integrity`
+  keeps an approved copy of each file. Files seen for the first time without signs are approved
+  (at most hourly, over `~/.claude` instructions, settings, agents, commands, skills and each
+  project's memory folder, about 120 files read in 35 to 50 ms on a real profile, and over the
+  project folders the hook has seen). A write the guard allowed is approved only once the file
+  is found to hold it, since Claude Code's own prompt may still decline it.
+- **Raise once.** On every call the hook looks at the approved files whose size or time changed
+  and at the agent-file names in the working folder; a changed file that now has signs or lost
+  the hook, and a new file with signs, is asked about once per version.
+- **Restore at the user's command.** `prohori guard integrity --restore PATH` writes the approved
+  copy back after snapshotting what is there; `--accept` needs a terminal and is refused to an
+  agent.
+
+**Consequences.** The DoD is a test: a memory file approved on first sight, tampered with
+outside the hook (invisible tag characters), is raised once without its text, listed as changed
+with the text, restored, and the tampered version comes back with `rollback`. The hook takes
+about 5 to 10 ms more per call. Not covered: a removed hook cannot raise itself (the user
+restores it, 49d checks from the service, and `managed-settings.json` keeps it out of an agent's
+reach); plugin files under `~/.claude/plugins`; parallel hooks can lose an update to the record
+(a change raised twice or approved a call later).
