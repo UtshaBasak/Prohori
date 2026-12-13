@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 from prohori.cli.app import app
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.agents.context import Places
-from tests.unit.endpoint.test_agents_inventory import HOOKED, places, put
+from tests.unit.endpoint.test_agents_inventory import HOOKED, _everywhere, _pieces, places, put
 from tests.unit.endpoint.test_guard_dlp import GITHUB
 
 runner = CliRunner()
@@ -101,3 +101,14 @@ def test_places_here_reads_this_profile() -> None:
     here = Places.here(())
     assert Path(here.home).is_dir()
     assert all(Path(p).is_dir() for p in here.projects)
+
+
+def test_no_secret_in_the_table_or_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chosen, values = _everywhere(tmp_path)
+    monkeypatch.setattr(Places, "here", classmethod(lambda cls, projects=(): chosen))
+    table = runner.invoke(app, ["agents", "check", "--details"]).output
+    as_json = runner.invoke(app, ["agents", "check", "-f", "json"]).output
+    assert "[REDACTED" in table
+    for piece in _pieces(values):
+        assert piece not in table
+        assert piece not in as_json

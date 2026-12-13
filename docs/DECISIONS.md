@@ -4194,10 +4194,11 @@ in its own files and formats, and they change between versions.
 - **Only documented places and keys.** The places were checked against each tool's
   documentation or source on 13 December 2026: Claude Code (code.claude.com/docs: settings,
   permission modes, MCP, managed settings), Claude Desktop (modelcontextprotocol.io; the
-  Microsoft Store path from user reports), Cursor (cursor.com/docs, which now redirects to
-  docs.grok.com), Windsurf and Devin Desktop (docs.devin.ai), VS Code
+  Microsoft Store path from user reports), Cursor (cursor.com/docs as served that day, which
+  answered from docs.grok.com), Windsurf and Devin Desktop (docs.devin.ai), VS Code
   (code.visualstudio.com/docs/agents), Cline (docs.cline.bot), Roo Code, Continue
-  (docs.continue.dev), Codex (developers.openai.com/codex), Gemini CLI (its repository's
+  (docs.continue.dev), Codex (learn.chatgpt.com/docs, where developers.openai.com/codex
+  now leads), Gemini CLI (its repository's
   configuration reference), Aider (aider.chat/docs/config), Ollama (its repository's Windows
   and FAQ pages) and LM Studio (lmstudio.ai/docs). The Cursor redirect and the Windsurf rename
   were each seen in one place, so the old paths are read as well as the new.
@@ -4231,7 +4232,9 @@ at test time, with fake keys of every kind assembled from pieces, and no key app
 output. A live test on the Windows runner reads a real access list (a file given Everyone
 write), real sockets and the registry, and runs the command against a fake profile. On a
 development PC it found seven agents and three findings; the check itself took 0.25 s. Not covered:
-settings kept in app databases; global extension settings of Cline and Roo; Docker images in
+settings kept in app databases; global extension settings of Cline and Roo; Claude Code managed
+settings delivered through the registry or `managed-settings.d` (a hook there is reported
+missing); Docker images in
 MCP commands; `.env` files (not agent configuration, and reading the user's own would show
 them nothing new); credentials the tools store themselves (`.credentials.json`, `auth.json`);
 the folder above a writable file; agents not listed here.

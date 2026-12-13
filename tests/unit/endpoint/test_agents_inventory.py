@@ -522,7 +522,7 @@ def test_unreadable_sockets_are_said(tmp_path: Path) -> None:
 
 def test_writable_agent_files_are_one_finding_per_folder(tmp_path: Path) -> None:
     def writers(path: str) -> list[str]:
-        return ["Authenticated Users"] if "work" in path else []
+        return ["Authenticated Users"] if path.startswith(str(tmp_path / "work")) else []
 
     p = places(tmp_path, writers=writers)
     put(home(p) / ".claude" / "settings.json", HOOKED)
@@ -562,6 +562,41 @@ def test_broken_files_are_not_checked_and_the_rest_goes_on(
     assert [f.path for f in broken] == [str(home(p) / relative)]
     assert broken[0].reason.startswith(reason)
     assert wheres(found, Kind.UNPINNED_PACKAGE, "cursor") == {"mcpServers.x"}
+
+
+@pytest.mark.parametrize(
+    ("relative", "content"),
+    [
+        # nine levels of ten aliases: parsed at once, a billion values if walked in full
+        (
+            ".aider.conf.yml",
+            "a0: &a0 [x, y, z, w, v, u, t, s, r, q]\n"
+            + "".join(f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]\n" for i in range(1, 10))
+            + "api-key: *a9\n",
+        ),
+        (".aider.conf.yml", "a: &a [*a]\napi-key: *a\n"),
+        (".claude/settings.json", '{"env": ' + "[" * 3000 + "]" * 3000 + "}"),
+    ],
+)
+def test_crafted_files_cannot_hang_or_crash_the_check(
+    tmp_path: Path, relative: str, content: str
+) -> None:
+    p = places(tmp_path, which=lambda name: f"/bin/{name}")
+    put(home(p) / relative, content)
+    put(home(p) / ".cursor" / "mcp.json", {"mcpServers": {"x": {"command": "npx", "args": ["x"]}}})
+    found = inventory.check(p)
+    assert wheres(found, Kind.UNPINNED_PACKAGE, "cursor") == {"mcpServers.x"}
+
+
+def test_lm_studio(tmp_path: Path) -> None:
+    p = places(tmp_path)
+    put(
+        home(p) / ".lmstudio" / "mcp.json",
+        {"mcpServers": {"l": {"command": "npx", "args": ["-y", "l"]}}},
+    )
+    found = inventory.check(p)
+    assert [a.id for a in found.agents] == ["lm-studio"]
+    assert wheres(found, Kind.UNPINNED_PACKAGE) == {"mcpServers.l"}
 
 
 def test_odd_shapes_are_tolerated(tmp_path: Path) -> None:
@@ -605,6 +640,48 @@ def test_no_secret_of_any_kind_is_ever_shown(tmp_path: Path) -> None:
         for piece in value.split():
             if len(piece) >= 12:
                 assert piece not in shown, kind
+
+
+def _everywhere(tmp_path: Path) -> tuple[Places, list[str]]:
+    """A profile with every fake key, and a weak password, in every place a key can stand."""
+    p = places(tmp_path)
+    put(home(p) / ".claude" / "settings.json", HOOKED)
+    password = "Sum" + "mer" + "2026"
+    values = [fake for fake, _near in FAKES.values()]
+    servers: dict[str, Any] = {}
+    for index, value in enumerate([*values, password]):
+        first = value.split()[-1] if " " in value else value
+        servers[f"s{index}"] = {
+            "command": "uvx",
+            "args": [
+                "--from",
+                f"git+https://user:{first}@git.example.com/x.git",
+                "tool",
+                "--api-key",
+                value,
+                f"DB_PASSWORD={value}",
+            ],
+            "env": {"VALUE": value, "DB_PASSWORD": value},
+        }
+    put(home(p) / ".claude.json", {"mcpServers": servers})
+    return p, [*values, password]
+
+
+def _pieces(values: list[str]) -> list[str]:
+    """The parts of each value that are the secret (not words such as "client_secret")."""
+    return [
+        piece.strip("\"'")
+        for value in values
+        for piece in value.split()
+        if len(piece) >= 8 and any(c.isdigit() for c in piece)
+    ]
+
+
+def test_no_secret_in_any_place_is_ever_shown(tmp_path: Path) -> None:
+    p, values = _everywhere(tmp_path)
+    shown = json.dumps(inventory.check(p).as_dict())
+    for piece in _pieces(values):
+        assert piece not in shown
 
 
 def test_finding_ids_are_stable(tmp_path: Path) -> None:

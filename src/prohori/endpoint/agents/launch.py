@@ -13,6 +13,7 @@ import ntpath
 import re
 from dataclasses import dataclass
 
+from prohori.endpoint.agents import secrets
 from prohori.endpoint.guard import dlp
 
 #: Runners that fetch an npm package, as (program, words after it).
@@ -53,9 +54,10 @@ _EXACT_NPM = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)
 _EXACT_PY = re.compile(r"^(?:==|@)\s*[0-9][0-9A-Za-z.!+-]*$")
 _REMOTE = re.compile(r"^(?:git\+|git:|github:|gitlab:|bitbucket:|gist:|https?://|ssh://)", re.I)
 _SHELLS = frozenset({"cmd", "powershell", "pwsh", "sh", "bash"})
-_SECRET_OPTION = re.compile(
-    r"^--?[\w-]*(?:key|token|secret|password|passwd|auth|credential)[\w-]*$", re.I
-)
+#: The user name and password part of a web address (``https://user:token@host``).
+#: (Up to the last ``@`` before a space: a password may hold a ``/``, so more may go than
+#: needed, never less.)
+_USERINFO = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]{0,20}://)[^@\s]{1,200}@")
 
 
 @dataclass(frozen=True)
@@ -145,28 +147,38 @@ def package(command: str, args: list[str]) -> Package | None:
     if not spec or _local(spec):
         return None
     if _REMOTE.match(spec) or (registry == "npm" and "/" in spec and not spec.startswith("@")):
-        return Package(registry, spec, pinned=False, remote=True)  # a URL, or github user/repo
+        return Package(registry, clean(spec), pinned=False, remote=True)  # a URL, or user/repo
     pinned = _npm_pinned(spec) if registry == "npm" else _python_pinned(spec)
-    return Package(registry, spec, pinned=pinned, remote=False)
+    return Package(registry, clean(spec), pinned=pinned, remote=False)
+
+
+def clean(text: str) -> str:
+    """``text`` with secrets and the password part of web addresses redacted."""
+    return dlp.redact(_USERINFO.sub(r"\1[REDACTED]@", text))
 
 
 def shown(command: str, args: list[str], limit: int = 200) -> str:
     """The command line to show: any secret in it redacted, never printed."""
+    flagged: set[int] = set()
+    for found in secrets.find(args):
+        place = found.where[1 : found.where.find("]")]
+        if place.isdigit():
+            flagged.add(int(place))
     words = [command]
     hide_next = False
-    for arg in args:
-        if hide_next:
-            words.append("[REDACTED]")
-            hide_next = False
-            continue
+    for index, arg in enumerate(args):
         option, has_value, _value = arg.partition("=")
-        if _SECRET_OPTION.match(option):
-            if has_value:
-                words.append(f"{option}=[REDACTED]")
-            else:
-                words.append(arg)
-                hide_next = True
-            continue
-        words.append(arg)
-    line = dlp.redact(" ".join(words))
+        stripped = _USERINFO.sub(r"\1[REDACTED]@", arg)
+        if index in flagged and stripped != arg and not secrets.find([stripped]) and not hide_next:
+            words.append(stripped)  # only the password part of a web address
+        elif hide_next or (index in flagged and not has_value):
+            words.append("[REDACTED]")
+        elif has_value and (
+            index in flagged or secrets.SECRET_OPTION.match(option) or secrets.secret_name(option)
+        ):
+            words.append(f"{option}=[REDACTED]")
+        else:
+            words.append(arg)
+        hide_next = not has_value and bool(secrets.SECRET_OPTION.match(arg))
+    line = clean(" ".join(words))
     return line if len(line) <= limit else line[: limit - 1] + "…"

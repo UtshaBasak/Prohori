@@ -179,7 +179,7 @@ def test_the_shown_command_hides_secrets() -> None:
     assert key not in line
     assert "--api-key [REDACTED]" in line
     assert "--token=[REDACTED]" in line
-    assert "[REDACTED:github-token]" in line
+    assert "--note=[REDACTED]" in line
     assert launch.shown("x", ["a" * 300]).endswith("…")
 
 
@@ -245,7 +245,7 @@ def test_secrets_by_name_and_references() -> None:
                     "UNIX_TOKEN": "$MY_TOKEN",
                     "INPUT_TOKEN": "${input:token}",
                     "PLACEHOLDER_KEY": "your-api-key-here",
-                    "DB_PASSWORD": "hunter22",
+                    "DB_PASSWORD": "hun" + "ter" + "22",
                     "SHORT_TOKEN": "abc",
                     "MAX_TOKENS": "40960000000",
                     "TOKEN_FILE": "C:/keys/token.txt",

@@ -17,6 +17,7 @@ Only where it is and what kind it is are kept; the value itself never leaves thi
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import islice
 from typing import Any
 
 from prohori.endpoint.guard import dlp
@@ -84,8 +85,9 @@ _REFERENCE = re.compile(
 #: A path or a web address, not a secret (a password in a URL is found by its shape).
 _PLACE = re.compile(r"(?i)^(?:[a-z]:[\\/]|[/\\~.]|[a-z][a-z0-9+.-]*://)")
 _SCHEME = re.compile(r"(?i)^(?:bearer|basic|token|apikey)\s+")
-_SECRET_OPTION = re.compile(
-    r"^--?[\w-]*(?:key|token|secret|password|passwd|auth|credential)[\w-]*$", re.I
+#: A command-line option whose value is a secret (``--api-key``, ``--token``).
+SECRET_OPTION = re.compile(
+    r"^--?[\w-]{0,40}(?:key|token|secret|password|passwd|auth|credential)[\w-]{0,40}$", re.I
 )
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][\w.-]*$")
 MIN_LENGTH = 12
@@ -128,7 +130,7 @@ def _by_name(name: str, value: str) -> bool:
 
 
 def _check(where: str, name: str, value: str) -> Secret | None:
-    known = [h for h in dlp.find_secrets(value) if h.kind != "generic-secret"]
+    known = dlp.find_secrets(value)
     if known:
         return Secret(where, known[0].words, known[0].kind)
     if _by_name(name, value):
@@ -136,43 +138,66 @@ def _check(where: str, name: str, value: str) -> Secret | None:
     return None
 
 
-def _walk(node: object, where: str, name: str) -> Iterator[Secret]:
+#: How deep and how much of a parsed file is looked at (a crafted file cannot hang the check).
+MAX_DEPTH = 32
+MAX_NODES = 20_000
+MAX_FOUND = 100
+
+
+class _Budget:
+    def __init__(self) -> None:
+        self.left = MAX_NODES
+
+    def take(self) -> bool:
+        self.left -= 1
+        return self.left >= 0
+
+
+def _walk(node: object, where: str, name: str, depth: int, budget: _Budget) -> Iterator[Secret]:
+    if depth > MAX_DEPTH or not budget.take():
+        return
     if isinstance(node, dict):
         for key, value in node.items():
             path = f"{where}.{key}" if where else str(key)
-            yield from _walk(value, path, str(key))
+            yield from _walk(value, path, str(key), depth + 1, budget)
     elif isinstance(node, list):
-        hidden_next = False
-        for index, item in enumerate(node[:1000]):
-            path = f"{where}[{index}]"
-            if isinstance(item, str) and hidden_next:
-                found = _check(path, "--secret", item)
-                if found:
-                    yield found
-                hidden_next = False
-                continue
-            if isinstance(item, str):
-                option, has_value, value = item.partition("=")
-                if has_value and _ASSIGNMENT.match(option):  # set-env: ["NAME=value"]
-                    found = _check(path, option, value) or _check(path, name, value)
-                    if found:
-                        yield found
-                    continue
-                if _SECRET_OPTION.match(option):
-                    if has_value:
-                        found = _check(path, option, value)
-                        if found:
-                            yield found
-                    else:
-                        hidden_next = True
-                    continue
-            yield from _walk(item, path, name)
+        yield from _walk_list(node, where, name, depth, budget)
     elif isinstance(node, str):
         found = _check(where, name, node)
         if found:
             yield found
 
 
+def _walk_list(
+    node: list[object], where: str, name: str, depth: int, budget: _Budget
+) -> Iterator[Secret]:
+    hidden_next = False
+    for index, item in enumerate(node[:1000]):
+        path = f"{where}[{index}]"
+        if not isinstance(item, str):
+            hidden_next = False
+            yield from _walk(item, path, name, depth + 1, budget)
+            continue
+        if not budget.take():
+            return
+        found: Secret | None = None
+        option, has_value, value = item.partition("=")
+        if hidden_next:
+            found = _check(path, "--secret", item)
+            hidden_next = False
+        elif has_value and _ASSIGNMENT.match(option):  # set-env: ["NAME=value"]
+            found = _check(path, option, value) or _check(path, name, value)
+        elif SECRET_OPTION.match(option):
+            if has_value:
+                found = _check(path, option, value)
+            else:
+                hidden_next = True
+        else:
+            found = _check(path, name, item)
+        if found:
+            yield found
+
+
 def find(document: Any, where: str = "") -> list[Secret]:  # noqa: ANN401 - parsed config
     """The secrets written in a parsed configuration document, by where they are."""
-    return list(_walk(document, where, ""))[:100]
+    return list(islice(_walk(document, where, "", 0, _Budget()), MAX_FOUND))
