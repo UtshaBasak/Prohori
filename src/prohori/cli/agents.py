@@ -23,6 +23,7 @@ from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.agents import fixes, inventory
 from prohori.endpoint.agents.model import FileStatus, Inventory
+from prohori.endpoint.guard.registry import Registry
 from prohori.endpoint.os.windows import Completed
 from prohori.parsers import sanitize
 
@@ -122,15 +123,8 @@ def make_fixer() -> fixes.Fixer:
     """The fixer for this PC (replaced in tests)."""
     from prohori.endpoint.os.windows import WindowsOS
 
-    registry = None
-    env_changed = _no_broadcast
-    try:
-        from prohori.endpoint.guard.registry import WinRegistry
-
-        registry = WinRegistry()
-        env_changed = _broadcast_environment
-    except ImportError:
-        pass
+    registry = _user_registry()
+    env_changed = _broadcast_environment if registry is not None else _no_broadcast
     return fixes.Fixer(
         WindowsOS(runner=_no_runner, processes=object(), registry=None, lock=_no_lock),
         root=fixes.default_root(),
@@ -139,6 +133,16 @@ def make_fixer() -> fixes.Fixer:
         registry=registry,
         env_changed=env_changed,
     )
+
+
+def _user_registry() -> Registry | None:
+    """The real registry on Windows; ``None`` elsewhere (no environment fixes there)."""
+    from prohori.endpoint.guard.registry import WinRegistry
+
+    try:
+        return WinRegistry()
+    except ImportError:  # no winreg: not Windows
+        return None
 
 
 def _no_runner(args: list[str], *, env: Mapping[str, str] | None = None) -> Completed:
