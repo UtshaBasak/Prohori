@@ -20,6 +20,7 @@ from typing import Any
 
 from prohori.endpoint.agents import exposure, launch, secrets
 from prohori.endpoint.agents.context import MAX_PROJECTS, Context, Places
+from prohori.endpoint.agents.exposure import USER_ENVIRONMENT
 from prohori.endpoint.agents.model import (
     Agent,
     FileStatus,
@@ -66,9 +67,14 @@ def _f(
     why: str,
     fix: str,
     command: str = "",
+    *,
+    fix_kind: str = "",
+    target: tuple[str | int, ...] = (),
 ) -> None:
     ctx.findings.append(
-        Finding(kind, ctx.agent, risk, title, path, where, detail, why, fix, command)
+        Finding(
+            kind, ctx.agent, risk, title, path, where, detail, why, fix, command, fix_kind, target
+        )
     )
 
 
@@ -136,9 +142,12 @@ def _servers(
     *,
     shared: bool,
     wrap_command: bool = False,
+    pointer: tuple[str | int, ...] | None = None,
 ) -> None:
     """Check the MCP server entries under ``node``: where each comes from, per-server
-    auto-approval, secrets, and whether it runs behind Prohori's proxy."""
+    auto-approval, secrets, and whether it runs behind Prohori's proxy. ``pointer`` is where
+    ``node`` is in a strict JSON file that ``prohori agents fix`` may change."""
+    fixable = pointer is not None and isinstance(node, dict)
     unwrapped: list[str] = []
     for name, entry in _server_entries(node):
         place = f"{where}.{name}"
@@ -181,6 +190,10 @@ def _servers(
                 "copy you checked, and start that.",
             )
         elif found and not found.pinned:
+            index = found.index
+            if index is not None and wrapped:
+                index += _list(entry.get("args")).index("--") + 2
+            can_pin = fixable and index is not None and pointer is not None
             _f(
                 ctx,
                 Kind.UNPINNED_PACKAGE,
@@ -194,6 +207,8 @@ def _servers(
                 "look-alike name), it runs as you, with the agent's access.",
                 "Pin an exact version you trust (for example name@1.2.3 for npm or "
                 "name==1.2.3 for Python) and update it on purpose.",
+                fix_kind="pin" if can_pin else "",
+                target=(*(pointer or ()), name, "args", index or 0) if can_pin else (),
             )
         _per_server_approval(ctx, path, place, entry)
     if unwrapped:
@@ -211,6 +226,8 @@ def _servers(
             "Run local MCP servers behind Prohori's proxy (`prohori mcp wrap FILE --write` "
             "for Claude Code, Claude Desktop and Cursor files).",
             f'prohori mcp wrap "{path}"' if wrap_command else "",
+            fix_kind="wrap" if wrap_command and fixable else "",
+            target=pointer or () if wrap_command and fixable else (),
         )
 
 
@@ -259,8 +276,12 @@ def _mcp_file(
 ) -> Parsed | None:
     parsed = ctx.load(path, "jsonc", "mcp")
     if parsed is not None:
-        wrap = offer_wrap and key == "mcpServers" and _strict_json(parsed)
-        _servers(ctx, path, parsed.data.get(key), key, shared=shared, wrap_command=wrap)
+        strict = _strict_json(parsed)
+        wrap = offer_wrap and key == "mcpServers" and strict
+        pointer = (key,) if strict else None
+        _servers(
+            ctx, path, parsed.data.get(key), key, shared=shared, wrap_command=wrap, pointer=pointer
+        )
     return parsed
 
 
@@ -421,12 +442,21 @@ def _claude_state(ctx: Context, path: str) -> None:
     if state is None:
         return
     wrap = _strict_json(state)
-    _servers(ctx, path, state.data.get("mcpServers"), "mcpServers", shared=False, wrap_command=wrap)
+    _servers(
+        ctx,
+        path,
+        state.data.get("mcpServers"),
+        "mcpServers",
+        shared=False,
+        wrap_command=wrap,
+        pointer=("mcpServers",) if wrap else None,
+    )
     for name, project in _dict(state.data.get("projects")).items():
         servers = _dict(project).get("mcpServers")
         if servers:
             where = f"projects[{name}].mcpServers"
-            _servers(ctx, path, servers, where, shared=False, wrap_command=wrap)
+            pointer = ("projects", str(name), "mcpServers") if wrap else None
+            _servers(ctx, path, servers, where, shared=False, wrap_command=wrap, pointer=pointer)
 
 
 def claude_projects(places: Places) -> list[str]:
@@ -477,6 +507,8 @@ def claude_code(ctx: Context) -> list[str]:
             "Add the hooks printed by `prohori guard hook-config` to ~/.claude/settings.json "
             "(or to the administrators' managed-settings.json).",
             "prohori guard hook-config",
+            fix_kind="hook",
+            target=("hooks",),
         )
     return evidence
 
@@ -962,6 +994,8 @@ def ollama(ctx: Context) -> list[str]:
                 "Anyone on the same network (a cafe or office Wi-Fi) can use your models, "
                 "pull or delete them, and read what you ask them: Ollama has no password.",
                 "Remove OLLAMA_HOST, or set it to 127.0.0.1, then restart Ollama.",
+                fix_kind="loopback" if where == USER_ENVIRONMENT else "",
+                target=("OLLAMA_HOST",) if where == USER_ENVIRONMENT else (),
             )
     return evidence
 

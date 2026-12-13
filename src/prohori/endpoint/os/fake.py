@@ -281,6 +281,21 @@ class FakeOS:
         data = text.encode()
         self._files[_key(path)] = FakeFile(path, len(data), data=data)
 
+    def read_text(self, path: str, limit: int = 4 * 1024 * 1024) -> str:
+        self._record("read_text", path)
+        found = self._files.get(_key(path))
+        if found is None:
+            msg = f"no file {path}"
+            raise PathError(msg)
+        if len(found.data) > limit:
+            msg = f"{path} is larger than {limit} bytes"
+            raise PathError(msg)
+        return found.data.decode("utf-8")
+
+    def remove_file(self, path: str) -> None:
+        self._record("remove_file", path)
+        self._files.pop(_key(path), None)
+
     def set_execute_denied(self, path: str, denied: bool) -> None:
         self._record("set_execute_denied", path, denied)
         found = self._files.get(_key(path))

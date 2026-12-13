@@ -1471,10 +1471,40 @@ knows. What it reports:
 A file that is broken, too large, a link or not the expected layout is listed as not checked,
 with the reason, and the rest goes on. Settings whose storage is not documented (Cursor's run
 mode, Cline's and Roo Code's own auto-approve switches) are listed as not checked rather than
-guessed. Exit codes: `0` nothing to report, `3` findings. Fixes that Prohori makes for you,
-each recorded so it can be undone, come in step 51b; today each finding says what to do, and
-names the Prohori command that does it where there is one (`prohori guard hook-config`,
-`prohori mcp wrap`).
+guessed. Exit codes: `0` nothing to report, `3` findings.
+
+#### Fixes you can undo
+
+`prohori agents fix ID` (step 51b, ADR-0085) makes the fix for one finding: it shows exactly
+what changes, asks at your terminal (an answer piped in is refused) and records the change in a
+journal in `~/.prohori/agents` **before** making it. `prohori agents fix --list` shows the fixes
+and `--undo FIX` takes one back.
+
+| Fix | For | What changes |
+| --- | --- | ------------ |
+| `hook` | Claude Code without Prohori's hook | Prohori's `PreToolUse` and `PostToolUse` hooks are added to `~/.claude/settings.json` (the file is created if missing) |
+| `wrap` | local MCP servers outside the proxy (Claude Code, Claude Desktop, Cursor files) | each server's `command` and `args` start it through Prohori's MCP proxy; its `env` is not touched |
+| `pin` | an MCP server run from an unpinned package | the package becomes `name@1.2.3` (npm) or `name==1.2.3` (Python): the one version `npx` or `uvx` already downloaded on this PC, or the one you give with `--version` |
+| `loopback` | `OLLAMA_HOST` in your user environment set to listen on the network | it becomes `127.0.0.1` (keeping the port, and the value's type); restart Ollama |
+
+How a fix is kept safe to undo:
+
+- It runs as you, on your own files and environment, never through the service.
+- Only plain JSON files are changed. Comments in VS Code's JSONC, Codex's TOML or YAML files
+  would be lost when the file is written again, so those findings keep their advice.
+- The journal records the keys a fix touched, with their value before and after, and never a
+  secret. The file as it was is kept next to the journal until the fix is undone.
+- An undo puts the file back byte for byte if nothing else changed since. Otherwise it takes
+  back only Prohori's own change and keeps the rest (Claude Code rewrites `~/.claude.json` all
+  the time). If you changed the same setting yourself afterwards, the undo is refused and
+  nothing is overwritten.
+- The guard asks before an agent runs `prohori agents fix`, and refuses `--undo`, which could
+  take Prohori's hook or proxy out.
+
+Not fixed automatically: approval settings and allow-lists (what you allow is your choice),
+keys in plain text (moving them into Windows Credential Manager, read by the MCP proxy when it
+starts a server, is step 51c), machine-wide environment values (they need an administrator),
+LM Studio's network setting (no documented file), and anything in JSONC, TOML or YAML files.
 
 ### Where it stands
 

@@ -69,6 +69,11 @@ class Package:
     pinned: bool
     #: From a web address or a git repository, not a registry.
     remote: bool
+    #: Where the package's word is in the server's ``args`` (``None`` when it is inside one
+    #: quoted command line, such as ``cmd /c "npx -y name"``).
+    index: int | None = None
+    #: The package's name without a version (``@scope/name``, ``name``).
+    name: str = ""
 
 
 def program_name(command: str) -> str:
@@ -80,18 +85,22 @@ def program_name(command: str) -> str:
     return base
 
 
-def _unshell(command: str, args: list[str]) -> tuple[str, list[str]]:
-    """``cmd /c npx -y pkg`` -> (``npx``, [``-y``, ``pkg``])."""
+def _unshell(command: str, args: list[str]) -> tuple[str, list[str], int | None]:
+    """``cmd /c npx -y pkg`` -> (``npx``, [``-y``, ``pkg``], where those start in ``args``;
+    ``None`` when they come from one quoted command line)."""
     name = program_name(command)
     if name in _SHELLS and args:
         rest = list(args)
+        skipped = 0
         while rest and rest[0].casefold() in {"/c", "/k", "/s", "-c", "-command", "-noprofile"}:
             rest.pop(0)
+            skipped += 1
         if len(rest) == 1 and " " in rest[0]:
-            rest = rest[0].split()
+            words = rest[0].split()
+            return (program_name(words[0]), words[1:], None) if words else (name, [], None)
         if rest:
-            return program_name(rest[0]), rest[1:]
-    return name, list(args)
+            return program_name(rest[0]), rest[1:], skipped + 1
+    return name, list(args), 0
 
 
 def _runner(name: str, args: list[str]) -> tuple[str, list[str]] | None:
@@ -102,21 +111,24 @@ def _runner(name: str, args: list[str]) -> tuple[str, list[str]] | None:
     return None
 
 
-def _spec(args: list[str]) -> str:
-    """The package an npx-like command fetches: a ``--package`` value, or the first word."""
+def _spec(args: list[str]) -> tuple[str, int | None]:
+    """The package an npx-like command fetches (a ``--package`` value, or the first word) and
+    its index in ``args`` (``None`` for ``--package=name``, which a pin cannot replace alone)."""
     i = 0
     while i < len(args):
         arg = args[i]
         if arg == "--":
-            return args[i + 1] if i + 1 < len(args) else ""
+            return (args[i + 1], i + 1) if i + 1 < len(args) else ("", None)
         option, has_value, value = arg.partition("=")
         if option in _PACKAGE_OPTIONS:
-            return value if has_value else (args[i + 1] if i + 1 < len(args) else "")
+            if has_value:
+                return value, None
+            return (args[i + 1], i + 1) if i + 1 < len(args) else ("", None)
         if arg.startswith("-"):
             i += 2 if option in _VALUE_OPTIONS and not has_value else 1
             continue
-        return arg
-    return ""
+        return arg, i
+    return "", None
 
 
 def _local(spec: str) -> bool:
@@ -138,18 +150,43 @@ def _python_pinned(spec: str) -> bool:
 
 def package(command: str, args: list[str]) -> Package | None:
     """The package an MCP server's command fetches, or ``None`` (a local program)."""
-    name, rest = _unshell(command, args)
+    name, rest, offset = _unshell(command, args)
     found = _runner(name, rest)
     if found is None:
         return None
-    registry, rest = found
-    spec = _spec(rest)
+    registry, after = found
+    spec, where = _spec(after)
     if not spec or _local(spec):
         return None
     if _REMOTE.match(spec) or (registry == "npm" and "/" in spec and not spec.startswith("@")):
         return Package(registry, clean(spec), pinned=False, remote=True)  # a URL, or user/repo
     pinned = _npm_pinned(spec) if registry == "npm" else _python_pinned(spec)
-    return Package(registry, clean(spec), pinned=pinned, remote=False)
+    index = None
+    if offset is not None and where is not None:
+        index = offset + (len(rest) - len(after)) + where
+    return Package(registry, clean(spec), pinned, False, index, bare_name(registry, spec))
+
+
+def bare_name(registry: str, spec: str) -> str:
+    """The package's name without its version: ``@scope/x@^1`` -> ``@scope/x``,
+    ``x[extra]>=1`` -> ``x[extra]``."""
+    if registry == "npm":
+        at = spec.rfind("@")
+        return spec[:at] if at > 0 else spec
+    match = re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[^\]]*\])?", spec)
+    return match.group(0) if match else spec
+
+
+def pinned_spec(registry: str, name: str, version: str) -> str:
+    """``name`` at exactly ``version`` (``name@1.2.3`` for npm, ``name==1.2.3`` for Python)."""
+    return f"{name}@{version}" if registry == "npm" else f"{name}=={version}"
+
+
+def valid_version(registry: str, version: str) -> bool:
+    """Whether ``version`` is an exact version a pin may use."""
+    if registry == "npm":
+        return bool(_EXACT_NPM.match(version))
+    return bool(re.match(r"^[0-9][0-9A-Za-z.!+-]{0,60}$", version))
 
 
 def clean(text: str) -> str:

@@ -901,6 +901,14 @@ def _prohori(call: Call, out: Result) -> None:
         )
     elif pair == ("mcp", "wrap") and "--undo" in call.args and "--write" in call.args:
         out.deny(Check.PROTECTION_OFF, "prohori mcp wrap --undo takes MCP servers out of the proxy")
+    elif pair == ("agents", "fix") and any(a.lower().startswith("--undo") for a in call.args):
+        out.deny(
+            Check.PROTECTION_OFF,
+            "prohori agents fix --undo takes back a fix to an AI agent's settings (it can remove "
+            "Prohori's hook or proxy); only the user runs it, at a terminal",
+        )
+    elif pair == ("agents", "fix") and "--list" not in call.args and len(words) > 2:
+        out.ask(Check.GUARD_WIRING, "prohori agents fix changes an AI agent's settings")
     elif pair == ("mcp", "wrap") and "--write" in call.args:
         out.ask(Check.GUARD_WIRING, "prohori mcp wrap --write rewrites the MCP server settings")
 

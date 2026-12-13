@@ -726,4 +726,5 @@ def test_as_dict_round_trip_shape(tmp_path: Path) -> None:
         "why",
         "fix",
         "command",
+        "fix_kind",
     }
