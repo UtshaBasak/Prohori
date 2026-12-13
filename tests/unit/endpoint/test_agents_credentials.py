@@ -5,6 +5,7 @@ proxy reading them when it starts a server, and the fix with its undo, on ``Fake
 credential store in memory. No test here touches the real credential store."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -258,3 +259,120 @@ def test_check_fix_check_undo_on_real_files(tmp_path: Path) -> None:
     assert GITHUB not in state.read_text(encoding="utf-8")
     f.undo(action)
     assert state.read_text(encoding="utf-8") == original
+
+
+# ---------------------------------------------------------------- the real store's wrapper
+
+
+class FakeKeyring:
+    """``keyring``'s three calls, in memory; ``broken`` makes each one fail like a backend."""
+
+    def __init__(self, *, broken: bool = False) -> None:
+        self.stored: dict[tuple[str, str], str] = {}
+        self.broken = broken
+
+    def _check(self) -> None:
+        if self.broken:
+            msg = "backend error"
+            raise RuntimeError(msg)
+
+    def get_password(self, service: str, name: str) -> str | None:
+        self._check()
+        return self.stored.get((service, name))
+
+    def set_password(self, service: str, name: str, secret: str) -> None:
+        self._check()
+        self.stored[(service, name)] = secret
+
+    def delete_password(self, service: str, name: str) -> None:
+        self._check()
+        del self.stored[(service, name)]
+
+
+def test_the_keyring_wrapper(monkeypatch: pytest.MonkeyPatch) -> None:
+    backend = FakeKeyring()
+    monkeypatch.setattr(credentials.KeyringCredentials, "_keyring", lambda _self: backend)
+    store = credentials.KeyringCredentials()
+    assert store.get("a") is None
+    store.set("a", GITHUB)
+    assert backend.stored == {(credentials.SERVICE, "a"): GITHUB}
+    assert store.get("a") == GITHUB
+    store.delete("a")
+    store.delete("a")  # already gone: nothing happens
+    assert backend.stored == {}
+
+
+def test_the_keyring_wrapper_hides_backend_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        credentials.KeyringCredentials, "_keyring", lambda _self: FakeKeyring(broken=True)
+    )
+    store = credentials.KeyringCredentials()
+    calls: list[tuple[Callable[[], object], str]] = [
+        (lambda: store.get("a"), "refused the read: RuntimeError"),
+        (lambda: store.set("a", GITHUB), "refused the write: RuntimeError"),
+        (lambda: store.delete("a"), "refused the removal: RuntimeError"),
+    ]
+    for call, words in calls:
+        with pytest.raises(CredentialError, match=words) as raised:
+            call()
+        assert GITHUB not in str(raised.value)
+
+
+def test_without_keyring_the_store_says_what_to_install(monkeypatch: pytest.MonkeyPatch) -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_keyring(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "keyring":
+            raise ImportError(name)
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.undo()  # the autouse guard replaced _keyring; this test needs the real one
+    monkeypatch.setattr(builtins, "__import__", no_keyring)
+    with pytest.raises(CredentialError, match="endpoint extra"):
+        credentials.KeyringCredentials().get("a")
+
+
+def test_an_undo_whose_store_fails_says_so(tmp_path: Path) -> None:
+    class Failing(MemoryCredentials):
+        fail_get = False
+        fail_delete = False
+
+        def get(self, name: str) -> str | None:
+            if self.fail_get:
+                msg = "the credential store refused the read: X"
+                raise CredentialError(msg)
+            return super().get(name)
+
+        def delete(self, name: str) -> None:
+            if self.fail_delete:
+                msg = "the credential store refused the removal: X"
+                raise CredentialError(msg)
+            super().delete(name)
+
+    fake = FakeOS()
+    fake.write_text(
+        STATE, _file({"command": "node", "args": ["s.js"], "env": {"GITHUB_TOKEN": GITHUB}})
+    )
+    store = Failing()
+    f = make(tmp_path, fake, store)
+    action = f.apply(f.plan(finding("credential", STATE, TARGET), places(tmp_path)))
+    store.fail_get = True
+    with pytest.raises(FixError, match="refused the read"):
+        f.undo(action)
+    store.fail_get = False
+    store.fail_delete = True
+    with pytest.raises(FixError, match="its copy in the store stays"):
+        f.undo(action)
+    assert GITHUB in fake.read_text(STATE)
+
+
+def test_the_fixer_for_this_pc(monkeypatch: pytest.MonkeyPatch) -> None:
+    from prohori.cli import agents as agents_cli
+
+    made = agents_cli.make_fixer()
+    assert isinstance(made.credentials, credentials.KeyringCredentials)
+    assert made.python
+    with pytest.raises(RuntimeError, match="does not use this registry"):
+        made.os.registry_read("HKCU\\x\\y")

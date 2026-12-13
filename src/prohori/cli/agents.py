@@ -127,7 +127,7 @@ def make_fixer() -> fixes.Fixer:
     registry = _user_registry()
     env_changed = _broadcast_environment if registry is not None else _no_broadcast
     return fixes.Fixer(
-        WindowsOS(runner=_no_runner, processes=object(), registry=None, lock=_no_lock),
+        WindowsOS(runner=_no_runner, processes=object(), registry=_NoRegistry(), lock=_no_lock),
         root=fixes.default_root(),
         python=sys.executable,
         hook_settings=guard_cli.hook_settings(sys.executable),
@@ -154,6 +154,29 @@ def _no_runner(args: list[str], *, env: Mapping[str, str] | None = None) -> Comp
 
 def _no_lock() -> None:
     return None
+
+
+class _NoRegistry:
+    """The fixes change the registry through :class:`~prohori.endpoint.guard.registry.Registry`
+    (typed values), never through the response engine's string-only one."""
+
+    def _refuse(self) -> None:
+        msg = "agents fix does not use this registry"
+        raise RuntimeError(msg)
+
+    def read(self, path: str) -> str | None:
+        self._refuse()
+        return path
+
+    def write(self, path: str, data: str) -> None:
+        self._refuse()
+
+    def delete(self, path: str) -> None:
+        self._refuse()
+
+    def values(self, key: str) -> list[tuple[str, str]]:
+        self._refuse()
+        return [(key, key)]
 
 
 def _no_broadcast() -> None:
