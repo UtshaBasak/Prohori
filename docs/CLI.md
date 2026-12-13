@@ -30,6 +30,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori checkup fix ID` / `--undo ID`](#prohori-checkup) | Make one fix of the checkup through the service (administrator prompt), or undo it |
 | [`prohori scan FILE...`](#prohori-scan) | Look for hidden instructions aimed at an AI agent in saved pages and files; exit code 3 when found |
 | [`prohori mcp wrap` / `pins` / `approve`](#prohori-mcp) | Run MCP servers behind Prohori's proxy, list their pinned tools, approve a change |
+| [`prohori agents check`](#prohori-agents) | Which AI agents and AI apps are on this PC and what in their setup is risky; read-only |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard hook-config`](#prohori-guard) | Print the Claude Code settings that run the guard (writes nothing) |
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
@@ -419,6 +420,24 @@ your terminal (an answer piped in is refused, exit code `4`) and pins the tools 
 listed when the server was suspended; the agent sees them from its next session. The proxy itself is
 `python -m prohori.endpoint.mcp.run --name NAME -- COMMAND...`, which `wrap` writes. See
 [ENDPOINT.md](ENDPOINT.md#mcp-servers).
+
+## `prohori agents`
+
+```bash
+prohori agents check [--project DIR]... [--details] [-f table|json]
+```
+
+`check` looks for Claude Code, Claude Desktop, Cursor, Windsurf / Devin Desktop, VS Code (with
+GitHub Copilot, Cline, Roo Code and Continue), Codex CLI, Gemini CLI, Aider, Ollama and
+LM Studio in the places their documentation names, and reports settings that skip approval,
+allow-lists that allow anything, MCP servers fetched from an unpinned package or a web address,
+keys in plain text (shown only as `[REDACTED:kind]`), Claude Code without Prohori's hook, MCP
+servers outside Prohori's proxy, model servers open to the network, and agent files other users
+may change. Each finding says why it matters and what to do. The current folder, each
+`--project` and the projects Claude Code knows are checked; `--details` also lists each agent's
+MCP servers and what showed it is there. It only reads, as you. A file it cannot read or
+understand is listed as not checked. Exit codes: `0` nothing to report, `3` findings, `2`
+invalid usage. See [ENDPOINT.md](ENDPOINT.md#ai-setup-checkup).
 
 ## `prohori enrich`
 

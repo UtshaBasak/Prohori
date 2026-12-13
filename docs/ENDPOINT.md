@@ -893,7 +893,9 @@ change, what it is about to change is copied into a [snapshot](#snapshots-and-ro
 hashes (S3.2, S3.4; step 49a, ADR-0078). Passwords and keys are kept from
 [leaving in what the agent sends](#secrets) (S3.5; step 49b, ADR-0079), and the files the agent
 trusts, its instructions, memory and the hook's settings, are
-[checked against approved copies](#the-agents-own-files) (S3.8; step 49c, ADR-0080).
+[checked against approved copies](#the-agents-own-files) (S3.8; step 49c, ADR-0080). The
+[AI setup checkup](#ai-setup-checkup) shows which agents are on the PC and what in their setup
+is risky (step 51a, ADR-0084).
 
 ### Adding it to Claude Code
 
@@ -1415,6 +1417,64 @@ that can be told to run its commands through it:
 - Refused: nothing runs and the exit code is 4. Asked: you answer at the terminal; an answer
   piped in, as a program would send, is refused. A delete it asks about is staged instead.
 - `--session NAME` (default `exec`) is the name the velocity breaker counts under.
+
+### AI setup checkup
+
+`prohori agents check` (step 51a, ADR-0084) lists the AI agents and AI apps on this PC, what
+each may do without asking, which MCP servers they start, and what in that setup is risky. It
+only reads, as you: your own agent settings are what matter. A password or key found in a file
+is never printed, only where it is and what kind (`[REDACTED:github-token]`).
+
+| Tool | What is read |
+| ---- | ------------ |
+| Claude Code | `~/.claude/settings.json`, `managed-settings.json`, each project's `.claude/settings.json` and `settings.local.json`, the MCP entries of `~/.claude.json` (nothing else in it), `.mcp.json` |
+| Claude Desktop | `claude_desktop_config.json`, for both the normal and the Microsoft Store install |
+| Cursor | `~/.cursor/mcp.json` and the project's, `permissions.json`, the Cursor CLI's `cli-config.json` and `cli.json` |
+| Windsurf / Devin Desktop | `~/.codeium/windsurf/mcp_config.json`, `%APPDATA%\devin\mcp_config.json` and `config.json`, the project's `.devin` files |
+| VS Code (and Insiders) | the user `settings.json` (agent approval settings), the user and profile `mcp.json`, the project's `.vscode/mcp.json` |
+| GitHub Copilot | `~/.copilot/mcp-config.json` |
+| Cline, Roo Code | their MCP settings files (and `.roo/mcp.json`) |
+| Continue | `~/.continue/config.yaml` (or `config.json`), the project's `.continue/mcpServers` |
+| Codex CLI | `~/.codex/config.toml` (or `CODEX_HOME`), the project's `.codex/config.toml` |
+| Gemini CLI | `~/.gemini/settings.json`, the system settings, the project's `.gemini/settings.json` |
+| Aider | `.aider.conf.yml` in your home folder and the project |
+| Ollama, LM Studio | `OLLAMA_HOST` (this prompt, your user and the PC's environment), LM Studio's `mcp.json`, and the PC's listening sockets |
+
+The project folders are the current folder, any given with `--project`, and those Claude Code
+knows. What it reports:
+
+- **Approval skipped**: Claude Code's `bypassPermissions` or `auto` mode (counted lower in
+  project files, which current versions ignore for these modes), `acceptEdits`,
+  `skipDangerousModePermissionPrompt`, `autoAllowBashIfSandboxed`,
+  `enableAllProjectMcpServers`; VS Code's `chat.tools.global.autoApprove`; Codex's
+  `approval_policy = "never"` (high with `danger-full-access`); Devin's `bypass` and
+  `autonomous` modes; Gemini CLI's `auto_edit` and trusted MCP servers; Cline's `autoApprove`
+  and Roo Code's `alwaysAllow` tools; MCP tools set to `approve` in Codex; Aider's
+  `yes-always`.
+- **Allow-lists that mean anything**: `Bash`, `Bash(*)`, `Shell(*)`, `Exec(*)`, a `*` terminal
+  rule or a `/.*/` VS Code rule, `run_shell_command` with no command named, `mcp__*` and `*:*`.
+- **MCP servers from an unpinned package** (`npx -y name`, `uvx name`, `pnpm dlx`, `bunx`,
+  `pipx run`, also behind `cmd /c`), **or from a web address or git repository**.
+- **Keys in plain text** in `env`, `headers`, arguments such as `--api-key`, Codex's model
+  providers, Continue's models and Aider's settings: a value of a kind the secret scanner knows
+  (step 49b), or a random-looking value under a secret's name. A reference (`${VAR}`,
+  `${env:VAR}`, `${input:id}`, `%VAR%`) is not a key. One in a project file counts higher: it
+  may be committed.
+- **Missing protection**: Claude Code without Prohori's hook in any settings layer, and local
+  MCP servers not behind the MCP proxy (one finding per file).
+- **Model servers open to the network**: `OLLAMA_HOST` set to listen beyond this PC, or Ollama,
+  LM Studio or a llama.cpp server listening on every interface.
+- **Agent files other users may change**: instruction, memory and settings files whose access
+  list lets Everyone, Users, Authenticated Users or Guests write them (one finding per folder).
+  Folders on a second drive often allow this by default.
+
+A file that is broken, too large, a link or not the expected layout is listed as not checked,
+with the reason, and the rest goes on. Settings whose storage is not documented (Cursor's run
+mode, Cline's and Roo Code's own auto-approve switches) are listed as not checked rather than
+guessed. Exit codes: `0` nothing to report, `3` findings. Fixes that Prohori makes for you,
+each recorded so it can be undone, come in step 51b; today each finding says what to do, and
+names the Prohori command that does it where there is one (`prohori guard hook-config`,
+`prohori mcp wrap`).
 
 ### Where it stands
 

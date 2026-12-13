@@ -10,6 +10,7 @@ from typing import Annotated
 
 import typer
 
+from prohori.cli.agents import agents_app
 from prohori.cli.audit import audit_app
 from prohori.cli.checkup import checkup_app
 from prohori.cli.demo import demo_command
@@ -107,6 +108,7 @@ app.add_typer(service_app)
 app.add_typer(checkup_app)
 app.add_typer(guard_app)
 app.add_typer(mcp_app)
+app.add_typer(agents_app)
 
 
 def main() -> None:
