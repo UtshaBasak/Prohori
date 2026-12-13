@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The AI setup checkup on a real Windows runner (step 51a).
+
+Runs only on a disposable GitHub Windows runner (see ``conftest.py``). It builds fake agent
+configurations in a temporary profile, gives one file a real "Everyone may write" access entry,
+listens on a local port, and runs ``prohori agents check`` with the profile's folders pointed at
+the temporary one. Nothing outside the temporary folder is changed.
+"""
+
+import sys
+
+assert sys.platform == "win32"
+
+import json
+import os
+import socket
+import subprocess
+from pathlib import Path
+
+from tests.unit.endpoint.test_guard_dlp import GITHUB
+
+from prohori.endpoint.agents import exposure
+from prohori.endpoint.agents.context import _saved_env
+
+
+def _put(path: Path, content: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = content if isinstance(content, str) else json.dumps(content)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_a_real_access_list_with_everyone_writing(tmp_path: Path) -> None:
+    path = tmp_path / "CLAUDE.md"
+    path.write_text("instructions", encoding="utf-8")
+    assert exposure.writers(str(path)) == []
+    subprocess.run(["icacls", str(path), "/grant", "*S-1-1-0:(W)"], check=True, capture_output=True)
+    assert exposure.writers(str(path)) == ["Everyone"]
+
+
+def test_the_sockets_and_the_registry_are_read() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        found = exposure.listeners()
+    assert found is not None
+    mine = [item for item in found if item.port == port]
+    assert mine
+    assert mine[0].program.casefold().startswith("python")
+    assert not exposure.is_open(mine[0].address)
+    path = _saved_env("Path")
+    assert any(label == "the PC's environment" for label, _value in path)
+
+
+def test_the_command_on_a_fake_profile(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    project = tmp_path / "project"
+    appdata = home / "AppData" / "Roaming"
+    local = home / "AppData" / "Local"
+    _put(home / ".claude" / "settings.json", {"permissions": {"defaultMode": "bypassPermissions"}})
+    _put(
+        home / ".claude.json",
+        {
+            "mcpServers": {
+                "gh": {
+                    "command": "npx",
+                    "args": ["-y", "gh-server"],
+                    "env": {"GITHUB_TOKEN": GITHUB},
+                }
+            },
+            "projects": {str(project): {}},
+        },
+    )
+    _put(
+        appdata / "Code" / "User" / "settings.json",
+        '{\n // mine\n "chat.tools.global.autoApprove": true,\n}',
+    )
+    _put(
+        home / ".codex" / "config.toml",
+        'approval_policy = "never"\nsandbox_mode = "danger-full-access"\n',
+    )
+    _put(project / "CLAUDE.md", "instructions")
+    subprocess.run(
+        ["icacls", str(project / "CLAUDE.md"), "/grant", "*S-1-1-0:(W)"],
+        check=True,
+        capture_output=True,
+    )
+    env = {
+        **os.environ,
+        "USERPROFILE": str(home),
+        "HOME": str(home),
+        "APPDATA": str(appdata),
+        "LOCALAPPDATA": str(local),
+        "OLLAMA_HOST": "0.0.0.0",  # noqa: S104 - what is tested
+    }
+    (local / "Programs" / "Ollama").mkdir(parents=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "prohori", "agents", "check", "-f", "json"],
+        cwd=project,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 3, result.stderr
+    assert GITHUB not in result.stdout
+    data = json.loads(result.stdout)
+    agents = {a["id"] for a in data["agents"]}
+    assert {"claude-code", "vscode", "codex", "ollama"} <= agents
+    kinds = {(f["agent"], f["kind"]) for f in data["findings"]}
+    assert ("claude-code", "auto-approve") in kinds
+    assert ("claude-code", "plain-secret") in kinds
+    assert ("claude-code", "unpinned-package") in kinds
+    assert ("claude-code", "no-guard-hook") in kinds
+    assert ("vscode", "auto-approve") in kinds
+    assert ("codex", "auto-approve") in kinds
+    assert ("ollama", "open-model-server") in kinds
+    writable = [f for f in data["findings"] if f["kind"] == "writable-by-others"]
+    assert [(f["path"], f["detail"]) for f in writable] == [(str(project), "Everyone")]
+    print(json.dumps(data["summary"]))

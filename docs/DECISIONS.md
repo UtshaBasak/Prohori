@@ -4174,3 +4174,64 @@ are in the user's home folder, where a program running as the user (the MCP serv
 included) could rewrite them, so S4.2 is marked partial until the service keeps them. The proxy
 stops the server when it ends normally (on Windows with the processes it started); if the proxy
 is killed, the server may go on.
+
+## ADR-0084: The AI setup checkup (step 51, part A)
+
+**Context.** Most risk in an AI agent's setup sits in a few settings nobody looks at again:
+a mode that skips approval, an allow-list entry that allows any command, an MCP server
+downloaded at its newest version on every start, a key pasted into a configuration file, a
+local model server listening on the network. Step 51 asks for one command that finds these
+for every common agent, with a fix for each that can be undone. Each tool keeps its settings
+in its own files and formats, and they change between versions.
+
+**Decision.**
+
+- **Split in two.** 51a is the read-only check, `prohori agents check`. 51b adds the fixes,
+  each recorded in the response engine's journal and undoable, round-tripped on `FakeOS`. Until
+  then a finding names only Prohori commands that exist and work for that file:
+  `prohori guard hook-config`, and `prohori mcp wrap` for strict-JSON files with top-level
+  `mcpServers` (Claude Code, Claude Desktop, Cursor), not for JSONC, VS Code's `servers` or TOML.
+- **Only documented places and keys.** The places were checked against each tool's
+  documentation or source on 13 December 2026: Claude Code (code.claude.com/docs: settings,
+  permission modes, MCP, managed settings), Claude Desktop (modelcontextprotocol.io; the
+  Microsoft Store path from user reports), Cursor (cursor.com/docs, which now redirects to
+  docs.grok.com), Windsurf and Devin Desktop (docs.devin.ai), VS Code
+  (code.visualstudio.com/docs/agents), Cline (docs.cline.bot), Roo Code, Continue
+  (docs.continue.dev), Codex (developers.openai.com/codex), Gemini CLI (its repository's
+  configuration reference), Aider (aider.chat/docs/config), Ollama (its repository's Windows
+  and FAQ pages) and LM Studio (lmstudio.ai/docs). The Cursor redirect and the Windsurf rename
+  were each seen in one place, so the old paths are read as well as the new.
+- **Not documented, not guessed.** Cursor's run mode, Cline's and Roo Code's own auto-approve
+  switches live in the apps' databases; they are listed as not checked. Ollama's "Expose to the
+  network" switch and LM Studio's "Serve on Local Network" have no documented file, so both are
+  found from the PC's listening sockets (`psutil`), and Ollama also from `OLLAMA_HOST` in this
+  prompt, the user's and the PC's environment (read from the registry).
+- **Files are not trusted.** Each format has its own parser (JSON, JSONC with comments and
+  trailing commas, TOML, YAML with `safe_load`); a link is not followed; a file over 4 MB, not
+  UTF-8 or not a set of settings is listed as not checked with the reason; unknown keys are
+  ignored. Of `~/.claude.json`, Claude Code's state file, only the MCP entries are read.
+- **Secrets are found, never shown.** A value of a kind the step 49b scanner knows, anywhere;
+  or a random-looking value (12+ characters, 3+ bits of entropy; passwords from 6) under a
+  setting whose name says secret, split into words so `MAX_TOKENS` and `apiKeyHelper` are not.
+  References (`${VAR}`, `${env:VAR}`, `${input:id}`, `%VAR%`, an environment variable's name)
+  and placeholders are not keys. Only the place and kind are kept. A key in a project file
+  counts high, since the file may be committed.
+- **Unpinned means not an exact version.** `npx`, `pnpm dlx`, `yarn dlx`, `bunx`, `npm exec`,
+  `uvx`, `uv tool run` and `pipx run`, also behind `cmd /c`, are read for the package; an npm
+  spec is pinned at an exact semantic version, a Python one at `==` or `@` a version. Git
+  repositories, web addresses and `user/repo` are an unknown source; local paths are fine.
+- **Risk follows reach.** Claude Code's `bypassPermissions` and `auto` count lower in project
+  files, which current versions ignore for those modes. The guard hook is missing only if no
+  settings layer (user, managed, project, local) has it. Writable agent files and unwrapped MCP
+  servers are one low finding per folder or file, so a project on a second drive (where
+  Authenticated Users may write by default) does not flood the list.
+
+**Consequences.** Synthetic profiles for every supported tool are built in a temporary folder
+at test time, with fake keys of every kind assembled from pieces, and no key appears in any
+output. A live test on the Windows runner reads a real access list (a file given Everyone
+write), real sockets and the registry, and runs the command against a fake profile. On a
+development PC it found seven agents and three findings; the check itself took 0.25 s. Not covered:
+settings kept in app databases; global extension settings of Cline and Roo; Docker images in
+MCP commands; `.env` files (not agent configuration, and reading the user's own would show
+them nothing new); credentials the tools store themselves (`.credentials.json`, `auth.json`);
+the folder above a writable file; agents not listed here.

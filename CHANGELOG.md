@@ -47,6 +47,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   deny), and results with signs of hidden instructions get a warning first. `prohori mcp wrap
   FILE [--write] [--undo]` wraps the entries in `.mcp.json` or `~/.claude.json`; `prohori mcp
   pins` lists them. The guard refuses an agent approving servers or taking them out of the proxy.
+- The AI setup checkup (ADR-0084): `prohori agents check [-f json]` lists the AI agents and AI
+  apps on the PC (Claude Code, Claude Desktop, Cursor, Windsurf / Devin Desktop, VS Code with
+  GitHub Copilot, Cline, Roo Code and Continue, Codex CLI, Gemini CLI, Aider, Ollama, LM Studio)
+  from the places their documentation names, and reports settings that skip approval,
+  allow-lists that allow any command, MCP servers run from an unpinned package or a web address,
+  keys in plain text (shown only as `[REDACTED:kind]`), Claude Code without Prohori's hook, MCP
+  servers outside the proxy, model servers listening on the network and agent files other users
+  may change, each with why it matters and what to do. Read-only; broken or unknown files are
+  listed as not checked (exit code 3 when something is found).
 - Content from outside (ADR-0082): the hidden-instruction scanner reads web pages, files and
   tool output more closely (hidden HTML text addressed to an AI, comments addressing an AI,
   base64 that decodes to an instruction, `data:` links carrying text, invisible characters
