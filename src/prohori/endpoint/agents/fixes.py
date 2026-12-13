@@ -40,7 +40,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from prohori.endpoint.agents import launch
+from prohori.endpoint.agents import credentials, launch
 from prohori.endpoint.agents.context import Places
 from prohori.endpoint.agents.model import Finding
 from prohori.endpoint.audit import AuditLog, read_records
@@ -50,7 +50,7 @@ from prohori.endpoint.mcp import config as mcp_config
 from prohori.endpoint.os.base import OperatingSystem, PathError
 from prohori.endpoint.response.journal import ActionRecord, JournalState, Phase, State, replay
 
-FIX_KINDS = ("hook", "wrap", "pin", "loopback")
+FIX_KINDS = ("hook", "wrap", "pin", "loopback", "credential")
 _MISSING: Any = object()
 _INDENT = re.compile(r"^\{\s*\n([ \t]+)\S", re.S)
 
@@ -167,11 +167,21 @@ def _apply(
                 msg = f"MCP server {pointer[-1]!r} changed since it was checked"
                 raise FixError(msg)
             _set(doc, pointer, mcp_config.wrap_entry(str(pointer[-1]), current, python))
+        elif op["op"] == "credential":
+            if not isinstance(current, str) or credentials.referenced(current):
+                msg = f"{_show(pointer)} changed since it was checked; run the check again"
+                raise FixError(msg)
+            _set(doc, pointer, credentials.reference(op["account"]))
 
 
-def _reverse(doc: dict[str, Any], ops: list[dict[str, Any]]) -> None:
+def _reverse(
+    doc: dict[str, Any],
+    ops: list[dict[str, Any]],
+    secret_for: Callable[[str], str] | None = None,
+) -> None:
     """Undo ``ops`` on ``doc``, newest first; raises :class:`FixError` when a key no longer
-    holds what Prohori wrote (nothing is then changed)."""
+    holds what Prohori wrote (nothing is then changed). ``secret_for`` reads a moved key back
+    from the credential store."""
     for op in reversed(ops):
         pointer = list(op["pointer"])
         current = _get(doc, pointer)
@@ -195,6 +205,11 @@ def _reverse(doc: dict[str, Any], ops: list[dict[str, Any]]) -> None:
                 msg = f"MCP server {pointer[-1]!r} is no longer behind the proxy"
                 raise FixError(msg)
             _set(doc, pointer, mcp_config.unwrap_entry(current))
+        elif op["op"] == "credential":
+            if current != credentials.reference(op["account"]) or secret_for is None:
+                msg = f"{_show(pointer)} was changed after the fix; it is left as it is"
+                raise FixError(msg)
+            _set(doc, pointer, secret_for(op["account"]))
 
 
 def _show(pointer: list[Any]) -> str:
@@ -256,6 +271,7 @@ class Fixer:
         python: str,
         hook_settings: dict[str, Any],
         registry: Registry | None = None,
+        credential_store: credentials.Credentials | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         env_changed: Callable[[], None] = lambda: None,
     ) -> None:
@@ -264,6 +280,7 @@ class Fixer:
         self.python = python
         self.hook_settings = hook_settings
         self.registry = registry
+        self.credentials = credential_store
         self.clock = clock
         self.env_changed = env_changed
 
@@ -280,6 +297,8 @@ class Fixer:
             return self._plan_pin(finding, places, version)
         if kind == "loopback":
             return self._plan_loopback(finding)
+        if kind == "credential":
+            return self._plan_credential(finding)
         msg = "Prohori has no fix for this finding; do what it says under What to do"
         raise FixError(msg)
 
@@ -400,6 +419,45 @@ class Fixer:
             after="Restart Ollama (quit it from the tray and start it again) for this to apply.",
         )
 
+    def _plan_credential(self, finding: Finding) -> Plan:
+        if self.credentials is None:
+            msg = "the credential store is not available here"
+            raise FixError(msg)
+        doc = _parse(self._read(finding.path) or "")
+        pointer = list(finding.target)
+        value = _get(doc, pointer)
+        if not isinstance(value, str) or credentials.referenced(value):
+            msg = "the key is no longer where it was found; run the check again"
+            raise FixError(msg)
+        entry_pointer = pointer[:-2]
+        entry = _get(doc, entry_pointer)
+        if not isinstance(entry, dict) or not isinstance(entry.get("command"), str):
+            msg = "the key does not belong to a local MCP server"
+            raise FixError(msg)
+        server, var = str(entry_pointer[-1]), str(pointer[-1])
+        account = f"{server}/{var}/{uuid.uuid4().hex[:8]}"
+        ops: list[dict[str, Any]] = []
+        lines: list[str] = []
+        if not mcp_config.is_wrapped(entry):
+            ops.append({"op": "wrap", "pointer": entry_pointer})
+            lines.append(f"run MCP server {server!r} behind Prohori's proxy, which reads the key")
+        ops.append({"op": "credential", "pointer": pointer, "account": account})
+        lines.append(
+            f"store the value of env.{var} in Windows Credential Manager as "
+            f"{credentials.SERVICE!r} / {account!r}"
+        )
+        lines.append(f"env.{var} becomes {credentials.reference(account)}")
+        return Plan(
+            "credential",
+            finding.id,
+            finding.path,
+            tuple(lines),
+            tuple(ops),
+            after="The key may already have been copied from the file: replace it with a new one "
+            "where it was issued. To store the new key, undo this fix, put the new key in the "
+            "file and fix it again.",
+        )
+
     # ------------------------------------------------------------ the journal
 
     @contextmanager
@@ -427,9 +485,16 @@ class Fixer:
             return action_id
         before = self._read(plan.target, missing_ok=plan.kind == "hook")
         doc = _parse(before) if before is not None else {}
+        moving = {
+            op["account"]: _get(doc, list(op["pointer"]))
+            for op in plan.ops
+            if op["op"] == "credential"
+        }
         _apply(doc, list(plan.ops), self.python)
         after = _dump(doc, before)
-        backup = str(self.root / "backups" / f"{action_id}.json") if before is not None else ""
+        # No copy of a file a key is moved out of: it would keep the key on disk.
+        keep = before is not None and not moving
+        backup = str(self.root / "backups" / f"{action_id}.json") if keep else ""
         undo = {
             "kind": plan.kind,
             "path": plan.target,
@@ -441,9 +506,18 @@ class Fixer:
         }
 
         def write() -> None:
-            if before is not None:
-                self.os.write_text(backup, before)
-            self.os.write_text(plan.target, after)
+            stored: list[str] = []
+            try:
+                for account, secret in moving.items():
+                    self._store().set(account, str(secret))
+                    stored.append(account)
+                if backup and before is not None:
+                    self.os.write_text(backup, before)
+                self.os.write_text(plan.target, after)
+            except (OSError, PathError, credentials.CredentialError) as error:
+                for account in stored:  # the file still holds the key: take the copies away
+                    self._store().delete(account)
+                raise FixError(str(error)) from None
 
         with self._log() as log:
             self._intent(log, action_id, plan, undo)
@@ -474,6 +548,22 @@ class Fixer:
             )
             raise FixError(str(error)) from None
         log.append("action", {"id": action_id, "phase": Phase.DONE.value})
+
+    def _store(self) -> credentials.Credentials:
+        if self.credentials is None:
+            msg = "the credential store is not available here"
+            raise FixError(msg)
+        return self.credentials
+
+    def _secret(self, account: str) -> str:
+        try:
+            secret = self._store().get(account)
+        except credentials.CredentialError as error:
+            raise FixError(str(error)) from None
+        if secret is None:
+            msg = f"the key {account!r} is no longer in the credential store"
+            raise FixError(msg)
+        return secret
 
     def _set_env(self, data: str, env: dict[str, Any]) -> None:
         assert self.registry is not None  # noqa: S101 - planned only with a registry
@@ -538,8 +628,17 @@ class Fixer:
                 self.os.remove_file(backup)
                 return f"{path} is as it was before the fix"
         doc = _parse(current)
-        _reverse(doc, list(undo["ops"]))
+        _reverse(doc, list(undo["ops"]), self._secret)
         self.os.write_text(path, _dump(doc, current))
         if backup:
             self.os.remove_file(backup)
+        moved = [op["account"] for op in undo["ops"] if op["op"] == "credential"]
+        for account in moved:
+            try:
+                self._store().delete(account)
+            except credentials.CredentialError as error:
+                msg = f"the key is back in {path}, but its copy in the store stays: {error}"
+                raise FixError(msg) from None
+        if moved:
+            return f"the key is back in {path} and removed from the credential store"
         return f"Prohori's change to {path} was taken back; later changes were kept"

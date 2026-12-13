@@ -22,6 +22,7 @@ from prohori.cli import guard as guard_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.agents import fixes, inventory
+from prohori.endpoint.agents.credentials import KeyringCredentials
 from prohori.endpoint.agents.model import FileStatus, Inventory
 from prohori.endpoint.guard.registry import Registry
 from prohori.endpoint.os.windows import Completed
@@ -126,11 +127,12 @@ def make_fixer() -> fixes.Fixer:
     registry = _user_registry()
     env_changed = _broadcast_environment if registry is not None else _no_broadcast
     return fixes.Fixer(
-        WindowsOS(runner=_no_runner, processes=object(), registry=None, lock=_no_lock),
+        WindowsOS(runner=_no_runner, processes=object(), registry=_NoRegistry(), lock=_no_lock),
         root=fixes.default_root(),
         python=sys.executable,
         hook_settings=guard_cli.hook_settings(sys.executable),
         registry=registry,
+        credential_store=KeyringCredentials(),
         env_changed=env_changed,
     )
 
@@ -152,6 +154,29 @@ def _no_runner(args: list[str], *, env: Mapping[str, str] | None = None) -> Comp
 
 def _no_lock() -> None:
     return None
+
+
+class _NoRegistry:
+    """The fixes change the registry through :class:`~prohori.endpoint.guard.registry.Registry`
+    (typed values), never through the response engine's string-only one."""
+
+    def _refuse(self) -> None:
+        msg = "agents fix does not use this registry"
+        raise RuntimeError(msg)
+
+    def read(self, path: str) -> str | None:
+        self._refuse()
+        return path
+
+    def write(self, path: str, data: str) -> None:
+        self._refuse()
+
+    def delete(self, path: str) -> None:
+        self._refuse()
+
+    def values(self, key: str) -> list[tuple[str, str]]:
+        self._refuse()
+        return [(key, key)]
 
 
 def _no_broadcast() -> None:
@@ -209,7 +234,8 @@ def fix_command(
     """Fix one finding of `prohori agents check`, or undo a fix. The change is shown and you
     are asked at the terminal; it is recorded before it is made, so `--undo` can take it back.
     Fixes: add Prohori's hook to Claude Code, run MCP servers behind Prohori's proxy, pin an MCP
-    package's version, make Ollama listen on this PC only."""
+    package's version, make Ollama listen on this PC only, move an MCP server's key into Windows
+    Credential Manager."""
     fixer = make_fixer()
     if list_fixes or (finding_id is None and undo is None):
         _list_fixes(fixer, output)

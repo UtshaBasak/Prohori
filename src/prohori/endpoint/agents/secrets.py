@@ -80,7 +80,7 @@ _NOT_SECRET_WORDS = frozenset(
 )
 _REFERENCE = re.compile(
     r"\$\{[^}]*\}|^\$[A-Za-z_]\w*$|%[A-Za-z_]\w*%|\{env:[^}]*\}|^env:|^op://|^keychain:|"
-    r"^[A-Z][A-Z0-9_]{2,}$"
+    r"^[A-Z][A-Z0-9_]{2,}$|^prohori-credential:"
 )
 #: A path or a web address, not a secret (a password in a URL is found by its shape).
 _PLACE = re.compile(r"(?i)^(?:[a-z]:[\\/]|[/\\~.]|[a-z][a-z0-9+.-]*://)")
@@ -130,6 +130,8 @@ def _by_name(name: str, value: str) -> bool:
 
 
 def _check(where: str, name: str, value: str) -> Secret | None:
+    if value.startswith("prohori-credential:"):
+        return None  # a key Prohori moved into the credential store (step 51c)
     known = dlp.find_secrets(value)
     if known:
         return Secret(where, known[0].words, known[0].kind)

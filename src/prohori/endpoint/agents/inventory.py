@@ -97,9 +97,20 @@ def _list(value: object) -> list[Any]:
 # ---------------------------------------------------------------- shared checks
 
 
-def _secrets(ctx: Context, path: str, node: object, where: str, *, shared: bool) -> None:
-    """Report every plain-text secret under ``node`` (only its kind and place are kept)."""
+def _secrets(
+    ctx: Context,
+    path: str,
+    node: object,
+    where: str,
+    *,
+    shared: bool,
+    movable: Mapping[str, tuple[str | int, ...]] | None = None,
+) -> None:
+    """Report every plain-text secret under ``node`` (only its kind and place are kept).
+    ``movable`` maps the places of keys ``prohori agents fix`` can move into the credential
+    store to where they are in the file."""
     for found in secrets.find(node, where):
+        target = (movable or {}).get(found.where)
         risk = Risk.HIGH if shared else Risk.MEDIUM
         where_shared = (
             " This file sits in a project folder, so it may be committed and shared."
@@ -120,6 +131,8 @@ def _secrets(ctx: Context, path: str, node: object, where: str, *, shared: bool)
             "Keep the key in the Windows credential store or an environment variable and "
             "refer to it from the file (for example ${VAR}); then replace the key, since it "
             "may already have been copied.",
+            fix_kind="credential" if target else "",
+            target=target or (),
         )
 
 
@@ -151,9 +164,16 @@ def _servers(
     unwrapped: list[str] = []
     for name, entry in _server_entries(node):
         place = f"{where}.{name}"
-        _secrets(ctx, path, entry, place, shared=shared)
         kind = str(entry.get("type") or entry.get("transport") or "").casefold()
         remote = kind in _REMOTE_TYPES or any(k in entry for k in ("url", "httpUrl", "serverUrl"))
+        movable: dict[str, tuple[str | int, ...]] = {}
+        if wrap_command and fixable and not remote and isinstance(entry.get("command"), str):
+            movable = {
+                f"{place}.env.{var}": (*(pointer or ()), name, "env", var)
+                for var, value in _dict(entry.get("env")).items()
+                if isinstance(value, str)
+            }
+        _secrets(ctx, path, entry, place, shared=shared, movable=movable)
         if remote or not isinstance(entry.get("command"), str):
             ctx.servers.append(McpServer(ctx.agent, path, name, kind or "http"))
             continue
