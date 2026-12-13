@@ -46,12 +46,22 @@ def test_an_empty_jsonc_file_is_no_settings() -> None:
         ("jsonc", '{\n  "a": [1, 2\n}', "not valid JSON: line 3"),
         ("toml", "approval_policy = never", "not valid TOML"),
         ("yaml", "a: [1, 2\nb: c", "not valid YAML"),
-        ("json", "[" * 100_000 + "]" * 100_000, "nested too deeply"),
     ],
 )
 def test_broken_files_say_what_is_wrong(fmt: str, text: str, reason: str) -> None:
     with pytest.raises(read.Unreadable, match=reason):
         read.parse(text, fmt)
+
+
+def test_very_deep_nesting_is_refused_or_read() -> None:
+    # Python 3.14 reads it where older versions run out of stack; either is fine, since the
+    # walk over what was read is bounded (see the inventory tests).
+    text = "[" * 100_000 + "]" * 100_000
+    try:
+        parsed: object = read.parse(text, "json")
+    except read.Unreadable as why:
+        parsed = str(why)
+    assert parsed == "nested too deeply" or isinstance(parsed, list)
 
 
 def test_load_wants_a_mapping_and_reads_a_bom(tmp_path: Path) -> None:
