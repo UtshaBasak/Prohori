@@ -53,7 +53,7 @@ def test_risky_settings_are_shown_without_secrets(profile: Places) -> None:
     assert "MCP gh: npx -y gh-server" in out
     assert "[high] Claude Code starts with every permission check skipped" in out
     assert "[REDACTED:github-token]" in out
-    assert "Prohori can help: prohori guard hook-config" in out
+    assert "Prohori can fix it: prohori agents fix " in out
     assert "Prohori changed nothing" in out
     assert GITHUB not in out
 
@@ -112,3 +112,66 @@ def test_no_secret_in_the_table_or_json(tmp_path: Path, monkeypatch: pytest.Monk
     for piece in _pieces(values):
         assert piece not in table
         assert piece not in as_json
+
+
+# ---------------------------------------------------------------- prohori agents fix (step 51b)
+
+
+def _fixing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: bool) -> Places:
+    from prohori.cli import agents as agents_cli
+    from prohori.cli import guard as guard_cli
+    from prohori.cli.guard import hook_settings
+    from prohori.endpoint.agents.fixes import Fixer
+    from tests.unit.endpoint.test_agents_fixes import PYTHON, DiskOS
+
+    chosen = places(tmp_path)
+    monkeypatch.setattr(Places, "here", classmethod(lambda cls, projects=(): chosen))
+    fixer = Fixer(
+        DiskOS(), root=tmp_path / "agents", python=PYTHON, hook_settings=hook_settings(PYTHON)
+    )
+    monkeypatch.setattr(agents_cli, "make_fixer", lambda: fixer)
+    monkeypatch.setattr(guard_cli, "_confirm", lambda _question: answer)
+    return chosen
+
+
+def test_fix_shows_asks_makes_and_undoes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chosen = _fixing(tmp_path, monkeypatch, answer=True)
+    settings = Path(chosen.home) / ".claude" / "settings.json"
+    put(settings, {"permissions": {}})
+    check = runner.invoke(app, ["agents", "check", "-f", "json"])
+    (finding,) = [f for f in json.loads(check.output)["findings"] if f["fix_kind"] == "hook"]
+    table = runner.invoke(app, ["agents", "check"]).output
+    assert f"Prohori can fix it: prohori agents fix {finding['id']}" in table
+    made = runner.invoke(app, ["agents", "fix", finding["id"]])
+    assert made.exit_code == ExitCode.OK, made.output
+    assert "Prohori would change" in made.output
+    assert "add to hooks.PreToolUse" in made.output
+    action = made.output.split("--undo ")[1].split()[0]
+    assert "hooks" in json.loads(settings.read_text(encoding="utf-8"))
+    listed = runner.invoke(app, ["agents", "fix", "--list"]).output
+    assert action in listed
+    assert "active" in listed
+    undone = runner.invoke(app, ["agents", "fix", "--undo", action])
+    assert undone.exit_code == ExitCode.OK, undone.output
+    assert json.loads(settings.read_text(encoding="utf-8")) == {"permissions": {}}
+    again = runner.invoke(app, ["agents", "fix", "--undo", action])
+    assert again.exit_code == ExitCode.UNDO_FAILED
+
+
+def test_fix_needs_a_yes_and_a_known_finding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chosen = _fixing(tmp_path, monkeypatch, answer=False)
+    settings = Path(chosen.home) / ".claude" / "settings.json"
+    put(settings, {"permissions": {"defaultMode": "bypassPermissions"}})
+    data = json.loads(runner.invoke(app, ["agents", "check", "-f", "json"]).output)
+    hook = next(f for f in data["findings"] if f["fix_kind"] == "hook")
+    advice = next(f for f in data["findings"] if not f["fix_kind"])
+    refused = runner.invoke(app, ["agents", "fix", hook["id"]])
+    assert refused.exit_code == ExitCode.GUARD_REFUSED
+    assert "Nothing changed." in refused.output
+    assert "hooks" not in json.loads(settings.read_text(encoding="utf-8"))
+    assert runner.invoke(app, ["agents", "fix", advice["id"]]).exit_code == ExitCode.USAGE
+    assert runner.invoke(app, ["agents", "fix", "0000000000"]).exit_code == ExitCode.USAGE
+    empty = runner.invoke(app, ["agents", "fix"])
+    assert "no fixes" in empty.output

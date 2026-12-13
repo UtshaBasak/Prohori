@@ -31,6 +31,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori scan FILE...`](#prohori-scan) | Look for hidden instructions aimed at an AI agent in saved pages and files; exit code 3 when found |
 | [`prohori mcp wrap` / `pins` / `approve`](#prohori-mcp) | Run MCP servers behind Prohori's proxy, list their pinned tools, approve a change |
 | [`prohori agents check`](#prohori-agents) | Which AI agents and AI apps are on this PC and what in their setup is risky; read-only |
+| [`prohori agents fix ID` / `--undo FIX` / `--list`](#prohori-agents) | Fix one finding after showing the change and asking; every fix can be undone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard hook-config`](#prohori-guard) | Print the Claude Code settings that run the guard (writes nothing) |
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
@@ -425,6 +426,9 @@ listed when the server was suspended; the agent sees them from its next session.
 
 ```bash
 prohori agents check [--project DIR]... [--details] [-f table|json]
+prohori agents fix ID [--version VERSION] [--project DIR]...
+prohori agents fix --undo FIX
+prohori agents fix --list [-f table|json]
 ```
 
 `check` looks for Claude Code, Claude Desktop, Cursor, Windsurf / Devin Desktop, VS Code (with
@@ -438,6 +442,15 @@ may change. Each finding says why it matters and what to do. The current folder,
 MCP servers and what showed it is there. It only reads, as you. A file it cannot read or
 understand is listed as not checked. Exit codes: `0` nothing to report, `3` findings, `2`
 invalid usage. See [ENDPOINT.md](ENDPOINT.md#ai-setup-checkup).
+
+`fix ID` makes the fix `check` offers for that finding (`Prohori can fix it: prohori agents
+fix ID`): Prohori's hooks in Claude Code's settings, local MCP servers behind the proxy, an
+MCP package pinned at an exact version (`--version`, or the one already downloaded on this PC),
+or `OLLAMA_HOST` set back to `127.0.0.1`. It shows the change and asks at your terminal (an
+answer piped in is refused, exit code `4`), records the change, then makes it. `--undo FIX`
+takes a fix back (exit code `1` if it cannot: the setting was changed again since); `--list`
+shows the fixes and whether they are still in effect. See
+[ENDPOINT.md](ENDPOINT.md#fixes-you-can-undo).
 
 ## `prohori enrich`
 

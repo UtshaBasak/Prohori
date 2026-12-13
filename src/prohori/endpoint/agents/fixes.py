@@ -1,0 +1,545 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Fixes for what the AI setup checkup finds, each recorded so it can be undone (step 51b,
+ADR-0085).
+
+A fix runs as the user, on the user's own files and environment, never through the service:
+a process running as SYSTEM writing into folders the user can write is how links are abused.
+It is written to a journal **before** it is made, in the response engine's format
+(:mod:`prohori.endpoint.response.journal`: an ``action`` record with ``phase: intent`` and its
+undo, then ``done`` or ``failed``; an undo the same way with ``undo`` records), kept in an audit
+log in ``~/.prohori/agents/journal``.
+
+The fixes:
+
+- ``hook``: add Prohori's guard hooks to ``~/.claude/settings.json``.
+- ``wrap``: run a settings file's local MCP servers behind Prohori's MCP proxy.
+- ``pin``: replace an MCP server's unpinned package with an exact version.
+- ``loopback``: make ``OLLAMA_HOST`` in the user's environment listen on this PC only.
+
+Only strict JSON files are changed: comments in JSONC, TOML or YAML would be lost when the file
+is written again, so those findings get advice only. Each change is recorded as the keys it
+touches, with the value before and after (never a secret: a pin's package name, a hook's
+command, a server's name). An undo puts back exactly those keys, and only while they still hold
+what Prohori wrote; if the whole file is unchanged since the fix, the copy kept before it is put
+back byte for byte. Anything else changed in the file meanwhile (Claude Code rewrites
+``~/.claude.json`` often) is kept.
+"""
+
+# ruff: noqa: PTH118, PTH119, PTH207
+import glob
+import hashlib
+import json
+import os
+import re
+import uuid
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from prohori.endpoint.agents import launch
+from prohori.endpoint.agents.context import Places
+from prohori.endpoint.agents.model import Finding
+from prohori.endpoint.audit import AuditLog, read_records
+from prohori.endpoint.guard import agentfiles
+from prohori.endpoint.guard.registry import ENVIRONMENT_KEYS, REG_SZ, Registry, Value
+from prohori.endpoint.mcp import config as mcp_config
+from prohori.endpoint.os.base import OperatingSystem, PathError
+from prohori.endpoint.response.journal import ActionRecord, JournalState, Phase, State, replay
+
+FIX_KINDS = ("hook", "wrap", "pin", "loopback")
+_MISSING: Any = object()
+_INDENT = re.compile(r"^\{\s*\n([ \t]+)\S", re.S)
+
+
+class FixError(Exception):
+    """A fix or an undo that cannot be made, and why (shown to the user)."""
+
+
+def default_root() -> Path:
+    """Where fixes are recorded: ``~/.prohori/agents`` (the tests point this elsewhere)."""
+    return Path(agentfiles.default_home()) / ".prohori" / "agents"
+
+
+@dataclass(frozen=True)
+class Plan:
+    """A fix, worked out but not made."""
+
+    kind: str
+    finding: str
+    #: The file or registry value it changes.
+    target: str
+    #: What changes, one line each, for the user to read before saying yes.
+    lines: tuple[str, ...]
+    #: The changes to a file (see the module note), or the new value of an environment value.
+    ops: tuple[dict[str, Any], ...] = ()
+    env: dict[str, Any] = field(default_factory=dict)
+    #: A note shown after the fix (``restart Ollama``).
+    after: str = ""
+
+
+# ---------------------------------------------------------------- JSON paths
+
+
+def _get(doc: Any, pointer: list[Any]) -> Any:  # noqa: ANN401 - JSON
+    node = doc
+    for key in pointer:
+        if isinstance(node, dict) and isinstance(key, str) and key in node:  # noqa: SIM114 - mypy needs each
+            node = node[key]
+        elif isinstance(node, list) and isinstance(key, int) and 0 <= key < len(node):
+            node = node[key]
+        else:
+            return _MISSING
+    return node
+
+
+def _set(doc: Any, pointer: list[Any], value: Any) -> None:  # noqa: ANN401 - JSON
+    node = doc
+    for key in pointer[:-1]:
+        if isinstance(node, dict) and not isinstance(node.get(key), dict | list):
+            node[key] = {}
+        node = node[key]
+    if value is _MISSING:
+        if isinstance(node, dict):
+            node.pop(pointer[-1], None)
+        return
+    node[pointer[-1]] = value
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _parse(text: str) -> dict[str, Any]:
+    try:
+        doc = json.loads(text.lstrip("﻿")) if text.strip() else {}
+    except ValueError as error:
+        msg = f"the file is not plain JSON ({error}); Prohori changes only plain JSON files"
+        raise FixError(msg) from None
+    if not isinstance(doc, dict):
+        msg = "the file is not a set of settings"
+        raise FixError(msg)
+    return doc
+
+
+def _dump(doc: dict[str, Any], like: str | None) -> str:
+    """``doc`` as JSON, laid out like the file it replaces (indent, byte-order mark, CRLF)."""
+    indent: str | int = 2
+    if like:
+        found = _INDENT.match(like.lstrip("﻿"))
+        if found:
+            indent = found.group(1)
+    text = json.dumps(doc, indent=indent, ensure_ascii=False) + "\n"
+    if like and "\r\n" in like:
+        text = text.replace("\n", "\r\n")
+    if like and like.startswith("﻿"):
+        text = "﻿" + text
+    return text
+
+
+# ---------------------------------------------------------------- the changes
+
+
+def _apply(
+    doc: dict[str, Any], ops: tuple[dict[str, Any], ...] | list[dict[str, Any]], python: str
+) -> None:
+    """Make ``ops`` on ``doc``; raises :class:`FixError` if the file no longer holds what the
+    fix was worked out from."""
+    for op in ops:
+        pointer = list(op["pointer"])
+        current = _get(doc, pointer)
+        if op["op"] == "set":
+            if current != op["old"]:
+                msg = f"{_show(pointer)} changed since it was checked; run the check again"
+                raise FixError(msg)
+            _set(doc, pointer, op["new"])
+        elif op["op"] == "append":
+            items = [] if current is _MISSING else current
+            if not isinstance(items, list):
+                msg = f"{_show(pointer)} is not a list"
+                raise FixError(msg)
+            _set(doc, pointer, [*items, op["item"]])
+        elif op["op"] == "wrap":
+            if not isinstance(current, dict) or mcp_config.is_wrapped(current):
+                msg = f"MCP server {pointer[-1]!r} changed since it was checked"
+                raise FixError(msg)
+            _set(doc, pointer, mcp_config.wrap_entry(str(pointer[-1]), current, python))
+
+
+def _reverse(doc: dict[str, Any], ops: list[dict[str, Any]]) -> None:
+    """Undo ``ops`` on ``doc``, newest first; raises :class:`FixError` when a key no longer
+    holds what Prohori wrote (nothing is then changed)."""
+    for op in reversed(ops):
+        pointer = list(op["pointer"])
+        current = _get(doc, pointer)
+        if op["op"] == "set":
+            if current != op["new"]:
+                msg = f"{_show(pointer)} was changed after the fix; it is left as it is"
+                raise FixError(msg)
+            _set(doc, pointer, op["old"] if op.get("had", True) else _MISSING)
+        elif op["op"] == "append":
+            if not isinstance(current, list) or op["item"] not in current:
+                msg = f"Prohori's entry in {_show(pointer)} is no longer there"
+                raise FixError(msg)
+            rest = list(current)
+            rest.remove(op["item"])
+            _set(doc, pointer, rest if rest or op.get("had") else _MISSING)
+            parent = pointer[:-1]
+            if parent and not op.get("had_parent", True) and _get(doc, parent) == {}:
+                _set(doc, parent, _MISSING)
+        elif op["op"] == "wrap":
+            if not isinstance(current, dict) or not mcp_config.is_wrapped(current):
+                msg = f"MCP server {pointer[-1]!r} is no longer behind the proxy"
+                raise FixError(msg)
+            _set(doc, pointer, mcp_config.unwrap_entry(current))
+
+
+def _show(pointer: list[Any]) -> str:
+    return ".".join(f"[{p}]" if isinstance(p, int) else str(p) for p in pointer) or "(file)"
+
+
+# ---------------------------------------------------------------- versions on this PC
+
+
+def cached_versions(places: Places, registry: str, name: str) -> list[str]:
+    """Versions of a package that ``npx`` or ``uvx`` already downloaded on this PC, newest
+    last: the version that ran before is the natural one to pin."""
+    found: set[str] = set()
+    local = places.localappdata
+    if registry == "npm":
+        pattern = os.path.join(glob.escape(local), "npm-cache", "_npx", "*", "node_modules")
+        for folder in glob.glob(pattern)[:200]:
+            manifest = os.path.join(folder, *name.split("/"), "package.json")
+            try:
+                with open(manifest, encoding="utf-8") as handle:  # noqa: PTH123
+                    version = json.load(handle).get("version")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if isinstance(version, str) and launch.valid_version("npm", version):
+                found.add(version)
+    else:
+        bare = re.sub(r"\[.*\]$", "", name)
+        wanted = re.sub(r"[-_.]+", "_", bare).casefold()
+        roots = [
+            os.path.join(local, "uv", "cache", "archive-v0", "*"),
+            os.path.join(local, "uv", "cache", "archive-v0", "*", "Lib", "site-packages"),
+        ]
+        for root in roots:
+            for info in glob.glob(os.path.join(root, "*.dist-info"))[:2000]:
+                stem = os.path.basename(info)[: -len(".dist-info")]
+                package, _, version = stem.rpartition("-")
+                if re.sub(r"[-_.]+", "_", package).casefold() == wanted and version:
+                    found.add(version)
+    return sorted(found, key=_version_key)
+
+
+def _version_key(version: str) -> tuple[Any, ...]:
+    return tuple((0, int(p)) if p.isdigit() else (1, p) for p in re.split(r"[.+-]", version))
+
+
+# ---------------------------------------------------------------- the fixer
+
+
+class Fixer:
+    """Works out, makes and undoes fixes. ``os`` reads and writes files (``FakeOS`` in tests),
+    ``registry`` the user's environment; ``python`` is the interpreter the hooks and the
+    proxy start; ``hook_settings`` are the settings ``prohori guard hook-config`` prints."""
+
+    def __init__(
+        self,
+        os_backend: OperatingSystem,
+        *,
+        root: Path,
+        python: str,
+        hook_settings: dict[str, Any],
+        registry: Registry | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        env_changed: Callable[[], None] = lambda: None,
+    ) -> None:
+        self.os = os_backend
+        self.root = root
+        self.python = python
+        self.hook_settings = hook_settings
+        self.registry = registry
+        self.clock = clock
+        self.env_changed = env_changed
+
+    # ------------------------------------------------------------ planning
+
+    def plan(self, finding: Finding, places: Places, version: str | None = None) -> Plan:
+        """The fix for ``finding``; raises :class:`FixError` when there is none to make."""
+        kind = finding.fix_kind
+        if kind == "hook":
+            return self._plan_hook(finding)
+        if kind == "wrap":
+            return self._plan_wrap(finding)
+        if kind == "pin":
+            return self._plan_pin(finding, places, version)
+        if kind == "loopback":
+            return self._plan_loopback(finding)
+        msg = "Prohori has no fix for this finding; do what it says under What to do"
+        raise FixError(msg)
+
+    def _read(self, path: str, *, missing_ok: bool = False) -> str | None:
+        try:
+            text: str = self.os.read_text(path)
+        except PathError as error:
+            if missing_ok and not self.os.file_exists(path):
+                return None
+            raise FixError(str(error)) from None
+        return text
+
+    def _plan_hook(self, finding: Finding) -> Plan:
+        text = self._read(finding.path, missing_ok=True)
+        doc = _parse(text) if text is not None else {}
+        hooks = doc.get("hooks")
+        ops: list[dict[str, Any]] = []
+        lines: list[str] = []
+        wanted = self.hook_settings.get("hooks", {})
+        for event, groups in wanted.items():
+            current = hooks.get(event) if isinstance(hooks, dict) else None
+            if current is not None and not isinstance(current, list):
+                msg = f"hooks.{event} is not a list; fix it by hand"
+                raise FixError(msg)
+            for group in groups:
+                if group in (current or []):
+                    continue
+                ops.append(
+                    {
+                        "op": "append",
+                        "pointer": ["hooks", event],
+                        "item": group,
+                        "had": current is not None,
+                        "had_parent": isinstance(hooks, dict),
+                    }
+                )
+                lines.append(
+                    f"add to hooks.{event}: {group['hooks'][0]['args'][1]} "
+                    f"(matcher {group['matcher']})"
+                )
+        if not ops:
+            msg = "Prohori's hooks are already in this file"
+            raise FixError(msg)
+        if text is None:
+            lines.insert(0, "the file does not exist yet; it is created")
+        return Plan("hook", finding.id, finding.path, tuple(lines), tuple(ops))
+
+    def _plan_wrap(self, finding: Finding) -> Plan:
+        doc = _parse(self._read(finding.path) or "")
+        servers = _get(doc, list(finding.target))
+        if not isinstance(servers, dict):
+            msg = "the MCP servers are no longer where they were found"
+            raise FixError(msg)
+        ops = []
+        lines = []
+        for name, entry in servers.items():
+            local = isinstance(entry, dict) and isinstance(entry.get("command"), str)
+            remote = isinstance(entry, dict) and (
+                "url" in entry or str(entry.get("type", "stdio")) not in {"stdio", ""}
+            )
+            if not local or remote or mcp_config.is_wrapped(entry) or entry.get("disabled"):
+                continue
+            ops.append({"op": "wrap", "pointer": [*finding.target, name]})
+            lines.append(f"run MCP server {name!r} behind Prohori's proxy (its env is not touched)")
+        if not ops:
+            msg = "every local MCP server in this file already runs behind the proxy"
+            raise FixError(msg)
+        return Plan("wrap", finding.id, finding.path, tuple(lines), tuple(ops))
+
+    def _plan_pin(self, finding: Finding, places: Places, version: str | None) -> Plan:
+        doc = _parse(self._read(finding.path) or "")
+        pointer = list(finding.target)
+        old = _get(doc, pointer)
+        if not isinstance(old, str):
+            msg = "the package is no longer where it was found; run the check again"
+            raise FixError(msg)
+        registry = "npm" if finding.detail.startswith("npm ") else "python"
+        name = launch.bare_name(registry, old)
+        if version is None:
+            known = cached_versions(places, registry, name)
+            if len(known) != 1:
+                seen = f" (on this PC: {', '.join(known[-5:])})" if known else ""
+                msg = f"say which version of {name} to pin with --version{seen}"
+                raise FixError(msg)
+            version = known[0]
+        if not launch.valid_version(registry, version):
+            msg = f"{version!r} is not an exact version"
+            raise FixError(msg)
+        new = launch.pinned_spec(registry, name, version)
+        op = {"op": "set", "pointer": pointer, "old": old, "new": new}
+        return Plan(
+            "pin",
+            finding.id,
+            finding.path,
+            (f"{_show(pointer)}: {old} -> {new}",),
+            (op,),
+        )
+
+    def _plan_loopback(self, finding: Finding) -> Plan:
+        if self.registry is None:
+            msg = "the user environment can be changed on Windows only"
+            raise FixError(msg)
+        name = str(finding.target[0])
+        key = ENVIRONMENT_KEYS["user"]
+        value = (self.registry.values(key) or {}).get(name)
+        if value is None or not isinstance(value.data, str):
+            msg = f"{name} is no longer set in your user environment"
+            raise FixError(msg)
+        port = re.search(r":(\d{1,5})/?$", value.data)
+        new = "127.0.0.1" + (f":{port.group(1)}" if port else "")
+        env = {"key": key, "name": name, "type": value.kind, "old": value.data, "new": new}
+        return Plan(
+            "loopback",
+            finding.id,
+            f"{key}\\{name}",
+            (f"{name}: {value.data} -> {new}",),
+            env=env,
+            after="Restart Ollama (quit it from the tray and start it again) for this to apply.",
+        )
+
+    # ------------------------------------------------------------ the journal
+
+    @contextmanager
+    def _log(self) -> Iterator[AuditLog]:
+        with AuditLog(self.root / "journal", clock=self.clock) as log:
+            yield log
+
+    def journal(self) -> JournalState:
+        folder = self.root / "journal"
+        return replay(read_records(folder)) if folder.is_dir() else JournalState()
+
+    def fixes(self) -> list[ActionRecord]:
+        return [a for a in self.journal().actions.values() if a.action.startswith("agents.")]
+
+    # ------------------------------------------------------------ making it
+
+    def apply(self, plan: Plan) -> str:
+        """Make the fix; returns its id (for ``--undo``)."""
+        action_id = uuid.uuid4().hex[:12]
+        if plan.kind == "loopback":
+            undo = {"kind": "loopback", **plan.env}
+            with self._log() as log:
+                self._intent(log, action_id, plan, undo)
+                self._run(log, action_id, lambda: self._set_env(plan.env["new"], plan.env))
+            return action_id
+        before = self._read(plan.target, missing_ok=plan.kind == "hook")
+        doc = _parse(before) if before is not None else {}
+        _apply(doc, list(plan.ops), self.python)
+        after = _dump(doc, before)
+        backup = str(self.root / "backups" / f"{action_id}.json") if before is not None else ""
+        undo = {
+            "kind": plan.kind,
+            "path": plan.target,
+            "ops": list(plan.ops),
+            "existed": before is not None,
+            "before": _sha(before) if before is not None else "",
+            "after": _sha(after),
+            "backup": backup,
+        }
+
+        def write() -> None:
+            if before is not None:
+                self.os.write_text(backup, before)
+            self.os.write_text(plan.target, after)
+
+        with self._log() as log:
+            self._intent(log, action_id, plan, undo)
+            self._run(log, action_id, write)
+        return action_id
+
+    def _intent(self, log: AuditLog, action_id: str, plan: Plan, undo: dict[str, Any]) -> None:
+        log.append(
+            "action",
+            {
+                "id": action_id,
+                "phase": Phase.INTENT.value,
+                "action": f"agents.{plan.kind}",
+                "alert": "",
+                "rule": plan.finding,
+                "target": plan.target,
+                "undo": undo,
+                "approved": True,
+            },
+        )
+
+    def _run(self, log: AuditLog, action_id: str, step: Callable[[], None]) -> None:
+        try:
+            step()
+        except (OSError, PathError, FixError) as error:
+            log.append(
+                "action", {"id": action_id, "phase": Phase.FAILED.value, "error": str(error)}
+            )
+            raise FixError(str(error)) from None
+        log.append("action", {"id": action_id, "phase": Phase.DONE.value})
+
+    def _set_env(self, data: str, env: dict[str, Any]) -> None:
+        assert self.registry is not None  # noqa: S101 - planned only with a registry
+        self.registry.set_value(env["key"], env["name"], Value(int(env.get("type", REG_SZ)), data))
+        self.env_changed()
+
+    # ------------------------------------------------------------ undoing it
+
+    def undo(self, action_id: str) -> str:
+        """Undo a fix; returns what was done. Raises :class:`FixError` if it cannot be."""
+        record = self.journal().actions.get(action_id)
+        if record is None or not record.action.startswith("agents."):
+            msg = f"no Prohori fix with the id {action_id!r}; see `prohori agents fix --list`"
+            raise FixError(msg)
+        if record.state not in {State.ACTIVE, State.PENDING} or record.undo is None:
+            msg = f"fix {action_id} is {record.state.value}; there is nothing to undo"
+            raise FixError(msg)
+        undo = record.undo
+        with self._log() as log:
+            log.append("undo", {"id": action_id, "phase": Phase.INTENT.value, "reason": "user"})
+            try:
+                detail = (
+                    self._undo_env(undo) if undo["kind"] == "loopback" else self._undo_file(undo)
+                )
+            except (OSError, PathError, FixError) as error:
+                log.append(
+                    "undo",
+                    {
+                        "id": action_id,
+                        "phase": Phase.FAILED.value,
+                        "reason": "user",
+                        "error": str(error),
+                    },
+                )
+                raise FixError(str(error)) from None
+            log.append("undo", {"id": action_id, "phase": Phase.DONE.value, "reason": "user"})
+        return detail
+
+    def _undo_env(self, undo: dict[str, Any]) -> str:
+        assert self.registry is not None  # noqa: S101
+        value = (self.registry.values(undo["key"]) or {}).get(undo["name"])
+        if value is None or value.data != undo["new"]:
+            msg = f"{undo['name']} was changed after the fix; it is left as it is"
+            raise FixError(msg)
+        self._set_env(undo["old"], undo)
+        return f"{undo['name']} is {undo['old']} again; restart Ollama for it to apply"
+
+    def _undo_file(self, undo: dict[str, Any]) -> str:
+        path = undo["path"]
+        current = self._read(path, missing_ok=True)
+        if current is None:
+            msg = f"{path} is gone; there is nothing to undo"
+            raise FixError(msg)
+        backup = undo.get("backup") or ""
+        if _sha(current) == undo["after"]:
+            if not undo["existed"]:
+                self.os.remove_file(path)
+                return f"{path} was removed (Prohori had created it)"
+            kept = self._read(backup) if backup else None
+            if kept is not None and _sha(kept) == undo["before"]:
+                self.os.write_text(path, kept)
+                self.os.remove_file(backup)
+                return f"{path} is as it was before the fix"
+        doc = _parse(current)
+        _reverse(doc, list(undo["ops"]))
+        self.os.write_text(path, _dump(doc, current))
+        if backup:
+            self.os.remove_file(backup)
+        return f"Prohori's change to {path} was taken back; later changes were kept"

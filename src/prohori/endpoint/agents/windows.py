@@ -11,7 +11,13 @@ import winreg
 
 import win32security
 
-from prohori.endpoint.agents.exposure import ACCESS_ALLOWED, ACCESS_DENIED, Ace
+from prohori.endpoint.agents.exposure import (
+    ACCESS_ALLOWED,
+    ACCESS_DENIED,
+    PC_ENVIRONMENT,
+    USER_ENVIRONMENT,
+    Ace,
+)
 
 
 def aces(path: str) -> list[Ace] | None:
@@ -31,9 +37,9 @@ def aces(path: str) -> list[Ace] | None:
 
 
 _ENVIRONMENTS = (
-    ("your user environment", winreg.HKEY_CURRENT_USER, "Environment"),
+    (USER_ENVIRONMENT, winreg.HKEY_CURRENT_USER, "Environment"),
     (
-        "the PC's environment",
+        PC_ENVIRONMENT,
         winreg.HKEY_LOCAL_MACHINE,
         r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
     ),

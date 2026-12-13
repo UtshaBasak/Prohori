@@ -635,6 +635,33 @@ class WindowsOS:
         temporary.write_text(text, encoding="utf-8", newline="\n")
         temporary.replace(target)
 
+    def read_text(self, path: str, limit: int = 4 * 1024 * 1024) -> str:
+        target = Path(path)
+        try:
+            info = target.lstat()
+        except FileNotFoundError:
+            msg = f"no file {path}"
+            raise PathError(msg) from None
+        attributes = getattr(info, "st_file_attributes", 0)
+        if target.is_symlink() or attributes & 0x400:  # FILE_ATTRIBUTE_REPARSE_POINT
+            msg = f"{path} is a link"
+            raise PathError(msg)
+        if info.st_size > limit:
+            msg = f"{path} is larger than {limit} bytes"
+            raise PathError(msg)
+        try:
+            with target.open(encoding="utf-8", newline="") as handle:
+                return handle.read(limit + 1)
+        except PermissionError as error:
+            raise NotPermittedError(str(error)) from None
+
+    def remove_file(self, path: str) -> None:
+        target = Path(path)
+        if target.is_symlink():
+            msg = f"{path} is a link"
+            raise PathError(msg)
+        target.unlink(missing_ok=True)
+
     def set_execute_denied(self, path: str, denied: bool) -> None:
         if not Path(path).is_file():
             msg = f"no file {path}"

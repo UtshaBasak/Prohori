@@ -56,6 +56,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   servers outside the proxy, model servers listening on the network and agent files other users
   may change, each with why it matters and what to do. Read-only; broken or unknown files are
   listed as not checked (exit code 3 when something is found).
+- Fixes for the AI setup checkup (ADR-0085): `prohori agents fix ID` adds Prohori's hooks to
+  Claude Code, runs a file's local MCP servers behind the proxy, pins an MCP package at an exact
+  version, or sets `OLLAMA_HOST` back to `127.0.0.1`, after showing the change and asking at the
+  terminal. Each fix is recorded in a journal in `~/.prohori/agents` before it is made;
+  `--undo FIX` puts the file back as it was, or takes back only Prohori's change when the file
+  changed since, and refuses when the same setting was changed again. Only plain JSON files are
+  changed. The guard asks before an agent runs a fix and refuses an agent's undo.
 - Content from outside (ADR-0082): the hidden-instruction scanner reads web pages, files and
   tool output more closely (hidden HTML text addressed to an AI, comments addressing an AI,
   base64 that decodes to an instruction, `data:` links carrying text, invisible characters

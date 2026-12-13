@@ -120,3 +120,52 @@ def test_the_command_on_a_fake_profile(tmp_path: Path) -> None:
     writable = [f for f in data["findings"] if f["kind"] == "writable-by-others"]
     assert [(f["path"], f["detail"]) for f in writable] == [(str(project), "Everyone")]
     print(json.dumps(data["summary"]))
+
+
+def test_a_user_environment_fix_round_trips(tmp_path: Path) -> None:
+    """Step 51b: the loopback fix on a real HKCU environment value with a random name, through
+    the real registry, then undone; the value is removed afterwards."""
+    import secrets
+
+    from tests.unit.endpoint.test_agents_inventory import places
+
+    from prohori.cli.guard import hook_settings
+    from prohori.endpoint.agents.fixes import Fixer
+    from prohori.endpoint.agents.model import Finding, Kind, Risk
+    from prohori.endpoint.guard.registry import ENVIRONMENT_KEYS, REG_EXPAND_SZ, Value, WinRegistry
+    from prohori.endpoint.os.windows import WindowsOS
+
+    registry = WinRegistry()
+    key = ENVIRONMENT_KEYS["user"]
+    name = f"PROHORI_LIVE_{secrets.token_hex(4).upper()}"
+    registry.set_value(key, name, Value(REG_EXPAND_SZ, "0.0.0.0:11434"))
+    try:
+        fixer = Fixer(
+            WindowsOS(),
+            root=tmp_path / "agents",
+            python=sys.executable,
+            hook_settings=hook_settings(sys.executable),
+            registry=registry,
+        )
+        finding = Finding(
+            Kind.OPEN_MODEL_SERVER,
+            "ollama",
+            Risk.HIGH,
+            "t",
+            "",
+            "w",
+            "",
+            "why",
+            "fix",
+            fix_kind="loopback",
+            target=(name,),
+        )
+        action = fixer.apply(fixer.plan(finding, places(tmp_path)))
+        value = (registry.values(key) or {})[name]
+        assert (value.kind, value.data) == (REG_EXPAND_SZ, "127.0.0.1:11434")
+        fixer.undo(action)
+        value = (registry.values(key) or {})[name]
+        assert (value.kind, value.data) == (REG_EXPAND_SZ, "0.0.0.0:11434")
+    finally:
+        registry.delete_value(key, name)
+    assert name not in (registry.values(key) or {})

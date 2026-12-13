@@ -20,6 +20,11 @@ import stat
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+#: How the user's own environment (``HKCU\\Environment``) is named in findings.
+USER_ENVIRONMENT = "your user environment"
+#: How the PC's environment is named.
+PC_ENVIRONMENT = "the PC's environment"
+
 #: Groups that hold other people (well-known SIDs).
 OTHERS = {
     "S-1-1-0": "Everyone",

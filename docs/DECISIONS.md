@@ -4238,3 +4238,49 @@ missing); Docker images in
 MCP commands; `.env` files (not agent configuration, and reading the user's own would show
 them nothing new); credentials the tools store themselves (`.credentials.json`, `auth.json`);
 the folder above a writable file; agents not listed here.
+
+## ADR-0085: Fixes for the AI setup checkup, with undo (step 51, part B)
+
+**Context.** Step 51 asks for a fix for each finding of the AI setup checkup, recorded in the
+response engine's journal so it can be undone, and nothing changed without the user's yes. The
+response journal lives in the service's audit log under ProgramData, written by the service as
+SYSTEM. The settings these fixes change are the user's own files and the user's environment.
+
+**Decision.**
+
+- **The user's fixes run as the user.** A process running as SYSTEM writing into folders the
+  user can write is how links are abused (49d refuses them for that reason), so the fixes do not
+  go through the service. They keep the response journal's format: an `action` record with
+  `phase: intent` and its undo before the change, then `done` or `failed`; an undo with `undo`
+  records. The records go to an audit log in `~/.prohori/agents/journal` (hash-chained, no
+  key: a key the user holds would add nothing against the user), and
+  `prohori.endpoint.response.journal.replay` reads them unchanged.
+- **Four fixes.** `hook` (Prohori's hooks into `~/.claude/settings.json`), `wrap` (a file's
+  local MCP servers behind the proxy, where `prohori mcp wrap` would), `pin` (an exact version
+  from `npx`'s or `uv`'s cache on this PC, else `--version`; never looked up on the network)
+  and `loopback` (`OLLAMA_HOST` in the user's environment, keeping the port and the registry
+  value's type, with the environment-changed broadcast). Approval settings and allow-lists stay
+  advice: what to allow is the user's choice. Moving keys into Windows Credential Manager, read
+  by the MCP proxy when it starts a server, is split off as step 51c; machine-wide values need
+  an administrator; LM Studio has no documented setting.
+- **Plain JSON only.** Writing a JSONC, TOML or YAML file again would drop its comments, so
+  those findings keep their advice. A file is written laid out like before (indent, line
+  endings, byte-order mark), through the OS layer (`read_text`, `write_text`, `remove_file`
+  added to `OperatingSystem`, `FakeOS` and `WindowsOS`; a link is refused).
+- **Undo is a patch, not a restore.** The journal holds the keys a fix touched and their values
+  before and after (a hook entry, a server's name, a package spec): never a secret, since a
+  wrap is undone by unwrapping the current entry rather than by putting an old one (with its
+  `env`) back. A copy of the file before the fix is kept in `~/.prohori/agents/backups`. An
+  undo puts that copy back when the file is exactly as the fix left it; otherwise it takes back
+  only Prohori's keys, keeping every other change (Claude Code rewrites `~/.claude.json`
+  constantly), and refuses without writing when one of those keys was changed again.
+- **Asked, and only at a terminal.** `prohori agents fix` shows the change and asks with the
+  guard's terminal check (an answer piped in is refused). The guard asks before an agent runs
+  `prohori agents fix ID` and refuses `--undo`, which could take Prohori's hook or proxy out.
+
+**Consequences.** Every fix round-trips on `FakeOS` and `FakeRegistry`, including a file
+restored byte for byte, an undo keeping a later edit elsewhere in the file and an undo refused
+after the same key changed; a test runs check, fix, check, undo and check on real files; a live
+test fixes and undoes a real user environment value with a random name on the Windows runner.
+The copy kept before a fix holds whatever the file held, keys included, until the fix is undone;
+it sits in the user's own folder next to the original, which held them too.

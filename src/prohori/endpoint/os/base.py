@@ -166,6 +166,13 @@ class OperatingSystem(Protocol):
     def set_execute_denied(self, path: str, denied: bool) -> None:
         """Deny (or allow again) running a file, through its access list."""
 
+    def read_text(self, path: str, limit: int = 4 * 1024 * 1024) -> str:
+        """A small UTF-8 file's text exactly as stored (line endings kept); raises
+        :class:`PathError` if it is missing, larger than ``limit`` or a link."""
+
+    def remove_file(self, path: str) -> None:
+        """Delete a file Prohori wrote (nothing happens if it is not there; a link is refused)."""
+
     def expand_path(self, path: str) -> str:
         """``path`` with ``%SystemRoot%``-style variables expanded."""
 

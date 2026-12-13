@@ -400,3 +400,12 @@ def test_the_agent_cannot_approve_or_unwrap_mcp_servers(project: Path) -> None:
     write = check_command("prohori mcp wrap .mcp.json --write", Shell.BASH, env)
     assert write.verdict is Verdict.ASK
     assert check_command("prohori mcp pins", Shell.BASH, env).verdict is Verdict.ALLOW
+
+
+def test_the_agent_is_asked_about_fixes_and_cannot_undo_them(project: Path) -> None:
+    env = Environment.from_os(cwd=str(project))
+    assert check_command("prohori agents fix 0a1b2c3d4e", Shell.BASH, env).verdict is Verdict.ASK
+    for undo in ("prohori agents fix --undo 0a1b2c3d4e5f", "prohori agents fix --undo=0a1b"):
+        assert check_command(undo, Shell.BASH, env).verdict is Verdict.DENY
+    for allowed in ("prohori agents fix --list", "prohori agents fix", "prohori agents check"):
+        assert check_command(allowed, Shell.BASH, env).verdict is Verdict.ALLOW

@@ -120,6 +120,11 @@ class Finding:
     fix: str
     #: A Prohori command that does the fix today, if there is one.
     command: str = ""
+    #: The fix ``prohori agents fix`` can make (``hook``, ``wrap``, ``pin``, ``loopback``), or
+    #: empty when there is only advice.
+    fix_kind: str = ""
+    #: Where that fix changes things: a path of keys in the file, or a registry value.
+    target: tuple[str | int, ...] = ()
 
     @property
     def id(self) -> str:
@@ -140,6 +145,7 @@ class Finding:
             "why": self.why,
             "fix": self.fix,
             "command": self.command,
+            "fix_kind": self.fix_kind or None,
         }
 
 
