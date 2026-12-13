@@ -64,7 +64,7 @@ x-stage: &stage
 
 services:
   redpanda:
-    image: redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5
+    image: redpandadata/redpanda:v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd
     # Not --mode=dev-container, which skips fsync and acknowledges writes before they reach the
     # disk: a host crash could lose messages the stages had already committed past. The image's
     # own redpanda.yaml is a developer configuration too, so fsync and write caching are set
@@ -103,7 +103,7 @@ services:
     # Runs once per 'up' and exits (pipeline/redpanda/init.sh): turns write caching off on a
     # cluster an earlier version created, creates or updates the three SASL/SCRAM users with
     # their least-privilege ACLs, and turns SASL on. Safe to run again with new passwords.
-    image: redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5
+    image: redpandadata/redpanda:v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd
     depends_on:
       redpanda:
         condition: service_healthy
@@ -163,7 +163,7 @@ services:
     mem_limit: 64m
 
   grafana:
-    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     depends_on:
       warehouse-init:
         condition: service_completed_successfully
