@@ -22,6 +22,7 @@ from prohori.cli import guard as guard_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.agents import fixes, inventory
+from prohori.endpoint.agents.credentials import KeyringCredentials
 from prohori.endpoint.agents.model import FileStatus, Inventory
 from prohori.endpoint.guard.registry import Registry
 from prohori.endpoint.os.windows import Completed
@@ -131,6 +132,7 @@ def make_fixer() -> fixes.Fixer:
         python=sys.executable,
         hook_settings=guard_cli.hook_settings(sys.executable),
         registry=registry,
+        credential_store=KeyringCredentials(),
         env_changed=env_changed,
     )
 
@@ -209,7 +211,8 @@ def fix_command(
     """Fix one finding of `prohori agents check`, or undo a fix. The change is shown and you
     are asked at the terminal; it is recorded before it is made, so `--undo` can take it back.
     Fixes: add Prohori's hook to Claude Code, run MCP servers behind Prohori's proxy, pin an MCP
-    package's version, make Ollama listen on this PC only."""
+    package's version, make Ollama listen on this PC only, move an MCP server's key into Windows
+    Credential Manager."""
     fixer = make_fixer()
     if list_fixes or (finding_id is None and undo is None):
         _list_fixes(fixer, output)

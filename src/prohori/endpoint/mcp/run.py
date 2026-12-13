@@ -14,11 +14,12 @@ Prohori service, when one runs, which raises PRH-WIN-012.
 
 import contextlib
 import json
+import os
 import shutil
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import IO, Any
 
 from prohori.endpoint.guard import record as service
@@ -132,13 +133,18 @@ def run(
     pins: PinStore | None = None,
     stdin: IO[bytes] | None = None,
     stdout: IO[bytes] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> int:
-    """Run ``command`` as the MCP server ``name`` behind the proxy; its exit code."""
+    """Run ``command`` as the MCP server ``name`` behind the proxy; its exit code. ``env`` is
+    the server's environment (by default the proxy's own)."""
     proxy = Proxy(
         name, pins or PinStore(), rules, alert=lambda why, data: send_alert(name, why, data)
     )
     process = subprocess.Popen(  # noqa: S603 - the server the user's own settings name
-        program(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        program(command),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        env=dict(env) if env is not None else None,
     )
     if process.stdin is None or process.stdout is None:  # pragma: no cover - PIPE was given
         msg = "the server's input and output could not be opened"
@@ -165,9 +171,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if len(args) < 4 or args[0] != "--name" or args[2] != "--":
         _say("usage: python -m prohori.endpoint.mcp.run --name NAME -- COMMAND...")
         return 2
+    from prohori.endpoint.agents.credentials import CredentialError, resolve
     from prohori.endpoint.guard.hook import installed_settings
 
-    return run(args[1], args[3:], rules=installed_settings().mcp_rules)
+    try:
+        env = resolve(os.environ)  # keys moved to the credential store (step 51c)
+    except CredentialError as error:
+        _say(f"MCP server {args[1]!r} was not started: {error}")
+        return 2
+    return run(args[1], args[3:], rules=installed_settings().mcp_rules, env=env)
 
 
 if __name__ == "__main__":

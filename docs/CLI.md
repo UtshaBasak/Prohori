@@ -446,7 +446,8 @@ invalid usage. See [ENDPOINT.md](ENDPOINT.md#ai-setup-checkup).
 `fix ID` makes the fix `check` offers for that finding (`Prohori can fix it: prohori agents
 fix ID`): Prohori's hooks in Claude Code's settings, local MCP servers behind the proxy, an
 MCP package pinned at an exact version (`--version`, or the one already downloaded on this PC),
-or `OLLAMA_HOST` set back to `127.0.0.1`. It shows the change and asks at your terminal (an
+`OLLAMA_HOST` set back to `127.0.0.1`, or a local MCP server's key moved into Windows
+Credential Manager (the proxy reads it when it starts the server). It shows the change and asks at your terminal (an
 answer piped in is refused, exit code `4`), records the change, then makes it. `--undo FIX`
 takes a fix back (exit code `1` if it cannot: the setting was changed again since); `--list`
 shows the fixes and whether they are still in effect. See

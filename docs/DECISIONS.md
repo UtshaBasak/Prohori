@@ -4284,3 +4284,38 @@ after the same key changed; a test runs check, fix, check, undo and check on rea
 test fixes and undoes a real user environment value with a random name on the Windows runner.
 The copy kept before a fix holds whatever the file held, keys included, until the fix is undone;
 it sits in the user's own folder next to the original, which held them too.
+
+## ADR-0086: Keys moved from MCP settings into the credential store (step 51, part C)
+
+**Context.** MCP servers usually get their keys through `env` in the settings file, in plain
+text, where backups, synced folders and an agent told to look around can read them. Claude
+Code expands `${VAR}` from environment variables, not from Windows Credential Manager, so a
+reference the agent itself resolves would only move the key into another plain-text place.
+
+**Decision.**
+
+- **The proxy is the reader.** `prohori agents fix` stores the key in the OS credential store
+  through `keyring` (service `Prohori MCP`, one entry per key, named server, variable and a
+  random suffix) and writes `prohori-credential:NAME` in its place. The agent passes that text
+  to Prohori's MCP proxy as the variable's value; the proxy resolves every such value from the
+  store before it starts the server and passes the real value in that server's environment
+  only. `keyring` is loaded only when a reference is there. A missing key stops the server from
+  starting, with the variable's name (never a value) on standard error. The fix therefore also
+  wraps the server when it is not behind the proxy yet.
+- **Only a local server's `env`.** Headers of remote servers are sent by the agent itself, and
+  Claude Code's own `env`, Continue's and Aider's settings have no Prohori process in between,
+  so those keys keep their advice. Only the plain JSON files the proxy can be wrapped into
+  (Claude Code, Claude Desktop, Cursor) are changed.
+- **The key is written in one place only.** The journal holds the entry's name, never the key;
+  no copy of the file is kept for this fix (every undo is the targeted one); the key is stored
+  before the file is written, and if the write fails the stored copy is removed again. The
+  undo reads the key back from the store, puts it in the file only if the reference is still
+  there, then removes the stored copy. The checkup does not report a reference as a key.
+
+**Consequences.** On `FakeOS` with a credential store in memory: the key moved and back with the
+file byte-identical, no trace of it in any file or journal record, a refusing store or a failed
+write leaving nothing behind, an undo refused when the stored key is gone, and the proxy
+handing the key to the server (and not starting it without one); no unit test reaches the real
+store. A live test on the Windows runner moves a key into the real Credential Manager, reads it
+back the way the proxy does, undoes the fix and checks that nothing is left. A key that sat in
+a file may already have been copied, which no fix can undo; the fix says to replace it.

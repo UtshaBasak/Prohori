@@ -63,6 +63,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--undo FIX` puts the file back as it was, or takes back only Prohori's change when the file
   changed since, and refuses when the same setting was changed again. Only plain JSON files are
   changed. The guard asks before an agent runs a fix and refuses an agent's undo.
+- Keys out of MCP settings (ADR-0086): `prohori agents fix ID` moves a key in plain text in a
+  local MCP server's `env` into Windows Credential Manager and leaves
+  `prohori-credential:NAME` in its place; the MCP proxy reads the key when it starts the server
+  and gives it to that server only, and does not start it when the key is missing. The journal
+  never holds the key and no copy of the file is kept; the undo puts the key back in the file
+  and removes it from the store.
 - Content from outside (ADR-0082): the hidden-instruction scanner reads web pages, files and
   tool output more closely (hidden HTML text addressed to an AI, comments addressing an AI,
   base64 that decodes to an instruction, `data:` links carrying text, invisible characters

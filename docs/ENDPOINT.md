@@ -1486,6 +1486,7 @@ and `--undo FIX` takes one back.
 | `wrap` | local MCP servers outside the proxy (Claude Code, Claude Desktop, Cursor files) | each server's `command` and `args` start it through Prohori's MCP proxy; its `env` is not touched |
 | `pin` | an MCP server run from an unpinned package | the package becomes `name@1.2.3` (npm) or `name==1.2.3` (Python): the one version `npx` or `uvx` already downloaded on this PC, or the one you give with `--version` |
 | `loopback` | `OLLAMA_HOST` in your user environment set to listen on the network | it becomes `127.0.0.1` (keeping the port, and the value's type); restart Ollama |
+| `credential` | a key in plain text in a local MCP server's `env` (Claude Code, Claude Desktop, Cursor files) | the key is stored in Windows Credential Manager (`Prohori MCP`) and the value becomes `prohori-credential:NAME`; the server runs behind the proxy, which reads the key when it starts the server and gives it to that server only |
 
 How a fix is kept safe to undo:
 
@@ -1501,10 +1502,18 @@ How a fix is kept safe to undo:
 - The guard asks before an agent runs `prohori agents fix`, and refuses `--undo`, which could
   take Prohori's hook or proxy out.
 
+A moved key (step 51c, ADR-0086) is never written anywhere else: the journal holds only the
+name it is stored under, no copy of the file is kept, and if writing the file fails the stored
+copy is removed again. Its undo reads the key back from Credential Manager, puts it in the file
+and removes the stored copy. If the key is missing from the store, the proxy does not start
+that server and says which variable is missing. A key that sat in a file may already have been
+copied: replace it where it was issued.
+
 Not fixed automatically: approval settings and allow-lists (what you allow is your choice),
-keys in plain text (moving them into Windows Credential Manager, read by the MCP proxy when it
-starts a server, is step 51c), machine-wide environment values (they need an administrator),
-LM Studio's network setting (no documented file), and anything in JSONC, TOML or YAML files.
+keys anywhere but a local MCP server's `env` (headers of remote servers, Claude Code's own
+`env`, Continue's and Aider's settings), machine-wide environment values (they need an
+administrator), LM Studio's network setting (no documented file), and anything in JSONC, TOML
+or YAML files.
 
 ### Where it stands
 

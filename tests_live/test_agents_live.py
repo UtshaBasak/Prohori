@@ -169,3 +169,66 @@ def test_a_user_environment_fix_round_trips(tmp_path: Path) -> None:
     finally:
         registry.delete_value(key, name)
     assert name not in (registry.values(key) or {})
+
+
+def test_a_key_moves_into_credential_manager_and_back(tmp_path: Path) -> None:
+    """Step 51c: a key in a fake ``.claude.json`` moved into the real Windows Credential Manager
+    (an entry with a random name), read back the way the proxy reads it, then undone; nothing of
+    Prohori's is left in the store."""
+    from tests.unit.endpoint.test_agents_inventory import places
+
+    from prohori.cli.guard import hook_settings
+    from prohori.endpoint.agents import credentials
+    from prohori.endpoint.agents.fixes import Fixer
+    from prohori.endpoint.agents.model import Finding, Kind, Risk
+    from prohori.endpoint.os.windows import WindowsOS
+
+    store = credentials.KeyringCredentials()
+    state = tmp_path / ".claude.json"
+    server = f"live-{os.urandom(4).hex()}"
+    original = (
+        json.dumps(
+            {
+                "mcpServers": {
+                    server: {"command": "node", "args": ["s.js"], "env": {"TOKEN": GITHUB}}
+                }
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    state.write_text(original, encoding="utf-8")
+    fixer = Fixer(
+        WindowsOS(),
+        root=tmp_path / "agents",
+        python=sys.executable,
+        hook_settings=hook_settings(sys.executable),
+        credential_store=store,
+    )
+    finding = Finding(
+        Kind.PLAIN_SECRET,
+        "claude-code",
+        Risk.MEDIUM,
+        "t",
+        str(state),
+        "w",
+        "",
+        "why",
+        "fix",
+        fix_kind="credential",
+        target=("mcpServers", server, "env", "TOKEN"),
+    )
+    action = fixer.apply(fixer.plan(finding, places(tmp_path)))
+    account = ""
+    try:
+        env = json.loads(state.read_text(encoding="utf-8"))["mcpServers"][server]["env"]
+        account = credentials.referenced(env["TOKEN"]) or ""
+        assert account
+        assert GITHUB not in state.read_text(encoding="utf-8")
+        assert credentials.resolve({"TOKEN": env["TOKEN"]}) == {"TOKEN": GITHUB}
+        fixer.undo(action)
+        assert state.read_text(encoding="utf-8") == original
+        assert store.get(account) is None
+    finally:
+        if account:
+            store.delete(account)
