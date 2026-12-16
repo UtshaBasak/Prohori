@@ -115,7 +115,12 @@ def _run(
     cwd: str = "C:\\Users\\me\\proj",
 ) -> tuple[int, str, Ran]:
     ran, err = Ran(), io.StringIO()
-    environ = {"SystemRoot": "C:\\Windows", "PROHORI_SHELL_BASH": "bash", **(env or {})}
+    environ = {
+        "SystemRoot": "C:\\Windows",
+        "PROHORI_SHELL_BASH": "bash",
+        "PROHORI_SHELL_POWERSHELL": "pwsh",
+        **(env or {}),
+    }
     code = gshell.run(
         argv,
         err,
