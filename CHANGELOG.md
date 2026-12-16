@@ -117,6 +117,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Refused: exit code 4. Asked: answered at a terminal (deletes are staged), refused when no one
   is there. It does not start an interactive shell. `prohori guard shell` shows how to set it
   up.
+- Process attribution for AI agents (ADR-0089): the service recognises Claude Code, Codex CLI,
+  Gemini CLI, Cursor CLI, aider, opencode, Qwen Code and Amp by the program that starts, follows
+  each one's process tree (parent start time and program checked, so a reused process id does
+  not pass the tag on) and tags the events of its processes with `extra.agent` and
+  `extra.agent_root`. New rule PRH-WIN-013: one agent's processes delete 100 files within a
+  minute. New actions `suspend_agent_tree` (the whole tree, one journal entry, undone together,
+  also by the recovery script) and `restore_agent_files` (from a copy of the agent's working
+  folder, taken when it starts and only when the policy can restore; nothing put back through a
+  link). `prohori service status` lists the trees followed. File deletes on a real PC need the
+  Sysmon change in step 52d.
 
 ### Changed
 

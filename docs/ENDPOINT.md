@@ -254,6 +254,8 @@ list is built in.
 | `disable_persistence` | a `Run`/`RunOnce` registry value, or a file in a Startup folder | removes the value (after a backup), or quarantines the file | the value or file comes back |
 | `isolate_host` | nothing | blocks every address except loopback | removed after the TTL |
 | `lock_screen` | nothing | the Windows lock screen | sign in as usual |
+| `suspend_agent_tree` | `extra.agent_root` (an AI agent's process tree) | suspends the agent and every program it started that is still running | resume them all (stays until undone) |
+| `restore_agent_files` | `extra.agent_root` | copies the files the tree deleted back from the copy of the agent's working folder | removes the files put back, unless changed since |
 
 ### How a decision is made
 
@@ -1502,7 +1504,80 @@ $env:COMSPEC = 'A:\Prohori\.venv\Scripts\prohori-shell.exe'; aider
 Measured on this PC: Python's `subprocess.run(..., shell=True)` and Node.js's `execSync` both
 went through it with `COMSPEC` set, a harmless command ran and a force push was refused. An
 agent that starts a shell by its full path, or changes `COMSPEC` or `SHELL` itself, is not
-covered; tracking the processes an agent starts is the next part of step 52.
+covered by the guarded shell; the service still follows its processes (next section).
+
+### Agents' process trees
+
+The guard checks what an agent asks to do; a script the agent writes and then starts does what
+it likes. The service (step 52c, ADR-0089) follows each recognised agent's process tree from the
+live process events, whether the agent has a hook or not, so the endpoint rules know which
+deletes an agent caused.
+
+- **Which agents.** Recognised by the program that starts: `claude.exe`, `codex.exe`,
+  `gemini.exe`, `cursor-agent.exe`, `aider.exe`, `opencode.exe`, `qwen.exe`, or `node`, `bun`,
+  `deno` or `python` running a file from the agent's package (`node_modules\@openai\codex\...`,
+  `python -m aider`). Installing an agent (`npm install -g @openai/codex`) is not running it,
+  and the Claude desktop app (also `claude.exe`) is not Claude Code. Agents inside an editor
+  (Cursor's agent, Cline, Copilot) are not followed: their commands run under the editor, next
+  to your own terminal, and their hooks cover them.
+- **The tree.** Every program the agent starts, and everything those start, joins its tree. A
+  child joins only if its parent is tracked, started no earlier than a second before the child,
+  and has the program the event names for the parent: Windows reuses process ids, and a program
+  that got an agent's old id must not pass the tag to its own children. A child keeps its place
+  when its parent exits. The process list is checked every five minutes to drop the gone.
+- **Tagged events.** Each event of a process in a tree carries `extra.agent` (the agent's id)
+  and `extra.agent_root` (`pid@start time`, naming the tree). Those two fields are removed from
+  every other event, so a log line cannot pass for an agent's.
+- **PRH-WIN-013** alerts when one tree deletes at least 100 files within a minute (folders a
+  tool rebuilds, such as `node_modules`, not counted).
+- **Freezing the tree.** `suspend_agent_tree` suspends every process of the tree still running,
+  the agent first, as one action in the journal (it counts once towards Prohori's own limit);
+  processes on the never-touch list and Prohori's own are left out. Undoing it resumes them
+  all; the recovery script does too. A burst of deletes raises an alert per 100 files; once the
+  tree is frozen, the later ones find nothing more to do.
+- **Putting files back.** When the policy can restore (a playbook with `restore_agent_files` at
+  `ask` or `enforce`), the service copies an agent's working folder when it sees the agent start,
+  to `C:\ProgramData\Prohori\snapshots\agents\<id>`, which only administrators can read; the
+  newest 10 copies are kept. `restore_agent_files` copies back each file the tree deleted that
+  is in the copy and missing now. Nothing is put back through a link or junction. Undoing it
+  removes the files it put back, except any changed since. The default policy only observes, so
+  by default nothing is copied.
+- **When there is no copy.** A folder with more than 5,000 files or 256 MB (after leaving out
+  `node_modules`, virtual environments and caches), a whole drive or a whole profile is not
+  copied at all, and the restore is refused with that reason: a partial copy would make a
+  restore look complete when it is not.
+
+A policy that freezes the tree and puts the files back:
+
+```yaml
+version: 1
+mode: enforce
+playbooks:
+  - id: agent-mass-delete
+    when: {rule: PRH-WIN-013}
+    do: [suspend_agent_tree, restore_agent_files]
+    mode: enforce
+```
+
+`prohori service status` lists the trees it follows (`agents`): the agent, its process count, the
+files it deleted and what happened to the copy of its folder.
+
+What it does not cover:
+
+- **Programs started on the agent's behalf by something else** (a scheduled task, a service,
+  WMI, an editor's terminal) have another parent and are not in the tree.
+- **The copy comes after the start.** It is taken when the service sees the agent's process
+  start; a delete in the first moments can come first. It holds the files as they were then:
+  a file the agent changed and then deleted comes back as it was at the start, and a file it
+  created and deleted does not come back.
+- **File deletes need a sensor that reports them.** Prohori's Sysmon configuration logs the
+  deletion of programs and scripts only, so on a real PC today this rule sees few deletes;
+  widening it to your folders, and the live test on a Windows runner, are step 52d. The FakeOS
+  scenarios (an agent's child deleting 500 files: the tree frozen and the 500 files put back;
+  the user's own programs deleting 500 files: nothing done) are in
+  `tests/unit/endpoint/test_attribution.py`.
+- **Renames are not seen** (Sysmon has no rename event), so an agent that renames files away is
+  not caught by this rule.
 
 ### AI setup checkup
 
@@ -1638,10 +1713,11 @@ or YAML files.
   files being checked; `gh --body-file`, `gh secret set`, notebook edits and `.envrc` files are
   not covered; a secret in a form the scanner does not know, split up or encoded, passes.
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
-  script then does. The live sensors still see those programs, and step 52 ties them to the
-  agent that started them.
-- **Hooked agents only.** Claude Code, Cursor, Gemini CLI, Codex CLI and Cline (step 52a);
-  agents with no hook at all are covered by the process sensors in a later part of step 52.
+  script then does. The live sensors still see those programs, and the service ties them to the
+  agent that started them ([Agents' process trees](#agents-process-trees)).
+- **Hooks for some agents, process trees for the rest.** Claude Code, Cursor, Gemini CLI, Codex
+  CLI and Cline have hooks (step 52a); agents with none are followed by their process trees,
+  which see deletes but cannot stop a call before it runs.
 
 ## Recovery
 
