@@ -42,6 +42,11 @@ Step 49a adds snapshots and records:
   running, as an ``agent`` audit record with hashes of the command, the files and the diffs
   (:mod:`~prohori.endpoint.guard.record`).
 
+Step 52a adds other agents: ``python -m prohori.endpoint.guard.hook --agent NAME`` reads the
+call as Cursor, Gemini CLI, Codex CLI or Cline sends it and answers in that agent's form
+(:mod:`~prohori.endpoint.guard.adapters`); where the agent cannot ask a person, the guard's asks
+become refusals.
+
 A new process starts for every tool call, so this module imports only the guard (no command
 line framework, no policy model unless a policy file exists). The policy is read only from
 ``C:\\ProgramData\\Prohori\\policy.yml``, which only administrators can change (R6): nothing an
@@ -134,6 +139,9 @@ def check_tool(
         if not isinstance(command, str):
             return Decision(Verdict.ALLOW)
         return check_command(command, _SHELL_TOOLS[tool_name], env, counter)
+    if tool_name in ("Delete", "Patch"):
+        ops = [PathOp(kind, path, by=by) for kind, path, by in _file_changes(tool_name, tool_input)]
+        return check_paths(ops, env) if ops else Decision(Verdict.ALLOW)
     for tools, kind in ((_WRITE_TOOLS, PathKind.WRITE), (_READ_TOOLS, PathKind.READ)):
         field = tools.get(tool_name)
         if field is None:
@@ -145,10 +153,65 @@ def check_tool(
     return Decision(Verdict.ALLOW)
 
 
+def _file_changes(tool_name: str, tool_input: Mapping[str, Any]) -> list[tuple[PathKind, str, str]]:
+    """What a ``Delete`` (Cursor) or a ``Patch`` (Codex's ``apply_patch``) changes: (kind,
+    path as given, by)."""
+    if tool_name == "Delete":
+        target = tool_input.get("file_path")
+        return [(PathKind.DELETE, target, "Delete")] if isinstance(target, str) and target else []
+    changes = tool_input.get("changes")
+    found = []
+    for change in changes if isinstance(changes, list) else []:
+        path = change.get("file_path") if isinstance(change, Mapping) else None
+        if isinstance(path, str) and path:
+            kind = PathKind.DELETE if change.get("kind") == "delete" else PathKind.WRITE
+            found.append((kind, path, "apply_patch"))
+    return found
+
+
+@dataclass(frozen=True)
+class Judged:
+    """The guard's objection to a call: ask or deny, the reason (with the checks), and the
+    staged command and item count when a delete is rewritten into ``prohori guard rm``."""
+
+    verdict: Verdict
+    reason: str
+    staged: tuple[str, int] | None = None
+
+
 def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     """The hook's JSON answer to one payload, or ``None`` for no objection."""
-    if payload.get("hook_event_name") != "PreToolUse":
+    if payload.get("hook_event_name") != "PreToolUse" or "cursor_version" in payload:
+        # Cursor also runs Claude Code's hooks, with its own payloads; its adapter
+        # (``--agent cursor``) checks those calls.
         return None
+    judged = judge(payload, ctx)
+    if judged is None:
+        return None
+    output = _output(judged.verdict, judged.reason)
+    if judged.verdict is Verdict.ASK and judged.staged is not None:
+        raw_input = payload.get("tool_input")
+        tool_input = raw_input if isinstance(raw_input, Mapping) else {}
+        command, count = judged.staged
+        specific = output["hookSpecificOutput"]
+        specific["updatedInput"] = {**tool_input, "command": command}
+        specific["permissionDecisionReason"] += (
+            f". If you allow it, Prohori moves the {count} item(s) to its staging folder "
+            "instead of deleting them; `prohori guard restore` brings them back"
+        )
+    return output
+
+
+def judge(
+    payload: Mapping[str, Any], ctx: Context, *, can_ask: bool = True, agent: str = ""
+) -> Judged | None:
+    """The guard's objection to one call in the Claude Code shape, or ``None``.
+
+    ``can_ask=False`` is for an agent whose hook cannot put a question to a person (``agent``
+    names it): what the guard would ask about is refused instead, no delete is staged (the
+    rewritten command would need the person's yes) and nothing is snapshotted for a call that
+    will not run.
+    """
     raw_input = payload.get("tool_input")
     tool_input = raw_input if isinstance(raw_input, Mapping) else {}
     tool_name = str(payload.get("tool_name", ""))
@@ -157,24 +220,31 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     secrets = dlp.check(tool_name, tool_input, ctx.env, decision, ctx.settings.secret_allow_paths)
     if secrets:
         decision = combine([*decision.findings, *secrets], decision.changes)
-    agent, approve = _agent_files(ctx, tool_name, tool_input)
-    if agent:
-        decision = combine([*decision.findings, *agent], decision.changes)
+    files, approve = _agent_files(ctx, tool_name, tool_input)
+    if files:
+        decision = combine([*decision.findings, *files], decision.changes)
     decision, paused = _breaker(ctx, session, decision)
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
         _report(ctx, payload, refused, None, Verdict.DENY)
-        return _output(Verdict.DENY, paused)
+        return Judged(Verdict.DENY, paused)
     staged = None
-    if decision.verdict is Verdict.ASK:
+    if decision.verdict is Verdict.ASK and can_ask:
         staged = _staged_command(decision, tool_name, tool_input, session, ctx)
     snapshot = None
-    if decision.verdict is not Verdict.DENY and staged is None:
+    runs = decision.verdict is Verdict.ALLOW or (decision.verdict is Verdict.ASK and can_ask)
+    if runs and staged is None:
         snapshot, extra = _snapshot(ctx, tool_name, tool_input, session)
         if extra:
             decision = combine([*decision.findings, *extra], True)
     verdict, reason = decision.verdict, decision.reason
-    if verdict is Verdict.ASK and payload.get("permission_mode") in NO_PROMPT_MODES:
+    if verdict is Verdict.ASK and not can_ask:
+        verdict = Verdict.DENY
+        reason += (
+            f"; Prohori would ask you first, but {agent or 'this agent'}'s hooks cannot ask, "
+            "so it is refused (run it yourself if you mean it)"
+        )
+    elif verdict is Verdict.ASK and payload.get("permission_mode") in NO_PROMPT_MODES:
         verdict = Verdict.DENY
         reason += "; Prohori would ask you first, but this session skips permission prompts"
     _report(ctx, payload, decision, snapshot, verdict)
@@ -186,16 +256,7 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     checks = ", ".join(
         dict.fromkeys(f.check.value for f in decision.findings if f.verdict is decision.verdict)
     )
-    output = _output(verdict, f"{reason} [{checks}]")
-    if verdict is Verdict.ASK and staged is not None:
-        command, count = staged
-        specific = output["hookSpecificOutput"]
-        specific["updatedInput"] = {**tool_input, "command": command}
-        specific["permissionDecisionReason"] += (
-            f". If you allow it, Prohori moves the {count} item(s) to its staging folder "
-            "instead of deleting them; `prohori guard restore` brings them back"
-        )
-    return output
+    return Judged(verdict, f"{reason} [{checks}]", staged)
 
 
 def _breaker(ctx: Context, session: str, decision: Decision) -> tuple[Decision, str | None]:
@@ -269,6 +330,12 @@ def _snapshot(
         path = os.path.normpath(os.path.join(ctx.env.cwd, target))  # noqa: PTH118 - no links
         touches, summary = [Touch(TouchKind.FILE, path, tool_name)], f"{tool_name} {target}"
         after[path] = functools.partial(after_content, tool_name, tool_input)
+    elif changes := _file_changes(tool_name, tool_input):
+        touches = [
+            Touch(TouchKind.FILE, os.path.normpath(os.path.join(ctx.env.cwd, p)), by)  # noqa: PTH118
+            for _, p, by in changes
+        ]
+        summary = f"{changes[0][2]} {', '.join(dict.fromkeys(p for _, p, _ in changes))}"
     else:
         return None, []
     if not touches:
@@ -312,6 +379,7 @@ def _agent_files(
         tool_name, tool_input, ctx.env, after_content, agentfiles.read_agent_file
     )
     findings.extend(written.findings)
+    findings.extend(_file_agent_files(ctx, tool_name, tool_input))
     shell = _SHELL_TOOLS.get(tool_name)
     command = tool_input.get("command")
     if shell is not None and isinstance(command, str):
@@ -325,6 +393,35 @@ def _agent_files(
         with contextlib.suppress(OSError):  # looked at again on the next call
             findings.extend(_changed_outside(ctx.integrity, ctx.env.cwd))
     return findings, written.approve
+
+
+def _file_agent_files(ctx: Context, tool_name: str, tool_input: Mapping[str, Any]) -> list[Finding]:
+    """A ``Delete`` or ``Patch`` that changes agent files: a new file's whole content is
+    checked like a ``Write``; anything else is asked about, since what it leaves cannot be
+    read first."""
+    findings: list[Finding] = []
+    ops = []
+    changes = tool_input.get("changes") if tool_name == "Patch" else None
+    whole = {
+        c["file_path"]: c.get("content", "")
+        for c in (changes if isinstance(changes, list) else [])
+        if isinstance(c, Mapping) and c.get("whole") and isinstance(c.get("file_path"), str)
+    }
+    for kind, target, by in _file_changes(tool_name, tool_input):
+        if kind is PathKind.WRITE and target in whole:
+            written = agentfiles.check_write(
+                "Write",
+                {"file_path": target, "content": whole[target]},
+                ctx.env,
+                after_content,
+                agentfiles.read_agent_file,
+            )
+            findings.extend(written.findings)
+            continue
+        path = ctx.env.resolve(target) or os.path.normpath(os.path.join(ctx.env.cwd, target))  # noqa: PTH118
+        ops.append((kind, path, by))
+    findings.extend(agentfiles.check_shell_paths(ops))
+    return findings
 
 
 def _changed_outside(store: agentfiles.IntegrityStore, cwd: str) -> list[Finding]:
@@ -497,15 +594,20 @@ def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
     )
 
 
+def _read_payload(stdin: TextIO) -> dict[str, Any]:
+    text = stdin.read(MAX_INPUT_BYTES + 1)
+    if len(text) > MAX_INPUT_BYTES:
+        raise ValueError("the hook input is too large")
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError("the hook input is not a JSON object")
+    return payload
+
+
 def run(stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:
     """Read one payload, write the answer; the exit code for Claude Code."""
     try:
-        text = stdin.read(MAX_INPUT_BYTES + 1)
-        if len(text) > MAX_INPUT_BYTES:
-            raise ValueError("the hook input is too large")
-        payload = json.loads(text)
-        if not isinstance(payload, dict):
-            raise ValueError("the hook input is not a JSON object")
+        payload = _read_payload(stdin)
     except (ValueError, OSError, RecursionError) as exc:
         stderr.write(f"{PREFIX}cannot read the hook input ({exc}); the call is blocked\n")
         return 2
@@ -521,6 +623,55 @@ def run(stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:
     return 0
 
 
+def run_agent(
+    name: str,
+    stdin: TextIO,
+    stdout: TextIO,
+    stderr: TextIO,
+    *,
+    windows: bool | None = None,
+    make_context: Callable[[Mapping[str, Any]], Context] = context,
+) -> int:
+    """The hook for another agent (:mod:`~prohori.endpoint.guard.adapters`): read its payload,
+    check the call in the Claude Code shape, answer in the agent's own form. Everything that
+    goes wrong refuses the call with a JSON answer (see the adapters' docstring)."""
+    from prohori.endpoint.guard import adapters  # only for other agents
+
+    agent = adapters.agent_named(name)
+    if agent is None:
+        stderr.write(f"{PREFIX}unknown agent {name!r}; the call is blocked\n")
+        return 2
+    parse, render = adapters.ADAPTERS[agent]
+    title = adapters.TITLES[agent]
+    try:
+        payload = _read_payload(stdin)
+        call = parse(payload, adapters.on_windows() if windows is None else windows)
+    except (ValueError, OSError, RecursionError) as exc:
+        reason = f"cannot read the hook input ({exc}); the call is blocked"
+        answer_ = render(Verdict.DENY, PREFIX + reason)
+    else:
+        judged: Judged | None = None
+        if call is not None:
+            try:
+                judged = judge(
+                    call.payload, make_context(call.payload), can_ask=call.can_ask, agent=title
+                )
+            except Exception as exc:
+                failed = f"the check failed ({type(exc).__name__})"
+                judged = (
+                    Judged(Verdict.ASK, f"{failed}, so you are asked instead")
+                    if call.can_ask
+                    else Judged(Verdict.DENY, f"{failed}, so the call is refused")
+                )
+        answer_ = (
+            render(None, "") if judged is None else render(judged.verdict, PREFIX + judged.reason)
+        )
+    if answer_.stdout is not None:
+        stdout.write(answer_.stdout)
+        stdout.write("\n")
+    return answer_.code
+
+
 def main() -> None:
     # Claude Code sends UTF-8; Windows consoles default to a legacy code page, and a PowerShell
     # pipe adds a byte-order mark, which utf-8-sig drops.
@@ -532,6 +683,8 @@ def main() -> None:
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(encoding=encoding)
+    if len(sys.argv) == 3 and sys.argv[1] == "--agent":
+        raise SystemExit(run_agent(sys.argv[2], sys.stdin, sys.stdout, sys.stderr))
     raise SystemExit(run(sys.stdin, sys.stdout, sys.stderr))
 
 

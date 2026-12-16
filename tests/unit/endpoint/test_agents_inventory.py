@@ -728,3 +728,46 @@ def test_as_dict_round_trip_shape(tmp_path: Path) -> None:
         "command",
         "fix_kind",
     }
+
+
+# ---------------------------------------------------------------- other agents' guard hooks (52a)
+
+
+def _guard(agent: str) -> str:
+    return f"py -m prohori.endpoint.guard.hook --agent {agent}"
+
+
+def test_other_agents_without_the_guard_hook_are_reported(tmp_path: Path) -> None:
+    p = places(tmp_path, which=lambda name: f"/bin/{name}")
+    for folder in (".cursor", ".cline"):
+        (home(p) / folder).mkdir(parents=True)
+    found = inventory.check(p)
+    assert wheres(found, Kind.NO_GUARD_HOOK, "cursor") == {"hooks.beforeShellExecution, preToolUse"}
+    assert wheres(found, Kind.NO_GUARD_HOOK, "gemini-cli") == {"hooks.BeforeTool"}
+    assert wheres(found, Kind.NO_GUARD_HOOK, "cline") == {"PreToolUse hook script"}
+    codex = of(found, Kind.NO_GUARD_HOOK, "codex")
+    assert [f.command for f in codex] == ["prohori guard hook-config --agent codex"]
+    assert "trust it" in codex[0].fix
+
+
+def test_other_agents_with_the_guard_hook_are_not_reported(tmp_path: Path) -> None:
+    p = places(tmp_path, which=lambda name: f"/bin/{name}")
+    put(
+        home(p) / ".cursor" / "hooks.json",
+        {"version": 1, "hooks": {"beforeShellExecution": [{"command": _guard("cursor")}]}},
+    )
+    put(
+        home(p) / ".gemini" / "settings.json",
+        {"hooks": {"BeforeTool": [{"hooks": [{"type": "command", "command": _guard("gemini")}]}]}},
+    )
+    put(
+        home(p) / ".codex" / "config.toml",
+        f'[[hooks.PreToolUse]]\nmatcher = "Bash"\n[[hooks.PreToolUse.hooks]]\n'
+        f"type = \"command\"\ncommand = '{_guard('codex')}'\n",
+    )
+    put(home(p) / ".cline" / "hooks" / "PreToolUse", f"#!/bin/sh\n{_guard('cline')}\n")
+    found = inventory.check(p)
+    assert of(found, Kind.NO_GUARD_HOOK, "cursor") == []
+    assert of(found, Kind.NO_GUARD_HOOK, "gemini-cli") == []
+    assert of(found, Kind.NO_GUARD_HOOK, "codex") == []
+    assert of(found, Kind.NO_GUARD_HOOK, "cline") == []

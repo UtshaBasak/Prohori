@@ -1,0 +1,14 @@
+{
+  "session_id": "7d3e4f50-0000-4000-8000-000000000004",
+  "transcript_path": null,
+  "cwd": "C:\\Users\\me\\proj",
+  "hook_event_name": "PreToolUse",
+  "model": "example-model",
+  "permission_mode": "default",
+  "turn_id": "turn-1",
+  "tool_use_id": "call-1",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "git push origin main"
+  }
+}

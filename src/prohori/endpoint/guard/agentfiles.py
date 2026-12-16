@@ -79,6 +79,24 @@ _INSTRUCTION_FOLDERS = (
 )
 
 
+#: Other agents' hook settings (JSON) that hold the guard's hook once it is added (step 52a):
+#: Cursor's and Codex CLI's ``hooks.json`` and Gemini CLI's ``settings.json``.
+_OTHER_HOOK_FILES = frozenset(
+    {
+        ("hooks.json", ".cursor"),
+        ("hooks.json", "cursor"),
+        ("hooks.json", ".codex"),
+        ("hooks.json", "codex"),
+        ("settings.json", ".gemini"),
+        ("settings.json", "gemini-cli"),
+    }
+)
+#: The hook events that run before a tool call: Claude Code's and Codex CLI's
+#: ``PreToolUse``, Cursor's ``preToolUse`` and ``beforeShellExecution``, Gemini CLI's
+#: ``BeforeTool``.
+_PRE_TOOL_EVENTS = ("PreToolUse", "preToolUse", "beforeShellExecution", "BeforeTool")
+
+
 @dataclass(frozen=True)
 class AgentFile:
     path: str
@@ -96,6 +114,8 @@ def kind_of(path: str) -> str | None:
         return "wiring"
     if name == "managed-settings.json":
         return "wiring"
+    if len(parts) >= 2 and (name, parts[-2]) in _OTHER_HOOK_FILES:
+        return "wiring"
     if name in {".mcp.json", ".claude.json"}:
         return "mcp"
     if "memory" in parts[:-1] and ".claude" in parts and name.endswith(".md"):
@@ -111,19 +131,28 @@ def kind_of(path: str) -> str | None:
 
 
 def has_hook(settings: object) -> bool:
-    """Whether parsed settings run Prohori's hook before tool calls."""
+    """Whether parsed settings run Prohori's hook before tool calls: a ``command`` or ``args``
+    naming its module under one of the pre-tool events (Claude Code and Codex CLI nest the
+    entries in matcher groups, Cursor lists them directly)."""
     if not isinstance(settings, Mapping):
         return False
     hooks = settings.get("hooks")
-    groups = hooks.get("PreToolUse") if isinstance(hooks, Mapping) else None
-    for group in groups if isinstance(groups, list) else []:
-        entries = group.get("hooks") if isinstance(group, Mapping) else None
-        for entry in entries if isinstance(entries, list) else []:
-            if not isinstance(entry, Mapping):
+    if not isinstance(hooks, Mapping):
+        return False
+    for event in _PRE_TOOL_EVENTS:
+        groups = hooks.get(event)
+        for group in groups if isinstance(groups, list) else []:
+            if not isinstance(group, Mapping):
                 continue
-            words = [entry.get("command"), *(entry.get("args") or [])]
-            if any(isinstance(w, str) and HOOK_MODULE in w for w in words):
-                return True
+            nested = group.get("hooks")
+            entries = nested if isinstance(nested, list) else [group]
+            for entry in entries:
+                if not isinstance(entry, Mapping):
+                    continue
+                args = entry.get("args")
+                words = [entry.get("command"), *(args if isinstance(args, list) else [])]
+                if any(isinstance(w, str) and HOOK_MODULE in w for w in words):
+                    return True
     return False
 
 
@@ -369,6 +398,12 @@ def watched_files(home: str, projects: Iterable[str]) -> Iterator[AgentFile]:
     claude = os.path.join(home, ".claude")
     for name in ("CLAUDE.md", "settings.json", "settings.local.json"):
         yield from emit(os.path.join(claude, name))
+    for folder, name in (
+        (".cursor", "hooks.json"),
+        (".codex", "hooks.json"),
+        (".gemini", "settings.json"),
+    ):
+        yield from emit(os.path.join(home, folder, name))
     for sub in ("agents", "commands", "skills"):
         yield from _walk(os.path.join(claude, sub), emit)
     memory_roots = os.path.join(claude, "projects")

@@ -58,7 +58,7 @@ _AREA_WORDS = {
     Area.KEYS: "where sign-in keys and cloud credentials are kept",
     Area.GIT: "a git repository's history",
     Area.EXTRA: "a folder your policy protects",
-    Area.WIRING: "a Claude Code settings file, which holds Prohori's hook",
+    Area.WIRING: "an AI agent's hook settings, which hold Prohori's hook",
 }
 #: Personal folders in the home folder: deleting one is refused, not asked about.
 PERSONAL_FOLDERS = frozenset(

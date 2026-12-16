@@ -1,0 +1,15 @@
+{
+  "conversation_id": "5f0c2b9e-0000-4000-8000-000000000001",
+  "generation_id": "5f0c2b9e-0000-4000-8000-000000000002",
+  "model": "example-model",
+  "cursor_version": "2026.11.22-example",
+  "workspace_roots": [
+    "/C:/Users/me/proj"
+  ],
+  "user_email": null,
+  "transcript_path": null,
+  "hook_event_name": "beforeShellExecution",
+  "command": "git push origin main",
+  "cwd": "",
+  "sandbox": false
+}

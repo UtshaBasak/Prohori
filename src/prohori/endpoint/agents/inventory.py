@@ -18,7 +18,7 @@ import os
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from prohori.endpoint.agents import exposure, launch, secrets
+from prohori.endpoint.agents import exposure, launch, read, secrets
 from prohori.endpoint.agents.context import MAX_PROJECTS, Context, Places
 from prohori.endpoint.agents.exposure import USER_ENVIRONMENT
 from prohori.endpoint.agents.model import (
@@ -533,6 +533,46 @@ def claude_code(ctx: Context) -> list[str]:
     return evidence
 
 
+# ---------------------------------------------------------------- other agents' guard hooks
+
+
+def _hooked_json(ctx: Context, paths: list[str]) -> bool:
+    """Whether any of these settings files runs Prohori's hook before tool calls."""
+    found = False
+    for path in paths:
+        parsed = ctx.load(path, "jsonc", "settings")
+        found = found or bool(parsed and agentfiles.has_hook(parsed.data))
+    return found
+
+
+def _hooked_script(paths: list[str]) -> bool:
+    """Whether any of these hook scripts runs Prohori's hook (Cline)."""
+    for path in paths:
+        try:
+            text = read.read_text(path)
+        except (FileNotFoundError, read.Unreadable):
+            continue
+        if agentfiles.HOOK_MODULE in text:
+            return True
+    return False
+
+
+def _no_hook(ctx: Context, agent: str, title: str, path: str, where: str, extra: str = "") -> None:
+    _f(
+        ctx,
+        Kind.NO_GUARD_HOOK,
+        Risk.MEDIUM,
+        f"Prohori's guard does not check {title}'s actions",
+        path,
+        where,
+        f"no Prohori hook in {title}'s hook settings",
+        "Without the hook, nothing stops a destructive command, a write to a protected "
+        "file or a secret leaving the PC before it runs.",
+        f"Add what `prohori guard hook-config --agent {agent}` prints to {path}.{extra}",
+        f"prohori guard hook-config --agent {agent}",
+    )
+
+
 # ---------------------------------------------------------------- Claude Desktop
 
 
@@ -597,6 +637,10 @@ def cursor(ctx: Context) -> list[str]:
             _permissions_allow(ctx, path, parsed)
     if os.path.isdir(app):
         ctx.unknown("the run mode (Run Everything, Allowlist), kept in the app's own database")
+    hooks = [_join(user, "hooks.json"), _join(places.programdata, "Cursor", "hooks.json")]
+    hooks += [_join(p, ".cursor", "hooks.json") for p in places.projects]
+    if not _hooked_json(ctx, hooks):
+        _no_hook(ctx, "cursor", "Cursor", hooks[0], "hooks.beforeShellExecution, preToolUse")
     return evidence
 
 
@@ -759,6 +803,15 @@ def cline(ctx: Context) -> list[str]:
     for path in dict.fromkeys(p for p in paths if p):
         _mcp_file(ctx, path, shared=False)
     ctx.unknown("Cline's own auto-approve switches, kept in VS Code's database")
+    name = "PreToolUse.ps1" if os.name == "nt" else "PreToolUse"
+    folders = [
+        _join(places.home, "Documents", "Cline", "Hooks"),
+        _join(places.home, "Documents", "Cline", "Rules", "Hooks"),
+        _join(places.home, ".cline", "hooks"),
+    ]
+    folders += [_join(p, ".clinerules", "hooks") for p in places.projects]
+    if not _hooked_script([_join(f, n) for f in folders for n in ("PreToolUse.ps1", "PreToolUse")]):
+        _no_hook(ctx, "cline", "Cline", _join(folders[0], name), "PreToolUse hook script")
     return evidence
 
 
@@ -887,11 +940,13 @@ def codex(ctx: Context) -> list[str]:
         return []
     paths = [(_join(folder, "config.toml"), False)]
     paths += [(_join(p, ".codex", "config.toml"), True) for p in places.projects]
+    hooked = False  # config.toml can hold [hooks] as well
     for path, shared in paths:
         parsed = ctx.load(path, "toml", "settings")
         if parsed is None:
             continue
         data = parsed.data
+        hooked = hooked or agentfiles.has_hook(data)
         _codex_policy(ctx, path, data, "")
         for name, profile in _dict(data.get("profiles")).items():
             _codex_policy(ctx, path, _dict(profile), f"profiles.{name}")
@@ -899,16 +954,25 @@ def codex(ctx: Context) -> list[str]:
         _servers(ctx, path, servers, "mcp_servers", shared=shared)
         _codex_tools(ctx, path, servers)
         _secrets(ctx, path, data.get("model_providers"), "model_providers", shared=shared)
+    hooks = [
+        _join(folder, "hooks.json"),
+        _join(places.programdata, "OpenAI", "Codex", "hooks.json"),
+    ]
+    hooks += [_join(p, ".codex", "hooks.json") for p in places.projects]
+    if not (_hooked_json(ctx, hooks) or hooked):
+        trust = " Then open /hooks in Codex and trust it: Codex skips a new hook until you do."
+        _no_hook(ctx, "codex", "Codex CLI", hooks[0], "hooks.PreToolUse", trust)
     return evidence
 
 
 # ---------------------------------------------------------------- Gemini CLI
 
 
-def _gemini_settings(ctx: Context, path: str, *, shared: bool) -> None:
+def _gemini_settings(ctx: Context, path: str, *, shared: bool) -> bool:
+    """Checks one settings file; whether it runs Prohori's hook."""
     parsed = ctx.load(path, "jsonc", "settings")
     if parsed is None:
-        return
+        return False
     data = parsed.data
     _servers(ctx, path, data.get("mcpServers"), "mcpServers", shared=shared)
     for index, tool in enumerate(_list(_dict(data.get("tools")).get("allowed"))):
@@ -932,6 +996,7 @@ def _gemini_settings(ctx: Context, path: str, *, shared: bool) -> None:
             "File edits are made without showing them first.",
             'Use "default" when the agent works on content you have not checked.',
         )
+    return agentfiles.has_hook(data)
 
 
 def gemini(ctx: Context) -> list[str]:
@@ -946,10 +1011,15 @@ def gemini(ctx: Context) -> list[str]:
     system = places.env.get("GEMINI_CLI_SYSTEM_SETTINGS_PATH") or _join(
         places.programdata, "gemini-cli", "settings.json"
     )
-    _gemini_settings(ctx, _join(folder, "settings.json"), shared=False)
-    _gemini_settings(ctx, system, shared=False)
+    user = _join(folder, "settings.json")
+    hooked = _gemini_settings(ctx, user, shared=False)
+    hooked = _gemini_settings(ctx, system, shared=False) or hooked
     for project in places.projects:
-        _gemini_settings(ctx, _join(project, ".gemini", "settings.json"), shared=True)
+        hooked = (
+            _gemini_settings(ctx, _join(project, ".gemini", "settings.json"), shared=True) or hooked
+        )
+    if not hooked:
+        _no_hook(ctx, "gemini", "Gemini CLI", user, "hooks.BeforeTool")
     return evidence
 
 

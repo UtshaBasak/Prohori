@@ -1,0 +1,17 @@
+{
+  "clineVersion": "4.1.25",
+  "hookName": "PreToolUse",
+  "timestamp": "1797411600000",
+  "taskId": "1797411600000",
+  "workspaceRoots": [
+    "C:\\Users\\me\\proj"
+  ],
+  "userId": "user-1",
+  "preToolUse": {
+    "toolName": "replace_in_file",
+    "parameters": {
+      "path": "src/app.py",
+      "diff": "------- SEARCH\nprint('hello')\n=======\nprint('hi')\n+++++++ REPLACE"
+    }
+  }
+}
