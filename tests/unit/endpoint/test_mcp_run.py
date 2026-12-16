@@ -74,7 +74,7 @@ def session(
     ):
         done: dict[str, int] = {}
 
-        failed: list[BaseException] = []
+        failed: list[Exception] = []
 
         def proxy() -> None:
             try:
@@ -85,7 +85,7 @@ def session(
                     stdin=proxy_in,
                     stdout=proxy_out,
                 )
-            except BaseException as error:  # shown by the test instead of a silent hang
+            except Exception as error:  # shown by the test instead of a silent hang
                 failed.append(error)
                 proxy_out.close()  # the client's read ends instead of waiting for ever
 
