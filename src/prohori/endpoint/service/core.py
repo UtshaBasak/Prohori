@@ -55,7 +55,7 @@ from prohori.endpoint.checkup.fixes import FIXES, Hardener, Journal, Verify
 from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
-from prohori.endpoint.os import OperatingSystem
+from prohori.endpoint.os import OperatingSystem, OSActionError
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import (
     DEFAULT_POLICY,
@@ -186,6 +186,7 @@ class ServiceCore:
         self._set_snapshots(policy)
         self._last_refresh = machine.now()
         self._seed_due = False
+        self._listing: threading.Thread | None = None
         self.started = machine.now()
         self.raised: list[Alert] = []
         self.stop_requested = False
@@ -267,6 +268,7 @@ class ServiceCore:
         for runs in (self.checkups, self.agent_watch):
             if runs is not None:
                 runs.wait(timeout)
+        self.wait_for_processes(timeout)
 
     # ------------------------------------------------------------------ life cycle
 
@@ -304,8 +306,8 @@ class ServiceCore:
         if self.policy_problems:
             data["policy_problems"] = list(self.policy_problems)
         self.audit.append("heartbeat", data)
-        # The running agents are found on the first tick, not here: listing every process with
-        # its command line takes seconds, and the pipe opens only after the start.
+        # The running agents are found from the first tick, on a thread: listing every process
+        # with its command line takes seconds, and neither the pipe nor events may wait.
         self._seed_due = self.attribution is not None
         return self.engine.recover() + self.engine.expire()
 
@@ -319,17 +321,44 @@ class ServiceCore:
         if now - self._last_expire >= self.expire_every:
             self.engine.expire()
             self._last_expire = now
-        if self.attribution is not None and self._seed_due:
+        if self.attribution is not None and (
+            self._seed_due or now - self._last_refresh >= REFRESH_EVERY
+        ):
+            self._list_processes(first=self._seed_due)
             self._seed_due = False
-            self.attribution.seed()
-            self._last_refresh = now
-        elif self.attribution is not None and now - self._last_refresh >= REFRESH_EVERY:
-            self.attribution.refresh()
             self._last_refresh = now
         if self.checkups is not None:
             self.checkups.tick(now)
         if self.agent_watch is not None:
             self.agent_watch.tick(now)
+
+    def _list_processes(self, *, first: bool) -> None:
+        """List the running processes on a thread of its own (it takes seconds as SYSTEM, and
+        events must not wait for it), then update the agents' trees under the lock."""
+        if self._listing is not None and self._listing.is_alive():
+            return
+        attribution = self.attribution
+        if attribution is None:
+            return
+
+        def work() -> None:
+            try:
+                running = self.machine.processes()
+            except (OSError, OSActionError):
+                return  # tried again at the next refresh
+            with self.lock:
+                if first:
+                    attribution.seed(running)
+                else:
+                    attribution.refresh(running)
+
+        self._listing = threading.Thread(target=work, name="prohori-processes", daemon=True)
+        self._listing.start()
+
+    def wait_for_processes(self, timeout: float | None = None) -> None:
+        """Let a process listing started by :meth:`tick` finish (tests, and stopping)."""
+        if self._listing is not None:
+            self._listing.join(timeout)
 
     @_serialized
     def note(self, event: str, **data: Any) -> None:  # noqa: ANN401 - JSON values

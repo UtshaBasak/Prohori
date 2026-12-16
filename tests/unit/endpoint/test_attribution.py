@@ -78,6 +78,7 @@ class Rig:
         )
         self.core.start()
         self.core.tick()  # the first tick finds the agents already running
+        self.core.wait_for_processes(10)
 
     def feed(self) -> None:
         self.core.feed(self.machine.take_events())
@@ -525,6 +526,7 @@ def test_the_service_finds_running_agents_on_its_first_tick(tmp_path: Path) -> N
         rig.core.start()
         assert agent.pid not in rig.attribution.members
         rig.core.tick()
+        rig.core.wait_for_processes(10)
         assert agent.pid in rig.attribution.members
     finally:
         rig.log.close()

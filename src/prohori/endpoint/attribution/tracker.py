@@ -109,9 +109,10 @@ class Attribution:
 
     # ------------------------------------------------------------------ following processes
 
-    def seed(self) -> None:
-        """Take in the processes running now (at start, and from :meth:`refresh`)."""
-        entries = sorted(self.machine.processes(), key=lambda e: (e.ref.started, e.pid))
+    def seed(self, running: list[ProcessEntry] | None = None) -> None:
+        """Take in the processes running now (``running``, as the process list gave them)."""
+        listed = self.machine.processes() if running is None else running
+        entries = sorted(listed, key=lambda e: (e.ref.started, e.pid))
         for entry in entries:
             self._started(
                 entry.ref,
@@ -123,15 +124,16 @@ class Attribution:
                 entry.ref.started,
             )
 
-    def refresh(self) -> None:
+    def refresh(self, running: list[ProcessEntry] | None = None) -> None:
         """Drop members that are gone, find ones whose start was missed, forget old trees."""
         now = self.machine.now()
-        live = {e.pid: e for e in self.machine.processes()}
+        listed = self.machine.processes() if running is None else running
+        live = {e.pid: e for e in listed}
         for pid, member in list(self.members.items()):
             entry = live.get(pid)
             if entry is None or abs(entry.ref.started - member.ref.started) > START_TOLERANCE:
                 del self.members[pid]
-        self.seed()
+        self.seed(listed)
         alive = {m.root for m in self.members.values()}
         for ref, root in list(self.roots.items()):
             if ref not in alive and now - root.last_seen > KEEP_ENDED:
