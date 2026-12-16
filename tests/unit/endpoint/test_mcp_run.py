@@ -18,6 +18,20 @@ from prohori.endpoint.mcp import run as run_module
 from prohori.endpoint.mcp.pins import PinStore
 
 SERVER = Path(__file__).resolve().parents[2] / "fixtures" / "mcp" / "fake_server.py"
+#: How long a test waits for one line from the proxy before it fails instead of hanging.
+ANSWER_SECONDS = 60
+
+
+def read_line(stream: IO[bytes], seconds: float = ANSWER_SECONDS) -> bytes:
+    """One line from ``stream``, or a test failure after ``seconds``: a proxy that never answers
+    fails the test with a reason instead of stopping the whole run."""
+    got: list[bytes] = []
+    reader = threading.Thread(target=lambda: got.append(stream.readline()), daemon=True)
+    reader.start()
+    reader.join(seconds)
+    if reader.is_alive():
+        pytest.fail(f"no answer from the MCP proxy within {seconds} s")
+    return got[0]
 
 
 class Client:
@@ -33,7 +47,7 @@ class Client:
         message = {"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params or {}}
         self.to_proxy.write((json.dumps(message) + "\n").encode())
         self.to_proxy.flush()
-        answer: dict[str, Any] = json.loads(self.from_proxy.readline())
+        answer: dict[str, Any] = json.loads(read_line(self.from_proxy))
         assert answer["id"] == self.next_id
         return answer
 
@@ -60,14 +74,20 @@ def session(
     ):
         done: dict[str, int] = {}
 
+        failed: list[BaseException] = []
+
         def proxy() -> None:
-            done["code"] = run_module.run(
-                "notes",
-                [sys.executable, str(SERVER)],
-                pins=PinStore(tmp_path),
-                stdin=proxy_in,
-                stdout=proxy_out,
-            )
+            try:
+                done["code"] = run_module.run(
+                    "notes",
+                    [sys.executable, str(SERVER)],
+                    pins=PinStore(tmp_path),
+                    stdin=proxy_in,
+                    stdout=proxy_out,
+                )
+            except BaseException as error:  # shown by the test instead of a silent hang
+                failed.append(error)
+                proxy_out.close()  # the client's read ends instead of waiting for ever
 
         thread = threading.Thread(target=proxy, daemon=True)
         thread.start()
@@ -75,6 +95,7 @@ def session(
         yield client, alerts, done
         to_proxy.close()
         thread.join(30)
+        assert not failed, failed
         assert not thread.is_alive()
 
 
@@ -114,7 +135,7 @@ def test_a_planted_result_is_marked_and_noise_is_dropped(
     not_json = b"this is not json\n"
     client.to_proxy.write(not_json)
     client.to_proxy.flush()
-    assert json.loads(client.from_proxy.readline())["error"]["code"] == -32600
+    assert json.loads(read_line(client.from_proxy))["error"]["code"] == -32600
 
 
 def test_the_module_runs_as_claude_code_starts_it(tmp_path: Path) -> None:
