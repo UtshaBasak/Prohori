@@ -4408,3 +4408,52 @@ back. On Windows, a test sets `COMSPEC` to the installed `prohori-shell.exe`: Py
 `execSync` did the same by hand. Not covered: an agent that starts a shell by its full path or
 changes `COMSPEC` or `SHELL` itself, and interactive terminals (an editor's integrated
 terminal); step 52c ties processes to the agent that started them.
+
+## ADR-0089: Following an AI agent's process tree (step 52, part C)
+
+**Context.** Hooks (ADR-0087) and the guarded shell (ADR-0088) see what an agent asks to run,
+not what a script it wrote does afterwards, and some agents have neither. The service already
+sees every process start and file delete (step 46), but not which agent caused them. Restoring
+deleted files needs a copy from before the delete: the guard's snapshots exist only for hooked
+agents, and the vault is step 64.
+
+**Decision.**
+
+- **Recognised by the program that starts,** not the signer: agents installed with npm or pip
+  run under `node.exe` or `python.exe`, signed by the runtime's publisher. An agent's own
+  executable, or a script runtime running a file from inside the agent's package folder (so an
+  `npm install` of the agent does not count). Agents inside an editor are left out: tagging the
+  editor would tag the user's own terminal.
+- **The tree from process events,** seeded from the process list at start and checked against
+  it every five minutes. A child joins when its parent is tracked, started no later than the
+  child (one second of tolerance for rounding) and has the program the event names for the
+  parent; a tracked id seen with another start time or program was reused and is dropped. A
+  child keeps its tag when its parent exits.
+- **Tags in `extra`** (`agent`, `agent_root` = `pid@start`), stripped from every other event so
+  no log line can claim them. Rules group by the tree; new target `agent` for actions.
+- **PRH-WIN-013:** 100 deletes in a minute by one tree, rebuildable folders not counted (the
+  guard's bulk-delete threshold).
+- **`suspend_agent_tree`** is one journal entry holding every process (one count towards the
+  breaker); a burst of alerts on a frozen tree is skipped, not journaled again.
+  **`restore_agent_files`** copies back what the tree deleted from a copy of the working folder.
+- **The copy is taken when the agent is first seen, and only when the policy can restore**
+  (`ask` or `enforce`): the default observe policy copies nothing. No copy at all over 5,000
+  files or 256 MB, or of a drive or whole profile, so a restore never looks complete when it is
+  not; links and hard-linked files are left out; each path is checked for links just before
+  its file is copied back (the service runs as SYSTEM). Newest 10 copies kept, in the
+  administrators-only data folder.
+- **Split:** 52c does this on FakeOS; 52d widens Prohori's Sysmon configuration so deletes in
+  the user's folders are logged, adds protected-path access by an agent tree, and the live
+  runner test. Writes outside the project folder and new network destinations are step 53.
+
+**Consequences.** FakeOS scenarios: an unhooked agent's grandchild deletes 500 files, the tree
+of three is frozen and all 500 files are back byte for byte, with one freeze and one restore in
+the journal for five alerts; the user's own programs (and an editor's terminal) deleting 500
+files raise nothing while an agent runs. On a real PC the rule sees few deletes until 52d.
+Not covered: processes started for the agent by something else (a scheduled task, WMI, an
+editor), deletes before the copy is taken, files created and deleted within the session, and
+renames (Sysmon has no rename event). A race window remains between the link check and each
+copy back, which a process outside the frozen tree could use to redirect a SYSTEM write (52d:
+open by handle and check the final path). The copy runs in the event path, so with restoring
+on an agent's start holds up event processing while up to 256 MB is copied, and the 10 copies
+kept can take about 2.5 GB.

@@ -24,6 +24,7 @@ from collections.abc import Callable, Sequence
 from enum import StrEnum
 from typing import Protocol
 
+from prohori.endpoint.attribution import Attribution
 from prohori.endpoint.audit import AuditLog, FileKeyStore
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Verify
@@ -229,6 +230,7 @@ def open_core(
             verify=verify,
             checkup=checkup,
             agent_files=agent_files,
+            attribution=Attribution(machine),
         )
     except BaseException:
         audit.close()

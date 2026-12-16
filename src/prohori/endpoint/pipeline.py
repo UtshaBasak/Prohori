@@ -22,6 +22,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from prohori.endpoint.attribution import Attribution
 from prohori.endpoint.audit import AuditLog
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.policy import DEFAULT_POLICY, Decision, Policy, decide
@@ -108,8 +109,11 @@ class EndpointPath:
         *,
         suppressions: Suppressions = NO_SUPPRESSIONS,
         audit: AuditLog | None = None,
+        attribution: Attribution | None = None,
     ) -> None:
         self.machine = machine
+        #: Tags the events of AI agents' processes before the rules see them (off when ``None``).
+        self.attribution = attribution
         #: Where each alert and decision is recorded (off by default; the service turns it on).
         self.audit = audit
         self.policy = policy
@@ -128,6 +132,8 @@ class EndpointPath:
 
     def feed(self, events: Iterable[Event]) -> list[Response]:
         """Evaluate ``events`` (oldest first) and return the new alerts with their decisions."""
+        if self.attribution is not None:
+            events = self.attribution.feed(events)
         for event in events:
             self.transport.publish(Topic.EVENTS, event.id, event.model_dump(mode="json"))
             self._events += 1

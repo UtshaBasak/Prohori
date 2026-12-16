@@ -48,8 +48,16 @@ EXPECTED_IDS = {
 #: that matched, so they carry no ATT&CK tags rather than an invented one (ADR-0044).
 PASSTHROUGH_IDS = {"PRH-IDS-001", "PRH-IDS-002", "PRH-IDS-003"}
 #: Rules on events the Prohori service makes itself (the daily checkup, the audit log's own
-#: check): no log line exists to parse, so their fixtures give the events (ADR-0074).
-GENERATED_IDS = {"PRH-WIN-008", "PRH-WIN-009", "PRH-WIN-010", "PRH-WIN-011", "PRH-WIN-012"}
+#: check) or tags (PRH-WIN-013: deletes tagged with the agent whose process tree made them): no
+#: log line through a parser can trigger them, so their fixtures give the events (ADR-0074).
+GENERATED_IDS = {
+    "PRH-WIN-008",
+    "PRH-WIN-009",
+    "PRH-WIN-010",
+    "PRH-WIN-011",
+    "PRH-WIN-012",
+    "PRH-WIN-013",
+}
 
 REPORTS = load_rules([builtin_rules_dir()])
 

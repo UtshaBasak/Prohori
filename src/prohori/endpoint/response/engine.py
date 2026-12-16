@@ -23,10 +23,11 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from prohori.endpoint.attribution import ROOT_FIELD, Attribution
 from prohori.endpoint.audit import AuditLog, read_records, verify
 from prohori.endpoint.os import OperatingSystem, OSActionError
 from prohori.endpoint.pipeline import Response
-from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy
+from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy, Target
 from prohori.endpoint.response.actions import (
     CONTAINMENT,
     DEFAULT_QUARANTINE_DIR,
@@ -61,6 +62,8 @@ class Status(StrEnum):
     FAILED = "failed"
     REFUSED = "refused"
     PROPOSED = "proposed"
+    #: Already done for this agent's process tree; nothing was journaled or counted.
+    SKIPPED = "skipped"
 
 
 @dataclass(frozen=True)
@@ -133,16 +136,19 @@ class ResponseEngine:
         own_pids: frozenset[int] = frozenset(),
         breaker_limit: int = DEFAULT_BREAKER_LIMIT,
         breaker_window: timedelta = DEFAULT_BREAKER_WINDOW,
+        attribution: Attribution | None = None,
     ) -> None:
         if breaker_limit < 1:
             msg = "breaker_limit must be at least 1"
             raise ValueError(msg)
         self.machine = machine
         self.audit = audit
-        self.context = Context(machine, policy, quarantine_dir, snapshot_dir, own_pids)
+        self.context = Context(machine, policy, quarantine_dir, snapshot_dir, own_pids, attribution)
         self.breaker = Breaker(breaker_limit, breaker_window)
         self.proposals: dict[str, Proposal] = {}
         self._proposal_count = 0
+        #: (action, agent tree) -> (journal id, files the tree had deleted then)
+        self._agent_done: dict[tuple[Action, str], tuple[str, int]] = {}
         report = verify(audit.directory, key=audit.key, copy_dir=audit.copy_dir)
         #: Why the journal in the audit log is not trusted (empty: it is).
         self.journal_problems = tuple(p.message for p in report.problems)
@@ -163,6 +169,10 @@ class ResponseEngine:
         for action in decision.actions:
             if action is Action.ALERT:
                 continue  # the alert itself is the notification
+            repeat = self._repeat(alert, action)
+            if repeat is not None:
+                results.append(Result(action, Status.SKIPPED, "", repeat))
+                continue
             if decision.outcome is Outcome.ASK or self.breaker.tripped:
                 results.append(self._propose(alert, action, ttl))
                 continue
@@ -170,8 +180,44 @@ class ResponseEngine:
                 raised.append(self._trip(alert))
                 results.append(self._propose(alert, action, ttl))
                 continue
-            results.append(self._execute(alert, action, ttl, approved=False))
+            result = self._execute(alert, action, ttl, approved=False)
+            self._note_agent_action(alert, action, result)
+            results.append(result)
         return Handled(tuple(results), tuple(raised))
+
+    def _deleted(self, key: str) -> int:
+        attribution = self.context.attribution
+        root = attribution.root_named(key) if attribution is not None else None
+        return root.deleted_total if root is not None else 0
+
+    def _repeat(self, alert: Alert, action: Action) -> str | None:
+        """Why an action on an agent's tree is not needed again: every burst of deletes raises
+        its own alert, and a frozen tree or files already put back need nothing more."""
+        if action.target is not Target.AGENT:
+            return None
+        key = alert.entities.get(f"extra.{ROOT_FIELD}", "").strip()
+        for proposal in self.proposals.values():
+            if proposal.action is action and (
+                proposal.alert.entities.get(f"extra.{ROOT_FIELD}", "").strip() == key
+            ):
+                return f"already waiting for your approval ({proposal.id})"
+        done = self._agent_done.get((action, key))
+        if done is None:
+            return None
+        action_id, deleted = done
+        if action is Action.SUSPEND_AGENT_TREE:
+            record = self.actions.get(action_id)
+            if record is not None and record.in_effect:
+                return f"the tree is frozen already ({action_id})"
+            return None
+        if self._deleted(key) == deleted:
+            return f"no file deleted since {action_id} put files back"
+        return None
+
+    def _note_agent_action(self, alert: Alert, action: Action, result: Result) -> None:
+        if action.target is Target.AGENT and result.status is Status.DONE:
+            key = alert.entities.get(f"extra.{ROOT_FIELD}", "").strip()
+            self._agent_done[action, key] = (result.id, self._deleted(key))
 
     def _propose(self, alert: Alert, action: Action, ttl: timedelta) -> Result:
         self._proposal_count += 1
@@ -182,7 +228,9 @@ class ResponseEngine:
     def approve(self, proposal_id: str) -> Result:
         """Carry out a proposal the user approved. It does not count towards the breaker."""
         proposal = self.proposals.pop(proposal_id)
-        return self._execute(proposal.alert, proposal.action, proposal.ttl, approved=True)
+        result = self._execute(proposal.alert, proposal.action, proposal.ttl, approved=True)
+        self._note_agent_action(proposal.alert, proposal.action, result)
+        return result
 
     def decline(self, proposal_id: str) -> None:
         del self.proposals[proposal_id]

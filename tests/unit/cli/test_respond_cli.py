@@ -230,6 +230,7 @@ def test_recovery_script_does_the_safe_steps_and_gates_the_rest() -> None:
     for needed in (
         "Remove-NetFirewallRule -Group $Group",
         "NtResumeProcess",
+        "'resume_tree'",
         "[switch]$RestoreRegistry",
         "[switch]$RestoreFiles",
         "[switch]$DryRun",

@@ -193,6 +193,7 @@ def status_command(
         typer.echo(f"  audit log problem: {sanitize(problem)}")
     _echo_checkup(status)
     _echo_agent_files(status)
+    _echo_agents(status)
     _echo_sensors(status)
 
 
@@ -229,6 +230,24 @@ def _echo_agent_files(status: dict[str, Any]) -> None:
     problems = watch.get("with_problems") or 0
     found = f", {problems} with problems (prohori guard integrity)" if problems else ""
     typer.echo(f"  Agent files: {watch.get('files')} looked at {sanitize(str(last))}{found}")
+
+
+def _echo_agents(status: dict[str, Any]) -> None:
+    """The AI agents' process trees the service follows (step 52c)."""
+    agents = status.get("agents")
+    if not isinstance(agents, dict):
+        return
+    trees = [t for t in agents.get("trees") or [] if isinstance(t, dict)]
+    copies = "on" if agents.get("copies_folders") else "off (the policy cannot restore)"
+    typer.echo(f"  AI agents followed: {len(trees)}; copies of their folders {copies}")
+    for tree in trees:
+        typer.echo(
+            f"    {sanitize(str(tree.get('agent')))} ({sanitize(str(tree.get('root')))}): "
+            f"{tree.get('processes')} running, {tree.get('deleted')} files deleted; "
+            f"{sanitize(str(tree.get('copy')))}"
+        )
+    if agents.get("not_tracked"):
+        typer.echo(f"    {agents['not_tracked']} processes not followed (too many at once)")
 
 
 def _echo_sensors(status: dict[str, Any]) -> None:

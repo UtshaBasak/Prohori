@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-013
+title: An AI agent's processes deleted many files
+status: experimental
+severity: high
+description: >-
+  At least 100 files deleted within a minute by the processes of one AI agent: the agent itself
+  or any program it started, followed by the Prohori service's process attribution
+  (`extra.agent_root` names the agent's process tree). This catches a destructive command an
+  agent runs where no hook sees it (an agent without a hook, or a script it wrote and started).
+  Folders a tool rebuilds (`node_modules`, virtual environments, caches) are not counted.
+author: Prohori
+tags: [attack.impact, attack.t1485]
+logsource: {category: file}
+detection:
+  deleted:
+    event.action: file.deleted
+    extra.agent_root|exists: true
+  rebuildable:
+    file.path|contains:
+      - \node_modules\
+      - \.venv\
+      - \venv\
+      - \__pycache__\
+      - \.tox\
+      - \.mypy_cache\
+      - \.pytest_cache\
+      - \.ruff_cache\
+      - \.next\
+      - \.gradle\
+  aggregate:
+    group_by: [extra.agent_root, extra.agent]
+    window: 1m
+    count_gte: 100
+  condition: deleted and not rebuildable and aggregate
+falsepositives:
+  - A clean-up you asked the agent for (removing build output, an old folder)
+  - A build tool the agent started that clears its own output folder
+response: runbooks/agent-mass-delete.md

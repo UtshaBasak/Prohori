@@ -261,7 +261,7 @@ def test_bad_durations(text: str) -> None:
 
 
 def test_actions_name_their_targets() -> None:
-    assert {a.target.value for a in Action} == {"none", "process", "file", "address"}
+    assert {a.target.value for a in Action} == {"none", "process", "file", "address", "agent"}
 
 
 def test_guard_section() -> None:

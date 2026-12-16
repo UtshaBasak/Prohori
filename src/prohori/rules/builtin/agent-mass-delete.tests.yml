@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-013
+start: 2026-12-17T09:00:00Z
+defaults:
+  log_source: endpoint
+  event.category: file
+  event.action: file.deleted
+  process.pid: 1004
+  process.name: python.exe
+cases:
+  - name: an agent's tree deleting 100 files in a minute alerts
+    expect: {alerts: 1, entities: [{extra.agent_root: "1000@2026-12-17T08:59:00+00:00", extra.agent: aider}]}
+    events:
+      - {repeat: 100, every: 0s, file.path: "C:\\Users\\me\\shop\\src\\f.py", extra.agent: aider, extra.agent_root: "1000@2026-12-17T08:59:00+00:00"}
+
+  - name: 99 files do not
+    expect: {alerts: 0}
+    events:
+      - {repeat: 99, every: 0s, file.path: "C:\\Users\\me\\shop\\src\\f.py", extra.agent: aider, extra.agent_root: "1000@2026-12-17T08:59:00+00:00"}
+
+  - name: the user's own deletes (no agent) do not
+    expect: {alerts: 0}
+    events:
+      - {repeat: 200, every: 0s, file.path: "C:\\Users\\me\\shop\\src\\f.py"}
+
+  - name: a rebuilt node_modules does not
+    expect: {alerts: 0}
+    events:
+      - {repeat: 300, every: 0s, file.path: "C:\\Users\\me\\shop\\node_modules\\x\\index.js", extra.agent: codex, extra.agent_root: "1000@2026-12-17T08:59:00+00:00"}
+
+  - name: two agents are counted apart
+    expect: {alerts: 0}
+    events:
+      - {repeat: 60, every: 0s, file.path: "C:\\Users\\me\\a\\f.txt", extra.agent: aider, extra.agent_root: "1000@2026-12-17T08:59:00+00:00"}
+      - {repeat: 60, every: 0s, file.path: "C:\\Users\\me\\b\\f.txt", extra.agent: codex, extra.agent_root: "2000@2026-12-17T08:59:30+00:00"}
