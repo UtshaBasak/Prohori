@@ -47,6 +47,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
+from prohori.endpoint.attribution import Attribution, FolderSnapshots
 from prohori.endpoint.audit import AuditLog, read_records
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import Facts
@@ -56,7 +57,13 @@ from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.pipeline import EndpointPath
-from prohori.endpoint.policy import DEFAULT_POLICY, Policy, PolicyFileError, load_policy
+from prohori.endpoint.policy import (
+    DEFAULT_POLICY,
+    Policy,
+    PolicyFileError,
+    can_restore,
+    load_policy,
+)
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.service import agentwatch
 from prohori.endpoint.service import checkups as checkup_runs
@@ -76,6 +83,8 @@ from prohori.version import __version__
 
 DEFAULT_HEARTBEAT = timedelta(minutes=1)
 DEFAULT_EXPIRE_EVERY = timedelta(seconds=30)
+#: How often the agents' process trees are checked against the process list.
+REFRESH_EVERY = timedelta(minutes=5)
 #: Agent records written per minute at most (a runaway or hostile sender cannot flood the log).
 AGENT_RECORDS_PER_MINUTE = 120
 AGENT_RECORDS_PER_HOUR = 2000
@@ -158,6 +167,7 @@ class ServiceCore:
         checkup_options: dict[str, Any] | None = None,
         agent_files: Callable[[], Reading] | None = None,
         agent_files_options: dict[str, Any] | None = None,
+        attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -167,8 +177,14 @@ class ServiceCore:
         self.expire_every = expire_every
         self.policy_problems: tuple[str, ...] = ()
         policy = self._read_policy() or DEFAULT_POLICY
-        self.engine = ResponseEngine(machine, audit, policy, **(engine_options or {}))
-        self.path = EndpointPath(machine, rules, policy, audit=audit)
+        #: Which processes belong to AI agents (step 52c); ``None`` turns it off.
+        self.attribution = attribution
+        self.engine = ResponseEngine(
+            machine, audit, policy, attribution=attribution, **(engine_options or {})
+        )
+        self.path = EndpointPath(machine, rules, policy, audit=audit, attribution=attribution)
+        self._set_snapshots(policy)
+        self._last_refresh = machine.now()
         self.started = machine.now()
         self.raised: list[Alert] = []
         self.stop_requested = False
@@ -268,6 +284,16 @@ class ServiceCore:
             return Gap(when, self.started)
         return None
 
+    def _set_snapshots(self, policy: Policy) -> None:
+        """Copy agents' working folders only while the policy can put files back."""
+        if self.attribution is None:
+            return
+        if not can_restore(policy):
+            self.attribution.snapshots = None
+        elif self.attribution.snapshots is None:
+            directory = f"{self.engine.context.snapshot_dir}\\agents"
+            self.attribution.snapshots = FolderSnapshots(self.machine, directory)
+
     @_serialized
     def start(self) -> list[UndoResult]:
         """Record the start (and any gap), then settle what the journal left open."""
@@ -277,6 +303,8 @@ class ServiceCore:
         if self.policy_problems:
             data["policy_problems"] = list(self.policy_problems)
         self.audit.append("heartbeat", data)
+        if self.attribution is not None:
+            self.attribution.seed()
         return self.engine.recover() + self.engine.expire()
 
     @_serialized
@@ -289,6 +317,9 @@ class ServiceCore:
         if now - self._last_expire >= self.expire_every:
             self.engine.expire()
             self._last_expire = now
+        if self.attribution is not None and now - self._last_refresh >= REFRESH_EVERY:
+            self.attribution.refresh()
+            self._last_refresh = now
         if self.checkups is not None:
             self.checkups.tick(now)
         if self.agent_watch is not None:
@@ -369,6 +400,7 @@ class ServiceCore:
         policy = policy or DEFAULT_POLICY
         self.engine.context = replace(self.engine.context, policy=policy)
         self.path.policy = policy
+        self._set_snapshots(policy)
         self.audit.append("note", {"event": "policy reloaded", "mode": policy.mode.value})
         return {"reloaded": True, "mode": policy.mode.value, "problems": []}
 
@@ -453,6 +485,26 @@ class ServiceCore:
             "sensors": self.sensor_status() if self.sensor_status is not None else None,
             "checkup": self.checkups.status() if self.checkups is not None else None,
             "agent_files": self.agent_watch.status() if self.agent_watch is not None else None,
+            "agents": self._agents_status(),
+        }
+
+    def _agents_status(self) -> dict[str, Any] | None:
+        attribution = self.attribution
+        if attribution is None:
+            return None
+        return {
+            "trees": [
+                {
+                    "agent": root.agent.id,
+                    "root": root.key,
+                    "processes": sum(1 for m in attribution.members.values() if m.root == ref),
+                    "deleted": root.deleted_total,
+                    "copy": root.snapshot_note,
+                }
+                for ref, root in attribution.roots.items()
+            ],
+            "copies_folders": attribution.snapshots is not None,
+            "not_tracked": attribution.dropped,
         }
 
 

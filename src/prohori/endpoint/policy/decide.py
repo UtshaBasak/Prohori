@@ -31,6 +31,7 @@ TARGET_FIELDS: dict[Target, tuple[str, ...]] = {
     Target.PROCESS: ("process.pid", "process.executable", "process.name"),
     Target.FILE: ("file.path", "registry.path"),
     Target.ADDRESS: ("destination.ip", "source.ip"),
+    Target.AGENT: ("extra.agent_root",),
 }
 
 
@@ -148,4 +149,13 @@ def decide(alert: Alert, policy: Policy) -> Decision:
         also_matched=also,
         dropped=tuple(dropped),
         reasons=tuple(reasons),
+    )
+
+
+def can_restore(policy: Policy) -> bool:
+    """Whether some playbook may put back files an AI agent's processes deleted (at ``ask`` or
+    ``enforce`` after the global mode); only then does the service copy agents' folders."""
+    return any(
+        Action.RESTORE_AGENT_FILES in p.actions and p.mode.cap(policy.mode) is not Mode.OBSERVE
+        for p in policy.playbooks
     )

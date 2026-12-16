@@ -33,7 +33,7 @@ from prohori.suppress import Entry, EntryDocument
 MAX_PLAYBOOKS = 200
 MAX_QUOTAS = 100
 MAX_PROTECTED_PATHS = 200
-MAX_ACTIONS = 12
+MAX_ACTIONS = 13  # every action once
 
 _CONFIG = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
@@ -69,6 +69,8 @@ class Target(StrEnum):
     PROCESS = "process"
     FILE = "file"
     ADDRESS = "address"
+    #: An AI agent's process tree, as process attribution names it (``extra.agent_root``).
+    AGENT = "agent"
 
 
 class Action(StrEnum):
@@ -86,6 +88,8 @@ class Action(StrEnum):
     DISABLE_PERSISTENCE = "disable_persistence"
     ISOLATE_HOST = "isolate_host"
     LOCK_SCREEN = "lock_screen"
+    SUSPEND_AGENT_TREE = "suspend_agent_tree"
+    RESTORE_AGENT_FILES = "restore_agent_files"
 
     @property
     def target(self) -> Target:
@@ -104,6 +108,8 @@ _TARGETS = {
     Action.DISABLE_PERSISTENCE: Target.FILE,
     Action.ISOLATE_HOST: Target.NONE,
     Action.LOCK_SCREEN: Target.NONE,
+    Action.SUSPEND_AGENT_TREE: Target.AGENT,
+    Action.RESTORE_AGENT_FILES: Target.AGENT,
 }
 
 #: What a quota may do: it watches every process, so it never quarantines or isolates.

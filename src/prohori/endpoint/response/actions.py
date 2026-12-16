@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from prohori.endpoint.attribution import ROOT_FIELD, Attribution, Root
 from prohori.endpoint.os import (
     Direction,
     FirewallRule,
@@ -33,6 +34,7 @@ from prohori.endpoint.os import (
 from prohori.endpoint.policy import Action, Policy, never_touch_reason
 from prohori.endpoint.response.targets import (
     RefusedError,
+    check_process,
     path_key,
     protected_by,
     resolve_address,
@@ -58,6 +60,7 @@ NOT_LOOPBACK = (
 CONTAINMENT = frozenset(
     {
         Action.SUSPEND_PROCESS,
+        Action.SUSPEND_AGENT_TREE,
         Action.LOWER_PRIORITY,
         Action.BLOCK_PROCESS_NETWORK,
         Action.BLOCK_ADDRESS,
@@ -86,6 +89,8 @@ class Context:
     quarantine_dir: str = DEFAULT_QUARANTINE_DIR
     snapshot_dir: str = DEFAULT_SNAPSHOT_DIR
     own_pids: frozenset[int] = frozenset()
+    #: Which processes belong to an AI agent (``None``: attribution is off).
+    attribution: Attribution | None = None
 
 
 @dataclass(frozen=True)
@@ -338,6 +343,127 @@ def undo_registry(ctx: Context, undo: dict[str, Any]) -> str:
     return f"restored {path}"
 
 
+# ---------------------------------------------------------------------- an agent's tree
+
+
+#: At most this many files are put back by one action.
+MAX_RESTORE = 20_000
+
+
+def _agent_root(ctx: Context, alert: Alert) -> tuple[Attribution, Root]:
+    if ctx.attribution is None:
+        msg = "process attribution is off, so the agent's processes are not known"
+        raise RefusedError(msg)
+    key = alert.entities.get(f"extra.{ROOT_FIELD}", "").strip()
+    root = ctx.attribution.root_named(key) if key else None
+    if root is None:
+        msg = f"no agent process tree named {key!r} is tracked (the service restarted?)"
+        raise RefusedError(msg)
+    return ctx.attribution, root
+
+
+def plan_suspend_agent_tree(ctx: Context, alert: Alert, _id: str, _expires: datetime) -> Plan:
+    attribution, root = _agent_root(ctx, alert)
+    targets: list[ProcessRef] = []
+    names: list[str] = []
+    for entry in attribution.tree(root):
+        try:
+            check_process(entry, ctx.own_pids)
+        except RefusedError:
+            continue  # never touched; the rest of the tree is still frozen
+        targets.append(entry.ref)
+        names.append(_describe(entry.name, entry.pid))
+    if not targets:
+        msg = f"no process of {root.agent.label}'s tree (pid {root.ref.pid}) is running"
+        raise RefusedError(msg)
+
+    def run() -> None:
+        for ref in targets:
+            try:
+                ctx.machine.suspend_process(ref)
+            except (ProcessNotFoundError, ProcessChangedError):
+                continue  # it ended in the meantime
+
+    more = f" and {len(names) - 1} more" if len(names) > 1 else ""
+    return Plan(
+        f"{root.agent.label}: {names[0]}{more}",
+        {"kind": "resume_tree", "processes": [_ref(r.pid, r.started) for r in targets]},
+        run,
+    )
+
+
+def undo_resume_tree(ctx: Context, undo: dict[str, Any]) -> str:
+    resumed = 0
+    refs = [_ref_from(item) for item in undo["processes"]]
+    for ref in refs:
+        try:
+            ctx.machine.resume_process(ref)
+        except (ProcessNotFoundError, ProcessChangedError):
+            continue
+        resumed += 1
+    return f"resumed {resumed} of {len(refs)} processes (the others have ended)"
+
+
+def plan_restore_agent_files(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
+    _attribution, root = _agent_root(ctx, alert)
+    snapshot = root.snapshot
+    if snapshot is None:
+        msg = f"there is no copy of {root.agent.label}'s working folder ({root.snapshot_note})"
+        raise RefusedError(msg)
+    machine = ctx.machine
+    chosen: dict[str, tuple[str, str, str]] = {}
+    for path in root.deleted:
+        copied = snapshot.find(path)
+        if copied is None or path.casefold() in chosen or len(chosen) >= MAX_RESTORE:
+            continue
+        if machine.file_exists(path) or machine.crosses_link(snapshot.folder, path):
+            continue
+        chosen[path.casefold()] = (copied.path, copied.copy, copied.sha256)
+    if not chosen:
+        msg = (
+            f"none of the {root.deleted_total} files {root.agent.label}'s processes deleted can "
+            f"be put back from the copy of {snapshot.folder} (not in it, or back already)"
+        )
+        raise RefusedError(msg)
+    items = list(chosen.values())
+    listing = f"{ctx.snapshot_dir}\\{id_}\\restored.json"
+
+    def run() -> None:
+        restored = [{"path": p, "sha256": h} for p, _, h in items]
+        machine.write_text(listing, _json({"folder": snapshot.folder, "files": restored}))
+        for path, copy, _sha in items:
+            if machine.file_exists(path) or machine.crosses_link(snapshot.folder, path):
+                continue
+            machine.copy_file(copy, path)
+
+    return Plan(
+        f"{len(items)} files back into {snapshot.folder}",
+        {"kind": "remove_restored", "list": listing},
+        run,
+    )
+
+
+def undo_remove_restored(ctx: Context, undo: dict[str, Any]) -> str:
+    machine = ctx.machine
+    try:
+        data = json.loads(machine.read_text(str(undo["list"])))
+    except PathError:
+        return "no files were put back; nothing to remove"
+    folder = str(data["folder"])
+    removed = kept = 0
+    for item in data["files"]:
+        path = str(item["path"])
+        if not machine.file_exists(path) or machine.crosses_link(folder, path):
+            continue
+        if machine.file_sha256(path) != item["sha256"]:
+            kept += 1  # changed since it was put back: someone's work, left alone
+            continue
+        machine.remove_file(path)
+        removed += 1
+    detail = f"removed {removed} files put back"
+    return detail + (f"; {kept} changed since, left as they are" if kept else "")
+
+
 # ---------------------------------------------------------------------- snapshot and screen
 
 
@@ -396,6 +522,8 @@ PLANS: dict[Action, PlanFunction] = {
     Action.DISABLE_PERSISTENCE: plan_disable_persistence,
     Action.ISOLATE_HOST: plan_isolate,
     Action.LOCK_SCREEN: plan_lock_screen,
+    Action.SUSPEND_AGENT_TREE: plan_suspend_agent_tree,
+    Action.RESTORE_AGENT_FILES: plan_restore_agent_files,
 }
 
 #: How to undo, by the ``kind`` of a plan's undo.
@@ -405,4 +533,6 @@ UNDO: dict[str, Callable[[Context, dict[str, Any]], str]] = {
     "firewall": undo_firewall,
     "restore": undo_restore,
     "registry": undo_registry,
+    "resume_tree": undo_resume_tree,
+    "remove_restored": undo_remove_restored,
 }

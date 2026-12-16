@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -37,6 +38,7 @@ from typing import Any, Protocol
 
 from prohori.endpoint.os.base import (
     FIREWALL_GROUP,
+    SKIPPED_FOLDERS,
     Device,
     Direction,
     FirewallRule,
@@ -395,6 +397,23 @@ def _real_lock() -> None:  # pragma: no cover - Windows only, needs a signed-in 
         raise OSActionError(msg)
 
 
+def _is_link(info: os.stat_result) -> bool:
+    """A symbolic link, a junction or another reparse point."""
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
+
+def _one_name(path: str, info: os.stat_result) -> bool:
+    """Whether a file has a single name (``scandir`` on Windows does not fill ``st_nlink``)."""
+    if info.st_nlink > 1:
+        return False
+    if info.st_nlink == 1:
+        return True
+    try:
+        return os.lstat(path).st_nlink <= 1
+    except OSError:
+        return False
+
+
 def _psutil() -> Any:  # noqa: ANN401 - an optional module
     try:
         import psutil
@@ -532,6 +551,14 @@ class WindowsOS:
             msg = f"Windows refused access to process {ref.pid}: {error}"
             raise NotPermittedError(msg) from None
 
+    def process_folder(self, ref: ProcessRef) -> str | None:
+        ps = self.ps
+        try:
+            proc = self._resolve(ref)
+            return str(proc.cwd()) or None
+        except (OSActionError, ps.NoSuchProcess, ps.AccessDenied, ps.ZombieProcess, OSError):
+            return None
+
     def suspend_process(self, ref: ProcessRef) -> None:
         self._act(ref, lambda p: p.suspend())
 
@@ -661,6 +688,52 @@ class WindowsOS:
             msg = f"{path} is a link"
             raise PathError(msg)
         target.unlink(missing_ok=True)
+
+    def list_files(self, folder: str, limit: int) -> list[tuple[str, int]] | None:
+        found: list[tuple[str, int]] = []
+        pending = [folder]
+        while pending:
+            top = pending.pop()
+            try:
+                if _is_link(os.lstat(top)):
+                    continue
+                entries = list(os.scandir(top))
+            except OSError:
+                continue
+            for entry in entries:
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if _is_link(info):
+                    continue
+                if stat.S_ISDIR(info.st_mode):
+                    if entry.name.casefold() not in SKIPPED_FOLDERS:
+                        pending.append(entry.path)
+                elif stat.S_ISREG(info.st_mode) and _one_name(entry.path, info):
+                    found.append((entry.path, info.st_size))
+                    if len(found) > limit:
+                        return None
+        return sorted(found)
+
+    def crosses_link(self, root: str, path: str) -> bool:
+        # Strings, not Path.resolve(): resolving follows the links this looks for.
+        top = os.path.normcase(os.path.abspath(root))  # noqa: PTH100
+        target = os.path.normcase(os.path.abspath(path))  # noqa: PTH100
+        if not target.startswith(top.rstrip("\\/") + os.sep):
+            return True
+        folder = os.path.dirname(target)  # noqa: PTH120
+        while True:
+            try:
+                if _is_link(os.lstat(folder)):
+                    return True
+            except FileNotFoundError:
+                pass  # created when the file is put back
+            except OSError:
+                return True
+            if folder == top:
+                return False
+            folder = os.path.dirname(folder)  # noqa: PTH120
 
     def set_execute_denied(self, path: str, denied: bool) -> None:
         if not Path(path).is_file():

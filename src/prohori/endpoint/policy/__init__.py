@@ -5,7 +5,7 @@
 See ``docs/ENDPOINT.md`` for the format and the safety rules it follows.
 """
 
-from prohori.endpoint.policy.decide import Decision, Outcome, decide
+from prohori.endpoint.policy.decide import Decision, Outcome, can_restore, decide
 from prohori.endpoint.policy.loader import (
     PolicyFileError,
     PolicyWarning,
@@ -49,6 +49,7 @@ __all__ = [
     "PolicyWarning",
     "Quota",
     "Target",
+    "can_restore",
     "decide",
     "format_duration",
     "load_policy",

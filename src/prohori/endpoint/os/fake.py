@@ -28,6 +28,7 @@ from datetime import UTC, datetime, timedelta
 
 from prohori.endpoint.os.base import (
     FIREWALL_GROUP,
+    SKIPPED_FOLDERS,
     Device,
     FirewallRule,
     NotPermittedError,
@@ -123,6 +124,10 @@ class FakeOS:
         self._free_pids: deque[int] = deque()
         self._next_pid = FIRST_PID
         self._files: dict[str, FakeFile] = {}
+        #: Working folders of the processes started with one.
+        self._folders: dict[int, str] = {}
+        #: Folders a test made into links (keys as :func:`_key` gives them).
+        self._links: set[str] = set()
         self._registry: dict[str, tuple[str, str]] = {}
         self._firewall: dict[str, FirewallRule] = {}
         self._devices: dict[str, Device] = {}
@@ -211,6 +216,13 @@ class FakeOS:
         entry = self._changeable(ref)
         self._processes[ref.pid] = replace(entry, priority=priority)
 
+    def process_folder(self, ref: ProcessRef) -> str | None:
+        self._record("process_folder", ref)
+        entry = self._processes.get(ref.pid)
+        if entry is None or entry.ref.started != ref.started:
+            return None
+        return self._folders.get(ref.pid)
+
     def firewall_rules(self, group: str = FIREWALL_GROUP) -> list[FirewallRule]:
         self._record("firewall_rules", group)
         return [r for name, r in sorted(self._firewall.items()) if r.group == group]
@@ -296,6 +308,41 @@ class FakeOS:
         self._record("remove_file", path)
         self._files.pop(_key(path), None)
 
+    def list_files(self, folder: str, limit: int) -> list[tuple[str, int]] | None:
+        self._record("list_files", folder, limit)
+        top = _key(folder).rstrip("\\")
+        if self._linked(top):
+            return []
+        found: list[tuple[str, int]] = []
+        for key, file in sorted(self._files.items()):
+            if not key.startswith(top + "\\"):
+                continue
+            parts = key[len(top) + 1 :].split("\\")[:-1]
+            if any(part in SKIPPED_FOLDERS for part in parts) or self._linked(
+                key.rsplit("\\", 1)[0], above=top
+            ):
+                continue
+            found.append((file.path, file.size))
+            if len(found) > limit:
+                return None
+        return found
+
+    def crosses_link(self, root: str, path: str) -> bool:
+        self._record("crosses_link", root, path)
+        top, key = _key(root).rstrip("\\"), _key(path)
+        if not key.startswith(top + "\\"):
+            return True
+        return self._linked(key.rsplit("\\", 1)[0], above=top) or self._linked(top)
+
+    def _linked(self, folder: str, *, above: str | None = None) -> bool:
+        """Whether ``folder`` or a folder above it (down from ``above``) is a test's link."""
+        while True:
+            if folder in self._links:
+                return True
+            if above is None or folder == above or "\\" not in folder:
+                return False
+            folder = folder.rsplit("\\", 1)[0]
+
     def set_execute_denied(self, path: str, denied: bool) -> None:
         self._record("set_execute_denied", path, denied)
         found = self._files.get(_key(path))
@@ -367,6 +414,9 @@ class FakeOS:
             "registry_read",
             "registry_export",
             "devices",
+            "process_folder",
+            "list_files",
+            "crosses_link",
         }
         return [c for c in self.calls if c.name not in reads]
 
@@ -419,8 +469,9 @@ class FakeOS:
         command_line: str | None = None,
         user: str = "me",
         signer: str | None = None,
+        folder: str | None = None,
     ) -> ProcessEntry:
-        """Start a program; queues ``process.created``."""
+        """Start a program (in ``folder``, its working folder); queues ``process.created``."""
         # process.parent has no signer field.
         parent_fields = {k: v for k, v in self._actor(parent).items() if k != "signer"}
         pid = self._new_pid()
@@ -434,6 +485,9 @@ class FakeOS:
             signer=signer,
         )
         self._processes[pid] = entry
+        self._folders.pop(pid, None)
+        if folder is not None:
+            self._folders[pid] = folder
         self._emit(
             "process.created",
             "process",
@@ -485,6 +539,10 @@ class FakeOS:
             file_fields["entropy"] = entropy
         self._emit(action, "file", process=actor, file=file_fields)
         return written
+
+    def make_link(self, folder: str) -> None:
+        """Make ``folder`` a link (a junction) that listing does not enter."""
+        self._links.add(_key(folder).rstrip("\\"))
 
     def delete_file(self, path: str, *, by: int) -> None:
         """A process deletes a file; queues ``file.deleted``."""

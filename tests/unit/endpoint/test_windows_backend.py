@@ -7,6 +7,8 @@ PowerShell, icacls or psutil against this PC (R8); ``tests_live/`` does that on 
 import base64
 import contextlib
 import json
+import os
+import sys
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -157,6 +159,10 @@ class FakeProc:
     def kill(self) -> None:
         self._guard()
         del self.ps.table[self.pid]
+
+    def cwd(self) -> str:
+        self._guard()
+        return "C:\\Users\\me\\shop"
 
 
 def _machine(**parts: Any) -> w.WindowsOS:
@@ -470,3 +476,60 @@ def test_from_the_service_the_lock_runs_in_the_console_session() -> None:
 def test_without_anyone_at_the_screen_locking_is_refused(console: int) -> None:
     with pytest.raises(OSActionError, match="no one is signed in"):
         w.plan_lock(0, console, "C:/Windows/System32")
+
+
+# ---------------------------------------------------------------------- agents' folders
+
+
+def test_a_process_folder_is_read_only_for_the_same_process() -> None:
+    ps = FakePs()
+    ps.table[1000] = FakeProc(ps, 1000, 1_000_000.0)
+    machine = _machine(processes=ps)
+    ref = ProcessRef(1000, datetime.fromtimestamp(1_000_000.0, UTC))
+    assert machine.process_folder(ref) == "C:\\Users\\me\\shop"
+    assert machine.process_folder(ProcessRef(1000, ref.started + timedelta(seconds=5))) is None
+    ps.table[1000].denied = True
+    assert machine.process_folder(ref) is None
+    assert machine.process_folder(ProcessRef(2000, ref.started)) is None
+
+
+def _tree(tmp_path: Path) -> Path:
+    shop = tmp_path / "shop"
+    (shop / "src").mkdir(parents=True)
+    (shop / "src" / "a.py").write_text("a", encoding="utf-8")
+    (shop / "README.md").write_text("readme", encoding="utf-8")
+    (shop / "node_modules" / "x").mkdir(parents=True)
+    (shop / "node_modules" / "x" / "index.js").write_text("x", encoding="utf-8")
+    return shop
+
+
+def test_listing_leaves_out_rebuildable_folders_and_hard_links(tmp_path: Path) -> None:
+    shop = _tree(tmp_path)
+    os.link(shop / "README.md", shop / "src" / "second-name.md")
+    listed = _machine().list_files(str(shop), 10)
+    assert listed == sorted([(str(shop / "src" / "a.py"), 1)])
+    assert _machine().list_files(str(shop), 0) is None
+
+
+def test_listing_does_not_enter_a_link(tmp_path: Path) -> None:
+    shop = _tree(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("s", encoding="utf-8")
+    _link_folder(shop / "linked", outside)
+    listed = _machine().list_files(str(shop), 10)
+    assert [Path(p).name for p, _ in listed or []] == ["README.md", "a.py"]
+    machine = _machine()
+    assert machine.crosses_link(str(shop), str(shop / "linked" / "secret.txt"))
+    assert not machine.crosses_link(str(shop), str(shop / "src" / "gone" / "a.py"))
+    assert machine.crosses_link(str(shop), str(tmp_path / "elsewhere.txt"))
+
+
+def _link_folder(link: Path, target: Path) -> None:
+    """A junction on Windows (no privilege needed), a symbolic link elsewhere."""
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)

@@ -166,6 +166,29 @@ def test_status_shows_the_look_at_the_agent_files(
     assert shown in text
 
 
+def test_status_lists_the_agents_followed(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore
+) -> None:
+    agents = {
+        "trees": [
+            {
+                "agent": "aider",
+                "root": "1000@2026-12-17T09:00:00+00:00",
+                "processes": 3,
+                "deleted": 12,
+                "copy": "40 files copied",
+            }
+        ],
+        "copies_folders": True,
+        "not_tracked": 0,
+    }
+    monkeypatch.setattr(core, "status", lambda: {"mode": "enforce", "agents": agents})
+    _connect(monkeypatch, core, USER)
+    text = runner.invoke(app, ["service", "status"]).stdout
+    assert "AI agents followed: 1; copies of their folders on" in text
+    assert "aider (1000@2026-12-17T09:00:00+00:00): 3 running, 12 files deleted" in text
+
+
 def test_status_lists_the_event_channels_and_what_is_missing(
     monkeypatch: pytest.MonkeyPatch, core: ServiceCore
 ) -> None:

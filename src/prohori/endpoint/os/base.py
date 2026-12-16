@@ -22,6 +22,24 @@ from typing import Protocol, runtime_checkable
 FIREWALL_GROUP = "Prohori"
 
 
+#: Folders :meth:`OperatingSystem.list_files` does not enter: packages and caches a tool can
+#: download or build again, which would fill a snapshot of a project folder.
+SKIPPED_FOLDERS = frozenset(
+    {
+        "node_modules",
+        ".venv",
+        "venv",
+        "__pycache__",
+        ".tox",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".next",
+        ".gradle",
+    }
+)
+
+
 class OSActionError(Exception):
     """An operating-system action failed; nothing was changed."""
 
@@ -138,6 +156,9 @@ class OperatingSystem(Protocol):
     def set_priority(self, ref: ProcessRef, priority: Priority) -> None:
         """Change the scheduling priority of a running process."""
 
+    def process_folder(self, ref: ProcessRef) -> str | None:
+        """The process's working folder, or ``None`` if it has ended or cannot be read."""
+
     def firewall_rules(self, group: str = FIREWALL_GROUP) -> list[FirewallRule]:
         """The firewall rules in ``group``, ordered by name."""
 
@@ -172,6 +193,15 @@ class OperatingSystem(Protocol):
 
     def remove_file(self, path: str) -> None:
         """Delete a file Prohori wrote (nothing happens if it is not there; a link is refused)."""
+
+    def list_files(self, folder: str, limit: int) -> list[tuple[str, int]] | None:
+        """Every plain file under ``folder`` with its size, ordered by path, or ``None`` if
+        there are more than ``limit``. Links, junctions and :data:`SKIPPED_FOLDERS` are not
+        entered; files with more than one name (hard links) are left out."""
+
+    def crosses_link(self, root: str, path: str) -> bool:
+        """Whether ``root``, or any folder between it and ``path``, is a link or junction, or
+        ``path`` is not under ``root`` (a file put back there could land somewhere else)."""
 
     def expand_path(self, path: str) -> str:
         """``path`` with ``%SystemRoot%``-style variables expanded."""

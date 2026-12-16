@@ -9,6 +9,7 @@ touches the machine.
 
 from prohori.endpoint.os.base import (
     FIREWALL_GROUP,
+    SKIPPED_FOLDERS,
     Device,
     Direction,
     FirewallRule,
@@ -27,6 +28,7 @@ from prohori.endpoint.os.fake import DEFAULT_START, Call, FakeFile, FakeOS
 __all__ = [
     "DEFAULT_START",
     "FIREWALL_GROUP",
+    "SKIPPED_FOLDERS",
     "Call",
     "Device",
     "Direction",
