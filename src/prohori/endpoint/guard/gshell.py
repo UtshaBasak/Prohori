@@ -207,10 +207,6 @@ def run(
             "shell is not checked, so none is started\n"
         )
         return USAGE
-    program = real_shell(call.shell, environ)
-    if program is None:
-        stderr.write(f"{PREFIX}no {call.shell.value} found to run the command\n")
-        return USAGE
     folder = cwd or os.getcwd()  # noqa: PTH109
     session = environ.get("PROHORI_SHELL_SESSION") or "shell"
     tool = {Shell.BASH: "Bash", Shell.POWERSHELL: "PowerShell", Shell.CMD: "Cmd"}[call.shell]
@@ -246,6 +242,10 @@ def run(
         if not ask("Run it?"):
             stderr.write("not run\n")
             return REFUSED
+    program = real_shell(call.shell, environ)
+    if program is None:
+        stderr.write(f"{PREFIX}no {call.shell.value} found to run the command\n")
+        return USAGE
     return runner(program, call.args)
 
 
