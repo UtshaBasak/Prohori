@@ -36,6 +36,7 @@ from prohori.endpoint.guard import (
     Environment,
     Shell,
     Verdict,
+    adapters,
     agentfiles,
     check_command,
     dlp,
@@ -227,13 +228,39 @@ def hook_settings(python: str) -> dict[str, object]:
 
 
 @guard_app.command("hook-config")
-def hook_config_cmd() -> None:
-    """Print the Claude Code settings that add the guard's hook (nothing is written).
+def hook_config_cmd(
+    agent: Annotated[
+        str,
+        typer.Option(
+            "--agent",
+            help="The agent: claude (Claude Code, the default), cursor, gemini, codex or cline.",
+        ),
+    ] = "claude",
+) -> None:
+    """Print the settings that add the guard's hook to an AI agent (nothing is written).
 
-    Merge the printed "hooks" into ~/.claude/settings.json (every project) or a project's
-    .claude/settings.json. The command uses this Python, so Prohori must stay installed there.
+    For Claude Code, merge the printed "hooks" into ~/.claude/settings.json (every project) or
+    a project's .claude/settings.json; for the others, where it goes is printed to standard
+    error. The command uses this Python, so Prohori must stay installed there.
     """
-    typer.echo(json.dumps(hook_settings(sys.executable), indent=2))
+    if agent.lower() == "claude":
+        typer.echo(json.dumps(hook_settings(sys.executable), indent=2))
+        return
+    which = adapters.agent_named(agent)
+    if which is None:
+        raise typer.BadParameter("use claude, cursor, gemini, codex or cline", param_hint="--agent")
+    windows = sys.platform == "win32"
+    if which is adapters.Agent.CLINE:
+        typer.echo(adapters.cline_script(sys.executable, windows), nl=False)
+    else:
+        command = adapters.hook_command(sys.executable, which, windows)
+        build = {
+            adapters.Agent.CURSOR: adapters.cursor_settings,
+            adapters.Agent.GEMINI: adapters.gemini_settings,
+            adapters.Agent.CODEX: adapters.codex_settings,
+        }[which]
+        typer.echo(json.dumps(build(command), indent=2))
+    typer.echo(adapters.WHERE[which], err=True)
 
 
 # ---------------------------------------------------------------- exec

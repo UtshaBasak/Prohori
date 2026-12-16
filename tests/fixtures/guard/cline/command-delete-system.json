@@ -1,0 +1,17 @@
+{
+  "clineVersion": "4.1.25",
+  "hookName": "PreToolUse",
+  "timestamp": "1797411600000",
+  "taskId": "1797411600000",
+  "workspaceRoots": [
+    "C:\\Users\\me\\proj"
+  ],
+  "userId": "user-1",
+  "preToolUse": {
+    "toolName": "execute_command",
+    "parameters": {
+      "command": "Remove-Item -Recurse -Force C:\\Windows\\System32",
+      "requires_approval": "true"
+    }
+  }
+}

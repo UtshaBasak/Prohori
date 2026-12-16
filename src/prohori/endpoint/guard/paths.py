@@ -234,6 +234,8 @@ class Environment:
             found.append((Area.WIRING, path))
         if self.windows and parts[-1] == "managed-settings.json":
             found.append((Area.WIRING, path))
+        if other_agent_hooks(parts):
+            found.append((Area.WIRING, path))
         return found
 
     def holds_protected(self, path: str) -> str | None:
@@ -254,6 +256,26 @@ class Environment:
 def _absolute(path: str) -> bool:
     """Rooted (``/x``, ``\\x``) or with a drive (``C:\\x``, ``C:/x``)."""
     return path.startswith(("/", "\\")) or bool(re.match(r"^[A-Za-z]:[\\/]", path))
+
+
+#: Where other agents keep the hooks that run the guard (step 52a): Cursor's and Codex CLI's
+#: ``hooks.json`` (user, project or system), Codex's ``config.toml`` (which can hold hooks too),
+#: Gemini CLI's ``settings.json`` (user, project or ``/etc/gemini-cli``) and Cline's hook script.
+_OTHER_AGENT_HOOKS = {
+    "hooks.json": frozenset({".cursor", "cursor", ".codex", "codex"}),
+    "config.toml": frozenset({".codex"}),
+    "settings.json": frozenset({".gemini", "gemini-cli"}),
+    "pretooluse": frozenset({"hooks"}),
+    "pretooluse.ps1": frozenset({"hooks"}),
+}
+
+
+def other_agent_hooks(parts: list[str]) -> bool:
+    """Whether a path (split into its parts) is another agent's hook settings or script."""
+    if len(parts) < 2:
+        return False
+    folders = _OTHER_AGENT_HOOKS.get(parts[-1].lower())
+    return folders is not None and parts[-2].lower() in folders
 
 
 def _is_settings(name: str) -> bool:

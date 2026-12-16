@@ -4319,3 +4319,56 @@ handing the key to the server (and not starting it without one); no unit test re
 store. A live test on the Windows runner moves a key into the real Credential Manager, reads it
 back the way the proxy does, undoes the fix and checks that nothing is left. A key that sat in
 a file may already have been copied, which no fix can undo; the fix says to replace it.
+
+## ADR-0087: The guard in other agents' hooks (step 52, part A)
+
+**Context.** Step 52 brings the step-48 policy to agents other than Claude Code. Checked at the
+start of the step (December 2026), Cursor (2026.11.22), Gemini CLI (0.66.0), Codex CLI
+(0.174.0) and Cline (4.1.25) all run a command before a tool call with the call as JSON, but
+each has its own payload, its own answer and its own rules for "ask", for failures and for the
+shell that runs the hook. Step 52 is split: 52a the adapters, 52b `prohori guard shell`, 52c
+process-tree attribution for agents with no hook at all.
+
+**Decision.**
+
+- **Translate, do not re-implement.** One hook module takes `--agent NAME`. Each adapter maps
+  the agent's call to the shapes the guard already checks (`Bash` or `PowerShell`, `Write`,
+  `Edit`, `MultiEdit`, `Read`, `Grep`, `Glob`) plus two new ones: `Delete` (Cursor) and `Patch`
+  (Codex's `apply_patch`, read file by file: path checks for each file, secrets in the added
+  lines, a new instruction file checked like a write, any other change to an agent file asked
+  about). Secrets, snapshots, the breaker, agent files and audit records then work unchanged.
+  The Claude Code hook was split into the check (`judge`) and its own answer, which stays
+  byte for byte as before.
+- **An ask that cannot reach a person is a refusal.** Gemini CLI's `decision: ask` and
+  Cursor's `beforeShellExecution` `ask` put the call to the user (Gemini even in YOLO mode, read
+  in its scheduler). Codex CLI marks a `PreToolUse` "ask" as a failed hook and runs the call,
+  Cursor's `preToolUse` ignores it, and Cline can only cancel. There the guard refuses with the
+  reason, as it does in Claude Code's `bypassPermissions` mode, and does not stage deletes or
+  snapshot calls that will not run.
+- **Never "allow", and fail closed in JSON.** No objection is each agent's neutral answer
+  (nothing, `{}`, `cancel: false`), so its own approval rules still apply. Unreadable input or
+  a failing check refuses the call with a JSON answer and exit code 0: on Windows, Codex and
+  Gemini CLI run hooks through `powershell -Command`, where an exit code 2 can arrive as 1,
+  which both treat as a warning. Cursor's settings set `failClosed`; Cline's script cancels when
+  the guard prints nothing.
+- **Settings the user adds.** `prohori guard hook-config --agent NAME` prints them; on Windows
+  the command starts with PowerShell's `&` and a single-quoted path, because these agents run
+  hook commands through PowerShell. Cursor gets shell commands through `beforeShellExecution`
+  (where "ask" works) and file tools through `preToolUse`, never both for one call, so the
+  breaker counts each call once. Session names carry the agent (`codex:ID`).
+- **The hook files are guard wiring.** Cursor's and Codex's `hooks.json`, Codex's
+  `config.toml`, Gemini CLI's `settings.json` and Cline's hook script are asked about before
+  the agent changes them, an edit that removes the hook is refused, the user-level JSON files
+  are watched with the agent's own files, and the AI setup checkup reports each agent without
+  the hook. The Claude Code hook leaves Cursor's payloads (which Cursor also sends to Claude
+  Code hooks) to the Cursor adapter.
+
+**Consequences.** Contract tests pin each agent's payloads (synthetic, written from the
+documentation and source; none recorded from a real session) and answers: the "ask" mapping,
+no explicit "allow", JSON refusals on bad input and failing checks. On Windows, each agent's
+hook command ran through Windows PowerShell 5.1 the way the agent runs it, with a path in
+Bengali script kept intact, and Cline's script cancelled the call when Python was missing.
+Not covered: a real session of any of these agents; Cline's command-line `tool_call` payloads;
+Cursor's MCP calls and Gemini CLI's `read_many_files` and `list_directory`; Cursor's
+command-line agent with `--force`, which runs a call its hook asks about. Codex runs a new hook
+only after the user trusts it in `/hooks`, which the docs and the checkup say.

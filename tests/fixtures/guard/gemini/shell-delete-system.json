@@ -1,0 +1,12 @@
+{
+  "session_id": "0b6c1d2e-0000-4000-8000-000000000003",
+  "transcript_path": "C:\\Users\\me\\.gemini\\tmp\\chats\\session.json",
+  "cwd": "C:\\Users\\me\\proj",
+  "hook_event_name": "BeforeTool",
+  "timestamp": "2026-12-16T09:00:00.000Z",
+  "tool_name": "run_shell_command",
+  "tool_input": {
+    "command": "Remove-Item -Recurse -Force C:\\Windows\\System32",
+    "description": "clean up"
+  }
+}

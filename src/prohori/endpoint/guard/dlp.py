@@ -374,6 +374,14 @@ def check(
         return _read(_absolute(target, env), tool_name, allow_paths, env=env)
     if tool_name in _WRITE_TOOLS or tool_name == "MultiEdit":
         return _write(tool_name, tool_input, env, allow_paths)
+    if tool_name == "Patch":  # Codex's apply_patch: the lines it adds to each file
+        changes = tool_input.get("changes")
+        return [
+            finding
+            for change in (changes if isinstance(changes, list) else [])
+            if isinstance(change, Mapping) and change.get("kind") == "write"
+            for finding in _write("Write", change, env, allow_paths, by="apply_patch")
+        ]
     return []
 
 
@@ -411,7 +419,11 @@ def _read(
 
 
 def _write(
-    tool_name: str, tool_input: Mapping[str, Any], env: Environment, allow_paths: Iterable[str]
+    tool_name: str,
+    tool_input: Mapping[str, Any],
+    env: Environment,
+    allow_paths: Iterable[str],
+    by: str = "",
 ) -> list[Finding]:
     target = tool_input.get("file_path")
     if not isinstance(target, str) or not target:
@@ -432,8 +444,8 @@ def _write(
     if not hits:
         return []
     reason = (
-        f"{tool_name} writes what looks like {kinds(hits)} into {path}; keys in code end up in "
-        "commits (keep them in .env or a secret store)"
+        f"{by or tool_name} writes what looks like {kinds(hits)} into {path}; keys in code end "
+        "up in commits (keep them in .env or a secret store)"
     )
     return [Finding(Check.SECRET, Verdict.ASK, reason)]
 

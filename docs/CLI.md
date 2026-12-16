@@ -33,7 +33,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori agents check`](#prohori-agents) | Which AI agents and AI apps are on this PC and what in their setup is risky; read-only |
 | [`prohori agents fix ID` / `--undo FIX` / `--list`](#prohori-agents) | Fix one finding after showing the change and asking; every fix can be undone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
-| [`prohori guard hook-config`](#prohori-guard) | Print the Claude Code settings that run the guard (writes nothing) |
+| [`prohori guard hook-config`](#prohori-guard) | Print the settings that run the guard in Claude Code, Cursor, Gemini CLI, Codex CLI or Cline (writes nothing) |
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
 | [`prohori guard rm` / `staged` / `restore` / `purge`](#prohori-guard) | Stage a delete instead of deleting, list stagings, put one back, or delete staged files for good |
 | [`prohori guard status` / `resume`](#prohori-guard) | The velocity breaker's counted and paused agent sessions; end a pause |
@@ -325,7 +325,7 @@ declined, or the change was refused, not taken by Windows or failed (the reason 
 
 ```bash
 prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [-f table|json] COMMAND...
-prohori guard hook-config
+prohori guard hook-config [--agent claude|cursor|gemini|codex|cline]
 prohori guard exec [--shell bash|powershell|cmd] [--session NAME] [--cwd DIR] -- COMMAND...
 prohori guard rm [-r] [-f] [--session NAME] PATH...
 prohori guard staged [-f table|json]
@@ -356,7 +356,10 @@ in, started directly with `args` (no shell), for the shell, file and read tools,
 `~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`.
 It also prints a `PostToolUse` hook, `python -m prohori.endpoint.content.hook`, run after web
 fetches and searches, shell commands and MCP tools: it reads the result for hidden instructions
-and warns (it never stops a call).
+and warns (it never stops a call). `--agent cursor`, `gemini` or `codex` prints that agent's
+hook settings instead, and `--agent cline` Cline's `PreToolUse` hook script; where each goes is
+printed to standard error. Each runs `python -m prohori.endpoint.guard.hook --agent NAME`. See
+[ENDPOINT.md](ENDPOINT.md#adding-it-to-other-agents).
 
 `exec` decides about COMMAND as the hook would and then runs it: one word is a command line for
 `--shell`, several words are a program and its arguments, run without a shell. A refusal prints

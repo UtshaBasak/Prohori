@@ -101,6 +101,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   recorded in the signed audit log with hashes of the command, the files before and after and
   the diff (no content), through a new `agent_record` pipe command (at most 120 a minute and
   2,000 an hour; the hook waits at most half a second).
+- The guard in other agents' hooks (ADR-0087): `python -m prohori.endpoint.guard.hook --agent
+  cursor|gemini|codex|cline` reads Cursor's `beforeShellExecution` and `preToolUse`, Gemini
+  CLI's `BeforeTool`, Codex CLI's `PreToolUse` (shell commands and each file of an
+  `apply_patch`) and Cline's `PreToolUse`, and answers in each agent's own form.
+  `prohori guard hook-config --agent NAME` prints the settings (Cline: the hook script). Where
+  the agent cannot put a question to you (Codex CLI, Cline, Cursor's file tools), what the
+  guard would ask about is refused. A failure refuses the call with a JSON answer and exit code
+  0, and no objection is never an explicit "allow". Those agents' hook files are guard wiring,
+  and `prohori agents check` reports each of them that has no guard hook.
 
 ### Changed
 

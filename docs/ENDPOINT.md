@@ -895,7 +895,8 @@ hashes (S3.2, S3.4; step 49a, ADR-0078). Passwords and keys are kept from
 trusts, its instructions, memory and the hook's settings, are
 [checked against approved copies](#the-agents-own-files) (S3.8; step 49c, ADR-0080). The
 [AI setup checkup](#ai-setup-checkup) shows which agents are on the PC and what in their setup
-is risky (step 51a, ADR-0084).
+is risky (step 51a, ADR-0084). Cursor, Gemini CLI, Codex CLI and Cline get the same checks
+through [their own hooks](#adding-it-to-other-agents) (step 52a, ADR-0087).
 
 ### Adding it to Claude Code
 
@@ -950,6 +951,59 @@ guard does not let actions through. Claude Code then runs the guard before every
 file change and file read. The guard never answers "allow": when it has no objection it says
 nothing, so Claude Code's own permission rules and prompts still apply. It only adds questions
 and refusals.
+
+### Adding it to other agents
+
+Cursor, Gemini CLI, Codex CLI and Cline each run a hook before a tool call, with the call in
+their own JSON. `prohori guard hook-config --agent cursor` (or `gemini`, `codex`, `cline`)
+prints the settings for that agent, and where they go on standard error; it writes nothing. The
+hook is the same module started with `--agent NAME`: it translates the agent's call into the
+shapes the guard checks, and the guard's answer back. The contracts were read from each agent's
+documentation and source in December 2026 (Cursor 2026.11.22, Gemini CLI 0.66.0, Codex CLI
+0.174.0, Cline 4.1.25).
+
+| Agent | Where the settings go | What is checked | Can Prohori ask you? |
+| ----- | --------------------- | --------------- | -------------------- |
+| Cursor | `~/.cursor/hooks.json` | shell commands (`beforeShellExecution`); file writes, deletes, reads and searches (`preToolUse`) | For shell commands. Cursor's `preToolUse` ignores "ask", so a file call Prohori would ask about is refused. |
+| Gemini CLI | `hooks` in `~/.gemini/settings.json` | `run_shell_command`, `write_file`, `replace`, `read_file`, `grep_search`, `glob` | Yes, even in YOLO mode. |
+| Codex CLI | `~/.codex/hooks.json`, then trust it in `/hooks` | shell commands (`Bash`) and `apply_patch` (each file it adds, changes, moves or deletes) | No: Codex runs a call whose hook answers "ask", so the guard refuses instead. |
+| Cline | `PreToolUse.ps1` (Windows) or `PreToolUse` in `~/Documents/Cline/Hooks` | `execute_command`, `write_to_file`, `replace_in_file`, `read_file`, `search_files`, `list_files` | No: a hook can only cancel, which stops the task until you resume it. |
+
+Where an agent cannot put the question to you, what the guard would ask about is refused, with
+the reason, "Prohori would ask you first, but this agent's hooks cannot ask, so it is refused",
+as Claude Code's `bypassPermissions` mode already is. You can run the command yourself. Deletes
+are not staged for these agents, because a staged delete needs your yes.
+
+Three things are the same for every agent:
+
+- **Never "allow".** With no objection, the hook gives the agent's neutral answer: nothing for
+  Gemini CLI and Codex CLI, `{}` for Cursor, `cancel: false` for Cline. So the agent's own
+  approval rules still apply.
+- **Failing closed.** Input the hook cannot read, or a check that fails, refuses the call with
+  a JSON answer and exit code 0. On Windows, Gemini CLI and Codex CLI run hooks through
+  PowerShell, where an exit code 2 can arrive as 1, which they treat as a warning and let the
+  call through. Cursor's settings set `failClosed`, so a hook that cannot start blocks the
+  call. Cline goes on when a hook fails, so its script cancels the call itself when the guard
+  gives no answer.
+- **One command for PowerShell.** On Windows these agents run hook commands through
+  PowerShell, so the command starts with the `&` call operator and a quoted path:
+  `& 'C:\...\python.exe' -m prohori.endpoint.guard.hook --agent gemini`.
+
+Calls are counted, snapshotted and recorded as for Claude Code. Their session names start with
+the agent (`cursor:`, `gemini:`, `codex:`, `cline:`), so the velocity breaker keeps each agent's
+sessions apart (`prohori guard resume cursor:ID`). Cursor also runs Claude Code's hooks from
+`.claude/settings.json` with its own payloads; the Claude Code hook leaves those to the Cursor
+adapter. The hook settings of these agents (`hooks.json` of Cursor and Codex, Codex's
+`config.toml`, Gemini CLI's `settings.json`, Cline's hook script) are guard wiring: the agent is
+asked before it changes them, an edit that removes the hook is refused, and the user-level files
+are watched with [the agent's own files](#the-agents-own-files). The
+[AI setup checkup](#ai-setup-checkup) reports each of these agents that has no guard hook.
+
+Not covered yet: none of these hooks has run inside a real session of the agent (the contract
+tests use payloads written from the documentation); Cline's command-line hooks (`tool_call`),
+Cursor's MCP calls and Gemini CLI's `read_many_files` and `list_directory` are not checked; and
+Cursor's command-line agent with `--force` runs a call its hook asks about. An agent with no
+hook at all is covered by the process sensors in a later step.
 
 ### What it checks
 
@@ -1429,13 +1483,13 @@ is never printed, only where it is and what kind (`[REDACTED:github-token]`).
 | ---- | ------------ |
 | Claude Code | `~/.claude/settings.json`, `managed-settings.json`, each project's `.claude/settings.json` and `settings.local.json`, the MCP entries of `~/.claude.json` (nothing else in it), `.mcp.json` |
 | Claude Desktop | `claude_desktop_config.json`, for both the normal and the Microsoft Store install |
-| Cursor | `~/.cursor/mcp.json` and the project's, `permissions.json`, the Cursor CLI's `cli-config.json` and `cli.json` |
+| Cursor | `~/.cursor/mcp.json` and the project's, `permissions.json`, the Cursor CLI's `cli-config.json` and `cli.json`, `hooks.json` (user, system and project) |
 | Windsurf / Devin Desktop | `~/.codeium/windsurf/mcp_config.json`, `%APPDATA%\devin\mcp_config.json` and `config.json`, the project's `.devin` files |
 | VS Code (and Insiders) | the user `settings.json` (agent approval settings), the user and profile `mcp.json`, the project's `.vscode/mcp.json` |
 | GitHub Copilot | `~/.copilot/mcp-config.json` |
-| Cline, Roo Code | their MCP settings files (and `.roo/mcp.json`) |
+| Cline, Roo Code | their MCP settings files (and `.roo/mcp.json`); Cline's `PreToolUse` hook script |
 | Continue | `~/.continue/config.yaml` (or `config.json`), the project's `.continue/mcpServers` |
-| Codex CLI | `~/.codex/config.toml` (or `CODEX_HOME`), the project's `.codex/config.toml` |
+| Codex CLI | `~/.codex/config.toml` (or `CODEX_HOME`), the project's `.codex/config.toml`, `hooks.json` (user, system and project) |
 | Gemini CLI | `~/.gemini/settings.json`, the system settings, the project's `.gemini/settings.json` |
 | Aider | `.aider.conf.yml` in your home folder and the project |
 | Ollama, LM Studio | `OLLAMA_HOST` (this prompt, your user and the PC's environment), LM Studio's `mcp.json`, and the PC's listening sockets |
@@ -1460,8 +1514,10 @@ knows. What it reports:
   (step 49b), or a random-looking value under a secret's name. A reference (`${VAR}`,
   `${env:VAR}`, `${input:id}`, `%VAR%`) is not a key. One in a project file counts higher: it
   may be committed.
-- **Missing protection**: Claude Code without Prohori's hook in any settings layer, and local
-  MCP servers not behind the MCP proxy (one finding per file).
+- **Missing protection**: Claude Code without Prohori's hook in any settings layer; Cursor,
+  Gemini CLI, Codex CLI or Cline without it in their hook settings (the fix names
+  `prohori guard hook-config --agent NAME`); and local MCP servers not behind the MCP proxy
+  (one finding per file).
 - **Model servers open to the network**: `OLLAMA_HOST` set to listen beyond this PC, or Ollama,
   LM Studio or a llama.cpp server listening on every interface.
 - **Agent files other users may change**: instruction, memory and settings files whose access
@@ -1552,7 +1608,8 @@ or YAML files.
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
   script then does. The live sensors still see those programs, and step 52 ties them to the
   agent that started them.
-- **Hooked agents only.** Agents without hooks are covered from step 52.
+- **Hooked agents only.** Claude Code, Cursor, Gemini CLI, Codex CLI and Cline (step 52a);
+  agents with no hook at all are covered by the process sensors in a later part of step 52.
 
 ## Recovery
 
