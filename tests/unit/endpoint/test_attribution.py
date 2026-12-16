@@ -478,8 +478,7 @@ def test_the_default_policy_copies_nothing_and_acts_on_nothing(tmp_path: Path) -
 
 def test_without_attribution_the_tree_actions_are_refused(tmp_path: Path) -> None:
     machine = FakeOS()
-    log = AuditLog(tmp_path / "audit", clock=machine.now, keys=KEY, fsync=False)
-    try:
+    with AuditLog(tmp_path / "audit", clock=machine.now, keys=KEY, fsync=False) as log:
         policy = _policy(ENFORCE)
         now = machine.now()
         alert = Alert(
@@ -497,8 +496,6 @@ def test_without_attribution_the_tree_actions_are_refused(tmp_path: Path) -> Non
         assert [r.status for r in handled.results] == [Status.REFUSED, Status.REFUSED]
         assert "attribution is off" in handled.results[0].detail
         assert Action.SUSPEND_AGENT_TREE in decide(alert, policy).actions
-    finally:
-        log.close()
 
 
 def test_in_ask_mode_a_burst_is_proposed_once(tmp_path: Path) -> None:
