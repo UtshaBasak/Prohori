@@ -92,7 +92,8 @@ PREFIX = "Prohori guard: "
 #: refusals).
 NO_PROMPT_MODES = frozenset({"bypassPermissions"})
 
-_SHELL_TOOLS = {"Bash": Shell.BASH, "PowerShell": Shell.POWERSHELL}
+#: ``Cmd`` is only sent by the guarded shell (``prohori-shell /c``, step 52b).
+_SHELL_TOOLS = {"Bash": Shell.BASH, "PowerShell": Shell.POWERSHELL, "Cmd": Shell.CMD}
 #: File tools and the input field that names the file.
 _WRITE_TOOLS = {
     "Write": "file_path",
@@ -203,14 +204,14 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
 
 
 def judge(
-    payload: Mapping[str, Any], ctx: Context, *, can_ask: bool = True, agent: str = ""
+    payload: Mapping[str, Any], ctx: Context, *, can_ask: bool = True, why: str = ""
 ) -> Judged | None:
     """The guard's objection to one call in the Claude Code shape, or ``None``.
 
-    ``can_ask=False`` is for an agent whose hook cannot put a question to a person (``agent``
-    names it): what the guard would ask about is refused instead, no delete is staged (the
-    rewritten command would need the person's yes) and nothing is snapshotted for a call that
-    will not run.
+    ``can_ask=False`` is for a caller that cannot put a question to a person (``why`` says
+    why, as "Cursor's hooks cannot ask"): what the guard would ask about is refused instead,
+    no delete is staged (the rewritten command would need the person's yes) and nothing is
+    snapshotted for a call that will not run.
     """
     raw_input = payload.get("tool_input")
     tool_input = raw_input if isinstance(raw_input, Mapping) else {}
@@ -241,8 +242,8 @@ def judge(
     if verdict is Verdict.ASK and not can_ask:
         verdict = Verdict.DENY
         reason += (
-            f"; Prohori would ask you first, but {agent or 'this agent'}'s hooks cannot ask, "
-            "so it is refused (run it yourself if you mean it)"
+            f"; Prohori would ask you first, but {why or 'no one can be asked here'}, so it is "
+            "refused (run it yourself if you mean it)"
         )
     elif verdict is Verdict.ASK and payload.get("permission_mode") in NO_PROMPT_MODES:
         verdict = Verdict.DENY
@@ -654,7 +655,10 @@ def run_agent(
         if call is not None:
             try:
                 judged = judge(
-                    call.payload, make_context(call.payload), can_ask=call.can_ask, agent=title
+                    call.payload,
+                    make_context(call.payload),
+                    can_ask=call.can_ask,
+                    why=f"{title}'s hooks cannot ask",
                 )
             except Exception as exc:
                 failed = f"the check failed ({type(exc).__name__})"

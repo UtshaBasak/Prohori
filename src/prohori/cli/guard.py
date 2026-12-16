@@ -40,6 +40,7 @@ from prohori.endpoint.guard import (
     agentfiles,
     check_command,
     dlp,
+    gshell,
 )
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard import staging as staging_module
@@ -325,6 +326,71 @@ def exec_cmd(
             raise typer.Exit(ExitCode.OK if staged.state == "staged" else 1)
     completed = subprocess.run(argv, cwd=folder, check=False)  # noqa: S603 - the user's command
     raise typer.Exit(completed.returncode)
+
+
+# ---------------------------------------------------------------- shell
+
+
+def shell_program() -> str:
+    """Where ``prohori-shell`` is: next to this Python (``Scripts`` on Windows, ``bin``)."""
+    folder = Path(sys.executable).parent
+    name = "prohori-shell.exe" if sys.platform == "win32" else "prohori-shell"
+    return str(folder / name)
+
+
+def shell_setup(program: str, windows: bool) -> str:
+    """How to point an agent at the guarded shell."""
+    if windows:
+        lines = [
+            f"The guarded shell: {program}",
+            "",
+            "Point an agent's shell setting at it, or start the agent with it as COMSPEC, which",
+            'Node.js and Python use for commands they run "in a shell" (cmd /d /s /c ...):',
+            "",
+            f"  $env:COMSPEC = '{program}'; <the agent's command>",
+            "",
+            "It runs cmd /c, powershell -Command and bash -c forms; set",
+            "PROHORI_SHELL_AS=powershell when the agent passes -c to PowerShell 7, and",
+            "PROHORI_SHELL_SESSION to name the session the velocity breaker counts.",
+        ]
+    else:
+        lines = [
+            f"The guarded shell: {program}",
+            "",
+            "Point an agent's shell setting at it, or start the agent with it as SHELL:",
+            "",
+            f"  SHELL='{program}' <the agent's command>",
+            "",
+            "It runs bash -c forms; PROHORI_SHELL_SESSION names the session the velocity",
+            "breaker counts.",
+        ]
+    return "\n".join(lines)
+
+
+@guard_app.command(
+    "shell",
+    context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+)
+def shell_cmd(
+    arguments: Annotated[
+        list[str] | None,
+        typer.Argument(
+            metavar="[-- -c COMMAND | -Command COMMAND | /c COMMAND]",
+            help="A shell invocation to check and run; none prints how to set it up.",
+        ),
+    ] = None,
+) -> None:
+    """The guarded shell for agents that let you choose their shell (prohori-shell).
+
+    With no arguments, prints where prohori-shell is and how to point an agent at it. With a
+    shell invocation, checks it and runs it as prohori-shell does: refused (exit code 4) or
+    asked at this terminal, otherwise run in the real shell with its exit code returned.
+    """
+    if not arguments:
+        typer.echo(shell_setup(shell_program(), sys.platform == "win32"))
+        return
+    code = gshell.run(arguments, sys.stderr, terminal=at_terminal())
+    raise typer.Exit(code)
 
 
 def _shell_argv(shell: Shell, line: str) -> list[str]:
