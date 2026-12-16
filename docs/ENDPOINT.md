@@ -896,7 +896,8 @@ trusts, its instructions, memory and the hook's settings, are
 [checked against approved copies](#the-agents-own-files) (S3.8; step 49c, ADR-0080). The
 [AI setup checkup](#ai-setup-checkup) shows which agents are on the PC and what in their setup
 is risky (step 51a, ADR-0084). Cursor, Gemini CLI, Codex CLI and Cline get the same checks
-through [their own hooks](#adding-it-to-other-agents) (step 52a, ADR-0087).
+through [their own hooks](#adding-it-to-other-agents) (step 52a, ADR-0087), and agents that let
+you choose their shell through [`prohori-shell`](#agents-without-hooks) (step 52b, ADR-0088).
 
 ### Adding it to Claude Code
 
@@ -1471,6 +1472,37 @@ that can be told to run its commands through it:
 - Refused: nothing runs and the exit code is 4. Asked: you answer at the terminal; an answer
   piped in, as a program would send, is refused. A delete it asks about is staged instead.
 - `--session NAME` (default `exec`) is the name the velocity breaker counts under.
+
+**The guarded shell** (step 52b, ADR-0088). Many tools and agents without hooks still run their
+commands through a shell they let you choose, or through the standard one:
+`%COMSPEC% /d /s /c "..."` on Windows (Node.js with `shell: true`, Python with `shell=True`),
+`$SHELL -c "..."` elsewhere, or a configured program with `-Command`. `prohori-shell`, installed
+next to `prohori`, stands in for that shell. Each command goes through the same check as the
+hook, with snapshots, the velocity breaker and an audit record, and then runs in the real shell
+unchanged, its exit code passed back. `prohori guard shell` prints where it is and how to point
+an agent at it:
+
+```powershell
+$env:COMSPEC = 'A:\Prohori\.venv\Scripts\prohori-shell.exe'; aider
+```
+
+- **The style comes from the arguments:** `/c` (after `/d`, `/s`, `/q`) is cmd, `-Command`,
+  `-EncodedCommand` or `-File` is PowerShell, `-c` or `-lc` is bash. Set `PROHORI_SHELL_AS` to
+  `powershell` when an agent passes `-c` to PowerShell 7.
+- **The real shell is never found through `COMSPEC` or `SHELL`,** which may name
+  `prohori-shell` itself: cmd and Windows PowerShell come from the Windows folder, bash from
+  `PROHORI_SHELL_BASH` or `PATH`, PowerShell 7 from `PROHORI_SHELL_POWERSHELL`.
+- **Refused:** nothing runs, the reason goes to standard error, and the exit code is 4.
+  **Asked:** at a terminal you answer, and a delete is moved to the staging folder instead; when
+  an agent runs it, no one can answer, so it is refused.
+- **One command per start.** Started without a command, as an interactive shell, it refuses:
+  lines typed into an interactive shell would not be checked.
+- `PROHORI_SHELL_SESSION` names the session the velocity breaker counts (default `shell`).
+
+Measured on this PC: Python's `subprocess.run(..., shell=True)` and Node.js's `execSync` both
+went through it with `COMSPEC` set, a harmless command ran and a force push was refused. An
+agent that starts a shell by its full path, or changes `COMSPEC` or `SHELL` itself, is not
+covered; tracking the processes an agent starts is the next part of step 52.
 
 ### AI setup checkup
 

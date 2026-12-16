@@ -110,6 +110,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   guard would ask about is refused. A failure refuses the call with a JSON answer and exit code
   0, and no objection is never an explicit "allow". Those agents' hook files are guard wiring,
   and `prohori agents check` reports each of them that has no guard hook.
+- The guarded shell `prohori-shell` (ADR-0088), installed next to `prohori`: pointed to as an
+  agent's shell, or as `COMSPEC` / `SHELL` for tools that run commands through the standard
+  shell, it checks each `cmd /c`, `powershell -Command` or `bash -c` command with the hook's
+  check (snapshots, velocity breaker, audit record) and runs it in the real shell unchanged.
+  Refused: exit code 4. Asked: answered at a terminal (deletes are staged), refused when no one
+  is there. It does not start an interactive shell. `prohori guard shell` shows how to set it
+  up.
 
 ### Changed
 

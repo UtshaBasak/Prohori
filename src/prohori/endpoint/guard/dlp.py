@@ -349,7 +349,7 @@ def allowed(path: str, allow_paths: Iterable[str]) -> bool:
 
 # ---------------------------------------------------------------- the guard's check
 
-_SHELL_TOOLS = {"Bash": Shell.BASH, "PowerShell": Shell.POWERSHELL}
+_SHELL_TOOLS = {"Bash": Shell.BASH, "PowerShell": Shell.POWERSHELL, "Cmd": Shell.CMD}
 _READ_TOOLS = {"Read": "file_path", "Grep": "path"}
 _WRITE_TOOLS = {"Write": ("file_path", "content"), "Edit": ("file_path", "new_string")}
 

@@ -93,6 +93,8 @@ Security = "https://github.com/UtshaBasak/Prohori/security/policy"
 
 [project.scripts]
 prohori = "prohori.cli:main"
+# the guarded shell agents can be pointed at (step 52b)
+prohori-shell = "prohori.endpoint.guard.gshell:main"
 
 [dependency-groups]
 # the frozen Windows service (scripts/build_service.py); GPL with an exception that allows

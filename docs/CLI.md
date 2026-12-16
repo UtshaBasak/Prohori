@@ -327,6 +327,7 @@ declined, or the change was refused, not taken by Windows or failed (the reason 
 prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [-f table|json] COMMAND...
 prohori guard hook-config [--agent claude|cursor|gemini|codex|cline]
 prohori guard exec [--shell bash|powershell|cmd] [--session NAME] [--cwd DIR] -- COMMAND...
+prohori guard shell [-- -c COMMAND | -Command COMMAND | /c COMMAND]
 prohori guard rm [-r] [-f] [--session NAME] PATH...
 prohori guard staged [-f table|json]
 prohori guard restore ID
@@ -360,6 +361,14 @@ and warns (it never stops a call). `--agent cursor`, `gemini` or `codex` prints 
 hook settings instead, and `--agent cline` Cline's `PreToolUse` hook script; where each goes is
 printed to standard error. Each runs `python -m prohori.endpoint.guard.hook --agent NAME`. See
 [ENDPOINT.md](ENDPOINT.md#adding-it-to-other-agents).
+
+`shell` with no arguments prints where `prohori-shell` is (next to `prohori`) and how to point
+an agent at it (`COMSPEC` on Windows, `SHELL` elsewhere). With a shell invocation after `--`
+(`-c`, `-Command` or `/c` and the command) it checks and runs it as `prohori-shell` does: exit
+code 4 when refused or not approved, otherwise the command's own. `prohori-shell` itself takes
+the invocation directly, as the shell it replaces would (`prohori-shell /d /s /c "dir"`), and
+refuses to start without a command (exit code 2). See
+[ENDPOINT.md](ENDPOINT.md#agents-without-hooks).
 
 `exec` decides about COMMAND as the hook would and then runs it: one word is a command line for
 `--shell`, several words are a program and its arguments, run without a shell. A refusal prints

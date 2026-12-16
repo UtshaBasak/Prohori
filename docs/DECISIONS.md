@@ -4372,3 +4372,39 @@ Not covered: a real session of any of these agents; Cline's command-line `tool_c
 Cursor's MCP calls and Gemini CLI's `read_many_files` and `list_directory`; Cursor's
 command-line agent with `--force`, which runs a call its hook asks about. Codex runs a new hook
 only after the user trusts it in `/hooks`, which the docs and the checkup say.
+
+## ADR-0088: The guarded shell (step 52, part B)
+
+**Context.** Agents and tools without hooks (Aider, scripts, editor extensions that run
+commands in a shell) can still be told which shell to use, or start the standard one: Node.js
+with `shell: true` and Python with `shell=True` run `%COMSPEC% /d /s /c "..."` on Windows and
+`/bin/sh -c` (or `$SHELL`) elsewhere. `prohori guard exec` needs the agent to put it in front of
+each command, which most cannot be told to do.
+
+**Decision.**
+
+- **A separate program, `prohori-shell`,** installed as a console script next to `prohori`,
+  because an agent's shell setting and `COMSPEC` take a program, not a subcommand. It reads the
+  invocation the way the shell it replaces is called: `/c` (after `/d`, `/s`, `/q`) as cmd,
+  taken from the raw Windows command line so cmd's quoting is kept and passed on unchanged;
+  `-Command` as PowerShell (`-EncodedCommand` and `-File` are checked as a whole invocation,
+  which the guard decodes); `-c` or `-lc` as bash. `PROHORI_SHELL_AS` settles `-c` meaning
+  PowerShell.
+- **The hook's own check.** The command is sent through the hook's `judge` as a `Bash`,
+  `PowerShell` or new `Cmd` call, so secrets, the velocity breaker, snapshots, the agent's own
+  files and the audit record all apply, under `PROHORI_SHELL_SESSION` (default `shell`).
+- **Asks need a person.** At a terminal the question is asked (a delete is staged instead of
+  run); with no terminal, as when an agent starts it, the ask is a refusal. Refusals exit 4 with
+  the reason on standard error.
+- **No recursion, no interactive shell.** The real shell comes from the Windows folder (cmd,
+  Windows PowerShell), `PROHORI_SHELL_BASH` or `PATH` (bash), `PROHORI_SHELL_POWERSHELL`
+  (PowerShell 7), never from `COMSPEC` or `SHELL`. Started without a command it refuses rather
+  than open a shell whose typed lines it would not see.
+
+**Consequences.** Unit tests pin how each style is read, that a refused or unanswered command
+does not run, that a mass delete asked at a terminal is staged, and that the exit code is passed
+back. On Windows, a test sets `COMSPEC` to the installed `prohori-shell.exe`: Python's
+`shell=True` ran a harmless command through it and a force push was refused; Node.js's
+`execSync` did the same by hand. Not covered: an agent that starts a shell by its full path or
+changes `COMSPEC` or `SHELL` itself, and interactive terminals (an editor's integrated
+terminal); step 52c ties processes to the agent that started them.
