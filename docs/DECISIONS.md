@@ -4439,8 +4439,9 @@ agents, and the vault is step 64.
 - **The copy is taken when the agent is first seen, and only when the policy can restore**
   (`ask` or `enforce`): the default observe policy copies nothing. No copy at all over 5,000
   files or 256 MB, or of a drive or whole profile, so a restore never looks complete when it is
-  not; links and hard-linked files are left out; nothing is put back through a link (the
-  service runs as SYSTEM). Newest 10 copies kept, in the administrators-only data folder.
+  not; links and hard-linked files are left out; each path is checked for links just before
+  its file is copied back (the service runs as SYSTEM). Newest 10 copies kept, in the
+  administrators-only data folder.
 - **Split:** 52c does this on FakeOS; 52d widens Prohori's Sysmon configuration so deletes in
   the user's folders are logged, adds protected-path access by an agent tree, and the live
   runner test. Writes outside the project folder and new network destinations are step 53.
@@ -4451,4 +4452,8 @@ the journal for five alerts; the user's own programs (and an editor's terminal) 
 files raise nothing while an agent runs. On a real PC the rule sees few deletes until 52d.
 Not covered: processes started for the agent by something else (a scheduled task, WMI, an
 editor), deletes before the copy is taken, files created and deleted within the session, and
-renames (Sysmon has no rename event).
+renames (Sysmon has no rename event). A race window remains between the link check and each
+copy back, which a process outside the frozen tree could use to redirect a SYSTEM write (52d:
+open by handle and check the final path). The copy runs in the event path, so with restoring
+on an agent's start holds up event processing while up to 256 MB is copied, and the 10 copies
+kept can take about 2.5 GB.

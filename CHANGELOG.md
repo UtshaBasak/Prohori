@@ -124,8 +124,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `extra.agent_root`. New rule PRH-WIN-013: one agent's processes delete 100 files within a
   minute. New actions `suspend_agent_tree` (the whole tree, one journal entry, undone together,
   also by the recovery script) and `restore_agent_files` (from a copy of the agent's working
-  folder, taken when it starts and only when the policy can restore; nothing put back through a
-  link). `prohori service status` lists the trees followed. File deletes on a real PC need the
+  folder, taken when it starts and only when the policy can restore; each path checked for links
+  just before its file is copied back). `prohori service status` lists the trees followed. File deletes on a real PC need the
   Sysmon change in step 52d.
 
 ### Changed

@@ -1534,13 +1534,14 @@ deletes an agent caused.
   the agent first, as one action in the journal (it counts once towards Prohori's own limit);
   processes on the never-touch list and Prohori's own are left out. Undoing it resumes them
   all; the recovery script does too. A burst of deletes raises an alert per 100 files; once the
-  tree is frozen, the later ones find nothing more to do.
+  tree is frozen (or the freeze waits for your approval), the later ones add nothing.
 - **Putting files back.** When the policy can restore (a playbook with `restore_agent_files` at
   `ask` or `enforce`), the service copies an agent's working folder when it sees the agent start,
   to `C:\ProgramData\Prohori\snapshots\agents\<id>`, which only administrators can read; the
   newest 10 copies are kept. `restore_agent_files` copies back each file the tree deleted that
-  is in the copy and missing now. Nothing is put back through a link or junction. Undoing it
-  removes the files it put back, except any changed since. The default policy only observes, so
+  is in the copy and missing now. Each path is checked for links and junctions just before
+  its file is copied back, and one that passes through a link is skipped. Undoing it removes the
+  files it put back, except any changed since. The default policy only observes, so
   by default nothing is copied.
 - **When there is no copy.** A folder with more than 5,000 files or 256 MB (after leaving out
   `node_modules`, virtual environments and caches), a whole drive or a whole profile is not
@@ -1578,6 +1579,13 @@ What it does not cover:
   `tests/unit/endpoint/test_attribution.py`.
 - **Renames are not seen** (Sysmon has no rename event), so an agent that renames files away is
   not caught by this rule.
+- **A short window before each copy back.** The service runs as SYSTEM. Between the check for
+  links and the copy, a program outside the frozen tree (one started detached, for example)
+  could swap a folder for a junction, and the file would be written where the junction points.
+  Opening the destination by handle and checking its final path closes this; it is step 52d.
+- **The copy holds up the service while it runs.** The folder is copied as the agent's start is
+  processed, so with restoring on, events and commands wait while up to 256 MB is copied. The
+  10 copies kept can take up to about 2.5 GB on the system drive.
 
 ### AI setup checkup
 
