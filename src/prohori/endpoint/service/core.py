@@ -185,6 +185,7 @@ class ServiceCore:
         self.path = EndpointPath(machine, rules, policy, audit=audit, attribution=attribution)
         self._set_snapshots(policy)
         self._last_refresh = machine.now()
+        self._seed_due = False
         self.started = machine.now()
         self.raised: list[Alert] = []
         self.stop_requested = False
@@ -303,8 +304,9 @@ class ServiceCore:
         if self.policy_problems:
             data["policy_problems"] = list(self.policy_problems)
         self.audit.append("heartbeat", data)
-        if self.attribution is not None:
-            self.attribution.seed()
+        # The running agents are found on the first tick, not here: listing every process with
+        # its command line takes seconds, and the pipe opens only after the start.
+        self._seed_due = self.attribution is not None
         return self.engine.recover() + self.engine.expire()
 
     @_serialized
@@ -317,7 +319,11 @@ class ServiceCore:
         if now - self._last_expire >= self.expire_every:
             self.engine.expire()
             self._last_expire = now
-        if self.attribution is not None and now - self._last_refresh >= REFRESH_EVERY:
+        if self.attribution is not None and self._seed_due:
+            self._seed_due = False
+            self.attribution.seed()
+            self._last_refresh = now
+        elif self.attribution is not None and now - self._last_refresh >= REFRESH_EVERY:
             self.attribution.refresh()
             self._last_refresh = now
         if self.checkups is not None:

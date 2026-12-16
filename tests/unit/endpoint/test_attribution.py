@@ -77,6 +77,7 @@ class Rig:
             attribution=self.attribution,
         )
         self.core.start()
+        self.core.tick()  # the first tick finds the agents already running
 
     def feed(self) -> None:
         self.core.feed(self.machine.take_events())
@@ -512,5 +513,18 @@ def test_in_ask_mode_a_burst_is_proposed_once(tmp_path: Path) -> None:
         proposed = sorted(p.action.value for p in rig.core.engine.proposals.values())
         assert proposed == ["restore_agent_files", "suspend_agent_tree"]
         assert rig.suspended() == set()
+    finally:
+        rig.log.close()
+
+
+def test_the_service_finds_running_agents_on_its_first_tick(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    try:
+        agent = rig.machine.start_process(AIDER, folder=SHOP)
+        rig.machine.take_events()  # started while the service was down
+        rig.core.start()
+        assert agent.pid not in rig.attribution.members
+        rig.core.tick()
+        assert agent.pid in rig.attribution.members
     finally:
         rig.log.close()
