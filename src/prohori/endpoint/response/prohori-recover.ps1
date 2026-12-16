@@ -159,7 +159,7 @@ Write-Step 'Suspended processes and lowered priorities'
 $resumeType = $null
 $touched = 0
 # A frozen agent tree (resume_tree) is undone process by process.
-$items = foreach ($action in $actions) {
+$items = @(foreach ($action in $actions) {
     $undo = $action.undo
     if ($undo.kind -eq 'resume' -or $undo.kind -eq 'priority') {
         [pscustomobject]@{ id = $action.id; undo = $undo }
@@ -171,8 +171,8 @@ $items = foreach ($action in $actions) {
             }
         }
     }
-}
-foreach ($action in @($items)) {
+})
+foreach ($action in $items) {
     $undo = $action.undo
     $touched += 1
     $process = Get-SameProcess $undo

@@ -497,3 +497,20 @@ def test_without_attribution_the_tree_actions_are_refused(tmp_path: Path) -> Non
         assert Action.SUSPEND_AGENT_TREE in decide(alert, policy).actions
     finally:
         log.close()
+
+
+def test_in_ask_mode_a_burst_is_proposed_once(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, policy=ENFORCE.replace("mode: enforce", "mode: ask"))
+    try:
+        machine = rig.machine
+        paths = _files(machine, SHOP, 500)
+        _agent, _shell, script = _agent_tree(rig)
+        for path in paths:
+            machine.delete_file(path, by=script.pid)
+        rig.feed()
+        assert rig.alerts() == ["PRH-WIN-013"] * 5
+        proposed = sorted(p.action.value for p in rig.core.engine.proposals.values())
+        assert proposed == ["restore_agent_files", "suspend_agent_tree"]
+        assert rig.suspended() == set()
+    finally:
+        rig.log.close()

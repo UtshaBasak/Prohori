@@ -196,6 +196,11 @@ class ResponseEngine:
         if action.target is not Target.AGENT:
             return None
         key = alert.entities.get(f"extra.{ROOT_FIELD}", "").strip()
+        for proposal in self.proposals.values():
+            if proposal.action is action and (
+                proposal.alert.entities.get(f"extra.{ROOT_FIELD}", "").strip() == key
+            ):
+                return f"already waiting for your approval ({proposal.id})"
         done = self._agent_done.get((action, key))
         if done is None:
             return None
