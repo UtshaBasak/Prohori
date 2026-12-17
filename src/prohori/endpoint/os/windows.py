@@ -22,6 +22,7 @@ What it uses, all without a shell:
 """
 
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -397,6 +398,57 @@ def _real_lock() -> None:  # pragma: no cover - Windows only, needs a signed-in 
         raise OSActionError(msg)
 
 
+_BINARY = getattr(os, "O_BINARY", 0) | getattr(os, "O_NOINHERIT", 0)
+
+
+def _same(a: str, b: str) -> bool:
+    return os.path.normcase(a).rstrip("\\/") == os.path.normcase(b).rstrip("\\/")
+
+
+def _under(path: str, top: str) -> bool:
+    """Whether ``path`` is ``top`` or inside it (by name, letter case ignored on Windows)."""
+    folder = os.path.normcase(top).rstrip("\\/")
+    return _same(path, top) or os.path.normcase(path).startswith(folder + os.sep)
+
+
+def _plain_folder(folder: str) -> None:
+    """Refuse a folder that is a link, a junction or not a folder at all."""
+    try:
+        info = os.lstat(folder)
+    except OSError as error:
+        raise PathError(str(error)) from None
+    if _is_link(info) or not stat.S_ISDIR(info.st_mode):
+        msg = f"{folder} is a link or not a folder"
+        raise NotPermittedError(msg)
+
+
+def handle_path(fd: int, path: str) -> str:
+    """Where an open file really is: the handle's final path on Windows, ``/proc`` elsewhere."""
+    try:
+        import ctypes
+        import ctypes.wintypes
+        import msvcrt  # Windows only
+
+        handle = msvcrt.get_osfhandle(fd)  # type: ignore[attr-defined,unused-ignore]
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined,unused-ignore]
+    except (ImportError, AttributeError, OSError):
+        link = f"/proc/self/fd/{fd}"
+        return os.readlink(link) if os.path.exists(link) else os.path.realpath(path)  # noqa: PTH110, PTH115
+    get = kernel32.GetFinalPathNameByHandleW
+    types = ctypes.wintypes
+    get.argtypes = [types.HANDLE, types.LPWSTR, types.DWORD, types.DWORD]
+    get.restype = types.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = get(handle, buffer, len(buffer), 0)
+    if not length or length >= len(buffer):
+        msg = f"cannot tell where {path} is"
+        raise NotPermittedError(msg)
+    final = buffer.value
+    if final.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + final[8:]
+    return final.removeprefix("\\\\?\\")
+
+
 def _is_link(info: os.stat_result) -> bool:
     """A symbolic link, a junction or another reparse point."""
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
@@ -734,6 +786,72 @@ class WindowsOS:
             if folder == top:
                 return False
             folder = os.path.dirname(folder)  # noqa: PTH120
+
+    def copy_into(self, source: str, destination: str, root: str) -> None:
+        top, target = os.path.abspath(root), os.path.abspath(destination)  # noqa: PTH100
+        if not _under(target, top) or _same(target, top):
+            msg = f"{destination} is not inside {root}"
+            raise NotPermittedError(msg)
+        if not Path(source).is_file():
+            msg = f"no file {source}"
+            raise PathError(msg)
+        _plain_folder(top)
+        folder = top
+        rest = os.path.relpath(os.path.dirname(target), top)  # noqa: PTH120
+        for part in [] if rest == "." else rest.split(os.sep):  # noqa: PTH206
+            folder = os.path.join(folder, part)  # noqa: PTH118
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(folder)  # noqa: PTH102
+            _plain_folder(folder)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY
+        try:
+            fd = os.open(target, flags)
+        except FileExistsError:
+            msg = f"{destination} exists"
+            raise PathError(msg) from None
+        except PermissionError as error:
+            raise NotPermittedError(str(error)) from None
+        real = target
+        try:
+            real = handle_path(fd, target)
+            if not _under(real, os.path.realpath(top)):
+                msg = f"{destination} leads to {real}, outside {root}"
+                raise NotPermittedError(msg)
+            with Path(source).open("rb") as copied:
+                while block := copied.read(1 << 20):
+                    view = memoryview(block)
+                    while view:
+                        view = view[os.write(fd, view) :]
+        except BaseException:
+            os.close(fd)
+            fd = -1
+            with contextlib.suppress(OSError):
+                os.remove(real)  # noqa: PTH107 - the file this call made (O_EXCL)
+            raise
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
+    def remove_within(self, path: str, root: str) -> None:
+        top, target = os.path.abspath(root), os.path.abspath(path)  # noqa: PTH100
+        if not _under(target, top) or _same(target, top):
+            msg = f"{path} is not inside {root}"
+            raise NotPermittedError(msg)
+        try:
+            fd = os.open(target, os.O_RDONLY | _BINARY)
+        except FileNotFoundError:
+            return
+        except PermissionError as error:
+            raise NotPermittedError(str(error)) from None
+        try:
+            real = handle_path(fd, target)
+        finally:
+            os.close(fd)
+        if not _under(real, os.path.realpath(top)):
+            msg = f"{path} leads to {real}, outside {root}"
+            raise NotPermittedError(msg)
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(real)  # noqa: PTH107
 
     def set_execute_denied(self, path: str, denied: bool) -> None:
         if not Path(path).is_file():

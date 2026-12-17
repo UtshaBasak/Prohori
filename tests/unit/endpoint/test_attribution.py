@@ -527,3 +527,21 @@ def test_the_service_finds_running_agents_on_its_first_tick(tmp_path: Path) -> N
         assert agent.pid in rig.attribution.members
     finally:
         rig.log.close()
+
+
+def test_a_link_appearing_after_the_check_is_not_followed(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine = rig.machine
+    paths = _files(machine, SHOP, 100)
+    _agent, _shell, script = _agent_tree(rig)
+    for path in paths:
+        machine.delete_file(path, by=script.pid)
+    machine.make_link(f"{SHOP}\\src")
+    monkeypatch.setattr(machine, "crosses_link", lambda _root, _path: False)  # the check missed it
+    rig.feed()
+    restores = [a for a in rig.records("action") if a.get("action") == "restore_agent_files"]
+    assert restores[0]["phase"] == "intent"
+    assert not any(machine.file_exists(p) for p in paths)
+    refused = [c for c in machine.calls if c.name == "copy_into"]
+    assert len(refused) == 100

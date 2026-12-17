@@ -1,4 +1,4 @@
-                                            Rules (63)
+                                            Rules (64)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -190,4 +190,7 @@
 |               |          |              | changed after approval    | , attack.t1685            |
 | PRH-WIN-013   | high     | experimental | An AI agent's processes   | attack.impact,            |
 |               |          |              | deleted many files        | attack.t1485              |
+| PRH-WIN-014   | high     | experimental | An AI agent's processes   | attack.persistence,       |
+|               |          |              | changed a key or          | attack.t1098.004,         |
+|               |          |              | credential folder         | attack.t1547.001          |
 +---------------+----------+--------------+---------------------------+---------------------------+

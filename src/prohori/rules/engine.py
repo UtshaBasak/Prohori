@@ -57,8 +57,18 @@ MAX_ALERT_EVENT_IDS = 100
 MAX_GROUP_EVENTS = 10_000
 #: Candidate events one ``unless_followed`` rule holds while their follow-up time runs.
 MAX_WAITING_EVENTS = 10_000
-#: Fields copied into the entities of alerts from stateless rules, when present.
-ENTITY_FIELDS = ("source.ip", "source.host", "user.name", "user.id", "host", "request_id")
+#: Fields copied into the entities of alerts from stateless rules, when present. The AI agent's
+#: process tree (set by the endpoint service, step 52) lets an action act on the whole tree.
+ENTITY_FIELDS = (
+    "source.ip",
+    "source.host",
+    "user.name",
+    "user.id",
+    "host",
+    "request_id",
+    "extra.agent",
+    "extra.agent_root",
+)
 
 _SCORES = {Severity.LOW: 25.0, Severity.MEDIUM: 50.0, Severity.HIGH: 75.0, Severity.CRITICAL: 100.0}
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)

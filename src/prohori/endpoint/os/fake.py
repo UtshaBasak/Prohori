@@ -329,6 +329,30 @@ class FakeOS:
 
     def crosses_link(self, root: str, path: str) -> bool:
         self._record("crosses_link", root, path)
+        return self._crossing(root, path)
+
+    def copy_into(self, source: str, destination: str, root: str) -> None:
+        self._record("copy_into", source, destination, root)
+        if self._crossing(root, destination):
+            msg = f"{destination} is not inside {root}, or a link is on the way"
+            raise NotPermittedError(msg)
+        found = self._files.get(_key(source))
+        if found is None:
+            msg = f"no file {source}"
+            raise PathError(msg)
+        if _key(destination) in self._files:
+            msg = f"{destination} exists"
+            raise PathError(msg)
+        self._files[_key(destination)] = replace(found, path=destination, execute_denied=False)
+
+    def remove_within(self, path: str, root: str) -> None:
+        self._record("remove_within", path, root)
+        if self._crossing(root, path):
+            msg = f"{path} is not inside {root}, or a link is on the way"
+            raise NotPermittedError(msg)
+        self._files.pop(_key(path), None)
+
+    def _crossing(self, root: str, path: str) -> bool:
         top, key = _key(root).rstrip("\\"), _key(path)
         if not key.startswith(top + "\\"):
             return True

@@ -533,3 +533,63 @@ def _link_folder(link: Path, target: Path) -> None:
         _winapi.CreateJunction(str(target), str(link))
     else:
         link.symlink_to(target, target_is_directory=True)
+
+
+def test_a_file_is_copied_into_a_folder_made_on_the_way(tmp_path: Path) -> None:
+    shop = _tree(tmp_path)
+    source = tmp_path / "copy.bin"
+    source.write_bytes(b"\x00data" * 1000)
+    target = shop / "gone" / "deeper" / "a.bin"
+    _machine().copy_into(str(source), str(target), str(shop))
+    assert target.read_bytes() == source.read_bytes()
+    with pytest.raises(PathError, match="exists"):
+        _machine().copy_into(str(source), str(target), str(shop))
+    with pytest.raises(NotPermittedError, match="not inside"):
+        _machine().copy_into(str(source), str(tmp_path / "outside.bin"), str(shop))
+
+
+def test_nothing_is_copied_through_a_junction(tmp_path: Path) -> None:
+    shop = _tree(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _link_folder(shop / "linked", outside)
+    source = tmp_path / "copy.bin"
+    source.write_bytes(b"data")
+    with pytest.raises(NotPermittedError, match="link"):
+        _machine().copy_into(str(source), str(shop / "linked" / "a.bin"), str(shop))
+    assert list(outside.iterdir()) == []
+
+
+def test_a_junction_missed_by_the_folder_check_is_caught_by_the_handle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The race: the folder was plain when checked and a junction when the file was opened."""
+    shop = _tree(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _link_folder(shop / "linked", outside)
+    monkeypatch.setattr(w, "_plain_folder", lambda _folder: None)
+    source = tmp_path / "copy.bin"
+    source.write_bytes(b"data")
+    with pytest.raises(NotPermittedError, match="outside"):
+        _machine().copy_into(str(source), str(shop / "linked" / "a.bin"), str(shop))
+    assert list(outside.iterdir()) == []  # the empty file it opened there is gone
+
+
+def test_a_file_put_back_is_removed_only_inside_its_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop = _tree(tmp_path)
+    machine = _machine()
+    machine.remove_within(str(shop / "README.md"), str(shop))
+    assert not (shop / "README.md").exists()
+    machine.remove_within(str(shop / "README.md"), str(shop))  # gone: nothing happens
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("k", encoding="utf-8")
+    _link_folder(shop / "linked", outside)
+    with pytest.raises(NotPermittedError, match="outside"):
+        machine.remove_within(str(shop / "linked" / "keep.txt"), str(shop))
+    assert (outside / "keep.txt").exists()
+    with pytest.raises(NotPermittedError, match="not inside"):
+        machine.remove_within(str(outside / "keep.txt"), str(shop))

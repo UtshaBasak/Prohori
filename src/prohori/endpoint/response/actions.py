@@ -24,6 +24,7 @@ from prohori.endpoint.attribution import ROOT_FIELD, Attribution, Root
 from prohori.endpoint.os import (
     Direction,
     FirewallRule,
+    NotPermittedError,
     OperatingSystem,
     PathError,
     Priority,
@@ -432,9 +433,13 @@ def plan_restore_agent_files(ctx: Context, alert: Alert, id_: str, _expires: dat
         restored = [{"path": p, "sha256": h} for p, _, h in items]
         machine.write_text(listing, _json({"folder": snapshot.folder, "files": restored}))
         for path, copy, _sha in items:
-            if machine.file_exists(path) or machine.crosses_link(snapshot.folder, path):
+            if machine.file_exists(path):
                 continue
-            machine.copy_file(copy, path)
+            try:
+                # Opened first, its real place checked: a junction swapped in is not followed.
+                machine.copy_into(copy, path, snapshot.folder)
+            except NotPermittedError:
+                continue
 
     return Plan(
         f"{len(items)} files back into {snapshot.folder}",
@@ -458,7 +463,11 @@ def undo_remove_restored(ctx: Context, undo: dict[str, Any]) -> str:
         if machine.file_sha256(path) != item["sha256"]:
             kept += 1  # changed since it was put back: someone's work, left alone
             continue
-        machine.remove_file(path)
+        try:
+            machine.remove_within(path, folder)
+        except NotPermittedError:
+            kept += 1
+            continue
         removed += 1
     detail = f"removed {removed} files put back"
     return detail + (f"; {kept} changed since, left as they are" if kept else "")

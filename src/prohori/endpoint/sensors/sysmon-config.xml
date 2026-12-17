@@ -7,7 +7,9 @@
 
   Every event type has an explicit filter. An empty onmatch="include" turns an event type off;
   an empty onmatch="exclude" logs all of it. Turned off on purpose:
-  - FileDelete (23) archives every deleted file to disk; FileDeleteDetected (26) logs instead.
+  - FileDelete (23) archives every deleted file to disk; FileDeleteDetected (26) logs instead
+    (programs and scripts anywhere, and since step 52d any file in users' folders outside
+    AppData and rebuildable folders).
   - ClipboardChange (24) would record clipboard contents.
   - FileBlockExecutable (27) and FileBlockShredding (28) block actions; Prohori only watches.
   There is no ArchiveDirectory and no CaptureClipboard.
@@ -58,6 +60,14 @@
         <TargetFilename condition="end with">.hta</TargetFilename>
         <TargetFilename condition="end with">.lnk</TargetFilename>
         <TargetFilename condition="contains">\Start Menu\Programs\Startup\</TargetFilename>
+        <!-- Step 52d: sign-in keys and cloud credentials in users' profiles (PRH-WIN-014). -->
+        <TargetFilename condition="contains">\.ssh\</TargetFilename>
+        <TargetFilename condition="contains">\.aws\</TargetFilename>
+        <TargetFilename condition="contains">\.azure\</TargetFilename>
+        <TargetFilename condition="contains">\.config\gcloud\</TargetFilename>
+        <TargetFilename condition="contains">\.kube\</TargetFilename>
+        <TargetFilename condition="contains">\.gnupg\</TargetFilename>
+        <TargetFilename condition="contains">\.docker\</TargetFilename>
       </FileCreate>
     </RuleGroup>
     <RuleGroup name="autostart and protection keys (12, 13, 14)" groupRelation="or">
@@ -87,13 +97,20 @@
       <FileBlockShredding onmatch="include" />
       <FileExecutableDetected onmatch="include" />
     </RuleGroup>
-    <RuleGroup name="programs and scripts deleted, logged only (26)" groupRelation="or">
+    <RuleGroup name="programs, scripts and files in users' folders deleted, logged only (26)" groupRelation="or">
       <FileDeleteDetected onmatch="include">
         <TargetFilename condition="end with">.exe</TargetFilename>
         <TargetFilename condition="end with">.dll</TargetFilename>
         <TargetFilename condition="end with">.ps1</TargetFilename>
         <TargetFilename condition="end with">.bat</TargetFilename>
         <TargetFilename condition="end with">.vbs</TargetFilename>
+        <!-- Step 52d: deletes in users' own folders, for the AI agents' process trees (PRH-WIN-013).
+             AppData (caches, browsers, temporary files) and folders tools rebuild are left out:
+             they churn all day. -->
+        <Rule name="users' folders" groupRelation="and">
+          <TargetFilename condition="begin with">C:\Users\</TargetFilename>
+          <TargetFilename condition="excludes all">\AppData\;\node_modules\;\.git\objects\;\__pycache__\;\.venv\;\.mypy_cache\;\.pytest_cache\;\.ruff_cache\</TargetFilename>
+        </Rule>
       </FileDeleteDetected>
     </RuleGroup>
   </EventFiltering>

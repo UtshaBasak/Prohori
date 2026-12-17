@@ -87,6 +87,9 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1098.001": Technique(
         "Additional Cloud Credentials", ("attack.persistence", "attack.privilege_escalation")
     ),
+    "attack.t1098.004": Technique(
+        "SSH Authorized Keys", ("attack.persistence", "attack.privilege_escalation")
+    ),
     "attack.t1098.007": Technique(
         "Additional Local or Domain Groups", ("attack.persistence", "attack.privilege_escalation")
     ),
@@ -100,6 +103,9 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1528": Technique("Steal Application Access Token", ("attack.credential_access",)),
     "attack.t1543.003": Technique(
         "Windows Service", ("attack.persistence", "attack.privilege_escalation")
+    ),
+    "attack.t1547.001": Technique(
+        "Registry Run Keys / Startup Folder", ("attack.persistence", "attack.privilege_escalation")
     ),
     "attack.t1550.001": Technique("Application Access Token", ("attack.lateral_movement",)),
     "attack.t1556.006": Technique(
