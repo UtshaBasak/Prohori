@@ -124,9 +124,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `extra.agent_root`. New rule PRH-WIN-013: one agent's processes delete 100 files within a
   minute. New actions `suspend_agent_tree` (the whole tree, one journal entry, undone together,
   also by the recovery script) and `restore_agent_files` (from a copy of the agent's working
-  folder, taken when it starts and only when the policy can restore; each path checked for links
-  just before its file is copied back). `prohori service status` lists the trees followed. File deletes on a real PC need the
-  Sysmon change in step 52d.
+  folder, taken when it starts and only when the policy can restore; nothing written through a
+  link or junction: each new file is opened first and its real place checked).
+  `prohori service status` lists the trees followed. New rule PRH-WIN-014: an agent's processes
+  write or delete a file in a key or credential folder (`.ssh`, `.aws`, ...) or a Startup
+  folder; stateless alerts now carry `extra.agent` and `extra.agent_root` when the event has
+  them. Prohori's Sysmon configuration logs file deletes in folders under `C:\Users` (outside
+  `AppData` and rebuildable folders) and writes in key folders; run
+  `prohori service sysmon --install` again to apply it. Tested live on a Windows runner.
 
 ### Changed
 

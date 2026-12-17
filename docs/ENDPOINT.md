@@ -731,9 +731,14 @@ prohori service sysmon --install    # set it up for Prohori (administrator promp
 - **Prohori's configuration** comes from the install folder (only administrators can change
   it). It logs every process start, network connection and DNS lookup; unsigned libraries;
   remote threads; access to `lsass.exe`; programs, scripts and startup items written; changes to
-  autostart, service, Winlogon, Defender and LSA registry keys; and programs and scripts
-  deleted. It turns off clipboard capture, copies of deleted files (which can fill a disk) and
-  Sysmon's blocking features: Prohori only watches.
+  autostart, service, Winlogon, Defender and LSA registry keys; files written in key and
+  credential folders (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`,
+  `.docker`); programs and scripts deleted anywhere; and, since step 52d, any file deleted in a
+  folder under `C:\Users`, except in `AppData` and in folders tools rebuild (`node_modules`,
+  `.git\objects`, virtual environments, caches), for the AI agents' process trees. It turns off
+  clipboard capture, copies of deleted files (which can fill a disk) and Sysmon's blocking
+  features: Prohori only watches. A Sysmon set up before step 52d keeps the old configuration
+  until `prohori service sysmon --install` is run again.
 - **The service picks Sysmon up within a minute**, without a restart.
 - **Removing Sysmon** is yours to decide: `prohori service uninstall` leaves it. To remove it,
   run `sysmon -u` from an administrator prompt (built-in: then turn the feature off in *Windows
@@ -1529,7 +1534,10 @@ deletes an agent caused.
   and `extra.agent_root` (`pid@start time`, naming the tree). Those two fields are removed from
   every other event, so a log line cannot pass for an agent's.
 - **PRH-WIN-013** alerts when one tree deletes at least 100 files within a minute (folders a
-  tool rebuilds, such as `node_modules`, not counted).
+  tool rebuilds, such as `node_modules`, not counted). **PRH-WIN-014** alerts when a process of
+  a tree writes or deletes a file in a key or credential folder (`.ssh`, `.aws`, `.azure`,
+  `.config\gcloud`, `.kube`, `.gnupg`, `.docker`) or a Startup folder; its alert names the tree
+  too, so the same actions apply.
 - **Freezing the tree.** `suspend_agent_tree` suspends every process of the tree still running,
   the agent first, as one action in the journal (it counts once towards Prohori's own limit);
   processes on the never-touch list and Prohori's own are left out. Undoing it resumes them
@@ -1539,9 +1547,11 @@ deletes an agent caused.
   `ask` or `enforce`), the service copies an agent's working folder when it sees the agent start,
   to `C:\ProgramData\Prohori\snapshots\agents\<id>`, which only administrators can read; the
   newest 10 copies are kept. `restore_agent_files` copies back each file the tree deleted that
-  is in the copy and missing now. Each path is checked for links and junctions just before
-  its file is copied back, and one that passes through a link is skipped. Undoing it removes the
-  files it put back, except any changed since. The default policy only observes, so
+  is in the copy and missing now. Nothing is written through a link or junction: missing
+  folders are made one at a time and each is checked, and the new file is opened first and its
+  real place checked before anything is written (a junction swapped in meanwhile is caught;
+  the empty file is removed). Undoing it removes the files it put back, except any changed
+  since, each checked the same way. The default policy only observes, so
   by default nothing is copied.
 - **When there is no copy.** A folder with more than 5,000 files or 256 MB (after leaving out
   `node_modules`, virtual environments and caches), a whole drive or a whole profile is not
@@ -1571,18 +1581,20 @@ What it does not cover:
   start; a delete in the first moments can come first. It holds the files as they were then:
   a file the agent changed and then deleted comes back as it was at the start, and a file it
   created and deleted does not come back.
-- **File deletes need a sensor that reports them.** Prohori's Sysmon configuration logs the
-  deletion of programs and scripts only, so on a real PC today this rule sees few deletes;
-  widening it to your folders, and the live test on a Windows runner, are step 52d. The FakeOS
-  scenarios (an agent's child deleting 500 files: the tree frozen and the 500 files put back;
-  the user's own programs deleting 500 files: nothing done) are in
-  `tests/unit/endpoint/test_attribution.py`.
+- **File deletes come from Sysmon,** with Prohori's configuration of step 52d: deletes in
+  folders under `C:\Users` outside `AppData` are logged. A project elsewhere (another drive, or
+  `AppData`) is not watched for deletes, and a profile folder that is not under `C:\Users`
+  neither. Without Sysmon there are no delete events at all. The FakeOS scenarios are in
+  `tests/unit/endpoint/test_attribution.py`; the live test on a GitHub Windows runner starts a
+  fake agent (`python -m aider` in its own folder) that runs `cmd /c python delete.py`, and
+  checks through the installed service that the tree of at least three processes is frozen
+  before it finishes and every deleted file comes back byte for byte.
+- **Reads are not seen.** Sysmon has no event for reading a file, so an agent's script that
+  reads a key without changing it raises nothing; the guard covers hooked agents' reads.
 - **Renames are not seen** (Sysmon has no rename event), so an agent that renames files away is
   not caught by this rule.
-- **A short window before each copy back.** The service runs as SYSTEM. Between the check for
-  links and the copy, a program outside the frozen tree (one started detached, for example)
-  could swap a folder for a junction, and the file would be written where the junction points.
-  Opening the destination by handle and checking its final path closes this; it is step 52d.
+- **Undoing a restore** checks each file's real place and then deletes it by that place; a
+  folder swapped in the moment between the two is not caught.
 - **The copy holds up the service while it runs.** The folder is copied as the agent's start is
   processed, so with restoring on, events and commands wait while up to 256 MB is copied. The
   10 copies kept can take up to about 2.5 GB on the system drive.
