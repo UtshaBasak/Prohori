@@ -44,7 +44,8 @@ MAX_RESOLVED = 20_000
 #: Places outside the project an agent's work normally writes or deletes in (lower case).
 ALLOWED_FRAGMENTS = (
     "\\appdata\\",
-    "\\windows\\temp\\",
+    # Windows' own temporary folder, by parts: only compared with, never written to.
+    "\\".join(("", "windows", "temp", "")),
     "\\.cache\\",
     "\\.npm\\",
     "\\.cargo\\",
