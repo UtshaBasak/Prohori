@@ -27,9 +27,11 @@ import json
 import os
 import re
 import shutil
+import socket
 import statistics
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from collections import Counter
@@ -403,3 +405,122 @@ def test_an_agent_tree_deleting_files_is_frozen_and_the_files_come_back(
         agent.wait(timeout=30)
         _reload(old_policy)
         shutil.rmtree(shop, ignore_errors=True)
+
+
+#: Step 53c: the fake agent starts a script that connects to an address it never looked up
+#: and deletes a file outside the agent's folder.
+REACH_MAIN = f"""
+import subprocess, sys, time
+time.sleep(3)
+subprocess.run([{str(SYSTEM32 / "cmd.exe")!r}, "/d", "/c", sys.executable, "reach.py"])
+"""
+REACH = """
+import pathlib, socket
+address, port, outside = {address!r}, {port}, pathlib.Path({outside!r})
+with socket.create_connection((address, port), timeout=10) as connection:
+    connection.sendall(b"notes")
+outside.unlink()
+pathlib.Path("done.txt").write_text("done", encoding="utf-8")
+"""
+
+
+def _own_address() -> str:
+    """This runner's own address on its network (not loopback, which is never a destination).
+    Connecting a UDP socket sends nothing; it only picks the interface."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("192.0.2.1", 9))
+        return str(probe.getsockname()[0])
+
+
+def _sysmon_count(event_id: int) -> int:
+    recent = _run(
+        SYSTEM32 / "wevtutil.exe",
+        "qe",
+        SYSMON_CHANNEL,
+        f"/q:*[System[(EventID={event_id}) and TimeCreated[timediff(@SystemTime) <= 600000]]]",
+        "/f:xml",
+        check=False,
+    ).stdout
+    return recent.count(f"<EventID>{event_id}<")
+
+
+def test_an_agent_tree_reaching_a_new_host_and_outside_its_folder_is_reported(
+    with_sysmon: Setup,
+) -> None:
+    """Step 53c: through the installed service and Sysmon's network and delete events, a fake
+    agent's script connecting to an address off the allow-list raises PRH-WIN-016 naming the
+    address, and its delete outside the agent's folder raises PRH-WIN-015. The connection goes
+    to a listener on this runner's own address: nothing leaves the machine's network."""
+    project = Path.home() / f"prohori-agent-reach-{os.getpid()}"
+    outside = Path.home() / f"prohori-outside-{os.getpid()}"
+    (project / "aider").mkdir(parents=True)
+    outside.mkdir()
+    (project / "aider" / "__main__.py").write_text(REACH_MAIN, encoding="utf-8")
+    target = outside / "notes.txt"
+    target.write_text("keep me", encoding="utf-8")
+    address = _own_address()
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind((address, 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    received: list[bytes] = []
+
+    def serve() -> None:
+        with contextlib.suppress(OSError):
+            connection, _ = listener.accept()
+            with connection:
+                received.append(connection.recv(64))
+
+    server = threading.Thread(target=serve, daemon=True)
+    server.start()
+    (project / "reach.py").write_text(
+        REACH.format(address=address, port=port, outside=str(target)), encoding="utf-8"
+    )
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload("version: 1\n")  # the default modes: ask for the network, ask for the boundary
+
+    def alerts(rule: str) -> list[dict[str, Any]]:
+        return [r["data"] for r in _records("alert") if r["data"]["rule"] == rule]
+
+    before = {rule: len(alerts(rule)) for rule in ("PRH-WIN-015", "PRH-WIN-016")}
+    started = time.monotonic()
+    agent = subprocess.Popen([sys.executable, "-m", "aider"], cwd=project)
+    try:
+        _wait_for(lambda: (project / "done.txt").exists(), seconds=60)
+        print(f"the script finished {time.monotonic() - started:.1f} s after the agent started")
+        _wait_for(lambda: len(alerts("PRH-WIN-016")) > before["PRH-WIN-016"], seconds=120)
+        print(f"PRH-WIN-016 {time.monotonic() - started:.1f} s after the agent started")
+        _wait_for(lambda: len(alerts("PRH-WIN-015")) > before["PRH-WIN-015"], seconds=120)
+        print(f"PRH-WIN-015 {time.monotonic() - started:.1f} s after the agent started")
+        reached = alerts("PRH-WIN-016")[before["PRH-WIN-016"] :]
+        outside_alerts = alerts("PRH-WIN-015")[before["PRH-WIN-015"] :]
+        for alert in (*reached, *outside_alerts):
+            print(json.dumps(alert.get("entities"), default=str))
+        assert any(
+            a["entities"].get("extra.agent_destination") == address
+            and a["entities"].get("extra.agent") == "aider"
+            for a in reached
+        )
+        assert any(
+            a["entities"].get("extra.agent_outside") == str(project).lower() for a in outside_alerts
+        )
+        assert received == [b"notes"]
+        trees = _status()["agents"]["trees"]
+        print(json.dumps(trees, indent=2, default=str))
+        print(
+            "Sysmon events in the last 10 minutes: "
+            f"network connections (3) {_sysmon_count(3)}, DNS lookups (22) {_sysmon_count(22)}, "
+            f"deletes (26) {_sysmon_count(26)}"
+        )
+    finally:
+        with contextlib.suppress(Exception):
+            agent.kill()
+        agent.wait(timeout=30)
+        listener.close()
+        _reload(old_policy)
+        shutil.rmtree(project, ignore_errors=True)
+        shutil.rmtree(outside, ignore_errors=True)

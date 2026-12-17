@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-016
+title: An AI agent's processes reached a host off its network allow-list
+status: experimental
+severity: medium
+description: >-
+  A process in an AI agent's process tree (the agent or any program it started) looked up, or
+  connected to, a host that is not on the agent's network allow-list (the policy's
+  `guard.network`: model services, package registries and code hosts, plus the policy's hosts).
+  A connection is judged by the name the tree looked up for that address, else by the address
+  itself. The Prohori service sets `extra.agent_destination` (the host) on the first such event
+  per tree and host, so each host raises one alert. Nothing is tagged in the `open` network
+  mode. This sees what the guard cannot: a script the agent started, or an agent without a hook.
+author: Prohori
+tags: [attack.exfiltration, attack.t1048, attack.command_and_control, attack.t1071]
+detection:
+  reached:
+    event.action: [dns.query, network.connection]
+    extra.agent_root|exists: true
+    extra.agent_destination|exists: true
+  condition: reached
+falsepositives:
+  - Documentation sites, mirrors or APIs the agent's work really needs (add them to `guard.network.allow`)
+  - A tool the agent ran that reports to its own service (telemetry, update checks)
+response: runbooks/agent-new-destination.md

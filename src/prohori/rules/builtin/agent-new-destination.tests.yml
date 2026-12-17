@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-016
+start: 2026-12-18T09:00:00Z
+defaults:
+  log_source: endpoint
+  process.pid: 1004
+  process.name: python.exe
+cases:
+  - name: an agent's script looking up a new host alerts, naming the tree and the host
+    expect: {alerts: 1, entities: [{extra.agent: aider, extra.agent_root: "1000@2026-12-18T08:59:00+00:00", extra.agent_destination: drop.example}]}
+    events:
+      - {event.action: dns.query, event.category: dns, dns.question: drop.example, extra.agent: aider, extra.agent_root: "1000@2026-12-18T08:59:00+00:00", extra.agent_destination: drop.example}
+
+  - name: a connection to an address the tree did not look up alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: network.connection, event.category: network, destination.ip: 198.51.100.7, destination.port: 443, extra.agent: codex, extra.agent_root: "2000@2026-12-18T08:59:00+00:00", extra.agent_destination: 198.51.100.7}
+
+  - name: an agent reaching a listed host does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: dns.query, event.category: dns, dns.question: pypi.org, extra.agent: aider, extra.agent_root: "1000@2026-12-18T08:59:00+00:00"}
+
+  - name: the user's own programs do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: dns.query, event.category: dns, dns.question: drop.example, extra.agent_destination: drop.example}

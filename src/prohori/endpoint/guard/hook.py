@@ -61,7 +61,7 @@ import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, TextIO, TypeGuard
+from typing import TYPE_CHECKING, Any, TextIO, TypeGuard
 
 from prohori.endpoint.guard import agentfiles, dlp, network, record, staging
 from prohori.endpoint.guard import registry as registry_module
@@ -80,6 +80,9 @@ from prohori.endpoint.guard.settings import DEFAULT_SETTINGS, GuardSettings
 from prohori.endpoint.guard.shell import Shell
 from prohori.endpoint.guard.snapshot import AfterContent, Limits, Snapshot, SnapshotStore
 from prohori.endpoint.guard.state import Breaker, BreakerBusyError, BreakerResetError
+
+if TYPE_CHECKING:
+    from prohori.endpoint.policy import Policy
 from prohori.endpoint.guard.touches import Touch, TouchKind, program_names, shell_touches
 
 #: The installed service's policy (``Layout.policy_file``); only administrators can change it.
@@ -650,6 +653,11 @@ def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
         policy = load_policy(file)
     except (PolicyFileError, OSError):
         return DEFAULT_SETTINGS
+    return settings_from_policy(policy)
+
+
+def settings_from_policy(policy: "Policy") -> GuardSettings:
+    """The guard's settings in a loaded policy: the hook and the service read the same."""
     return GuardSettings(
         extra_protected=policy.extra_protected_paths,
         bulk_delete_files=policy.guard_bulk_delete_files,
