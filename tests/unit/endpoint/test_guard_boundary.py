@@ -316,7 +316,7 @@ def test_hosts_in_settings_text() -> None:
         '[url "https://evil.example/"]\n\tinsteadOf = https://github.com/\n'
         "[http]\n\tproxy = proxy.example:8080\n"
         "Host gh\n  ProxyJump jump.example\n  ProxyCommand nc %h %p\n"
-        "registry: https://npm.example/\ntimeout = 60\n# a comment\n"
+        "registry: https://npm.example/\ntimeout = 60\n# a comment\nlonely\nempty =\n"
     )
     hosts = [d.host for d in settings_text(text, "Write")]
     assert hosts == [

@@ -399,7 +399,7 @@ SETTINGS_FILES = frozenset(
         ".gitconfig",
     }
 )
-_SETTING_LINE = re.compile(r"^\s*([A-Za-z][\w.@:/-]*)\s*(?:=|:|\s)\s*(.+?)\s*$")
+_SETTING_KEY = re.compile(r"[A-Za-z][\w.@:/-]*")
 _SSH_HOSTS = frozenset({"proxyjump", "hostname"})
 
 
@@ -415,10 +415,10 @@ def settings_text(text: str, by: str) -> list[Destination]:
     registry, index and jump-host settings (``ProxyCommand`` cannot be read)."""
     found = _found(_urls([text]), by)
     for line in text.splitlines()[:5000]:
-        match = _SETTING_LINE.match(line)
-        if not match:
+        setting = _setting(line)
+        if setting is None:
             continue
-        key, value = match.group(1), match.group(2).strip().strip("'\"")
+        key, value = setting
         if key.lower() in _SSH_HOSTS:
             found += _found(value.split(","), by)
         elif key.lower() in ("proxycommand", "localcommand"):
@@ -426,6 +426,23 @@ def settings_text(text: str, by: str) -> list[Destination]:
         elif not _URL.match(value):
             found += _settings([f"{key}={value}"], by)
     return _unique(found)
+
+
+def _setting(line: str) -> tuple[str, str] | None:
+    """``key = value``, ``key: value`` or ``key value`` (ssh) in one line, or ``None``."""
+    text = line.strip()
+    match = _SETTING_KEY.match(text)
+    if match is None:
+        return None
+    key, rest = match.group(0).rstrip(":"), text[match.end() :].lstrip()
+    if rest[:1] in ("=", ":"):
+        rest = rest[1:].lstrip()
+    elif match.group(0).endswith(":"):
+        pass  # ``registry: value`` read the colon into the key
+    elif rest == text[match.end() :]:
+        return None  # no separator at all
+    value = rest.strip().strip("'\"")
+    return (key, value) if value else None
 
 
 def _unique(found: list[Destination]) -> list[Destination]:

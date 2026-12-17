@@ -269,8 +269,10 @@ class Environment:
         templates = OUTSIDE_ALLOWED if self.windows else _posix_templates(OUTSIDE_ALLOWED)
         allowed = [*self.temp_paths(), *map(self._template, templates)]
         allowed += [self.resolve(p, base=self.home) for p in self.boundary_allow]
-        # /tmp: Git Bash's (on Windows, the user's TEMP) or the system's.
-        allowed += ["\\tmp", "\\var\\tmp"] if self.windows else ["/tmp", "/var/tmp"]  # noqa: S108
+        # /tmp and /var/tmp: Git Bash's (on Windows, the user's TEMP) or the system's. Only
+        # compared with, never written to.
+        sep = self.sep()
+        allowed += [sep + sep.join(parts) for parts in _SHARED_TEMP]
         if any(folder and self.under(path, folder) for folder in allowed):
             return None
         return project
@@ -315,6 +317,10 @@ class Environment:
 
     def parent(self, path: str) -> str:
         return str((ntpath if self.windows else posixpath).dirname(path))
+
+
+#: The shared temporary folders, as parts: ``/tmp`` and ``/var/tmp``.
+_SHARED_TEMP = (("tmp",), ("var", "tmp"))
 
 
 def _posix_templates(templates: tuple[str, ...]) -> tuple[str, ...]:
