@@ -96,6 +96,8 @@ verified ATT&CK tags.
 | PRH-WIN-012 | high | An MCP server's tools changed after approval | `prohori.mcp.server_suspended` from the MCP proxy, through the service (experimental) |
 | PRH-WIN-013 | high | An AI agent's processes deleted many files | 100 `file.deleted` events within a minute from one agent's process tree (`extra.agent_root`, from the service's process attribution), rebuildable folders left out (experimental) |
 | PRH-WIN-014 | high | An AI agent's processes changed a key or credential folder | `file.created`, `file.modified` or `file.deleted` from an agent's process tree in `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker` or a Startup folder (experimental) |
+| PRH-WIN-015 | medium | An AI agent's processes changed files outside its project folder | A file event of an agent's process tree that the service tagged `extra.agent_outside`: the first delete, or new program or script, per folder outside the project (experimental) |
+| PRH-WIN-016 | medium | An AI agent's processes reached a host off its network allow-list | A `dns.query` or `network.connection` of an agent's process tree that the service tagged `extra.agent_destination`: the first per host off the agent's `guard.network` list (experimental) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
@@ -254,11 +256,12 @@ free Event history record; data events (S3 objects, Lambda invocations) are not 
 The `windows_security` parser ([PARSERS.md](PARSERS.md#windows_security)) turns Windows Security
 events into `windows.*` actions, and six rules use them. PRH-WIN-001 to PRH-WIN-004 are scored
 on the simulator's `windows-signin` scenario (default and held-out); PRH-WIN-005 and PRH-WIN-006
-are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-014 watch
+are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-016 watch
 the PC itself; PRH-WIN-008 to PRH-WIN-012 read events the Prohori service makes (its daily
 checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service); its look at the AI agent's files; the MCP
-proxy's suspensions), so their fixtures give events, not log lines. PRH-WIN-013 and PRH-WIN-014
-read file events the service has tagged with the AI agent whose process tree made them
+proxy's suspensions), so their fixtures give events, not log lines. PRH-WIN-013 to PRH-WIN-016
+read events the service has tagged with the AI agent whose process tree made them, and (015,
+016) with what the tree did outside its project or which new host it reached
 ([ENDPOINT.md](ENDPOINT.md#agents-process-trees)).
 
 - **Thresholds** follow the sign-in rules of the web app and SSH (10 failures in 5 minutes,
@@ -345,8 +348,8 @@ uv run python scripts/verify_attack.py
 | T1499.002 | Endpoint Denial of Service: Service Exhaustion Flood | ABUSE-001 |
 | T1046 | Network Service Discovery | NET-001 |
 | T1595 | Active Scanning | NET-001 |
-| T1048 | Exfiltration Over Alternative Protocol | NET-002 |
-| T1071 | Application Layer Protocol | NET-003 |
+| T1048 | Exfiltration Over Alternative Protocol | NET-002, WIN-016 |
+| T1071 | Application Layer Protocol | NET-003, WIN-016 |
 | T1098.007 | Account Manipulation: Additional Local or Domain Groups | WIN-004 |
 | T1685.005 | Disable or Modify Tools: Clear Windows Event Logs | WIN-005 |
 | T1059.001 | Command and Scripting Interpreter: PowerShell | PROC-001 |
@@ -363,7 +366,7 @@ uv run python scripts/verify_attack.py
 | T1580 | Cloud Infrastructure Discovery | AWS-007 |
 | T1087.004 | Account Discovery: Cloud Account | AWS-007 |
 | T1686, T1686.001 | Disable or Modify System Firewall: Cloud Firewall | AWS-008 |
-| T1485 | Data Destruction | AWS-010, WIN-013 |
+| T1485 | Data Destruction | AWS-010, WIN-013, WIN-015 |
 | T1098.004 | Account Manipulation: SSH Authorized Keys | WIN-014 |
 | T1547.001 | Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder | WIN-014 |
 

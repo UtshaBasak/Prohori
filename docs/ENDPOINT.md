@@ -1407,7 +1407,7 @@ guard:
 **What it does not cover.** Writes by programs the agent starts (a script, a build, `npm
 install` into a global folder); an agent started in your home folder, whose project folder is
 then the whole home folder; a session whose first folder was already outside the project. Agents
-without hooks are watched through their process trees in step 53c.
+without hooks are watched through their process trees ([step 53c](#outside-the-project-and-on-the-network)).
 
 ### The agent's own files
 
@@ -1721,6 +1721,49 @@ playbooks:
 
 `prohori service status` lists the trees it follows (`agents`): the agent, its process count, the
 files it deleted and what happened to the copy of its folder.
+
+#### Outside the project, and on the network
+
+The guard judges what a hooked agent proposes (steps 53a and 53b); what a script the agent
+started does, or an agent with no hook, is only seen afterwards. Step 53c (ADR-0093) has the
+service add two tags to the tree's events, which the rules cannot work out themselves:
+
+| Rule | Severity | Raised when |
+| ---- | -------- | ----------- |
+| PRH-WIN-015 | medium | The tree deleted a file, or created a program or script, outside its project folder (`extra.agent_outside`); one alert per folder |
+| PRH-WIN-016 | medium | The tree looked up or connected to a host off the agent's network allow-list (`extra.agent_destination`); one alert per host |
+
+- **The project folder** is the root's working folder when it started, widened to the git work
+  tree around it (never to the home folder or a drive's root), read for the user's own folders,
+  not the service's. Temporary folders, `AppData`, package caches, the agents' own folders and
+  the policy's `guard.boundary.allow_paths` are not outside. `guard.boundary.mode: off` turns the
+  tag off.
+- **Hosts** are judged by the same allow-list as the guard (the policy's `guard.network`, per
+  agent, read again when the policy is reloaded). A lookup (Sysmon 22) is judged by its name; a
+  connection (Sysmon 3) by the name the tree, or any program, looked up for that address
+  (Sysmon's answers), else by the address. Loopback, link-local and multicast addresses, and
+  names without a dot or under `.arpa` and `.local`, are left out. In the `open` mode nothing is
+  tagged.
+- **After the fact.** For these trees `ask` and `allowlist` both mean an alert: the connection
+  has been made. A playbook can freeze the tree:
+
+```yaml
+playbooks:
+  - id: agent-new-host
+    when: {rule: PRH-WIN-016}
+    do: [suspend_agent_tree]
+    mode: enforce
+```
+
+- **Hooked agents too.** Claude Code's own tools run in the agent's process, so a write outside
+  the folder you approved in the guard, or a fetch from a new site, can also raise these alerts.
+  They are medium and the default policy only observes.
+
+What these do not cover: Sysmon does not log ordinary files being written or overwritten (only
+deletes in users' folders and new programs and scripts), so a script writing a document outside
+the project is not seen; a program with its own resolver (DNS over HTTPS) or a hosts-file entry
+shows only addresses, which are judged as such; a script sending data to an allowed host (a
+public code host) is not caught.
 
 What it does not cover:
 

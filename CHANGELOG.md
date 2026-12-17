@@ -149,6 +149,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   --project DIR` shows it. Settings files that redirect traffic (`.curlrc`, `.npmrc`,
   `pip.ini`, `.gitconfig`, `~/.ssh/config`, ...) are judged by the network mode when written,
   and Gemini CLI's and Cline's web fetches are checked like commands.
+- Agents' process trees outside their project and on the network (ADR-0093): the service tags
+  the first delete, or new program or script, per folder outside an agent tree's project folder
+  (`extra.agent_outside`) and the first lookup or connection per host off the agent's network
+  allow-list (`extra.agent_destination`, judging connections by the name looked up for the
+  address). New rules PRH-WIN-015 and PRH-WIN-016 (medium); a playbook can freeze the tree.
+  Tested live on a Windows runner.
 
 ### Changed
 

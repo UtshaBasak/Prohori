@@ -4602,3 +4602,41 @@ lives. 53a also left settings files that redirect traffic, and other agents' fet
 about or refused; writes by programs it starts are not seen by the guard (53c watches them
 through the sensors). A session started in the home folder has the whole home folder as its
 project.
+
+## ADR-0093: Agents' process trees outside their project and on the network (step 53, part C)
+
+**Context.** Steps 53a and 53b judge what a hooked agent proposes. A script the agent starts,
+or an agent with no hook, is only seen through the sensors, after the fact. Step 52 already tags
+every event of an agent's process tree. The rule engine cannot compare a path with a folder or a
+host with the policy's allow-list, and an aggregate rule fires again on every event over its
+threshold.
+
+**Decision.**
+
+- **The tracker computes two tags** (`TreeWatch`): `extra.agent_outside` on the first file event
+  per tree and folder outside the project, and `extra.agent_destination` on the first lookup or
+  connection per tree and host off the allow-list. Stateless rules PRH-WIN-015 and PRH-WIN-016
+  then fire once each. Both tags are stripped from every other event, like the tree's own.
+- **Files:** the sensors log deletes in users' folders (52d) and new programs and scripts, not
+  every write. Widening Sysmon's file-create event to all of users' folders would log every
+  build output, so it stays as it is; overwrites and new ordinary files outside the project are
+  not seen (stated).
+- **The project folder is read for the user, not the service:** the root's working folder,
+  widened to the git work tree by checking `.git` through the OS layer, never to the home
+  folder (taken from the folder's `C:\Users\NAME` part) or a drive's root; allowed places are
+  matched by path parts (`\AppData\`, caches, agents' folders), not by SYSTEM's own variables.
+  No working folder, no tag.
+- **Hosts:** the guard's allow-list for that agent (`settings_from_policy`, shared by the hook
+  and the service, set again on a policy reload). Connections are judged by the name looked up
+  for the address (from Sysmon 22's `QueryResults`, per tree and across all processes, bounded),
+  else by the address; loopback, link-local and multicast are left out; private addresses are
+  not (a LAN host is still somewhere the agent was not given).
+- **Severity medium, no containment by default:** hooked agents' approved actions run in the
+  agent's process and can raise these too. A playbook can freeze the tree.
+- **The live test stays off the internet:** the fake agent's script connects to a listener on
+  the runner's own (non-loopback) address and deletes a file in another folder of the profile.
+  Lookups are covered by FakeOS tests only: a real lookup would send a query out.
+
+**Consequences.** Agents without hooks get the network and folder limits as alerts, with
+containment by policy. Gaps: writes and overwrites outside the project, programs with their own
+resolver (seen as addresses), data sent to an allowed host.
