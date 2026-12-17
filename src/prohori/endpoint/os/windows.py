@@ -398,6 +398,7 @@ def _real_lock() -> None:  # pragma: no cover - Windows only, needs a signed-in 
         raise OSActionError(msg)
 
 
+_ON_WINDOWS: bool = sys.platform == "win32"
 _BINARY = getattr(os, "O_BINARY", 0) | getattr(os, "O_NOINHERIT", 0)
 
 
@@ -424,16 +425,19 @@ def _plain_folder(folder: str) -> None:
 
 def handle_path(fd: int, path: str) -> str:
     """Where an open file really is: the handle's final path on Windows, ``/proc`` elsewhere."""
-    try:
-        import ctypes
-        import ctypes.wintypes
-        import msvcrt  # Windows only
+    if _ON_WINDOWS:
+        return _final_path(fd, path)
+    link = f"/proc/self/fd/{fd}"
+    return os.readlink(link) if os.path.exists(link) else os.path.realpath(path)  # noqa: PTH110, PTH115
 
-        handle = msvcrt.get_osfhandle(fd)  # type: ignore[attr-defined,unused-ignore]
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined,unused-ignore]
-    except (ImportError, AttributeError, OSError):
-        link = f"/proc/self/fd/{fd}"
-        return os.readlink(link) if os.path.exists(link) else os.path.realpath(path)  # noqa: PTH110, PTH115
+
+def _final_path(fd: int, path: str) -> str:  # pragma: no cover - Windows only
+    import ctypes
+    import ctypes.wintypes
+    import msvcrt
+
+    handle = msvcrt.get_osfhandle(fd)  # type: ignore[attr-defined,unused-ignore]
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined,unused-ignore]
     get = kernel32.GetFinalPathNameByHandleW
     types = ctypes.wintypes
     get.argtypes = [types.HANDLE, types.LPWSTR, types.DWORD, types.DWORD]

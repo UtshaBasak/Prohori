@@ -455,7 +455,7 @@ def undo_remove_restored(ctx: Context, undo: dict[str, Any]) -> str:
     except PathError:
         return "no files were put back; nothing to remove"
     folder = str(data["folder"])
-    removed = kept = 0
+    removed = kept = linked = 0
     for item in data["files"]:
         path = str(item["path"])
         if not machine.file_exists(path) or machine.crosses_link(folder, path):
@@ -466,11 +466,15 @@ def undo_remove_restored(ctx: Context, undo: dict[str, Any]) -> str:
         try:
             machine.remove_within(path, folder)
         except NotPermittedError:
-            kept += 1
+            linked += 1
             continue
         removed += 1
     detail = f"removed {removed} files put back"
-    return detail + (f"; {kept} changed since, left as they are" if kept else "")
+    if kept:
+        detail += f"; {kept} changed since, left as they are"
+    if linked:
+        detail += f"; {linked} now behind a link, left as they are"
+    return detail
 
 
 # ---------------------------------------------------------------------- snapshot and screen

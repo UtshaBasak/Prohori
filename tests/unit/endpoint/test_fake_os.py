@@ -234,3 +234,26 @@ def test_events_run_through_the_built_in_rules() -> None:
     engine = RuleEngine(rules)
     alerts = [a for e in machine.take_events() for a in engine.process(e)] + engine.finish()
     assert "PRH-PROC-002" in {a.detector_id for a in alerts}
+
+
+def test_copy_into_and_remove_within_stay_inside_the_folder() -> None:
+    machine = FakeOS()
+    machine.write_file("C:\\copies\\a.txt", by=4312, data=b"a")
+    machine.copy_into("C:\\copies\\a.txt", "C:\\Users\\me\\shop\\a.txt", "C:\\Users\\me\\shop")
+    assert machine.file("C:\\Users\\me\\shop\\a.txt") is not None
+    with pytest.raises(PathError, match="exists"):
+        machine.copy_into("C:\\copies\\a.txt", "C:\\Users\\me\\shop\\a.txt", "C:\\Users\\me\\shop")
+    with pytest.raises(PathError, match="no file"):
+        machine.copy_into("C:\\copies\\b.txt", "C:\\Users\\me\\shop\\b.txt", "C:\\Users\\me\\shop")
+    with pytest.raises(NotPermittedError):
+        machine.copy_into("C:\\copies\\a.txt", "C:\\elsewhere\\a.txt", "C:\\Users\\me\\shop")
+    machine.make_link("C:\\Users\\me\\shop\\linked")
+    with pytest.raises(NotPermittedError):
+        machine.copy_into(
+            "C:\\copies\\a.txt", "C:\\Users\\me\\shop\\linked\\a.txt", "C:\\Users\\me\\shop"
+        )
+    with pytest.raises(NotPermittedError):
+        machine.remove_within("C:\\Users\\me\\shop\\linked\\a.txt", "C:\\Users\\me\\shop")
+    machine.remove_within("C:\\Users\\me\\shop\\a.txt", "C:\\Users\\me\\shop")
+    assert machine.file("C:\\Users\\me\\shop\\a.txt") is None
+    assert {c.name for c in machine.actions()} >= {"copy_into", "remove_within"}

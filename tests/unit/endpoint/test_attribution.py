@@ -583,3 +583,21 @@ def test_late_deletes_of_a_resumed_tree_wait_for_their_own_alert(rig: Rig) -> No
     rig.core.engine.undo(freeze.id)  # you let the agent go on
     rig.core.feed(events[110:])
     assert sum(machine.file_exists(p) for p in paths) == 110
+
+
+def test_undoing_a_restore_leaves_files_behind_a_link(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine = rig.machine
+    paths = _files(machine, SHOP, 100)
+    _agent, _shell, script = _agent_tree(rig)
+    for path in paths:
+        machine.delete_file(path, by=script.pid)
+    rig.feed()
+    [restore] = [r for r in rig.core.engine.in_effect() if r.action == "restore_agent_files"]
+    machine.make_link(f"{SHOP}\\src")
+    # The first check misses the link; the removal, which checks again, refuses.
+    monkeypatch.setattr(machine, "crosses_link", lambda _root, _path: False)
+    result = rig.core.engine.undo(restore.id)
+    assert result.detail == "removed 0 files put back; 100 now behind a link, left as they are"
+    assert all(machine.file_exists(p) for p in paths)
