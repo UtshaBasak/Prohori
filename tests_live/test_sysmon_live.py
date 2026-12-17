@@ -376,6 +376,12 @@ def test_an_agent_tree_deleting_files_is_frozen_and_the_files_come_back(
         assert len(tree) >= 3  # the agent, cmd.exe and the deleting python, at least
         assert set(states.values()) == {psutil.STATUS_STOPPED}
         assert not (shop / "done.txt").exists()  # frozen before it finished
+        # Deletes Sysmon reported after the first restore are put back as they arrive.
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not all(
+            _same_bytes(p, d) for p, d in contents.items()
+        ):
+            time.sleep(0.5)
         missing = [p.name for p, data in contents.items() if not _same_bytes(p, data)]
         assert missing == [], f"{len(missing)} files not back: {missing[:5]}"
         tree_status = next(t for t in agents["trees"] if t["agent"] == "aider")
