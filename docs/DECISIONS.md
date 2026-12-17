@@ -4640,3 +4640,40 @@ threshold.
 **Consequences.** Agents without hooks get the network and folder limits as alerts, with
 containment by policy. Gaps: writes and overwrites outside the project, programs with their own
 resolver (seen as addresses), data sent to an allowed host.
+
+## ADR-0094: Firewall rules for agents in the allowlist mode (step 53, part D)
+
+**Context.** The guard judges hooked agents' commands, and the service alerts on what agents'
+process trees reach (53a to 53c). Nothing stopped an agent's own connections. Windows Firewall
+rules are per program; Prohori only adds blocks, in its own group, with an expiry (R3). The
+name-based rules (dynamic keywords with `AutoResolve`) need Microsoft Defender's Network
+Protection in block or audit mode, DNS over HTTPS off and the outbound default set to block
+(Microsoft's documentation, checked 17 Dec 2026): settings Prohori must not change.
+
+**Decision.**
+
+- **Only the `allowlist` mode gets rules:** `ask` cannot be asked at the firewall, and `open`
+  limits nothing.
+- **A complement of blocks:** outbound block rules for the agent's program over every address
+  except the allow-list's and loopback, at most 200 ranges per rule (the values reach
+  PowerShell in one environment variable, which holds at most 32,767 characters).
+  Block rules win over allow rules in Windows Firewall, which is why "allow these" is written as
+  "block the rest".
+- **Per program, not per tree:** one set of rules per agent program, shared by its sessions;
+  none for agents run by a runtime (`node`, `python`, ...), since the rule would hit every
+  program of that runtime, and none for Windows' own programs. The status and the audit log say
+  why. Programs the agent starts are left to the guard and the 53c alerts.
+- **Addresses resolved by the service:** on a thread of its own, every 10 minutes; a rule is
+  placed only once every name has an answer, renewed before it expires (30 minutes) and
+  whenever the addresses change. Wildcard entries match no address. Names are not probed for
+  dynamic keyword support: the settings they need are not Prohori's to change.
+- **Removal:** when the agent's last process ends (checked every 5 seconds), when the service
+  stops, and on `release --all`, which pauses the rules until the policy is loaded again, so a
+  user can always get out (R7). Rules left by an earlier run are removed at the first check; the
+  recovery script removes the whole group.
+- **Audit:** a new record kind, `agent_network` (added, renewed, removed, not limited, failed).
+
+**Consequences.** An agent with its own program in the `allowlist` mode cannot reach other
+addresses while it runs. Gaps, stated: agents run by a runtime, programs the agent starts,
+content delivery networks whose addresses change between resolutions, wildcard entries, and
+sign-in hosts the user forgets to list.

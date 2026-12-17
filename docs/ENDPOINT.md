@@ -1366,10 +1366,50 @@ documentation and source, Dec 2026).
 
 **What it does not cover.** What a script or program does once it runs (a Python script that
 uploads files names no host on its command line, unless it is given an address), a remote given
-by name, the agent's own connections to its model service (step 53d adds firewall rules for
-those), and settings files changed by a program the agent starts. The allow-list names hosts,
+by name, the agent's own connections (covered by [firewall rules](#firewall-rules-for-agents)
+only in the `allowlist` mode, and only for agents with their own program), and settings files
+changed by a program the agent starts. The allow-list names hosts,
 not accounts: `github.com` is allowed, so a push to an attacker's repository on GitHub is not
 stopped by the network mode (it is asked about as `outbound`).
+
+### Firewall rules for agents
+
+For an agent in the `allowlist` network mode, the service also limits the agent's own
+connections with Windows Firewall while it runs (step 53d, ADR-0094):
+
+- **What the rules are.** Prohori only adds block rules, and in Windows Firewall a block rule
+  wins over an allow rule, so "only these hosts" becomes "block everything else": outbound
+  block rules for the agent's program over every address except the allow-list's addresses and
+  loopback, at most 200 address ranges per rule. They are in the `Prohori` group, so the
+  recovery script removes them.
+- **When.** Added within seconds of the agent's start (once its allow-list is resolved),
+  renewed while it runs (each rule expires after 30 minutes), removed seconds after its last
+  process ends, when the service stops, and on `prohori respond release --all`, which pauses
+  them until the policy is loaded again (a policy reload or a service restart). Each change is an
+  `agent_network` audit record; `prohori service status` lists the agents limited and the ones
+  that cannot be, with the reason.
+- **Only agents with their own program** (`claude.exe`, `codex.exe`, `cursor-agent.exe`, ...).
+  A rule names a program, not a process tree: for an agent run by `node.exe` or `python.exe`, a
+  rule would block every program of that runtime, so none is added. Programs the agent starts
+  (`curl.exe`, `git.exe`) are not covered either; the guard and the
+  [process-tree alerts](#outside-the-project-and-on-the-network) are. Windows' own programs are
+  never limited.
+- **Addresses, not names.** Windows Firewall can match names (dynamic keywords), but only with
+  Microsoft Defender's Network Protection in block or audit mode, DNS over HTTPS turned off and
+  the outbound default set to block: Windows security settings Prohori does not change. So the
+  service resolves the allow-list's names itself and again every 10 minutes. A host behind a
+  content delivery network can answer with an address the rule does not hold yet; `*.example.com`
+  entries match no address (only names are resolved). Allow the exact hosts the agent signs in
+  and talks through (its sign-in pages too), or it may not work.
+
+```yaml
+guard:
+  network:
+    agents:
+      - agent: codex
+        mode: allowlist
+        allow: [auth.openai.com, chatgpt.com]
+```
 
 ### The project folder
 
@@ -1935,9 +1975,9 @@ or YAML files.
   files being checked; `gh --body-file`, `gh secret set`, notebook edits and `.envrc` files are
   not covered; a secret in a form the scanner does not know, split up or encoded, passes.
 - **Network: command lines, not connections.** The network modes judge the hosts named on a
-  command line; a script's own connections and the agent's connections to its model service
-  are not seen by the guard (step 53d adds firewall rules). See
-  [Network destinations](#network-destinations).
+  command line; a script's own connections and the agent's own are not seen by the guard (the
+  service alerts on them, and adds firewall rules for agents with their own program in the
+  `allowlist` mode). See [Network destinations](#network-destinations).
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
   script then does. The live sensors still see those programs, and the service ties them to the
   agent that started them ([Agents' process trees](#agents-process-trees)).
