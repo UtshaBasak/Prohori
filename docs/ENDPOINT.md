@@ -1759,6 +1759,12 @@ playbooks:
   the folder you approved in the guard, or a fetch from a new site, can also raise these alerts.
   They are medium and the default policy only observes.
 
+Tested live on a GitHub Windows runner, through the installed service: a fake agent
+(`python -m aider`) runs `cmd /c python reach.py`, which connects to a listener on the runner's
+own network address and deletes a file in another folder of the profile. Both alerts named the
+tree, 6.5 s after the agent started (3 s after the script ended); Sysmon wrote 43 connection
+events and 6 lookup events in those ten minutes, the whole runner included.
+
 What these do not cover: Sysmon does not log ordinary files being written or overwritten (only
 deletes in users' folders and new programs and scripts), so a script writing a document outside
 the project is not seen; a program with its own resolver (DNS over HTTPS) or a hosts-file entry
