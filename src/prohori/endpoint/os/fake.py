@@ -601,9 +601,11 @@ class FakeOS:
             "network.connection", "network", process=self._actor(by), destination=destination
         )
 
-    def resolve(self, name: str, *, by: int) -> None:
-        """A process looks up a name; queues ``dns.query``."""
-        self._emit("dns.query", "dns", process=self._actor(by), dns={"question": name})
+    def resolve(self, name: str, *, by: int, answers: tuple[str, ...] = ()) -> None:
+        """A process looks up a name; queues ``dns.query`` (with Sysmon's ``query_results``
+        when ``answers`` are given)."""
+        extra = {"query_results": "".join(f"{a};" for a in answers)} if answers else {}
+        self._emit("dns.query", "dns", process=self._actor(by), dns={"question": name}, extra=extra)
 
     def plug_device(self, device: Device) -> None:
         """A device is connected; queues ``device.connected``."""

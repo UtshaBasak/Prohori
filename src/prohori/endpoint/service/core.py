@@ -288,9 +288,18 @@ class ServiceCore:
         return None
 
     def _set_snapshots(self, policy: Policy) -> None:
-        """Copy agents' working folders only while the policy can put files back."""
+        """Copy agents' working folders only while the policy can put files back; watch the
+        trees with the policy's guard settings (step 53c)."""
         if self.attribution is None:
             return
+        from prohori.endpoint.attribution import TreeWatch
+        from prohori.endpoint.guard.hook import settings_from_policy
+
+        settings = settings_from_policy(policy)
+        if self.attribution.watch is None:
+            self.attribution.watch = TreeWatch(settings)
+        else:
+            self.attribution.watch.settings = settings
         if not can_restore(policy):
             self.attribution.snapshots = None
         elif self.attribution.snapshots is None:

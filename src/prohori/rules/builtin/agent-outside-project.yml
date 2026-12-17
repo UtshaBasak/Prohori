@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-015
+title: An AI agent's processes changed files outside its project folder
+status: experimental
+severity: medium
+description: >-
+  A process in an AI agent's process tree (the agent or any program it started) deleted a file,
+  or created a program or script, outside the agent's project folder: its working folder when it
+  started, widened to the git work tree around it. Temporary folders, `AppData`, package caches
+  and the agents' own folders do not count. The Prohori service sets `extra.agent_outside` (the
+  project folder) on the first such event per tree and folder, so each folder raises one alert.
+  Sysmon does not log ordinary files being written, so only deletes in users' folders and new
+  programs and scripts are seen.
+author: Prohori
+tags: [attack.impact, attack.t1485]
+logsource: {category: file}
+detection:
+  outside:
+    event.action: [file.created, file.modified, file.deleted]
+    extra.agent_root|exists: true
+    extra.agent_outside|exists: true
+  condition: outside
+falsepositives:
+  - Work you asked the agent to do in another folder (moving files, cleaning up an old project)
+  - A tool the agent ran that keeps its files in a folder of its own outside `AppData`
+response: runbooks/agent-outside-project.md

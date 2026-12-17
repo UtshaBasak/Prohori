@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-015
+start: 2026-12-18T09:00:00Z
+defaults:
+  log_source: endpoint
+  event.category: file
+  process.pid: 1004
+  process.name: python.exe
+cases:
+  - name: an agent's script deleting a file outside its project alerts, naming the tree
+    expect: {alerts: 1, entities: [{extra.agent: aider, extra.agent_root: "1000@2026-12-18T08:59:00+00:00", extra.agent_outside: "c:\\users\\me\\shop"}]}
+    events:
+      - {event.action: file.deleted, file.path: "C:\\Users\\me\\Documents\\cv.docx", extra.agent: aider, extra.agent_root: "1000@2026-12-18T08:59:00+00:00", extra.agent_outside: "c:\\users\\me\\shop"}
+
+  - name: a script dropped outside the project alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: file.created, file.path: "C:\\Users\\me\\Desktop\\run.ps1", extra.agent: codex, extra.agent_root: "2000@2026-12-18T08:59:00+00:00", extra.agent_outside: "c:\\users\\me\\api"}
+
+  - name: an agent's deletes inside its project do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: file.deleted, file.path: "C:\\Users\\me\\shop\\old.txt", extra.agent: aider, extra.agent_root: "1000@2026-12-18T08:59:00+00:00"}
+
+  - name: the user's own deletes do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: file.deleted, file.path: "C:\\Users\\me\\Documents\\cv.docx", extra.agent_outside: "c:\\users\\me\\shop"}

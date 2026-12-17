@@ -33,6 +33,13 @@ from datetime import datetime, timedelta
 
 from prohori.endpoint.attribution.folders import FolderSnapshots, Snapshot, path_key, snapshot_id
 from prohori.endpoint.attribution.known import KNOWN_AGENTS, KnownAgent, identify
+from prohori.endpoint.attribution.watch import (
+    DESTINATION_FIELD,
+    OUTSIDE_FIELD,
+    TreeState,
+    TreeWatch,
+    project_of,
+)
 from prohori.endpoint.os import OperatingSystem, ProcessEntry, ProcessRef
 from prohori.schema import Event
 from prohori.schema.types import MAX_EXTRA_KEYS
@@ -47,6 +54,10 @@ MAX_DELETED = 20_000
 KEEP_ENDED = timedelta(hours=1)
 #: At most this many processes are suspended as one tree.
 MAX_TREE = 200
+
+
+#: Fields only the tracker sets: removed from every event first, so a log line cannot claim them.
+_OWN_FIELDS = frozenset({AGENT_FIELD, ROOT_FIELD, OUTSIDE_FIELD, DESTINATION_FIELD})
 
 
 def root_key(ref: ProcessRef) -> str:
@@ -74,6 +85,8 @@ class Root:
     snapshot: Snapshot | None = None
     #: What happened to the copy of the folder (or why there is none).
     snapshot_note: str = "no copy: the policy cannot restore files"
+    #: Its project folder, hosts and outside folders (step 53c).
+    watch: TreeState = field(default_factory=TreeState)
 
     @property
     def key(self) -> str:
@@ -97,11 +110,14 @@ class Attribution:
         known: tuple[KnownAgent, ...] = KNOWN_AGENTS,
         *,
         snapshots: FolderSnapshots | None = None,
+        watch: TreeWatch | None = None,
     ) -> None:
         self.machine = machine
         self.known = known
         #: Copies working folders of new agents when set (only when the policy can restore).
         self.snapshots = snapshots
+        #: Tags writes outside the project and new destinations when set (step 53c).
+        self.watch = watch
         self.members: dict[int, Member] = {}
         self.roots: dict[ProcessRef, Root] = {}
         #: Processes not tracked because :data:`MAX_MEMBERS` was reached.
@@ -188,6 +204,7 @@ class Attribution:
         if live is not None and abs(live.ref.started - ref.started) <= START_TOLERANCE:
             folder = self.machine.process_folder(live.ref)
         root = Root(agent, ref, name, executable, folder, now)
+        root.watch.project, root.watch.home = project_of(folder, self.machine.file_exists)
         if self.snapshots is not None:
             if folder is None:
                 root.snapshot_note = "no copy: the agent's working folder could not be read"
@@ -227,12 +244,14 @@ class Attribution:
             del self.members[member.ref.pid]  # the id was reused
             member = None
         root = self.roots.get(member.root) if member is not None else None
+        if self.watch is not None:
+            self.watch.lookup(event, root.watch if root is not None else None)
         if event.event.action == "process.terminated" and member is not None:
             del self.members[member.ref.pid]
         return self._tagged(event, root)
 
     def _tagged(self, event: Event, root: Root | None) -> Event:
-        extra = {k: v for k, v in event.extra.items() if k not in {AGENT_FIELD, ROOT_FIELD}}
+        extra = {k: v for k, v in event.extra.items() if k not in _OWN_FIELDS}
         if root is not None:
             root.last_seen = max(root.last_seen, event.timestamp)
             if event.event.action == "file.deleted" and event.file and event.file.path:
@@ -241,6 +260,9 @@ class Attribution:
                     root.deleted.append(event.file.path)
             if len(extra) + 2 <= MAX_EXTRA_KEYS:
                 extra |= {AGENT_FIELD: root.agent.id, ROOT_FIELD: root.key}
+                watched = self.watch.tags(event, root.agent.id, root.watch) if self.watch else {}
+                if watched and len(extra) + len(watched) <= MAX_EXTRA_KEYS:
+                    extra |= watched
         if extra == event.extra:
             return event
         return event.model_copy(update={"extra": extra})

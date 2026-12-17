@@ -68,6 +68,8 @@ ENTITY_FIELDS = (
     "request_id",
     "extra.agent",
     "extra.agent_root",
+    "extra.agent_destination",
+    "extra.agent_outside",
 )
 
 _SCORES = {Severity.LOW: 25.0, Severity.MEDIUM: 50.0, Severity.HIGH: 75.0, Severity.CRITICAL: 100.0}

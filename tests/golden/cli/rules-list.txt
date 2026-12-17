@@ -1,4 +1,4 @@
-                                            Rules (64)
+                                            Rules (66)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -193,4 +193,11 @@
 | PRH-WIN-014   | high     | experimental | An AI agent's processes   | attack.persistence,       |
 |               |          |              | changed a key or          | attack.t1098.004,         |
 |               |          |              | credential folder         | attack.t1547.001          |
+| PRH-WIN-015   | medium   | experimental | An AI agent's processes   | attack.impact,            |
+|               |          |              | changed files outside its | attack.t1485              |
+|               |          |              | project folder            |                           |
+| PRH-WIN-016   | medium   | experimental | An AI agent's processes   | attack.exfiltration,      |
+|               |          |              | reached a host off its    | attack.t1048,             |
+|               |          |              | network allow-list        | attack.command_and_contro |
+|               |          |              |                           | l, attack.t1071           |
 +---------------+----------+--------------+---------------------------+---------------------------+
