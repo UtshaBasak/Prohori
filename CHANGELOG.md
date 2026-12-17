@@ -132,9 +132,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   them. Prohori's Sysmon configuration logs file deletes in folders under `C:\Users` (outside
   `AppData` and rebuildable folders) and writes in key folders; run
   `prohori service sysmon --install` again to apply it. Tested live on a Windows runner.
+- Network modes for agents (ADR-0091): the guard reads which hosts a command connects to (web
+  clients, git, ssh/scp/rsync/nc, name lookups, package tools, interpreters, PowerShell .NET
+  calls, through wrappers and nested shells) and, in the policy's `guard.network` mode for that
+  agent, asks about (`ask`, the default) or refuses (`allowlist`) hosts not on the allow-list
+  (built-in model services, package registries and code hosts, plus the policy's hosts);
+  `open` only records them. New check `new-destination`. Every call that connects somewhere
+  sends an `agent` audit record with the agent and the hosts; `prohori guard destinations`
+  lists them per session; `prohori guard check --agent NAME` shows them. The MCP proxy refuses
+  calls whose arguments hold a password or key.
 
 ### Changed
 
+- `prohori guard hook-config` now runs the guard before `WebFetch` too, so the `allowlist`
+  network mode can refuse fetches; print it again and merge it into Claude Code's settings.
 - The built-in protected folders now include the `.aws`, `.azure`, `.config\gcloud`, `.kube`,
   `.gnupg` and `.docker` folders in the user's profile.
 - The service package loads its core only when it is used, so a light client (the guard's hook)

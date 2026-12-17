@@ -33,6 +33,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori agents check`](#prohori-agents) | Which AI agents and AI apps are on this PC and what in their setup is risky; read-only |
 | [`prohori agents fix ID` / `--undo FIX` / `--list`](#prohori-agents) | Fix one finding after showing the change and asking; every fix can be undone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
+| [`prohori guard destinations`](#prohori-guard) | The hosts agents' commands connected to, per session, from the audit log |
 | [`prohori guard hook-config`](#prohori-guard) | Print the settings that run the guard in Claude Code, Cursor, Gemini CLI, Codex CLI or Cline (writes nothing) |
 | [`prohori guard exec -- COMMAND`](#prohori-guard) | Run a command for an agent without hooks, under the guard's decision |
 | [`prohori guard rm` / `staged` / `restore` / `purge`](#prohori-guard) | Stage a delete instead of deleting, list stagings, put one back, or delete staged files for good |
@@ -324,7 +325,8 @@ declined, or the change was refused, not taken by Windows or failed (the reason 
 ## `prohori guard`
 
 ```bash
-prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [-f table|json] COMMAND...
+prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [--agent NAME] [-f table|json] COMMAND...
+prohori guard destinations --dir DIR [--session ID] [--policy FILE] [-f table|json]
 prohori guard hook-config [--agent claude|cursor|gemini|codex|cline]
 prohori guard exec [--shell bash|powershell|cmd] [--session NAME] [--cwd DIR] -- COMMAND...
 prohori guard shell [-- -c COMMAND | -Command COMMAND | /c COMMAND]
@@ -348,11 +350,21 @@ with spaces. `--cwd` is the agent's working folder (default: here). The protecte
 installed policy (`C:\ProgramData\Prohori\policy.yml`) are added when it exists; `--policy`
 uses another file's `protected_paths` and `guard` limits instead. Recursive deletes are counted
 on disk as the hook does, so a large one shows as `bulk-delete`, and secrets in what the command
-sends or reads are checked as the hook does (`secret`). Nothing is run. Exit codes: `0`
-allow, `3` ask or deny, `2` invalid usage.
+sends or reads are checked as the hook does (`secret`). The hosts the command connects to are
+printed (`connects to:`, and `hosts` in JSON) and judged by the network mode
+(`new-destination`); `--agent` (`claude-code`, `cursor`, `gemini`, `codex`, `cline`) takes that
+agent's mode and hosts from the policy, otherwise the general mode applies. Nothing is run. Exit
+codes: `0` allow, `3` ask or deny, `2` invalid usage.
+
+`destinations` reads the `agent` records in the audit folder (`--dir`, or `PROHORI_AUDIT_DIR`)
+and lists every host agents' calls connected to, once per session: the agent, the first time,
+the number of calls, the strictest answer (`allow`, `ask`, `deny`) and whether the host is on
+that agent's network allow-list in the installed policy (or `--policy`) now. `?` is a host the
+guard could not read. `--session` shows one session. JSON output is one object per line. See
+[ENDPOINT.md](ENDPOINT.md#network-destinations).
 
 `hook-config` prints the `PreToolUse` hook for Claude Code's settings: the Python Prohori runs
-in, started directly with `args` (no shell), for the shell, file and read tools, with
+in, started directly with `args` (no shell), for the shell, file, read and web fetch tools, with
 `onFailure: block` so a hook that cannot run stops the call. Merge it into
 `~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`.
 It also prints a `PostToolUse` hook, `python -m prohori.endpoint.content.hook`, run after web
@@ -370,7 +382,7 @@ the invocation directly, as the shell it replaces would (`prohori-shell /d /s /c
 refuses to start without a command (exit code 2). See
 [ENDPOINT.md](ENDPOINT.md#agents-without-hooks).
 
-`exec` decides about COMMAND as the hook would and then runs it: one word is a command line for
+`exec` decides about COMMAND as the hook would (the general network mode) and then runs it: one word is a command line for
 `--shell`, several words are a program and its arguments, run without a shell. A refusal prints
 the reason and exits `4`; a question is asked at the terminal (an answer piped in is refused,
 exit `4`), and a delete it asks about is staged instead of run. Otherwise the command's own exit
