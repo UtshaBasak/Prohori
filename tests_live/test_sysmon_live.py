@@ -36,7 +36,7 @@ import time
 import zipfile
 from collections import Counter
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -524,3 +524,103 @@ def test_an_agent_tree_reaching_a_new_host_and_outside_its_folder_is_reported(
         _reload(old_policy)
         shutil.rmtree(project, ignore_errors=True)
         shutil.rmtree(outside, ignore_errors=True)
+
+
+#: Step 53d: codex in the allowlist mode, with one allowed address and no names to resolve.
+FIREWALL_POLICY = """version: 1
+guard:
+  network:
+    builtin_hosts: false
+    allow: [192.0.2.10]
+    agents:
+      - agent: codex
+        mode: allowlist
+"""
+
+
+def _agent_rules() -> list[Any]:
+    from prohori.endpoint.attribution.firewall import RULE_PREFIX
+    from prohori.endpoint.os.windows import WindowsOS
+
+    return [r for r in WindowsOS().firewall_rules() if r.name.startswith(RULE_PREFIX)]
+
+
+def test_an_agent_in_allowlist_mode_gets_firewall_rules_while_it_runs(
+    with_sysmon: Setup,
+) -> None:
+    """Step 53d's definition of done: the program-scoped rules appear while a fake ``codex.exe``
+    runs (a copy of ping.exe, which Prohori recognises by its name) and are removed when it
+    ends. Also measures how many address ranges one rule takes."""
+    from prohori.endpoint.os import Direction, FirewallRule
+    from prohori.endpoint.os.windows import WindowsOS
+
+    folder = Path.home() / f"prohori-codex-{os.getpid()}"
+    folder.mkdir()
+    codex = folder / "codex.exe"
+    shutil.copyfile(SYSTEM32 / "PING.EXE", codex)
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(FIREWALL_POLICY)
+    started = time.monotonic()
+    agent = subprocess.Popen(
+        [str(codex), "-n", "120", "127.0.0.1"],
+        cwd=folder,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        _wait_for(lambda: bool(_agent_rules()), seconds=60)
+        print(f"rules in place {time.monotonic() - started:.1f} s after the agent started")
+        rules = _agent_rules()
+        for rule in rules:
+            print(f"{rule.name}: {rule.direction} {rule.program} expires {rule.expires}")
+            print(f"  {rule.remote_address}")
+        assert len(rules) == 1
+        rule = rules[0]
+        assert rule.direction is Direction.OUTBOUND
+        assert (rule.program or "").casefold() == str(codex).casefold()
+        blocked = (rule.remote_address or "").split(",")
+        assert "192.0.2.11-255.255.255.255" in blocked or any(
+            b.startswith("192.0.2.11-") for b in blocked
+        )
+        firewall = _status()["agents"]["firewall"]
+        print(json.dumps(firewall, indent=2))
+        assert firewall["limited"][0]["agent"] == "codex"
+        agent.kill()
+        agent.wait(timeout=30)
+        ended = time.monotonic()
+        _wait_for(lambda: not _agent_rules(), seconds=60)
+        print(f"rules removed {time.monotonic() - ended:.1f} s after the agent ended")
+    finally:
+        with contextlib.suppress(Exception):
+            agent.kill()
+        agent.wait(timeout=30)
+        _reload(old_policy)
+        shutil.rmtree(folder, ignore_errors=True)
+
+    # How many address ranges one rule takes, through the same PowerShell call.
+    machine = WindowsOS()
+    for count in (200, 500, 1000):
+        ranges = ",".join(f"198.51.{n // 250}.{n % 250 + 1}" for n in range(count))
+        name = f"Prohori agent-net measure {count}"
+        began = time.monotonic()
+        try:
+            machine.add_firewall_rule(
+                FirewallRule(
+                    name,
+                    Direction.OUTBOUND,
+                    machine.now() + timedelta(minutes=5),
+                    program=str(codex),
+                    remote_address=ranges,
+                )
+            )
+            listed = next(r for r in machine.firewall_rules() if r.name == name)
+            kept = len((listed.remote_address or "").split(","))
+            print(f"{count} addresses: kept {kept}, {time.monotonic() - began:.1f} s")
+        except Exception as error:
+            print(f"{count} addresses: refused ({type(error).__name__}: {str(error)[:200]})")
+        finally:
+            machine.remove_firewall_rule(name)

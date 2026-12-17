@@ -48,10 +48,12 @@ from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
 from prohori.endpoint.attribution import Attribution, FolderSnapshots
+from prohori.endpoint.attribution.firewall import AgentFirewall
 from prohori.endpoint.audit import AuditLog, read_records
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import FIXES, Hardener, Journal, Verify
+from prohori.endpoint.guard.hook import settings_from_policy
 from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
@@ -183,6 +185,14 @@ class ServiceCore:
             machine, audit, policy, attribution=attribution, **(engine_options or {})
         )
         self.path = EndpointPath(machine, rules, policy, audit=audit, attribution=attribution)
+        #: Firewall rules for agents in the allowlist network mode (step 53d).
+        self.agent_firewall: AgentFirewall | None = None
+        if attribution is not None:
+            self.agent_firewall = AgentFirewall(
+                machine,
+                settings_from_policy(policy),
+                lambda data: self.audit.append("agent_network", data),
+            )
         self._set_snapshots(policy)
         self._last_refresh = machine.now()
         self._seed_due = False
@@ -293,9 +303,10 @@ class ServiceCore:
         if self.attribution is None:
             return
         from prohori.endpoint.attribution import TreeWatch
-        from prohori.endpoint.guard.hook import settings_from_policy
 
         settings = settings_from_policy(policy)
+        if self.agent_firewall is not None:
+            self.agent_firewall.use(settings)
         if self.attribution.watch is None:
             self.attribution.watch = TreeWatch(settings)
         else:
@@ -340,6 +351,8 @@ class ServiceCore:
             self.checkups.tick(now)
         if self.agent_watch is not None:
             self.agent_watch.tick(now)
+        if self.agent_firewall is not None and self.attribution is not None:
+            self.agent_firewall.tick(now, list(self.attribution.roots.values()))
 
     def _list_processes(self, *, first: bool) -> None:
         """List the running processes on a thread of its own (it takes seconds as SYSTEM, and
@@ -380,6 +393,9 @@ class ServiceCore:
         for runs in (self.checkups, self.agent_watch):
             if runs is not None:
                 runs.stop()
+        if self.agent_firewall is not None:
+            with self.lock:
+                self.agent_firewall.clear("the service stopped")
         self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
 
     @_serialized
@@ -551,6 +567,7 @@ class ServiceCore:
             ],
             "copies_folders": attribution.snapshots is not None,
             "not_tracked": attribution.dropped,
+            "firewall": self.agent_firewall.status() if self.agent_firewall else None,
         }
 
 
@@ -588,10 +605,12 @@ def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: 
 
 def _cmd_release_all(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
     only = request.args.get("only")
+    if only not in (None, "containment"):
+        raise CommandError(ErrorCode.BAD_REQUEST, f"cannot release only {only!r}")
+    if core.agent_firewall is not None:
+        core.agent_firewall.release()  # paused until the policy is loaded again (step 53d)
     if only == "containment":
         return _undo_results(core.engine.release_containment())
-    if only is not None:
-        raise CommandError(ErrorCode.BAD_REQUEST, f"cannot release only {only!r}")
     return _undo_results(core.engine.release_all())
 
 

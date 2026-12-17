@@ -50,6 +50,7 @@ KINDS = frozenset(
         "action",
         "undo",
         "agent",
+        "agent_network",
         "breaker",
         "hardening",
         "checkup",

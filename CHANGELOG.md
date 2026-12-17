@@ -155,6 +155,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   allow-list (`extra.agent_destination`, judging connections by the name looked up for the
   address). New rules PRH-WIN-015 and PRH-WIN-016 (medium); a playbook can freeze the tree.
   Tested live on a Windows runner.
+- Firewall rules for agents (ADR-0094): in the `allowlist` network mode, the service adds
+  outbound Windows Firewall block rules for an agent's own program over every address except the
+  allow-list's (resolved by the service, renewed every 10 minutes) and loopback, while the agent
+  runs; removed when it ends, when the service stops and on `prohori respond release --all`.
+  Agents run by `node` or `python` get none (a rule would block every program of the runtime);
+  `prohori service status` says why. New audit record kind `agent_network`. Tested live.
 
 ### Changed
 
