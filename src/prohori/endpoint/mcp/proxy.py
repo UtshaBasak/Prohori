@@ -88,6 +88,8 @@ class Proxy:
     protocol: str = ""
     #: While a server is pinned for the first time, pages of its list are pinned as they come.
     learning: bool = False
+    #: The policy's ``guard.secrets.allow_paths``: calls on these files are not scanned.
+    secret_allow_paths: tuple[str, ...] = ()
 
     # ------------------------------------------------------------------ from the client
 
@@ -126,13 +128,27 @@ class Proxy:
         refused = allow.refusal(self.rules, self.server, tool, params.get("arguments"))
         if refused is not None:
             return refused
-        hits = dlp.find_secrets(_read(params.get("arguments")))
+        arguments = params.get("arguments")
+        hits = [] if self._secret_target(arguments) else dlp.find_secrets(_read(arguments))
         if hits:
             return (
                 f"the call to {tool!r} of {self.server!r} would send what looks like "
                 f"{dlp.kinds(hits)}; pass keys to MCP servers in their configuration, not in calls"
             )
         return None
+
+    def _secret_target(self, arguments: object) -> bool:
+        """Whether the call names, under a path argument, a file where keys belong (``.env``,
+        a key file) or one the policy exempts: writing a key there is what the guard allows
+        the agent's own file tools too."""
+        return any(
+            allow.PLACE_KEY.search(key)
+            and text
+            and "\n" not in text
+            and len(text) < 4096
+            and (dlp.secret_file(text) or dlp.allowed(text, self.secret_allow_paths))
+            for key, text in allow.strings(arguments)
+        )
 
     # ------------------------------------------------------------------ from the server
 

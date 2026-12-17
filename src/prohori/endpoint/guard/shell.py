@@ -45,6 +45,8 @@ class Command:
     #: Why the guard cannot see what this runs; empty for a command it can read.
     opaque: str = ""
     depth: int = 0
+    #: Variables set for this command only (``HTTPS_PROXY=... curl``), as ``NAME=VALUE``.
+    env: tuple[str, ...] = ()
 
     @property
     def name(self) -> str:
@@ -225,7 +227,7 @@ class _Bash:
                 b.add(c)
                 i += 1
         stripped = [self._strip(command) for command in b.result()]
-        return [c for c in stripped if c.argv or c.writes or c.opaque]
+        return [c for c in stripped if c.argv or c.writes or c.opaque or c.env]
 
     def _double(self, i: int) -> int:
         text, b = self.text, self.b
@@ -329,8 +331,11 @@ class _Bash:
     def _strip(self, command: Command) -> Command:
         """Drop leading keywords and variable assignments: ``if``, ``{``, ``FOO=1 cmd``."""
         argv = list(command.argv)
+        env: list[str] = []
         while argv and (argv[0] in self._KEYWORDS or self._ASSIGNMENT.match(argv[0])):
-            argv.pop(0)
+            word = argv.pop(0)
+            if word not in self._KEYWORDS:
+                env.append(word)
         if len(argv) == len(command.argv):
             return command
         return Command(
@@ -340,6 +345,7 @@ class _Bash:
             command.piped_from,
             command.opaque,
             command.depth,
+            tuple(env),
         )
 
 

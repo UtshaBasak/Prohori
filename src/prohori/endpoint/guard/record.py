@@ -111,7 +111,7 @@ def build(
             }
         )
     checks = list(dict.fromkeys(f.check.value for f in decision.findings))
-    return {
+    record: dict[str, Any] = {
         "session": session[:128],
         "tool": tool[:64],
         "verdict": (verdict or decision.verdict).value,
@@ -126,9 +126,15 @@ def build(
         "items": items,
         "not_kept": len(snapshot.not_kept) if snapshot else 0,
         "unknown": len(snapshot.unknown) if snapshot else 0,
-        "agent": agent[:64],
-        "hosts": [h for h in (hosts or []) if _HOST.match(h)][:MAX_LIST],
     }
+    # Sent only when there is something to say: a service from before step 53a refuses records
+    # with fields it does not know, so the others still reach it.
+    kept = [h for h in (hosts or []) if _HOST.match(h)][:MAX_LIST]
+    if kept:
+        record["hosts"] = kept
+        if agent:
+            record["agent"] = agent[:64]
+    return record
 
 
 def problem(record: Mapping[str, Any]) -> str | None:

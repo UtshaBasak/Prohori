@@ -70,6 +70,7 @@ def _classify(command: Command, out: Result) -> None:
         return
     out.path(PathKind.WRITE, command.writes, "a redirection")
     if not command.argv:
+        out.destinations.extend(destinations("", [], command))
         return
     name, args = _program(command)
     handler = _HANDLERS.get((command.shell, name)) or _HANDLERS.get((None, name))
