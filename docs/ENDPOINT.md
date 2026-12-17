@@ -1387,13 +1387,16 @@ connections with Windows Firewall while it runs (step 53d, ADR-0094):
   renewed every 20 minutes or when the addresses change (the new rules go in before the old ones
   come out), removed seconds after its last process ends, when the service stops, when Prohori
   is uninstalled (with the service running or not), and on `prohori respond release --all`,
-  which pauses
-  them until the policy is loaded again (a policy reload or a service restart). Each change is an
-  `agent_network` audit record; `prohori service status` lists the agents limited and the ones
+  which pauses them until the policy is loaded again (a policy reload or a service restart).
+  Each change is an `agent_network` audit record; `prohori service status` lists the agents limited and the ones
   that cannot be, with the reason. Windows Firewall rules do not expire by themselves: if the
   service is killed, its next start removes the rules it left, and so does the recovery script.
   The firewall is only asked anything while the policy puts some agent in the `allowlist` mode,
   and its slow calls run on a thread of their own.
+- **Measured live** on the Windows runner (a copy of `PING.EXE` named `codex.exe`): the rule was
+  in place 7.7 s after the agent started and gone 4.2 s after it ended. Rules with 200, 500 and
+  1,000 addresses kept every address (about 2 s each to add); Prohori still splits at 200 ranges
+  per rule.
 - **Only agents with their own program** (`claude.exe`, `codex.exe`, `cursor-agent.exe`, ...).
   A rule names a program, not a process tree: for an agent run by `node.exe` or `python.exe`, a
   rule would block every program of that runtime, so none is added. Programs the agent starts
