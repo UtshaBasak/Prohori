@@ -4589,8 +4589,14 @@ lives. 53a also left settings files that redirect traffic, and other agents' fet
   `pip.ini`, `uv.toml`, `.gitconfig`, `~/.ssh/config`): a file tool's new text is read for
   hosts and judged by the network mode; a shell command writing one is asked about.
 - **Fetch tools:** Gemini CLI's `web_fetch` and Cline's `fetch_web_content`/`web_fetch` become
-  a `Fetch` call with their addresses (checked in their source, Dec 2026); Cursor's and Codex
-  CLI's hooks are not sent a fetch tool.
+  a `Fetch` call with their addresses (checked in their source, Dec 2026), treated like
+  Claude Code's `WebFetch`: recorded in `ask` mode (the agents ask before fetching), refused
+  off the list in `allowlist`. Cursor's and Codex CLI's hooks are not sent a fetch tool.
+- **Only real session ids keep a folder:** the guarded shell's `shell` and an adapter's
+  `agent:unknown` repeat across projects, so those use their working folder each time.
+  Nothing is written when the boundary is `off`.
+- **Deletes outside the project stay stageable** (`outside-project` joins the checks a staged
+  delete answers).
 
 **Consequences.** Writes outside the project by the agent's own tools and commands are asked
 about or refused; writes by programs it starts are not seen by the guard (53c watches them

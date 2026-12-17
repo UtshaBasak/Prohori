@@ -1359,8 +1359,9 @@ asked about, since what it writes is not known.
 
 **Other agents' web fetches** (step 53b). Gemini CLI's `web_fetch` (the addresses in its
 `prompt`, or its `url`) and Cline's `fetch_web_content` and `web_fetch` (every address in the
-parameters) are judged like a command; a fetch naming no address the guard can read counts as
-unknown. Cursor's and Codex CLI's hooks are not sent a fetch tool (checked in their
+parameters) are judged like `WebFetch`: in `ask` mode only recorded, since both agents ask
+before fetching themselves (Gemini CLI's default policy asks for `web_fetch`); in `allowlist`
+mode refused off the list. A fetch naming no address the guard can read counts as unknown. Cursor's and Codex CLI's hooks are not sent a fetch tool (checked in their
 documentation and source, Dec 2026).
 
 **What it does not cover.** What a script or program does once it runs (a Python script that
@@ -1378,9 +1379,14 @@ An agent asked to fix a bug has no reason to write in your Documents or on anoth
 `mv`, `Set-Content`, `rm` and the rest the guard reads. Reads are not limited.
 
 - **The project folder** is the one the agent names to its hooks (`CLAUDE_PROJECT_DIR` for
-  Claude Code, `GEMINI_PROJECT_DIR` for Gemini CLI); otherwise the folder the session started
-  in, kept per session in the guard's state so a later `cd` does not move it. Either is widened
-  to the git work tree around it, never to the home folder or a drive's root.
+  Claude Code; Gemini CLI sets it and `GEMINI_PROJECT_DIR` to its working folder); otherwise
+  the folder the session started in, kept per session in the guard's state so a later `cd`
+  does not move it (only for sessions the agent names: the guarded shell and calls without a
+  session id use their working folder). Either is widened to the git work tree around it,
+  never to the home folder or a drive's root. With the boundary `off`, nothing is kept.
+- **Temporary folders** include `/tmp` and `/var/tmp` as Git Bash writes them on Windows.
+- **A delete outside** that the guard asks about is still staged (`prohori guard rm`), so it
+  can be put back.
 - **Allowed outside it:** the temporary folders, package caches (`.cache`, npm, pip, uv, pnpm,
   Yarn, Cargo, Go, Maven, Gradle, NuGet, Bun) and the agents' own folders (`.claude`,
   `.cursor`, `.gemini`, `.codex`, `.cline`; their settings and instruction files are still
