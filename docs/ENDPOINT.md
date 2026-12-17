@@ -1377,17 +1377,23 @@ stopped by the network mode (it is asked about as `outbound`).
 For an agent in the `allowlist` network mode, the service also limits the agent's own
 connections with Windows Firewall while it runs (step 53d, ADR-0094):
 
-- **What the rules are.** Prohori only adds block rules, and in Windows Firewall a block rule
-  wins over an allow rule, so "only these hosts" becomes "block everything else": outbound
+- **What the rules are.** Prohori only adds block rules, and in Windows Firewall an explicit
+  block rule wins over a conflicting allow rule (Microsoft's "Windows Firewall rules" page; not
+  tested here with traffic), so "only these hosts" becomes "block everything else": outbound
   block rules for the agent's program over every address except the allow-list's addresses and
   loopback, at most 200 address ranges per rule. They are in the `Prohori` group, so the
   recovery script removes them.
 - **When.** Added within seconds of the agent's start (once its allow-list is resolved),
-  renewed while it runs (each rule expires after 30 minutes), removed seconds after its last
-  process ends, when the service stops, and on `prohori respond release --all`, which pauses
+  renewed every 20 minutes or when the addresses change (the new rules go in before the old ones
+  come out), removed seconds after its last process ends, when the service stops, when Prohori
+  is uninstalled (with the service running or not), and on `prohori respond release --all`,
+  which pauses
   them until the policy is loaded again (a policy reload or a service restart). Each change is an
   `agent_network` audit record; `prohori service status` lists the agents limited and the ones
-  that cannot be, with the reason.
+  that cannot be, with the reason. Windows Firewall rules do not expire by themselves: if the
+  service is killed, its next start removes the rules it left, and so does the recovery script.
+  The firewall is only asked anything while the policy puts some agent in the `allowlist` mode,
+  and its slow calls run on a thread of their own.
 - **Only agents with their own program** (`claude.exe`, `codex.exe`, `cursor-agent.exe`, ...).
   A rule names a program, not a process tree: for an agent run by `node.exe` or `python.exe`, a
   rule would block every program of that runtime, so none is added. Programs the agent starts
@@ -1399,8 +1405,10 @@ connections with Windows Firewall while it runs (step 53d, ADR-0094):
   the outbound default set to block: Windows security settings Prohori does not change. So the
   service resolves the allow-list's names itself and again every 10 minutes. A host behind a
   content delivery network can answer with an address the rule does not hold yet; `*.example.com`
-  entries match no address (only names are resolved). Allow the exact hosts the agent signs in
-  and talks through (its sign-in pages too), or it may not work.
+  entries match no address (only names are resolved). The built-in wildcards stand for known
+  names: `*.github.com` for `api.github.com`, `codeload.github.com` and `uploads.github.com`;
+  `*.githubusercontent.com` for `raw.`, `objects.`, `release-assets.` and `avatars.`. Allow the
+  exact hosts the agent signs in and talks through (its sign-in pages too), or it may not work.
 
 ```yaml
 guard:

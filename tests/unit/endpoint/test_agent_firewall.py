@@ -7,6 +7,7 @@ removed when it ends, released, never for runtime-hosted agents.
 Addresses are documentation ranges; nothing here resolves a real name.
 """
 
+import sys
 import threading
 from collections.abc import Iterator
 from datetime import timedelta
@@ -66,6 +67,7 @@ class Rig:
         )
         assert self.core.agent_firewall is not None
         self.firewall = self.core.agent_firewall
+        self.firewall.inline = True
         self.firewall.resolver = Resolver(lambda h: list(self.answers.get(h, [])), inline=True)
         self.core.start()
         self.core.tick()
@@ -316,3 +318,119 @@ def test_the_status_lists_the_rules(rig: Rig) -> None:
     firewall = answer.result["agents"]["firewall"]
     assert firewall["limited"][0]["program"] == CODEX
     assert firewall["limited"][0]["addresses"] == 3
+
+
+# ---------------------------------------------------------------- review: cost, release, offline
+
+
+def test_nothing_is_asked_of_the_firewall_without_an_allowlist_agent(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, "version: 1\n")
+    try:
+        rig.machine.start_process(CODEX, folder=SHOP, command_line="codex")
+        rig.step()
+        rig.step()
+        rig.core.on_stop("test")
+        names = {c.name for c in rig.machine.calls}
+        assert not names & {"firewall_rules", "add_firewall_rule", "remove_firewall_rule"}
+    finally:
+        rig.log.close()
+
+
+def test_a_release_says_nothing_about_other_agents_and_a_reload_forgets_old_reasons(
+    rig: Rig,
+) -> None:
+    rig.machine.start_process(
+        "C:\\Users\\me\\.local\\bin\\aider.exe", folder=SHOP, command_line="aider"
+    )  # ask mode
+    rig.machine.start_process(
+        NODE, folder=SHOP, command_line="node C:\\npm\\node_modules\\@openai\\codex\\bin\\codex.js"
+    )
+    rig.step()
+    client = LoopbackClient(rig.core.handle, ADMIN)
+    assert client.send("release_all").ok
+    rig.step()
+    reasons = [r for r in rig.records() if r["phase"] == "not_limited"]
+    assert [r["agent"] for r in reasons] == ["codex"]  # aider is not in the allowlist mode
+    assert all("released" not in r["reason"] for r in reasons)
+    assert client.send("reload_policy").ok
+    assert rig.firewall.status()["not_limited"] == []
+    rig.step()
+    assert len(rig.firewall.status()["not_limited"]) == 1
+
+
+def test_reasons_are_kept_per_agent_and_program(tmp_path: Path) -> None:
+    policy = ALLOWLIST + "      - agent: gemini\n        mode: allowlist\n"
+    rig = Rig(tmp_path, policy)
+    try:
+        for script in ("@openai\\codex\\bin\\codex.js", "@google\\gemini-cli\\dist\\index.js"):
+            rig.machine.start_process(
+                NODE, folder=SHOP, command_line=f"node C:\\npm\\node_modules\\{script}"
+            )
+        rig.step()
+        agents = sorted(r["agent"] for r in rig.firewall.status()["not_limited"])
+        assert agents == ["codex", "gemini-cli"]
+    finally:
+        rig.log.close()
+
+
+def test_renewal_puts_the_new_rules_in_before_the_old_go(rig: Rig) -> None:
+    rig.machine.start_process(CODEX, folder=SHOP, command_line="codex")
+    rig.step()
+    rig.machine.calls.clear()
+    rig.step(21 * 60)
+    changes = [c.name for c in rig.machine.calls if c.name.endswith("_firewall_rule")]
+    assert changes == ["add_firewall_rule", "remove_firewall_rule"]
+    assert " g2 " in rig.rules()[0].name
+
+
+def test_the_work_runs_on_a_thread(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    rig.firewall.inline = False
+    try:
+        rig.machine.start_process(CODEX, folder=SHOP, command_line="codex")
+        rig.step()
+        rig.firewall.wait(5)
+        assert len(rig.rules()) == 1
+        rig.step()  # a second tick while nothing is due starts no second worker
+        rig.firewall.wait(5)
+    finally:
+        rig.log.close()
+
+
+def test_left_rules_are_removed_without_the_service() -> None:
+    from prohori.endpoint.attribution.firewall import remove_left_rules
+
+    machine = FakeOS()
+    expires = machine.now() + timedelta(minutes=5)
+    for name in (f"{RULE_PREFIX}codex 1 g1 1", f"{RULE_PREFIX}codex 1 g1 2", "Prohori act-1 out"):
+        machine.add_firewall_rule(
+            FirewallRule(name, Direction.OUTBOUND, expires, remote_address="198.51.100.1")
+        )
+    assert remove_left_rules(machine) == 2
+    assert [r.name for r in machine.firewall_rules()] == ["Prohori act-1 out"]
+    if sys.platform == "win32":
+        from prohori.endpoint.service.installer import _agent_rules_removed
+
+        assert _agent_rules_removed(machine) == []
+        machine.add_firewall_rule(
+            FirewallRule(
+                f"{RULE_PREFIX}x", Direction.OUTBOUND, expires, remote_address="198.51.100.1"
+            )
+        )
+        assert _agent_rules_removed(machine)[0]["detail"] == "removed 1 agent rules"
+
+
+def test_the_built_in_wildcards_stand_for_known_names() -> None:
+    from datetime import UTC, datetime
+
+    asked: list[str] = []
+
+    def answer(host: str) -> list[str]:
+        asked.append(host)
+        return ["198.51.100.1"]
+
+    resolver = Resolver(answer, inline=True)
+    now = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
+    found = resolver.addresses(["*.github.com", "*.other.example"], now)
+    assert found is not None
+    assert set(found) == {"api.github.com", "codeload.github.com", "uploads.github.com"}

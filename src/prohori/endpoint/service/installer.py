@@ -29,7 +29,7 @@ import sys
 import time
 import winreg
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
@@ -58,6 +58,9 @@ from prohori.endpoint.service.layout import (
     ServiceState,
     valid_user_sid,
 )
+
+if TYPE_CHECKING:
+    from prohori.endpoint.os import OperatingSystem
 
 #: Set by the unit tests' autouse fixture: no test may create, start, stop or delete a real
 #: Windows service (R8, R12).
@@ -373,12 +376,13 @@ class SystemControl:
                 quarantine_dir=str(self.layout.quarantine_dir),
                 snapshot_dir=str(self.layout.snapshot_dir),
             )
+            left = _agent_rules_removed(machine)
             if engine.journal_problems:
-                return [{"id": "journal", "ok": False, "detail": engine.journal_problems[0]}]
+                return [{"id": "journal", "ok": False, "detail": engine.journal_problems[0]}, *left]
             return [
                 {"id": r.record.id, "action": r.record.action, "ok": r.ok, "detail": r.detail}
                 for r in engine.release_containment()
-            ]
+            ] + left
 
     def remediation_in_effect(self) -> list[dict[str, Any]]:
         from prohori.endpoint.response import CONTAINMENT, load_journal
@@ -462,3 +466,18 @@ class SystemControl:
         from prohori.endpoint.sensors import sysmon_windows
 
         sysmon_windows.apply(binary, config, install=install, accept_eula=accept_eula)
+
+
+def _agent_rules_removed(machine: "OperatingSystem") -> list[dict[str, Any]]:
+    """Remove the agents' firewall rules (step 53d) the service would have removed, had it been
+    running: they are not in the response journal."""
+    from prohori.endpoint.attribution.firewall import remove_left_rules
+    from prohori.endpoint.os import OSActionError
+
+    try:
+        removed = remove_left_rules(machine)
+    except OSActionError as error:
+        return [{"id": "agent-firewall", "ok": False, "detail": str(error)[:300]}]
+    if not removed:
+        return []
+    return [{"id": "agent-firewall", "ok": True, "detail": f"removed {removed} agent rules"}]
