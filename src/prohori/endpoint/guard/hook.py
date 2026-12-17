@@ -59,11 +59,11 @@ import json
 import os
 import sys
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, TextIO
 
-from prohori.endpoint.guard import agentfiles, dlp, record, staging
+from prohori.endpoint.guard import agentfiles, dlp, network, record, staging
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard.decide import FileCounter, check_command, check_paths
 from prohori.endpoint.guard.model import (
@@ -126,6 +126,9 @@ class Context:
     report: Reporter | None = None
     #: Approved copies of the agent's instruction, memory and settings files; ``None``: none.
     integrity: agentfiles.IntegrityStore | None = None
+    #: The agent the call comes from (``claude-code``, ``codex``); empty when not known (the
+    #: guarded shell). Picks its network mode.
+    agent: str = ""
 
 
 def check_tool(
@@ -224,10 +227,14 @@ def judge(
     files, approve = _agent_files(ctx, tool_name, tool_input)
     if files:
         decision = combine([*decision.findings, *files], decision.changes)
+    reached = network.check(tool_name, tool_input, ctx.settings, ctx.agent)
+    if reached.findings:
+        decision = combine([*decision.findings, *reached.findings], decision.changes)
+    hosts = reached.hosts
     decision, paused = _breaker(ctx, session, decision)
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
-        _report(ctx, payload, refused, None, Verdict.DENY)
+        _report(ctx, payload, refused, None, Verdict.DENY, hosts)
         return Judged(Verdict.DENY, paused)
     staged = None
     if decision.verdict is Verdict.ASK and can_ask:
@@ -248,7 +255,7 @@ def judge(
     elif verdict is Verdict.ASK and payload.get("permission_mode") in NO_PROMPT_MODES:
         verdict = Verdict.DENY
         reason += "; Prohori would ask you first, but this session skips permission prompts"
-    _report(ctx, payload, decision, snapshot, verdict)
+    _report(ctx, payload, decision, snapshot, verdict, hosts)
     if verdict is Verdict.ALLOW and approve is not None and ctx.integrity is not None:
         with contextlib.suppress(OSError):  # the next look approves or reports it instead
             ctx.integrity.expect(*approve, by=tool_name)
@@ -507,10 +514,11 @@ def _report(
     decision: Decision,
     snapshot: Snapshot | None,
     verdict: Verdict,
+    hosts: list[str] | None = None,
 ) -> None:
     """Send the call's ``agent`` record, with the verdict Claude Code gets, when the call
-    changes something or is asked about or refused."""
-    if ctx.report is None or not (decision.changes or snapshot or verdict.rank):
+    changes something, connects somewhere, or is asked about or refused."""
+    if ctx.report is None or not (decision.changes or snapshot or verdict.rank or hosts):
         return
     raw_input = payload.get("tool_input")
     tool_input = raw_input if isinstance(raw_input, Mapping) else {}
@@ -528,6 +536,8 @@ def _report(
             command=command if is_command else None,
             programs=program_names(command, shell) if shell and isinstance(command, str) else [],
             snapshot=snapshot,
+            agent=ctx.agent,
+            hosts=hosts or [],
         )
     )
 
@@ -592,6 +602,10 @@ def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
         snapshot_keep_days=policy.guard_snapshot_keep_days,
         secret_allow_paths=policy.guard_secret_allow_paths,
         mcp_rules=policy.guard_mcp_rules,
+        network_mode=policy.guard_network_mode,
+        network_builtin=policy.guard_network_builtin,
+        network_allow=policy.guard_network_allow,
+        network_agents=policy.guard_network_agents,
     )
 
 
@@ -613,7 +627,7 @@ def run(stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:
         stderr.write(f"{PREFIX}cannot read the hook input ({exc}); the call is blocked\n")
         return 2
     try:
-        result = answer(payload, context(payload))
+        result = answer(payload, replace(context(payload), agent="claude-code"))
     except Exception as exc:
         result = _output(
             Verdict.ASK, f"the check failed ({type(exc).__name__}), so you are asked instead"
@@ -656,7 +670,7 @@ def run_agent(
             try:
                 judged = judge(
                     call.payload,
-                    make_context(call.payload),
+                    replace(make_context(call.payload), agent=agent.value),
                     can_ask=call.can_ask,
                     why=f"{title}'s hooks cannot ask",
                 )

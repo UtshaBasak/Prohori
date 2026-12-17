@@ -4497,3 +4497,68 @@ the link check and the copy.
 leave no event. The live test prints the time to the alert, how many files were deleted before
 the freeze and how many delete events Sysmon wrote, so the volume can be judged. Undoing a
 restore still has a moment between the final-path check and the delete.
+
+## ADR-0091: Network modes for agents (step 53, part A)
+
+**Context.** Step 53 asks that an agent session only reach the places it needs and only write
+in its project folder. That is four pieces of different weight: reading destinations in the
+guard, firewall rules in the service, alerts for agents without hooks, and the project-folder
+boundary. The firewall half has constraints that decide what it can promise, checked against
+Microsoft's documentation on 17 Dec 2026:
+
+- Windows Firewall's FQDN rules (dynamic keywords with `AutoResolve`) need "Microsoft Defender
+  Antivirus must be turned on and running platform version 4.18.2209.7 or later", "Network
+  Protection must be in block or audit mode" and "DNS over HTTPS (DoH) must be disabled"; names
+  resolve only when a program looks them up, and an allow-list built with them needs the
+  outbound default set to block. Each is a Windows security setting Prohori must not change.
+- Rules are per program, not per process tree: a rule on `node.exe` or `python.exe` hits every
+  program of that runtime, and a rule on the agent's own program does not cover the `curl` it
+  starts.
+
+**Decision.**
+
+- **Split:** 53a (this) is the guard side: destinations read from commands, the network modes,
+  the destination log, secrets in MCP calls. 53b is the project-folder boundary (the guard for
+  hooked agents with the project folder fixed per session; an alert, and optional containment,
+  for agents' process trees through step 52's attribution) and new destinations of agents'
+  process trees from Sysmon network events (event 3 is already logged in full; 53b ties it to
+  the trees and measures how many an agent session makes). 53c is the
+  firewall: program-scoped block rules for agents that have their own program, the allow-list's
+  addresses resolved and refreshed by the service and turned into one block rule for
+  everything else (Prohori only adds blocks; that a block rule wins over an allow rule is to be
+  confirmed on the runner in 53c); FQDN rules
+  only detected, never turned on; agents run by a runtime get no firewall rule (stated).
+- **Modes:** `open`, `ask`, `allowlist`, for every agent or per agent (`guard.network.agents`,
+  by the hook's names, with process attribution's names mapped to them). **`ask` is the
+  default:** the plan names it, and a command reaching an unknown host should be rare in
+  ordinary coding (agents fetch pages with their own tools); step 55 measures it. Agents that
+  cannot ask get a refusal, as for every other ask.
+- **Allow-list:** built-in model services, package registries and code hosts, plus the
+  policy's hosts. Loopback is always allowed. An unreadable host counts as off the list.
+- **No remembered approvals:** the policy is the only place hosts are added, since anything
+  under the user's profile can be written by the agent.
+- **What is read:** the commands of known network programs, through wrappers and nested shells,
+  with the host taken as the program would (`https://a@evil.example/` is `evil.example`); name
+  lookups count (DNS exfiltration); interpreters' addresses count, scripts' contents do not.
+  Where traffic really goes counts as well: proxies, `--resolve`/`--connect-to`, jump hosts,
+  and settings that redirect (variables, `git -c`/`git config`, `npm`/`pip config set`). A
+  word in the host's place that cannot be read is an unknown destination (fail closed).
+  Settings files written by other means are not read (stated).
+- **Records:** `agent` and `hosts` are sent only when there are hosts, so records from the new
+  hook without hosts still reach a service of an earlier version (which refuses unknown
+  fields); network records need the new service.
+- **WebFetch:** added to the hook's matcher; `ask` mode leaves it to Claude Code, which asks
+  before fetching from a new site; `allowlist` refuses it.
+- **The log is the audit log:** every call that connects somewhere sends an `agent` record,
+  now with `agent` and `hosts` (optional fields, so records from older hooks still pass);
+  `prohori guard destinations` reads them.
+- **MCP calls** whose arguments hold a secret are refused by the proxy, unless a path argument
+  names a file where keys belong or one `guard.secrets.allow_paths` exempts (as the guard's
+  file tools).
+
+**Consequences.** The scenario of the step (a prompt-injected agent posting a project file to
+an unknown host) is stopped by the network mode even when the file holds no secret; a key file
+is still refused by the secret check on any host. Not covered here: what scripts do once
+started, remotes given by name, the agent's own connections (53c). The step's measurement (how
+many legitimate destinations needed approval in a week) needs the normal-session corpus of
+step 55, so it moves there.

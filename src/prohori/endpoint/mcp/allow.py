@@ -22,6 +22,7 @@ import re
 from collections.abc import Iterable, Iterator
 from urllib.parse import unquote, urlsplit
 
+from prohori.endpoint.guard.destinations import allowed as host_allowed
 from prohori.endpoint.guard.settings import McpRule
 
 _URL = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,20}://")
@@ -35,10 +36,10 @@ def rules_for(rules: Iterable[McpRule], server: str, tool: str) -> list[McpRule]
 
 
 #: Argument names that hold a path or a place: their values are read as paths even with spaces.
-_PLACE_KEY = re.compile(r"(?i)path|file|dir|folder|source|src|dest|target|root|cwd|location|uri")
+PLACE_KEY = re.compile(r"(?i)path|file|dir|folder|source|src|dest|target|root|cwd|location|uri")
 
 
-def _strings(value: object, key: str = "", depth: int = 0) -> Iterator[tuple[str, str]]:
+def strings(value: object, key: str = "", depth: int = 0) -> Iterator[tuple[str, str]]:
     """Each string in the arguments, with the name of the argument it is under."""
     if depth > 20:
         return
@@ -47,10 +48,10 @@ def _strings(value: object, key: str = "", depth: int = 0) -> Iterator[tuple[str
     elif isinstance(value, dict):
         for name, item in value.items():
             yield "", str(name)
-            yield from _strings(item, str(name), depth + 1)
+            yield from strings(item, str(name), depth + 1)
     elif isinstance(value, list):
         for item in value:
-            yield from _strings(item, key, depth + 1)
+            yield from strings(item, key, depth + 1)
 
 
 def _path(text: str, cwd: str, place: bool = True) -> str | None:
@@ -86,18 +87,6 @@ def _inside(path: str, folder: str, cwd: str) -> bool:
     return path == folder or path.startswith(folder + "/")
 
 
-def _host_allowed(host: str, hosts: Iterable[str]) -> bool:
-    host = host.lower().rstrip(".")
-    for allowed in hosts:
-        allowed = allowed.lower().rstrip(".")
-        if allowed.startswith("*."):
-            if host.endswith(allowed[1:]):
-                return True
-        elif host == allowed:
-            return True
-    return False
-
-
 def refusal(
     rules: Iterable[McpRule], server: str, tool: str, arguments: object, cwd: str | None = None
 ) -> str | None:
@@ -109,18 +98,18 @@ def refusal(
         return None
     if any(r.deny for r in applying):
         return f"the policy does not allow the MCP tool {tool!r} of {server!r}"
-    strings = list(_strings(arguments))[:MAX_STRINGS]
+    texts = list(strings(arguments))[:MAX_STRINGS]
     for rule in applying:
         if rule.paths is not None:
-            for key, text in strings:
-                path = _path(text, cwd, bool(_PLACE_KEY.search(key)))
+            for key, text in texts:
+                path = _path(text, cwd, bool(PLACE_KEY.search(key)))
                 if path is not None and not any(_inside(path, f, cwd) for f in rule.paths):
                     return f"{tool!r} of {server!r} may not reach {text[:200]!r} (policy paths)"
         if rule.hosts is not None:
-            for _key, text in strings:
+            for _key, text in texts:
                 if not _URL.match(text) or text.lower().startswith("file:"):
                     continue
                 host = urlsplit(text).hostname or ""
-                if not _host_allowed(host, rule.hosts):
+                if not host_allowed(host, rule.hosts):
                     return f"{tool!r} of {server!r} may not reach {host!r} (policy hosts)"
     return None

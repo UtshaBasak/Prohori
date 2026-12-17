@@ -130,6 +130,7 @@ def run(
     command: Sequence[str],
     *,
     rules: tuple[McpRule, ...] = (),
+    secret_allow_paths: tuple[str, ...] = (),
     pins: PinStore | None = None,
     stdin: IO[bytes] | None = None,
     stdout: IO[bytes] | None = None,
@@ -138,7 +139,11 @@ def run(
     """Run ``command`` as the MCP server ``name`` behind the proxy; its exit code. ``env`` is
     the server's environment (by default the proxy's own)."""
     proxy = Proxy(
-        name, pins or PinStore(), rules, alert=lambda why, data: send_alert(name, why, data)
+        name,
+        pins or PinStore(),
+        rules,
+        alert=lambda why, data: send_alert(name, why, data),
+        secret_allow_paths=secret_allow_paths,
     )
     process = subprocess.Popen(  # noqa: S603 - the server the user's own settings name
         program(command),
@@ -179,7 +184,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except CredentialError as error:
         _say(f"MCP server {args[1]!r} was not started: {error}")
         return 2
-    return run(args[1], args[3:], rules=installed_settings().mcp_rules, env=env)
+    settings = installed_settings()
+    return run(
+        args[1],
+        args[3:],
+        rules=settings.mcp_rules,
+        secret_allow_paths=settings.secret_allow_paths,
+        env=env,
+    )
 
 
 if __name__ == "__main__":

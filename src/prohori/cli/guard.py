@@ -13,6 +13,8 @@
   copies; ``--accept`` approves them (at a terminal), ``--restore PATH`` puts one back (49c).
 - ``snapshots``, ``show ID`` and ``rollback ID`` list the copies taken before agent changes,
   compare one with how things are now, and put it back (step 49a).
+- ``destinations`` lists the hosts agents' commands connected to, per session, from the audit
+  log (step 53a).
 
 What only the user may do (``resume``, ``purge``, approving in ``exec``) is asked at a terminal:
 an answer piped in, as a program would send, is not accepted.
@@ -22,14 +24,19 @@ import json
 import shlex
 import subprocess
 import sys
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
+from prohori.endpoint.audit import read_records
 from prohori.endpoint.content import hook as content_hook
 from prohori.endpoint.guard import (
     Decision,
@@ -41,14 +48,17 @@ from prohori.endpoint.guard import (
     check_command,
     dlp,
     gshell,
+    network,
 )
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard import staging as staging_module
+from prohori.endpoint.guard.classify import classify
 from prohori.endpoint.guard.decide import FileCounter, check_commands
+from prohori.endpoint.guard.destinations import allowed as host_allowed
 from prohori.endpoint.guard.hook import POLICY_FILE, breaker_for, installed_settings
 from prohori.endpoint.guard.model import combine
 from prohori.endpoint.guard.settings import GuardSettings
-from prohori.endpoint.guard.shell import Command
+from prohori.endpoint.guard.shell import Command, parse
 from prohori.endpoint.guard.snapshot import Limits, SnapshotError, SnapshotStore, sha256_bytes
 from prohori.endpoint.guard.staging import Staging, StagingError, Store
 from prohori.endpoint.guard.state import BreakerBusyError, BreakerResetError
@@ -98,6 +108,16 @@ def _with_secrets(
     return combine([*decision.findings, *found], decision.changes) if found else decision
 
 
+def _with_network(
+    commands: list[Command], decision: Decision, settings: GuardSettings, agent: str = ""
+) -> tuple[Decision, list[str]]:
+    """The decision with the network mode's findings added, and the hosts reached."""
+    reached = network.judge(classify(commands).destinations, settings, agent)
+    if reached.findings:
+        decision = combine([*decision.findings, *reached.findings], decision.changes)
+    return decision, reached.hosts
+
+
 def _counter(settings: GuardSettings) -> FileCounter:
     limit = settings.bulk_delete_files
     return FileCounter(limit, lambda path: staging_module.count_files(path, limit))
@@ -138,6 +158,14 @@ def check_cmd(
             help=f"Use this policy's guard settings (default: {POLICY_FILE}, if it exists).",
         ),
     ] = None,
+    agent: Annotated[
+        str,
+        typer.Option(
+            "--agent",
+            help="The agent whose network mode applies (claude-code, cursor, gemini, codex, "
+            "cline; default: the policy's general mode).",
+        ),
+    ] = "",
     output_format: FormatOption = OutputFormat.TABLE,
 ) -> None:
     """Show the guard's decision for COMMAND. Exit code 0: no objection; 3: ask or deny.
@@ -154,10 +182,13 @@ def check_cmd(
     text = " ".join(command)
     decision = check_command(text, chosen, env, _counter(settings))
     decision = _with_secrets(text, chosen, env, decision, settings)
+    decision, hosts = _with_network(parse(text, chosen), decision, settings, agent)
     if output_format is OutputFormat.JSON:
-        typer.echo(json.dumps(_as_json(decision, chosen), indent=2))
+        typer.echo(json.dumps({**_as_json(decision, chosen), "hosts": hosts}, indent=2))
     else:
         _print(decision)
+        if hosts:
+            typer.echo(f"connects to: {sanitize(', '.join(hosts))}")
     raise typer.Exit(ExitCode.OK if decision.verdict is Verdict.ALLOW else ExitCode.ALERTS_FOUND)
 
 
@@ -181,8 +212,8 @@ def _print(decision: Decision) -> None:
         )
 
 
-#: The tools the guard has an opinion on; other calls (MCP, web) do not start it.
-HOOK_MATCHER = "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob"
+#: The tools the guard has an opinion on; other calls (MCP, web search) do not start it.
+HOOK_MATCHER = "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|WebFetch"
 
 
 def hook_settings(python: str) -> dict[str, object]:
@@ -299,10 +330,13 @@ def exec_cmd(
         line, argv = command[0], _shell_argv(chosen, command[0])
         decision = check_command(line, chosen, env, _counter(settings))
         decision = _with_secrets(line, chosen, env, decision, settings)
+        decision, _hosts = _with_network(parse(line, chosen), decision, settings)
     else:
         line, argv = shlex.join(command), list(command)
         chosen = Shell.BASH  # words passed straight to a program: read them literally
-        decision = check_commands([Command(tuple(command), Shell.BASH)], env, _counter(settings))
+        words = [Command(tuple(command), Shell.BASH)]
+        decision = check_commands(words, env, _counter(settings))
+        decision, _hosts = _with_network(words, decision, settings)
     _exec_breaker(settings, session, decision)
     if decision.verdict is Verdict.DENY:
         typer.echo(f"refused: {sanitize(decision.reason)}", err=True)
@@ -546,6 +580,98 @@ def purge_cmd(
 
 
 # ---------------------------------------------------------------- the velocity breaker
+
+
+@dataclass
+class _Seen:
+    session: str
+    agent: str
+    host: str
+    first: str
+    calls: int = 0
+    verdict: str = "allow"
+
+
+def destination_log(records: list[dict[str, Any]], session: str | None = None) -> list[_Seen]:
+    """Every host agents' calls connected to, once per session, from the audit log's ``agent``
+    records (step 53a), in the order first seen."""
+    seen: dict[tuple[str, str], _Seen] = {}
+    ranks = {"allow": 0, "ask": 1, "deny": 2}
+    for item in records:
+        data = item.get("data")
+        if item.get("kind") != "agent" or not isinstance(data, dict):
+            continue
+        name = str(data.get("session", ""))
+        hosts = data.get("hosts")
+        if (session and name != session) or not isinstance(hosts, list):
+            continue
+        verdict = str(data.get("verdict", "allow"))
+        for host in dict.fromkeys(str(h) for h in hosts):
+            entry = seen.setdefault(
+                (name, host),
+                _Seen(name, str(data.get("agent") or "?"), host, str(item.get("time", ""))),
+            )
+            entry.calls += 1
+            if ranks.get(verdict, 0) > ranks.get(entry.verdict, 0):
+                entry.verdict = verdict
+    return list(seen.values())
+
+
+@guard_app.command("destinations")
+def destinations_cmd(
+    directory: Annotated[
+        Path,
+        typer.Option(
+            "--dir",
+            envvar="PROHORI_AUDIT_DIR",
+            help="The audit folder (default: PROHORI_AUDIT_DIR).",
+            show_default=False,
+        ),
+    ],
+    session: Annotated[
+        str | None, typer.Option("--session", help="Only this agent session.")
+    ] = None,
+    policy: Annotated[
+        Path | None,
+        typer.Option("--policy", help=f"Judge against this policy (default: {POLICY_FILE})."),
+    ] = None,
+    output_format: FormatOption = OutputFormat.TABLE,
+) -> None:
+    """List the hosts agents' commands connected to, per session, from the audit log.
+
+    "listed" says whether the host is on that agent's network allow-list now. Run `prohori
+    audit verify` to know the log can be trusted.
+    """
+    if not directory.is_dir():
+        raise typer.BadParameter(f"not a folder: {directory}", param_hint="--dir")
+    settings = _settings(policy)
+    rows = destination_log(read_records(directory), session)
+    listed = {
+        (r.session, r.host): r.host != "?"
+        and host_allowed(r.host, network.limits_for(settings, r.agent).hosts)
+        for r in rows
+    }
+    if output_format is OutputFormat.JSON:
+        for r in rows:
+            typer.echo(json.dumps({**asdict(r), "listed": listed[(r.session, r.host)]}))
+        return
+    if not rows:
+        typer.echo("no destinations recorded")
+        return
+    table = Table(title=f"Destinations ({len(rows)})")
+    for column in ("session", "agent", "host", "first seen (UTC)", "calls", "verdict", "listed"):
+        table.add_column(column, overflow="fold")
+    for r in rows:
+        table.add_row(
+            Text(sanitize(r.session)[:40]),
+            Text(sanitize(r.agent)),
+            Text(sanitize(r.host)),
+            Text(sanitize(r.first)),
+            Text(str(r.calls)),
+            Text(r.verdict),
+            Text("yes" if listed[(r.session, r.host)] else "no"),
+        )
+    Console(highlight=False).print(table)
 
 
 @guard_app.command("status")

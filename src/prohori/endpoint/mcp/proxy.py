@@ -11,9 +11,10 @@ side and returns what to send where; it does no input or output itself.
   pinned as it lists its tools, unless a description shows signs of hidden instructions. A new
   tool, or a pinned one that now reads differently, suspends the server ("rug pull"): the agent
   gets an empty tool list, every call is refused, and an alert goes to the Prohori service.
-- **Calls** (``tools/call``) to a suspended server, to a tool that was never pinned, or outside
-  the policy's allow-lists (:mod:`~prohori.endpoint.mcp.allow`) are answered with an error and
-  never reach the server.
+- **Calls** (``tools/call``) to a suspended server, to a tool that was never pinned, outside
+  the policy's allow-lists (:mod:`~prohori.endpoint.mcp.allow`), or whose arguments hold a
+  secret (step 53a, the guard's scanner :func:`~prohori.endpoint.guard.dlp.find_secrets`) are
+  answered with an error and never reach the server.
 - **Results** of calls are read for hidden instructions (``untrusted``); a result with signs
   gets a first text block telling the agent to treat it as data.
 - **Instructions** a server gives at ``initialize`` are pinned and read like its descriptions;
@@ -28,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from prohori.endpoint.content.injection import Sign, scan, summary
+from prohori.endpoint.guard import dlp
 from prohori.endpoint.guard.settings import McpRule
 from prohori.endpoint.mcp import allow
 from prohori.endpoint.mcp.pins import PinStore, tool_hash
@@ -86,6 +88,8 @@ class Proxy:
     protocol: str = ""
     #: While a server is pinned for the first time, pages of its list are pinned as they come.
     learning: bool = False
+    #: The policy's ``guard.secrets.allow_paths``: calls on these files are not scanned.
+    secret_allow_paths: tuple[str, ...] = ()
 
     # ------------------------------------------------------------------ from the client
 
@@ -121,7 +125,30 @@ class Proxy:
             )
         if entry is None or tool not in entry.tools:
             return f"the tool {tool!r} of {self.server!r} was never listed and approved"
-        return allow.refusal(self.rules, self.server, tool, params.get("arguments"))
+        refused = allow.refusal(self.rules, self.server, tool, params.get("arguments"))
+        if refused is not None:
+            return refused
+        arguments = params.get("arguments")
+        hits = [] if self._secret_target(arguments) else dlp.find_secrets(_read(arguments))
+        if hits:
+            return (
+                f"the call to {tool!r} of {self.server!r} would send what looks like "
+                f"{dlp.kinds(hits)}; pass keys to MCP servers in their configuration, not in calls"
+            )
+        return None
+
+    def _secret_target(self, arguments: object) -> bool:
+        """Whether the call names, under a path argument, a file where keys belong (``.env``,
+        a key file) or one the policy exempts: writing a key there is what the guard allows
+        the agent's own file tools too."""
+        return any(
+            allow.PLACE_KEY.search(key)
+            and text
+            and "\n" not in text
+            and len(text) < 4096
+            and (dlp.secret_file(text) or dlp.allowed(text, self.secret_allow_paths))
+            for key, text in allow.strings(arguments)
+        )
 
     # ------------------------------------------------------------------ from the server
 

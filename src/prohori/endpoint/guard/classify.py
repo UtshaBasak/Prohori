@@ -20,6 +20,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from prohori.endpoint.guard.destinations import Destination, destinations
 from prohori.endpoint.guard.model import Check, Finding, PathKind, PathOp, Verdict
 from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_name, parse
 
@@ -28,6 +29,8 @@ from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_n
 class Result:
     paths: list[PathOp] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
+    #: The hosts the commands connect to (step 53a).
+    destinations: list[Destination] = field(default_factory=list)
 
     def path(
         self, kind: PathKind, targets: Iterable[str], by: str, recursive: bool = False
@@ -67,11 +70,13 @@ def _classify(command: Command, out: Result) -> None:
         return
     out.path(PathKind.WRITE, command.writes, "a redirection")
     if not command.argv:
+        out.destinations.extend(destinations("", [], command))
         return
     name, args = _program(command)
     handler = _HANDLERS.get((command.shell, name)) or _HANDLERS.get((None, name))
     if handler is not None:
         handler(Call(command, name, args), out)
+    out.destinations.extend(destinations(name, args, command))
 
 
 def _program(command: Command) -> tuple[str, list[str]]:

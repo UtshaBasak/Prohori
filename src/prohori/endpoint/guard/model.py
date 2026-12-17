@@ -42,6 +42,7 @@ class Check(StrEnum):
     NO_SNAPSHOT = "no-snapshot"
     AGENT_FILES = "agent-files"
     SECRET = "secret"  # noqa: S105 - the check's name, not a password
+    DESTINATION = "new-destination"
 
 
 @dataclass(frozen=True)
