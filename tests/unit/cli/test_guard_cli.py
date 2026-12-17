@@ -119,6 +119,7 @@ def test_hook_config_prints_settings_only() -> None:
         "Read",
         "Grep",
         "Glob",
+        "WebFetch",
     ]
     hook = entry["hooks"][0]
     assert hook["type"] == "command"

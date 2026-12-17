@@ -60,9 +60,14 @@ _FIELDS: dict[str, type | tuple[type, ...]] = {
     "items": list,
     "not_kept": int,
     "unknown": int,
+    "agent": str,
+    "hosts": list,
 }
-#: Fields a hook from an earlier version does not send (step 49b added the command).
-OPTIONAL = frozenset({"command"})
+#: Fields a hook from an earlier version does not send (step 49b added the command, step 53a
+#: the agent and the hosts).
+OPTIONAL = frozenset({"command", "agent", "hosts"})
+#: A host as the record carries it: a name, an address, or ``?`` (not read).
+_HOST = re.compile(r"^(?:\?|[a-z0-9._:-]{1,253})$")
 _ITEM_FIELDS: dict[str, type | tuple[type, ...]] = {
     "kind": str,
     "target": str,
@@ -85,6 +90,8 @@ def build(
     command: str | None,
     programs: list[str],
     snapshot: Snapshot | None,
+    agent: str = "",
+    hosts: list[str] | None = None,
 ) -> dict[str, Any]:
     """The record for one tool call; ``verdict`` is the one given to the agent when it differs
     from the decision's (an ask refused because the session skips prompts)."""
@@ -119,6 +126,8 @@ def build(
         "items": items,
         "not_kept": len(snapshot.not_kept) if snapshot else 0,
         "unknown": len(snapshot.unknown) if snapshot else 0,
+        "agent": agent[:64],
+        "hosts": [h for h in (hosts or []) if _HOST.match(h)][:MAX_LIST],
     }
 
 
@@ -141,6 +150,11 @@ def problem(record: Mapping[str, Any]) -> str | None:
         values = record[name]
         if len(values) > MAX_LIST or not all(isinstance(v, str) and len(v) <= 64 for v in values):
             return f"{name} must be a short list of short strings"
+    if len(record.get("agent", "")) > 64:
+        return "agent is too long"
+    hosts = record.get("hosts", [])
+    if len(hosts) > MAX_LIST or not all(isinstance(h, str) and _HOST.match(h) for h in hosts):
+        return "hosts must be a short list of host names"
     if record["command_sha256"] is not None and not _SHA.match(record["command_sha256"]):
         return "command_sha256 is not a SHA-256"
     if record.get("command") is not None and len(record["command"]) > MAX_COMMAND:

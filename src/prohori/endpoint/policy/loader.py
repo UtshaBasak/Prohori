@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from prohori.endpoint.guard.settings import McpRule
+from prohori.endpoint.guard.settings import McpRule, NetworkRule
 from prohori.endpoint.policy.model import (
     Action,
     AllowDocument,
@@ -156,6 +156,12 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_secret_allow_paths=top.guard.secrets.allow_paths,
         guard_mcp_rules=tuple(
             McpRule(r.server, r.tool, r.paths, r.hosts, r.deny) for r in top.guard.mcp
+        ),
+        guard_network_mode=top.guard.network.mode,
+        guard_network_builtin=top.guard.network.builtin_hosts,
+        guard_network_allow=top.guard.network.allow,
+        guard_network_agents=tuple(
+            NetworkRule(a.agent, a.mode, a.allow) for a in top.guard.network.agents
         ),
     )
     return policy, []

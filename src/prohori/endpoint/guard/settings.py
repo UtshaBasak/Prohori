@@ -39,6 +39,38 @@ class McpRule:
     deny: bool = False
 
 
+#: Network modes (step 53a): ``open`` checks nothing more; ``ask`` asks before a command reaches
+#: a host that is not on the allow-list; ``allowlist`` refuses it.
+NETWORK_MODES = ("open", "ask", "allowlist")
+DEFAULT_NETWORK_MODE = "ask"
+#: Names an agent goes by in the policy: the hook's names, and process attribution's (step 52c);
+#: the attribution names that differ are mapped to the hook's.
+AGENT_ALIASES = {"gemini-cli": "gemini", "cursor-agent": "cursor"}
+NETWORK_AGENT_NAMES = frozenset(
+    {
+        "claude-code",
+        "cursor",
+        "gemini",
+        "codex",
+        "cline",
+        "aider",
+        "opencode",
+        "qwen-code",
+        "amp",
+        *AGENT_ALIASES,
+    }
+)
+
+
+@dataclass(frozen=True)
+class NetworkRule:
+    """``guard.network.agents[]``: one agent's own mode and extra hosts."""
+
+    agent: str
+    mode: str | None = None
+    allow: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class GuardSettings:
     #: The policy's ``protected_paths``, as written there.
@@ -54,6 +86,11 @@ class GuardSettings:
     secret_allow_paths: tuple[str, ...] = ()
     #: Allow-lists for MCP tools run through the proxy (step 50b).
     mcp_rules: tuple[McpRule, ...] = ()
+    #: Where agents' commands may connect (step 53a).
+    network_mode: str = DEFAULT_NETWORK_MODE
+    network_builtin: bool = True
+    network_allow: tuple[str, ...] = ()
+    network_agents: tuple[NetworkRule, ...] = ()
 
 
 DEFAULT_SETTINGS = GuardSettings()

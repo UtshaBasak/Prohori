@@ -22,6 +22,7 @@ import re
 from collections.abc import Iterable, Iterator
 from urllib.parse import unquote, urlsplit
 
+from prohori.endpoint.guard.destinations import allowed as host_allowed
 from prohori.endpoint.guard.settings import McpRule
 
 _URL = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,20}://")
@@ -86,18 +87,6 @@ def _inside(path: str, folder: str, cwd: str) -> bool:
     return path == folder or path.startswith(folder + "/")
 
 
-def _host_allowed(host: str, hosts: Iterable[str]) -> bool:
-    host = host.lower().rstrip(".")
-    for allowed in hosts:
-        allowed = allowed.lower().rstrip(".")
-        if allowed.startswith("*."):
-            if host.endswith(allowed[1:]):
-                return True
-        elif host == allowed:
-            return True
-    return False
-
-
 def refusal(
     rules: Iterable[McpRule], server: str, tool: str, arguments: object, cwd: str | None = None
 ) -> str | None:
@@ -121,6 +110,6 @@ def refusal(
                 if not _URL.match(text) or text.lower().startswith("file:"):
                     continue
                 host = urlsplit(text).hostname or ""
-                if not _host_allowed(host, rule.hosts):
+                if not host_allowed(host, rule.hosts):
                     return f"{tool!r} of {server!r} may not reach {host!r} (policy hosts)"
     return None

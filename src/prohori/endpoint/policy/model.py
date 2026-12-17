@@ -24,7 +24,9 @@ from prohori.endpoint.guard.settings import (
     DEFAULT_SNAPSHOT_TOTAL_BYTES,
     DEFAULT_VELOCITY_ACTIONS,
     DEFAULT_VELOCITY_WINDOW_SECONDS,
+    NETWORK_AGENT_NAMES,
     McpRule,
+    NetworkRule,
 )
 from prohori.endpoint.protected import BUILTIN_PROTECTED_PATHS as BUILTIN_PROTECTED_PATHS
 from prohori.schema import Severity
@@ -317,6 +319,50 @@ class McpRuleDocument(BaseModel):
         return self
 
 
+def _host_entry(value: str) -> str:
+    entry = value.lower().rstrip(".")
+    bare = entry.removeprefix("*.")
+    if not bare or "*" in bare or not all(part for part in bare.split(".")):
+        msg = "a host name, an IP address or *.example.com"
+        raise ValueError(msg)
+    if not all(c.isalnum() or c in ".-:" for c in bare):
+        msg = "a host name, an IP address or *.example.com"
+        raise ValueError(msg)
+    return entry
+
+
+def _agent_name(value: str) -> str:
+    if value.lower() not in NETWORK_AGENT_NAMES:
+        msg = f"one of {', '.join(sorted(NETWORK_AGENT_NAMES))}"
+        raise ValueError(msg)
+    return value.lower()
+
+
+_Host = Annotated[str, Field(min_length=1, max_length=253), AfterValidator(_host_entry)]
+NetworkMode = Literal["open", "ask", "allowlist"]
+
+
+class NetworkAgentDocument(BaseModel):
+    """``guard.network.agents[]``: one agent's mode and extra hosts (step 53a)."""
+
+    model_config = _CONFIG
+
+    agent: Annotated[str, Field(min_length=1, max_length=40), AfterValidator(_agent_name)]
+    mode: NetworkMode | None = None
+    allow: Annotated[tuple[_Host, ...], Field(max_length=500)] = ()
+
+
+class NetworkDocument(BaseModel):
+    """``guard.network``: where agents' commands may connect (step 53a)."""
+
+    model_config = _CONFIG
+
+    mode: NetworkMode = "ask"
+    builtin_hosts: bool = True
+    allow: Annotated[tuple[_Host, ...], Field(max_length=500)] = ()
+    agents: Annotated[tuple[NetworkAgentDocument, ...], Field(max_length=50)] = ()
+
+
 class GuardDocument(BaseModel):
     """``guard``: the AI-agent guard's limits (steps 48 to 50)."""
 
@@ -327,6 +373,7 @@ class GuardDocument(BaseModel):
     snapshots: SnapshotsDocument = SnapshotsDocument()
     secrets: SecretsDocument = SecretsDocument()
     mcp: Annotated[tuple[McpRuleDocument, ...], Field(max_length=500)] = ()
+    network: NetworkDocument = NetworkDocument()
 
 
 class AllowDocument(EntryDocument):
@@ -434,6 +481,10 @@ class Policy:
     guard_snapshot_keep_days: int = DEFAULT_SNAPSHOT_KEEP_DAYS
     guard_secret_allow_paths: tuple[str, ...] = ()
     guard_mcp_rules: tuple[McpRule, ...] = ()
+    guard_network_mode: str = "ask"
+    guard_network_builtin: bool = True
+    guard_network_allow: tuple[str, ...] = ()
+    guard_network_agents: tuple[NetworkRule, ...] = ()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:
