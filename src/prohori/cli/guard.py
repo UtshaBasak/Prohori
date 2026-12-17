@@ -55,7 +55,7 @@ from prohori.endpoint.guard import staging as staging_module
 from prohori.endpoint.guard.classify import classify
 from prohori.endpoint.guard.decide import FileCounter, check_commands
 from prohori.endpoint.guard.destinations import allowed as host_allowed
-from prohori.endpoint.guard.hook import POLICY_FILE, breaker_for, installed_settings
+from prohori.endpoint.guard.hook import POLICY_FILE, breaker_for, git_top, installed_settings
 from prohori.endpoint.guard.model import combine
 from prohori.endpoint.guard.settings import GuardSettings
 from prohori.endpoint.guard.shell import Command, parse
@@ -166,6 +166,13 @@ def check_cmd(
             "cline; default: the policy's general mode).",
         ),
     ] = "",
+    project: Annotated[
+        Path | None,
+        typer.Option(
+            "--project",
+            help="The agent's project folder: writes outside it are asked about (default: none).",
+        ),
+    ] = None,
     output_format: FormatOption = OutputFormat.TABLE,
 ) -> None:
     """Show the guard's decision for COMMAND. Exit code 0: no objection; 3: ask or deny.
@@ -176,7 +183,11 @@ def check_cmd(
     """
     settings = _settings(policy)
     env = Environment.from_os(
-        cwd=str(cwd) if cwd else None, extra_protected=settings.extra_protected
+        cwd=str(cwd) if cwd else None,
+        extra_protected=settings.extra_protected,
+        project=str(project) if project else "",
+        boundary=settings.boundary_mode,
+        boundary_allow=settings.boundary_allow,
     )
     chosen = shell or _default_shell()
     text = " ".join(command)
@@ -324,7 +335,13 @@ def exec_cmd(
     """
     settings = installed_settings()
     folder = str(cwd) if cwd else None
-    env = Environment.from_os(cwd=folder, extra_protected=settings.extra_protected)
+    env = Environment.from_os(
+        cwd=folder,
+        extra_protected=settings.extra_protected,
+        project=git_top(folder or str(Path.cwd())),
+        boundary=settings.boundary_mode,
+        boundary_allow=settings.boundary_allow,
+    )
     chosen = shell or _default_shell()
     if len(command) == 1:
         line, argv = command[0], _shell_argv(chosen, command[0])

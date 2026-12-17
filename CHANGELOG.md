@@ -141,13 +141,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sends an `agent` audit record with the agent and the hosts; `prohori guard destinations`
   lists them per session; `prohori guard check --agent NAME` shows them. The MCP proxy refuses
   calls whose arguments hold a password or key.
+- The project-folder boundary (ADR-0092): the guard asks before an agent writes or deletes
+  outside its project folder (new check `outside-project`; policy `guard.boundary`: `off`,
+  `ask` by default, `deny`, and `allow_paths`). The project folder is the one the agent names
+  to its hooks, otherwise the session's first folder, widened to its git work tree; temporary
+  folders, package caches and the agents' own folders are allowed. `prohori guard check
+  --project DIR` shows it. Settings files that redirect traffic (`.curlrc`, `.npmrc`,
+  `pip.ini`, `.gitconfig`, `~/.ssh/config`, ...) are judged by the network mode when written,
+  and Gemini CLI's and Cline's web fetches are checked like commands.
 
 ### Changed
 
+- The guard now asks before an agent writes outside its project folder (the default `ask`
+  boundary); agents that cannot ask get a refusal. Set `guard.boundary.mode: off` for the
+  earlier behaviour.
 - The guard now asks before an agent's command connects to a host outside its network
   allow-list (the default `ask` mode); agents that cannot ask (Cursor, Codex CLI, Cline, a
   `bypassPermissions` session) get a refusal. Set `guard.network.mode: open` in the policy for
   the earlier behaviour. Agent records with hosts need the service of this version.
+- `prohori guard hook-config --agent gemini` now includes `web_fetch`; print it again for
+  Gemini CLI.
 - `prohori guard hook-config` now runs the guard before `WebFetch` too, so the `allowlist`
   network mode can refuse fetches; print it again and merge it into Claude Code's settings.
 - The built-in protected folders now include the `.aws`, `.azure`, `.config\gcloud`, `.kube`,

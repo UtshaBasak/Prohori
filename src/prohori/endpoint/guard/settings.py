@@ -62,6 +62,12 @@ NETWORK_AGENT_NAMES = frozenset(
 )
 
 
+#: The project-folder boundary (step 53b): ``off``; ``ask`` before a write or delete outside the
+#: agent's project folder; ``deny`` refuses it.
+BOUNDARY_MODES = ("off", "ask", "deny")
+DEFAULT_BOUNDARY_MODE = "ask"
+
+
 @dataclass(frozen=True)
 class NetworkRule:
     """``guard.network.agents[]``: one agent's own mode and extra hosts."""
@@ -91,6 +97,9 @@ class GuardSettings:
     network_builtin: bool = True
     network_allow: tuple[str, ...] = ()
     network_agents: tuple[NetworkRule, ...] = ()
+    #: Writes outside the agent's project folder (step 53b).
+    boundary_mode: str = DEFAULT_BOUNDARY_MODE
+    boundary_allow: tuple[str, ...] = ()
 
 
 DEFAULT_SETTINGS = GuardSettings()

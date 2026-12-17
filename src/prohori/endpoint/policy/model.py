@@ -363,6 +363,20 @@ class NetworkDocument(BaseModel):
     agents: Annotated[tuple[NetworkAgentDocument, ...], Field(max_length=50)] = ()
 
 
+class BoundaryDocument(BaseModel):
+    """``guard.boundary``: writes outside the agent's project folder (step 53b)."""
+
+    model_config = _CONFIG
+
+    # YAML reads a bare ``off`` as false.
+    mode: Annotated[
+        Literal["off", "ask", "deny"], BeforeValidator(lambda v: "off" if v is False else v)
+    ] = "ask"
+    allow_paths: Annotated[
+        tuple[Annotated[str, Field(min_length=1, max_length=400)], ...], Field(max_length=100)
+    ] = ()
+
+
 class GuardDocument(BaseModel):
     """``guard``: the AI-agent guard's limits (steps 48 to 50)."""
 
@@ -374,6 +388,7 @@ class GuardDocument(BaseModel):
     secrets: SecretsDocument = SecretsDocument()
     mcp: Annotated[tuple[McpRuleDocument, ...], Field(max_length=500)] = ()
     network: NetworkDocument = NetworkDocument()
+    boundary: BoundaryDocument = BoundaryDocument()
 
 
 class AllowDocument(EntryDocument):
@@ -485,6 +500,8 @@ class Policy:
     guard_network_builtin: bool = True
     guard_network_allow: tuple[str, ...] = ()
     guard_network_agents: tuple[NetworkRule, ...] = ()
+    guard_boundary_mode: str = "ask"
+    guard_boundary_allow: tuple[str, ...] = ()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

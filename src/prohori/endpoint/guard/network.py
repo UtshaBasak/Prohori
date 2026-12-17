@@ -9,7 +9,8 @@ for every agent, ``agents[]`` for one):
   about, and secrets are still refused, as before).
 - ``ask`` (the default): a command that connects to a host not on the allow-list is asked
   about. Where the agent cannot ask (Cursor, Codex CLI, Cline, a session that skips prompts),
-  that means refused. ``WebFetch`` is only recorded here: Claude Code asks before it fetches
+  that means refused. Web fetches (``WebFetch``, and Gemini CLI's and Cline's, step 53b) are
+  only recorded here: the agent asks before it fetches
   from a new site itself.
 - ``allowlist``: such a command, or a ``WebFetch`` of such a host, is refused.
 
@@ -33,8 +34,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from prohori.endpoint.guard.classify import classify
-from prohori.endpoint.guard.destinations import Destination, allowed, host_of, loopback
-from prohori.endpoint.guard.model import Check, Finding, Verdict
+from prohori.endpoint.guard.destinations import (
+    Destination,
+    allowed,
+    host_of,
+    loopback,
+    settings_file,
+    settings_text,
+)
+from prohori.endpoint.guard.model import Check, Finding, PathKind, Verdict
 from prohori.endpoint.guard.settings import AGENT_ALIASES, NETWORK_MODES, GuardSettings
 from prohori.endpoint.guard.shell import Shell, parse
 
@@ -110,14 +118,57 @@ def call_destinations(tool_name: str, tool_input: Mapping[str, Any]) -> list[Des
         command = tool_input.get("command")
         if isinstance(command, str):
             found = classify(parse(command, _SHELL_TOOLS[tool_name])).destinations
+            found += _settings_writes(command, _SHELL_TOOLS[tool_name])
     elif tool_name in _URL_TOOLS:
         url = tool_input.get(_URL_TOOLS[tool_name])
         if isinstance(url, str) and url:
             found = [Destination(host_of(url), tool_name)]
+    elif tool_name == "Fetch":
+        urls = tool_input.get("urls")
+        listed = [u for u in urls if isinstance(u, str)] if isinstance(urls, list) else []
+        found = [Destination(host_of(u), "a web fetch") for u in listed]
+        if not found:
+            unread = "a web fetch names no address Prohori can read"
+            found = [Destination(None, "a web fetch", unread)]
+    elif tool_name in _FILE_TOOLS:
+        found = _settings_edit(tool_name, tool_input)
     unique: dict[str | None, Destination] = {}
     for destination in found:
         unique.setdefault(destination.host, destination)
     return list(unique.values())
+
+
+_FILE_TOOLS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path"}
+
+
+def _settings_writes(command: str, shell: Shell) -> list[Destination]:
+    """A shell command that writes a settings file which redirects traffic (``echo proxy=...
+    >> ~/.curlrc``): what it writes is not known, so where it points is not either."""
+    return [
+        Destination(
+            None,
+            op.by or "a command",
+            f"{op.by or 'a command'} writes {op.target}, which sets where later commands "
+            "connect, and what it writes cannot be read",
+        )
+        for op in classify(parse(command, shell)).paths
+        if op.kind is PathKind.WRITE and settings_file(op.target)
+    ]
+
+
+def _settings_edit(tool_name: str, tool_input: Mapping[str, Any]) -> list[Destination]:
+    """A file tool writing a settings file that redirects traffic: the hosts in the new text."""
+    path = tool_input.get(_FILE_TOOLS[tool_name])
+    if not isinstance(path, str) or not settings_file(path):
+        return []
+    texts = [tool_input.get("content"), tool_input.get("new_string")]
+    edits = tool_input.get("edits")
+    for edit in edits if isinstance(edits, list) else []:
+        if isinstance(edit, Mapping):
+            texts.append(edit.get("new_string"))
+    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    by = f"{tool_name} {name}"
+    return [d for text in texts if isinstance(text, str) for d in settings_text(text, by)]
 
 
 @dataclass(frozen=True)
@@ -132,7 +183,7 @@ def check(
 ) -> NetworkCheck:
     """Findings about where the call connects, under the agent's network mode."""
     found = call_destinations(tool_name, tool_input)
-    return judge(found, settings, agent, fetch=tool_name in _URL_TOOLS)
+    return judge(found, settings, agent, fetch=tool_name in (*_URL_TOOLS, "Fetch"))
 
 
 def judge(
@@ -149,8 +200,10 @@ def judge(
     findings: list[Finding] = []
     for destination in found:
         if verdict is Verdict.ASK and fetch:
-            continue  # Claude Code asks before it fetches from a new site itself
-        if destination.host is None:
+            continue  # the agent asks before it fetches from a new site itself
+        if destination.host is None and destination.reason:
+            reason = destination.reason
+        elif destination.host is None:
             reason = (
                 f"{destination.by} connects to a host Prohori cannot read (a variable or a "
                 "command's output)"

@@ -31,7 +31,12 @@ CREATE INDEX IF NOT EXISTS actions_session_at ON actions (session, at);
 CREATE TABLE IF NOT EXISTS pauses (
     session TEXT PRIMARY KEY, since REAL NOT NULL, reason TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS folders (
+    session TEXT PRIMARY KEY, folder TEXT NOT NULL, since REAL NOT NULL
+);
 """
+#: A session's first folder is kept this long (step 53b).
+FOLDER_DAYS = 30
 
 
 class BreakerBusyError(Exception):
@@ -131,6 +136,30 @@ class Breaker:
 
         result = self._run(work)
         return result if isinstance(result, Pause) else None
+
+    def first_folder(self, session: str, folder: str, now: float | None = None) -> str:
+        """The folder ``session`` started in: ``folder`` when it is new, else the one recorded
+        (the project folder of step 53b)."""
+        moment = time.time() if now is None else now
+
+        def work(db: sqlite3.Connection) -> str:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute("DELETE FROM folders WHERE since < ?", (moment - FOLDER_DAYS * 86400,))
+                db.execute(
+                    "INSERT OR IGNORE INTO folders VALUES (?, ?, ?)", (session, folder, moment)
+                )
+                (found,) = db.execute(
+                    "SELECT folder FROM folders WHERE session = ?", (session,)
+                ).fetchone()
+                db.execute("COMMIT")
+                return str(found)
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise
+
+        result = self._run(work)
+        return result if isinstance(result, str) else folder
 
     def resume(self, session: str | None = None) -> int:
         """End one session's pause, or every pause; how many ended."""

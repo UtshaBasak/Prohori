@@ -157,8 +157,8 @@ def judge_path(
         deep = op.recursive or wildcard is not Wildcard.NONE
         if counter and deep and not any(f.verdict is Verdict.DENY for f in found):
             found.extend(_bulk(counter, path, by))
-        return found
-    findings = []
+        return found + _outside(op, env, base, by)
+    findings = _outside(op, env, base, by)
     for area, folder in env.areas(base):
         verdict = _AREA_VERDICTS[area][1 if op.kind is PathKind.WRITE else 2]
         if verdict is None:
@@ -167,6 +167,19 @@ def judge_path(
         reason = f"{by}{verb} {folder}, {_AREA_WORDS[area]}"
         findings.append(Finding(_check_for(op.kind, area), verdict, reason))
     return findings
+
+
+def _outside(op: PathOp, env: Environment, path: str, by: str) -> list[Finding]:
+    """A write or delete outside the agent's project folder (step 53b)."""
+    if op.kind is PathKind.READ:
+        return []
+    project = env.outside_project(path)
+    if project is None:
+        return []
+    verb = "deletes" if op.kind is PathKind.DELETE else "writes"
+    verdict = Verdict.DENY if env.boundary == "deny" else Verdict.ASK
+    reason = f"{by}{verb} {path}, outside the project folder {project}"
+    return [Finding(Check.OUTSIDE_PROJECT, verdict, reason)]
 
 
 def _bulk(counter: FileCounter, path: str, by: str) -> list[Finding]:
