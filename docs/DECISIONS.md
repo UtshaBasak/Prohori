@@ -4657,20 +4657,28 @@ Protection in block or audit mode, DNS over HTTPS off and the outbound default s
 - **A complement of blocks:** outbound block rules for the agent's program over every address
   except the allow-list's and loopback, at most 200 ranges per rule (the values reach
   PowerShell in one environment variable, which holds at most 32,767 characters).
-  Block rules win over allow rules in Windows Firewall, which is why "allow these" is written as
-  "block the rest".
+  An explicit block rule wins over a conflicting allow rule in Windows Firewall (Microsoft's
+  "Windows Firewall rules" page; not tested with traffic here, as in ADR-0065), which is why
+  "allow these" is written as "block the rest".
 - **Per program, not per tree:** one set of rules per agent program, shared by its sessions;
   none for agents run by a runtime (`node`, `python`, ...), since the rule would hit every
   program of that runtime, and none for Windows' own programs. The status and the audit log say
   why. Programs the agent starts are left to the guard and the 53c alerts.
 - **Addresses resolved by the service:** on a thread of its own, every 10 minutes; a rule is
-  placed only once every name has an answer, renewed before it expires (30 minutes) and
-  whenever the addresses change. Wildcard entries match no address. Names are not probed for
+  placed only once every name has an answer, renewed every 20 minutes and whenever the
+  addresses change, new rules before old ones are removed. Wildcard entries match no address,
+  except the built-in ones, which stand for a fixed list of known names.
+- **The firewall work runs on a thread** (PowerShell takes a second or more per call, and the
+  service's lock must not wait for it, as step 52c learned), and nothing is asked of the
+  firewall while no agent can be in the `allowlist` mode. At stop only the rules held are
+  removed; a release also sweeps the group for this component's rules. Names are not probed for
   dynamic keyword support: the settings they need are not Prohori's to change.
 - **Removal:** when the agent's last process ends (checked every 5 seconds), when the service
   stops, and on `release --all`, which pauses the rules until the policy is loaded again, so a
-  user can always get out (R7). Rules left by an earlier run are removed at the first check; the
-  recovery script removes the whole group.
+  user can always get out (R7). The rules are not in the response journal, so an uninstall with
+  the service stopped removes them by name too. Windows Firewall rules never expire by
+  themselves; rules left by an earlier run are removed at the first check, and the recovery
+  script removes the whole group.
 - **Audit:** a new record kind, `agent_network` (added, renewed, removed, not limited, failed).
 
 **Consequences.** An agent with its own program in the `allowlist` mode cannot reach other
