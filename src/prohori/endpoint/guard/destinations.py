@@ -44,6 +44,8 @@ class Destination:
 
     host: str | None
     by: str
+    #: Why this counts, when the usual "connects to" does not say it (a settings file).
+    reason: str = ""
 
 
 #: An address with a scheme, anywhere in a word (``--url=https://...``, ``@{Uri='https://...'}``).
@@ -377,6 +379,53 @@ def destinations(name: str, args: list[str], command: Command) -> list[Destinati
     if first.lower().startswith("$env:"):  # PowerShell: $env:HTTPS_PROXY = '...'
         return found + _settings(["".join(command.argv)[5:]], "$env:")
     return _unique(found + _program(name, args, command, by))
+
+
+#: Settings files that send later commands' traffic somewhere: proxies, registries, package
+#: indexes, ssh jump hosts (step 53b). Compared by name, in lower case.
+SETTINGS_FILES = frozenset(
+    {
+        ".curlrc",
+        "_curlrc",
+        ".wgetrc",
+        "_wgetrc",
+        ".npmrc",
+        ".yarnrc",
+        ".yarnrc.yml",
+        "pip.ini",
+        "pip.conf",
+        ".pydistutils.cfg",
+        "uv.toml",
+        ".gitconfig",
+    }
+)
+_SETTING_LINE = re.compile(r"^\s*([A-Za-z][\w.@:/-]*)\s*(?:=|:|\s)\s*(.+?)\s*$")
+_SSH_HOSTS = frozenset({"proxyjump", "hostname"})
+
+
+def settings_file(path: str) -> bool:
+    """Whether ``path`` is a settings file that redirects later commands' traffic: one of
+    :data:`SETTINGS_FILES`, or ``.ssh/config``."""
+    parts = re.split(r"[\\/]", path.lower())
+    return parts[-1] in SETTINGS_FILES or parts[-2:] == [".ssh", "config"]
+
+
+def settings_text(text: str, by: str) -> list[Destination]:
+    """Where a settings file's text sends traffic: its addresses, and the values of its proxy,
+    registry, index and jump-host settings (``ProxyCommand`` cannot be read)."""
+    found = _found(_urls([text]), by)
+    for line in text.splitlines()[:5000]:
+        match = _SETTING_LINE.match(line)
+        if not match:
+            continue
+        key, value = match.group(1), match.group(2).strip().strip("'\"")
+        if key.lower() in _SSH_HOSTS:
+            found += _found(value.split(","), by)
+        elif key.lower() in ("proxycommand", "localcommand"):
+            found.append(Destination(None, by))
+        elif not _URL.match(value):
+            found += _settings([f"{key}={value}"], by)
+    return _unique(found)
 
 
 def _unique(found: list[Destination]) -> list[Destination]:

@@ -163,6 +163,8 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_network_agents=tuple(
             NetworkRule(a.agent, a.mode, a.allow) for a in top.guard.network.agents
         ),
+        guard_boundary_mode=top.guard.boundary.mode,
+        guard_boundary_allow=top.guard.boundary.allow_paths,
     )
     return policy, []
 

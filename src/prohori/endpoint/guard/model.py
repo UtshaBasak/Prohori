@@ -43,6 +43,7 @@ class Check(StrEnum):
     AGENT_FILES = "agent-files"
     SECRET = "secret"  # noqa: S105 - the check's name, not a password
     DESTINATION = "new-destination"
+    OUTSIDE_PROJECT = "outside-project"
 
 
 @dataclass(frozen=True)

@@ -556,20 +556,65 @@ def context(payload: Mapping[str, Any]) -> Context:
     """Where the call runs: the payload's working folder, this user, the installed policy."""
     cwd = payload.get("cwd")
     settings = installed_settings()
+    breaker = breaker_for(settings)
+    folder = cwd if isinstance(cwd, str) and cwd else None
     env = Environment.from_os(
-        cwd=cwd if isinstance(cwd, str) and cwd else None,
+        cwd=folder,
         extra_protected=settings.extra_protected,
+        project=project_folder(payload, breaker, folder),
+        boundary=settings.boundary_mode,
+        boundary_allow=settings.boundary_allow,
     )
     limit = settings.bulk_delete_files
     return Context(
         env=env,
         settings=settings,
-        breaker=breaker_for(settings),
+        breaker=breaker,
         counter=FileCounter(limit, lambda path: staging.count_files(path, limit)),
         snapshots=SnapshotStore(registry=registry_module.system_registry()),
         report=record.send,
         integrity=agentfiles.IntegrityStore(),
     )
+
+
+#: Variables in which agents tell their hooks the project folder: Claude Code, and Gemini CLI.
+PROJECT_VARIABLES = ("CLAUDE_PROJECT_DIR", "GEMINI_PROJECT_DIR")
+
+
+def project_folder(
+    payload: Mapping[str, Any],
+    breaker: Breaker | None,
+    cwd: str | None,
+    environ: Mapping[str, str] | None = None,
+) -> str:
+    """The agent's project folder (step 53b): what the agent names in its hook's environment,
+    otherwise the folder the session started in (kept per session, so a ``cd`` later does not
+    move it), widened to the git work tree around it. Empty when not known."""
+    variables = os.environ if environ is None else environ
+    folder = next((variables[n] for n in PROJECT_VARIABLES if variables.get(n)), "")
+    session = payload.get("session_id")
+    if not folder and cwd:
+        folder = cwd
+        if breaker is not None and isinstance(session, str) and session:
+            with contextlib.suppress(BreakerBusyError, BreakerResetError, OSError):
+                folder = breaker.first_folder(session, cwd)
+    return git_top(folder) if folder else ""
+
+
+def git_top(folder: str, home: str | None = None) -> str:
+    """The git work tree ``folder`` is in (a folder with ``.git`` above it), or ``folder``. The
+    home folder and a drive's root are never taken: they are not a project."""
+    home_folder = os.path.normcase(str(Path(home or Path.home()).absolute()))
+    current = Path(folder).absolute()
+    for _ in range(32):
+        if (current / ".git").exists():
+            if os.path.normcase(str(current)) == home_folder or current.parent == current:
+                return folder
+            return str(current)
+        if current.parent == current:
+            break
+        current = current.parent
+    return folder
 
 
 def breaker_for(settings: GuardSettings) -> Breaker:
@@ -606,6 +651,8 @@ def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
         network_builtin=policy.guard_network_builtin,
         network_allow=policy.guard_network_allow,
         network_agents=policy.guard_network_agents,
+        boundary_mode=policy.guard_boundary_mode,
+        boundary_allow=policy.guard_boundary_allow,
     )
 
 

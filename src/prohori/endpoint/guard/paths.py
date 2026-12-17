@@ -67,6 +67,33 @@ class Area(StrEnum):
     WIRING = "guard wiring"
 
 
+#: Places outside the project folder an agent's work normally writes to (step 53b): package
+#: caches and the agents' own folders. The temporary folders are added from the environment.
+OUTSIDE_ALLOWED = (
+    "%USERPROFILE%\\.cache",
+    "%USERPROFILE%\\.npm",
+    "%APPDATA%\\npm",
+    "%APPDATA%\\npm-cache",
+    "%LOCALAPPDATA%\\npm-cache",
+    "%LOCALAPPDATA%\\pip",
+    "%LOCALAPPDATA%\\uv",
+    "%LOCALAPPDATA%\\pnpm",
+    "%LOCALAPPDATA%\\Yarn",
+    "%USERPROFILE%\\.cargo",
+    "%USERPROFILE%\\.rustup",
+    "%USERPROFILE%\\go",
+    "%USERPROFILE%\\.m2",
+    "%USERPROFILE%\\.gradle",
+    "%USERPROFILE%\\.nuget",
+    "%USERPROFILE%\\.bun",
+    "%USERPROFILE%\\.claude",
+    "%USERPROFILE%\\.cursor",
+    "%USERPROFILE%\\.gemini",
+    "%USERPROFILE%\\.codex",
+    "%USERPROFILE%\\.cline",
+)
+
+
 @dataclass(frozen=True)
 class Environment:
     """What the guard knows about where a command runs."""
@@ -80,10 +107,22 @@ class Environment:
     #: False after a ``cd`` to a folder only known when the command runs: relative paths are
     #: then unknown too.
     cwd_known: bool = True
+    #: The agent's project folder (step 53b); empty: no boundary.
+    project: str = ""
+    #: ``ask`` or ``deny`` for a write or delete outside the project folder (``off``: none).
+    boundary: str = "ask"
+    #: The policy's ``guard.boundary.allow_paths``: more places outside the project allowed.
+    boundary_allow: tuple[str, ...] = ()
 
     @classmethod
     def from_os(
-        cls, cwd: str | None = None, extra_protected: tuple[str, ...] = ()
+        cls,
+        cwd: str | None = None,
+        extra_protected: tuple[str, ...] = (),
+        *,
+        project: str = "",
+        boundary: str = "ask",
+        boundary_allow: tuple[str, ...] = (),
     ) -> "Environment":
         windows = sys.platform == "win32"
         home = os.environ.get("USERPROFILE" if windows else "HOME") or str(Path.home())
@@ -93,6 +132,9 @@ class Environment:
             variables=dict(os.environ),
             windows=windows,
             extra_protected=extra_protected,
+            project=project,
+            boundary=boundary,
+            boundary_allow=boundary_allow,
         )
 
     def variable(self, name: str) -> str | None:
@@ -211,6 +253,28 @@ class Environment:
         paths = [self.resolve(p) for p in found if p]
         return [p for p in paths if p]
 
+    def project_path(self) -> str | None:
+        """The project folder, resolved; ``None`` when there is no boundary."""
+        if not self.project or self.boundary == "off":
+            return None
+        return self._normalise(self.project, self.home)
+
+    def outside_project(self, path: str) -> str | None:
+        """The project folder when ``path`` is outside it and outside the places an agent's
+        work normally writes to (temporary folders, package caches, the agents' own folders,
+        the policy's ``allow_paths``); otherwise ``None``."""
+        project = self.project_path()
+        if project is None or self.under(path, project):
+            return None
+        templates = OUTSIDE_ALLOWED if self.windows else _posix_templates(OUTSIDE_ALLOWED)
+        allowed = [*self.temp_paths(), *map(self._template, templates)]
+        allowed += [self.resolve(p, base=self.home) for p in self.boundary_allow]
+        if not self.windows:
+            allowed.append("/tmp")  # noqa: S108 - a place, not a file this writes
+        if any(folder and self.under(path, folder) for folder in allowed):
+            return None
+        return project
+
     def under(self, path: str, folder: str) -> bool:
         """Whether ``path`` is ``folder`` or inside it."""
         sep = self.sep()
@@ -251,6 +315,11 @@ class Environment:
 
     def parent(self, path: str) -> str:
         return str((ntpath if self.windows else posixpath).dirname(path))
+
+
+def _posix_templates(templates: tuple[str, ...]) -> tuple[str, ...]:
+    """The home-folder entries of ``templates`` (``%APPDATA%`` and the like are Windows only)."""
+    return tuple(t for t in templates if t.startswith("%USERPROFILE%"))
 
 
 def _absolute(path: str) -> bool:

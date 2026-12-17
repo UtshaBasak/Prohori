@@ -202,7 +202,17 @@ def cursor_answer(verdict: Verdict | None, reason: str) -> Answer:
 
 #: Gemini CLI's built-in tools the guard checks (``search_file_content`` is ``grep_search``'s
 #: older name).
-GEMINI_TOOLS = "run_shell_command|write_file|replace|read_file|grep_search|search_file_content|glob"
+GEMINI_TOOLS = (
+    "run_shell_command|write_file|replace|read_file|grep_search|search_file_content|glob|web_fetch"
+)
+#: Addresses in a fetch tool's text (Gemini CLI's ``web_fetch`` takes them inside a prompt).
+_FETCH_URL = re.compile(r"(?i)\bhttps?://[^\s'\"<>`)\]]+")
+
+
+def fetch_call(urls: list[str], session: str, cwd: str | None) -> dict[str, Any]:
+    """A web fetch in the guard's own shape (``Fetch``, step 53b): the addresses, or none when
+    the tool's input named none the guard could read."""
+    return _claude("Fetch", {"urls": list(dict.fromkeys(urls))[:20]}, session, cwd)
 
 
 def gemini(payload: Mapping[str, Any], windows: bool) -> Call | None:
@@ -215,6 +225,10 @@ def gemini(payload: Mapping[str, Any], windows: bool) -> Call | None:
     session = _session(Agent.GEMINI, payload.get("session_id"))
     cwd = _text(payload.get("cwd"))
     name = payload.get("tool_name")
+    if name == "web_fetch":
+        url = _text(tool_input.get("url"))
+        urls = [url] if url else _FETCH_URL.findall(_text(tool_input.get("prompt")) or "")
+        return Call(fetch_call(urls, session, cwd), True)
     if name == "run_shell_command":
         command = _text(tool_input.get("command"))
         if command is None:
@@ -370,6 +384,11 @@ def cline(payload: Mapping[str, Any], windows: bool) -> Call | None:
     session = _session(Agent.CLINE, payload.get("taskId"))
     cwd = _first_root(payload.get("workspaceRoots"), windows)
     name = data.get("toolName")
+    if name in ("web_fetch", "fetch_web_content"):
+        # fetch_web_content takes requests[].url; web_fetch's field is not documented, so every
+        # address in the parameters counts (they can arrive as JSON text).
+        urls = _FETCH_URL.findall(json.dumps(raw if raw is not None else {}))
+        return Call(fetch_call(urls, session, cwd), False)
     if name == "execute_command":
         command = _text(params.get("command"))
         if command is None:
