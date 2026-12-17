@@ -199,6 +199,16 @@ class OperatingSystem(Protocol):
         there are more than ``limit``. Links, junctions and :data:`SKIPPED_FOLDERS` are not
         entered; files with more than one name (hard links) are left out."""
 
+    def copy_into(self, source: str, destination: str, root: str) -> None:
+        """Copy ``source`` to ``destination`` under ``root`` without following a link: missing
+        folders are made one at a time, the new file is opened before anything is written, and
+        its real place is checked to be under ``root``; otherwise :class:`NotPermittedError`
+        and nothing is written. The destination must not exist."""
+
+    def remove_within(self, path: str, root: str) -> None:
+        """Delete a file Prohori put under ``root``, after checking its real place is under
+        ``root`` (:class:`NotPermittedError` if not; nothing happens if it is gone)."""
+
     def crosses_link(self, root: str, path: str) -> bool:
         """Whether ``root``, or any folder between it and ``path``, is a link or junction, or
         ``path`` is not under ``root`` (a file put back there could land somewhere else)."""

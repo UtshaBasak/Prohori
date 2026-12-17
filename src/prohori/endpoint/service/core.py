@@ -392,6 +392,8 @@ class ServiceCore:
         for response in self.path.feed(events):
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
+        if self.attribution is not None:
+            self.engine.restore_late_deletes()
 
     # ------------------------------------------------------------------ MCP proxy alerts
 

@@ -149,6 +149,8 @@ class ResponseEngine:
         self._proposal_count = 0
         #: (action, agent tree) -> (journal id, files the tree had deleted then)
         self._agent_done: dict[tuple[Action, str], tuple[str, int]] = {}
+        #: The alert each tree's files were put back for, to put back late deletes too.
+        self._restored_for: dict[str, tuple[Alert, timedelta]] = {}
         report = verify(audit.directory, key=audit.key, copy_dir=audit.copy_dir)
         #: Why the journal in the audit log is not trusted (empty: it is).
         self.journal_problems = tuple(p.message for p in report.problems)
@@ -181,7 +183,7 @@ class ResponseEngine:
                 results.append(self._propose(alert, action, ttl))
                 continue
             result = self._execute(alert, action, ttl, approved=False)
-            self._note_agent_action(alert, action, result)
+            self._note_agent_action(alert, action, result, ttl)
             results.append(result)
         return Handled(tuple(results), tuple(raised))
 
@@ -214,10 +216,36 @@ class ResponseEngine:
             return f"no file deleted since {action_id} put files back"
         return None
 
-    def _note_agent_action(self, alert: Alert, action: Action, result: Result) -> None:
+    def _note_agent_action(
+        self, alert: Alert, action: Action, result: Result, ttl: timedelta = DEFAULT_TTL
+    ) -> None:
         if action.target is Target.AGENT and result.status is Status.DONE:
             key = alert.entities.get(f"extra.{ROOT_FIELD}", "").strip()
             self._agent_done[action, key] = (result.id, self._deleted(key))
+            if action is Action.RESTORE_AGENT_FILES:
+                self._restored_for[key] = (alert, ttl)
+
+    def restore_late_deletes(self) -> list[Result]:
+        """Put back files a frozen tree deleted whose events came after the last restore.
+
+        The sensors report deletes up to a second or two late, so a tree frozen on its first
+        alert has often deleted more by then, too few for another alert. Only while the tree's
+        freeze is in effect: a running agent's later deletes wait for their own alert.
+        """
+        results: list[Result] = []
+        for key, (alert, ttl) in list(self._restored_for.items()):
+            frozen = self._agent_done.get((Action.SUSPEND_AGENT_TREE, key))
+            record = self.actions.get(frozen[0]) if frozen else None
+            if record is None or not record.in_effect:
+                continue
+            if self._repeat(alert, Action.RESTORE_AGENT_FILES) is not None:
+                continue
+            if self.breaker.tripped or not self.breaker.admit(self.machine.now()):
+                continue
+            result = self._execute(alert, Action.RESTORE_AGENT_FILES, ttl, approved=False)
+            self._note_agent_action(alert, Action.RESTORE_AGENT_FILES, result, ttl)
+            results.append(result)
+        return results
 
     def _propose(self, alert: Alert, action: Action, ttl: timedelta) -> Result:
         self._proposal_count += 1

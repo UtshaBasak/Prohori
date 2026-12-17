@@ -95,6 +95,7 @@ verified ATT&CK tags.
 | PRH-WIN-011 | high | An AI agent's instruction or settings file was tampered with | `prohori.agent_file.tampered` from the service's half-hourly look at the agent's files (experimental) |
 | PRH-WIN-012 | high | An MCP server's tools changed after approval | `prohori.mcp.server_suspended` from the MCP proxy, through the service (experimental) |
 | PRH-WIN-013 | high | An AI agent's processes deleted many files | 100 `file.deleted` events within a minute from one agent's process tree (`extra.agent_root`, from the service's process attribution), rebuildable folders left out (experimental) |
+| PRH-WIN-014 | high | An AI agent's processes changed a key or credential folder | `file.created`, `file.modified` or `file.deleted` from an agent's process tree in `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker` or a Startup folder (experimental) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
@@ -253,11 +254,11 @@ free Event history record; data events (S3 objects, Lambda invocations) are not 
 The `windows_security` parser ([PARSERS.md](PARSERS.md#windows_security)) turns Windows Security
 events into `windows.*` actions, and six rules use them. PRH-WIN-001 to PRH-WIN-004 are scored
 on the simulator's `windows-signin` scenario (default and held-out); PRH-WIN-005 and PRH-WIN-006
-are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-013 watch
+are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-014 watch
 the PC itself; PRH-WIN-008 to PRH-WIN-012 read events the Prohori service makes (its daily
 checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service); its look at the AI agent's files; the MCP
-proxy's suspensions), so their fixtures give events, not log lines. PRH-WIN-013 reads file
-deletes the service has tagged with the AI agent whose process tree made them
+proxy's suspensions), so their fixtures give events, not log lines. PRH-WIN-013 and PRH-WIN-014
+read file events the service has tagged with the AI agent whose process tree made them
 ([ENDPOINT.md](ENDPOINT.md#agents-process-trees)).
 
 - **Thresholds** follow the sign-in rules of the web app and SSH (10 failures in 5 minutes,
@@ -362,6 +363,9 @@ uv run python scripts/verify_attack.py
 | T1580 | Cloud Infrastructure Discovery | AWS-007 |
 | T1087.004 | Account Discovery: Cloud Account | AWS-007 |
 | T1686, T1686.001 | Disable or Modify System Firewall: Cloud Firewall | AWS-008 |
+| T1485 | Data Destruction | AWS-010, WIN-013 |
+| T1098.004 | Account Manipulation: SSH Authorized Keys | WIN-014 |
+| T1547.001 | Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder | WIN-014 |
 
 The Windows rules also use T1110 (WIN-001, WIN-003, WIN-006), T1110.001 (WIN-001), T1110.003
 (WIN-002), T1078 (WIN-003) and T1098 (WIN-004). ATT&CK v20 moved *Clear Windows Event Logs*

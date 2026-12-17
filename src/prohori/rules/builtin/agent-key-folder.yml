@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-014
+title: An AI agent's processes changed a key or credential folder
+status: experimental
+severity: high
+description: >-
+  A process in an AI agent's process tree (the agent or any program it started, followed by the
+  Prohori service) wrote or deleted a file in a folder that holds sign-in keys or cloud
+  credentials (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker`) or in
+  a Startup folder. The guard refuses this to hooked tools; here a script the agent started did
+  it. Reading those files leaves no Sysmon event and is not seen.
+author: Prohori
+tags: [attack.persistence, attack.t1098.004, attack.t1547.001]
+logsource: {category: file}
+detection:
+  changed:
+    event.action: [file.created, file.modified, file.deleted]
+    extra.agent_root|exists: true
+  key_folder:
+    file.path|contains:
+      - \.ssh\
+      - \.aws\
+      - \.azure\
+      - \.config\gcloud\
+      - \.kube\
+      - \.gnupg\
+      - \.docker\
+      - \Start Menu\Programs\Startup\
+  condition: changed and key_folder
+falsepositives:
+  - Setting up a key or cloud sign-in you asked the agent to do
+  - A tool the agent ran that refreshes its own credentials file (cloud command-line tools)
+response: runbooks/agent-key-folder.md

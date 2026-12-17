@@ -26,6 +26,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -272,3 +273,133 @@ def test_sysmon_events_are_alerted_within_a_second(with_sysmon: Setup) -> None:
     late = {c["name"]: c["late"] for c in channels}
     # Late events are counted, not lost: the single-event rule above alerted on every start.
     print(f"late events per channel: {late}; events late for the rules: {_status()['events_late']}")
+
+
+# ---------------------------------------------------------------------- an AI agent's process tree
+
+AGENT_FILES = 300
+#: The fake agent: ``python -m aider`` in its project folder, which Prohori recognises as aider.
+#: It waits while the service copies the folder, then starts ``cmd /c python delete.py``.
+AGENT_MAIN = f"""
+import subprocess, sys, time
+time.sleep(8)
+subprocess.run([{str(SYSTEM32 / "cmd.exe")!r}, "/d", "/c", sys.executable, "delete.py"])
+"""
+DELETER = """
+import pathlib, time
+for path in sorted(pathlib.Path("data").iterdir()):
+    path.unlink()
+    time.sleep(0.02)
+pathlib.Path("done.txt").write_text("every file deleted", encoding="utf-8")
+"""
+AGENT_POLICY = """version: 1
+mode: enforce
+playbooks:
+  - id: agent-mass-delete
+    when: {rule: PRH-WIN-013}
+    do: [suspend_agent_tree, restore_agent_files]
+    mode: enforce
+"""
+
+
+def _records(kind: str) -> list[dict[str, Any]]:
+    return [r for r in read_records(DEFAULT_LAYOUT.audit_dir) if r["kind"] == kind]
+
+
+def _reload(text: str | None) -> None:
+    policy = DEFAULT_LAYOUT.policy_file
+    if text is None:
+        policy.unlink(missing_ok=True)
+    else:
+        policy.write_text(text, encoding="utf-8")
+    answer = pipe.PipeClient().send("reload_policy")
+    assert answer.ok, answer.message
+    assert answer.result["reloaded"], answer.result
+
+
+def _same_bytes(path: Path, data: bytes) -> bool:
+    return path.exists() and path.read_bytes() == data
+
+
+def _done(action: str) -> bool:
+    ids = {r["data"]["id"] for r in _records("action") if r["data"].get("action") == action}
+    return any(
+        r["data"].get("id") in ids and r["data"].get("phase") in {"done", "failed", "refused"}
+        for r in _records("action")
+    )
+
+
+def test_an_agent_tree_deleting_files_is_frozen_and_the_files_come_back(
+    with_sysmon: Setup,
+) -> None:
+    """Step 52d's definition of done: a fake agent's process tree is attributed and contained,
+    through the installed service, Sysmon's delete events and the policy."""
+    import psutil
+
+    shop = Path.home() / f"prohori-agent-live-{os.getpid()}"
+    (shop / "aider").mkdir(parents=True)
+    (shop / "aider" / "__main__.py").write_text(AGENT_MAIN, encoding="utf-8")
+    (shop / "delete.py").write_text(DELETER, encoding="utf-8")
+    (shop / "data").mkdir()
+    contents = {}
+    for number in range(AGENT_FILES):
+        path = shop / "data" / f"file-{number:03d}.txt"
+        path.write_bytes(os.urandom(256))
+        contents[path] = path.read_bytes()
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(AGENT_POLICY)
+    before = len([r for r in _records("alert") if r["data"]["rule"] == "PRH-WIN-013"])
+    started = time.monotonic()
+    agent = subprocess.Popen([sys.executable, "-m", "aider"], cwd=shop)
+    tree: list[psutil.Process] = []
+    try:
+        _wait_for(
+            lambda: (
+                len([r for r in _records("alert") if r["data"]["rule"] == "PRH-WIN-013"]) > before
+            ),
+            seconds=90,
+        )
+        print(f"alerted {time.monotonic() - started:.1f} s after the agent started")
+        _wait_for(lambda: _done("suspend_agent_tree") and _done("restore_agent_files"), 60)
+        for record in _records("action"):
+            if record["data"].get("action") in {"suspend_agent_tree", "restore_agent_files"}:
+                print(json.dumps(record["data"], default=str)[:600])
+        agents = _status()["agents"]
+        print(json.dumps(agents, indent=2, default=str))
+        tree = [psutil.Process(agent.pid), *psutil.Process(agent.pid).children(recursive=True)]
+        states = {f"{p.name()} ({p.pid})": p.status() for p in tree}
+        print(f"the agent's tree: {states}")
+        assert len(tree) >= 3  # the agent, cmd.exe and the deleting python, at least
+        assert set(states.values()) == {psutil.STATUS_STOPPED}
+        assert not (shop / "done.txt").exists()  # frozen before it finished
+        # Deletes Sysmon reported after the first restore are put back as they arrive.
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not all(
+            _same_bytes(p, d) for p, d in contents.items()
+        ):
+            time.sleep(0.5)
+        missing = [p.name for p, data in contents.items() if not _same_bytes(p, data)]
+        assert missing == [], f"{len(missing)} files not back: {missing[:5]}"
+        tree_status = next(t for t in agents["trees"] if t["agent"] == "aider")
+        print(f"deleted before the freeze: {tree_status['deleted']} of {AGENT_FILES}")
+        assert 100 <= tree_status["deleted"] < AGENT_FILES
+        recent = _run(
+            SYSTEM32 / "wevtutil.exe",
+            "qe",
+            SYSMON_CHANNEL,
+            "/q:*[System[(EventID=26) and TimeCreated[timediff(@SystemTime) <= 600000]]]",
+            "/f:xml",
+            check=False,
+        ).stdout
+        print(f"Sysmon delete events (26) in the last 10 minutes: {recent.count('<EventID>26<')}")
+    finally:
+        for process in reversed(tree or [psutil.Process(agent.pid)]):
+            with contextlib.suppress(psutil.Error):
+                process.kill()
+        agent.wait(timeout=30)
+        _reload(old_policy)
+        shutil.rmtree(shop, ignore_errors=True)

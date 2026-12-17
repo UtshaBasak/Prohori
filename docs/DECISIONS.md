@@ -4457,3 +4457,43 @@ copy back, which a process outside the frozen tree could use to redirect a SYSTE
 open by handle and check the final path). The copy runs in the event path, so with restoring
 on an agent's start holds up event processing while up to 256 MB is copied, and the 10 copies
 kept can take about 2.5 GB.
+
+## ADR-0090: Agent process trees on a real PC (step 52, part D)
+
+**Context.** Step 52c followed agents' process trees on FakeOS. On a real PC, Prohori's Sysmon
+configuration logged only deleted programs and scripts, so PRH-WIN-013 saw almost nothing;
+writes to key folders were not logged; and putting files back as SYSTEM had a window between
+the link check and the copy.
+
+**Decision.**
+
+- **Sysmon 26 (deletes, logged only) for users' folders:** any file under `C:\Users`, except
+  `AppData` (caches, browsers, temporary files churn all day) and rebuildable folders
+  (`node_modules`, `.git\objects`, virtual environments, caches), as one `Rule` of
+  `begin with` and `excludes all`. Still no archiving (event 23). Event 11 adds the key and
+  credential folders. A Sysmon set up earlier keeps its configuration until the admin step is
+  run again.
+- **PRH-WIN-014:** a write or delete by an agent's tree in a key or credential folder or a
+  Startup folder. Stateless alerts now copy `extra.agent` and `extra.agent_root` into their
+  entities, so tree actions work on them.
+- **Restores by handle:** `copy_into` makes missing folders one at a time and checks each is
+  not a link, opens the new file exclusively, checks the handle's final path is under the
+  folder, and only then writes; a redirected file is removed. `remove_within` checks the final
+  path before deleting.
+- **Late deletes are put back while the tree is frozen.** The first live run froze the tree
+  after 130 deletes reached the service, but 74 more had happened and were reported after the
+  restore, too few for another alert. Each batch of events now ends with putting back what a
+  frozen tree deleted since the last restore; once the tree is resumed, its deletes wait for
+  their own alert.
+- **The live test goes through the installed service:** a fake agent (`python -m aider`, which
+  Prohori recognises) in a folder under the runner's profile starts `cmd /c python delete.py`,
+  which deletes 300 files; Sysmon reports the deletes, the service alerts, freezes the tree and
+  puts the files back.
+
+**Consequences.** On the runner the tree of five processes was frozen after 201 of 300 deletes
+(one every 20 ms; Sysmon reports about a second late) and all 201 files came back; Sysmon wrote
+270 delete events in ten minutes with the test's included. Deletes outside `C:\Users` or in
+`AppData` are not seen; reads of key files
+leave no event. The live test prints the time to the alert, how many files were deleted before
+the freeze and how many delete events Sysmon wrote, so the volume can be judged. Undoing a
+restore still has a moment between the final-path check and the delete.
