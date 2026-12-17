@@ -325,7 +325,7 @@ declined, or the change was refused, not taken by Windows or failed (the reason 
 ## `prohori guard`
 
 ```bash
-prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [--agent NAME] [-f table|json] COMMAND...
+prohori guard check [--shell bash|powershell|cmd] [--cwd DIR] [--policy FILE] [--agent NAME] [--project DIR] [-f table|json] COMMAND...
 prohori guard destinations --dir DIR [--session ID] [--policy FILE] [-f table|json]
 prohori guard hook-config [--agent claude|cursor|gemini|codex|cline]
 prohori guard exec [--shell bash|powershell|cmd] [--session NAME] [--cwd DIR] -- COMMAND...
@@ -353,7 +353,9 @@ on disk as the hook does, so a large one shows as `bulk-delete`, and secrets in 
 sends or reads are checked as the hook does (`secret`). The hosts the command connects to are
 printed (`connects to:`, and `hosts` in JSON) and judged by the network mode
 (`new-destination`); `--agent` (`claude-code`, `cursor`, `gemini`, `codex`, `cline`) takes that
-agent's mode and hosts from the policy, otherwise the general mode applies. Nothing is run. Exit
+agent's mode and hosts from the policy, otherwise the general mode applies. `--project` is the
+agent's project folder: writes and deletes outside it are asked about (`outside-project`, as
+the policy's `guard.boundary` says); without it there is no boundary. Nothing is run. Exit
 codes: `0` allow, `3` ask or deny, `2` invalid usage.
 
 `destinations` reads the `agent` records in the audit folder (`--dir`, or `PROHORI_AUDIT_DIR`)
@@ -382,7 +384,8 @@ the invocation directly, as the shell it replaces would (`prohori-shell /d /s /c
 refuses to start without a command (exit code 2). See
 [ENDPOINT.md](ENDPOINT.md#agents-without-hooks).
 
-`exec` decides about COMMAND as the hook would (the general network mode) and then runs it: one word is a command line for
+`exec` decides about COMMAND as the hook would (the general network mode, and the git work
+tree around its working folder as the project folder) and then runs it: one word is a command line for
 `--shell`, several words are a program and its arguments, run without a shell. A refusal prints
 the reason and exits `4`; a question is asked at the terminal (an answer piped in is refused,
 exit `4`), and a delete it asks about is staged instead of run. Otherwise the command's own exit

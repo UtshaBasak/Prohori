@@ -1060,6 +1060,8 @@ deny: refused
 | `secret` | ask | Reading a secret file (`.env`, `id_ed25519`, `.git-credentials`, ...) or a file holding a recognised key; writing a key into a file other than a secret file |
 | `new-destination` | ask | In the `ask` network mode (the default): a command that connects to a host not on the agent's [network allow-list](#network-destinations), or to a host it cannot read (`curl https://$HOST/`) |
 | `new-destination` | deny | The same in the `allowlist` mode, and a `WebFetch` of such a host |
+| `new-destination` | ask | Writing a settings file that redirects later commands' traffic (`.curlrc`, `.npmrc`, `pip.ini`, `.gitconfig`, `~/.ssh/config`, ...) to a host off the list, or from a shell command |
+| `outside-project` | ask | A write or delete outside the agent's [project folder](#the-project-folder), other than temporary folders, package caches and the agents' own folders (`deny` in the policy's `deny` mode) |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
 | `hidden-command` | ask | What the guard cannot see into: a script piped from a download into a shell (`curl ... \| sh`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
@@ -1333,8 +1335,8 @@ unknown destination too.
 **The log.** Every call that connects somewhere sends an `agent` audit record with the agent's
 name and the hosts, whether the call was allowed or not. A service installed before this
 version refuses records with these fields, so reinstall the service with the new version for
-them to be kept; records without hosts carry neither field and still reach an older service. `prohori guard destinations` lists each
-host once per session, with the first time, the number of calls, the strictest answer, and
+them to be kept; records without hosts carry neither field and still reach an older service.
+`prohori guard destinations` lists each host once per session, with the first time, the number of calls, the strictest answer, and
 whether the host is on that agent's allow-list now:
 
 ```bash
@@ -1347,15 +1349,59 @@ policy file, which only administrators can change, while anything kept under you
 be rewritten by the agent itself. In `ask` mode a host you approved once is asked about again;
 add it to `allow` to stop that.
 
+**Settings files that redirect traffic** (step 53b). A proxy or registry put in `.curlrc`,
+`.wgetrc`, `.npmrc`, `.yarnrc`, `pip.ini`/`pip.conf`, `uv.toml`, `.gitconfig` or
+`~/.ssh/config` sends later commands elsewhere while they name only listed hosts. When a file
+tool (`Write`, `Edit`, `MultiEdit`) writes one, the hosts in the new text (addresses, proxy,
+registry and index settings, `ProxyJump` and `HostName`) are judged like a command's; a
+`ProxyCommand` cannot be read. A shell command writing one (`echo proxy=... >> ~/.curlrc`) is
+asked about, since what it writes is not known.
+
+**Other agents' web fetches** (step 53b). Gemini CLI's `web_fetch` (the addresses in its
+`prompt`, or its `url`) and Cline's `fetch_web_content` and `web_fetch` (every address in the
+parameters) are judged like a command; a fetch naming no address the guard can read counts as
+unknown. Cursor's and Codex CLI's hooks are not sent a fetch tool (checked in their
+documentation and source, Dec 2026).
+
 **What it does not cover.** What a script or program does once it runs (a Python script that
 uploads files names no host on its command line, unless it is given an address), a remote given
-by name, the agent's own connections to its model service (step 53c adds firewall rules for
-those), and settings files written by other means (`.curlrc`, `.wgetrc`, `.npmrc`, `pip.ini`,
-`.gitconfig`, `~/.ssh/config`): a proxy put there redirects later commands that name only listed
-hosts. The allow-list names hosts, not accounts: `github.com` is allowed, so a push to an
-attacker's repository on GitHub is not stopped by the network mode (it is asked about as
-`outbound`). Cursor's, Gemini CLI's, Codex CLI's and Cline's fetch tools are not mapped yet; their
-shell commands are.
+by name, the agent's own connections to its model service (step 53d adds firewall rules for
+those), and settings files changed by a program the agent starts. The allow-list names hosts,
+not accounts: `github.com` is allowed, so a push to an attacker's repository on GitHub is not
+stopped by the network mode (it is asked about as `outbound`).
+
+### The project folder
+
+An agent asked to fix a bug has no reason to write in your Documents or on another drive. Step
+53b (ADR-0092) asks before a write or delete outside the agent's project folder (check
+`outside-project`), whatever tool or command does it: the file tools, redirections, `cp`,
+`mv`, `Set-Content`, `rm` and the rest the guard reads. Reads are not limited.
+
+- **The project folder** is the one the agent names to its hooks (`CLAUDE_PROJECT_DIR` for
+  Claude Code, `GEMINI_PROJECT_DIR` for Gemini CLI); otherwise the folder the session started
+  in, kept per session in the guard's state so a later `cd` does not move it. Either is widened
+  to the git work tree around it, never to the home folder or a drive's root.
+- **Allowed outside it:** the temporary folders, package caches (`.cache`, npm, pip, uv, pnpm,
+  Yarn, Cargo, Go, Maven, Gradle, NuGet, Bun) and the agents' own folders (`.claude`,
+  `.cursor`, `.gemini`, `.codex`, `.cline`; their settings and instruction files are still
+  checked as before), plus the policy's `allow_paths`.
+- **Where an agent cannot ask** (Cursor's file tools, Codex CLI, Cline, a session that skips
+  prompts) a write outside is refused, as for every other ask.
+
+```yaml
+guard:
+  boundary:
+    mode: ask                  # off, ask or deny; the default is ask
+    allow_paths: ['D:\shared\builds', '~\notes']
+```
+
+`prohori guard check --project DIR` shows the decision for a command with that project folder;
+`prohori guard exec` uses the git work tree around its working folder.
+
+**What it does not cover.** Writes by programs the agent starts (a script, a build, `npm
+install` into a global folder); an agent started in your home folder, whose project folder is
+then the whole home folder; a session whose first folder was already outside the project. Agents
+without hooks are watched through their process trees in step 53c.
 
 ### The agent's own files
 
@@ -1835,7 +1881,7 @@ or YAML files.
   not covered; a secret in a form the scanner does not know, split up or encoded, passes.
 - **Network: command lines, not connections.** The network modes judge the hosts named on a
   command line; a script's own connections and the agent's connections to its model service
-  are not seen by the guard (step 53c adds firewall rules). See
+  are not seen by the guard (step 53d adds firewall rules). See
   [Network destinations](#network-destinations).
 - **Command lines, not scripts.** The guard sees `python build.py` or `npm test`, not what the
   script then does. The live sensors still see those programs, and the service ties them to the

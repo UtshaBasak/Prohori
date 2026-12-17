@@ -4562,3 +4562,37 @@ is still refused by the secret check on any host. Not covered here: what scripts
 started, remotes given by name, the agent's own connections (53c). The step's measurement (how
 many legitimate destinations needed approval in a week) needs the normal-session corpus of
 step 55, so it moves there.
+
+## ADR-0092: The project-folder boundary for hooked agents (step 53, part B)
+
+**Context.** Step 53 asks that an agent only writes inside its project folder unless the user
+approves more. The guard already judged writes by protected area, not by where the agent's work
+lives. 53a also left settings files that redirect traffic, and other agents' fetch tools, open.
+
+**Decision.**
+
+- **Re-split:** 53b is the guard side; 53c covers agents without hooks (their process trees'
+  writes outside the folder and their network connections, from the sensors); 53d is the
+  firewall part that ADR-0091 called 53c.
+- **Boundary:** a write or delete outside the project folder is asked about (`outside-project`),
+  refused in the `deny` mode, not checked in `off`; reads are not limited. **`ask` is the
+  default**, as for the network mode: the agents that cannot ask get a refusal.
+- **The project folder:** what the agent tells its hooks (`CLAUDE_PROJECT_DIR`,
+  `GEMINI_PROJECT_DIR`), otherwise the session's first working folder, kept in the guard's
+  state database per session for 30 days (a later `cd` does not move it), widened to the git
+  work tree around it but never to the home folder or a drive's root. The state is under the
+  user's profile, so a program could change it; that only moves where the guard asks, and the
+  agent's tools cannot write there.
+- **Allowed outside:** temporary folders, common package caches, the agents' own folders
+  (their settings and instruction files keep their own checks) and the policy's `allow_paths`.
+- **Settings files that redirect traffic** (`.curlrc`, `.wgetrc`, `.npmrc`, `.yarnrc`,
+  `pip.ini`, `uv.toml`, `.gitconfig`, `~/.ssh/config`): a file tool's new text is read for
+  hosts and judged by the network mode; a shell command writing one is asked about.
+- **Fetch tools:** Gemini CLI's `web_fetch` and Cline's `fetch_web_content`/`web_fetch` become
+  a `Fetch` call with their addresses (checked in their source, Dec 2026); Cursor's and Codex
+  CLI's hooks are not sent a fetch tool.
+
+**Consequences.** Writes outside the project by the agent's own tools and commands are asked
+about or refused; writes by programs it starts are not seen by the guard (53c watches them
+through the sensors). A session started in the home folder has the whole home folder as its
+project.
