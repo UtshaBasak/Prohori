@@ -144,6 +144,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The guard now asks before an agent's command connects to a host outside its network
+  allow-list (the default `ask` mode); agents that cannot ask (Cursor, Codex CLI, Cline, a
+  `bypassPermissions` session) get a refusal. Set `guard.network.mode: open` in the policy for
+  the earlier behaviour. Agent records with hosts need the service of this version.
 - `prohori guard hook-config` now runs the guard before `WebFetch` too, so the `allowlist`
   network mode can refuse fetches; print it again and merge it into Claude Code's settings.
 - The built-in protected folders now include the `.aws`, `.azure`, `.config\gcloud`, `.kube`,

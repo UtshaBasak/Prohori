@@ -1319,10 +1319,21 @@ in every shell and through `bash -c`, `cmd /c`, `sudo`, `timeout` and the other 
   calls (`(New-Object Net.WebClient).DownloadString(...)`): every address in their words.
 
 The host is taken the way the program would take it: `https://api.anthropic.com@evil.example/`
-goes to `evil.example`.
+goes to `evil.example`. Where the traffic really goes counts too: proxies (`curl -x`, `wget -e
+https_proxy=`, `Invoke-WebRequest -Proxy`, `pip --proxy`), `curl --resolve` and `--connect-to`,
+ssh jump hosts (`-J`, `-o ProxyJump=`, `-o HostName=`), and settings that redirect later
+commands, whether for one command (`HTTPS_PROXY=... curl`), for the session (`export`, `set`,
+`setx`, `$env:`) or in a tool's settings (`git -c` and `git config` for `http.proxy`,
+`url.*.insteadOf` and `remote.*.url`; `npm config set registry`; `pip config set`). A setting
+that runs a command to connect (`ProxyCommand`, `core.sshCommand`, `GIT_SSH_COMMAND`) is an
+unknown destination. Fail closed: when a web client, `ssh` or a lookup is given a word where
+the host should be and the guard cannot read a host from it (`curl ./file`), that is an
+unknown destination too.
 
 **The log.** Every call that connects somewhere sends an `agent` audit record with the agent's
-name and the hosts, whether the call was allowed or not. `prohori guard destinations` lists each
+name and the hosts, whether the call was allowed or not. A service installed before this
+version refuses records with these fields, so reinstall the service with the new version for
+them to be kept; records without hosts carry neither field and still reach an older service. `prohori guard destinations` lists each
 host once per session, with the first time, the number of calls, the strictest answer, and
 whether the host is on that agent's allow-list now:
 
@@ -1338,8 +1349,10 @@ add it to `allow` to stop that.
 
 **What it does not cover.** What a script or program does once it runs (a Python script that
 uploads files names no host on its command line, unless it is given an address), a remote given
-by name, and the agent's own connections to its model service: step 53c adds firewall rules for
-those. The allow-list names hosts, not accounts: `github.com` is allowed, so a push to an
+by name, the agent's own connections to its model service (step 53c adds firewall rules for
+those), and settings files written by other means (`.curlrc`, `.wgetrc`, `.npmrc`, `pip.ini`,
+`.gitconfig`, `~/.ssh/config`): a proxy put there redirects later commands that name only listed
+hosts. The allow-list names hosts, not accounts: `github.com` is allowed, so a push to an
 attacker's repository on GitHub is not stopped by the network mode (it is asked about as
 `outbound`). Cursor's, Gemini CLI's, Codex CLI's and Cline's fetch tools are not mapped yet; their
 shell commands are.
@@ -1499,7 +1512,9 @@ put hidden instructions in them from the start, or return results that carry ins
 - **Calls checked first.** A call to a suspended server, to a tool that was never listed,
   outside the policy's allow-lists (`guard.mcp` in the administrators-only policy file), or whose
   arguments hold a password or key (the [secret scanner](#secrets), step 53a) is answered with an
-  error and never reaches the server. Keys an MCP server needs belong in its configuration
+  error and never reaches the server. As with the guard's file tools, a key written into a file
+  where keys belong (an argument named for a path that is `.env`, a key file and the like) or a
+  file the policy's `guard.secrets.allow_paths` exempts passes. Keys an MCP server needs belong in its configuration
   (`prohori agents fix` can move them to the credential store), not in calls.
 - **Results read.** A result showing signs of hidden instructions gets a first text block
   telling the agent to treat it as data. Here the proxy owns the bytes, so it can add to the

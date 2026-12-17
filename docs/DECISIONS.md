@@ -4521,10 +4521,12 @@ Microsoft's documentation on 17 Dec 2026:
   the destination log, secrets in MCP calls. 53b is the project-folder boundary (the guard for
   hooked agents with the project folder fixed per session; an alert, and optional containment,
   for agents' process trees through step 52's attribution) and new destinations of agents'
-  process trees from Sysmon network events (volume measured first, as in 52d). 53c is the
+  process trees from Sysmon network events (event 3 is already logged in full; 53b ties it to
+  the trees and measures how many an agent session makes). 53c is the
   firewall: program-scoped block rules for agents that have their own program, the allow-list's
   addresses resolved and refreshed by the service and turned into one block rule for
-  everything else (block rules win over allow rules, and Prohori only adds blocks); FQDN rules
+  everything else (Prohori only adds blocks; that a block rule wins over an allow rule is to be
+  confirmed on the runner in 53c); FQDN rules
   only detected, never turned on; agents run by a runtime get no firewall rule (stated).
 - **Modes:** `open`, `ask`, `allowlist`, for every agent or per agent (`guard.network.agents`,
   by the hook's names, with process attribution's names mapped to them). **`ask` is the
@@ -4538,12 +4540,21 @@ Microsoft's documentation on 17 Dec 2026:
 - **What is read:** the commands of known network programs, through wrappers and nested shells,
   with the host taken as the program would (`https://a@evil.example/` is `evil.example`); name
   lookups count (DNS exfiltration); interpreters' addresses count, scripts' contents do not.
+  Where traffic really goes counts as well: proxies, `--resolve`/`--connect-to`, jump hosts,
+  and settings that redirect (variables, `git -c`/`git config`, `npm`/`pip config set`). A
+  word in the host's place that cannot be read is an unknown destination (fail closed).
+  Settings files written by other means are not read (stated).
+- **Records:** `agent` and `hosts` are sent only when there are hosts, so records from the new
+  hook without hosts still reach a service of an earlier version (which refuses unknown
+  fields); network records need the new service.
 - **WebFetch:** added to the hook's matcher; `ask` mode leaves it to Claude Code, which asks
   before fetching from a new site; `allowlist` refuses it.
 - **The log is the audit log:** every call that connects somewhere sends an `agent` record,
   now with `agent` and `hosts` (optional fields, so records from older hooks still pass);
   `prohori guard destinations` reads them.
-- **MCP calls** whose arguments hold a secret are refused by the proxy.
+- **MCP calls** whose arguments hold a secret are refused by the proxy, unless a path argument
+  names a file where keys belong or one `guard.secrets.allow_paths` exempts (as the guard's
+  file tools).
 
 **Consequences.** The scenario of the step (a prompt-injected agent posting a project file to
 an unknown host) is stopped by the network mode even when the file holds no secret; a key file
