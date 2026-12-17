@@ -170,9 +170,13 @@ def test_the_first_folder_of_a_session_is_kept(tmp_path: Path) -> None:
 
 def test_a_stand_in_session_keeps_no_folder(tmp_path: Path) -> None:
     breaker = Breaker(tmp_path / "state" / "breaker.db", 40, 60.0)
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
     for session in ("shell", "cursor:unknown", "unknown", ""):
-        assert project_folder({"session_id": session}, breaker, "C:\\a", {}) == "C:\\a"
-        assert project_folder({"session_id": session}, breaker, "C:\\b", {}) == "C:\\b"
+        payload = {"session_id": session}
+        assert project_folder(payload, breaker, str(first), {}) == str(first)
+        assert project_folder(payload, breaker, str(second), {}) == str(second)
 
 
 def test_a_delete_outside_the_project_is_still_staged() -> None:
