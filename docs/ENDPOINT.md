@@ -1550,8 +1550,9 @@ deletes an agent caused.
   is in the copy and missing now. Nothing is written through a link or junction: missing
   folders are made one at a time and each is checked, and the new file is opened first and its
   real place checked before anything is written (a junction swapped in meanwhile is caught;
-  the empty file is removed). Undoing it removes the files it put back, except any changed
-  since, each checked the same way. The default policy only observes, so
+  the empty file is removed). Deletes the sensors report after that (Sysmon is a second or two
+  behind) are put back as they arrive, while the tree stays frozen. Undoing it removes the files
+  it put back, except any changed since, each checked the same way. The default policy only observes, so
   by default nothing is copied.
 - **When there is no copy.** A folder with more than 5,000 files or 256 MB (after leaving out
   `node_modules`, virtual environments and caches), a whole drive or a whole profile is not
@@ -1588,7 +1589,11 @@ What it does not cover:
   `tests/unit/endpoint/test_attribution.py`; the live test on a GitHub Windows runner starts a
   fake agent (`python -m aider` in its own folder) that runs `cmd /c python delete.py`, and
   checks through the installed service that the tree of at least three processes is frozen
-  before it finishes and every deleted file comes back byte for byte.
+  before it finishes and every deleted file comes back byte for byte. Measured on the runner:
+  the script deletes a file every 20 ms; the alert came 3.5 s after it started deleting, the
+  tree of five processes (two `python.exe` for the agent, `cmd.exe`, two for the script) was
+  frozen after 201 of the 300 deletes, and all 201 files came back (136, then 65). Sysmon wrote
+  270 delete events in those ten minutes, the test's 201 included.
 - **Reads are not seen.** Sysmon has no event for reading a file, so an agent's script that
   reads a key without changing it raises nothing; the guard covers hooked agents' reads.
 - **Renames are not seen** (Sysmon has no rename event), so an agent that renames files away is

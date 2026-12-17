@@ -4480,12 +4480,20 @@ the link check and the copy.
   not a link, opens the new file exclusively, checks the handle's final path is under the
   folder, and only then writes; a redirected file is removed. `remove_within` checks the final
   path before deleting.
+- **Late deletes are put back while the tree is frozen.** The first live run froze the tree
+  after 130 deletes reached the service, but 74 more had happened and were reported after the
+  restore, too few for another alert. Each batch of events now ends with putting back what a
+  frozen tree deleted since the last restore; once the tree is resumed, its deletes wait for
+  their own alert.
 - **The live test goes through the installed service:** a fake agent (`python -m aider`, which
   Prohori recognises) in a folder under the runner's profile starts `cmd /c python delete.py`,
   which deletes 300 files; Sysmon reports the deletes, the service alerts, freezes the tree and
   puts the files back.
 
-**Consequences.** Deletes outside `C:\Users` or in `AppData` are not seen; reads of key files
+**Consequences.** On the runner the tree of five processes was frozen after 201 of 300 deletes
+(one every 20 ms; Sysmon reports about a second late) and all 201 files came back; Sysmon wrote
+270 delete events in ten minutes with the test's included. Deletes outside `C:\Users` or in
+`AppData` are not seen; reads of key files
 leave no event. The live test prints the time to the alert, how many files were deleted before
 the freeze and how many delete events Sysmon wrote, so the volume can be judged. Undoing a
 restore still has a moment between the final-path check and the delete.
