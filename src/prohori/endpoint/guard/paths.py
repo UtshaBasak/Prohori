@@ -269,8 +269,8 @@ class Environment:
         templates = OUTSIDE_ALLOWED if self.windows else _posix_templates(OUTSIDE_ALLOWED)
         allowed = [*self.temp_paths(), *map(self._template, templates)]
         allowed += [self.resolve(p, base=self.home) for p in self.boundary_allow]
-        if not self.windows:
-            allowed.append("/tmp")  # noqa: S108 - a place, not a file this writes
+        # /tmp: Git Bash's (on Windows, the user's TEMP) or the system's.
+        allowed += ["\\tmp", "\\var\\tmp"] if self.windows else ["/tmp", "/var/tmp"]  # noqa: S108
         if any(folder and self.under(path, folder) for folder in allowed):
             return None
         return project

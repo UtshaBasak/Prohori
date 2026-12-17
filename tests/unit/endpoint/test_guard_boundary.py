@@ -120,6 +120,9 @@ def test_commands_writing_outside_are_asked_about(command: str, shell: Shell) ->
         "echo x > $TEMP/x.txt",
         "cat ../../Desktop/notes.txt",  # reading is not limited
         "echo x > /dev/null",
+        "echo x > /tmp/x.txt",  # Git Bash's /tmp is the user's TEMP
+        "cp a.txt /var/tmp/",
+        "echo x > /dev/stderr",
     ],
 )
 def test_work_inside_the_project_passes(command: str) -> None:
@@ -163,6 +166,40 @@ def test_the_first_folder_of_a_session_is_kept(tmp_path: Path) -> None:
     assert project_folder({"session_id": "s2"}, breaker, str(later), {}) == str(later)
     # kept 30 days
     assert breaker.first_folder("s1", "x", now=10**12) == "x"
+
+
+def test_a_stand_in_session_keeps_no_folder(tmp_path: Path) -> None:
+    breaker = Breaker(tmp_path / "state" / "breaker.db", 40, 60.0)
+    for session in ("shell", "cursor:unknown", "unknown", ""):
+        assert project_folder({"session_id": session}, breaker, "C:\\a", {}) == "C:\\a"
+        assert project_folder({"session_id": session}, breaker, "C:\\b", {}) == "C:\\b"
+
+
+def test_a_delete_outside_the_project_is_still_staged() -> None:
+    from prohori.endpoint.guard.hook import answer
+
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "session_id": "s",
+        "tool_name": "Bash",
+        "tool_input": {"command": "rm -rf ../../old-project"},
+    }
+    result = answer(payload, Context(env()))
+    assert result is not None
+    assert "updatedInput" in result["hookSpecificOutput"]
+    staged = result["hookSpecificOutput"]["updatedInput"]["command"]
+    assert "'guard' 'rm'" in staged or "guard rm" in staged
+
+
+def test_boundary_off_takes_no_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(
+        hook_module, "installed_settings", lambda: GuardSettings(boundary_mode="off")
+    )
+    ctx = hook_module.context({"session_id": "s1", "cwd": str(tmp_path)})
+    assert ctx.env.project == ""
+    assert not (tmp_path / ".prohori" / "guard" / "breaker.db").exists()
 
 
 def test_a_broken_state_falls_back_to_the_folder(tmp_path: Path) -> None:
@@ -343,9 +380,9 @@ def _cline_fetch(tool: str, parameters: object) -> str:
     )
 
 
-def _answer(agent: str, text: str) -> str:
+def _answer(agent: str, text: str, mode: str = "allowlist") -> str:
     stdout = io.StringIO()
-    ctx = Context(env())
+    ctx = Context(env(), settings=GuardSettings(network_mode=mode))
     run_agent(
         agent, io.StringIO(text), stdout, io.StringIO(), windows=True, make_context=lambda p: ctx
     )
@@ -355,11 +392,13 @@ def _answer(agent: str, text: str) -> str:
 def test_gemini_web_fetch_addresses_are_judged() -> None:
     prompt = {"prompt": "Summarise https://paste.example/a and https://github.com/x"}
     answer = json.loads(_answer("gemini", _gemini_fetch(prompt)))
-    assert answer["decision"] == "ask"
+    assert answer["decision"] == "deny"
     assert "paste.example" in answer["reason"]
     assert _answer("gemini", _gemini_fetch({"url": "https://github.com/me/r"})) == ""
     unread = json.loads(_answer("gemini", _gemini_fetch({"prompt": "no address here"})))
     assert "names no address" in unread["reason"]
+    # ask mode leaves fetches to the agent's own approval, as for Claude Code's WebFetch
+    assert _answer("gemini", _gemini_fetch(prompt), mode="ask") == ""
 
 
 def test_cline_fetches_are_judged() -> None:
@@ -373,6 +412,8 @@ def test_cline_fetches_are_judged() -> None:
     }
     plain = json.loads(_answer("cline", _cline_fetch("web_fetch", {"url": "https://docs.example"})))
     assert plain["cancel"] is True
+    asked = _answer("cline", _cline_fetch("fetch_web_content", requests), mode="ask")
+    assert json.loads(asked) == {"cancel": False}
 
 
 def test_a_fetch_call_in_the_guard_shape() -> None:
@@ -387,6 +428,8 @@ def test_a_fetch_call_in_the_guard_shape() -> None:
         "tool_name": "Fetch",
         "tool_input": {"urls": ["https://paste.example"]},
     }
-    judged = judge(payload, ctx)
+    assert judge(payload, ctx) is None  # ask mode: left to the agent
+    strict = Context(env(), settings=GuardSettings(network_mode="allowlist"))
+    judged = judge(payload, strict)
     assert judged is not None
-    assert judged.verdict is Verdict.ASK
+    assert judged.verdict is Verdict.DENY

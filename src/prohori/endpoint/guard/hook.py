@@ -61,7 +61,7 @@ import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, TextIO, TypeGuard
 
 from prohori.endpoint.guard import agentfiles, dlp, network, record, staging
 from prohori.endpoint.guard import registry as registry_module
@@ -103,7 +103,9 @@ _WRITE_TOOLS = {
 }
 _READ_TOOLS = {"Read": "file_path", "Grep": "path", "Glob": "path"}
 #: Asks that a staged delete answers: the delete can be taken back.
-_STAGEABLE = frozenset({Check.DELETE_WIDE, Check.DELETE_HOME, Check.BULK_DELETE})
+_STAGEABLE = frozenset(
+    {Check.DELETE_WIDE, Check.DELETE_HOME, Check.BULK_DELETE, Check.OUTSIDE_PROJECT}
+)
 #: The content an ``Edit`` is computed from is read only up to this size.
 MAX_EDIT_INPUT_BYTES = 8 * 1024 * 1024
 
@@ -558,10 +560,11 @@ def context(payload: Mapping[str, Any]) -> Context:
     settings = installed_settings()
     breaker = breaker_for(settings)
     folder = cwd if isinstance(cwd, str) and cwd else None
+    bounded = settings.boundary_mode != "off"
     env = Environment.from_os(
         cwd=folder,
         extra_protected=settings.extra_protected,
-        project=project_folder(payload, breaker, folder),
+        project=project_folder(payload, breaker, folder) if bounded else "",
         boundary=settings.boundary_mode,
         boundary_allow=settings.boundary_allow,
     )
@@ -595,10 +598,21 @@ def project_folder(
     session = payload.get("session_id")
     if not folder and cwd:
         folder = cwd
-        if breaker is not None and isinstance(session, str) and session:
+        if breaker is not None and _own_session(session):
             with contextlib.suppress(BreakerBusyError, BreakerResetError, OSError):
                 folder = breaker.first_folder(session, cwd)
     return git_top(folder) if folder else ""
+
+
+def _own_session(session: object) -> TypeGuard[str]:
+    """Whether ``session`` is an id the agent gave: only then is a folder kept for it. A
+    stand-in (``shell``, ``cursor:unknown``) repeats across projects."""
+    return (
+        isinstance(session, str)
+        and bool(session)
+        and session not in ("unknown", "shell", "exec")
+        and not session.endswith(":unknown")
+    )
 
 
 def git_top(folder: str, home: str | None = None) -> str:

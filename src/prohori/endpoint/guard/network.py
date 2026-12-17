@@ -9,7 +9,8 @@ for every agent, ``agents[]`` for one):
   about, and secrets are still refused, as before).
 - ``ask`` (the default): a command that connects to a host not on the allow-list is asked
   about. Where the agent cannot ask (Cursor, Codex CLI, Cline, a session that skips prompts),
-  that means refused. ``WebFetch`` is only recorded here: Claude Code asks before it fetches
+  that means refused. Web fetches (``WebFetch``, and Gemini CLI's and Cline's, step 53b) are
+  only recorded here: the agent asks before it fetches
   from a new site itself.
 - ``allowlist``: such a command, or a ``WebFetch`` of such a host, is refused.
 
@@ -182,7 +183,7 @@ def check(
 ) -> NetworkCheck:
     """Findings about where the call connects, under the agent's network mode."""
     found = call_destinations(tool_name, tool_input)
-    return judge(found, settings, agent, fetch=tool_name in _URL_TOOLS)
+    return judge(found, settings, agent, fetch=tool_name in (*_URL_TOOLS, "Fetch"))
 
 
 def judge(
@@ -199,7 +200,7 @@ def judge(
     findings: list[Finding] = []
     for destination in found:
         if verdict is Verdict.ASK and fetch:
-            continue  # Claude Code asks before it fetches from a new site itself
+            continue  # the agent asks before it fetches from a new site itself
         if destination.host is None and destination.reason:
             reason = destination.reason
         elif destination.host is None:
