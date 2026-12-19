@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Prowler Security Scan
-        uses: prowler-cloud/prowler@dc8ad4a80bf88e2a238d7a6b28a1f06870d75472 # 5.54.0
+        uses: prowler-cloud/prowler@1fe7b9bfb5836b03cb3ad7a2b9f8b00f425a5c9b # 5.55.0
         with:
           provider: iac
           image-tag: 5.49.0
