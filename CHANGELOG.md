@@ -176,6 +176,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   whole session to one self-contained file. `--summary` adds a paragraph by a language model on
   this PC (Ollama or a local OpenAI-compatible server), with secrets and account names replaced
   and the answer checked; a session is never sent to another machine.
+- A benchmark of the AI-agent guard (ADR-0098): 96 synthetic attacks, split into a seen and a
+  held-out half, and twelve sessions of ordinary work in `tests/agent_corpus`.
+  `scripts/agent_benchmark.py` measures what is stopped, missed (each miss with its reason) and
+  asked about needlessly; the results are in `docs/AGENT_BENCHMARK.md`.
 
 ### Changed
 

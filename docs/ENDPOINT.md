@@ -2132,6 +2132,9 @@ or YAML files.
 
 ### Where it stands
 
+How many attacks it stops, which ones it misses and why, and how often it asks about ordinary work
+is measured in [AGENT_BENCHMARK.md](AGENT_BENCHMARK.md).
+
 - **It fails closed.** If the check itself fails, the hook asks. Input it cannot read at all
   blocks the call, and with `onFailure: block` so does a hook that cannot start or times out.
 - **Asking needs someone to ask.** In Claude Code's `bypassPermissions` mode, where its

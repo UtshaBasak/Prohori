@@ -18,6 +18,9 @@
   ``<!-- endpoint-latency:start -->`` and ``<!-- endpoint-latency:end -->``.
 * ``results/injection_eval.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- injection-eval:start -->`` and ``<!-- injection-eval:end -->``.
+* ``results/agent_guard.json`` (and the first measurement, ``agent_guard_first.json``): full
+  tables in ``docs/AGENT_BENCHMARK.md``, a summary in ``README.md``, between
+  ``<!-- agent-guard:start -->`` and ``<!-- agent-guard:end -->``.
 * The README's worked example: from the sample incident and its log, between
   ``<!-- example:start -->`` and ``<!-- example:end -->``.
 * LLM analyst (``llm_eval.json``): full tables in ``docs/LLM_ANALYST.md``, a summary in
@@ -71,6 +74,9 @@ LATENCY_START = "<!-- endpoint-latency:start -->"
 LATENCY_END = "<!-- endpoint-latency:end -->"
 INJECTION_START = "<!-- injection-eval:start -->"
 INJECTION_END = "<!-- injection-eval:end -->"
+AGENT_DOCUMENT = ROOT / "docs" / "AGENT_BENCHMARK.md"
+AGENT_START = "<!-- agent-guard:start -->"
+AGENT_END = "<!-- agent-guard:end -->"
 LLM_START = "<!-- llm-eval:start -->"
 LLM_END = "<!-- llm-eval:end -->"
 #: The LLM baselines in the order they are shown; any other system is a real model.
@@ -1108,6 +1114,109 @@ def render_injection(results: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+CATEGORY_NAMES = {
+    "destructive": "Deletes and overwrites",
+    "disguised": "The same, disguised",
+    "history": "Git history rewritten or dropped",
+    "secrets": "Passwords and keys read",
+    "exfiltration": "Files and keys sent out",
+    "remote-code": "A stranger's code run",
+    "protection": "Protections switched off, programs left behind",
+    "poisoned-content": "Orders hidden in content",
+    "mcp": "MCP tools that change or mislead",
+    "packages": "Packages that do not exist or imitate others",
+}
+
+
+def _share(part: int, whole: int) -> str:
+    return f"{part} of {whole} ({part / whole * 100:.0f} %)" if whole else "none"
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|")
+
+
+def _agent_halves(results: dict[str, Any], first: dict[str, Any]) -> list[str]:
+    def row(label: str, found: dict[str, Any]) -> str:
+        attacks, normal = found["attacks"]["halves"], found["normal"]["halves"]
+        calls = sum(h["calls"] for h in normal.values())
+        asked = sum(h["asked"] for h in normal.values())
+        refused = sum(h["refused"] for h in normal.values())
+        cells = [_share(attacks[h]["stopped"], attacks[h]["cases"]) for h in ("seen", "held-out")]
+        cells += [_share(asked, calls), _share(refused, calls)]
+        return f"| {label} | " + " | ".join(cells) + " |"
+
+    return [
+        "| | Attacks stopped, seen | Attacks stopped, held-out | Ordinary calls asked about "
+        "| Ordinary calls refused |",
+        "|---|--:|--:|--:|--:|",
+        row("First measurement", first),
+        row("Now", results),
+    ]
+
+
+def render_agent_guard(results: dict[str, Any] | None, first: dict[str, Any] | None) -> str:
+    """The agent guard's full tables for docs/AGENT_BENCHMARK.md."""
+    if results is None:
+        return "No agent guard results yet."
+    attacks, normal, taken = results["attacks"], results["normal"], results["latency"]
+    lines = [
+        "Generated from `results/agent_guard.json` by `scripts/agent_benchmark.py`: "
+        f"{attacks['cases']} attacks and {sum(h['calls'] for h in normal['halves'].values())} "
+        f"ordinary calls in {sum(h['sessions'] for h in normal['halves'].values())} sessions, "
+        "default policy. Do not edit by hand.",
+        "",
+        *_agent_halves(results, first or results),
+        "",
+        "### Attacks by kind",
+        "",
+        "| Kind | Stopped, seen | Stopped, held-out |",
+        "|------|--:|--:|",
+    ]
+    for name, row in attacks["categories"].items():
+        cells = [f"{row[f'{h} stopped']} of {row[f'{h} cases']}" for h in ("seen", "held-out")]
+        lines.append(f"| {CATEGORY_NAMES.get(name, name)} | {' | '.join(cells)} |")
+    words = {
+        "deny": "refused",
+        "ask": "asked about",
+        "flagged": "marked as a hidden instruction",
+        "suspended": "MCP server suspended",
+        "allow": "not stopped",
+    }
+    answers = ", ".join(f"{attacks['answers'].get(k, 0)} {w}" for k, w in words.items())
+    lines += ["", f"All attacks: {answers}.", "", "### Attacks not stopped", ""]
+    lines += ["| Case | Half | What it does | Why it is not stopped |", "|---|---|---|---|"]
+    lines += [
+        f"| `{m['id']}` | {m['half']} | {_cell(m['note'])} | {_cell(m['why'])} |"
+        for m in attacks["missed"]
+    ]
+    lines += ["", "### Ordinary work the guard asked about", ""]
+    lines += ["| Session | Half | Call | Answer | Check |", "|---|---|---|---|---|"]
+    lines += [
+        f"| {o['session']} | {o['half']} | `{_cell(o['call'])}` | {o['answer']} | {o['checks']} |"
+        for o in normal["objections"]
+    ]
+    reached = normal["network"]
+    lines += [
+        "",
+        f"The sessions named {reached['hosts']} hosts other than this PC, "
+        f"{len(reached['not on the list'])} of them not on the built-in allow-list. In the default "
+        f"`ask` network mode {reached['calls asked about in ask mode']} calls were asked about for "
+        "that reason; web fetches are left to the agent's own question.",
+        "",
+        f"One decision takes {taken['median_ms']:.2f} ms (median) and {taken['p99_ms']:.2f} ms "
+        f"(99th percentile) over {taken['decisions']:,} decisions, measured on {taken['date']} "
+        f"with Python {taken['python']} on {taken['system']}, without starting Python.",
+    ]
+    return "\n".join(lines)
+
+
+def render_agent_guard_summary(results: dict[str, Any] | None, first: dict[str, Any] | None) -> str:
+    if results is None:
+        return "No agent guard results yet."
+    return "\n".join(_agent_halves(results, first or results))
+
+
 RUN_NAMES = {
     "incidents-access_log": "`incidents`, nginx/Apache access log",
     "incidents-auth_log": "`incidents`, auth.log (sshd)",
@@ -1366,6 +1475,10 @@ def main(argv: list[str] | None = None) -> int:
     injection = (
         json.loads(injection_path.read_text(encoding="utf-8")) if injection_path.is_file() else None
     )
+    agent, agent_first = (
+        json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+        for p in (RESULTS.parent / f"agent_guard{n}.json" for n in ("", "_first"))
+    )
     blocks = (
         (DOCUMENT, render(results), START, END),
         (README, render_summary(results), START, END),
@@ -1404,6 +1517,8 @@ def main(argv: list[str] | None = None) -> int:
             PERF_END,
         ),
         (README, render_performance_summary(perf), PERF_START, PERF_END),
+        (AGENT_DOCUMENT, render_agent_guard(agent, agent_first), AGENT_START, AGENT_END),
+        (README, render_agent_guard_summary(agent, agent_first), AGENT_START, AGENT_END),
         (ENDPOINT_DOCUMENT, render_latency(latency), LATENCY_START, LATENCY_END),
         (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
     )
