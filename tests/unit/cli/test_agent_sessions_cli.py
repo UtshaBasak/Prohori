@@ -23,7 +23,8 @@ def _log(session: str, command: str, at: float) -> None:
         "agent": "claude-code",
         "project": "/w/shop",
     }
-    SessionLog().record(session, "", data, keep_days=14, now=at)
+    SessionLog().record(session, "toolu_1", data, keep_days=14, now=at)
+    SessionLog().finish(session, "toolu_1", "ran", {}, now=at + 1)
 
 
 @pytest.fixture(autouse=True)

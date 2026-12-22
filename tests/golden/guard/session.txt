@@ -1,4 +1,4 @@
-Claude Code, 2026-12-24 10:02-10:30, project shop: changed 4 files, ran 7 commands, 1 refused, 1 asked about (answer not recorded), 1 delete staged, 1 rollback by you
+Claude Code, 2026-12-24 10:02-10:30, project shop: changed 4 files, ran 7 commands, 1 refused, 1 asked about (answer not recorded), 1 delete staged, 1 rollback
 Session 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1
 Project folder: C:\Users\me\shop
 
@@ -21,7 +21,7 @@ What happened
                           put it back: prohori guard rollback 20261224T080202Z-000002
                           audit record 42
   10:03:10  ran           Edit src\cart.py
-                          put it back: prohori guard rollback 20261224T080203Z-000003
+                          the copy from before is not kept here
   10:03:30  failed        uv run pytest -q
   10:04:00  ran           rm notes.txt
                           put it back: prohori guard rollback 20261224T080204Z-000004
@@ -41,7 +41,7 @@ What happened
   10:07:30  ran           pip freeze > requirements.txt
                           put it back: prohori guard rollback 20261224T080206Z-000006
   10:08:00  started       npm run dev
-  10:30:00  rolled back   you rolled back snapshot 20261224T080201Z-000001
+  10:30:00  rolled back   snapshot 20261224T080201Z-000001 was put back
                           undo that rollback: prohori guard rollback 20261224T083000Z-0000ff
 
 4 of 13 steps have a record in the audit log.

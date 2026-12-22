@@ -119,11 +119,70 @@ def test_without_a_hook_after_the_call_nothing_is_claimed() -> None:
     kind did report back, silence means the call was not seen to finish."""
     (plain,) = sessions.build([_row("s", 1), _row("s", 2, verdict="ask")])
     assert [s.outcome for s in plain.steps] == ["allowed", "asked"]
-    assert plain.commands() == 1
+    assert plain.commands() == 0
+    assert "1 allowed (not confirmed), 1 asked about" in sessions.headline(plain, UTC)
     ran = Row("s", 1, {"tool": "Bash", "verdict": "allow", "command": "ls"}, result="ran")
     (followed,) = sessions.build([ran, _row("s", 2), _row("s", 3, tool="Write")])
     assert [s.outcome for s in followed.steps] == ["ran", "not finished", "allowed"]
     assert "1 not seen to finish" in sessions.headline(followed, UTC)
+
+
+def test_a_declined_staged_delete_does_not_take_the_next_ones_staging() -> None:
+    declined = _row("s", 10, verdict="ask", staged=1, command="rm -r old")
+    approved = Row("s", 20, declined.data, result="ran", ended=21)
+    staging = Staging("20261224T100000Z-0000aa", "1970-01-01T00:00:20.5+00:00", "s", "/w")
+    staging.items = [Item("/w/old", "/st/old", "folder", state="staged")]
+    (session,) = sessions.build([declined, approved], stagings=[staging])
+    assert [(s.outcome, s.staging) for s in session.steps] == [
+        ("asked", None),
+        ("staged", staging.id),
+    ]
+    # With no hook after the calls, the later question still ends the earlier one's claim.
+    (session,) = sessions.build([declined, _row("s", 20, **declined.data)], stagings=[staging])
+    assert [s.outcome for s in session.steps] == ["asked", "staged"]
+
+
+def _edit(path: str = "/w/shop/a.py", **data: Any) -> dict[str, Any]:
+    item = {"kind": "file", "target": path, "type": "missing", "diff_sha256": "0" * 64, "added": 3}
+    return {"tool": "Write", "project": "/w/shop", "items": [item], **data}
+
+
+def test_an_unconfirmed_edit_is_not_told_as_made() -> None:
+    """Claude Code's own prompt can be declined after the guard had no objection."""
+    (session,) = sessions.build([_row("s", **_edit())])
+    assert [(c.change, c.added) for c in session.files()] == [("may have changed", None)]
+    words = sessions.headline(session, UTC)
+    assert "1 allowed (not confirmed)" in words
+    assert "changed" not in words
+    # A fetch that reported back says nothing about edits.
+    fetched = Row("s", 0, {"tool": "WebFetch", "verdict": "allow"}, result="ran")
+    (session,) = sessions.build([fetched, _row("s", 1, **_edit())])
+    assert [s.outcome for s in session.steps] == ["ran", "allowed"]
+    # Another session's edit that did report back shows that edits are followed from then on.
+    other = Row("t", 5, _edit(), result="ran")
+    found = {x.id: x for x in sessions.build([_row("s", 1), _row("s", 9, **_edit()), other])}
+    assert [x.outcome for x in found["s"].steps] == ["allowed", "not finished"]
+    assert found["s"].files() == []
+
+
+def test_a_call_not_seen_to_finish_warns_about_its_changes() -> None:
+    ran = Row("s", 0, {"tool": "Bash", "verdict": "allow", "command": "ls"}, result="ran")
+    kept = SnapshotStore().take([Touch(TouchKind.FILE, str(ROOT / "none"))], session="s")
+    row = _row("s", 1, command="make > none", snapshot=kept.id)
+    (session,) = sessions.build([ran, row], [kept])
+    notes = "\n".join(sessions.step_notes(session.steps[1]))
+    assert f"it may have changed things: prohori guard show {kept.id}" in notes
+
+
+def test_only_copies_that_are_still_kept_are_offered() -> None:
+    gone = Row("s", 1, _edit(snapshot="20261224T080201Z-000001"), result="ran")
+    (session,) = sessions.build([gone])
+    assert sessions.step_notes(session.steps[0]) == ["the copy from before is not kept here"]
+    for state, words in (("restored", "already put back"), ("purged", "deleted for good")):
+        staging = Staging("20261224T100000Z-0000aa", "2026-12-24T10:00:00+00:00", "s", "/w")
+        staging.items = [Item("/w/old", "/st/old", "folder", state=state)]
+        (session,) = sessions.build([], stagings=[staging])
+        assert sessions.step_notes(session.steps[0]) == [words]
 
 
 def test_many_files_are_summed_up_per_folder() -> None:
@@ -133,8 +192,8 @@ def test_many_files_are_summed_up_per_folder() -> None:
     ]
     (session,) = sessions.build([_row("s", items=items, project="/w/shop")])
     assert sessions.file_lines(session) == [
-        "a/: 20 files (20 touched)",
-        "b/: 10 files (10 touched)",
+        "a/: 20 files (20 may have changed)",
+        "b/: 10 files (10 may have changed)",
     ]
     assert len(sessions.file_lines(session, every=True)) == 30
 
@@ -242,6 +301,25 @@ def test_a_failed_command_and_one_in_the_background(rig: Rig) -> None:
     assert second.left == {}  # still running: what it leaves is not known
     assert second.snapshot is not None
     assert "left" not in rig.store.get(second.snapshot).items[0].data
+
+
+def test_a_log_that_fails_never_weakens_a_refusal(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: object, **_more: object) -> None:
+        raise RuntimeError("no log")
+
+    monkeypatch.setattr(rig.log, "record", broken)
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "session_id": SESSION,
+        "tool_name": "Bash",
+        "tool_input": {"command": "git push --force"},
+    }
+    ctx = Context(Environment.from_os(cwd=str(rig.project)), log=rig.log)
+    said = answer(payload, ctx)
+    assert said is not None
+    assert said["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
 def test_a_declined_question_is_not_a_change(rig: Rig) -> None:

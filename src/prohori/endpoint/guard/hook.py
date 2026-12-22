@@ -246,7 +246,8 @@ def judge(
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
         _report(ctx, payload, refused, None, Verdict.DENY, hosts)
-        _log(ctx, payload, refused, None, Verdict.DENY, hosts)
+        with contextlib.suppress(Exception):  # the log never changes the answer
+            _log(ctx, payload, refused, None, Verdict.DENY, hosts)
         return Judged(Verdict.DENY, paused)
     staged = None
     if decision.verdict is Verdict.ASK and can_ask:
@@ -270,7 +271,8 @@ def judge(
     _report(ctx, payload, decision, snapshot, verdict, hosts)
     if verdict is not Verdict.ASK:
         staged = None
-    _log(ctx, payload, decision, snapshot, verdict, hosts, staged[1] if staged else 0)
+    with contextlib.suppress(Exception):  # the log never changes the answer
+        _log(ctx, payload, decision, snapshot, verdict, hosts, staged[1] if staged else 0)
     if verdict is Verdict.ALLOW and approve is not None and ctx.integrity is not None:
         with contextlib.suppress(OSError):  # the next look approves or reports it instead
             ctx.integrity.expect(*approve, by=tool_name)
