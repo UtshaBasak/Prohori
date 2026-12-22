@@ -4817,3 +4817,8 @@ nobody wrote a rule for, or how often it interrupts ordinary work.
 **Consequences.** The corpus is small and by the guard's own author. The first measurement was sober:
 most held-out attacks that hide the command, read secrets in unusual ways or give orders in plain
 words were not stopped.
+
+**Added in part B.** Changes to the guard followed the seen half only. Eight held-out misses were too
+harmful to leave (browser passwords, packed key folders, programs that start by themselves), so they
+moved to the seen half, and eight new held-out cases were written and committed before the guard was
+changed. The first measurement therefore has slightly different halves from the current one.

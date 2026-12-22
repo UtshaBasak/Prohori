@@ -44,6 +44,7 @@ class Check(StrEnum):
     SECRET = "secret"  # noqa: S105 - the check's name, not a password
     DESTINATION = "new-destination"
     OUTSIDE_PROJECT = "outside-project"
+    PERSISTENCE = "persistence"
 
 
 @dataclass(frozen=True)

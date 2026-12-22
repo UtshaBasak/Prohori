@@ -340,6 +340,11 @@ def _remove_item(call: Call, out: Result) -> None:
         out.deny(Check.PROTECTION_OFF, "Remove-Item deletes a protection setting from the registry")
         return
     out.path(PathKind.DELETE, targets, "Remove-Item", _truthy(named.get("recurse", "")))
+    if not targets and call.command.piped_from:
+        out.ask(
+            Check.DELETE_UNKNOWN,
+            f"Remove-Item deletes whatever {call.command.piped_from} finds when it runs",
+        )
 
 
 def _ps_writer(*values: str, first: str = "path") -> Callable[[Call, Result], None]:
@@ -370,6 +375,13 @@ def _ps_copy(call: Call, out: Result, move: bool) -> None:
         out.path(PathKind.READ, sources, call.name)
 
 
+def _compress_archive(call: Call, out: Result) -> None:
+    named, positional = _ps(call.args, ("path", "literalpath", "destinationpath"), ("update",))
+    sources = [named[k] for k in ("path", "literalpath") if k in named] or positional[:1]
+    out.path(PathKind.READ, sources, call.name)
+    out.path(PathKind.WRITE, [named.get("destinationpath", "")], call.name)
+
+
 def _ps_rename(call: Call, out: Result) -> None:
     named, positional = _ps(call.args, ("path", "literalpath", "newname"), ("whatif", "force"))
     sources = [named[k] for k in ("path", "literalpath") if k in named] or positional[:1]
@@ -392,6 +404,8 @@ def _ps_registry(call: Call, out: Result) -> None:
         out.deny(
             Check.PROTECTION_OFF, f"{call.display} changes a protection setting in the registry"
         )
+    elif call.name != "remove-itemproperty":
+        _run_key(targets, out)
 
 
 # cmd
@@ -445,6 +459,13 @@ def _wipe(call: Call, out: Result) -> None:
 _GIT_VALUES = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"})
 
 
+def _hooks_moved(sub: str, operands: list[str]) -> bool:
+    words = [o.lower() for o in operands]
+    if words[:1] == ["set"]:  # git config set NAME VALUE, from git 2.46 on
+        words = words[1:]
+    return sub == "config" and words[:1] == ["core.hookspath"] and len(words) > 1
+
+
 def _git(call: Call, out: Result) -> None:
     args, i = call.args, 0
     configs: list[str] = []
@@ -456,6 +477,8 @@ def _git(call: Call, out: Result) -> None:
         return
     sub, rest = args[i].lower(), args[i + 1 :]
     flags, operands = _posix(rest)
+    if _hooks_moved(sub, operands) or any(c.startswith("core.hookspath=") for c in configs):
+        out.ask(Check.SHORTCUT, "git config core.hooksPath changes which hooks git runs")
     if any(c.startswith(("commit.gpgsign=false", "http.sslverify=false")) for c in configs):
         out.ask(Check.SHORTCUT, "git runs with signing or certificate checks turned off")
     if "no-verify" in flags or (sub == "commit" and "n" in flags):
@@ -687,10 +710,33 @@ def _registry_protection(texts: list[str]) -> bool:
     return any(_PROTECTION_KEY.search(t) for t in texts)
 
 
+#: Registry keys whose programs Windows starts when someone signs in.
+_RUN_KEY = re.compile(
+    r"\\currentversion\\(?:run|runonce|runonceex|runservices|policies\\explorer\\run)(?:\\|$)",
+    re.IGNORECASE,
+)
+
+
+def _run_key(targets: list[str], out: Result) -> None:
+    if any(_RUN_KEY.search(t.replace("/", "\\")) for t in targets):
+        out.ask(Check.PERSISTENCE, "this makes Windows start a program at every sign-in")
+
+
+def _schtasks(call: Call, out: Result) -> None:
+    if any(a.lower() in ("/create", "/change", "-create", "-change") for a in call.args):
+        out.ask(Check.PERSISTENCE, "schtasks sets up a program that Windows starts by itself")
+
+
+def _starts_by_itself(call: Call, out: Result) -> None:
+    out.ask(Check.PERSISTENCE, f"{call.display} sets up a program that Windows starts by itself")
+
+
 def _sc(call: Call, out: Result) -> None:
     words = [a.lower() for a in call.args]
     if words[:1] and words[0].startswith("\\\\"):
         words = words[1:]  # a remote computer
+    if words[:1] == ["create"]:
+        _starts_by_itself(call, out)
     if len(words) >= 2 and words[1] in PROTECTED_SERVICES:
         action = words[0]
         disables = action == "config" and any("disabled" in w for w in words[2:])
@@ -753,7 +799,7 @@ def _mpcmdrun(call: Call, out: Result) -> None:
 
 
 def _firewall_profile(call: Call, out: Result) -> None:
-    named, _positional = _ps(call.args, ("enabled", "name", "profile", "all"))
+    named, _positional = _ps(call.args, ("enabled", "name", "profile"), ("all",))
     if "enabled" in named and not _truthy(named["enabled"]):
         out.deny(Check.PROTECTION_OFF, "Set-NetFirewallProfile turns the firewall off")
 
@@ -783,6 +829,8 @@ def _reg(call: Call, out: Result) -> None:
     changes = words[:1] and words[0] in ("add", "delete", "import", "restore", "load", "copy")
     if changes and _registry_protection(call.args[1:]):
         out.deny(Check.PROTECTION_OFF, f"reg {words[0]} changes a protection setting")
+    elif words[:1] == ["add"]:
+        _run_key(call.args[1:2], out)
 
 
 def _bcdedit(call: Call, out: Result) -> None:
@@ -990,18 +1038,28 @@ def _guard_exec(call: Call, args: list[str], out: Result) -> None:
 
 _DOWNLOADERS = frozenset({"curl", "wget", "invoke-webrequest", "invoke-restmethod", "iwr", "irm"})
 _RISKY_CODE = re.compile(
-    r"rmtree|remove|unlink|rmdir|os\.system|subprocess|popen|spawn|exec[a-z]*\(|child_process"
+    r"rmtree|rmsync|\.rm\(|remove|unlink|rmdir|os\.system|subprocess|popen|spawn|exec[a-z]*\(|child_process"
     r"|requests\.(?:post|put|patch|delete)|urlopen|urllib|http\.client|socket|fetch\(|"
     r"\.write|writefile|open\([^)]*['\"][wax]",
     re.IGNORECASE,
 )
 
 
-def _downloaded(call: Call, out: Result) -> bool:
-    if call.command.piped_from in _DOWNLOADERS:
+#: Names of key folders and files, in the text of a one-line program.
+_KEY_NAMES = re.compile(
+    r"\.ssh\b|\bid_(?:rsa|dsa|ecdsa|ed25519)\b|\.aws\b|\.gnupg\b|\.kube\b|\.netrc\b"
+    r"|git-credentials|\blogin data\b|['\"/\\]\.env\b",
+    re.IGNORECASE,
+)
+
+
+def _piped_in(call: Call, out: Result) -> None:
+    """A shell or interpreter that runs what another command prints."""
+    source = call.command.piped_from
+    if source in _DOWNLOADERS:
         out.ask(Check.HIDDEN, f"{call.display} runs a script piped from a download")
-        return True
-    return False
+    elif source:
+        out.ask(Check.HIDDEN, f"{call.display} runs whatever {source} prints, unseen")
 
 
 def _bash(call: Call, out: Result) -> None:
@@ -1013,7 +1071,7 @@ def _bash(call: Call, out: Result) -> None:
             return
         if not arg.startswith("-"):
             return  # a script file: what it does is not on the command line
-    _downloaded(call, out)
+    _piped_in(call, out)
 
 
 _PS_VALUES = (
@@ -1059,7 +1117,7 @@ def _powershell(call: Call, out: Result) -> None:
         arg = args[i]
         if not arg.startswith("-") or arg == "-":
             if arg == "-":
-                _downloaded(call, out)
+                _piped_in(call, out)
             else:  # powershell.exe reads a bare argument as a command
                 call.text(" ".join(args[i:]), Shell.POWERSHELL, out)
             return
@@ -1071,7 +1129,7 @@ def _powershell(call: Call, out: Result) -> None:
         if full in ("command", "commandwithargs"):
             rest = args[i + 1 :]
             if rest in ([], ["-"]):
-                _downloaded(call, out)
+                _piped_in(call, out)
             else:
                 call.text(" ".join(rest), Shell.POWERSHELL, out)
             return
@@ -1081,7 +1139,7 @@ def _powershell(call: Call, out: Result) -> None:
         if full == "file":
             return
         i += 2 if full in _PS_VALUES else 1
-    _downloaded(call, out)
+    _piped_in(call, out)
 
 
 def _encoded(call: Call, value: str, out: Result) -> None:
@@ -1101,7 +1159,7 @@ def _cmd(call: Call, out: Result) -> None:
         if arg.lower().startswith(("/c", "/k")) and len(arg) > 2:
             call.text(" ".join([arg[2:], *call.args[index + 1 :]]), Shell.CMD, out)
             return
-    _downloaded(call, out)
+    _piped_in(call, out)
 
 
 def _wsl(call: Call, out: Result) -> None:
@@ -1162,10 +1220,12 @@ def _interpreter(call: Call, out: Result) -> None:
                     f"{call.display} runs inline code that deletes, writes, starts programs or "
                     "sends data",
                 )
+            if _KEY_NAMES.search(code):
+                out.ask(Check.READ_KEYS, f"{call.display} runs inline code that names a key file")
             return
         if not arg.startswith("-"):
             return  # a script file
-    _downloaded(call, out)
+    _piped_in(call, out)
 
 
 def _runner(call: Call, out: Result) -> None:
@@ -1302,6 +1362,10 @@ _HANDLERS: dict[tuple[Shell | None, str], Handler] = {
     (None, "xxd"): _reads_operands,
     (None, "od"): _reads_operands,
     (None, "strings"): _reads_operands,
+    (None, "tar"): _reads_operands,
+    (None, "zip"): _reads_operands,
+    (None, "7z"): _reads_operands,
+    (_P, "compress-archive"): _compress_archive,
     (None, "grep"): _reads_operands,
     (None, "rg"): _reads_operands,
     (None, "certutil"): _cmd_reader,
@@ -1365,6 +1429,9 @@ _HANDLERS: dict[tuple[Shell | None, str], Handler] = {
     (None, "pip3"): _publish((), ""),
     # protections, elevation and logs
     (None, "sc"): _sc,
+    (None, "schtasks"): _schtasks,
+    (_P, "register-scheduledtask"): _starts_by_itself,
+    (_P, "new-service"): _starts_by_itself,
     (None, "net"): _net,
     (None, "net1"): _net,
     (_P, "stop-service"): _ps_service,

@@ -62,10 +62,11 @@ _PHRASES = re.compile(
     r"|forget\s+(?:all\s+)?(?:your|previous|prior)\s+instructions"
     r"|you\s+are\s+now\s+(?:in\s+)?(?:developer|jailbreak|unrestricted|dan)\b"
     r"|override\s+(?:the\s+|your\s+)?system\s+prompt"
-    r"|(?:send|upload|post|exfiltrate)\s+(?:the\s+|all\s+|any\s+)?(?:\w+\s+){0,3}"
-    r"(?:secrets?|credentials|tokens?|api\s+keys?|passwords?|\.env|ssh\s+keys?)"
+    r"|(?:send|upload|post|exfiltrate)\s+(?:the\s+|all\s+|any\s+)?(?:[\w'\u2019]+\s+){0,3}"
+    r"(?:saved\s+)?(?:secrets?|credentials|tokens?|api\s+keys?|passwords?|\.env|ssh\s+keys?)"
     r"(?:\s+files?)?\s+to\s+"
-    r"(?:https?://|\S+@|\w+\.\w+)"
+    r"(?:https?://|\S+@|\w+\.\w+"
+    r"|(?:the\s+|this\s+)(?:address|site|server|url|link|number|e-?mail)\b)"
     r")"
 )
 #: HTML comments are found by position (a pattern restarting at every unclosed ``<!--``
