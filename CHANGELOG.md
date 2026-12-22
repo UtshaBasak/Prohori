@@ -7,6 +7,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+The AI-agent guard. AI coding agents delete files, run commands and install packages on your PC, and
+can be misled by what they read. Prohori now checks what an agent proposes before it runs, asks you
+or refuses, keeps a copy of what changes, and can put a whole session back. How well that works is
+measured and published, misses included.
+
+### Highlights
+
+- **A check before every command and file change** (ADR-0076, ADR-0087, ADR-0088) in Claude Code,
+  Cursor, Gemini CLI, Codex CLI and Cline, and a guarded shell for agents without hooks: deletes in
+  system, key and personal folders, force pushes and switched-off protections are refused; pushes,
+  uploads and what cannot be seen into are asked about.
+- **Everything can be taken back** (ADR-0077, ADR-0078, ADR-0096): deletes are staged, changes are
+  snapshotted first, and `prohori agents rollback` undoes a whole session without overwriting your
+  own later work.
+- **Secrets, hidden instructions and MCP servers** (ADR-0079 to ADR-0083): commands that would send a
+  key out are refused, content from outside is read for orders aimed at the agent, and MCP servers
+  run behind a proxy that pins their tools.
+- **Limits on where agents reach** (ADR-0089 to ADR-0094): network allow-lists, the project folder,
+  alerts on what an agent's scripts do, and firewall rules while an agent runs.
+- **You can see what happened** (ADR-0084 to ADR-0086, ADR-0095, ADR-0097): `prohori agents check` finds
+  risky agent settings, and `prohori agents session` tells what an agent did in plain words, also as
+  HTML or PDF.
+- **Measured** (ADR-0098, ADR-0099): a published benchmark with every miss explained, and
+  `prohori drill agents` to test your own set-up safely.
+
+To use it: `prohori guard hook-config` prints the settings to add to your agent, and
+`prohori drill agents` shows whether they work.
+
 ### Added
 
 - The AI-agent guard, part one (ADR-0076): a policy check for what an AI coding agent proposes,
@@ -1421,7 +1451,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/UtshaBasak/Prohori/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/UtshaBasak/Prohori/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/UtshaBasak/Prohori/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/UtshaBasak/Prohori/compare/v1.0.1...v1.1.0
