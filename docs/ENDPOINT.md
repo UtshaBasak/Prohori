@@ -1369,7 +1369,8 @@ To undo this rollback: prohori guard rollback 20261222T160829Z-70e305
 - **Folders** are followed file by file: a folder the session made is removed when nothing of
   yours is in it, and a staged folder goes back only when nothing is at its path now.
 - **Git:** `HEAD`, branches, tags and the index go back when nobody committed, branched or staged
-  since. Remote-tracking refs stay. When work was stashed since the session began, the repository
+  since. Remote-tracking refs stay, and so do the files on disk: `git status` shows how they
+  differ. When work was stashed since the session began, the repository
   is left alone, because that stash can hold your own unfinished work. Files git itself rewrote
   (`checkout`, `reset --hard`, `pull`) are not in the snapshots: the commands are listed for you
   to check with `git status`.
@@ -1380,7 +1381,7 @@ To undo this rollback: prohori guard rollback 20261222T160829Z-70e305
 - When the service runs, the rollback is written to the [audit log](#the-audit-log) with the
   hashes before and after.
 
-Exit codes: `0` everything is back, `1` something was left or failed, `4` you did not confirm.
+Exit codes: `0` everything Prohori could plan was put back (the list for you still applies), `1` something was left or failed, `4` you did not confirm.
 
 ### Secrets
 

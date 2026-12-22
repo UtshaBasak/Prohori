@@ -206,6 +206,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The hook that reads tool results for hidden instructions reads its input as UTF-8 on Windows;
   results with characters outside the Windows code page could go unscanned.
+- The guard's snapshots, staged deletes and restores wait up to half a second when Windows refuses
+  a rename because another program has the file open for a moment.
 
 ## [1.3.0] - 2026-12-07
 

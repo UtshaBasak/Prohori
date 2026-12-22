@@ -4758,6 +4758,10 @@ and overwrite your own edits, since for shell commands nothing told them from th
 - **Tests** use real files in temporary folders, a real git repository and `FakeRegistry`, not
   `FakeOS`: the guard's stores work on files directly.
 
+- **Renames wait half a second:** under load Windows refused some with "Access is denied" for a
+  moment (seen in the tests; by which program is not known), which would leave a rollback half
+  done for no lasting reason.
+
 **Consequences.** Works best with Claude Code; for agents without a hook after the call only
 their file tools' edits and deleted files go back. Not undone, and listed: what was sent out,
 files git rewrote, targets without a copy, and what programs did on their own.

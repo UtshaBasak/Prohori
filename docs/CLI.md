@@ -497,8 +497,8 @@ record. Both only read. Exit codes: `0`, or `2` for no such session or invalid u
 state and staged deletes. It lists what goes back, what it leaves (anything something else changed
 since, or whose copy is gone) and what cannot be undone, then asks at your terminal (an answer
 piped in is refused). `--dry-run` stops after the list. The rollback is snapshotted first, so it
-can be undone. Exit codes: `0` everything is back, `1` something was left or failed, `2` no such
-session, `4` not confirmed. See [ENDPOINT.md](ENDPOINT.md#rolling-a-session-back).
+can be undone. Exit codes: `0` everything Prohori could plan was put back (the list of
+what it cannot undo still applies), `1` something was left or failed, `2` no such session, `4` not confirmed. See [ENDPOINT.md](ENDPOINT.md#rolling-a-session-back).
 
 ## `prohori enrich`
 
