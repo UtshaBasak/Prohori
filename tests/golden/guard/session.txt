@@ -44,5 +44,7 @@ What happened
   10:30:00  rolled back   snapshot 20261224T080201Z-000001 was put back
                           undo that rollback: prohori guard rollback 20261224T083000Z-0000ff
 
+Undo all of it: prohori agents rollback 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1
+
 4 of 13 steps have a record in the audit log.
 Check that log with `prohori audit verify` before relying on it.

@@ -32,7 +32,7 @@ import re
 import secrets
 import shutil
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -388,11 +388,12 @@ class Store:
             return self.root / staging_id / "items" / name
         return _drive_top(original) / STAGING_FOLDER / staging_id / name
 
-    def restore(self, staging_id: str) -> Staging:
-        """Move every staged item back to where it was, unless something is there now."""
+    def restore(self, staging_id: str, only: Collection[str] | None = None) -> Staging:
+        """Move every staged item (or those whose original path is in ``only``) back to where it
+        was, unless something is there now."""
         staging = self.get(staging_id)
         for item in staging.items:
-            if item.state != "staged":
+            if item.state != "staged" or (only is not None and item.original not in only):
                 continue
             if os.path.lexists(item.original):
                 item.error = "something else is at the original path now; left in staging"

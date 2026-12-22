@@ -104,7 +104,7 @@ def build(
                 "target": item.target[:MAX_TEXT],
                 "kept": item.kept,
                 "before": data.get("sha256") or data.get("index_sha256"),
-                "after": data.get("after_sha256"),
+                "after": data.get("after_sha256") or _left(data),
                 "diff_sha256": data.get("diff_sha256"),
                 "added": int(data.get("added", 0)),
                 "removed": int(data.get("removed", 0)),
@@ -135,6 +135,12 @@ def build(
         if agent:
             record["agent"] = agent[:64]
     return record
+
+
+def _left(data: Mapping[str, Any]) -> str | None:
+    """The hash of the file an action left, where that was recorded (a rollback's snapshot)."""
+    kind, _, sha = str(data.get("left") or "").partition(":")
+    return sha if kind == "file" else None
 
 
 def problem(record: Mapping[str, Any]) -> str | None:
