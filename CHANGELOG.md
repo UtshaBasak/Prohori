@@ -167,9 +167,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   session log on this PC (secrets replaced, no service needed); `--dir` links the steps to the
   service's signed audit records. In Claude Code a hook after each call notes whether it ran or
   failed and what it left, so a declined question is not counted as a change.
+- Undoing a whole agent session (ADR-0096): `prohori agents rollback ID` puts back the files,
+  registry keys, environment variables, git state and staged deletes a session changed, after
+  showing them and asking at the terminal. Anything something else changed in between or since is
+  left alone and listed, as is what no copy can undo. The rollback can be undone, and the guard
+  refuses it to agents.
 
 ### Changed
 
+- `prohori guard rollback` now also leaves files written by shell commands, folders, registry
+  keys, environment variables and git state alone when they were changed after the agent's action
+  (unless `--force`), where the hook after the call recorded what the action left.
 - `prohori guard hook-config` now also runs the second hook after file changes and after failed
   calls (`PostToolUseFailure`), for the session timeline; print it again and replace the earlier
   entries in Claude Code's settings.

@@ -4726,3 +4726,38 @@ what the command left, so a later edit of yours cannot be told from the agent's.
 **Consequences.** The log is in the user's home folder and unsigned: the guard keeps agents'
 tools out of it, but a script can change it; the audit log is the one to trust. A hook process now
 runs after each file change too. Users of an earlier hook configuration must print it again.
+
+## ADR-0096: Rolling back a whole agent session (step 54, part B)
+
+**Context.** `guard rollback` puts back one snapshot. Undoing a session by running it over every
+snapshot would leave half-restored files when one step fails, make one undo snapshot per step,
+and overwrite your own edits, since for shell commands nothing told them from the agent's.
+
+**Decision.**
+
+- **Plan first, change nothing.** Per file, registry key, variable and repository, the session's
+  snapshots form a history of states before and after each action (sealed by the hook after the
+  call, ADR-0095). The first state is put back in one write, and only when every state follows
+  from the one before and the present one is the last. A gap means someone else changed it.
+- **Unknown is not guessed.** Where an action's result was not recorded, the target is left,
+  unless it is gone (nothing is overwritten) or unchanged. A formatter that ran after an edit
+  makes a gap too: a false refusal is accepted, a lost edit is not.
+- **No force for a session.** One snapshot can be forced; a whole session cannot.
+- **Folders file by file,** with the files a command left listed in the snapshot, so your file in
+  a folder the agent made stays and the rest goes.
+- **Staged deletes** are moved back first, whole, and only to a path where nothing is now; when a
+  path was staged twice, the first one goes back. Files written there again before are followed
+  through the staged copy.
+- **Git** goes back without touching remote-tracking refs, and not at all when the stash changed:
+  removing that ref could drop work of the user's from before the session.
+- **One snapshot of what is there** is taken before the first write, each target is checked again
+  just before, and the snapshot is sealed, so undoing the rollback spares later edits as well.
+  `guard rollback` now uses the sealed states the same way.
+- **The user's command:** a question at a terminal, and refused to agents by the guard. The audit
+  record keeps the existing shape, so an older service accepts it.
+- **Tests** use real files in temporary folders, a real git repository and `FakeRegistry`, not
+  `FakeOS`: the guard's stores work on files directly.
+
+**Consequences.** Works best with Claude Code; for agents without a hook after the call only
+their file tools' edits and deleted files go back. Not undone, and listed: what was sent out,
+files git rewrote, targets without a copy, and what programs did on their own.
