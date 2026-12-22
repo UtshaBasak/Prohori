@@ -116,7 +116,7 @@ class SessionLog:
         moment = time.time() if now is None else now
         text = json.dumps(data)
 
-        def work(db: sqlite3.Connection) -> None:
+        def work(db: sqlite3.Connection) -> int:
             cursor = db.execute(
                 "INSERT INTO calls (session, call, at, data) VALUES (?, ?, ?, ?)",
                 (session, call, moment, text),
@@ -125,6 +125,7 @@ class SessionLog:
             if number % PRUNE_EVERY == 0:
                 db.execute("DELETE FROM calls WHERE at < ?", (moment - keep_days * 86400,))
                 db.execute("DELETE FROM calls WHERE id <= ?", (number - MAX_ROWS,))
+            return number
 
         self._write(work)
 
@@ -154,11 +155,11 @@ class SessionLog:
         """Say how a recorded call ended."""
         moment = time.time() if now is None else now
 
-        def work(db: sqlite3.Connection) -> None:
-            db.execute(
+        def work(db: sqlite3.Connection) -> int:
+            return db.execute(
                 "UPDATE calls SET ended = ?, result = ?, left = ? WHERE session = ? AND call = ?",
                 (moment, result, json.dumps(left), session, call),
-            )
+            ).rowcount
 
         if self.file.exists():
             self._write(work)

@@ -496,7 +496,8 @@ def file_lines(session: Session, *, every: bool = False) -> list[str]:
     folders: dict[str, Counter[str]] = {}
     for change in changes:
         shown = _relative(change.path, session.project)
-        folder = re.sub(r"[^\\/]*$", "", shown) or "(project folder)"
+        cut = max(shown.rfind("/"), shown.rfind("\\")) + 1
+        folder = shown[:cut] or "(project folder)"
         folders.setdefault(folder, Counter())[change.change] += 1
     ordered = sorted(folders.items(), key=lambda f: (-f[1].total(), f[0].lower()))
     lines = [
