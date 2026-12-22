@@ -23,7 +23,7 @@ import struct
 import subprocess
 from dataclasses import dataclass, field
 
-from prohori.endpoint.guard import moving
+from prohori.endpoint import moving
 
 #: More loose refs than this are not read one by one (the snapshot is not kept).
 MAX_LOOSE_REFS = 5000

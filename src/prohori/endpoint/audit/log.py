@@ -32,6 +32,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO, Any
 
+from prohori.endpoint import moving
 from prohori.endpoint.audit.keys import KeyStore, key_id
 from prohori.version import __version__
 
@@ -122,14 +123,18 @@ def fsync_directory(directory: Path) -> None:
 
 
 def write_atomic(path: Path, data: bytes, *, fsync: bool = True) -> None:
-    """Replace ``path`` with ``data`` so a reader sees the old file or the new one, never half."""
+    """Replace ``path`` with ``data`` so a reader sees the old file or the new one, never half.
+
+    On Windows a refusal because another program has ``path`` open is waited out for up to
+    :data:`~prohori.endpoint.moving.WAIT_SECONDS`; one that lasts longer is raised.
+    """
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("wb") as handle:
         handle.write(data)
         handle.flush()
         if fsync:
             os.fsync(handle.fileno())
-    temporary.replace(path)
+    moving.replace(temporary, path)
     if fsync:
         fsync_directory(path.parent)
 
@@ -276,7 +281,12 @@ class AuditLog:
     # ------------------------------------------------------------------ writing
 
     def append(self, kind: str, data: Mapping[str, Any]) -> AuditRecord:
-        """Write one record, durably, then move the head; rotate or checkpoint when due."""
+        """Write one record, durably, then move the head; rotate or checkpoint when due.
+
+        An ``OSError`` from replacing the head or rotating comes after the record was written:
+        the record stays, the log can still be used, and the next append moves the head (or
+        rotates) again. Do not append the same record a second time because of it.
+        """
         if kind not in KINDS:
             msg = f"unknown audit record kind {kind!r}"
             raise ValueError(msg)
@@ -358,7 +368,12 @@ class AuditLog:
         self._handle.close()  # Windows cannot rename an open file
         self._handle = None
         archived = archive_name(self._first_seq_in_file)
-        (self.directory / CURRENT).replace(self.directory / archived)
+        try:
+            moving.replace(self.directory / CURRENT, self.directory / archived)
+        except OSError:
+            # Nothing was renamed: go on in the same file, so later records are not lost.
+            self._handle = (self.directory / CURRENT).open("ab")
+            raise
         if self.fsync:
             fsync_directory(self.directory)
         self._handle = (self.directory / CURRENT).open("ab")
