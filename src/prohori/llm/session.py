@@ -66,8 +66,8 @@ TASK = """Say in one paragraph what the agent worked on and what it changed.
 {}
 </session>"""
 
-#: What comes before an account name in a path: ``C:\\Users\\``, ``/home/``, ``/mnt/c/Users/``,
-#: ``\\\\wsl$\\Ubuntu\\home\\``. Only at the start of a path: ``src/home/index.ts`` names nobody.
+#: What comes before an account name in a path: ``C:\Users\``, ``/home/``, ``/mnt/c/Users/``,
+#: ``\\wsl$\Ubuntu\home\``. Only at the start of a path: ``src/home/index.ts`` names nobody.
 _HOMES = (
     r"(?<![\w.~$\\/-])(?:[A-Za-z]:|/mnt/[a-z]|/[a-z]|[\\/]{2}wsl[^\\/\s]*[\\/]+[^\\/\s]+)?"
     r"[\\/]+(?:Users|home)[\\/]+"
@@ -75,8 +75,8 @@ _HOMES = (
 _ACCOUNT = re.compile(_HOMES + r"([^\\/\s\"':]+)", re.IGNORECASE)
 _PROJECT_ACCOUNT = re.compile(_HOMES + r"([^\\/]+)", re.IGNORECASE)  # it may hold a space
 _EMAIL = re.compile(r"[\w.%+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
-_DOTTED = re.compile(r"[\w-]+(?:\.[\w-]+)+")
-_NUMBER = re.compile(r"(?<![\w.])\d+(?![\w.]*\w)")
+_DOTTED = re.compile(r"(?<![\w-])[\w-]++(?:\.[\w-]++)+")
+_NUMBER = re.compile(r"(?<![\w.])\d++(?!\.?\w)")
 _COMMAND = re.compile(r"[|<>$]|&&")
 _ABBREVIATIONS = frozenset({"e.g", "i.e"})
 
