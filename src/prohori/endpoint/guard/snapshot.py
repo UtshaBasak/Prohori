@@ -320,6 +320,65 @@ class SnapshotStore:
         self._save(snapshot)
         return snapshot
 
+    # after the action
+
+    def seal(self, snapshot_id: str) -> dict[str, str]:
+        """Record what the action left in each kept item (``left`` in its data), right after it
+        ran, so that a later change by someone else can be told from the action's own. Returns
+        ``unchanged``, ``missing`` or ``changed`` per target; items that cannot be read now, or
+        hold too much to compare, are left out."""
+        snapshot = self.get(snapshot_id)
+        found: dict[str, str] = {}
+        for item in snapshot.items:
+            if not item.kept:
+                continue
+            try:
+                left = self._state_now(item)
+                before = self._state_before(snapshot, item)
+            except (OSError, gitstate.GitStateError, SnapshotError):
+                continue
+            if left is None:
+                continue
+            item.data["left"] = left
+            words = "missing" if left == MISSING else "changed"
+            found[item.target] = "unchanged" if left == before else words
+        self._save(snapshot)
+        return found
+
+    def _state_now(self, item: Item) -> str | None:
+        """A short text that is equal for equal states of an item: a hash of its content, or
+        :data:`MISSING`; ``None`` for a folder too large to compare."""
+        if item.kind == TouchKind.FILE:
+            return _file_state(item.target)
+        if item.kind == TouchKind.REGISTRY:
+            tree = _read_tree(self._need_registry(), item.target)
+            return MISSING if tree is None else _digest(tree)
+        if item.kind == TouchKind.ENVIRONMENT:
+            value = _find_value(self._need_registry(), item.data["key"], item.data["name"])
+            return (
+                MISSING if value is None else _digest([value.kind, encode(value.kind, value.data)])
+            )
+        repo = gitstate.Repository(item.data["top"], item.data["git_dir"], item.data["common_dir"])
+        state = gitstate.read_state(repo)
+        return _git_state(state.head, state.refs, _read_current(repo.index))
+
+    def _state_before(self, snapshot: Snapshot, item: Item) -> str:
+        """The same text for the state the snapshot kept."""
+        data = item.data
+        if item.kind == TouchKind.FILE:
+            if data["type"] == "missing":
+                return MISSING
+            if data["type"] == "file":
+                return f"file:{data['sha256']}"
+            files = {e["path"]: e["sha256"] for e in data["entries"]}
+            return _folder_state(files, data["folders"])
+        if item.kind == TouchKind.REGISTRY:
+            return _digest(data["keys"]) if data["existed"] else MISSING
+        if item.kind == TouchKind.ENVIRONMENT:
+            return _digest([data["type"], data["data"]]) if data["existed"] else MISSING
+        sha = data.get("index_sha256")
+        return _git_state(data["head"], data["refs"], self._blob(snapshot, sha) if sha else None)
+
     # comparing
 
     def status(self, snapshot_id: str) -> list[Status]:
@@ -581,6 +640,60 @@ class SnapshotStore:
         self.root.mkdir(parents=True, exist_ok=True)
         stamp.touch()
         self.prune(settings.snapshot_keep_days, settings.snapshot_total_bytes, keep=keep)
+
+
+# ---------------------------------------------------------------- states to compare
+
+
+#: The state of something that is not there.
+MISSING = "missing"
+
+
+def _digest(value: object) -> str:
+    return sha256_bytes(json.dumps(value, sort_keys=True).encode("utf-8"))
+
+
+def _file_state(path: str) -> str | None:
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return MISSING
+    if _is_link(info):
+        return "link"
+    if stat.S_ISREG(info.st_mode):
+        return f"file:{sha256_file(path)}"
+    if not stat.S_ISDIR(info.st_mode):
+        return "other"
+    files: dict[str, str] = {}
+    folders: list[str] = []
+    for folder, dirs, names in os.walk(path):
+        relative = os.path.relpath(folder, path)
+        for name in list(dirs):
+            if _is_link(os.lstat(os.path.join(folder, name))):
+                dirs.remove(name)  # links are left alone, as when the copy was made
+            else:
+                folders.append(os.path.normpath(os.path.join(relative, name)))
+        for name in names:
+            file = os.path.join(folder, name)
+            info = os.lstat(file)
+            if _is_link(info) or not stat.S_ISREG(info.st_mode):
+                continue
+            if len(files) >= MAX_FOLDER_FILES:
+                return None
+            files[os.path.relpath(file, path)] = sha256_file(file)
+    return _folder_state(files, folders)
+
+
+def _folder_state(files: Mapping[str, str], folders: Iterable[str]) -> str:
+    return f"folder:{_digest([dict(files), sorted(folders)])}"
+
+
+def _git_state(head: str, refs: Mapping[str, str], index: bytes | None) -> str:
+    """A repository's own refs, ``HEAD`` and what is staged. Remote-tracking refs are left out (an
+    editor's background fetch moves them), and so are the file times git keeps in the index."""
+    own = {name: value for name, value in refs.items() if not name.startswith("refs/remotes/")}
+    staged = None if index is None else gitstate.index_entries(index)
+    return _digest([head, own, staged])
 
 
 # ---------------------------------------------------------------- taking, item by item

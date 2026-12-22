@@ -74,11 +74,12 @@ def test_the_hook_is_added_and_undone_byte_for_byte(tmp_path: Path) -> None:
     assert [line.split(":")[0] for line in plan.lines] == [
         "add to hooks.PreToolUse",
         "add to hooks.PostToolUse",
+        "add to hooks.PostToolUseFailure",
     ]
     action = f.apply(plan)
     written = json.loads(fake.read_text(SETTINGS))
     assert written["permissions"] == {"defaultMode": "default"}
-    assert set(written["hooks"]) == {"PreToolUse", "PostToolUse"}
+    assert set(written["hooks"]) == {"PreToolUse", "PostToolUse", "PostToolUseFailure"}
     assert "\r\n" in fake.read_text(SETTINGS)  # laid out like the file it replaced
     assert f.journal().actions[action].state is State.ACTIVE
     with pytest.raises(FixError, match="already in this file"):

@@ -16,8 +16,10 @@ Repositories that keep refs in the newer ``reftable`` format are not snapshotted
 # Paths stay strings; nothing here follows links on purpose.
 # ruff: noqa: PTH100, PTH105, PTH110, PTH112, PTH113, PTH118, PTH120, PTH123
 
+import hashlib
 import os
 import shutil
+import struct
 import subprocess
 from dataclasses import dataclass, field
 
@@ -143,6 +145,37 @@ def _loose(common: str) -> dict[str, str]:
                 msg = f"the repository has more than {MAX_LOOSE_REFS} loose refs"
                 raise GitStateError(msg, unsupported=True)
     return refs
+
+
+def index_entries(data: bytes) -> str:
+    """A hash of what the index stages: each entry's mode, content id, flags and path. The index
+    also holds file times and sizes, which ``git status`` refreshes, so the file itself differs
+    without anything being staged. A format not read here (version 4, SHA-256 repositories, a
+    split index) gives the hash of the whole file: then any difference counts."""
+    whole = hashlib.sha256(data).hexdigest()
+    if len(data) < 32 or data[:4] != b"DIRC":
+        return whole
+    version, count = struct.unpack(">II", data[4:12])
+    if version not in (2, 3):
+        return whole
+    digest = hashlib.sha256()
+    position, end = 12, len(data) - 20  # the last 20 bytes are the file's checksum
+    for _ in range(count):
+        start = position
+        if start + 62 > end:
+            return whole
+        (flags,) = struct.unpack(">H", data[start + 60 : start + 62])
+        name_at = start + (64 if version == 3 and flags & 0x4000 else 62)
+        name_end = data.find(b"\0", name_at, end)
+        length = flags & 0x0FFF
+        if name_end < 0 or (length < 0x0FFF and name_end - name_at != length):
+            return whole
+        digest.update(data[start + 24 : start + 28])  # the mode
+        digest.update(data[start + 40 : name_end + 1])  # the content id, flags and path
+        position = start + (name_end - start + 8) // 8 * 8  # padded with 1 to 8 NULs
+    if data[position : position + 4] == b"link":
+        return whole
+    return digest.hexdigest()
 
 
 # ---------------------------------------------------------------- putting a state back
