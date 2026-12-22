@@ -52,7 +52,8 @@ _NPM_VALUES = frozenset(
     }
 )  # fmt: skip
 _REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*+(?:\[[^\]]*\]\s*+)?(?:$|[=<>!~;@])")
-_NPM_NAME = re.compile(r"((?:@[^/@\s]+/)?[^/@\s:]+)(?:@(\d+\.\d+\.\d+[\w.+-]*$)?.*)?$")
+_NPM_NAME = re.compile(r"(?:@[^/@\s]+/)?[^/@\s:]+")
+_NPM_EXACT = re.compile(r"\d+\.\d+\.\d+[\w.+-]*")
 
 
 def _words(args: list[str], values: Iterable[str]) -> tuple[list[str], list[tuple[str, str]]]:
@@ -97,9 +98,11 @@ def _javascript(words: Iterable[str], by: str) -> list[Install]:
         text = real if sep else word
         if "$" in text or text.startswith((".", "/", "~")) or "\\" in text:
             continue
-        match = _NPM_NAME.match(text)
-        if match:
-            found.append(Install(NPM, match.group(1), by, match.group(2) or ""))
+        at = text.find("@", 1)  # the first character may be a scope's
+        name, version = (text[:at], text[at + 1 :]) if at > 0 else (text, "")
+        if _NPM_NAME.fullmatch(name):
+            exact = version if _NPM_EXACT.fullmatch(version) else ""
+            found.append(Install(NPM, name, by, exact))
     return found
 
 
