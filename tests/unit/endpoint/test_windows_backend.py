@@ -8,6 +8,7 @@ import base64
 import contextlib
 import json
 import os
+import subprocess
 import sys
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
@@ -593,3 +594,52 @@ def test_a_file_put_back_is_removed_only_inside_its_folder(
     assert (outside / "keep.txt").exists()
     with pytest.raises(NotPermittedError, match="not inside"):
         machine.remove_within(str(outside / "keep.txt"), str(shop))
+
+
+#: Stand-ins for the firewall commands: rule "b" cannot be read, and is gone when ``GONE`` is set.
+FIREWALL_STANDINS = """
+function Get-NetFirewallRule {
+  param($Group, $Name, $ErrorAction)
+  if ($Name) { if (-not $env:GONE) { [pscustomobject]@{ Name = $Name } }; return }
+  foreach ($n in 'a', 'b', 'c') {
+    [pscustomobject]@{ Name = $n; Group = $Group; Direction = 'Outbound'; Description = 'd' }
+  }
+}
+function Get-NetFirewallApplicationFilter {
+  param([Parameter(ValueFromPipeline)]$Rule)
+  process {
+    if ($Rule.Name -eq 'b') { throw 'The requested object could not be found.' }
+    [pscustomobject]@{ Program = 'x.exe' }
+  }
+}
+function Get-NetFirewallAddressFilter {
+  param([Parameter(ValueFromPipeline)]$Rule)
+  process { [pscustomobject]@{ RemoteAddress = @('192.0.2.1', '192.0.2.2') } }
+}
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="runs Windows PowerShell")
+@pytest.mark.parametrize("gone", [True, False])
+def test_a_rule_removed_while_the_list_is_read(gone: bool) -> None:
+    """The real script against the stand-ins, so this PC's firewall is not read."""
+    env = {**os.environ, w.DATA_VARIABLE: json.dumps({"group": "Prohori"})}
+    env.pop("GONE", None)
+    if gone:
+        env["GONE"] = "1"
+    done = subprocess.run(  # noqa: S603 - a fixed script
+        w.powershell_args(FIREWALL_STANDINS + w.LIST_RULES),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if not gone:
+        assert done.returncode != 0
+        assert "could not be found" in done.stderr
+        return
+    assert done.returncode == 0, done.stderr
+    rules = json.loads(done.stdout)
+    assert [r["name"] for r in rules] == ["a", "c"]
+    assert rules[0]["remote"] == "192.0.2.1,192.0.2.2"
