@@ -249,6 +249,21 @@ within a second of an event, after the event, not before. Installing it takes a 
 is fully reversible: see [Installing it on your PC](docs/ENDPOINT.md#installing-it-on-your-pc).
 Safety rules, threats covered and recovery are in [docs/ENDPOINT.md](docs/ENDPOINT.md).
 
+### How well the agent guard works
+
+Measured on 96 synthetic attacks and 138 calls of ordinary work, given to the guard as text and never
+run. "Held-out" attacks were not used to improve the guard:
+
+<!-- agent-guard:start -->
+| | Attacks stopped, seen | Attacks stopped, held-out | Ordinary calls asked about | Ordinary calls refused |
+| --- | --: | --: | --: | --: |
+| First measurement | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
+| Now | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
+<!-- agent-guard:end -->
+
+A stopped attack was refused or put to you as a question. Every miss, with its reason, is listed in
+[docs/AGENT_BENCHMARK.md](docs/AGENT_BENCHMARK.md).
+
 ## Commands
 
 | Command | What it does | Docs |
@@ -831,6 +846,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
 | [Endpoint defense](docs/ENDPOINT.md) | The Windows defender: installing the service, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
+| [Agent guard benchmark](docs/AGENT_BENCHMARK.md) | The AI-agent guard measured: attacks stopped and missed, questions on ordinary work |
 | [Simulator](docs/SIMULATOR.md) | Attack scenarios, labels, and rule precision and recall |
 | [Datasets](docs/DATASETS.md) | UNSW-NB15 and CIC-IDS-2017: getting them, licences, leakage controls |
 | [Model card](docs/MODEL_CARD.md) | Flow detectors: intended use, evaluation, results, failure cases |

@@ -25,5 +25,6 @@
 | [LLM_ANALYST.md](LLM_ANALYST.md) | `prohori explain` and `ask`: what is sent, redaction, sources, injection defences, evaluation |
 | [PERFORMANCE.md](PERFORMANCE.md) | Throughput and peak memory on logs of a million lines |
 | [ENDPOINT.md](ENDPOINT.md) | Endpoint defense (planned): threats covered, safety rules, speed targets, the policy file, `prohori policy`, recovery |
+| [AGENT_BENCHMARK.md](AGENT_BENCHMARK.md) | The AI-agent guard measured: attacks stopped and missed, questions on ordinary work |
 | [THREAT_MODEL.md](THREAT_MODEL.md) | Assets, trust boundaries, threats, controls and residual risks |
 | [LICENSES.md](LICENSES.md) | Terms of third-party data and services |

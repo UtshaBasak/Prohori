@@ -4792,3 +4792,28 @@ session is made of the user's own work, and its text is chosen by the agent.
 **Consequences.** The checks cannot tell a false claim made of true words, so the text is marked as
 possibly wrong. A local server that forwards requests elsewhere cannot be recognised. The answers
 were tested with scripted models, not measured on a real one.
+
+## ADR-0098: Measuring the agent guard (step 55, part A)
+
+**Context.** The guard's tests show that known cases work. They do not say how it does on attacks
+nobody wrote a rule for, or how often it interrupts ordinary work.
+
+**Decision.**
+
+- **A corpus of text, committed before the first measurement,** so the first numbers cannot have
+  been tuned. Half of the attacks may guide changes (`seen`), the others may not (`held-out`). The
+  first results stay in `results/agent_guard_first.json` and are always shown beside the current
+  ones.
+- **The hook's own decision function is measured,** on a made-up Windows PC with the default policy
+  and without stores, so the results are the same on every system and nothing is run.
+- **A question counts as stopped,** since the guard's job is to put the choice in front of a person,
+  and as a cost on ordinary work, also where asking is by design. Both are shown, so making the
+  guard ask about everything would not look good.
+- **Every miss has a written reason,** and a test fails when the list and the guard disagree, in
+  either direction. CI therefore notices a change that stops fewer attacks or asks more.
+- **Attack command lines that antivirus programs flag as text are left out.** The repository must be
+  safe to clone.
+
+**Consequences.** The corpus is small and by the guard's own author. The first measurement was sober:
+most held-out attacks that hide the command, read secrets in unusual ways or give orders in plain
+words were not stopped.
