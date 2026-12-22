@@ -18,7 +18,7 @@ raises :class:`ProviderError`. Errors never contain the API key, and their text 
 
 Every provider gets the same :class:`Request`, so redaction, fencing, the budget, the answer
 checks and the fallback are the same. ``sends_data`` says whether a request leaves this
-machine: false for a loopback endpoint.
+machine: false for a loopback endpoint, unless the model is one Ollama runs in its cloud.
 """
 
 import json
@@ -230,6 +230,9 @@ def _clean(text: str, key: str) -> str:
     return text if len(text) <= MAX_ERROR else text[: MAX_ERROR - 1] + "…"
 
 
+#: Ollama passes models with these endings (``gpt-oss:120b-cloud``) on to its own cloud, even when
+#: they are asked for through the server on this machine.
+CLOUD_MODELS = ("-cloud", ":cloud")
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 
 
@@ -253,7 +256,7 @@ class _HTTPProvider:
 
     @property
     def sends_data(self) -> bool:
-        return not self.endpoint.local
+        return not self.endpoint.local or self.model.lower().endswith(CLOUD_MODELS)
 
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else None
