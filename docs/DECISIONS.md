@@ -4686,3 +4686,42 @@ addresses while it runs. Live on the Windows runner, the rule was in place 7.7 s
 started and gone 4.2 s after it ended; rules of 200, 500 and 1,000 addresses kept them all. Gaps, stated: agents run by a runtime, programs the agent starts,
 content delivery networks whose addresses change between resolutions, wildcard entries, and
 sign-in hosts the user forgets to list.
+
+## ADR-0095: The agent session timeline (step 54, part A)
+
+**Context.** Step 54 turns each agent session into a story a non-expert can read, and later undoes
+it as a whole. What existed could not tell it: the audit log needs the service and holds only
+calls that change something, connect or are refused; snapshots are taken before you answer a
+question, so a declined change looks like a made one; and for shell commands nothing recorded
+what the command left, so a later edit of yours cannot be told from the agent's.
+
+**Decision.**
+
+- **Split:** 54a records and tells (this part), 54b rolls a session back, 54c exports it and adds
+  the optional summary.
+- **A session log written by the hook:** a SQLite file of its own (not the breaker's, which is
+  moved aside when it breaks), with the audit record's redacted fields plus the agent, the
+  project, the reason and the staged count, for every shell command and every call the service
+  would get a record of. One insert per call, so parallel hooks are safe; a locked or broken
+  file loses the row, never the call.
+- **The hook after a call says what happened.** Claude Code runs `PostToolUse` after a success and
+  `PostToolUseFailure` after a failure, both with the `tool_use_id` of the call before (its hooks
+  reference, checked 22 Dec 2026; that both carry the same id is what its examples show, not a
+  stated promise), and none when you decline. The content hook already ran after shell commands,
+  so it takes this on instead of a third program. It now also runs after file tools (noted, not
+  scanned) and after failures, since a failed command can have changed files.
+- **States are sealed right after the call:** each kept snapshot item gets a hash of what it looks
+  like then (file, folder, registry key, variable). For git it covers `HEAD`, the repository's
+  own refs and the staged entries, not remote-tracking refs or the file times in the index: an
+  editor's background fetch and `git status` change those without anyone doing anything. The
+  index is read directly, with no git process. A background command is not sealed.
+- **Only what is known is claimed.** Asked calls count as done only with the hook after them or
+  the staged delete to show it. Agents without a hook after the call get "allowed" and "answer
+  not recorded".
+- **The audit log is optional and named with `--dir`,** as for `guard destinations`. Records and
+  log rows are matched on tool, verdict, snapshot, command hash and time (10 seconds); records
+  with no row are added to the story.
+
+**Consequences.** The log is in the user's home folder and unsigned: the guard keeps agents'
+tools out of it, but a script can change it; the audit log is the one to trust. A hook process now
+runs after each file change too. Users of an earlier hook configuration must print it again.

@@ -932,7 +932,23 @@ you choose their shell through [`prohori-shell`](#agents-without-hooks) (step 52
     ],
     "PostToolUse": [
       {
-        "matcher": "WebFetch|WebSearch|Bash|PowerShell|mcp__.*",
+        "matcher": "WebFetch|WebSearch|Bash|PowerShell|mcp__.*|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "A:\\Prohori\\.venv\\Scripts\\python.exe",
+            "args": [
+              "-m",
+              "prohori.endpoint.content.hook"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
@@ -1238,6 +1254,71 @@ any user's records (the transport, not the record, names the user) and writes at
 minute and 2,000 an hour, since the audit log keeps every file. The hook waits at most half a
 second for the service, then goes on; without a service nothing is sent. The snapshot is kept
 either way.
+
+### Session timeline
+
+`prohori agents sessions` lists the agent sessions the guard's hook saw, one sentence each, the
+latest first; `prohori agents session ID` tells one session's story (step 54a, ADR-0095). The
+start of an id is enough. The example is the synthetic session the tests use:
+
+```text
+Claude Code, 2026-12-24 10:02-10:30, project shop: changed 4 files, ran 7 commands, 1 refused, 1 asked about (answer not recorded), 1 delete staged, 1 rollback by you
+Session 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1
+Project folder: C:\Users\me\shop
+
+Files changed
+  build-old: deleted (staged)
+  notes.txt: deleted
+  src\cart.py: changed, +7 -3 lines
+  tests\test_cart.py: created, +18 -0 lines
+
+Network: hosts its commands named
+  pay.example.com: 1 call
+
+What happened
+  2026-12-24
+  10:02:00  ran           git status
+  10:02:20  ran           Edit src\cart.py
+                          put it back: prohori guard rollback 20261224T080201Z-000001
+                          audit record 41
+  10:02:45  ran           Write tests\test_cart.py
+                          put it back: prohori guard rollback 20261224T080202Z-000002
+                          audit record 42
+  10:03:10  ran           Edit src\cart.py
+                          put it back: prohori guard rollback 20261224T080203Z-000003
+  10:03:30  failed        uv run pytest -q
+  10:04:00  ran           rm notes.txt
+                          put it back: prohori guard rollback 20261224T080204Z-000004
+  ...
+```
+
+```bash
+prohori agents sessions [-n 20]            # one sentence per session
+prohori agents session ID [--page 2]       # the timeline, 50 steps a page
+prohori agents session ID --files          # every changed file, not summed up per folder
+prohori agents session ID --dir C:\ProgramData\Prohori\audit   # linked to the signed records
+```
+
+- **Where it comes from.** The hook adds every command, and every change, refusal and question,
+  to a session log, `sessions.db` in `.prohori\guard` in your home folder. No service is needed.
+  Secrets in commands are replaced as in the audit records, and commands are cut to 500
+  characters. Rows are kept as long as snapshots (`keep_days`, 14 by default), at most 50,000.
+  Plain file reads and searches are not logged.
+- **What counts as done.** Claude Code runs a second hook after a call, which notes that it ran
+  or failed and what it left in the files, registry keys and git state the snapshot covers. So a
+  command you declined, or that changed nothing, is not counted as a change. This hook needs the
+  settings `prohori guard hook-config` prints from this version on: print them again and replace
+  the earlier ones.
+- **Other agents** (Cursor, Gemini CLI, Codex CLI, Cline) have only the hook before a call here:
+  their calls are shown as `allowed`, or as `asked` with the answer not recorded, and files a
+  command changed as `touched`.
+- **`--dir`** also reads the service's [audit log](#the-audit-log) and shows the number of each
+  step's signed record. The session log itself is not signed: a program running as you could
+  change it, so where the two differ, trust the audit log (after `prohori audit verify`).
+- **Not in the story:** what a script does on its own (only the command that started it), agents
+  without hooks (the service [follows their processes](#agents-without-hooks) instead), what a
+  background command changes after it started, and calls while the log was locked for more than
+  a second. Tools of MCP servers are not logged either.
 
 ### Secrets
 
@@ -1565,10 +1646,12 @@ Exit code 3 when there are signs. Excerpts are cleaned before they reach the ter
 `WebFetch`, `WebSearch`, `Bash`, `PowerShell` and MCP tools (`PostToolUse`). When the result
 shows signs, Claude Code adds a note next to it for the agent (the signs' kind and line, never
 the text) to treat the result as data and tell you what it asked for, and shows you the same.
-The tool has already run: the note warns, it does not hide. A fetch's result is a model's
+It also notes for the [session timeline](#session-timeline) that commands and file changes ran
+or failed (file tools' own results are not scanned). The tool has already run: the note warns, it does not hide. A fetch's result is a model's
 summary of the page, not the page, so hidden markup is mostly gone by then; the markup checks
 fit `prohori scan` on a saved page and pages fetched with `curl` in a shell. On a development PC
-the hook takes about 140 ms per call (median of nine, most of it starting Python).
+the hook takes about 210 ms per call (median of 25, most of it starting Python), 76 ms more than
+before it kept the session log.
 
 **How well it works.** Measured on a labelled corpus written for Prohori, which measures what
 it was written to measure. Its hard cases are pages that quote the phrases they warn of, hidden
@@ -1963,8 +2046,9 @@ or YAML files.
   policy, `C:\ProgramData\Prohori\policy.yml`, which only administrators can change; there is no
   setting an agent running as you could write. A policy can only add protected places.
 - **Light.** A new process starts for each tool call. On a development PC a call takes about
-  225 ms for a read and 250 ms for an edit it snapshots (median, no service running), of which
-  starting Python takes about 140 ms. Sending a record to a running service waits at most half
+  235 ms for a command and 260 ms for a write it snapshots (medians of 25, no service running;
+  the session log is 9 and 16 ms of that), of which starting Python takes about 140 ms. In
+  Claude Code the hook after the call adds about 210 ms. Sending a record to a running service waits at most half
   a second; on a GitHub Windows runner with the service installed, a snapshotted `Write` took
   202 ms (median of five, record included).
 - **Your home folder is writable by the agent.** The breaker's record, the staging folder and

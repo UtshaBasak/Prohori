@@ -32,6 +32,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori mcp wrap` / `pins` / `approve`](#prohori-mcp) | Run MCP servers behind Prohori's proxy, list their pinned tools, approve a change |
 | [`prohori agents check`](#prohori-agents) | Which AI agents and AI apps are on this PC and what in their setup is risky; read-only |
 | [`prohori agents fix ID` / `--undo FIX` / `--list`](#prohori-agents) | Fix one finding after showing the change and asking; every fix can be undone |
+| [`prohori agents sessions` / `session ID`](#prohori-agents) | What each AI agent session did: files changed, commands, refusals, hosts, and how to put things back; read-only |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard destinations`](#prohori-guard) | The hosts agents' commands connected to, per session, from the audit log |
 | [`prohori guard hook-config`](#prohori-guard) | Print the settings that run the guard in Claude Code, Cursor, Gemini CLI, Codex CLI or Cline (writes nothing) |
@@ -456,6 +457,8 @@ prohori agents check [--project DIR]... [--details] [-f table|json]
 prohori agents fix ID [--version VERSION] [--project DIR]...
 prohori agents fix --undo FIX
 prohori agents fix --list [-f table|json]
+prohori agents sessions [-n N] [--dir DIR] [-f table|json]
+prohori agents session ID [--page N] [--files] [--dir DIR] [-f table|json]
 ```
 
 `check` looks for Claude Code, Claude Desktop, Cursor, Windsurf / Devin Desktop, VS Code (with
@@ -479,6 +482,14 @@ answer piped in is refused, exit code `4`), records the change, then makes it. `
 takes a fix back (exit code `1` if it cannot: the setting was changed again since); `--list`
 shows the fixes and whether they are still in effect. See
 [ENDPOINT.md](ENDPOINT.md#fixes-you-can-undo).
+
+`sessions` lists the sessions the guard's hook saw, the latest first: when, in which project, and
+how many files changed, commands ran, and actions were refused, asked about or staged. `session ID`
+(the start of an id is enough) lists the files changed, the hosts named, and every command and
+change in order, with the guard's reason and the command that puts it back; 50 steps a page.
+`--dir` (or `PROHORI_AUDIT_DIR`) also reads the service's audit log and links each step to its
+record. Both only read. Exit codes: `0`, or `2` for no such session or invalid usage. See
+[ENDPOINT.md](ENDPOINT.md#session-timeline).
 
 ## `prohori enrich`
 
