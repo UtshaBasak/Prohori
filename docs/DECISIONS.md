@@ -4906,3 +4906,25 @@ name runs a stranger's code at once.
 
 **Consequences.** On the benchmark's ordinary sessions, which install a dozen real packages, nothing is asked.
 Lists of packages in files are not read by the guard.
+
+## ADR-0103: The offline list of malicious packages (step 57, part B)
+
+**Context.** Thousands of malicious packages are reported every month. Asking a service about every package
+would tell it what the user works on.
+
+**Decision.**
+
+- **The whole list comes to the PC** (OSV's archives with the OpenSSF reports, Apache 2.0) when the user
+  asks for it, and look-ups are local. The archives also hold ordinary vulnerabilities, so 270 MB are
+  downloaded and 12 MB kept.
+- **"Always malicious" and "these versions" are two things.** A stolen account gives an honest package one bad
+  release. Such a package is refused only at that version; without a version it is asked about, unless it
+  is popular.
+- **A refusal, not a question:** a report by the OpenSSF project is more than a guess about a name. The policy's
+  `allow` list can overrule it.
+- **Stored in `~/.prohori/guard`,** where the guard refuses an agent's writes, and replaced in one step, so that a
+  failed download keeps the earlier list.
+- **No download by itself.** A missing or old list is mentioned by `prohori pkg`, never by the hook.
+
+**Consequences.** On 2026-12-23 none of the 5,600 popular names was on the list as a whole, and a look-up took
+0.3 ms. A package nobody has reported yet is not found.

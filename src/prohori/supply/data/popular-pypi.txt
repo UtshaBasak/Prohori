@@ -78,4 +78,4 @@ autopep8 yapf pydocstyle codespell vulture radon semgrep pip-audit types-request
 types-python-dateutil types-setuptools ipdb pdbpp debugpy memory-profiler line-profiler py-spy
 # Honest names close to others
 psycopg-binary aiofile cssselect2 ijson pymssql cattrs cchardet markdown2 pyaml tensorboardx hjson
-httpx2 httpcore2 pymupdfb dataset pyshark ncclient langchain-cohere scanpy itables
+num2words httpx2 httpcore2 pymupdfb dataset pyshark ncclient langchain-cohere scanpy itables

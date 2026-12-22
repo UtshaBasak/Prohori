@@ -15,6 +15,10 @@ class Level(StrEnum):
     INFO = "info"
 
 
+#: The kinds of finding about a package on the list of malicious ones.
+MALICIOUS, WAS_MALICIOUS = "malicious", "was-malicious"
+
+
 @dataclass(frozen=True)
 class Finding:
     level: Level
