@@ -4,11 +4,13 @@
 
 import base64
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from prohori.endpoint import moving
 from prohori.endpoint.audit import (
     CURRENT,
     HEAD,
@@ -20,6 +22,7 @@ from prohori.endpoint.audit import (
     MemoryKeyStore,
     key_id,
     log_files,
+    read_records,
     verify,
 )
 from prohori.endpoint.audit import keys as keys_module
@@ -385,6 +388,124 @@ def test_a_crash_during_rotation_recovers(
     report = verify(tmp_path, key=KEY.get())
     assert report.ok, report.problems
     assert len(log_files(tmp_path)) >= 2
+
+
+# ---------------------------------------------------------------- refused renames (Windows)
+
+
+class Refusals:
+    """``os.replace`` refusing to touch the file ``name``, as Windows does while it is open."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.name = ""
+        self.left = 0
+        self.refused = 0
+        self._real = os.replace
+        monkeypatch.setattr(os, "replace", self._replace)
+        monkeypatch.setattr(moving, "WAIT_SECONDS", 0.05)
+        monkeypatch.setattr(moving, "PAUSE_SECONDS", 0.001)
+
+    def refuse(self, name: str, times: int) -> None:
+        self.name, self.left, self.refused = name, times, 0
+
+    def _replace(self, source: Path, target: Path) -> None:
+        if self.left and self.name in {Path(source).name, Path(target).name}:
+            self.left -= 1
+            self.refused += 1
+            error = PermissionError(13, "Access is denied")
+            error.winerror = 5  # type: ignore[assignment,attr-defined,unused-ignore]
+            raise error
+        self._real(source, target)
+
+
+FOREVER = 1_000_000
+
+
+@pytest.fixture
+def refusals(monkeypatch: pytest.MonkeyPatch) -> Refusals:
+    return Refusals(monkeypatch)
+
+
+def _notes(directory: Path) -> list[int]:
+    return [r["data"]["n"] for r in read_records(directory) if r["kind"] == "note"]
+
+
+@pytest.mark.parametrize("times", [1, 3])
+def test_a_head_refused_for_a_moment_is_waited_out(
+    tmp_path: Path, refusals: Refusals, times: int
+) -> None:
+    with AuditLog(tmp_path, clock=FakeOS().now, keys=KEY) as log:
+        refusals.refuse(HEAD, times)
+        log.append("note", {"n": 1})
+        assert refusals.refused == times
+        report = verify(tmp_path, key=KEY.get())
+        assert (report.problems, report.warnings) == ([], [])
+    assert _notes(tmp_path) == [1]
+
+
+@pytest.mark.parametrize("reopen", [False, True])
+def test_a_head_that_stays_refused_raises_and_heals(
+    tmp_path: Path, refusals: Refusals, reopen: bool
+) -> None:
+    machine = FakeOS()
+    log = AuditLog(tmp_path, clock=machine.now, keys=KEY)
+    refusals.refuse(HEAD, FOREVER)
+    with pytest.raises(PermissionError):
+        log.append("note", {"n": 1})
+    assert refusals.refused > 1
+    # The record is there, once; only the head is one behind.
+    assert _notes(tmp_path) == [1]
+    report = verify(tmp_path, key=KEY.get())
+    assert report.ok, report.problems
+    assert any("not in the head yet" in w for w in report.warnings)
+    refusals.refuse(HEAD, 0)
+    if reopen:
+        _abandon(log)
+        log = AuditLog(tmp_path, clock=machine.now, keys=KEY)
+    log.append("note", {"n": 2})
+    report = verify(tmp_path, key=KEY.get())
+    assert (report.problems, report.warnings) == ([], [])
+    log.close()
+    assert _notes(tmp_path) == [1, 2]
+
+
+def _fill(log: AuditLog, start: int) -> int:
+    """Append until the log rotates (or raises); returns the next number."""
+    for n in range(start, start + 100):
+        log.append("note", {"n": n, "pad": "x" * 100})
+        if len(log_files(log.directory)) > 1:
+            return n + 1
+    pytest.fail("the log never rotated")
+
+
+def test_a_rotation_refused_for_a_moment_is_waited_out(tmp_path: Path, refusals: Refusals) -> None:
+    with AuditLog(tmp_path, clock=FakeOS().now, keys=KEY, max_bytes=4096) as log:
+        refusals.refuse(CURRENT, 2)
+        written = _fill(log, 0)
+    assert refusals.refused == 2
+    report = verify(tmp_path, key=KEY.get())
+    assert (report.problems, report.warnings) == ([], [])
+    assert _notes(tmp_path) == list(range(written))
+
+
+def test_a_rotation_that_stays_refused_raises_and_the_log_goes_on(
+    tmp_path: Path, refusals: Refusals
+) -> None:
+    with AuditLog(tmp_path, clock=FakeOS().now, keys=KEY, max_bytes=4096) as log:
+        refusals.refuse(CURRENT, FOREVER)
+        with pytest.raises(PermissionError):
+            _fill(log, 0)
+        written = len(_notes(tmp_path))
+        # Still refused: raised again, but the record is kept.
+        with pytest.raises(PermissionError):
+            log.append("note", {"n": written})
+        assert verify(tmp_path, key=KEY.get()).ok
+        refusals.refuse(CURRENT, 0)
+        log.append("note", {"n": written + 1})
+        assert len(log_files(tmp_path)) == 2
+    report = verify(tmp_path, key=KEY.get())
+    assert (report.problems, report.warnings) == ([], [])
+    assert _notes(tmp_path) == list(range(written + 2))
 
 
 # ---------------------------------------------------------------- one writer, keys

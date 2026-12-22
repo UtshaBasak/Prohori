@@ -208,6 +208,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   results with characters outside the Windows code page could go unscanned.
 - The guard's snapshots, staged deletes and restores wait up to half a second when Windows refuses
   a rename because another program has the file open for a moment.
+- The audit log does the same when it replaces its head file or rotates, so a moment's "Access is
+  denied" no longer makes a write fail. A refusal that lasts is still an error, but a failed
+  rotation no longer stops the log from taking records until the service restarts.
 
 ## [1.3.0] - 2026-12-07
 

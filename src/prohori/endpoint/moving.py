@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""Renames that wait out a moment's "Access is denied" on Windows (step 54b).
+"""Renames that wait out a moment's "Access is denied" on Windows.
 
 Windows refuses to rename or replace a file while another program has it open without sharing it,
 as scanners and indexers do for a moment after a file is written. Such a refusal passes, so a

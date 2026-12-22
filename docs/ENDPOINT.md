@@ -412,6 +412,10 @@ prohori audit show --dir C:\ProgramData\Prohori\audit --kind decision --last 20
 - Every write is flushed to disk before the next. An unfinished last line (a crash in the
   middle of a write) is a warning, not tampering: the writer removes it on its next start and
   records how many bytes it removed, with their hash.
+- On Windows, a rename refused because another program has the file open for a moment is tried
+  again for up to half a second. If it stays refused, the write reports an error, but the record
+  itself is already on disk: the next write moves the head, or rotates, again. After two or more
+  such failures in a row, `verify` reports a problem until a write succeeds.
 - Only one program writes the log at a time; a second is refused.
 
 **What `verify` reports.** The first place the log stops checking out, with the file, the line
