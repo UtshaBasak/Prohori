@@ -912,6 +912,12 @@ def _prohori(call: Call, out: Result) -> None:
             "prohori agents fix --undo takes back a fix to an AI agent's settings (it can remove "
             "Prohori's hook or proxy); only the user runs it, at a terminal",
         )
+    elif pair == ("agents", "rollback") and "--dry-run" not in call.args:
+        out.deny(
+            Check.HISTORY,
+            "prohori agents rollback undoes a whole agent session; only the user runs it, at a "
+            "terminal",
+        )
     elif pair == ("agents", "fix") and "--list" not in call.args and len(words) > 2:
         out.ask(Check.GUARD_WIRING, "prohori agents fix changes an AI agent's settings")
     elif pair == ("mcp", "wrap") and "--write" in call.args:

@@ -14,7 +14,7 @@ Repositories that keep refs in the newer ``reftable`` format are not snapshotted
 """
 
 # Paths stay strings; nothing here follows links on purpose.
-# ruff: noqa: PTH100, PTH105, PTH110, PTH112, PTH113, PTH118, PTH120, PTH123
+# ruff: noqa: PTH100, PTH110, PTH112, PTH113, PTH118, PTH120, PTH123
 
 import hashlib
 import os
@@ -22,6 +22,8 @@ import shutil
 import struct
 import subprocess
 from dataclasses import dataclass, field
+
+from prohori.endpoint.guard import moving
 
 #: More loose refs than this are not read one by one (the snapshot is not kept).
 MAX_LOOSE_REFS = 5000
@@ -254,10 +256,17 @@ def _short(value: str) -> str:
     return value.removeprefix("ref:").strip() if value.startswith("ref:") else value[:12]
 
 
+def remove_index(repo: Repository) -> None:
+    """Take the index away where there was none (refused while git holds the index lock)."""
+    if os.path.exists(repo.index + ".lock"):
+        raise GitStateError("git is using the index (index.lock exists); try again")
+    os.remove(repo.index)  # noqa: PTH107
+
+
 def restore_index(repo: Repository, source: str) -> None:
     """Put a copy of the index back (refused while git holds the index lock)."""
     if os.path.exists(repo.index + ".lock"):
         raise GitStateError("git is using the index (index.lock exists); try again")
     temporary = repo.index + ".prohori"
     shutil.copyfile(source, temporary)
-    os.replace(temporary, repo.index)
+    moving.replace(temporary, repo.index)

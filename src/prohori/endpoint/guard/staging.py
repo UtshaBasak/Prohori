@@ -22,8 +22,8 @@ resolves, with wildcards expanded within limits.
 """
 
 # Paths stay strings on purpose: os.path.abspath does not follow links (Path.resolve does),
-# and every move is a plain os.rename.
-# ruff: noqa: PTH100, PTH104, PTH105, PTH112, PTH114, PTH116, PTH120, PTH207
+# and every move is a plain rename (:mod:`moving`).
+# ruff: noqa: PTH100, PTH112, PTH114, PTH116, PTH120, PTH207
 
 import glob
 import json
@@ -32,12 +32,13 @@ import re
 import secrets
 import shutil
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint.guard import moving
 from prohori.endpoint.guard.classify import classify
 from prohori.endpoint.guard.model import PathKind
 from prohori.endpoint.guard.paths import STAGING_FOLDER, Environment
@@ -319,7 +320,7 @@ class Store:
         data = {"format": FORMAT, **asdict(staging)}
         temp = file.with_suffix(".tmp")
         temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(temp, file)
+        moving.replace(temp, file)
 
     def stage(
         self,
@@ -357,7 +358,7 @@ class Store:
             item.files, item.bytes = _size(Path(item.original))
             try:
                 Path(item.stored).parent.mkdir(parents=True, exist_ok=True)
-                os.rename(item.original, item.stored)
+                moving.rename(item.original, item.stored)
             except OSError as exc:
                 item.state = "failed"
                 item.error = f"cannot be moved, so it was left in place ({exc.strerror or exc})"
@@ -388,18 +389,19 @@ class Store:
             return self.root / staging_id / "items" / name
         return _drive_top(original) / STAGING_FOLDER / staging_id / name
 
-    def restore(self, staging_id: str) -> Staging:
-        """Move every staged item back to where it was, unless something is there now."""
+    def restore(self, staging_id: str, only: Collection[str] | None = None) -> Staging:
+        """Move every staged item (or those whose original path is in ``only``) back to where it
+        was, unless something is there now."""
         staging = self.get(staging_id)
         for item in staging.items:
-            if item.state != "staged":
+            if item.state != "staged" or (only is not None and item.original not in only):
                 continue
             if os.path.lexists(item.original):
                 item.error = "something else is at the original path now; left in staging"
                 continue
             try:
                 Path(item.original).parent.mkdir(parents=True, exist_ok=True)
-                os.rename(item.stored, item.original)
+                moving.rename(item.stored, item.original)
             except OSError as exc:
                 item.error = f"cannot be moved back ({exc.strerror or exc})"
             else:

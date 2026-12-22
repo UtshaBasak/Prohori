@@ -11,12 +11,14 @@ needs attention, 0 when nothing does.
 and asking at the terminal; each fix is recorded first, and ``--undo FIX`` takes it back.
 
 ``prohori agents sessions`` and ``prohori agents session ID`` (step 54a) tell what the agents
-the guard watches did, session by session. They only read.
+the guard watches did, session by session. They only read. ``prohori agents rollback ID``
+(step 54b) undoes one session, after showing what it would do and asking at the terminal.
 """
 
 import json
 import sqlite3
 import sys
+import time
 from collections.abc import Mapping
 from datetime import tzinfo
 from pathlib import Path
@@ -31,10 +33,14 @@ from prohori.endpoint.agents import fixes, inventory
 from prohori.endpoint.agents.credentials import KeyringCredentials
 from prohori.endpoint.agents.model import FileStatus, Inventory
 from prohori.endpoint.audit import read_records
+from prohori.endpoint.guard import record as record_module
+from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard import sessions as sessions_module
+from prohori.endpoint.guard import undo as undo_module
+from prohori.endpoint.guard.model import Decision, Verdict
 from prohori.endpoint.guard.registry import Registry
 from prohori.endpoint.guard.sessionlog import SessionLog
-from prohori.endpoint.guard.snapshot import SnapshotStore
+from prohori.endpoint.guard.snapshot import Outcome, SnapshotStore
 from prohori.endpoint.guard.staging import Store
 from prohori.endpoint.os.windows import Completed
 from prohori.parsers import sanitize
@@ -426,14 +432,123 @@ def session_lines(
         if today != day:
             day = today
             lines.append(f"  {day}")
-        time = sessions_module.clock(step.at, zone, "%H:%M:%S")
+        moment = sessions_module.clock(step.at, zone, "%H:%M:%S")
         text = sessions_module.step_line(step, session.project)
-        lines.append(f"  {time}  {step.outcome:<12}  {text}")
+        lines.append(f"  {moment}  {step.outcome:<12}  {text}")
         lines += [f"{'':26}{note}" for note in sessions_module.step_notes(step)]
     if first + len(steps) < total:
         lines.append(f"More: --page {page + 1}")
+    undoable = any(s.done and (s.snapshot or s.staging) and not s.copy for s in session.steps)
+    if session.one_session and undoable:
+        lines += ["", f"Undo all of it: prohori agents rollback {session.id}"]
     if session.audited:
         linked = sum(s.audit is not None for s in session.steps)
         lines += ["", f"{linked} of {total} steps have a record in the audit log."]
         lines.append("Check that log with `prohori audit verify` before relying on it.")
     return lines
+
+
+# ---------------------------------------------------------------- rolling a session back (54b)
+
+#: A session active this recently may still be running.
+STILL_ACTIVE_SECONDS = 300
+#: Targets listed one by one before the question.
+MAX_LISTED = 50
+
+
+def _listed(title: str, lines: list[str]) -> None:
+    if not lines:
+        return
+    typer.echo(f"\n{title}")
+    for line in lines[:MAX_LISTED]:
+        typer.echo(f"  {sanitize(line)}")
+    if len(lines) > MAX_LISTED:
+        typer.echo(f"  and {len(lines) - MAX_LISTED} more")
+
+
+def _show_plan(todo: undo_module.Plan) -> None:
+    _listed(
+        "Prohori would put these back",
+        [f"{m.target}: move back from the staging folder" for m in todo.moves]
+        + [f"{folder}: make the empty folder again" for folder in todo.bare]
+        + [f"{o.target}: {o.words}" for o in todo.ops]
+        + [f"{folder}: remove the folder (the session made it)" for folder in todo.made],
+    )
+    if todo.already:
+        typer.echo(f"\n{todo.already} other(s) are already as they were before the session.")
+    _listed("Left as they are", [f"{x.target}: {x.why}" for x in todo.left])
+    if any(x.why in (undo_module.CHANGED, undo_module.UNKNOWN) for x in todo.left):
+        typer.echo(
+            "  To put one of these back anyway, see its steps in the session and use "
+            "`prohori guard rollback SNAPSHOT --force`."
+        )
+    _listed("Prohori cannot undo these; check them yourself", todo.by_hand)
+
+
+def _show_outcomes(outcomes: list[Outcome]) -> None:
+    for outcome in outcomes:
+        detail = f": {sanitize(outcome.detail)}" if outcome.detail else ""
+        typer.echo(f"{outcome.result:10} {outcome.kind:11} {sanitize(outcome.target)}{detail}")
+
+
+@agents_app.command("rollback")
+def rollback_command(
+    session_id: Annotated[
+        str, typer.Argument(metavar="ID", help="The session, or the start of its id.")
+    ],
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Only show what would be put back.")
+    ] = False,
+) -> None:
+    """Undo one agent session: put back the files, registry keys, environment variables, git state
+    and staged deletes it changed. What anything else changed since is left alone and listed, never
+    overwritten. Shows everything first and asks at your terminal; the rollback itself can be
+    undone. Exit code 0: everything Prohori could plan was put back; 1: something was left; 4:
+    you did not confirm."""
+    snapshots = SnapshotStore(registry=registry_module.system_registry())
+    store = Store()
+    try:
+        session = sessions_module.find(_sessions(None), session_id)
+        todo = undo_module.plan(session, snapshots, store.stagings())
+    except (sessions_module.SessionError, undo_module.UndoError) as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    typer.echo(sanitize(sessions_module.headline(session)))
+    _show_plan(todo)
+    if todo.empty:
+        typer.echo("\nNothing to put back.")
+        raise typer.Exit(ExitCode.UNDO_FAILED if todo.left else ExitCode.OK)
+    if dry_run:
+        typer.echo("\nNothing changed (--dry-run).")
+        return
+    if time.time() - session.end < STILL_ACTIVE_SECONDS:
+        typer.echo("\nThis session was active a moment ago: stop the agent first.")
+    if not guard_cli._confirm(f"\nPut back {todo.count} item(s)?"):
+        typer.echo("Nothing changed.")
+        raise typer.Exit(ExitCode.GUARD_REFUSED)
+    try:
+        done = undo_module.apply(todo, snapshots, store)
+    except undo_module.UndoError as error:
+        _show_outcomes(error.done)
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(ExitCode.UNDO_FAILED) from None
+    _show_outcomes(done.outcomes)
+    if done.undo is not None:
+        typer.echo(f"To undo this rollback: prohori guard rollback {done.undo.id}")
+    _record_rollback(session, done)
+    raise typer.Exit(ExitCode.OK if done.complete and not todo.left else ExitCode.UNDO_FAILED)
+
+
+def _record_rollback(session: sessions_module.Session, done: undo_module.Result) -> None:
+    """Tell the service, when it runs, so its signed audit log has the rollback too."""
+    record_module.send(
+        record_module.build(
+            session=session.id,
+            tool=sessions_module.ROLLBACK_TOOL,
+            decision=Decision(Verdict.ALLOW, (), changes=True),
+            cwd=str(Path.cwd()),
+            command=None,
+            programs=[],
+            snapshot=done.undo,
+        )
+    )

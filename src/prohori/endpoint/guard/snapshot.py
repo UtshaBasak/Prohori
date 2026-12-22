@@ -20,7 +20,7 @@ first, when the store grows past its size limit.
 """
 
 # Paths stay strings: nothing here may follow a link, and os.lstat / os.walk do not.
-# ruff: noqa: PTH103, PTH105, PTH107, PTH118, PTH119, PTH120, PTH123, PTH208
+# ruff: noqa: PTH103, PTH107, PTH118, PTH119, PTH120, PTH123, PTH208
 
 import difflib
 import hashlib
@@ -30,6 +30,7 @@ import re
 import secrets
 import shutil
 import stat
+import subprocess
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
@@ -37,7 +38,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from prohori.endpoint.guard import gitstate, staging
+from prohori.endpoint.guard import gitstate, moving, staging
 from prohori.endpoint.guard.registry import (
     ENVIRONMENT_KEYS,
     Registry,
@@ -282,7 +283,7 @@ class SnapshotStore:
         data = {"format": FORMAT, **asdict(snapshot)}
         temp = file.with_suffix(".tmp")
         temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(temp, file)
+        moving.replace(temp, file)
 
     # taking
 
@@ -333,19 +334,23 @@ class SnapshotStore:
             if not item.kept:
                 continue
             try:
-                left = self._state_now(item)
-                before = self._state_before(snapshot, item)
+                left = self.state_now(item)
+                before = self.state_before(snapshot, item)
             except (OSError, gitstate.GitStateError, SnapshotError):
                 continue
             if left is None:
                 continue
             item.data["left"] = left
+            if left.startswith("folder:"):
+                listed = _folder_files(item.target)
+                if listed is not None and _folder_state(*listed) == left:
+                    item.data["left_files"], item.data["left_folders"] = listed
             words = "missing" if left == MISSING else "changed"
             found[item.target] = "unchanged" if left == before else words
         self._save(snapshot)
         return found
 
-    def _state_now(self, item: Item) -> str | None:
+    def state_now(self, item: Item) -> str | None:
         """A short text that is equal for equal states of an item: a hash of its content, or
         :data:`MISSING`; ``None`` for a folder too large to compare."""
         if item.kind == TouchKind.FILE:
@@ -362,7 +367,7 @@ class SnapshotStore:
         state = gitstate.read_state(repo)
         return _git_state(state.head, state.refs, _read_current(repo.index))
 
-    def _state_before(self, snapshot: Snapshot, item: Item) -> str:
+    def state_before(self, snapshot: Snapshot, item: Item) -> str:
         """The same text for the state the snapshot kept."""
         data = item.data
         if item.kind == TouchKind.FILE:
@@ -475,7 +480,8 @@ class SnapshotStore:
             except OSError as exc:
                 msg = f"cannot keep a copy of what the rollback would overwrite ({exc})"
                 raise SnapshotError(msg) from exc
-        outcomes = [Outcome(t, "file", "conflict", d) for t, d in conflicts.items()]
+        kinds = {i.target: i.kind for i in kept}
+        outcomes = [Outcome(t, kinds[t], "conflict", d) for t, d in conflicts.items()]
         if undo is not None and not force:
             uncovered = {i.target: i.reason for i in undo.items if i.asks}
             outcomes += [
@@ -489,7 +495,7 @@ class SnapshotStore:
             ]
             todo = [i for i in todo if i.target not in uncovered]
         for item in todo:
-            outcomes.append(self._restore(snapshot, item))
+            outcomes.append(self.restore_item(snapshot, item))
         snapshot.rollbacks.append(
             {
                 "time": self.clock().isoformat(),
@@ -498,6 +504,8 @@ class SnapshotStore:
             }
         )
         self._save(snapshot)
+        if undo is not None:
+            self.seal(undo.id)  # so that undoing this rollback also spares later edits
         if any(o.kind == TouchKind.ENVIRONMENT and o.result == "restored" for o in outcomes):
             announce_environment_change()
         return Rollback(snapshot, undo.id if undo else None, outcomes)
@@ -505,19 +513,30 @@ class SnapshotStore:
     def _conflicts(self, snapshot: Snapshot, items: list[Item]) -> dict[str, str]:
         found: dict[str, str] = {}
         for item in items:
-            after = item.data.get("after_sha256")
-            if item.kind != TouchKind.FILE or item.data.get("type") == "folder" or not after:
-                continue
-            current = _read_current(item.target)
-            now_sha = sha256_bytes(current) if current is not None else None
-            if now_sha not in (item.data.get("sha256"), after):
+            known = {item.data.get("left")} - {None}
+            if item.data.get("after_sha256"):
+                known.add(f"file:{item.data['after_sha256']}")
+            if not known:
+                continue  # what the action left is not known
+            try:
+                now = self.state_now(item)
+                before = self.state_before(snapshot, item)
+            except (OSError, gitstate.GitStateError, SnapshotError):
+                continue  # putting it back fails too, and says why
+            if now != before and now not in known:
                 found[item.target] = (
-                    "changed since the agent wrote it; --force puts the copy back anyway "
-                    "(the current file is kept in the rollback's own snapshot)"
+                    "changed since the agent's action; --force puts the copy back anyway "
+                    "(what is there now is kept in the rollback's own snapshot)"
                 )
         return found
 
-    def _restore(self, snapshot: Snapshot, item: Item) -> Outcome:
+    @staticmethod
+    def write_file(target: str, source: str) -> None:
+        """Put the content of the file ``source`` at ``target``, atomically."""
+        with open(source, "rb") as handle:
+            _write(target, handle.read())
+
+    def restore_item(self, snapshot: Snapshot, item: Item) -> Outcome:
         try:
             if item.kind == TouchKind.FILE:
                 result, detail = self._restore_file(snapshot, item)
@@ -527,7 +546,12 @@ class SnapshotStore:
                 result, detail = self._restore_environment(item)
             else:
                 result, detail = self._restore_git(snapshot, item)
-        except (OSError, gitstate.GitStateError, SnapshotError) as exc:
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            gitstate.GitStateError,
+            SnapshotError,
+        ) as exc:
             return Outcome(item.target, item.kind, "failed", str(exc))
         return Outcome(item.target, item.kind, result, detail)
 
@@ -600,6 +624,9 @@ class SnapshotStore:
                 self._blob(snapshot, index_sha)  # checks the hash
                 gitstate.restore_index(repo, str(blob))
                 changed.append("the index (staged changes) put back")
+        elif "index_not_kept" not in data and os.path.lexists(repo.index):
+            gitstate.remove_index(repo)
+            changed.append("the index removed (there was none)")
         if not changed:
             return "unchanged", ""
         return "restored", "; ".join(changed)
@@ -664,6 +691,13 @@ def _file_state(path: str) -> str | None:
         return f"file:{sha256_file(path)}"
     if not stat.S_ISDIR(info.st_mode):
         return "other"
+    listed = _folder_files(path)
+    return None if listed is None else _folder_state(*listed)
+
+
+def _folder_files(path: str) -> tuple[dict[str, str], list[str]] | None:
+    """The plain files in a folder with their hashes, and its folders, by relative path; ``None``
+    when it holds too many files."""
     files: dict[str, str] = {}
     folders: list[str] = []
     for folder, dirs, names in os.walk(path):
@@ -681,7 +715,7 @@ def _file_state(path: str) -> str | None:
             if len(files) >= MAX_FOLDER_FILES:
                 return None
             files[os.path.relpath(file, path)] = sha256_file(file)
-    return _folder_state(files, folders)
+    return files, folders
 
 
 def _folder_state(files: Mapping[str, str], folders: Iterable[str]) -> str:
@@ -753,7 +787,7 @@ class _Taker:
         if final.exists():
             temp.unlink()
         else:
-            os.replace(temp, final)
+            moving.replace(temp, final)
             self.snapshot.bytes += size
         return sha
 
@@ -942,7 +976,7 @@ def _write(path: str, data: bytes) -> None:
     temp = os.path.join(folder, f".{os.path.basename(path)}.prohori-{secrets.token_hex(3)}")
     with open(temp, "wb") as handle:
         handle.write(data)
-    os.replace(temp, path)
+    moving.replace(temp, path)
 
 
 def _remove_new(path: str) -> tuple[str, str]:

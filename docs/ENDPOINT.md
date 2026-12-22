@@ -1069,6 +1069,7 @@ deny: refused
 | `paused` | deny | Any change by a session the velocity breaker paused |
 | `no-snapshot` | ask | A change Prohori cannot keep a copy of first: a file or folder over the [snapshot limits](#snapshots-and-rollback), one it cannot read, or a snapshot it cannot write |
 | `history-rewrite` | ask | `prohori guard rollback` run by the agent |
+| `history-rewrite` | deny | `prohori agents rollback` run by the agent (without `--dry-run`) |
 | `agent-files` | deny | A file tool's edit that removes Prohori's hook from a Claude Code settings file |
 | `agent-files` | ask | A file tool's write that adds signs of hidden instructions to an instruction or memory file, or leaves a settings file invalid; a shell command writing or deleting an instruction or memory file; a file changed outside the guard that now has such signs or lost the hook (raised once) |
 | `protection-off` | deny | `prohori guard integrity --accept`: only you approve the agent's files |
@@ -1224,8 +1225,10 @@ what was there is kept in snapshot 20261211T214637Z-7e8b78 (roll that back to un
   keeping a byte-order mark as the file tools do), so it records the hash before and after, and
   the diff. A file that now matches neither was changed by someone else afterwards:
   `rollback` leaves it and says so, unless you add `--force` (and then the current file is in
-  the rollback's own snapshot). For shell commands only the state before is known; the diff is
-  made by `show` against the file as it is now.
+  the rollback's own snapshot). For shell commands, registry
+  keys and git state the same check needs the hook that runs after the call (Claude Code), which
+  records what the command left; without it only the state before is known. Their diff is made
+  by `show` against the file as it is now.
 - **What cannot be kept is asked about first** (`no-snapshot`): a file over `max_file_mb`, a
   change whose copies would take more than `max_action_mb`, a folder of more than 200 files, a
   file it cannot read. Links are left as they are, and folders tools rebuild (`node_modules`,
@@ -1326,6 +1329,59 @@ prohori agents session ID --dir C:\ProgramData\Prohori\audit   # linked to the s
   without hooks (the service [follows their processes](#agents-without-hooks) instead), what a
   background command changes after it started, and calls while the log was locked for more than
   a second. Tools of MCP servers are not logged either.
+
+### Rolling a session back
+
+`prohori agents rollback ID` undoes one session: the files, registry keys, environment variables
+and git state it changed, and the deletes it staged (step 54b, ADR-0096). It shows everything
+first and asks at your terminal; `--dry-run` only shows. The example is real output, with
+the folder's path shortened; `app.py` was edited by hand after the session:
+
+```text
+Claude Code, 2026-12-22 22:08-22:08, project shop: changed 3 files, ran 2 commands
+
+Prohori would put these back
+  C:\Users\me\shop\notes.txt: put back
+  C:\Users\me\shop\config.py: put back
+
+Left as they are
+  C:\Users\me\shop\app.py: changed by something other than the session's recorded actions
+  To put one of these back anyway, see its steps in the session and use `prohori guard rollback SNAPSHOT --force`.
+
+This session was active a moment ago: stop the agent first.
+
+Put back 2 item(s)? [y/N]: y
+restored   file        C:\Users\me\shop\notes.txt
+restored   file        C:\Users\me\shop\config.py
+To undo this rollback: prohori guard rollback 20261222T160829Z-70e305
+```
+
+- **It never overwrites what the session cannot account for.** For each file it follows the
+  history: what was there before each action must be what the action before it left, and what is
+  there now must be what the last one left. If you, your editor, a formatter or another program
+  changed the file in between or afterwards, it stays as it is and is listed. There is no switch
+  to force a whole session; `prohori guard rollback SNAPSHOT --force` does it for one snapshot.
+- **It needs to know what each command left,** which the hook after a call records (Claude Code).
+  For other agents, files written with the agent's own edit tools can go back, since the result
+  is known from the call; files a shell command changed are left alone, unless they are gone.
+- **The rollback can be undone:** what was there is snapshotted first, and the last line says how
+  to put it back. A folder moved back from staging stays where it is then.
+- **Folders** are followed file by file: a folder the session made is removed when nothing of
+  yours is in it, and a staged folder goes back only when nothing is at its path now.
+- **Git:** `HEAD`, branches, tags and the index go back when nobody committed, branched or staged
+  since. Remote-tracking refs stay, and so do the files on disk: `git status` shows how they
+  differ. When work was stashed since the session began, the repository
+  is left alone, because that stash can hold your own unfinished work. Files git itself rewrote
+  (`checkout`, `reset --hard`, `pull`) are not in the snapshots: the commands are listed for you
+  to check with `git status`.
+- **Listed for you to do by hand:** what was sent out (pushes, uploads, emails), targets no copy
+  was kept of, and how many other commands ran whose programs may have changed things.
+- **Only you can run it.** The guard refuses it to an agent (`--dry-run` is fine). Stop the agent
+  first. Sessions without an id of their own cannot be rolled back.
+- When the service runs, the rollback is written to the [audit log](#the-audit-log) with the
+  hashes before and after.
+
+Exit codes: `0` everything Prohori could plan was put back (the list for you still applies), `1` something was left or failed, `4` you did not confirm.
 
 ### Secrets
 

@@ -47,6 +47,8 @@ REFUSED, ASKED, ALLOWED, UNFINISHED = "refused", "asked", "allowed", "not finish
 ROLLED_BACK = "rolled back"
 _DONE = frozenset({RAN, FAILED, STARTED, STAGED})
 MAYBE_CHANGED = "may have changed"
+#: The tool named in the records of a whole session's rollback (step 54b).
+ROLLBACK_TOOL = "prohori agents rollback"
 #: What became of the copy a step could be put back from (empty: it is there).
 GONE, RESTORED, PURGED = "gone", "restored", "purged"
 
@@ -270,11 +272,20 @@ class _Parts:
             step = _step(row, staging, reports)
             steps.append(replace(step, audit=_take_audit(row, audit)))
         known: set[str | None] = {s.snapshot for s in steps}
+        rollbacks = {s.id for s in self.snapshots if s.origin == "rollback"}
+        numbers: dict[str | None, int] = {}
         for item in audit:  # calls the session log does not have
             step = _audit_step(item)
+            if step.snapshot in rollbacks and step.audit is not None:
+                numbers[step.snapshot] = step.audit  # told from its snapshot, below
+                continue
             steps.append(step)
             known.add(step.snapshot)
-        steps += [_snapshot_step(s) for s in self.snapshots if s.id not in known]
+        steps += [
+            replace(_snapshot_step(s), audit=numbers.get(s.id))
+            for s in self.snapshots
+            if s.id not in known
+        ]
         steps += [_staging_step(s) for s in stagings]
         steps = [
             replace(s, copy=GONE) if s.snapshot and s.snapshot not in kept else s for s in steps
@@ -375,6 +386,8 @@ def _from_data(at: float, data: Mapping[str, Any], outcome: str) -> Step:
 def _audit_step(item: Mapping[str, Any]) -> Step:
     data = item["data"]
     outcome = {"deny": REFUSED, "ask": ASKED}.get(str(data.get("verdict")), ALLOWED)
+    if data.get("tool") == ROLLBACK_TOOL:
+        outcome = ROLLED_BACK
     step = _from_data(_seconds(str(item.get("time", ""))), data, outcome)
     return replace(step, audit=int(item["seq"]))
 
@@ -531,6 +544,8 @@ def step_line(step: Step, project: str) -> str:
     text = " ".join(text.split())  # one line, however the command was written
     text = text if len(text) <= MAX_WHAT else text[: MAX_WHAT - 3] + "..."
     if step.outcome == ROLLED_BACK:
+        if step.tool == ROLLBACK_TOOL:
+            return "the session was rolled back"
         return f"snapshot {text} was put back"
     return text if step.is_command else f"{step.tool} {text}".rstrip()
 
