@@ -1,0 +1,86 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="{{ generator }}">
+<title>Agent session {{ id }}</title>
+<style>
+{% include "style.html.j2" %}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>What an AI agent did</h1>
+<p>{{ headline }}</p>
+<div class="meta">
+<span>Session <code>{{ id }}</code></span>
+{% if project %}
+<span>Project folder <code>{{ project }}</code></span>
+{% endif %}
+</div>
+{% if warning %}
+<p>{{ warning }}</p>
+{% endif %}
+</header>
+{% if model_text %}
+
+<h2>Summary</h2>
+<div class="summary">
+<p>{{ model_text }}</p>
+<p class="muted">{{ model_note }}</p>
+</div>
+{% endif %}
+
+<h2>Files changed</h2>
+{% if files %}
+<ul>
+{% for file in files %}
+<li class="mono">{{ file }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="muted">None known.</p>
+{% endif %}
+{% if hosts %}
+
+<h2>Hosts its commands named</h2>
+<table>
+<thead><tr><th>Host</th><th class="num">Calls</th></tr></thead>
+<tbody>
+{% for host in hosts %}
+<tr><td><code>{{ host.name }}</code></td><td class="num">{{ host.calls }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+
+<h2>What happened</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Time</th><th>Result</th><th>What</th></tr></thead>
+<tbody>
+{% for step in steps %}
+<tr><td class="mono">{{ step.time }}</td><td>{{ step.outcome }}</td><td><code>{{ step.what }}</code>{% for note in step.notes %}<br><span class="muted">{{ note }}</span>{% endfor %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if undo %}
+<p>Undo all of it: <code>{{ undo }}</code></p>
+{% endif %}
+
+<h2>About this report</h2>
+<ul>
+{% for note in notes %}
+<li>{{ note }}</li>
+{% endfor %}
+</ul>
+</main>
+</body>
+</html>

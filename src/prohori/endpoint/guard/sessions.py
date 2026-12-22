@@ -53,6 +53,9 @@ ROLLBACK_TOOL = "prohori agents rollback"
 GONE, RESTORED, PURGED = "gone", "restored", "purged"
 
 
+SEVERAL = "The agent gave no session id, so this may be several sessions together."
+
+
 class SessionError(Exception):
     """No session, or more than one, goes by the id given."""
 
@@ -508,7 +511,7 @@ def file_lines(session: Session, *, every: bool = False) -> list[str]:
         return [_file_line(c, session.project) for c in changes]
     folders: dict[str, Counter[str]] = {}
     for change in changes:
-        shown = _relative(change.path, session.project)
+        shown = relative(change.path, session.project)
         cut = max(shown.rfind("/"), shown.rfind("\\")) + 1
         folder = shown[:cut] or "(project folder)"
         folders.setdefault(folder, Counter())[change.change] += 1
@@ -525,10 +528,10 @@ def file_lines(session: Session, *, every: bool = False) -> list[str]:
 
 def _file_line(change: FileChange, project: str) -> str:
     counts = "" if change.added is None else f", +{change.added} -{change.removed} lines"
-    return f"{_relative(change.path, project)}: {change.change}{counts}"
+    return f"{relative(change.path, project)}: {change.change}{counts}"
 
 
-def _relative(path: str, project: str) -> str:
+def relative(path: str, project: str) -> str:
     folder = project.rstrip("\\/")
     windows = re.match(r"^[A-Za-z]:", folder) is not None
     same = path[: len(folder)] == folder or (
@@ -540,7 +543,7 @@ def _relative(path: str, project: str) -> str:
 
 def step_line(step: Step, project: str) -> str:
     """What one step did, without its time."""
-    text = step.what if step.is_command else _relative(step.what, project)
+    text = step.what if step.is_command else relative(step.what, project)
     text = " ".join(text.split())  # one line, however the command was written
     text = text if len(text) <= MAX_WHAT else text[: MAX_WHAT - 3] + "..."
     if step.outcome == ROLLED_BACK:
@@ -584,6 +587,23 @@ def _copy_note(step: Step) -> list[str]:
         return ["the copy from before is not kept here"]
     undo = "undo that rollback" if step.outcome == ROLLED_BACK else "put it back"
     return [f"{undo}: prohori guard rollback {step.snapshot}"]
+
+
+def undo_command(session: Session) -> str | None:
+    """The command that undoes the whole session, when something of it can be put back."""
+    undoable = any(s.done and (s.snapshot or s.staging) and not s.copy for s in session.steps)
+    return f"{ROLLBACK_TOOL} {session.id}" if session.one_session and undoable else None
+
+
+def audit_notes(session: Session) -> list[str]:
+    """How many steps the signed audit log has too, when it was read."""
+    if not session.audited:
+        return []
+    linked = sum(s.audit is not None for s in session.steps)
+    return [
+        f"{linked} of {len(session.steps)} steps have a record in the audit log.",
+        "Check that log with `prohori audit verify` before relying on it.",
+    ]
 
 
 def as_dict(session: Session, *, steps: bool = True) -> dict[str, Any]:
