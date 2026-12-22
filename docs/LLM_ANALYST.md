@@ -51,7 +51,8 @@ prohori explain samples/incidents/INC-50346218c2074354.json
 - **Check first.** `--show-payload` prints exactly what would be sent and sends nothing. The
   payload is the same for every provider.
 - **A local model sends nothing.** With `ollama`, or `openai-compatible` on a loopback address,
-  the request goes to a server on this machine. Redaction still happens, so the model never sees
+  the request goes to a server on this machine. The exception is Ollama's cloud models (names
+  ending in `-cloud` or `:cloud`), which it runs on its own servers; Prohori then says so. Redaction still happens, so the model never sees
   real account names either way.
 
 ## What is sent
