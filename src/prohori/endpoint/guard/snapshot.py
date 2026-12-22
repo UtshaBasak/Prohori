@@ -20,7 +20,7 @@ first, when the store grows past its size limit.
 """
 
 # Paths stay strings: nothing here may follow a link, and os.lstat / os.walk do not.
-# ruff: noqa: PTH103, PTH105, PTH107, PTH118, PTH119, PTH120, PTH123, PTH208
+# ruff: noqa: PTH103, PTH107, PTH118, PTH119, PTH120, PTH123, PTH208
 
 import difflib
 import hashlib
@@ -30,6 +30,7 @@ import re
 import secrets
 import shutil
 import stat
+import subprocess
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
@@ -37,7 +38,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from prohori.endpoint.guard import gitstate, staging
+from prohori.endpoint.guard import gitstate, moving, staging
 from prohori.endpoint.guard.registry import (
     ENVIRONMENT_KEYS,
     Registry,
@@ -282,7 +283,7 @@ class SnapshotStore:
         data = {"format": FORMAT, **asdict(snapshot)}
         temp = file.with_suffix(".tmp")
         temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(temp, file)
+        moving.replace(temp, file)
 
     # taking
 
@@ -545,7 +546,12 @@ class SnapshotStore:
                 result, detail = self._restore_environment(item)
             else:
                 result, detail = self._restore_git(snapshot, item)
-        except (OSError, gitstate.GitStateError, SnapshotError) as exc:
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            gitstate.GitStateError,
+            SnapshotError,
+        ) as exc:
             return Outcome(item.target, item.kind, "failed", str(exc))
         return Outcome(item.target, item.kind, result, detail)
 
@@ -618,6 +624,9 @@ class SnapshotStore:
                 self._blob(snapshot, index_sha)  # checks the hash
                 gitstate.restore_index(repo, str(blob))
                 changed.append("the index (staged changes) put back")
+        elif "index_not_kept" not in data and os.path.lexists(repo.index):
+            gitstate.remove_index(repo)
+            changed.append("the index removed (there was none)")
         if not changed:
             return "unchanged", ""
         return "restored", "; ".join(changed)
@@ -778,7 +787,7 @@ class _Taker:
         if final.exists():
             temp.unlink()
         else:
-            os.replace(temp, final)
+            moving.replace(temp, final)
             self.snapshot.bytes += size
         return sha
 
@@ -967,7 +976,7 @@ def _write(path: str, data: bytes) -> None:
     temp = os.path.join(folder, f".{os.path.basename(path)}.prohori-{secrets.token_hex(3)}")
     with open(temp, "wb") as handle:
         handle.write(data)
-    os.replace(temp, path)
+    moving.replace(temp, path)
 
 
 def _remove_new(path: str) -> tuple[str, str]:

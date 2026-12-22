@@ -17,6 +17,7 @@ to change (so the rollback can be undone), checks each target once more and puts
 # Paths stay strings: nothing here may follow a link, and os.lstat / os.walk do not.
 # ruff: noqa: PTH118
 
+import contextlib
 import os
 import re
 from collections.abc import Iterable, Mapping
@@ -63,7 +64,12 @@ _UNLIMITED = Limits(2**62, 2**62)
 
 
 class UndoError(Exception):
-    """The session cannot be rolled back at all; the message says why."""
+    """The session cannot be rolled back (any further); the message says why, and ``done`` what
+    was already put back."""
+
+    def __init__(self, message: str, done: Iterable[Outcome] = ()) -> None:
+        super().__init__(message)
+        self.done = list(done)
 
 
 @dataclass(frozen=True)
@@ -97,6 +103,8 @@ class Op:
 
     @property
     def words(self) -> str:
+        if self.kind == TouchKind.GIT:
+            return "put back branches, HEAD and staged changes; the files on disk stay as they are"
         return "remove (the session created it)" if self.goal == MISSING else "put back"
 
 
@@ -127,14 +135,18 @@ class Plan:
     left: list[Left] = field(default_factory=list)
     #: What no copy can undo, in plain words.
     by_hand: list[str] = field(default_factory=list)
-    #: Folders to make again, and folders the session made (removed when empty).
+    #: Folders to make again, and folders the session made that are empty once it is undone.
     folders: list[str] = field(default_factory=list)
     made: list[str] = field(default_factory=list)
     already: int = 0
 
     @property
     def empty(self) -> bool:
-        return not (self.moves or self.ops or self.bare)
+        return self.count == 0
+
+    @property
+    def count(self) -> int:
+        return len(self.moves) + len(self.ops) + len(self.bare) + len(self.made)
 
     @property
     def bare(self) -> list[str]:
@@ -199,7 +211,10 @@ class _Planner:
         self.result = Plan(session.id)
         self.links: dict[tuple[str, str], list[Link]] = {}
         self.names: dict[tuple[str, str], str] = {}
-        #: Targets with no copy: what is known of files inside them is not the start either.
+        #: Folders deleted (with the files that were in them) and folders made, with the time.
+        self.deleted: list[tuple[str, float, list[str]]] = []
+        self.made: list[tuple[str, float]] = []
+        #: Files and folders with no copy: what is known of files in them is not the start either.
         self.lost: list[str] = []
         #: Staged deletes that go back, the earliest first.
         self.back: list[_Staged] = []
@@ -217,9 +232,7 @@ class _Planner:
         for key in sorted(self.links):
             self._target(key)
         self.result.ops.sort(key=lambda o: o.at, reverse=True)
-        self.result.folders = [
-            f for f in dict.fromkeys(self.result.folders) if not os.path.lexists(f)
-        ]
+        self._folders()
         self.result.moves = [s.move for s in reversed(self.back)]
         self._commands()
         return self.result
@@ -242,9 +255,14 @@ class _Planner:
             if not item.kept:
                 lost = f"no copy was kept ({item.reason})"
                 self._add(item.kind, item.target, Link(at, None, None, lost=lost))
-                self.lost.append(item.target)
+                if item.kind == TouchKind.FILE:
+                    self.lost.append(item.target)
                 continue
             data = item.data
+            if "index_not_kept" in data:
+                lost = f"its index was not copied ({data['index_not_kept']})"
+                self._add(item.kind, item.target, Link(at, None, None, lost=lost))
+                continue
             left = data.get("left")
             if item.kind == TouchKind.FILE and (
                 data["type"] == "folder" or str(left).startswith("folder:")
@@ -273,12 +291,12 @@ class _Planner:
         elif data["type"] == "folder" and left == self.store.state_before(snapshot, item):
             after = before
         if data["type"] == "folder" and left == MISSING:
-            self.result.folders.append(item.target)
-            self.result.folders += [os.path.join(item.target, f) for f in data["folders"]]
+            for folder in (item.target, *(os.path.join(item.target, f) for f in data["folders"])):
+                paths = [os.path.join(item.target, name) for name in before]
+                self.deleted.append((folder, at, [p for p in paths if _inside(p, folder)]))
         if data["type"] == "missing":
-            self.result.made.append(item.target)
-            made = data.get("left_folders", [])
-            self.result.made += [os.path.join(item.target, f) for f in made]
+            inner = [os.path.join(item.target, f) for f in data.get("left_folders", ())]
+            self.made += [(folder, at) for folder in (item.target, *inner)]
             if after is None:  # too many files to have listed
                 self._add(item.kind, item.target, Link(at, MISSING, None, item, snapshot))
                 return
@@ -299,7 +317,37 @@ class _Planner:
             kind, target = str(item.get("kind")), str(item.get("target"))
             if step.left.get(target) != "unchanged":
                 self._add(kind, target, Link(step.at, None, None))
-                self.lost.append(target)
+                if kind == TouchKind.FILE:
+                    self.lost.append(target)
+
+    def _folders(self) -> None:
+        """Which deleted folders to make again (those there before the session), and which folders
+        the session made can go (those with nothing of anyone else's in them)."""
+        new: list[str] = []
+        for folder, at, files in sorted(self.deleted, key=lambda d: len(d[0]), reverse=True):
+            made = any(t < at and _inside(folder, m) is not None for m, t in self.made)
+            # A folder whose content all came with the session is taken to have come with it too.
+            firsts = [min(self.links[_key(TouchKind.FILE, f)], key=lambda x: x.at) for f in files]
+            fresh = [x.before == MISSING for x in firsts]
+            fresh += [f in new for f, when, _ in self.deleted if when == at and _inside(f, folder)]
+            if made or (fresh and all(fresh)):
+                new.append(folder)
+        self.result.folders = [
+            f
+            for f in dict.fromkeys(f for f, _, _ in self.deleted)
+            if not os.path.lexists(f) and not any(_inside(f, n) is not None for n in new)
+        ]
+        going = {os.path.normcase(o.target) for o in self.result.ops if o.goal == MISSING}
+        for folder in sorted({m for m, _ in self.made}, key=len, reverse=True):
+            if any(_inside(folder, f) is not None for f, _, _ in self.deleted if f not in new):
+                continue  # it was there before the session: deleted, then made again
+            try:
+                inside = {os.path.normcase(e.path) for e in os.scandir(folder)}
+            except OSError:
+                continue  # gone, or not a folder any more
+            if inside <= going:
+                self.result.made.append(folder)
+                going.add(os.path.normcase(folder))
 
     def _staged(self) -> None:
         """Staged deletes: moved back when nothing is at the path, else a part of its history."""
@@ -399,24 +447,30 @@ class _Planner:
     # what stays to be done by hand
 
     def _by_hand(self, step: sessions.Step) -> None:
-        if not step.passed:
+        if step.outcome == sessions.ROLLED_BACK:
             return
+        doubt = "" if step.done else "if it ran, "
+        if step.outcome == sessions.ASKED:
+            doubt = "if you allowed it, "
         if "outbound" in step.checks:
             self.result.by_hand.append(
-                f"`{_short(step.what)}` sent something out; undo it where it went"
+                f"{doubt}`{_short(step.what)}` sent something out; undo it where it went"
             )
         if step.is_command and _rewrites(step.what):
             self.result.by_hand.append(
-                f"`{_short(step.what)}` may have rewritten files git tracks; compare them with "
-                "`git status` and `git diff`"
+                f"{doubt}`{_short(step.what)}` may have rewritten files git tracks; compare "
+                "them with `git status` and `git diff`"
             )
 
     def _commands(self) -> None:
-        count = sum(s.is_command and s.passed and not s.snapshot for s in self.session.steps)
+        count = sum(
+            s.is_command and s.outcome != sessions.REFUSED and not s.snapshot
+            for s in self.session.steps
+        )
         if count:
             self.result.by_hand.append(
-                f"{count} other command(s) ran; what their programs changed is not known "
-                f"(prohori agents session {self.session.id})"
+                f"{count} other command(s) ran or may have run; what their programs changed is not "
+                f"known (prohori agents session {self.session.id})"
             )
         self.result.by_hand = list(dict.fromkeys(self.result.by_hand))
 
@@ -464,6 +518,7 @@ def apply(todo: Plan, snapshots: SnapshotStore, store: staging.Store) -> Result:
         except OSError as exc:
             result.outcomes.append(Outcome(folder, "folder", "failed", str(exc)))
     if not todo.ops:
+        _remove_made(todo, result)
         return result
     try:
         undo = snapshots.take(
@@ -476,7 +531,8 @@ def apply(todo: Plan, snapshots: SnapshotStore, store: staging.Store) -> Result:
         )
     except OSError as exc:
         msg = f"cannot keep a copy of what the rollback would overwrite ({exc})"
-        raise UndoError(msg) from exc
+        raise UndoError(msg, result.outcomes) from exc
+    result.undo = undo
     kept = {_key(i.kind, i.target) for i in undo.items if i.kept}
     # Keys can hold one another, so all are checked before the first is written.
     ready = [(op, _still(op, snapshots)) for op in todo.ops]
@@ -487,17 +543,26 @@ def apply(todo: Plan, snapshots: SnapshotStore, store: staging.Store) -> Result:
             outcome = Outcome(op.target, op.kind, "conflict", "changed a moment ago; left as it is")
         else:
             outcome = _put_back(op, snapshots)
+            if outcome.result in ("restored", "unchanged") and not _still(op, snapshots, op.goal):
+                outcome = replace(outcome, result="failed", detail="it does not read as before")
         result.outcomes.append(outcome)
-    for folder in sorted(set(todo.made), key=len, reverse=True):
-        try:
-            os.rmdir(folder)  # noqa: PTH106 - only ever removes an empty folder
-        except OSError:
-            continue  # it holds something the session did not make
+    _remove_made(todo, result)
     if any(o.kind == TouchKind.ENVIRONMENT and o.result == "restored" for o in result.outcomes):
         announce_environment_change()
-    snapshots.seal(undo.id)
-    result.undo = snapshots.get(undo.id)
+    with contextlib.suppress(OSError, SnapshotError):  # unsealed, it still puts things back
+        snapshots.seal(undo.id)
+        result.undo = snapshots.get(undo.id)
     return result
+
+
+def _remove_made(todo: Plan, result: Result) -> None:
+    for folder in todo.made:  # the innermost first
+        try:
+            os.rmdir(folder)  # noqa: PTH106 - only ever removes an empty folder
+        except OSError as exc:
+            result.outcomes.append(Outcome(folder, "folder", "conflict", exc.strerror or str(exc)))
+        else:
+            result.outcomes.append(Outcome(folder, "folder", "restored", "removed"))
 
 
 def _move_back(move: Move, store: staging.Store) -> Outcome:
@@ -511,10 +576,11 @@ def _move_back(move: Move, store: staging.Store) -> Outcome:
     return Outcome(move.target, "staged", "failed", item.error)
 
 
-def _still(op: Op, snapshots: SnapshotStore) -> bool:
+def _still(op: Op, snapshots: SnapshotStore, wanted: str = "") -> bool:
+    """Whether the target is as the plan found it (or as ``wanted``)."""
     item = replace(op.item, target=op.target)
     try:
-        return snapshots.state_now(item) == op.now
+        return snapshots.state_now(item) == (wanted or op.now)
     except (OSError, gitstate.GitStateError, SnapshotError):
         return False
 

@@ -40,7 +40,7 @@ from prohori.endpoint.guard import undo as undo_module
 from prohori.endpoint.guard.model import Decision, Verdict
 from prohori.endpoint.guard.registry import Registry
 from prohori.endpoint.guard.sessionlog import SessionLog
-from prohori.endpoint.guard.snapshot import SnapshotStore
+from prohori.endpoint.guard.snapshot import Outcome, SnapshotStore
 from prohori.endpoint.guard.staging import Store
 from prohori.endpoint.os.windows import Completed
 from prohori.parsers import sanitize
@@ -471,7 +471,8 @@ def _show_plan(todo: undo_module.Plan) -> None:
         "Prohori would put these back",
         [f"{m.target}: move back from the staging folder" for m in todo.moves]
         + [f"{folder}: make the empty folder again" for folder in todo.bare]
-        + [f"{o.target}: {o.words}" for o in todo.ops],
+        + [f"{o.target}: {o.words}" for o in todo.ops]
+        + [f"{folder}: remove the folder (the session made it)" for folder in todo.made],
     )
     if todo.already:
         typer.echo(f"\n{todo.already} other(s) are already as they were before the session.")
@@ -482,6 +483,12 @@ def _show_plan(todo: undo_module.Plan) -> None:
             "`prohori guard rollback SNAPSHOT --force`."
         )
     _listed("Prohori cannot undo these; check them yourself", todo.by_hand)
+
+
+def _show_outcomes(outcomes: list[Outcome]) -> None:
+    for outcome in outcomes:
+        detail = f": {sanitize(outcome.detail)}" if outcome.detail else ""
+        typer.echo(f"{outcome.result:10} {outcome.kind:11} {sanitize(outcome.target)}{detail}")
 
 
 @agents_app.command("rollback")
@@ -496,7 +503,8 @@ def rollback_command(
     """Undo one agent session: put back the files, registry keys, environment variables, git state
     and staged deletes it changed. What anything else changed since is left alone and listed, never
     overwritten. Shows everything first and asks at your terminal; the rollback itself can be
-    undone. Exit code 0: all put back; 1: something was left; 4: you did not confirm."""
+    undone. Exit code 0: everything Prohori could plan was put back; 1: something was left; 4:
+    you did not confirm."""
     snapshots = SnapshotStore(registry=registry_module.system_registry())
     store = Store()
     try:
@@ -515,19 +523,16 @@ def rollback_command(
         return
     if time.time() - session.end < STILL_ACTIVE_SECONDS:
         typer.echo("\nThis session was active a moment ago: stop the agent first.")
-    if not guard_cli._confirm(
-        f"\nPut back {len(todo.moves) + len(todo.bare) + len(todo.ops)} item(s)?"
-    ):
+    if not guard_cli._confirm(f"\nPut back {todo.count} item(s)?"):
         typer.echo("Nothing changed.")
         raise typer.Exit(ExitCode.GUARD_REFUSED)
     try:
         done = undo_module.apply(todo, snapshots, store)
     except undo_module.UndoError as error:
+        _show_outcomes(error.done)
         typer.echo(f"error: {sanitize(str(error))}", err=True)
         raise typer.Exit(ExitCode.UNDO_FAILED) from None
-    for outcome in done.outcomes:
-        detail = f": {sanitize(outcome.detail)}" if outcome.detail else ""
-        typer.echo(f"{outcome.result:10} {outcome.kind:11} {sanitize(outcome.target)}{detail}")
+    _show_outcomes(done.outcomes)
     if done.undo is not None:
         typer.echo(f"To undo this rollback: prohori guard rollback {done.undo.id}")
     _record_rollback(session, done)

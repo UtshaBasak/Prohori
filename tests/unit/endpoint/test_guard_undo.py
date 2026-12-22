@@ -5,6 +5,7 @@ folders and a temporary git repository, with registry items on :class:`FakeRegis
 else changed is never overwritten."""
 
 import shutil
+import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,10 +14,12 @@ from typing import Any
 import pytest
 
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records, verify
-from prohori.endpoint.guard import record, sessions, undo
+from prohori.endpoint.guard import gitstate, record, sessions, undo
 from prohori.endpoint.guard.model import Decision, Verdict
 from prohori.endpoint.guard.registry import ENVIRONMENT_KEYS, REG_SZ, FakeRegistry, Value
 from prohori.endpoint.guard.sessionlog import Row
+from prohori.endpoint.guard.settings import GuardSettings
+from prohori.endpoint.guard.snapshot import Outcome
 from prohori.endpoint.guard.staging import Store
 from tests.unit.endpoint.test_guard_sessions import GIT, SESSION, Rig, _git
 
@@ -405,7 +408,7 @@ def test_what_cannot_be_undone_is_listed(agent: Agent) -> None:
     (session,) = sessions.build(rows)
     todo = undo.plan(session, agent.store, [])
     assert "`git push` sent something out; undo it where it went" in todo.by_hand
-    assert any(text.startswith("2 other command(s) ran") for text in todo.by_hand)
+    assert any(text.startswith("2 other command(s) ran or") for text in todo.by_hand)
     assert todo.empty
 
 
@@ -445,3 +448,127 @@ def test_the_audit_log_holds_the_rollback_and_verifies(agent: Agent, tmp_path: P
     last = session.steps[-1]
     assert (last.outcome, last.audit is not None) == (sessions.ROLLED_BACK, True)
     assert verify(folder, key=KEY.get()).ok
+
+
+# ---------------------------------------------------------------- folders the session made
+
+
+def test_a_folder_made_and_deleted_in_the_session_is_not_made_again(agent: Agent) -> None:
+    start = agent.tree()
+    agent.path("tmp").mkdir()
+    agent.write("tmp/x", "x")
+    agent.shell("rm -r tmp", lambda: shutil.rmtree(agent.path("tmp")))
+    agent.shell("mkdir -p out/in", lambda: agent.path("out/in").mkdir(parents=True))
+    agent.shell("rm -r out", lambda: shutil.rmtree(agent.path("out")))
+    assert agent.plan().empty
+    agent.undo()
+    assert agent.tree() == start
+
+
+def test_an_empty_folder_the_session_made_is_removed(agent: Agent) -> None:
+    for name in ("empty", "used"):
+        agent.shell(f"mkdir {name}", agent.path(name).mkdir)
+    agent.path("used/mine.txt").write_bytes(b"mine\n")
+    todo = agent.plan()
+    assert todo.made == [str(agent.path("empty"))]
+    assert not todo.empty
+    done = agent.undo()
+    assert [(o.kind, o.result) for o in done.outcomes] == [("folder", "restored")]
+    assert "empty" not in agent.tree()
+    assert "used/mine.txt" in agent.tree()
+
+
+# ---------------------------------------------------------------- git, once more
+
+
+@needs_git
+def test_a_lost_git_copy_does_not_hold_up_the_files(repo: Agent) -> None:
+    repo.shell("git branch topic", lambda: _git(repo.project, "branch", "topic"))
+    (first,) = repo.store.snapshots()
+    repo.write("app.py", "two\n")
+    shutil.rmtree(repo.store.folder(first.id))
+    todo = repo.plan()
+    assert [Path(o.target).name for o in todo.ops] == ["app.py"]
+    assert [x.kind for x in todo.left] == ["git"]
+
+
+@needs_git
+def test_the_first_commit_goes_back_with_its_index(agent: Agent) -> None:
+    _git(agent.project, "init", "-b", "main")
+
+    def commit() -> None:
+        _git(agent.project, "add", ".")
+        _git(agent.project, "commit", "-m", "first")
+
+    agent.shell("git add . && git commit -m first", commit)
+    done = agent.undo()
+    assert done.complete, done.outcomes
+    assert not (agent.project / ".git" / "index").exists()
+    assert agent.plan().empty
+
+
+@needs_git
+def test_an_index_that_was_not_copied_leaves_the_repository(repo: Agent) -> None:
+    repo.settings = GuardSettings(snapshot_file_bytes=10)
+    repo.shell("git branch topic", lambda: _git(repo.project, "branch", "topic"))
+    (left,) = repo.plan().left
+    assert "larger than the snapshot limit" in left.why
+
+
+@needs_git
+def test_a_git_that_hangs_is_a_failure_and_the_way_back_is_kept(
+    repo: Agent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo.shell("git branch topic", lambda: _git(repo.project, "branch", "topic"))
+    todo = repo.plan()
+
+    def hangs(*_args: object) -> None:
+        raise subprocess.TimeoutExpired("git", 30)
+
+    monkeypatch.setattr(gitstate, "restore_state", hangs)
+    done = undo.apply(todo, repo.store, repo.staging)
+    assert [o.result for o in done.outcomes] == ["failed"]
+    assert done.undo is not None
+
+
+def test_a_target_that_did_not_come_back_is_not_called_restored(
+    agent: Agent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    agent.write("app.py", "two\n")
+    todo = agent.plan()
+    monkeypatch.setattr(
+        agent.store, "restore_item", lambda _s, i: Outcome(i.target, i.kind, "restored")
+    )
+    assert [o.result for o in undo.apply(todo, agent.store, agent.staging).outcomes] == ["failed"]
+
+
+def test_what_may_have_been_sent_is_listed_too(agent: Agent) -> None:
+    ask = {"tool": "Bash", "verdict": "ask", "checks": ["outbound"]}
+    rows = [
+        Row("s", 0.0, {"tool": "Bash", "verdict": "allow", "command": "ls"}, result="ran"),
+        Row("s", 1.0, {**ask, "command": "git push"}),
+        Row("s", 2.0, {"tool": "Bash", "verdict": "allow", "command": "git checkout x"}),
+        Row("s", 3.0, {**ask, "verdict": "deny", "command": "git push --force"}),
+    ]
+    (session,) = sessions.build(rows)
+    by_hand = undo.plan(session, agent.store, []).by_hand
+    assert "if you allowed it, `git push` sent something out; undo it where it went" in by_hand
+    assert any(t.startswith("if it ran, `git checkout x` may have rewritten") for t in by_hand)
+    assert any(t.startswith("3 other command(s) ran or may have run") for t in by_hand)
+    assert not any("--force" in text for text in by_hand)
+
+
+def test_a_failure_after_staged_deletes_went_back_says_so(
+    agent: Agent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    agent.write("app.py", "two\n")
+    agent.stage("notes.txt")
+    todo = agent.plan()
+
+    def full(*_args: object, **_more: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(agent.store, "take", full)
+    with pytest.raises(undo.UndoError) as caught:
+        undo.apply(todo, agent.store, agent.staging)
+    assert [o.result for o in caught.value.done] == ["restored"]

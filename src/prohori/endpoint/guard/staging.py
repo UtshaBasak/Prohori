@@ -22,8 +22,8 @@ resolves, with wildcards expanded within limits.
 """
 
 # Paths stay strings on purpose: os.path.abspath does not follow links (Path.resolve does),
-# and every move is a plain os.rename.
-# ruff: noqa: PTH100, PTH104, PTH105, PTH112, PTH114, PTH116, PTH120, PTH207
+# and every move is a plain rename (:mod:`moving`).
+# ruff: noqa: PTH100, PTH112, PTH114, PTH116, PTH120, PTH207
 
 import glob
 import json
@@ -38,6 +38,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint.guard import moving
 from prohori.endpoint.guard.classify import classify
 from prohori.endpoint.guard.model import PathKind
 from prohori.endpoint.guard.paths import STAGING_FOLDER, Environment
@@ -319,7 +320,7 @@ class Store:
         data = {"format": FORMAT, **asdict(staging)}
         temp = file.with_suffix(".tmp")
         temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(temp, file)
+        moving.replace(temp, file)
 
     def stage(
         self,
@@ -357,7 +358,7 @@ class Store:
             item.files, item.bytes = _size(Path(item.original))
             try:
                 Path(item.stored).parent.mkdir(parents=True, exist_ok=True)
-                os.rename(item.original, item.stored)
+                moving.rename(item.original, item.stored)
             except OSError as exc:
                 item.state = "failed"
                 item.error = f"cannot be moved, so it was left in place ({exc.strerror or exc})"
@@ -400,7 +401,7 @@ class Store:
                 continue
             try:
                 Path(item.original).parent.mkdir(parents=True, exist_ok=True)
-                os.rename(item.stored, item.original)
+                moving.rename(item.stored, item.original)
             except OSError as exc:
                 item.error = f"cannot be moved back ({exc.strerror or exc})"
             else:
