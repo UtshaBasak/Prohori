@@ -38,7 +38,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from prohori.endpoint.guard import moving
+from prohori.endpoint import moving
 from prohori.endpoint.guard.classify import classify
 from prohori.endpoint.guard.model import PathKind
 from prohori.endpoint.guard.paths import STAGING_FOLDER, Environment

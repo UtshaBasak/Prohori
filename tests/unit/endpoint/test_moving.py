@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from prohori.endpoint.guard import moving
+from prohori.endpoint import moving
 
 
 def _refusing(times: int, code: int | None) -> tuple[Callable[..., None], list[int]]:

@@ -38,7 +38,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from prohori.endpoint.guard import gitstate, moving, staging
+from prohori.endpoint import moving
+from prohori.endpoint.guard import gitstate, staging
 from prohori.endpoint.guard.registry import (
     ENVIRONMENT_KEYS,
     Registry,
