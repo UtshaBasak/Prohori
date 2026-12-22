@@ -24,6 +24,7 @@ change, so check them again before relying on them.
 - [Threat-intel blocklists](#threat-intel-blocklists)
 - [Fonts in PDF reports](#fonts-in-pdf-reports)
 - [Sysmon](#sysmon)
+- [Popular package names](#popular-package-names)
 
 ## MITRE ATT&CK
 
@@ -311,3 +312,15 @@ They were taken from the Google Fonts repository at commit
   removes it afterwards; it is never cached, kept as an artifact or shipped.
 - **Prohori's Sysmon configuration** (`src/prohori/endpoint/sensors/sysmon-config.xml`) was
   written for Prohori and is under Prohori's licence.
+
+## Popular package names
+
+- **Used for:** finding package names that imitate popular ones (`prohori pkg`), checked on
+  2026-12-23.
+- **npm:** the first 5,000 names of [npm-high-impact](https://github.com/wooorm/npm-high-impact)
+  1.14.0, MIT licence, copyright Titus Wormer. The notice is at the top of
+  `src/prohori/supply/data/popular-npm.txt`.
+- **PyPI:** `popular-pypi.txt` is Prohori's own selection. `scripts/popular_packages.py --check-pypi`
+  compares it with a public list of the most downloaded packages
+  ([top-pypi-packages](https://github.com/hugovk/top-pypi-packages)), which states no licence, so
+  nothing from it is shipped.

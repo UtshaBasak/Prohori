@@ -26,5 +26,6 @@
 | [PERFORMANCE.md](PERFORMANCE.md) | Throughput and peak memory on logs of a million lines |
 | [ENDPOINT.md](ENDPOINT.md) | Endpoint defense (planned): threats covered, safety rules, speed targets, the policy file, `prohori policy`, recovery |
 | [AGENT_BENCHMARK.md](AGENT_BENCHMARK.md) | The AI-agent guard measured: attacks stopped and missed, questions on ordinary work |
+| [SUPPLY_CHAIN.md](SUPPLY_CHAIN.md) | `prohori pkg`: package names that imitate others, registry checks, lockfiles |
 | [THREAT_MODEL.md](THREAT_MODEL.md) | Assets, trust boundaries, threats, controls and residual risks |
 | [LICENSES.md](LICENSES.md) | Terms of third-party data and services |

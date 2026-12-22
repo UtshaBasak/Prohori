@@ -94,7 +94,7 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 | S3.6 | Messages or uploads sent by mistake | v1.4.0 | N |
 | S3.7 | Fast, compounding mistakes | v1.4.0 | N |
 | S3.8 | Poisoned agent memory files | v1.4.0 | N |
-| S4.1 | Compromised packages, dependency confusion | v1.5.0 | N, D |
+| S4.1 | Compromised packages, dependency confusion | v1.5.0 (names and lockfiles: `prohori pkg`) | N, D |
 | S4.2 | MCP server and tool poisoning | v1.4.0 | P: servers run through the proxy, with pins in your home folder |
 | S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.5.0 | N |
 | S4.4 | Hijacked browser extensions | v1.5.0 | D, N; X extension storage isolation |

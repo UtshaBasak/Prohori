@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `prohori pkg check NAME` (ADR-0100) finds package names that imitate popular PyPI and npm packages,
+  offline; with `--online` it asks the registry whether the package exists, how old it is and whether
+  installing it runs code. `prohori pkg lock FILE` finds packages without a hash, unusual sources and
+  install scripts in `uv.lock`, `package-lock.json` and `requirements*.txt`.
+
 ## [1.4.0] - 2026-12-23
 
 The AI-agent guard. AI coding agents delete files, run commands and install packages on your PC, and
