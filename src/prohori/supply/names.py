@@ -92,10 +92,10 @@ def distance(one: str, two: str, limit: int) -> int:
             if i > 1 and j > 1 and a == two[j - 2] and one[i - 2] == b:
                 cost = min(cost, before[j - 2] + 1)
             new.append(cost)
-        if min(new) > limit:
+        if min(new) > limit and min(row) > limit:  # a swap still counts from the row before
             return limit + 1
         before, row = row, new
-    return row[-1]
+    return min(row[-1], limit + 1)
 
 
 @functools.lru_cache(maxsize=2)
