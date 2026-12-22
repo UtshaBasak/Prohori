@@ -185,6 +185,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   browser profiles, inline code that names key files, anything piped into a shell, `Remove-Item` fed by
   a pipe, and `git config core.hooksPath`. Hidden page text that asks for passwords "to the address
   below" is found too.
+- `prohori drill agents`, a safe drill (ADR-0099): it describes harmless versions of agent attacks to
+  the hook in your Claude Code settings and shows whether each is stopped. Nothing is carried out and
+  nothing is left behind; it says so when the hook is missing.
 
 ### Changed
 

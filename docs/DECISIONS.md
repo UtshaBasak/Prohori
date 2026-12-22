@@ -4822,3 +4822,23 @@ words were not stopped.
 harmful to leave (browser passwords, packed key folders, programs that start by themselves), so they
 moved to the seen half, and eight new held-out cases were written and committed before the guard was
 changed. The first measurement therefore has slightly different halves from the current one.
+
+## ADR-0099: A drill that only describes (step 55, part C)
+
+**Context.** The benchmark measures the guard's decisions. It cannot tell a user whether the guard on
+their own PC is wired in and answers. Playing real attacks, even mild ones, on a user's PC is a risk.
+
+**Decision.**
+
+- **Describe, never do.** A hook is asked before a call. The drill sends the hook the question an
+  agent would cause and reads the answer; there is no agent, so nothing follows from it.
+- **The program in the user's settings is started,** exactly as written, since a wrong path or a
+  removed Python is what the drill should find. Only the user's and the administrators' settings
+  are read: a project's settings may come from a stranger and could name any program.
+- **A made-up home folder** in the temporary folder takes the hook's snapshots, log and counters, and
+  is removed. The service's audit log keeps the calls, marked `prohori-drill`: a way to switch those
+  records off would be a way for an attacker too.
+- **Missing wiring is the first finding,** with exit code 3.
+
+**Consequences.** It shows that Claude Code's hook answers, not that Claude Code obeys it. Agents other
+than Claude Code are not covered.

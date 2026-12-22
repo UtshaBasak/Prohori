@@ -15,6 +15,7 @@ from prohori.cli.audit import audit_app
 from prohori.cli.checkup import checkup_app
 from prohori.cli.demo import demo_command
 from prohori.cli.detect import detect_command
+from prohori.cli.drill import drill_app
 from prohori.cli.enrich import enrich_command
 from prohori.cli.explain import ask_command, explain_command
 from prohori.cli.guard import guard_app
@@ -109,6 +110,7 @@ app.add_typer(checkup_app)
 app.add_typer(guard_app)
 app.add_typer(mcp_app)
 app.add_typer(agents_app)
+app.add_typer(drill_app)
 
 
 def main() -> None:
