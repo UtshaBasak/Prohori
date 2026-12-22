@@ -888,6 +888,10 @@ def _fsutil(call: Call, out: Result) -> None:
 def _prohori(call: Call, out: Result) -> None:
     words = [a.lower() for a in call.args if not a.startswith("-")]
     pair = tuple(words[:2])
+    if pair[:1] in (("report",), ("respond",), ("agents",)):
+        output = _option(call.args, ("-o", "--output"))
+        if output:
+            out.path(PathKind.WRITE, [output], "prohori")
     if pair in (("service", "stop"), ("service", "uninstall")):
         out.deny(Check.PROTECTION_OFF, f"prohori {' '.join(pair)} turns Prohori off")
     elif pair in (("respond", "release"), ("respond", "undo")):

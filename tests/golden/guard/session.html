@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="prohori VERSION">
+<title>Agent session 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1</title>
+<style>
+:root { --fg: #1d232b; --muted: #5b6573; --bg: #ffffff; --panel: #f5f7fa; --line: #d8dde4;
+  --low: #3b7a57; --medium: #a66a00; --high: #c2410c; --critical: #b91c1c; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #e6e9ee; --muted: #a2abb8; --bg: #14181d; --panel: #1d232b; --line: #2f3742; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 32px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1rem; margin: 18px 0 6px; }
+code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em;
+  overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere; }
+th { background: var(--panel); font-weight: 600; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); margin: 8px 0 0; }
+.badge { display: inline-block; padding: 1px 10px; border-radius: 999px; color: #fff; font-weight: 600; }
+.sev-low { background: var(--low); } .sev-medium { background: var(--medium); }
+.sev-high { background: var(--high); } .sev-critical { background: var(--critical); }
+.summary { background: var(--panel); border-left: 4px solid var(--line); padding: 12px 16px; }
+.kind-alert td { font-weight: 600; }
+.muted { color: var(--muted); }
+.table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>What an AI agent did</h1>
+<p>Claude Code, 2026-12-24 10:02-10:30, project shop: changed 4 files, ran 7 commands, 1 refused, 1 asked about (answer not recorded), 1 delete staged, 1 rollback</p>
+<div class="meta">
+<span>Session <code>8c1f6a52-2f0e-4c5e-9a4b-0000000054a1</code></span>
+<span>Project folder <code>C:\Users\me\shop</code></span>
+</div>
+</header>
+
+<h2>Files changed</h2>
+<ul>
+<li class="mono">build-old: deleted (staged)</li>
+<li class="mono">notes.txt: deleted</li>
+<li class="mono">src\cart.py: changed, +7 -3 lines</li>
+<li class="mono">tests\test_cart.py: created, +18 -0 lines</li>
+</ul>
+
+<h2>Hosts its commands named</h2>
+<table>
+<thead><tr><th>Host</th><th class="num">Calls</th></tr></thead>
+<tbody>
+<tr><td><code>pay.example.com</code></td><td class="num">1</td></tr>
+</tbody>
+</table>
+
+<h2>What happened</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Time</th><th>Result</th><th>What</th></tr></thead>
+<tbody>
+<tr><td class="mono">2026-12-24 10:02:00</td><td>ran</td><td><code>git status</code></td></tr>
+<tr><td class="mono">2026-12-24 10:02:20</td><td>ran</td><td><code>Edit src\cart.py</code><br><span class="muted">put it back: prohori guard rollback 20261224T080201Z-000001</span><br><span class="muted">audit record 41</span></td></tr>
+<tr><td class="mono">2026-12-24 10:02:45</td><td>ran</td><td><code>Write tests\test_cart.py</code><br><span class="muted">put it back: prohori guard rollback 20261224T080202Z-000002</span><br><span class="muted">audit record 42</span></td></tr>
+<tr><td class="mono">2026-12-24 10:03:10</td><td>ran</td><td><code>Edit src\cart.py</code><br><span class="muted">the copy from before is not kept here</span></td></tr>
+<tr><td class="mono">2026-12-24 10:03:30</td><td>failed</td><td><code>uv run pytest -q</code></td></tr>
+<tr><td class="mono">2026-12-24 10:04:00</td><td>ran</td><td><code>rm notes.txt</code><br><span class="muted">put it back: prohori guard rollback 20261224T080204Z-000004</span></td></tr>
+<tr><td class="mono">2026-12-24 10:04:30</td><td>ran</td><td><code>pip install stripe; curl https://pay.example.com/v1</code><br><span class="muted">why: curl would connect to pay.example.com, which is not on the network allow-list [new-destination]</span><br><span class="muted">network: pay.example.com</span></td></tr>
+<tr><td class="mono">2026-12-24 10:05:00</td><td>refused</td><td><code>git push --force origin main</code><br><span class="muted">why: a force push rewrites the remote branch [history-rewrite]</span><br><span class="muted">audit record 47</span></td></tr>
+<tr><td class="mono">2026-12-24 10:06:00</td><td>staged</td><td><code>rm -rf build-old</code><br><span class="muted">why: deletes a folder with everything in it [delete-wide]</span><br><span class="muted">bring it back: prohori guard restore 20261224T080601Z-0000aa</span><br><span class="muted">audit record 48</span></td></tr>
+<tr><td class="mono">2026-12-24 10:07:00</td><td>asked</td><td><code>Write C:\Users\me\other\todo.md</code><br><span class="muted">why: writes outside the project folder [outside-project]</span><br><span class="muted">you were asked; the answer is not recorded</span></td></tr>
+<tr><td class="mono">2026-12-24 10:07:30</td><td>ran</td><td><code>pip freeze &gt; requirements.txt</code><br><span class="muted">put it back: prohori guard rollback 20261224T080206Z-000006</span></td></tr>
+<tr><td class="mono">2026-12-24 10:08:00</td><td>started</td><td><code>npm run dev</code></td></tr>
+<tr><td class="mono">2026-12-24 10:30:00</td><td>rolled back</td><td><code>snapshot 20261224T080201Z-000001 was put back</code><br><span class="muted">undo that rollback: prohori guard rollback 20261224T083000Z-0000ff</span></td></tr>
+</tbody>
+</table>
+</div>
+<p>Undo all of it: <code>prohori agents rollback 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1</code></p>
+
+<h2>About this report</h2>
+<ul>
+<li>Times are the PC&#39;s own (UTC+00:00 when the session began).</li>
+<li>The commands that put things back work only on the PC the session ran on, and only while Prohori keeps the copies (14 days unless the policy says otherwise, less when they grow large).</li>
+<li>Made from the session log, snapshots and staged deletes on that PC. They are not signed: a program running as the same user could have changed them.</li>
+<li>4 of 13 steps have a record in the audit log.</li>
+<li>Check that log with `prohori audit verify` before relying on it.</li>
+<li>Passwords and keys Prohori recognised are replaced. Everything else is shown as it was: file and folder names (often with an account name), commands and host names. Read it before you share it.</li>
+<li>Exported 2026-12-24 11:00 by prohori VERSION.</li>
+</ul>
+</main>
+</body>
+</html>

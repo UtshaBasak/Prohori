@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from prohori.cli import agents
+from prohori.cli import agents, report
 from prohori.cli import guard as guard_cli
 from prohori.cli.app import app
 from prohori.cli.exit_codes import ExitCode
@@ -18,6 +18,8 @@ from prohori.endpoint.guard import record
 from prohori.endpoint.guard.sessionlog import SessionLog
 from prohori.endpoint.guard.snapshot import SnapshotStore
 from prohori.endpoint.guard.touches import Touch, TouchKind
+from prohori.llm.provider import OllamaProvider, Request, Response
+from prohori.llm.settings import ENV_VARS
 
 runner = CliRunner()
 
@@ -82,6 +84,91 @@ def test_the_audit_folder_and_a_broken_log(tmp_path: Path) -> None:
     result = runner.invoke(app, ["agents", "sessions"])
     assert result.exit_code == 0
     assert "the session log cannot be read" in result.output
+
+
+# ---------------------------------------------------------------- exports (step 54c)
+
+
+def test_a_session_is_exported_to_a_new_file(tmp_path: Path) -> None:
+    _log("aaa-1", "echo <b>", 1_798_106_520)
+    for fmt, start in (("html", b"<!DOCTYPE html>"), ("pdf", b"%PDF-")):
+        target = tmp_path / f"session.{fmt}"
+        args = ["agents", "session", "aaa", "-f", fmt, "-o", str(target)]
+        result = runner.invoke(app, args)
+        assert result.exit_code == 0, result.output
+        assert "read it before you share it" in result.output
+        assert target.read_bytes().startswith(start)
+        # An export never replaces a file that is there.
+        target.write_bytes(b"mine")
+        assert runner.invoke(app, args).exit_code == ExitCode.USAGE
+        assert target.read_bytes() == b"mine"
+    result = runner.invoke(app, ["agents", "session", "aaa", "-f", "html"])
+    assert "echo &lt;b&gt;" in result.stdout
+
+
+def test_export_usage_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _log("aaa-1", "ls", 1_798_106_520)
+    monkeypatch.setattr(report, "_stdout_is_terminal", lambda: True)
+    for args in (
+        ["-o", str(tmp_path / "x.txt")],
+        ["-f", "html", "--page", "2"],
+        ["-f", "html", "-o", str(tmp_path)],
+        ["-f", "html", "-o", str(tmp_path / "none" / "x.html")],
+        ["-f", "pdf"],
+    ):
+        assert runner.invoke(app, ["agents", "session", "aaa", *args]).exit_code == ExitCode.USAGE
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.fixture
+def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+    """No settings from the machine the tests run on, and none of its services."""
+    monkeypatch.chdir(tmp_path)
+    for name in ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PROHORI_CACHE_PATH", str(tmp_path / "cache.sqlite"))
+    return monkeypatch
+
+
+def test_without_a_model_here_there_is_no_summary(settings: pytest.MonkeyPatch) -> None:
+    _log("aaa-1", "ls", 1_798_106_520)
+    for provider in ("none", "gemini"):
+        settings.setenv("PROHORI_LLM_PROVIDER", provider)
+        result = runner.invoke(app, ["agents", "session", "aaa", "--summary"])
+        assert result.exit_code == 0
+        assert "it needs a model on this PC" in result.stderr
+        assert "ran 1 command" in result.stdout
+    result = runner.invoke(app, ["agents", "session", "aaa", "--summary", "-f", "json"])
+    assert json.loads(result.stdout)["model_summary"] is None
+    settings.setenv("PROHORI_LLM_PROVIDER", "nonsense")
+    result = runner.invoke(app, ["agents", "session", "aaa", "--summary"])
+    assert result.exit_code == ExitCode.USAGE
+
+
+def test_the_summary_is_added_to_every_format(settings: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _log("aaa-1", "ls", 1_798_106_520)
+    settings.setenv("PROHORI_LLM_PROVIDER", "ollama")
+    settings.setenv("PROHORI_LLM_MODEL", "llama3.2")
+    answers = ["It listed a folder."]
+
+    def answer(self: OllamaProvider, _request: Request) -> Response:
+        return Response(answers[-1], self.model)
+
+    settings.setattr(OllamaProvider, "generate", answer)
+    args = ["agents", "session", "aaa", "--summary"]
+    result = runner.invoke(app, args)
+    assert "Summary by llama3.2, on this PC (it can be wrong)" in result.stdout
+    assert "It listed a folder." in result.stdout
+    data = json.loads(runner.invoke(app, [*args, "-f", "json"]).stdout)
+    assert data["model_summary"] == {"text": "It listed a folder.", "model": "llama3.2"}
+    target = tmp_path / "s.html"
+    assert runner.invoke(app, [*args, "-f", "html", "-o", str(target)]).exit_code == 0
+    assert "It listed a folder." in target.read_text(encoding="utf-8")
+    answers.append("See https://evil.example")
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0
+    assert "did not pass the checks" in result.stderr
+    assert "evil.example" not in result.stdout
 
 
 # ---------------------------------------------------------------- rollback (step 54b)

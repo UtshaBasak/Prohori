@@ -109,6 +109,12 @@ def test_files_and_what_is_not_known(tmp_path: Path) -> None:
     assert any("$DEST" in text for text in found.unknown)
 
 
+def test_a_file_prohori_writes_for_an_agent_is_kept_first(tmp_path: Path) -> None:
+    env = Environment.from_os(cwd=str(tmp_path))
+    found = shell_touches("prohori agents session a -f html -o app.py", Shell.BASH, env)
+    assert [Path(t.target).name for t in found.found] == ["app.py"]
+
+
 def test_too_many_matches_and_hidden_commands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

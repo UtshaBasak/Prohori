@@ -13,6 +13,7 @@ and asking at the terminal; each fix is recorded first, and ``--undo FIX`` takes
 ``prohori agents sessions`` and ``prohori agents session ID`` (step 54a) tell what the agents
 the guard watches did, session by session. They only read. ``prohori agents rollback ID``
 (step 54b) undoes one session, after showing what it would do and asking at the terminal.
+``prohori agents session ID -f html|pdf`` (step 54c) writes the whole session to a file.
 """
 
 import json
@@ -21,8 +22,9 @@ import sys
 import time
 from collections.abc import Mapping
 from datetime import tzinfo
+from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
@@ -44,6 +46,9 @@ from prohori.endpoint.guard.snapshot import Outcome, SnapshotStore
 from prohori.endpoint.guard.staging import Store
 from prohori.endpoint.os.windows import Completed
 from prohori.parsers import sanitize
+
+if TYPE_CHECKING:
+    from prohori.llm.explain import Explanation
 
 agents_app = typer.Typer(
     name="agents",
@@ -307,6 +312,18 @@ def fix_command(
 
 # ---------------------------------------------------------------- sessions (step 54a)
 
+
+class SessionFormat(StrEnum):
+    TABLE = "table"
+    JSON = "json"
+    HTML = "html"
+    PDF = "pdf"
+
+    @property
+    def export(self) -> bool:
+        return self in (SessionFormat.HTML, SessionFormat.PDF)
+
+
 #: Steps shown at a time by ``prohori agents session``.
 PAGE_STEPS = 50
 
@@ -380,25 +397,135 @@ def session_command(
         bool, typer.Option("--files", help="List every changed file, however many there are.")
     ] = False,
     audit: AuditOption = None,
+    output_format: Annotated[
+        SessionFormat,
+        typer.Option(
+            "--format",
+            "-f",
+            help="table, json, html (one self-contained file) or pdf (the pdf extra).",
+        ),
+    ] = SessionFormat.TABLE,
     output: Annotated[
-        OutputFormat, typer.Option("--format", "-f", help="Output format.")
-    ] = OutputFormat.TABLE,
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="With -f html or pdf: write to this new file (default: stdout)."
+        ),
+    ] = None,
+    summary: Annotated[
+        bool,
+        typer.Option(
+            "--summary",
+            help="Add a paragraph written by the model on this PC (PROHORI_LLM_PROVIDER=ollama). "
+            "Never sent elsewhere.",
+        ),
+    ] = False,
 ) -> None:
     """Tell what one agent session did: the files it changed, the hosts it named, and every
-    command and change in order, with the guard's answer and how to put it back. Read-only."""
+    command and change in order, with the guard's answer and how to put it back. With -f html or
+    pdf, the whole session as a file to keep or show. Changes nothing the session touched."""
+    _check_export(output_format, output, page)
     try:
         session = sessions_module.find(_sessions(audit), session_id)
     except sessions_module.SessionError as error:
         typer.echo(f"error: {sanitize(str(error))}", err=True)
         raise typer.Exit(ExitCode.USAGE) from None
-    if output is OutputFormat.JSON:
-        typer.echo(json.dumps(sessions_module.as_dict(session), indent=2))
+    written = _model_summary(session) if summary else None
+    if output_format.export:
+        _export(session, output_format, output, written)
+        return
+    if output_format is SessionFormat.JSON:
+        data = sessions_module.as_dict(session)
+        if summary:
+            data["model_summary"] = (
+                {"text": written.text, "model": written.model} if written else None
+            )
+        typer.echo(json.dumps(data, indent=2))
         return
     pages = (len(session.steps) + PAGE_STEPS - 1) // PAGE_STEPS
     if page > pages:
         raise typer.BadParameter(f"there are {pages} page(s)", param_hint="--page")
     for line in session_lines(session, page=page, every_file=every_file):
         typer.echo(sanitize(line))
+    if written is not None:
+        typer.echo(f"\nSummary by {sanitize(str(written.model))}, on this PC (it can be wrong)")
+        typer.echo(sanitize(written.text))
+
+
+def _check_export(fmt: SessionFormat, output: Path | None, page: int) -> None:
+    """Refuse options that cannot work, before anything is read."""
+    if not fmt.export:
+        if output is not None:
+            raise typer.BadParameter("needs --format html or pdf", param_hint="--output")
+        return
+    from prohori.cli import report
+    from prohori.reports import ReportFormat
+
+    if page != 1:
+        raise typer.BadParameter("an export has every step", param_hint="--page")
+    if output is not None:
+        report._check_output(output, "-")
+    report.check_format(ReportFormat(fmt.value))
+    report.refuse_binary_terminal(ReportFormat(fmt.value), output)
+
+
+def _export(
+    session: sessions_module.Session,
+    fmt: SessionFormat,
+    output: Path | None,
+    written: "Explanation | None",
+) -> None:
+    from prohori.reports import session as report
+
+    model_summary = (written.text, str(written.model)) if written else None
+    view = report.build_view(session, exported=time.time(), model_summary=model_summary)
+    data = report.render_pdf(view) if fmt is SessionFormat.PDF else report.render_html(view)
+    if output is None:
+        # Bytes, not text: the console code page could not encode every character.
+        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.flush()
+        return
+    try:
+        with output.open("xb") as file:
+            file.write(data)
+    except FileExistsError:
+        msg = f"{output} exists; choose another name"
+        raise typer.BadParameter(msg, param_hint="--output") from None
+    except OSError as error:
+        msg = f"cannot write {output}: {error.strerror or error}"
+        raise typer.BadParameter(msg, param_hint="--output") from None
+    typer.echo(f"wrote {output}. It shows file names and commands: read it before you share it.")
+
+
+def _model_summary(session: sessions_module.Session) -> "Explanation | None":
+    """A paragraph from the model on this PC; ``None``, saying why, when there is none."""
+    from prohori.enrich.cache import EnrichmentCache
+    from prohori.enrich.config import ConfigError, EnrichSettings
+    from prohori.enrich.ratelimit import DailyBudget
+    from prohori.llm.provider import ProviderError
+    from prohori.llm.session import local_provider, summarise
+    from prohori.llm.settings import LLMSettings
+
+    try:
+        settings = LLMSettings.load()
+        cache = EnrichSettings.load().cache_path
+        provider = local_provider(settings)
+    except ConfigError as error:
+        raise typer.BadParameter(str(error)) from None
+    except ProviderError as error:
+        typer.echo(f"No summary by a model: {sanitize(str(error))}.", err=True)
+        return None
+    typer.echo(f"Asking {settings.model} on this PC; nothing leaves it.", err=True)
+    found = summarise(
+        session,
+        provider,
+        budget=DailyBudget(f"llm:{provider.name}", settings.daily_requests, EnrichmentCache(cache)),
+        max_input_tokens=settings.max_input_tokens,
+        max_output_tokens=settings.max_output_tokens,
+    )
+    if not found.text:
+        typer.echo(f"No summary by a model: {sanitize(str(found.reason))}.", err=True)
+        return None
+    return found
 
 
 def session_lines(
@@ -413,7 +540,7 @@ def session_lines(
     if session.project:
         lines.append(f"Project folder: {session.project}")
     if not session.one_session:
-        lines.append("The agent gave no session id, so this may be several sessions together.")
+        lines.append(sessions_module.SEVERAL)
     files = sessions_module.file_lines(session, every=every_file)
     if files:
         lines += ["", "Files changed", *(f"  {line}" for line in files)]
@@ -438,14 +565,11 @@ def session_lines(
         lines += [f"{'':26}{note}" for note in sessions_module.step_notes(step)]
     if first + len(steps) < total:
         lines.append(f"More: --page {page + 1}")
-    undoable = any(s.done and (s.snapshot or s.staging) and not s.copy for s in session.steps)
-    if session.one_session and undoable:
-        lines += ["", f"Undo all of it: prohori agents rollback {session.id}"]
-    if session.audited:
-        linked = sum(s.audit is not None for s in session.steps)
-        lines += ["", f"{linked} of {total} steps have a record in the audit log."]
-        lines.append("Check that log with `prohori audit verify` before relying on it.")
-    return lines
+    undo = sessions_module.undo_command(session)
+    if undo:
+        lines += ["", f"Undo all of it: {undo}"]
+    notes = sessions_module.audit_notes(session)
+    return [*lines, "", *notes] if notes else lines
 
 
 # ---------------------------------------------------------------- rolling a session back (54b)

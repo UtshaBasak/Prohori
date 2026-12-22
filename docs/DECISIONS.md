@@ -4765,3 +4765,30 @@ and overwrite your own edits, since for shell commands nothing told them from th
 **Consequences.** Works best with Claude Code; for agents without a hook after the call only
 their file tools' edits and deleted files go back. Not undone, and listed: what was sent out,
 files git rewrote, targets without a copy, and what programs did on their own.
+
+## ADR-0097: Exporting an agent session, and a summary by a local model (step 54, part C)
+
+**Context.** The timeline is text in a terminal, a page at a time. People want to keep it or show it
+to someone who can judge it. A readable paragraph would help those who cannot read commands, but a
+session is made of the user's own work, and its text is chosen by the agent.
+
+**Decision.**
+
+- **HTML and PDF from the existing report code:** the same cleaning, autoescaping, content policy,
+  fonts and page style, with a view of its own. The PDF building blocks became a small class that
+  both reports use; incident reports stay byte for byte the same.
+- **The export says what it is:** not signed, the time zone, that the put-back commands work only on
+  that PC, and that names and commands are not redacted. No `--redact` option: account names in free
+  command text cannot be found reliably, and a promise that fails is worse than a warning.
+- **It never overwrites a file,** and the guard reads `-o` of `prohori report`,
+  `respond` and `agents` as a write. Commands that fill a folder (`simulate`, `demo`, `triage`,
+  `rules`) are not covered: taking a copy of a whole folder first needs its own limits.
+- **The summary is opt-in and local only.** Checked before the payload is built, on the address and
+  on Ollama's cloud model names. Gemini is refused even when it is set up for incidents.
+- **The model's text is an addition.** Prohori's sentence with the counts is always there. The
+  answer is rejected for links, command text, and names, addresses or numbers that are not in the
+  session; it is never repaired, and a missing summary is not an error.
+
+**Consequences.** The checks cannot tell a false claim made of true words, so the text is marked as
+possibly wrong. A local server that forwards requests elsewhere cannot be recognised. The answers
+were tested with scripted models, not measured on a real one.

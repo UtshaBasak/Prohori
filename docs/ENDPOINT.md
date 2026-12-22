@@ -1334,6 +1334,35 @@ prohori agents session ID --dir C:\ProgramData\Prohori\audit   # linked to the s
   background command changes after it started, and calls while the log was locked for more than
   a second. Tools of MCP servers are not logged either.
 
+### Exporting a session
+
+`-f html` and `-f pdf` write a whole session, every step and every file, to one file to keep or
+to show to someone (step 54c, ADR-0097):
+
+```bash
+prohori agents session ID -f html -o session.html
+prohori agents session ID -f pdf -o session.pdf      # needs the pdf extra
+prohori agents session ID --summary                  # adds a paragraph from a model on this PC
+```
+
+- **Read it before you share it.** Passwords and keys Prohori recognised are replaced, as in the
+  session log. File and folder names (often with your account name), commands and host names are
+  not.
+- The page loads nothing and runs nothing: no scripts, no links, no outside content. A PDF lists
+  the first 1,000 files, hosts and steps and says how many more there are.
+- An existing file is never overwritten. When an agent runs the export, the guard treats the file
+  as one the agent writes.
+- The commands that put things back work only on the PC the session ran on, while the copies last.
+
+`--summary` works with every format. It asks a language model **on this PC** for one paragraph,
+and nothing else: set `PROHORI_LLM_PROVIDER=ollama` and `PROHORI_LLM_MODEL`
+([how to run one](LLM_ANALYST.md#running-a-local-model)). A session shows your own work, so it
+is never sent away: with Gemini, a server on another machine or an Ollama cloud model, there is no
+summary, only a message saying why. What the model gets has secrets, account names and email
+addresses replaced ([details](LLM_ANALYST.md#session-summaries)). Its paragraph is
+marked as written by a model and stands beside Prohori's own sentence, never in place of it: a model
+can be wrong, and a command can hold text written to mislead it.
+
 ### Rolling a session back
 
 `prohori agents rollback ID` undoes one session: the files, registry keys, environment variables

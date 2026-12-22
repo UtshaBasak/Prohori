@@ -475,7 +475,7 @@ def _fill(log: AuditLog, start: int) -> int:
         log.append("note", {"n": n, "pad": "x" * 100})
         if len(log_files(log.directory)) > 1:
             return n + 1
-    pytest.fail("the log never rotated")
+    raise AssertionError("the log never rotated")
 
 
 def test_a_rotation_refused_for_a_moment_is_waited_out(tmp_path: Path, refusals: Refusals) -> None:

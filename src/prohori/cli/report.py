@@ -65,9 +65,7 @@ def report_command(
     if output is not None:
         _check_output(output, file)
     check_format(output_format)
-    if output_format.binary and output is None and _stdout_is_terminal():
-        msg = "a PDF is not shown in a terminal; give --output FILE or redirect stdout"
-        raise typer.BadParameter(msg, param_hint="--output")
+    refuse_binary_terminal(output_format, output)
     data, name = _read(file)
     incident = _select(_parse(data), incident_id)
     source = ReportSource(name=name, sha256=hashlib.sha256(data).hexdigest())
@@ -89,6 +87,12 @@ def report_command(
             msg = f"cannot write {output}: {exc.strerror or exc}"
             raise typer.BadParameter(msg, param_hint="--output") from None
         typer.echo(f"wrote {output} ({output_format.value}, {incident.id})", err=True)
+
+
+def refuse_binary_terminal(fmt: ReportFormat, output: Path | None) -> None:
+    if fmt.binary and output is None and _stdout_is_terminal():
+        msg = "a PDF is not shown in a terminal; give --output FILE or redirect stdout"
+        raise typer.BadParameter(msg, param_hint="--output")
 
 
 def _stdout_is_terminal() -> bool:

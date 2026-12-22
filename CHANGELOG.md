@@ -172,9 +172,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   showing them and asking at the terminal. Anything something else changed in between or since is
   left alone and listed, as is what no copy can undo. The rollback can be undone, and the guard
   refuses it to agents.
+- Exporting an agent session (ADR-0097): `prohori agents session ID -f html` or `-f pdf` writes the
+  whole session to one self-contained file. `--summary` adds a paragraph by a language model on
+  this PC (Ollama or a local OpenAI-compatible server), with secrets and account names replaced
+  and the answer checked; a session is never sent to another machine.
 
 ### Changed
 
+- The guard sees the file that `prohori report`, `respond` and `agents` commands write with
+  `-o`, so an agent cannot use them to overwrite a protected file, and the old one is copied first.
+- `prohori explain` and `ask` say that the incident leaves the machine when the Ollama model is one
+  of its cloud models (names ending in `-cloud` or `:cloud`).
 - `prohori guard rollback` now also leaves files written by shell commands, folders, registry
   keys, environment variables and git state alone when they were changed after the agent's action
   (unless `--force`), where the hook after the call recorded what the action left.

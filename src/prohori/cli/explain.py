@@ -253,7 +253,8 @@ def _session(
     elif endpoint is not None and not provider.sends_data:
         typer.echo(LOCAL_NOTICE.format(host=endpoint.host), err=True)
     elif endpoint is not None:
-        typer.echo(REMOTE_NOTICE.format(host=endpoint.host), err=True)
+        where = "Ollama's cloud (a cloud model)" if endpoint.local else endpoint.host
+        typer.echo(REMOTE_NOTICE.format(host=where), err=True)
     return provider, None, budget
 
 

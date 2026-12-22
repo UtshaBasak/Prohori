@@ -14,6 +14,9 @@ prohori report samples/incidents/INC-50346218c2074354.json --redact        # hid
 prohori report samples/incidents/INC-50346218c2074354.json --redact-ips    # hide accounts and IPs
 ```
 
+For what an AI agent did, see `prohori agents session ID -f html`
+([ENDPOINT.md](ENDPOINT.md#exporting-a-session)); this page is about incidents.
+
 The input is an incident JSON document, a JSON array of incidents, or the JSON Lines written by
 `prohori incidents -f json` (use `--incident ID` when the file holds more than one). Input is
 validated against the incident schema and capped at 32 MiB. Use `-o FILE` rather than shell

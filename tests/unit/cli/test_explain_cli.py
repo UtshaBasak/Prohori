@@ -219,6 +219,13 @@ def test_ollama_runs_locally(incident_file: Path, monkeypatch: pytest.MonkeyPatc
     assert "free tier" not in result.stderr
     assert "from ollama" in result.stdout
     assert urls == ["http://127.0.0.1:11434/api/chat"]
+    # A cloud model is asked for through the same server, and is not run here.
+    result = runner.invoke(
+        app,
+        ["explain", str(incident_file), "--provider", "ollama", "--model", "big:120b-cloud"],
+    )
+    assert "sent to Ollama's cloud" in result.stderr
+    assert "nothing leaves it" not in result.stderr
 
 
 def test_ollama_needs_a_model_and_a_local_url(
