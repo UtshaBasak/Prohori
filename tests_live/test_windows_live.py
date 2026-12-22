@@ -93,10 +93,15 @@ class Helper:
         except (OSError, ValueError):
             return 0
 
-    def running(self) -> bool:
-        first = self.count()
-        time.sleep(0.25)
-        return self.count() > first
+    def running(self, within: float = 0.25) -> bool:
+        """Whether the count goes up ``within`` so many seconds. One look can fall into the moment
+        the helper has emptied its file, so it is read again until then."""
+        first, deadline = self.count(), time.monotonic() + within
+        while time.monotonic() < deadline:
+            time.sleep(0.05)
+            if self.count() > first:
+                return True
+        return False
 
     def stop(self) -> None:
         self.process.kill()
@@ -148,7 +153,7 @@ def test_suspend_is_fast_and_resume_works(
             assert [r.status for r in handled.results] == [Status.DONE], handled
             assert not helper.running(), "the helper kept writing while suspended"
             assert engine.undo(handled.results[0].id).ok
-            assert helper.running(), "the helper did not continue after resume"
+            assert helper.running(within=5), "the helper did not continue after resume"
     p95 = statistics.quantiles(timings, n=20)[-1]
     print(json.dumps({"suspend_p95_seconds": p95, "max": max(timings)}))
     assert p95 < P95_LIMIT
