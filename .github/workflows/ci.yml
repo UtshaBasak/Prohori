@@ -73,7 +73,7 @@ jobs:
         run: uv run pytest --cov --cov-report=term-missing --cov-report=xml
       - name: Pytest
         if: env.COVERAGE != 'true'
-        run: uv run pytest
+        run: uv run --no-sync --no-build pytest
       - name: Coverage of the core packages (at least 85 %)
         if: env.COVERAGE == 'true'
         run: >-
