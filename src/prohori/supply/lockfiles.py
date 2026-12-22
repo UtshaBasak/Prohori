@@ -27,7 +27,7 @@ HOSTS = {
     Ecosystem.PYPI: frozenset({"files.pythonhosted.org", "pypi.org"}),
     Ecosystem.NPM: frozenset({"registry.npmjs.org", "registry.yarnpkg.com"}),
 }
-_REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$")
+_REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*+(?:\[[^\]]*\]\s*+)?(.*)$")
 
 
 class LockfileError(Exception):
