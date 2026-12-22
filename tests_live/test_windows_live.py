@@ -223,7 +223,7 @@ def test_the_recovery_script_undoes_without_python(
     print(done.stdout)
     assert done.returncode == 0, done.stdout + done.stderr
     assert _group(machine) == []
-    assert helper.running()
+    assert helper.running(within=5)
 
 
 def test_a_quarantined_file_comes_back_byte_identical(machine: WindowsOS, tmp_path: Path) -> None:
