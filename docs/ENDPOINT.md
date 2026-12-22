@@ -1262,7 +1262,7 @@ latest first; `prohori agents session ID` tells one session's story (step 54a, A
 start of an id is enough. The example is the synthetic session the tests use:
 
 ```text
-Claude Code, 2026-12-24 10:02-10:30, project shop: changed 4 files, ran 7 commands, 1 refused, 1 asked about (answer not recorded), 1 delete staged, 1 rollback by you
+Claude Code, 2026-12-24 10:02-10:30, project shop: changed 4 files, ran 7 commands, 1 refused, 1 asked about (answer not recorded), 1 delete staged, 1 rollback
 Session 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1
 Project folder: C:\Users\me\shop
 
@@ -1285,7 +1285,7 @@ What happened
                           put it back: prohori guard rollback 20261224T080202Z-000002
                           audit record 42
   10:03:10  ran           Edit src\cart.py
-                          put it back: prohori guard rollback 20261224T080203Z-000003
+                          the copy from before is not kept here
   10:03:30  failed        uv run pytest -q
   10:04:00  ran           rm notes.txt
                           put it back: prohori guard rollback 20261224T080204Z-000004
@@ -1306,15 +1306,22 @@ prohori agents session ID --dir C:\ProgramData\Prohori\audit   # linked to the s
   Plain file reads and searches are not logged.
 - **What counts as done.** Claude Code runs a second hook after a call, which notes that it ran
   or failed and what it left in the files, registry keys and git state the snapshot covers. So a
-  command you declined, or that changed nothing, is not counted as a change. This hook needs the
+  command you declined, or that changed nothing, is not counted as a change. A call that does
+  not report back is `not finished`: you declined it at Claude Code's own prompt, or it was
+  cancelled while it ran, and then it may have changed things. This hook needs the
   settings `prohori guard hook-config` prints from this version on: print them again and replace
   the earlier ones.
 - **Other agents** (Cursor, Gemini CLI, Codex CLI, Cline) have only the hook before a call here:
-  their calls are shown as `allowed`, or as `asked` with the answer not recorded, and files a
-  command changed as `touched`.
+  their calls are shown as `allowed` (not confirmed), or as `asked` with the answer not
+  recorded, and the files they name as `may have changed`.
 - **`--dir`** also reads the service's [audit log](#the-audit-log) and shows the number of each
   step's signed record. The session log itself is not signed: a program running as you could
   change it, so where the two differ, trust the audit log (after `prohori audit verify`).
+- **Files changed** lists what the guard could name before the call. Files git rewrites
+  (`checkout`, `reset --hard`, `stash`, `pull`) are not in it, only the command is; a call that
+  changes more than 50 things is listed with the first 50.
+- **Copies run out before the story does** when the snapshot store reaches its size limit: the
+  step then says that its copy is not kept any more.
 - **Not in the story:** what a script does on its own (only the command that started it), agents
   without hooks (the service [follows their processes](#agents-without-hooks) instead), what a
   background command changes after it started, and calls while the log was locked for more than

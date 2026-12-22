@@ -4715,9 +4715,10 @@ what the command left, so a later edit of yours cannot be told from the agent's.
   own refs and the staged entries, not remote-tracking refs or the file times in the index: an
   editor's background fetch and `git status` change those without anyone doing anything. The
   index is read directly, with no git process. A background command is not sealed.
-- **Only what is known is claimed.** Asked calls count as done only with the hook after them or
-  the staged delete to show it. Agents without a hook after the call get "allowed" and "answer
-  not recorded".
+- **Only what is known is claimed.** Calls count as done only with the hook after them or the
+  staged delete to show it. The rest are "allowed" (not confirmed) or "answer not recorded", since
+  the agent's own prompt can be declined after the guard had no objection. Silence means "not
+  finished" only for a kind of tool that has reported back for that agent before.
 - **The audit log is optional and named with `--dir`,** as for `guard destinations`. Records and
   log rows are matched on tool, verdict, snapshot, command hash and time (10 seconds); records
   with no row are added to the story.
