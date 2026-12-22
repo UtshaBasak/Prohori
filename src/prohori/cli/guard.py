@@ -235,8 +235,15 @@ def hook_settings(python: str) -> dict[str, object]:
     ``onFailure: block`` stops the call if the hook cannot start, fails or times out, so a
     broken guard does not let actions through. After a fetch, a search, a shell command or an
     MCP tool, a second hook reads the result for hidden instructions and warns (step 50a); it
-    never stops a call.
+    also notes, after commands and file changes, that they ran or failed (step 54a). It never
+    stops a call.
     """
+    afterwards = {
+        "type": "command",
+        "command": python,
+        "args": ["-m", "prohori.endpoint.content.hook"],
+        "timeout": 30,
+    }
     return {
         "hooks": {
             "PreToolUse": [
@@ -253,18 +260,9 @@ def hook_settings(python: str) -> dict[str, object]:
                     ],
                 }
             ],
-            "PostToolUse": [
-                {
-                    "matcher": content_hook.MATCHER,
-                    "hooks": [
-                        {
-                            "type": "command",
-                            "command": python,
-                            "args": ["-m", "prohori.endpoint.content.hook"],
-                            "timeout": 30,
-                        }
-                    ],
-                }
+            "PostToolUse": [{"matcher": content_hook.AFTER_MATCHER, "hooks": [afterwards]}],
+            "PostToolUseFailure": [
+                {"matcher": content_hook.FAILURE_MATCHER, "hooks": [afterwards]}
             ],
         }
     }

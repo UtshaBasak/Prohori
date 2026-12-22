@@ -9,11 +9,17 @@ needs attention, 0 when nothing does.
 
 ``prohori agents fix ID`` (step 51b) makes the fix for one finding, after showing the change
 and asking at the terminal; each fix is recorded first, and ``--undo FIX`` takes it back.
+
+``prohori agents sessions`` and ``prohori agents session ID`` (step 54a) tell what the agents
+the guard watches did, session by session. They only read.
 """
 
 import json
+import sqlite3
 import sys
 from collections.abc import Mapping
+from datetime import tzinfo
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -24,7 +30,12 @@ from prohori.cli.parse import OutputFormat
 from prohori.endpoint.agents import fixes, inventory
 from prohori.endpoint.agents.credentials import KeyringCredentials
 from prohori.endpoint.agents.model import FileStatus, Inventory
+from prohori.endpoint.audit import read_records
+from prohori.endpoint.guard import sessions as sessions_module
 from prohori.endpoint.guard.registry import Registry
+from prohori.endpoint.guard.sessionlog import SessionLog
+from prohori.endpoint.guard.snapshot import SnapshotStore
+from prohori.endpoint.guard.staging import Store
 from prohori.endpoint.os.windows import Completed
 from prohori.parsers import sanitize
 
@@ -286,3 +297,143 @@ def fix_command(
     typer.echo(f"Done (fix {action_id}). To take it back: prohori agents fix --undo {action_id}")
     if plan.after:
         typer.echo(plan.after)
+
+
+# ---------------------------------------------------------------- sessions (step 54a)
+
+#: Steps shown at a time by ``prohori agents session``.
+PAGE_STEPS = 50
+
+AuditOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--dir",
+        envvar="PROHORI_AUDIT_DIR",
+        help="Also read this audit folder, and link each step to its signed record.",
+        show_default=False,
+    ),
+]
+
+
+def _sessions(audit: Path | None) -> list[sessions_module.Session]:
+    if audit is not None and not audit.is_dir():
+        raise typer.BadParameter(f"not a folder: {audit}", param_hint="--dir")
+    try:
+        rows = SessionLog().rows()
+    except (sqlite3.Error, OSError) as error:
+        typer.echo(
+            f"warning: the session log cannot be read ({error}); showing what the snapshots hold",
+            err=True,
+        )
+        rows = []
+    try:
+        records = None if audit is None else read_records(audit)
+    except OSError as error:
+        typer.echo(f"error: cannot read the audit log ({error})", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    return sessions_module.build(rows, SnapshotStore().snapshots(), Store().stagings(), records)
+
+
+@agents_app.command("sessions")
+def sessions_command(
+    limit: Annotated[
+        int, typer.Option("--limit", "-n", min=1, help="Show this many, the latest first.")
+    ] = 20,
+    audit: AuditOption = None,
+    output: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TABLE,
+) -> None:
+    """List the AI agent sessions Prohori's guard saw: when, in which project, and how many files
+    they changed, commands they ran, and actions were refused or staged. Read-only."""
+    found = _sessions(audit)
+    shown = found[:limit]
+    if output is OutputFormat.JSON:
+        rows = [sessions_module.as_dict(s, steps=False) for s in shown]
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    if not found:
+        typer.echo("No agent sessions recorded. Prohori sees the agents that use its guard hook.")
+        return
+    for session in shown:
+        typer.echo(sanitize(sessions_module.headline(session)))
+        typer.echo(f"    prohori agents session {sanitize(session.id)}")
+    if len(found) > limit:
+        typer.echo(f"{len(found) - limit} older session(s) not shown (--limit).")
+
+
+@agents_app.command("session")
+def session_command(
+    session_id: Annotated[
+        str, typer.Argument(metavar="ID", help="The session, or the start of its id.")
+    ],
+    page: Annotated[
+        int, typer.Option("--page", min=1, help=f"Which {PAGE_STEPS} steps to show.")
+    ] = 1,
+    every_file: Annotated[
+        bool, typer.Option("--files", help="List every changed file, however many there are.")
+    ] = False,
+    audit: AuditOption = None,
+    output: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TABLE,
+) -> None:
+    """Tell what one agent session did: the files it changed, the hosts it named, and every
+    command and change in order, with the guard's answer and how to put it back. Read-only."""
+    try:
+        session = sessions_module.find(_sessions(audit), session_id)
+    except sessions_module.SessionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    if output is OutputFormat.JSON:
+        typer.echo(json.dumps(sessions_module.as_dict(session), indent=2))
+        return
+    pages = (len(session.steps) + PAGE_STEPS - 1) // PAGE_STEPS
+    if page > pages:
+        raise typer.BadParameter(f"there are {pages} page(s)", param_hint="--page")
+    for line in session_lines(session, page=page, every_file=every_file):
+        typer.echo(sanitize(line))
+
+
+def session_lines(
+    session: sessions_module.Session,
+    *,
+    page: int = 1,
+    every_file: bool = False,
+    zone: tzinfo | None = None,
+) -> list[str]:
+    """The timeline as text; ``zone`` is this PC's unless given."""
+    lines = [sessions_module.headline(session, zone), f"Session {session.id}"]
+    if session.project:
+        lines.append(f"Project folder: {session.project}")
+    if not session.one_session:
+        lines.append("The agent gave no session id, so this may be several sessions together.")
+    files = sessions_module.file_lines(session, every=every_file)
+    if files:
+        lines += ["", "Files changed", *(f"  {line}" for line in files)]
+    hosts = session.hosts()
+    if hosts:
+        lines += ["", "Network: hosts its commands named"]
+        lines += [f"  {host}: {n} call{'s' * (n != 1)}" for host, n in sorted(hosts.items())]
+    first = (page - 1) * PAGE_STEPS
+    steps = session.steps[first : first + PAGE_STEPS]
+    total = len(session.steps)
+    where = f" ({first + 1} to {first + len(steps)} of {total})" if total > PAGE_STEPS else ""
+    lines += ["", f"What happened{where}"]
+    day = ""
+    for step in steps:
+        today = sessions_module.clock(step.at, zone, "%Y-%m-%d")
+        if today != day:
+            day = today
+            lines.append(f"  {day}")
+        time = sessions_module.clock(step.at, zone, "%H:%M:%S")
+        text = sessions_module.step_line(step, session.project)
+        lines.append(f"  {time}  {step.outcome:<12}  {text}")
+        lines += [f"{'':26}{note}" for note in sessions_module.step_notes(step)]
+    if first + len(steps) < total:
+        lines.append(f"More: --page {page + 1}")
+    if session.audited:
+        linked = sum(s.audit is not None for s in session.steps)
+        lines += ["", f"{linked} of {total} steps have a record in the audit log."]
+        lines.append("Check that log with `prohori audit verify` before relying on it.")
+    return lines

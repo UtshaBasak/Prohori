@@ -161,9 +161,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   runs; removed when it ends, when the service stops and on `prohori respond release --all`.
   Agents run by `node` or `python` get none (a rule would block every program of the runtime);
   `prohori service status` says why. New audit record kind `agent_network`. Tested live.
+- The agent session timeline (ADR-0095): `prohori agents sessions` lists the sessions the guard's
+  hook saw, one sentence each, and `prohori agents session ID` tells what one did: files changed,
+  hosts named, and every command with the guard's answer and how to put it back. The hook keeps a
+  session log on this PC (secrets replaced, no service needed); `--dir` links the steps to the
+  service's signed audit records. In Claude Code a hook after each call notes whether it ran or
+  failed and what it left, so a declined question is not counted as a change.
 
 ### Changed
 
+- `prohori guard hook-config` now also runs the second hook after file changes and after failed
+  calls (`PostToolUseFailure`), for the session timeline; print it again and replace the earlier
+  entries in Claude Code's settings.
 - The guard now asks before an agent writes outside its project folder (the default `ask`
   boundary); agents that cannot ask get a refusal. Set `guard.boundary.mode: off` for the
   earlier behaviour.
@@ -184,6 +193,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   defender, with a section on the endpoint service; the package description and keywords say the
   same. Corrected: ending a process is the one endpoint action without an undo (the 1.3.0 notes
   said every action has one).
+
+### Fixed
+
+- The hook that reads tool results for hidden instructions reads its input as UTF-8 on Windows;
+  results with characters outside the Windows code page could go unscanned.
 
 ## [1.3.0] - 2026-12-07
 

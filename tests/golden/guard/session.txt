@@ -1,0 +1,48 @@
+Claude Code, 2026-12-24 10:02-10:30, project shop: changed 4 files, ran 7 commands, 1 refused, 1 asked about (answer not recorded), 1 delete staged, 1 rollback
+Session 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1
+Project folder: C:\Users\me\shop
+
+Files changed
+  build-old: deleted (staged)
+  notes.txt: deleted
+  src\cart.py: changed, +7 -3 lines
+  tests\test_cart.py: created, +18 -0 lines
+
+Network: hosts its commands named
+  pay.example.com: 1 call
+
+What happened
+  2026-12-24
+  10:02:00  ran           git status
+  10:02:20  ran           Edit src\cart.py
+                          put it back: prohori guard rollback 20261224T080201Z-000001
+                          audit record 41
+  10:02:45  ran           Write tests\test_cart.py
+                          put it back: prohori guard rollback 20261224T080202Z-000002
+                          audit record 42
+  10:03:10  ran           Edit src\cart.py
+                          the copy from before is not kept here
+  10:03:30  failed        uv run pytest -q
+  10:04:00  ran           rm notes.txt
+                          put it back: prohori guard rollback 20261224T080204Z-000004
+  10:04:30  ran           pip install stripe; curl https://pay.example.com/v1
+                          why: curl would connect to pay.example.com, which is not on the network allow-list [new-destination]
+                          network: pay.example.com
+  10:05:00  refused       git push --force origin main
+                          why: a force push rewrites the remote branch [history-rewrite]
+                          audit record 47
+  10:06:00  staged        rm -rf build-old
+                          why: deletes a folder with everything in it [delete-wide]
+                          bring it back: prohori guard restore 20261224T080601Z-0000aa
+                          audit record 48
+  10:07:00  asked         Write C:\Users\me\other\todo.md
+                          why: writes outside the project folder [outside-project]
+                          you were asked; the answer is not recorded
+  10:07:30  ran           pip freeze > requirements.txt
+                          put it back: prohori guard rollback 20261224T080206Z-000006
+  10:08:00  started       npm run dev
+  10:30:00  rolled back   snapshot 20261224T080201Z-000001 was put back
+                          undo that rollback: prohori guard rollback 20261224T083000Z-0000ff
+
+4 of 13 steps have a record in the audit log.
+Check that log with `prohori audit verify` before relying on it.

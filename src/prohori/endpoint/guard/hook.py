@@ -42,6 +42,9 @@ Step 49a adds snapshots and records:
   running, as an ``agent`` audit record with hashes of the command, the files and the diffs
   (:mod:`~prohori.endpoint.guard.record`).
 
+Step 54a adds the session log (:mod:`~prohori.endpoint.guard.sessionlog`): every command and
+change, with the guard's answer, kept on this PC for ``prohori agents session``.
+
 Step 52a adds other agents: ``python -m prohori.endpoint.guard.hook --agent NAME`` reads the
 call as Cursor, Gemini CLI, Codex CLI or Cline sends it and answers in that agent's form
 (:mod:`~prohori.endpoint.guard.adapters`); where the agent cannot ask a person, the guard's asks
@@ -76,6 +79,7 @@ from prohori.endpoint.guard.model import (
     combine,
 )
 from prohori.endpoint.guard.paths import Environment
+from prohori.endpoint.guard.sessionlog import SessionLog
 from prohori.endpoint.guard.settings import DEFAULT_SETTINGS, GuardSettings
 from prohori.endpoint.guard.shell import Shell
 from prohori.endpoint.guard.snapshot import AfterContent, Limits, Snapshot, SnapshotStore
@@ -131,6 +135,8 @@ class Context:
     report: Reporter | None = None
     #: Approved copies of the agent's instruction, memory and settings files; ``None``: none.
     integrity: agentfiles.IntegrityStore | None = None
+    #: The session log (step 54a); ``None`` keeps none.
+    log: SessionLog | None = None
     #: The agent the call comes from (``claude-code``, ``codex``); empty when not known (the
     #: guarded shell). Picks its network mode.
     agent: str = ""
@@ -240,6 +246,8 @@ def judge(
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
         _report(ctx, payload, refused, None, Verdict.DENY, hosts)
+        with contextlib.suppress(Exception):  # the log never changes the answer
+            _log(ctx, payload, refused, None, Verdict.DENY, hosts)
         return Judged(Verdict.DENY, paused)
     staged = None
     if decision.verdict is Verdict.ASK and can_ask:
@@ -261,6 +269,10 @@ def judge(
         verdict = Verdict.DENY
         reason += "; Prohori would ask you first, but this session skips permission prompts"
     _report(ctx, payload, decision, snapshot, verdict, hosts)
+    if verdict is not Verdict.ASK:
+        staged = None
+    with contextlib.suppress(Exception):  # the log never changes the answer
+        _log(ctx, payload, decision, snapshot, verdict, hosts, staged[1] if staged else 0)
     if verdict is Verdict.ALLOW and approve is not None and ctx.integrity is not None:
         with contextlib.suppress(OSError):  # the next look approves or reports it instead
             ctx.integrity.expect(*approve, by=tool_name)
@@ -525,25 +537,72 @@ def _report(
     changes something, connects somewhere, or is asked about or refused."""
     if ctx.report is None or not (decision.changes or snapshot or verdict.rank or hosts):
         return
+    ctx.report(_record(ctx, payload, decision, snapshot, verdict, hosts))
+
+
+def _record(
+    ctx: Context,
+    payload: Mapping[str, Any],
+    decision: Decision,
+    snapshot: Snapshot | None,
+    verdict: Verdict,
+    hosts: list[str] | None,
+) -> dict[str, Any]:
     raw_input = payload.get("tool_input")
     tool_input = raw_input if isinstance(raw_input, Mapping) else {}
     tool_name = str(payload.get("tool_name", ""))
     command = tool_input.get("command")
     shell = _SHELL_TOOLS.get(tool_name)
     is_command = shell is not None and isinstance(command, str)
-    ctx.report(
-        record.build(
-            session=str(payload.get("session_id") or "unknown"),
-            tool=tool_name,
-            decision=decision,
-            verdict=verdict,
-            cwd=ctx.env.cwd,
-            command=command if is_command else None,
-            programs=program_names(command, shell) if shell and isinstance(command, str) else [],
-            snapshot=snapshot,
-            agent=ctx.agent,
-            hosts=hosts or [],
-        )
+    return record.build(
+        session=str(payload.get("session_id") or "unknown"),
+        tool=tool_name,
+        decision=decision,
+        verdict=verdict,
+        cwd=ctx.env.cwd,
+        command=command if is_command else None,
+        programs=program_names(command, shell) if shell and isinstance(command, str) else [],
+        snapshot=snapshot,
+        agent=ctx.agent,
+        hosts=hosts or [],
+    )
+
+
+def _log(
+    ctx: Context,
+    payload: Mapping[str, Any],
+    decision: Decision,
+    snapshot: Snapshot | None,
+    verdict: Verdict,
+    hosts: list[str] | None = None,
+    staged: int = 0,
+) -> None:
+    """Add the call to the session log: every command, and every other call the service would get
+    a record of. The record is the same, plus the agent, the project folder, the reason and how
+    many items a delete stages."""
+    if ctx.log is None:
+        return
+    is_command = str(payload.get("tool_name", "")) in _SHELL_TOOLS
+    if not (is_command or decision.changes or snapshot or verdict.rank or hosts):
+        return
+    data = _record(ctx, payload, decision, snapshot, verdict, hosts)
+    kinds = (
+        {i.target[: record.MAX_TEXT]: i.data.get("type") for i in snapshot.items}
+        if snapshot
+        else {}
+    )
+    for item in data["items"]:
+        item["type"] = kinds.get(item["target"])
+    data["agent"] = ctx.agent[:64]
+    data["project"] = (ctx.env.project or ctx.env.cwd)[: record.MAX_TEXT]
+    data["staged"] = staged
+    if verdict.rank:
+        data["reason"] = dlp.redact(decision.reason)[: record.MAX_COMMAND]
+    ctx.log.record(
+        data["session"],
+        str(payload.get("tool_use_id") or "")[:128],
+        data,
+        keep_days=ctx.settings.snapshot_keep_days,
     )
 
 
@@ -580,6 +639,7 @@ def context(payload: Mapping[str, Any]) -> Context:
         snapshots=SnapshotStore(registry=registry_module.system_registry()),
         report=record.send,
         integrity=agentfiles.IntegrityStore(),
+        log=SessionLog(),
     )
 
 

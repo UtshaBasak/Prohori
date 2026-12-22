@@ -1,0 +1,624 @@
+{
+ "rows": [
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_01",
+   "at": 1798106520.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Bash",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": "e62b04aadf39df1a47b771265e4ae5c452df3f1903d5c263ab00f088e86102f6",
+    "command": "git status",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106521.0,
+   "result": "ran",
+   "left": {}
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_02",
+   "at": 1798106540.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Edit",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": null,
+    "command": null,
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080201Z-000001",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\shop\\src\\cart.py",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 6,
+      "removed": 2,
+      "type": "file"
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106541.0,
+   "result": "ran",
+   "left": {
+    "C:\\Users\\me\\shop\\src\\cart.py": "changed"
+   }
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_03",
+   "at": 1798106565.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Write",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": null,
+    "command": null,
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080202Z-000002",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\shop\\tests\\test_cart.py",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 18,
+      "removed": 0,
+      "type": "missing"
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106566.0,
+   "result": "ran",
+   "left": {
+    "C:\\Users\\me\\shop\\tests\\test_cart.py": "changed"
+   }
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_04",
+   "at": 1798106590.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Edit",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": null,
+    "command": null,
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080203Z-000003",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\shop\\src\\cart.py",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 1,
+      "removed": 1,
+      "type": "file"
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106591.0,
+   "result": "ran",
+   "left": {
+    "C:\\Users\\me\\shop\\src\\cart.py": "changed"
+   }
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_05",
+   "at": 1798106610.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "PowerShell",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": "608e058edee526496df3e281d2a06eecd93f2443dd6a13d83ffe6da547af42da",
+    "command": "uv run pytest -q",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106611.0,
+   "result": "failed",
+   "left": {}
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_06",
+   "at": 1798106640.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "PowerShell",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": "0525cb86210c934d75feba4edfd8ed75c00ac292f0791e4304de3cf65c788461",
+    "command": "rm notes.txt",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080204Z-000004",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\shop\\notes.txt",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": null,
+      "added": 0,
+      "removed": 0,
+      "type": "file"
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106641.0,
+   "result": "ran",
+   "left": {
+    "C:\\Users\\me\\shop\\notes.txt": "missing"
+   }
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_07",
+   "at": 1798106670.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "PowerShell",
+    "verdict": "ask",
+    "checks": [
+     "new-destination"
+    ],
+    "programs": [],
+    "command_sha256": "dcbff96bd366a64e08c09527f240b818c0966c24cdbcc040309512c3c069d82d",
+    "command": "pip install stripe; curl https://pay.example.com/v1",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0,
+    "hosts": [
+     "pay.example.com"
+    ],
+    "reason": "curl would connect to pay.example.com, which is not on the network allow-list"
+   },
+   "ended": 1798106671.0,
+   "result": "ran",
+   "left": {}
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_08",
+   "at": 1798106700.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Bash",
+    "verdict": "deny",
+    "checks": [
+     "history-rewrite"
+    ],
+    "programs": [],
+    "command_sha256": "d20c97f7d0825f2f93cb4052cd7e62799a2f731d5cecc35b5e6e21910362d940",
+    "command": "git push --force origin main",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0,
+    "reason": "a force push rewrites the remote branch"
+   },
+   "ended": null,
+   "result": "",
+   "left": {}
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_09",
+   "at": 1798106760.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Bash",
+    "verdict": "ask",
+    "checks": [
+     "delete-wide"
+    ],
+    "programs": [],
+    "command_sha256": "248e25aca7a6dd6e4441d1c2130e744c9b52fe35cbb805f7a052feafb654dd93",
+    "command": "rm -rf build-old",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 1,
+    "reason": "deletes a folder with everything in it"
+   },
+   "ended": 1798106761.0,
+   "result": "ran",
+   "left": {}
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_10",
+   "at": 1798106820.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Write",
+    "verdict": "ask",
+    "checks": [
+     "outside-project"
+    ],
+    "programs": [],
+    "command_sha256": null,
+    "command": null,
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080205Z-000005",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\other\\todo.md",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 3,
+      "removed": 0,
+      "type": "missing"
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0,
+    "reason": "writes outside the project folder"
+   },
+   "ended": null,
+   "result": "",
+   "left": {}
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_11",
+   "at": 1798106850.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Bash",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": "a5e667e3beeec23cbecfdd5da858d9a4c6cf4ff8ce8dd54fde5fd69cd7df86c3",
+    "command": "pip freeze > requirements.txt",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080206Z-000006",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\shop\\requirements.txt",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": null,
+      "added": 0,
+      "removed": 0,
+      "type": "file"
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106851.0,
+   "result": "ran",
+   "left": {
+    "C:\\Users\\me\\shop\\requirements.txt": "unchanged"
+   }
+  },
+  {
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "call": "toolu_12",
+   "at": 1798106880.0,
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Bash",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": "21f1677c8f4f84241689e7c6c37d74002be01686fac03a710ca876993526fff7",
+    "command": "npm run dev",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "agent": "claude-code",
+    "project": "C:\\Users\\me\\shop",
+    "staged": 0
+   },
+   "ended": 1798106881.0,
+   "result": "started",
+   "left": {}
+  }
+ ],
+ "snapshots": [
+  {
+   "id": "20261224T083000Z-0000ff",
+   "created": "2026-12-24T10:30:00+00:00",
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "tool": "prohori guard rollback",
+   "cwd": "",
+   "summary": "before rollback of 20261224T080201Z-000001",
+   "origin": "rollback",
+   "items": [
+    {
+     "kind": "file",
+     "target": "C:\\Users\\me\\shop\\src\\cart.py",
+     "kept": true,
+     "reason": "",
+     "asks": false,
+     "data": {
+      "type": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+     }
+    }
+   ],
+   "unknown": [],
+   "bytes": 0,
+   "rollbacks": []
+  },
+  {
+   "id": "20261224T080201Z-000001",
+   "created": "2026-12-24T10:02:20+00:00",
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "tool": "Edit",
+   "cwd": "C:\\Users\\me\\shop",
+   "summary": "",
+   "origin": "agent",
+   "items": [],
+   "unknown": [],
+   "bytes": 0,
+   "rollbacks": []
+  },
+  {
+   "id": "20261224T080202Z-000002",
+   "created": "2026-12-24T10:02:45+00:00",
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "tool": "Write",
+   "cwd": "C:\\Users\\me\\shop",
+   "summary": "",
+   "origin": "agent",
+   "items": [],
+   "unknown": [],
+   "bytes": 0,
+   "rollbacks": []
+  },
+  {
+   "id": "20261224T080204Z-000004",
+   "created": "2026-12-24T10:04:00+00:00",
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "tool": "PowerShell",
+   "cwd": "C:\\Users\\me\\shop",
+   "summary": "",
+   "origin": "agent",
+   "items": [],
+   "unknown": [],
+   "bytes": 0,
+   "rollbacks": []
+  },
+  {
+   "id": "20261224T080205Z-000005",
+   "created": "2026-12-24T10:07:00+00:00",
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "tool": "Write",
+   "cwd": "C:\\Users\\me\\shop",
+   "summary": "",
+   "origin": "agent",
+   "items": [],
+   "unknown": [],
+   "bytes": 0,
+   "rollbacks": []
+  },
+  {
+   "id": "20261224T080206Z-000006",
+   "created": "2026-12-24T10:07:30+00:00",
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "tool": "Bash",
+   "cwd": "C:\\Users\\me\\shop",
+   "summary": "",
+   "origin": "agent",
+   "items": [],
+   "unknown": [],
+   "bytes": 0,
+   "rollbacks": []
+  }
+ ],
+ "stagings": [
+  {
+   "id": "20261224T080601Z-0000aa",
+   "created": "2026-12-24T10:06:00.500000+00:00",
+   "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+   "cwd": "C:\\Users\\me\\shop",
+   "items": [
+    {
+     "original": "C:\\Users\\me\\shop\\build-old",
+     "stored": "C:\\x",
+     "kind": "folder",
+     "files": 12,
+     "bytes": 900,
+     "state": "staged",
+     "error": ""
+    }
+   ]
+  }
+ ],
+ "audit": [
+  {
+   "seq": 41,
+   "time": "2026-12-24T10:02:20+00:00",
+   "kind": "agent",
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Edit",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": null,
+    "command": null,
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080201Z-000001",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\shop\\src\\cart.py",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 6,
+      "removed": 2
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "user": "PC\\me",
+    "pid": 4
+   }
+  },
+  {
+   "seq": 42,
+   "time": "2026-12-24T10:02:45+00:00",
+   "kind": "agent",
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Write",
+    "verdict": "allow",
+    "checks": [],
+    "programs": [],
+    "command_sha256": null,
+    "command": null,
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": "20261224T080202Z-000002",
+    "items": [
+     {
+      "kind": "file",
+      "target": "C:\\Users\\me\\shop\\tests\\test_cart.py",
+      "kept": true,
+      "before": null,
+      "after": null,
+      "diff_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 18,
+      "removed": 0
+     }
+    ],
+    "not_kept": 0,
+    "unknown": 0,
+    "user": "PC\\me",
+    "pid": 4
+   }
+  },
+  {
+   "seq": 47,
+   "time": "2026-12-24T10:05:00+00:00",
+   "kind": "agent",
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Bash",
+    "verdict": "deny",
+    "checks": [
+     "history-rewrite"
+    ],
+    "programs": [],
+    "command_sha256": "d20c97f7d0825f2f93cb4052cd7e62799a2f731d5cecc35b5e6e21910362d940",
+    "command": "git push --force origin main",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "user": "PC\\me",
+    "pid": 4
+   }
+  },
+  {
+   "seq": 48,
+   "time": "2026-12-24T10:06:00+00:00",
+   "kind": "agent",
+   "data": {
+    "session": "8c1f6a52-2f0e-4c5e-9a4b-0000000054a1",
+    "tool": "Bash",
+    "verdict": "ask",
+    "checks": [
+     "delete-wide"
+    ],
+    "programs": [],
+    "command_sha256": "248e25aca7a6dd6e4441d1c2130e744c9b52fe35cbb805f7a052feafb654dd93",
+    "command": "rm -rf build-old",
+    "cwd": "C:\\Users\\me\\shop",
+    "snapshot": null,
+    "items": [],
+    "not_kept": 0,
+    "unknown": 0,
+    "user": "PC\\me",
+    "pid": 4
+   }
+  }
+ ]
+}

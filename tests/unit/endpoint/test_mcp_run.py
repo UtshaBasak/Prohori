@@ -64,6 +64,19 @@ def session(
         monkeypatch.setenv(key, value)
     alerts: list[str] = []
     monkeypatch.setattr(run_module, "send_alert", lambda _s, why, _d: alerts.append(why))
+    # The server inherits this process's standard error, which pytest swaps between a test's
+    # setup and the test: on Windows a process started at that moment fails with "the handle is
+    # invalid". So the setup ends only once the server has been started.
+    started = threading.Event()
+    real_popen = subprocess.Popen
+
+    def popen(*args: Any, **options: Any) -> subprocess.Popen[bytes]:
+        try:
+            return real_popen(*args, **options)
+        finally:
+            started.set()
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
     client_r, client_w = os.pipe()
     proxy_r, proxy_w = os.pipe()
     with (
@@ -91,6 +104,7 @@ def session(
 
         thread = threading.Thread(target=proxy, daemon=True)
         thread.start()
+        assert started.wait(60), "the proxy did not start its server"
         client = Client(to_proxy, from_proxy)
         yield client, alerts, done
         to_proxy.close()

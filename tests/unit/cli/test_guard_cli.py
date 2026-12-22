@@ -130,7 +130,11 @@ def test_hook_config_prints_settings_only() -> None:
 
 def test_the_hook_config_reads_results_after_outside_tools() -> None:
     (entry,) = guard_cli.hook_settings(sys.executable)["hooks"]["PostToolUse"]  # type: ignore[index]
-    assert entry["matcher"] == "WebFetch|WebSearch|Bash|PowerShell|mcp__.*"
+    tools = "Write|Edit|MultiEdit|NotebookEdit"
+    assert entry["matcher"] == f"WebFetch|WebSearch|Bash|PowerShell|mcp__.*|{tools}"
+    (failed,) = guard_cli.hook_settings(sys.executable)["hooks"]["PostToolUseFailure"]  # type: ignore[index]
+    assert failed["matcher"] == f"Bash|PowerShell|{tools}"
+    assert failed["hooks"] == entry["hooks"]
     (hook,) = entry["hooks"]
     assert hook["args"] == ["-m", "prohori.endpoint.content.hook"]
     assert "onFailure" not in hook  # a warning never stops a call

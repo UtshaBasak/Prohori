@@ -17,19 +17,28 @@ user the same.
 - **A fetch returns what a model made of the page**, not the page: hidden HTML is mostly gone
   by then. The checks that read markup fit ``prohori scan`` on a saved page, a downloaded file,
   or a page fetched with ``curl`` in a shell, whose output is the page itself.
+- **It notes how the call ended** (step 54a, :mod:`prohori.endpoint.guard.after`): that a
+  command or file change ran or failed, and what it left, for the session's timeline. File
+  tools and failed calls (``PostToolUseFailure``) are only noted, never scanned.
 - **It fails quietly.** Input it cannot read, or a failure of its own, gives no answer: a
   warning hook must not stop the agent's work.
 """
 
+import contextlib
 import json
 import sys
 from collections.abc import Iterator
 from typing import Any, TextIO
 
 from prohori.endpoint.content.injection import Sign, scan, summary
+from prohori.endpoint.guard import after
 
 #: The tools whose results are read (a regular expression, as Claude Code's matcher takes).
 MATCHER = "WebFetch|WebSearch|Bash|PowerShell|mcp__.*"
+#: After a call that ended well: those, and the file tools, which are only noted.
+AFTER_MATCHER = f"{MATCHER}|{after.FILE_TOOLS}"
+#: After a call that failed: a command that failed may still have changed files.
+FAILURE_MATCHER = f"Bash|PowerShell|{after.FILE_TOOLS}"
 
 
 def _strings(value: object, depth: int = 0) -> Iterator[str]:
@@ -56,6 +65,8 @@ def answer(payload: dict[str, Any]) -> dict[str, Any] | None:
     if payload.get("hook_event_name", "PostToolUse") != "PostToolUse":
         return None
     tool = str(payload.get("tool_name") or "the tool")[:80]
+    if tool in after.FILE_TOOLS.split("|"):
+        return None  # its result is the agent's own text
     signs: list[Sign] = scan(result_text(payload.get("tool_response")), untrusted=True)
     if not signs:
         return None
@@ -76,6 +87,9 @@ def answer(payload: dict[str, Any]) -> dict[str, Any] | None:
 def run(stdin: TextIO, stdout: TextIO) -> int:
     try:
         payload = json.loads(stdin.read())
+        if isinstance(payload, dict):
+            with contextlib.suppress(Exception):  # a note lost never costs the warning
+                after.note(payload)
         reply = answer(payload) if isinstance(payload, dict) else None
     except Exception:  # a warning hook never stops the agent: no answer, exit 0
         return 0
@@ -85,6 +99,11 @@ def run(stdin: TextIO, stdout: TextIO) -> int:
 
 
 def main() -> None:
+    # Claude Code sends UTF-8; Windows' default code page cannot read all of it.
+    for stream, encoding in ((sys.stdin, "utf-8-sig"), (sys.stdout, "utf-8")):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding=encoding)
     raise SystemExit(run(sys.stdin, sys.stdout))
 
 
