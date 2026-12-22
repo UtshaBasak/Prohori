@@ -46,7 +46,11 @@ jobs:
   test:
     name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
+    # Tracing for coverage doubles the time on Windows with the older Pythons, so those two only run
+    # the tests; the other seven jobs measure coverage too.
+    env:
+      COVERAGE: ${{ !(matrix.os == 'windows-latest' && contains(fromJSON('["3.11", "3.12"]'), matrix.python-version)) }}
     strategy:
       fail-fast: false
       matrix:
@@ -65,8 +69,13 @@ jobs:
           enable-cache: true
       - run: uv sync
       - name: Pytest with coverage
+        if: env.COVERAGE == 'true'
         run: uv run pytest --cov --cov-report=term-missing --cov-report=xml
+      - name: Pytest
+        if: env.COVERAGE != 'true'
+        run: uv run pytest
       - name: Coverage of the core packages (at least 85 %)
+        if: env.COVERAGE == 'true'
         run: >-
           uv run coverage report --fail-under=85
           --include=src/prohori/schema/*,src/prohori/parsers/*,src/prohori/rules/*,src/prohori/enrich/*,src/prohori/intel/*,src/prohori/incidents/*,src/prohori/reports/*,src/prohori/cli/*,src/prohori/endpoint/*
