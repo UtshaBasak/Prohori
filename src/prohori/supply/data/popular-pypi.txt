@@ -1,0 +1,81 @@
+# Well-known Python packages, chosen by hand for Prohori: the names a look-alike would imitate.
+# Checked against public download counts when written (scripts/popular_packages.py).
+# Web and HTTP
+requests urllib3 httpx aiohttp flask django fastapi starlette uvicorn gunicorn hypercorn daphne
+werkzeug jinja2 markupsafe itsdangerous click typer tornado bottle falcon sanic quart
+django-rest-framework djangorestframework django-cors-headers django-filter django-debug-toolbar
+django-extensions django-allauth django-environ django-storages django-redis channels
+flask-cors flask-login flask-sqlalchemy flask-migrate flask-wtf flask-restful flask-jwt-extended
+requests-oauthlib requests-toolbelt requests-mock requests-cache responses vcrpy httpcore h11 h2
+httptools websockets websocket-client python-socketio python-engineio python-multipart
+beautifulsoup4 bs4 lxml html5lib cssselect soupsieve scrapy selenium playwright mechanize
+webdriver-manager pyppeteer feedparser bleach markdown markdown-it-py mistune zeep suds
+oauthlib authlib pyjwt python-jose passlib httplib2 certifi idna charset-normalizer
+chardet pysocks yarl multidict frozenlist aiosignal aiofiles anyio sniffio trio gevent greenlet
+eventlet uvloop graphene strawberry-graphql gql grpcio grpcio-tools grpcio-status protobuf thrift
+# Data and science
+numpy pandas scipy matplotlib seaborn plotly bokeh altair dash streamlit gradio polars pyarrow
+dask distributed xarray numba cython sympy statsmodels networkx scikit-learn scikit-image pillow
+opencv-python opencv-python-headless opencv-contrib-python imageio tifffile shapely geopandas
+pyproj fiona rasterio folium h5py tables netcdf4 zarr numexpr bottleneck joblib threadpoolctl
+xgboost lightgbm catboost optuna hyperopt imbalanced-learn shap umap-learn hdbscan prophet
+jupyter jupyterlab notebook ipython ipykernel ipywidgets nbconvert nbformat nbclient papermill
+jupyter-client jupyter-core voila openpyxl xlrd xlsxwriter xlwt python-docx python-pptx pypdf
+pypdf2 pdfplumber pymupdf reportlab pdfminer-six camelot-py tabula-py weasyprint docx2txt odfpy
+kaleido wordcloud pandas-stubs pandera great-expectations duckdb ibis-framework datasets
+# Machine learning and AI
+torch torchvision torchaudio pytorch-lightning lightning tensorflow tensorflow-cpu keras jax
+jaxlib flax optax transformers tokenizers huggingface-hub accelerate diffusers peft safetensors
+sentence-transformers sentencepiece timm onnx onnxruntime onnxruntime-gpu tensorboard wandb
+mlflow ray openai anthropic langchain langchain-core langchain-community langchain-openai
+langgraph langsmith llama-index llama-cpp-python tiktoken cohere google-generativeai google-genai
+mistralai groq ollama litellm chromadb faiss-cpu pinecone qdrant-client weaviate-client
+instructor pydantic-ai mcp fastmcp spacy nltk gensim textblob openai-whisper bitsandbytes einops
+triton vllm ultralytics albumentations torchmetrics evaluate rouge-score sacrebleu
+# Databases and queues
+sqlalchemy alembic psycopg2 psycopg2-binary psycopg asyncpg pymysql mysqlclient aiomysql
+mysql-connector-python pymongo motor redis hiredis elasticsearch opensearch-py cassandra-driver
+pyodbc cx-oracle oracledb snowflake-connector-python databricks-sql-connector clickhouse-connect
+neo4j peewee tortoise-orm sqlmodel aiosqlite celery kombu amqp billiard vine flower rq dramatiq
+huey pika aio-pika kafka-python confluent-kafka aiokafka apache-airflow prefect dagster luigi
+dbt-core dbt-postgres dbt-snowflake dbt-bigquery sqlglot sqlparse pyspark delta-spark
+# Cloud and infrastructure
+boto3 botocore s3transfer s3fs awscli aiobotocore moto google-cloud-storage google-cloud-bigquery
+google-cloud-core google-api-core google-api-python-client google-auth google-auth-oauthlib
+google-auth-httplib2 googleapis-common-protos firebase-admin azure-core azure-identity
+azure-storage-blob azure-keyvault-secrets azure-mgmt-resource azure-cli msal msrest adal
+kubernetes docker docker-compose ansible ansible-core pulumi paramiko fabric invoke netmiko
+python-terraform sentry-sdk datadog ddtrace newrelic prometheus-client opentelemetry-api
+opentelemetry-sdk opentelemetry-proto statsd stripe twilio sendgrid slack-sdk slackclient
+discord-py python-telegram-bot tweepy praw pygithub python-gitlab gitpython gitdb smmap jira
+gspread openstacksdk minio hvac python-consul supervisor
+# Everyday tools
+pip setuptools wheel build twine virtualenv pipenv poetry poetry-core uv hatch hatchling flit
+flit-core pdm maturin pybind11 cffi pycparser setuptools-scm setuptools-rust pip-tools pipx
+packaging pyparsing six attrs pydantic pydantic-core pydantic-settings marshmallow cerberus
+dataclasses-json typing-extensions annotated-types mypy-extensions typeguard python-dateutil pytz
+tzdata tzlocal pendulum arrow dateparser humanize babel pyyaml ruamel-yaml toml tomli tomlkit
+python-dotenv dynaconf hydra-core omegaconf configparser environs jsonschema jsonpickle orjson
+ujson simplejson msgpack rich colorama termcolor tabulate tqdm prompt-toolkit pygments questionary
+blessed textual loguru structlog python-json-logger coloredlogs watchdog schedule apscheduler
+psutil pywin32 pyserial pyusb pexpect ptyprocess filelock portalocker appdirs platformdirs
+distlib cachetools diskcache tenacity retry retrying backoff decorator wrapt more-itertools toolz
+sortedcontainers bidict regex unidecode python-slugify rapidfuzz fuzzywuzzy python-levenshtein
+levenshtein thefuzz jellyfish phonenumbers email-validator validators faker mimesis qrcode
+python-barcode pyautogui pynput keyboard pyperclip pygame kivy pyqt5 pyqt6 pyside6 wxpython
+customtkinter pyinstaller cx-freeze nuitka pyinstaller-hooks-contrib zipp importlib-metadata
+importlib-resources docutils sphinx sphinx-rtd-theme mkdocs mkdocs-material myst-parser cryptography
+pycryptodome pycryptodomex pynacl bcrypt argon2-cffi pyopenssl keyring rsa ecdsa pyasn1
+pyasn1-modules asn1crypto geoip2 maxminddb dnspython scapy python-nmap ldap3 netaddr ipaddress
+fsspec smart-open cloudpickle dill zstandard lz4 python-snappy brotli py7zr rarfile patool
+python-magic filetype chevron mako graphviz pydot docopt fire cement plumbum sh
+# Testing and quality
+pytest pytest-cov pytest-asyncio pytest-mock pytest-xdist pytest-django pytest-timeout
+pytest-randomly pytest-benchmark pluggy iniconfig coverage tox nox hypothesis mock freezegun
+time-machine factory-boy model-bakery parameterized testcontainers locust behave robotframework
+black isort flake8 pylint ruff mypy pyright bandit safety pre-commit pycodestyle pyflakes mccabe
+autopep8 yapf pydocstyle codespell vulture radon semgrep pip-audit types-requests types-pyyaml
+types-python-dateutil types-setuptools ipdb pdbpp debugpy memory-profiler line-profiler py-spy
+# Honest names close to others
+psycopg-binary aiofile cssselect2 ijson pymssql cattrs cchardet markdown2 pyaml tensorboardx hjson
+httpx2 httpcore2 pymupdfb dataset pyshark ncclient langchain-cohere scanpy itables
