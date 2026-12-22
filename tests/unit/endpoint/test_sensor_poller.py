@@ -120,7 +120,8 @@ def _hub(
 
 
 def _row(hub: SensorHub) -> dict[str, object]:
-    return next(c for c in hub.status()["channels"] if c["name"] == POLLER)
+    row: dict[str, object] = next(c for c in hub.status()["channels"] if c["name"] == POLLER)
+    return row
 
 
 def test_with_nothing_logging_process_starts_the_hub_polls() -> None:
