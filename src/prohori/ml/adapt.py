@@ -265,7 +265,8 @@ def few_shot_indices(labels: np.ndarray, k: int, seed: int) -> np.ndarray:
         rng.choice(attacks, size=min(n_attack, len(attacks)), replace=False),
         rng.choice(benign, size=min(k - n_attack, len(benign)), replace=False),
     ]
-    return np.sort(chosen)
+    ordered: np.ndarray = np.sort(chosen)
+    return ordered
 
 
 # --------------------------------------------------------------------------- metrics

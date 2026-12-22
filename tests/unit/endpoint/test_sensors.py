@@ -77,7 +77,8 @@ class Fed:
 
 
 def stats(hub: SensorHub, channel: str) -> dict[str, object]:
-    return next(c for c in hub.status()["channels"] if c["name"] == channel)
+    row: dict[str, object] = next(c for c in hub.status()["channels"] if c["name"] == channel)
+    return row
 
 
 # ---------------------------------------------------------------------- channels
