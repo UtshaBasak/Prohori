@@ -60,8 +60,9 @@ PERMISSIONS: dict[str, tuple[Risk, str]] = {
     "scripting": (Risk.LOW, "run its code in the sites it may access"),
 }
 _ALL_SITES = frozenset(
-    {"<all_urls>", "*://*/*", "http://*/*", "https://*/*", "file:///*", "*://*/", "http://*/", "https://*/"}
-)  # fmt: skip
+    {"<all_urls>", "file:///*"}
+    | {f"{scheme}://*/{path}" for scheme in ("*", "http", "https") for path in ("", "*")}
+)
 ALL_SITES = "all sites"
 
 
