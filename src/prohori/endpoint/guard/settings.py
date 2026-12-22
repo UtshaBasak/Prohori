@@ -105,6 +105,8 @@ class GuardSettings:
     packages_mode: str = "ask"
     packages_allow: tuple[str, ...] = ()
     packages_internal: tuple[str, ...] = ()
+    #: Ask the public registry about names that are not popular (step 57c); off by default.
+    packages_online: bool = False
 
 
 DEFAULT_SETTINGS = GuardSettings()

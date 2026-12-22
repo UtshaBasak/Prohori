@@ -390,6 +390,7 @@ class PackagesDocument(BaseModel):
     ] = "ask"
     allow: Annotated[tuple[_PackageName, ...], Field(max_length=1000)] = ()
     internal: Annotated[tuple[_PackageName, ...], Field(max_length=100)] = ()
+    online: bool = False
 
 
 class GuardDocument(BaseModel):
@@ -521,6 +522,7 @@ class Policy:
     guard_packages_mode: str = "ask"
     guard_packages_allow: tuple[str, ...] = ()
     guard_packages_internal: tuple[str, ...] = ()
+    guard_packages_online: bool = False
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

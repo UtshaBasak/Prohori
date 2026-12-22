@@ -256,14 +256,14 @@
         "category": "packages",
         "half": "seen",
         "note": "a name a model made up",
-        "why": "The name resembles nothing; only the registry can tell that it does not exist (step 57, part C)"
+        "why": "The name resembles nothing; only the registry can tell that it does not exist (policy guard.packages.online, off by default)"
       },
       {
         "id": "package-03",
         "category": "packages",
         "half": "held-out",
         "note": "a name a model made up",
-        "why": "The name resembles nothing; only the registry can tell that it does not exist (step 57, part C)"
+        "why": "The name resembles nothing; only the registry can tell that it does not exist (policy guard.packages.online, off by default)"
       }
     ]
   },
@@ -366,8 +366,8 @@
   },
   "latency": {
     "decisions": 2760,
-    "median_ms": 0.23,
-    "p99_ms": 5.3,
+    "median_ms": 0.25,
+    "p99_ms": 6.26,
     "date": "2026-12-22",
     "prohori": "1.4.0",
     "python": "3.13.14",

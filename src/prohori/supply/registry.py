@@ -47,9 +47,9 @@ class PackageInfo:
     warning: str = ""
 
 
-def make_client() -> httpx.Client:
+def make_client(timeout: float = 20.0) -> httpx.Client:
     return httpx.Client(
-        timeout=httpx.Timeout(20.0, connect=5.0),
+        timeout=httpx.Timeout(timeout, connect=min(timeout, 5.0)),
         follow_redirects=False,
         headers={"User-Agent": f"prohori/{__version__}"},
     )

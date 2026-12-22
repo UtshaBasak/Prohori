@@ -3,7 +3,8 @@
 """Packages an agent installs (step 57a): read from the command line in every shell, and names that
 look like popular ones are asked about."""
 
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -14,8 +15,10 @@ from prohori.endpoint.guard.hook import Context, judge, settings_from_policy
 from prohori.endpoint.guard.settings import GuardSettings
 from prohori.endpoint.guard.shell import parse
 from prohori.endpoint.policy import load_policy
+from prohori.supply import registry, remembered
 from prohori.supply.malicious import Entry, MaliciousList
 from prohori.supply.names import Ecosystem
+from prohori.supply.registry import PackageInfo
 
 B, P, C = Shell.BASH, Shell.POWERSHELL, Shell.CMD
 
@@ -101,10 +104,13 @@ def test_a_look_alike_is_asked_about_and_never_refused() -> None:
 def test_the_policy_can_allow_names_and_turn_it_off(tmp_path: Path) -> None:
     file = tmp_path / "policy.yml"
     file.write_text(
-        "version: 1\nguard:\n  packages:\n    allow: [requets, 'our-*']\n    internal: [acme-]\n",
+        "version: 1\nguard:\n  packages:\n    allow: [requets, 'our-*']\n"
+        "    internal: [acme-]\n    online: true\n",
         encoding="utf-8",
     )
     settings = settings_from_policy(load_policy(file))
+    assert settings.packages_online
+    settings = replace(settings, packages_online=False)
     assert _judged("pip install Requets our-reqeusts", settings) == ""
     assert "private packages (acme-)" in _judged("pip install acme-auth", settings)
     file.write_text("version: 1\nguard: {packages: {mode: off}}\n", encoding="utf-8")
@@ -130,6 +136,57 @@ def test_known_malicious_packages_are_refused() -> None:
     assert _judged("pip install evil-tool") == ""  # another registry
     allowed = GuardSettings(packages_allow=("evil-*",))
     assert _judged("npm install evil-tool", allowed) == ""
+
+
+ONLINE = GuardSettings(packages_online=True, packages_internal=("acme-",))
+
+
+def _registry(monkeypatch: pytest.MonkeyPatch, answers: dict[str, PackageInfo | str]) -> list[str]:
+    """The registry answers from ``answers``; the names it was asked about."""
+    asked: list[str] = []
+
+    def look_up(name: str, _ecosystem: Ecosystem, _client: object) -> PackageInfo:
+        asked.append(name)
+        found = answers.get(name, "HTTP 500")
+        if isinstance(found, str):
+            raise registry.RegistryError(found)
+        return found
+
+    monkeypatch.setattr(remembered, "look_up", look_up)
+    return asked
+
+
+def test_online_a_made_up_name_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = datetime.now(UTC)
+    old, fresh = now - timedelta(days=900), now - timedelta(days=3)
+    answers: dict[str, PackageInfo | str] = {
+        "made-up-by-a-model": PackageInfo(False),
+        "brand-new-tool": PackageInfo(True, fresh, fresh, "0.1", 1),
+        "quarantined-tool": PackageInfo(
+            True, old, old, "1", 1, warning="PyPI marks it as quarantined"
+        ),
+        "honest-little-tool": PackageInfo(True, old, old, "1", 9, runs_code="it runs code"),
+    }
+    asked = _registry(monkeypatch, answers)
+    assert _judged("pip install requests honest-little-tool", ONLINE) == ""
+    assert _judged("pip install made-up-by-a-model", ONLINE).startswith("deny")
+    assert _judged("pip install quarantined-tool", ONLINE).startswith("deny")
+    said = _judged("pip install brand-new-tool", ONLINE)
+    assert (said[:4], "3 days ago" in said) == ("ask:", True)
+    assert "could not be asked about it (HTTP 500)" in _judged("pip install unanswered", ONLINE)
+    _judged("pip install acme-secret-project", ONLINE)
+    _judged("pip install brand-new-tool honest-little-tool", ONLINE)
+    # Popular and private names are never sent, and an answer is remembered.
+    assert sorted(asked) == sorted([*answers, "unanswered"])
+    assert _judged("pip install made-up-by-a-model") == ""  # not without the policy
+
+
+def test_online_a_long_list_does_not_hold_the_agent_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    old = datetime.now(UTC) - timedelta(days=900)
+    names = [f"little-tool-{n}x" for n in range(12)]
+    asked = _registry(monkeypatch, dict.fromkeys(names, PackageInfo(True, old, old, "1", 9)))
+    said = _judged(f"pip install {' '.join(names)}", ONLINE)
+    assert (len(asked), said.count("no time")) == (10, 2)
 
 
 def test_versions() -> None:
