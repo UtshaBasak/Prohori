@@ -58,6 +58,11 @@ class Kind(StrEnum):
     FEATURE = "feature"
     #: an event log's name; its maximum size in bytes.
     LOG_SIZE = "log_size"
+    #: ``HKLM\\Key\\Entry``: whether ``Entry`` is on the list a policy key holds as numbered
+    #: values; ``True`` or ``None``.
+    LISTED = "listed"
+    #: ``HKLM\\Key``: ``True`` when the key exists, else ``None``. Only read, never written.
+    KEY = "key"
 
 
 @dataclass(frozen=True)
@@ -125,6 +130,10 @@ class Fix:
     available: Callable[[WindowsVersion], str | None] = _always
     #: Policy values that, when present, control the setting: the fix is refused.
     policies: tuple[str, ...] = ()
+    #: Policy lists whose entry would make the change do nothing: the fix is refused.
+    exempt: tuple[Setting, ...] = ()
+    #: Whether a check of the checkup can say that it worked.
+    recheck: bool = True
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -519,6 +528,9 @@ class Fixer:
             probe = Setting(Kind.REGISTRY, policy, None, "policy")
             if self.hardener.read(probe) is not None:
                 return "a Group Policy controls this setting; change it there instead"
+        for setting in fix.exempt:
+            if self.hardener.read(setting) is not None:
+                return f"a policy ({setting.label}) wins over this change; change it there instead"
         return None
 
     def _put_back(self, changes: Iterable[Change]) -> list[str]:
@@ -568,7 +580,7 @@ class Fixer:
             for ch in changes
             if not ch.setting.matches(self.hardener.read(ch.setting))
         ]
-        if not refused and not fix.restart:
+        if not refused and not fix.restart and fix.recheck:
             status = self.verify(fix.id)
             if status is not None and status is not Status.OK:
                 refused = [f"the check still says {status.value}"]

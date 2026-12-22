@@ -32,6 +32,7 @@ accepted Microsoft's terms in the command before the prompt).
 **Security fixes** (step 47b): ``--admin checkup-fix --fix ID [--undo]`` asks the running service,
 over its pipe and as an administrator, to make (or undo) one fix of the checkup, waits for the
 job and reports through the exit code; the command line then reads the outcome from the service.
+Blocking a browser extension (step 58b) is such a fix too.
 
 Everything here is plain logic over a :class:`Control`, so it is tested with a fake one; the real
 one is :class:`prohori.endpoint.service.installer.SystemControl`.
@@ -46,7 +47,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import Any, Protocol
 
-from prohori.endpoint.checkup.fixes import FIXES
+from prohori.endpoint.extensions.block import find_fix
 from prohori.endpoint.sensors.sysmon import Plan, SysmonState, plan, trusted_binary
 from prohori.endpoint.service.layout import ServiceState, valid_user_sid
 
@@ -245,7 +246,7 @@ def sysmon(control: Control, *, accept_eula: bool) -> Outcome:
 
 def checkup_fix(control: Control, fix_id: str | None, *, undo: bool) -> Outcome:
     """Make (or undo) one security fix through the running service."""
-    if fix_id not in FIXES:
+    if fix_id is None or find_fix(fix_id) is None:
         return Outcome(AdminExit.USAGE, [f"no fix {fix_id!r}"])
     state = control.query()
     if not state.installed:

@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from prohori.endpoint.checkup.fixes import (
-    FIXES,
+    Fix,
     Fixer,
     Hardener,
     Journal,
@@ -28,6 +28,7 @@ from prohori.endpoint.checkup.fixes import (
     Result,
     Verify,
 )
+from prohori.endpoint.extensions.block import find_fix
 
 #: How many finished jobs ``checkup_fixes`` shows.
 KEEP_JOBS = 20
@@ -35,6 +36,13 @@ KEEP_JOBS = 20
 
 class BusyError(Exception):
     """A fix is already running."""
+
+
+def _fix(fix_id: str) -> Fix:
+    fix = find_fix(fix_id)
+    if fix is None:
+        raise KeyError(fix_id)
+    return fix
 
 
 @dataclass
@@ -87,7 +95,7 @@ class Hardening:
 
     def start(self, fix_id: str, *, undo: bool, user: str | None) -> Job:
         """Start a job; raises ``KeyError`` for an unknown fix and :class:`BusyError`."""
-        fix = FIXES[fix_id]
+        fix = _fix(fix_id)
         with self._guard:
             if self.running() is not None:
                 msg = "another fix is running; wait for it to finish"
@@ -102,7 +110,7 @@ class Hardening:
         return job
 
     def _run(self, job: Job) -> None:
-        fix = FIXES[job.fix]
+        fix = _fix(job.fix)
         try:
             job.result = self.fixer.undo(fix) if job.undo else self.fixer.apply(fix)
         except Exception as error:

@@ -36,6 +36,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori pkg check NAME` / `pkg lock FILE`](#prohori-pkg) | Check package names and lockfiles before you install: look-alikes, made-up names, missing hashes; offline unless `--online` |
 | [`prohori model scan FILE`](#prohori-model) | Can loading this AI model file run code? Read without loading it |
 | [`prohori extensions check`](#prohori-extensions) | What the browser extensions on this PC may do, and which ask for more than before |
+| [`prohori extensions block ID` / `unblock ID` / `blocked`](#prohori-extensions) | Switch an extension off in Chrome, Edge or Brave through the service (administrator prompt), take it back, or list the blocks |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -550,12 +551,20 @@ nothing serious, `3` something needs a closer look, `2` invalid usage or a file 
 
 ```bash
 prohori extensions check [--all] [--no-history] [-f table|json]
+prohori extensions block ID [--browser chrome|edge|brave] [--yes] [-f table|json]
+prohori extensions unblock ID [--browser chrome|edge|brave] [--yes] [-f table|json]
+prohori extensions blocked [-f table|json]
 ```
 
-Lists the extensions of your Chrome, Edge, Brave and Firefox profiles, what each could do in plain words,
+`check` lists the extensions of your Chrome, Edge, Brave and Firefox profiles, what each could do in plain words,
 and which ask for more than at the last look. Reads the browsers' files only. Exit codes: `0` nothing new to worry
-about, `3` an extension came to ask for more, comes from elsewhere, or is new and risky. See
-[ENDPOINT.md](ENDPOINT.md#browser-extensions).
+about, `3` an extension came to ask for more, comes from elsewhere, or is new and risky.
+
+`block` switches an extension off for everyone who uses this PC, keeping its data; `unblock` takes back a
+block Prohori made. Both say what changes, ask, and run in the Prohori service behind the administrator prompt.
+`--browser` is needed only when the ID is in several browsers, or in none. Exit codes: `0` done (or you said
+no), `2` a wrong ID or browser, and the service commands' codes when the service is down or the change was
+not made. See [ENDPOINT.md](ENDPOINT.md#browser-extensions).
 
 ## `prohori enrich`
 

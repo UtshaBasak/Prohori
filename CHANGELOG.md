@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `prohori extensions block ID` and `unblock ID` (ADR-0106) switch an extension off in Chrome, Edge or
+  Brave through the browser's own policy list, and take exactly that back; `extensions blocked` lists the
+  blocks in effect. The service makes the change behind the administrator prompt.
 - `prohori extensions check` (ADR-0105) lists the browser extensions in Chrome, Edge, Brave and Firefox
   profiles, says in plain words what each could do and where it came from, and tells which ask for more
   than at the last look.

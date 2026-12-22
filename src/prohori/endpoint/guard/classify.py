@@ -950,6 +950,14 @@ def _prohori(call: Call, out: Result) -> None:
         out.ask(Check.PROTECTION_OFF, f"prohori {' '.join(pair)} undoes Prohori's containment")
     elif pair[:1] == ("checkup",) and "--undo" in call.args:
         out.ask(Check.PROTECTION_OFF, "prohori checkup fix --undo turns a protection back off")
+    elif pair == ("extensions", "unblock"):
+        out.ask(Check.PROTECTION_OFF, "prohori extensions unblock lets a blocked extension run")
+    elif pair == ("extensions", "block"):
+        out.ask(
+            Check.PROTECTION_OFF,
+            "prohori extensions block switches a browser extension off, which can be one that "
+            "protects you",
+        )
     elif pair == ("service", "sysmon"):
         out.ask(Check.PROTECTION_OFF, "prohori service sysmon changes Sysmon's configuration")
     elif pair[:1] == ("guard",):
