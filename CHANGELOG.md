@@ -29,6 +29,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `Lambda` layers, and safetensors headers that do not add up. `--sha256` compares the hash, and
   `--quarantine` renames unsafe files.
 
+### Fixed
+
+- Listing Prohori's firewall rules no longer fails when one of them is removed at that moment.
+
 ## [1.4.0] - 2026-12-23
 
 The AI-agent guard. AI coding agents delete files, run commands and install packages on your PC, and

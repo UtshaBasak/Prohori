@@ -30,7 +30,7 @@ HOSTS = {
     Ecosystem.PYPI: frozenset({"files.pythonhosted.org", "pypi.org"}),
     Ecosystem.NPM: frozenset({"registry.npmjs.org", "registry.yarnpkg.com"}),
 }
-_REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*+(?:\[[^\]]*\]\s*+)?(.*)$")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 class LockfileError(Exception):
@@ -141,10 +141,12 @@ def _requirements(text: str) -> Iterator[Entry]:
             if option in ("-i", "--index-url", "--extra-index-url", "-f", "--find-links"):
                 yield from _index(option, value.strip())
             continue
-        match = _REQUIREMENT.match(line)
+        match = _NAME.match(line)
         if match is None:
             continue
-        name, rest = match.groups()
+        name, rest = match.group(), line[match.end() :].lstrip()
+        if rest.startswith("[") and "]" in rest:  # extras, as in "name[extra]==1.0"
+            rest = rest.partition("]")[2].lstrip()
         exact = re.match(r"===?\s*([^\s;,]+)", rest)
         yield Package(name, exact.group(1) if exact else "")
         address = re.match(r"@\s*(\S+)", rest)
