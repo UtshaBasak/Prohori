@@ -336,9 +336,10 @@ def test_a_stated_folder_outside_the_profile_is_not_read(
     monkeypatch.setattr(os, "lstat", lstat)
     look = ew.read_profile(Profile(str(rig.pc.home)))
     assert [e.id for e in look.found.extensions] == [NOTES]
+    if os.name != "nt" and stated.startswith("\\\\"):
+        return  # elsewhere that is only an odd name of a file in the profile
     assert not any("192.0.2.1" in p or "elsewhere" in p for p in touched)
-    if os.name == "nt" or not stated.startswith("\\\\"):  # elsewhere that is an odd file name
-        assert len(look.found.outside) == 1
+    assert len(look.found.outside) == 1
 
 
 def test_links_are_not_followed(rig: Rig) -> None:
