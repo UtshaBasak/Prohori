@@ -34,6 +34,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori agents fix ID` / `--undo FIX` / `--list`](#prohori-agents) | Fix one finding after showing the change and asking; every fix can be undone |
 | [`prohori agents sessions` / `session ID`](#prohori-agents) | What each AI agent session did: files changed, commands, refusals, hosts, and how to put things back; `-f html` or `pdf` exports one; read-only |
 | [`prohori pkg check NAME` / `pkg lock FILE`](#prohori-pkg) | Check package names and lockfiles before you install: look-alikes, made-up names, missing hashes; offline unless `--online` |
+| [`prohori model scan FILE`](#prohori-model) | Can loading this AI model file run code? Read without loading it |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -529,6 +530,18 @@ whether they exist, how old they are and whether installing them runs code. `loc
 `package-lock.json` or `requirements*.txt` and finds packages without a hash, unusual sources and
 odd names. Exit codes: `0` nothing serious, `3` something needs a closer look, `2` invalid usage. See
 [SUPPLY_CHAIN.md](SUPPLY_CHAIN.md).
+
+## `prohori model`
+
+```bash
+prohori model scan FILE... [--sha256 HASH] [--quarantine] [-f table|json]
+```
+
+Reads pickle, joblib, PyTorch, NumPy, skops, Keras and safetensors files without loading them and
+says what loading them would run. `--sha256` compares one file with the hash its publisher states;
+`--quarantine` renames unsafe files to `NAME.unsafe`, never over another file. Exit codes: `0`
+nothing serious, `3` something needs a closer look, `2` invalid usage or a file it cannot open. See
+[SUPPLY_CHAIN.md](SUPPLY_CHAIN.md#check-a-model-file).
 
 ## `prohori enrich`
 

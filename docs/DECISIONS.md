@@ -4864,3 +4864,27 @@ ship only data whose terms allow it.
 
 **Consequences.** Made-up names that resemble nothing are found only online. The installs an agent proposes
 are not checked yet; that is step 57.
+
+## ADR-0101: Reading model files without loading them (step 56, part B)
+
+**Context.** Loading a pickle runs it, so the check has to read it as data. `prohori.ml.safety` does that
+for Prohori's own models with joblib's unpickler and an exact list. For any file from anywhere, that
+list is too narrow, and the `ml` extra should not be needed.
+
+**Decision.**
+
+- **Follow the instructions with `pickletools`,** which runs nothing, and keep a model of the stack and the
+  memo, so that names put together from stored pieces are read. A name that stays unknown is `high`:
+  honest files have no reason to hide it.
+- **Three groups of names:** harmless ones (exact, or shapes such as scikit-learn's classes),
+  dangerous modules and functions, and everything else, which is `medium`, not silently fine.
+- **joblib's arrays are skipped by their stated size.** Guessing around the raw data gave false alarms on
+  honest models and left room to hide a call behind an array.
+- **What cannot be followed is searched and reported,** never called clean.
+- **The kind comes from the content,** since a loader does not care about the file's name either.
+- **Quarantine is a rename next to the file:** visible, undone by hand, and never over another file.
+- **Test files are built in memory** and never written to disk or loaded, so that no antivirus program
+  has a reason to react on a developer's PC.
+
+**Consequences.** Old PyTorch files (before 1.6) hold raw data after their pickles and are reported as
+partly read. HDF5 and GGUF files are not read.
