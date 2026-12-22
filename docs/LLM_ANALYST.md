@@ -29,6 +29,7 @@ prohori explain samples/incidents/INC-50346218c2074354.json
 - [Sources and tools](#sources-and-tools)
 - [Prompt injection and answer checks](#prompt-injection-and-answer-checks)
 - [Providers and settings](#providers-and-settings)
+- [Session summaries](#session-summaries)
 - [Running a local model](#running-a-local-model)
 - [OpenAI-compatible servers](#openai-compatible-servers)
 - [Limits and fallback](#limits-and-fallback)
@@ -157,7 +158,7 @@ that rules quote. Prohori assumes some of it will try to instruct the model.
 | `none` (default) | No | Prints that the analyst is off and exits 0 |
 | `mock` | No | Answers offline from the payload, for tests and demonstrations |
 | `gemini` | Yes | Calls the Gemini Developer API with the official `google-genai` SDK (`llm` extra) |
-| `ollama` | No, on this machine | Calls a local [Ollama](#running-a-local-model) server over HTTP; another machine needs `PROHORI_LLM_ALLOW_REMOTE=true` |
+| `ollama` | No, on this machine (except Ollama's cloud models) | Calls a local [Ollama](#running-a-local-model) server over HTTP; another machine needs `PROHORI_LLM_ALLOW_REMOTE=true` |
 | `openai-compatible` | Only to another machine | Calls any server with the OpenAI `/chat/completions` interface ([below](#openai-compatible-servers)) |
 
 "On this machine" means the URL's host is `localhost` or a loopback address (`127.0.0.1`,
@@ -206,6 +207,28 @@ with these settings:
 - `vertexai=False`;
 - the configured timeout;
 - the SDK's own retries turned off, so one explanation is one request.
+
+## Session summaries
+
+`prohori agents session ID --summary` asks for one paragraph about what an AI agent did
+([ENDPOINT.md](ENDPOINT.md#exporting-a-session)). It has stricter rules than incidents:
+
+- **Only a model on this PC:** `ollama` or `openai-compatible` at a loopback address. Every other
+  setting gets no summary, and no request is made. Ollama passes models whose names end in
+  `-cloud` or `:cloud` on to its cloud, so they are refused too. Prohori cannot see whether some
+  other local server passes requests on.
+- **What it gets:** the counts, the changed files, the hosts named and the steps with the guard's
+  reasons, each value cut at 200 characters. Secrets, email addresses and account names (whole
+  words, and home folders in paths) are replaced. Everything the agent wrote is fenced. When
+  a session is over `PROHORI_LLM_MAX_INPUT_TOKENS`, refused, staged, asked, unfinished and failed
+  steps are kept first.
+- **What it may answer:** at most 1,500 characters, without links, command text, or addresses,
+  file names or numbers that the session does not have. Otherwise there is no summary, and the
+  reason is printed.
+- **What the checks miss:** a false sentence made of true words, such as "nothing was refused".
+  Prohori's own sentence with the counts is therefore always shown too.
+
+One request counts against the daily budget.
 
 ## Running a local model
 

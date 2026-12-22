@@ -32,7 +32,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori mcp wrap` / `pins` / `approve`](#prohori-mcp) | Run MCP servers behind Prohori's proxy, list their pinned tools, approve a change |
 | [`prohori agents check`](#prohori-agents) | Which AI agents and AI apps are on this PC and what in their setup is risky; read-only |
 | [`prohori agents fix ID` / `--undo FIX` / `--list`](#prohori-agents) | Fix one finding after showing the change and asking; every fix can be undone |
-| [`prohori agents sessions` / `session ID`](#prohori-agents) | What each AI agent session did: files changed, commands, refusals, hosts, and how to put things back; read-only |
+| [`prohori agents sessions` / `session ID`](#prohori-agents) | What each AI agent session did: files changed, commands, refusals, hosts, and how to put things back; `-f html` or `pdf` exports one; read-only |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard destinations`](#prohori-guard) | The hosts agents' commands connected to, per session, from the audit log |
@@ -459,7 +459,8 @@ prohori agents fix ID [--version VERSION] [--project DIR]...
 prohori agents fix --undo FIX
 prohori agents fix --list [-f table|json]
 prohori agents sessions [-n N] [--dir DIR] [-f table|json]
-prohori agents session ID [--page N] [--files] [--dir DIR] [-f table|json]
+prohori agents session ID [--page N] [--files] [--dir DIR] [--summary] [-f table|json]
+prohori agents session ID -f html|pdf [-o FILE] [--dir DIR] [--summary]
 prohori agents rollback ID [--dry-run]
 ```
 
@@ -490,7 +491,10 @@ how many files changed, commands ran, and actions were refused, asked about or s
 (the start of an id is enough) lists the files changed, the hosts named, and every command and
 change in order, with the guard's reason and the command that puts it back; 50 steps a page.
 `--dir` (or `PROHORI_AUDIT_DIR`) also reads the service's audit log and links each step to its
-record. Both only read. Exit codes: `0`, or `2` for no such session or invalid usage. See
+record. `-f html` or `pdf` (the `pdf` extra) gives the whole session as one document; `-o` writes
+it to a new file and never overwrites one. `--summary` adds a paragraph by a language model on
+this PC (`PROHORI_LLM_PROVIDER=ollama`); without one it says so on stderr and goes on. Nothing the
+session touched is changed. Exit codes: `0`, or `2` for no such session or invalid usage. See
 [ENDPOINT.md](ENDPOINT.md#session-timeline).
 
 `rollback ID` puts back what one session changed: files, registry keys, environment variables, git
