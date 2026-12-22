@@ -146,7 +146,8 @@ def test_suspend_is_fast_and_resume_works(
         engine = ResponseEngine(
             machine, log, policy, own_pids=frozenset({os.getpid()}), breaker_limit=1000
         )
-        for _ in range(20):
+        # Of 20 rounds, the 95th percentile would be the slowest one: one stall of the runner.
+        for _ in range(60):
             started = time.perf_counter()
             handled = engine.handle(Response(alert, decide(alert, policy)))
             timings.append(time.perf_counter() - started)

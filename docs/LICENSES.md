@@ -269,7 +269,8 @@ by Prohori (its tests use synthetic lists in the same formats). Checked **2026-1
   copyright line and date are stored with the list and shown with every match. The terms also
   forbid using the Spamhaus name in marketing or commercial material.
 - **Phishing.Database** (`phishing-database`, not downloaded by default):
-  <https://github.com/Phishing-Database/Phishing.Database>, file `phishing-domains-ACTIVE.txt`.
+  <https://github.com/Phishing-Database/Phishing.Database>, file `phishing-domains-ACTIVE.txt`, served from
+  `phish.co.za`, the project's own site.
   MIT licence (Mitchell Krog, Nissar Chababy and contributors). The project asks for false
   positives to be reported as GitHub issues.
 - **Not used:** OpenPhish's community feed (its terms forbid use for detection and automation

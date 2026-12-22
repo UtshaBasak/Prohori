@@ -2313,6 +2313,48 @@ few minutes after each start and then every hour, at the profiles of the account
 Checked against Chromium 142 to 145 and Firefox 145; other
 browsers and portable installations are not found.
 
+## Links
+
+A link in a message can look like your bank's and lead somewhere else (S1.12, S2.8). `prohori url check` says which site
+it really goes to and what is odd about it (step 59a, ADR-0108). It works on the address alone, offline: the link is not
+opened, and nobody learns that you have it.
+
+```bash
+prohori url check "https://paypal.com.secure-login.example/a"
+```
+
+```text
+https://paypal.com.secure-login.example/a
+  goes to paypal.com.secure-login.example (of secure-login.example)
+  high    it starts like paypal.com, but the site is secure-login.example
+```
+
+| Finding | Level | Meaning |
+| ------- | ----- | ------- |
+| `look-alike`, `mixed-letters` | high or medium | The name looks the same as a well-known one (`1` for `l`, `rn` for `m`, Cyrillic letters), or is a typing slip away (medium) |
+| `name-inside` | high or medium | A well-known site or its name is part of somebody else's address |
+| `before-at`, `number`, `backslash` | high or medium | The address is written to hide the site it goes to |
+| `ip-address` | medium | It names a computer by its number |
+| `listed` | high | It is on a list you downloaded with `prohori intel` |
+| `disguised-file`, `disk-image`, `program` | high, medium, info | A program that looks like a document, a disk image, a program |
+| `script`, `other-computer`, `starts-program` | high or medium | It runs code, opens a folder on another computer, or starts a program |
+| `hidden-characters` | high | Invisible characters are in it |
+| `other-ending`, `file-ending`, `cheap-ending` | medium or info | A well-known name with another ending, a site named like a file (`.zip`), an ending used for throw-away sites |
+| `short-link`, `passes-on`, `anyone`, `not-encrypted`, `letters` | info | Good to know: who made it knows where it goes, it sends you on, anyone can publish there |
+
+An address is read as a browser reads it, which other programs often do not: `https:\\evil.example\@paypal.com` goes to
+`evil.example`.
+
+**What to expect,** measured on 2026-12-23 without any list:
+
+- 0.1 % of 8,000 sites picked from the ranks 20,000 to 100,000 of the most visited (Tranco) need a closer look by
+  mistake, and 0.3 % of the first 20,000.
+- Only about 6 % of 20,000 reported phishing sites are noticed by their name. Most stand on free hosting under names that
+  mean nothing. **So "nothing odd found" does not mean safe.** `prohori intel update phishing-database` gets a list
+  of some 390,000 reported sites, which `url check` then uses; new sites are missing from any list.
+
+If a message asks you to sign in or pay, type the site's address yourself instead of using its link.
+
 ## Recovery
 
 The response engine acts only when your policy turns a playbook up to `ask` or `enforce`

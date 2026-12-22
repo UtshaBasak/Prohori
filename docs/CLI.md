@@ -37,6 +37,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori model scan FILE`](#prohori-model) | Can loading this AI model file run code? Read without loading it |
 | [`prohori extensions check`](#prohori-extensions) | What the browser extensions on this PC may do, and which ask for more than before |
 | [`prohori extensions block ID` / `unblock ID` / `blocked`](#prohori-extensions) | Switch an extension off in Chrome, Edge or Brave through the service (administrator prompt), take it back, or list the blocks |
+| [`prohori url check URL...`](#prohori-url) | Is this link what it seems? Offline, without opening it |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -565,6 +566,16 @@ block Prohori made. Both say what changes, ask, and run in the Prohori service b
 `--browser` is needed only when the ID is in several browsers, or in none. Exit codes: `0` done (or you said
 no), `2` a wrong ID or browser, and the service commands' codes when the service is down or the change was
 not made. See [ENDPOINT.md](ENDPOINT.md#browser-extensions).
+
+## `prohori url`
+
+```bash
+prohori url check URL... [--dir DIR] [-f table|json]
+```
+
+Says which site a link really goes to and what is odd about it. Nothing is opened or sent anywhere; put the link in
+quotes when it holds a `&`. `--dir` is the blocklist directory, as for `prohori intel`. Exit codes: `0` nothing that
+needs a closer look, `3` something does, `2` an address that cannot be read. See [ENDPOINT.md](ENDPOINT.md#links).
 
 ## `prohori enrich`
 
