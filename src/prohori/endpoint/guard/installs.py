@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Which packages a command would install (step 57a).
+
+Read from the words of one program's command line: pip, uv, pipx, Poetry and PDM for Python, npm,
+pnpm, Yarn and Bun for JavaScript, with the tools that fetch a package just to run it (``npx``,
+``uvx``, ``npm create``). Only names that come from a public registry are returned: a folder, a file
+or a web address is not a name (addresses are judged by the network check).
+
+A requirements file or a project's own list (``pip install -r``, ``npm install`` alone) is not read
+here; ``prohori pkg lock`` checks those.
+"""
+
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+
+PYPI, NPM = "pypi", "npm"
+
+
+@dataclass(frozen=True)
+class Install:
+    ecosystem: str
+    name: str
+    #: The command, for the reason (``pip install``, ``npx``).
+    by: str
+
+
+_PIP_VALUES = frozenset(
+    {
+        "-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url",
+        "--extra-index-url", "-f", "--find-links", "-t", "--target", "--prefix", "--root",
+        "--src", "--platform", "--python-version", "--implementation", "--abi", "--proxy",
+        "--timeout", "--retries", "--cache-dir", "--log", "--trusted-host", "--cert",
+        "--client-cert", "--python", "--no-binary", "--only-binary", "--progress-bar", "--report",
+        "--upgrade-strategy", "-C", "--config-settings", "--global-option", "--exists-action",
+    }
+)  # fmt: skip
+_UV_VALUES = _PIP_VALUES | {
+    "-p", "--group", "--extra", "--optional", "--index", "--default-index", "--tag", "--rev",
+    "--branch", "--package", "--script", "--project", "--directory", "--marker", "-m", "--source",
+    "--suffix", "--pip-args", "--exclude-newer", "--resolution", "--with-requirements",
+    "--with-editable", "--env-file",
+}  # fmt: skip
+_NPM_VALUES = frozenset(
+    {
+        "--registry", "-w", "--workspace", "--prefix", "-C", "--dir", "--cwd", "--tag", "--filter",
+        "-F", "--cache", "--omit", "--include", "--loglevel", "--userconfig", "--otp", "--scope",
+        "--store-dir", "--reporter", "-c", "--call",
+    }
+)  # fmt: skip
+_REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\]\s*)?(?:$|[=<>!~;@\s])")
+_NPM_NAME = re.compile(r"((?:@[^/@\s]+/)?[^/@\s:]+)(?:@.*)?$")
+
+
+def _words(args: list[str], values: Iterable[str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """The words that are not options, and the options that take a value."""
+    words, options = [], []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--":
+            words.extend(args[i + 1 :])
+            break
+        if arg.startswith("-") and len(arg) > 1:
+            name, sep, value = arg.partition("=")
+            if sep:
+                options.append((name, value))
+            elif arg in values:
+                options.append((arg, args[i + 1] if i + 1 < len(args) else ""))
+                i += 1
+        else:
+            words.append(arg)
+        i += 1
+    return words, options
+
+
+def _python(words: Iterable[str], by: str) -> list[Install]:
+    found = []
+    for word in words:
+        before = word.partition("@")[0]
+        if re.search(r"[/\\$]|^\.|\.(?:whl|zip|gz)$", before) or "://" in word:
+            continue  # a folder, file or address, or a name only known when the command runs
+        match = _REQUIREMENT.match(word)
+        if match:
+            found.append(Install(PYPI, match.group(1), by))
+    return found
+
+
+def _javascript(words: Iterable[str], by: str) -> list[Install]:
+    found = []
+    for word in words:
+        _alias, sep, real = word.partition("@npm:")
+        text = real if sep else word
+        if "$" in text or text.startswith((".", "/", "~")) or "\\" in text:
+            continue
+        match = _NPM_NAME.match(text)
+        if match:
+            found.append(Install(NPM, match.group(1), by))
+    return found
+
+
+def _creator(word: str) -> str:
+    """The package behind ``npm create NAME``: ``vite`` is ``create-vite``."""
+    scope, sep, rest = word.rpartition("/")
+    if sep:
+        return f"{scope}/create-{rest}"
+    if word.startswith("@"):
+        name, at, version = word[1:].partition("@")
+        return f"@{name}/create{at}{version}"
+    return f"create-{word}"
+
+
+def _pip(name: str, args: list[str]) -> list[Install]:
+    words, _ = _words(args, _PIP_VALUES)
+    return _python(words[1:], f"{name} install") if words[:1] == ["install"] else []
+
+
+def _uv(_name: str, args: list[str]) -> list[Install]:
+    words, options = _words(args, _UV_VALUES | {"--with", "--from"})
+    extra = [v for o, value in options if o in ("--with", "--from") for v in value.split(",")]
+    if words[:2] == ["pip", "install"]:
+        return _python(words[2:], "uv pip install")
+    if words[:1] == ["add"]:
+        return _python(words[1:], "uv add")
+    if words[:2] == ["tool", "install"]:
+        return _python([*words[2:3], *extra], "uv tool install")
+    if words[:2] == ["tool", "run"]:
+        return _uvx("uv tool run", args[args.index("run") + 1 :])
+    if words[:1] == ["run"]:
+        # What follows the program belongs to it, so only the options before it count.
+        before = args[: args.index(words[1])] if len(words) > 1 else args
+        _, options = _words(before, _UV_VALUES | {"--with"})
+        extra = [v for o, value in options if o == "--with" for v in value.split(",")]
+        return _python(extra, "uv run --with")
+    return []
+
+
+def _uvx(name: str, args: list[str]) -> list[Install]:
+    return _runs_a_package(name, args, _UV_VALUES, ("--from", "--with", "--spec"), _python)
+
+
+def _runs_a_package(
+    name: str,
+    args: list[str],
+    values: Iterable[str],
+    sources: tuple[str, ...],
+    read: Callable[[Iterable[str], str], list[Install]],
+) -> list[Install]:
+    """A tool that fetches a package and runs it: the first word, unless an option names it."""
+    i, named = 0, []
+    replaced = False
+    known = {*values, *sources}
+    while i < len(args) and args[i].startswith("-"):
+        option, sep, value = args[i].partition("=")
+        if not sep and option in known:
+            value = args[i + 1] if i + 1 < len(args) else ""
+            i += 1
+        if option in sources:
+            named.extend(value.split(","))
+            replaced = replaced or option != "--with"
+        i += 1
+    if not replaced:
+        named.extend(args[i : i + 1])
+    return read(named, name)
+
+
+def _pipx(_name: str, args: list[str]) -> list[Install]:
+    if args[:1] == ["run"]:
+        return _uvx("pipx run", args[1:])
+    words, _ = _words(args, _UV_VALUES)
+    return _python(words[1:], "pipx install") if words[:1] == ["install"] else []
+
+
+def _adds(name: str, args: list[str]) -> list[Install]:
+    words, _ = _words(args, _UV_VALUES | {"-G", "-E", "--extras"})
+    return _python(words[1:], f"{name} add") if words[:1] == ["add"] else []
+
+
+_NPM_INSTALL = frozenset({"install", "i", "in", "ins", "add", "isntall"})
+
+
+def _npm(name: str, args: list[str]) -> list[Install]:
+    words, _ = _words(args, _NPM_VALUES)
+    verb, rest = (words[0] if words else ""), words[1:]
+    if name == "yarn" and verb == "global":
+        verb, rest = (rest[0] if rest else ""), rest[1:]
+    if verb in _NPM_INSTALL and not (name == "yarn" and verb != "add"):
+        return _javascript(rest, f"{name} {verb}")
+    if verb in ("exec", "x", "dlx"):
+        return _npx(f"{name} {verb}", args[args.index(verb) + 1 :])
+    if verb in ("create", "init", "innit") and rest and not rest[0].startswith("-"):
+        return _javascript([_creator(rest[0])], f"{name} {verb}")
+    return []
+
+
+def _npx(name: str, args: list[str]) -> list[Install]:
+    args = [a for a in args if a != "--"]
+    return _runs_a_package(name, args, _NPM_VALUES, ("-p", "--package"), _javascript)
+
+
+_READERS: dict[str, Callable[[str, list[str]], list[Install]]] = {
+    "pip": _pip,
+    "pip3": _pip,
+    "uv": _uv,
+    "uvx": _uvx,
+    "pipx": _pipx,
+    "poetry": _adds,
+    "pdm": _adds,
+    "npm": _npm,
+    "pnpm": _npm,
+    "yarn": _npm,
+    "bun": _npm,
+    "npx": _npx,
+    "bunx": _npx,
+    "pnpx": _npx,
+}
+
+
+def installs(name: str, args: list[str]) -> list[Install]:
+    """The packages ``name`` with ``args`` would fetch from a public registry."""
+    if re.fullmatch(r"py(?:thon[\d.]*w?)?", name) and args[:2] in (["-m", "pip"], ["-m", "pipx"]):
+        name, args = args[1], args[2:]
+    reader = _READERS.get(name)
+    return list(dict.fromkeys(reader(name, args))) if reader is not None else []

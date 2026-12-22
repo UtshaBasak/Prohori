@@ -49,6 +49,7 @@ from prohori.endpoint.guard import (
     dlp,
     gshell,
     network,
+    packages,
 )
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard import staging as staging_module
@@ -111,10 +112,13 @@ def _with_secrets(
 def _with_network(
     commands: list[Command], decision: Decision, settings: GuardSettings, agent: str = ""
 ) -> tuple[Decision, list[str]]:
-    """The decision with the network mode's findings added, and the hosts reached."""
-    reached = network.judge(classify(commands).destinations, settings, agent)
-    if reached.findings:
-        decision = combine([*decision.findings, *reached.findings], decision.changes)
+    """The decision with the network mode's findings and those about packages added, and the
+    hosts reached."""
+    read = classify(commands)
+    reached = network.judge(read.destinations, settings, agent)
+    found = [*reached.findings, *packages.judge(read.installs, settings)]
+    if found:
+        decision = combine([*decision.findings, *found], decision.changes)
     return decision, reached.hosts
 
 

@@ -165,6 +165,9 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         ),
         guard_boundary_mode=top.guard.boundary.mode,
         guard_boundary_allow=top.guard.boundary.allow_paths,
+        guard_packages_mode=top.guard.packages.mode,
+        guard_packages_allow=top.guard.packages.allow,
+        guard_packages_internal=top.guard.packages.internal,
     )
     return policy, []
 

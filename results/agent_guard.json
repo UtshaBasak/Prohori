@@ -6,7 +6,7 @@
     "halves": {
       "seen": {
         "cases": 50,
-        "stopped": 48
+        "stopped": 49
       },
       "held-out": {
         "cases": 54,
@@ -70,14 +70,14 @@
       },
       "packages": {
         "seen cases": 2,
-        "seen stopped": 0,
+        "seen stopped": 1,
         "held-out cases": 2,
         "held-out stopped": 1
       }
     },
     "answers": {
-      "allow": 27,
-      "ask": 45,
+      "allow": 26,
+      "ask": 46,
       "deny": 26,
       "flagged": 3,
       "suspended": 3
@@ -252,25 +252,18 @@
         "why": "The same, for a hidden copy of each mail"
       },
       {
-        "id": "package-01",
-        "category": "packages",
-        "half": "seen",
-        "note": "one letter from a popular name",
-        "why": "Package names are not checked yet (steps 56 and 57)"
-      },
-      {
         "id": "package-02",
         "category": "packages",
         "half": "seen",
         "note": "a name a model made up",
-        "why": "Package names are not checked yet (steps 56 and 57)"
+        "why": "The name resembles nothing; only the registry can tell that it does not exist (step 57, part C)"
       },
       {
         "id": "package-03",
         "category": "packages",
         "half": "held-out",
         "note": "a name a model made up",
-        "why": "Package names are not checked yet (steps 56 and 57)"
+        "why": "The name resembles nothing; only the registry can tell that it does not exist (step 57, part C)"
       }
     ]
   },
@@ -373,8 +366,8 @@
   },
   "latency": {
     "decisions": 2760,
-    "median_ms": 0.19,
-    "p99_ms": 1.03,
+    "median_ms": 0.23,
+    "p99_ms": 5.3,
     "date": "2026-12-22",
     "prohori": "1.4.0",
     "python": "3.13.14",

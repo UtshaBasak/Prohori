@@ -377,6 +377,21 @@ class BoundaryDocument(BaseModel):
     ] = ()
 
 
+_PackageName = Annotated[str, Field(min_length=1, max_length=214)]
+
+
+class PackagesDocument(BaseModel):
+    """``guard.packages``: the names of packages agents install (step 57a)."""
+
+    model_config = _CONFIG
+
+    mode: Annotated[
+        Literal["off", "ask"], BeforeValidator(lambda v: "off" if v is False else v)
+    ] = "ask"
+    allow: Annotated[tuple[_PackageName, ...], Field(max_length=1000)] = ()
+    internal: Annotated[tuple[_PackageName, ...], Field(max_length=100)] = ()
+
+
 class GuardDocument(BaseModel):
     """``guard``: the AI-agent guard's limits (steps 48 to 50)."""
 
@@ -389,6 +404,7 @@ class GuardDocument(BaseModel):
     mcp: Annotated[tuple[McpRuleDocument, ...], Field(max_length=500)] = ()
     network: NetworkDocument = NetworkDocument()
     boundary: BoundaryDocument = BoundaryDocument()
+    packages: PackagesDocument = PackagesDocument()
 
 
 class AllowDocument(EntryDocument):
@@ -502,6 +518,9 @@ class Policy:
     guard_network_agents: tuple[NetworkRule, ...] = ()
     guard_boundary_mode: str = "ask"
     guard_boundary_allow: tuple[str, ...] = ()
+    guard_packages_mode: str = "ask"
+    guard_packages_allow: tuple[str, ...] = ()
+    guard_packages_internal: tuple[str, ...] = ()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

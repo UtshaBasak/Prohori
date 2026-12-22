@@ -13,6 +13,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   offline; with `--online` it asks the registry whether the package exists, how old it is and whether
   installing it runs code. `prohori pkg lock FILE` finds packages without a hash, unusual sources and
   install scripts in `uv.lock`, `package-lock.json` and `requirements*.txt`.
+- The AI-agent guard reads the package names in an agent's install commands (`pip`, `uv`, `npm`, `npx`
+  and others) and asks about names that look like popular packages (ADR-0102, check `package-name`,
+  policy `guard.packages`).
 - `prohori model scan FILE` (ADR-0101) says what loading an AI model file would run, without loading
   it: pickle and joblib (also compressed), PyTorch archives, NumPy object arrays, skops, Keras
   `Lambda` layers, and safetensors headers that do not add up. `--sha256` compares the hash, and

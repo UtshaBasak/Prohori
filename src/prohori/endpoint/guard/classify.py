@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from prohori.endpoint.guard.destinations import Destination, destinations
+from prohori.endpoint.guard.installs import Install, installs
 from prohori.endpoint.guard.model import Check, Finding, PathKind, PathOp, Verdict
 from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_name, parse
 
@@ -31,6 +32,8 @@ class Result:
     findings: list[Finding] = field(default_factory=list)
     #: The hosts the commands connect to (step 53a).
     destinations: list[Destination] = field(default_factory=list)
+    #: The packages they would fetch from a public registry (step 57a).
+    installs: list[Install] = field(default_factory=list)
 
     def path(
         self, kind: PathKind, targets: Iterable[str], by: str, recursive: bool = False
@@ -77,6 +80,7 @@ def _classify(command: Command, out: Result) -> None:
     if handler is not None:
         handler(Call(command, name, args), out)
     out.destinations.extend(destinations(name, args, command))
+    out.installs.extend(installs(name, args))
 
 
 def _program(command: Command) -> tuple[str, list[str]]:
