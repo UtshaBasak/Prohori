@@ -193,6 +193,7 @@ def status_command(
         typer.echo(f"  audit log problem: {sanitize(problem)}")
     _echo_checkup(status)
     _echo_agent_files(status)
+    _echo_extensions(status)
     _echo_agents(status)
     _echo_sensors(status)
 
@@ -230,6 +231,31 @@ def _echo_agent_files(status: dict[str, Any]) -> None:
     problems = watch.get("with_problems") or 0
     found = f", {problems} with problems (prohori guard integrity)" if problems else ""
     typer.echo(f"  Agent files: {watch.get('files')} looked at {sanitize(str(last))}{found}")
+
+
+def _echo_extensions(status: dict[str, Any]) -> None:
+    """The service's look at the browser extensions."""
+    watch = status.get("extensions")
+    if not isinstance(watch, dict):
+        return
+    if watch.get("error"):
+        typer.echo(f"  Browser extensions: could not look ({sanitize(str(watch['error']))})")
+        return
+    last = watch.get("last_look")
+    if not last:
+        typer.echo("  Browser extensions: not looked at yet (the service looks every hour)")
+        return
+    notes = []
+    if watch.get("not_read"):
+        notes.append(f"{watch['not_read']} files not read")
+    if watch.get("outside"):
+        notes.append(f"{watch['outside']} outside your profile, not watched")
+    if watch.get("skipped"):
+        notes.append(f"left for the next look: {'; '.join(map(str, watch['skipped']))}")
+    left = sanitize("".join(f", {note}" for note in notes))
+    typer.echo(
+        f"  Browser extensions: {watch.get('extensions')} looked at {sanitize(str(last))}{left}"
+    )
 
 
 def _echo_agents(status: dict[str, Any]) -> None:

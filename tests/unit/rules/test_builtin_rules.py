@@ -60,6 +60,7 @@ GENERATED_IDS = {
     "PRH-WIN-014",
     "PRH-WIN-015",
     "PRH-WIN-016",
+    "PRH-WIN-017",
 }
 
 REPORTS = load_rules([builtin_rules_dir()])

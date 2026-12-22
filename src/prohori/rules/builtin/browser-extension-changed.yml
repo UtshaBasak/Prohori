@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-017
+title: A browser extension can do more than before
+status: experimental
+severity: medium
+description: >-
+  The Prohori service looks at the browser extensions of the installing user every hour, read-only.
+  An extension can now do clearly more than at the last look (read cookies, control tabs, reach
+  every site), comes from another place than before, or is new and could do much harm. Extensions
+  are sold and accounts are stolen, and the browser installs the new owner's update by itself. Each
+  change is alerted once.
+author: Prohori
+tags: [attack.persistence, attack.t1176.001]
+logsource: {category: admin}
+detection:
+  changed:
+    event.action: prohori.extension.changed
+  condition: changed
+falsepositives:
+  - An honest update that brings a new feature and needs more access for it
+  - An extension you just installed yourself
+response: runbooks/browser-extension-changed.md

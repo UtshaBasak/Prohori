@@ -8,7 +8,7 @@ versions and permissions, nothing about browsing), and the next one is compared 
 """
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -58,22 +58,12 @@ class History:
         known = self._load()
         if known is None:
             return None
-        found = []
-        for extension in extensions:
-            versions = known.get(extension.key)
-            last = versions[-1] if isinstance(versions, list) and versions else None
-            if not isinstance(last, dict):
-                found.append(Change(extension, "new", "it was not there at the last look"))
-                continue
-            before = str(last.get("version", ""))
-            more = _more(extension, last)
-            if more:
-                words = f"it can now {'; '.join(more)}"
-                found.append(Change(extension, "more", words, before))
-            if last.get("source") not in (None, extension.source.value):
-                words = f"it came from {last['source']} before, now from {extension.source.value}"
-                found.append(Change(extension, "source", words, before))
-        return found
+        last = {
+            key: versions[-1]
+            for key, versions in known.items()
+            if isinstance(versions, list) and versions and isinstance(versions[-1], dict)
+        }
+        return differences(extensions, last)
 
     def remember(self, extensions: Iterable[Extension], now: datetime) -> None:
         """Keep this look for the next one. Extensions that are gone are kept too, so that one
@@ -95,6 +85,24 @@ class History:
         text = json.dumps({"format": FORMAT, "extensions": known}, indent=1, ensure_ascii=False)
         fresh.write_text(text, encoding="utf-8")
         moving.replace(fresh, self.file)
+
+
+def differences(extensions: Iterable[Extension], last: Mapping[str, Any]) -> list[Change]:
+    """What changed between ``last`` (what was known, by extension key) and now."""
+    found = []
+    for extension in extensions:
+        known = last.get(extension.key)
+        if known is None:
+            found.append(Change(extension, "new", "it was not there at the last look"))
+            continue
+        before = str(known.get("version", ""))
+        more = _more(extension, known)
+        if more:
+            found.append(Change(extension, "more", f"it can now {'; '.join(more)}", before))
+        if known.get("source") not in (None, extension.source.value):
+            words = f"it came from {known['source']} before, now from {extension.source.value}"
+            found.append(Change(extension, "source", words, before))
+    return found
 
 
 def _more(extension: Extension, last: dict[str, Any]) -> list[str]:

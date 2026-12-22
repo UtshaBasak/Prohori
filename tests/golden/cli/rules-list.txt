@@ -1,4 +1,4 @@
-                                            Rules (66)
+                                            Rules (67)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -200,4 +200,6 @@
 |               |          |              | reached a host off its    | attack.t1048,             |
 |               |          |              | network allow-list        | attack.command_and_contro |
 |               |          |              |                           | l, attack.t1071           |
+| PRH-WIN-017   | medium   | experimental | A browser extension can   | attack.persistence,       |
+|               |          |              | do more than before       | attack.t1176.001          |
 +---------------+----------+--------------+---------------------------+---------------------------+

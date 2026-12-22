@@ -404,6 +404,19 @@ def test_a_failed_look_is_recorded_and_keeps_the_baseline(rig: Rig) -> None:
     assert len(rig.records()) == 2
 
 
+def test_a_look_that_cannot_be_finished_waits_for_the_next(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_a: object) -> None:
+        raise ValueError("odd")
+
+    monkeypatch.setattr(aw, "why_alert", broken)
+    rig.run()
+    assert rig.watch.status()["error"] == "ValueError: odd"
+    assert rig.watch.due(rig.machine.now()) is None
+    assert rig.watch.due(rig.machine.now() + aw.EVERY) == "every"
+
+
 def test_scheduling(rig: Rig) -> None:
     watch = rig.watch
     assert watch.due(T0) is None

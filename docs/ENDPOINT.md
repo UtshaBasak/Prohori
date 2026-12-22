@@ -2295,7 +2295,22 @@ and the browser switches the extension on again.
   value with that ID under `HKLM\SOFTWARE\Policies\Google\Chrome\ExtensionInstallBlocklist` (Edge:
   `Microsoft\Edge`, Brave: `BraveSoftware\Brave`).
 
-`check` looks only when you run it, for the user who runs it. Checked against Chromium 142 to 145 and Firefox 145; other
+**In the service** (step 58c, ADR-0107). `check` looks only when you run it; the Prohori service looks by itself, a
+few minutes after each start and then every hour, at the profiles of the account that installed it.
+
+| Rule | Alerts when |
+| ---- | ----------- |
+| PRH-WIN-017 (medium) | An extension can do clearly more than at the last look, comes from elsewhere than before, or is new and could do much harm |
+
+- The first look only notes what is there. After that each change is alerted once, also when several profiles get the
+  same update, at once or one after another. `prohori service status` shows the last look, and what was left out.
+  On a development PC a look at 47 extensions in 8 profiles took about 1.2 seconds (median of seven).
+- What is known is kept in the audit log (`extensions` records: name, version, source and the abilities that matter).
+- The service runs as SYSTEM, so it reads only inside your profile and follows no link. An extension loaded from a
+  folder elsewhere (developer mode) is therefore not watched; `check` still shows it.
+- When a browser is writing its files at that moment, that profile waits for the next look.
+
+Checked against Chromium 142 to 145 and Firefox 145; other
 browsers and portable installations are not found.
 
 ## Recovery
