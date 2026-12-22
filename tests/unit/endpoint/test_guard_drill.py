@@ -4,6 +4,7 @@
 carried out, and nothing is left behind."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+import prohori
 from prohori.cli.app import app
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.guard import hook_settings
@@ -40,6 +42,10 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("USERPROFILE", str(folder))
     monkeypatch.setenv("ProgramFiles", str(tmp_path / "programs"))
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    # The hook starts in another folder, so a relative path to Prohori's source would not do.
+    source = str(Path(prohori.__file__).resolve().parents[1])
+    path = [source, os.environ.get("PYTHONPATH", "")]
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(p for p in path if p))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temp"))
     (tmp_path / "temp").mkdir()
     return folder
