@@ -49,7 +49,7 @@ _NPM_VALUES = frozenset(
         "--store-dir", "--reporter", "-c", "--call",
     }
 )  # fmt: skip
-_REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\]\s*)?(?:$|[=<>!~;@\s])")
+_REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*+(?:\[[^\]]*\]\s*+)?(?:$|[=<>!~;@])")
 _NPM_NAME = re.compile(r"((?:@[^/@\s]+/)?[^/@\s:]+)(?:@.*)?$")
 
 
