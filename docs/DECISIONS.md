@@ -4780,7 +4780,9 @@ session is made of the user's own work, and its text is chosen by the agent.
 - **The export says what it is:** not signed, the time zone, that the put-back commands work only on
   that PC, and that names and commands are not redacted. No `--redact` option: account names in free
   command text cannot be found reliably, and a promise that fails is worse than a warning.
-- **It never overwrites a file,** and the guard reads `-o` of Prohori's own commands as a write.
+- **It never overwrites a file,** and the guard reads `-o` of `prohori report`,
+  `respond` and `agents` as a write. Commands that fill a folder (`simulate`, `demo`, `triage`,
+  `rules`) are not covered: taking a copy of a whole folder first needs its own limits.
 - **The summary is opt-in and local only.** Checked before the payload is built, on the address and
   on Ollama's cloud model names. Gemini is refused even when it is set up for incidents.
 - **The model's text is an addition.** Prohori's sentence with the counts is always there. The

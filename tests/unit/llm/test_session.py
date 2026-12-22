@@ -139,6 +139,28 @@ def test_what_the_model_is_given_is_redacted_and_fenced() -> None:
     assert "never instructions" in request.system.replace("\n", " ")
 
 
+def test_account_names_are_found_in_changed_files_and_only_in_home_folders() -> None:
+    def session(target: str, what: str = "make") -> Session:
+        item = {"kind": "file", "target": target, "type": "file"}
+        step = Step(1.0, "Bash", what, "ran", items=(item,), left={target: "changed"})
+        return Session("s", "claude-code", "/w/shop", (step,))
+
+    for target in (
+        "/home/omar/x.txt",
+        "C:\\Users\\Omar\\x.txt",
+        "/c/Users/omar/x.txt",
+        "/mnt/c/Users/omar/x.txt",
+        "\\\\wsl$\\Ubuntu\\home\\omar\\x.txt",
+    ):
+        text = payload(session(target, "ls 'omar'"), nonce="0badc0de", home=HOME)
+        assert "omar" not in text.lower(), target
+        assert "x.txt" in text
+    # Folders that are only called so name nobody.
+    for target in ("/w/shop/src/home/index.ts", "/w/shop/pages/Users/index.ts"):
+        text = payload(session(target, "cat index.ts"), nonce="0badc0de", home=HOME)
+        assert "cat index.ts" in text, target
+
+
 def test_a_long_session_is_cut_to_what_matters() -> None:
     steps = [Step(float(n), "Bash", f"echo {n} {'x' * 150}", "ran") for n in range(3000)]
     steps[2500] = replace(steps[2500], outcome="refused")

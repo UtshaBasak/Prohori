@@ -4,18 +4,20 @@
 
 The same story as ``prohori agents session ID``, whole instead of a page at a time, for keeping or
 for showing to someone else. Commands, paths, host names, the session id and a model's summary are
-all text someone else chose, so every string is cleaned and then escaped by the format, as in the
+all text someone else chose, so every string is searched for secrets again (the session log replaced
+them in commands only), cleaned and then escaped by the format, as in the
 incident reports: Jinja2 autoescaping and a policy without scripts or outside content for HTML,
 :class:`~prohori.reports.pdf.PdfLayout` for PDF.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, tzinfo
 from typing import Any
 
-from prohori.endpoint.guard import sessions
+from prohori.endpoint.guard import dlp, sessions
 from prohori.endpoint.guard.sessions import Session, Step
 from prohori.reports.pdf import MAX_TIMELINE_ROWS, PdfLayout
-from prohori.reports.render import _environment, clean
+from prohori.reports.render import MAX_TEXT, _environment, clean
 from prohori.version import __version__
 
 COMMANDS_NOTE = (
@@ -38,6 +40,11 @@ MODEL_NOTE = (
 )
 
 
+def _shown(text: str, limit: int = MAX_TEXT) -> str:
+    """``text`` ready to be shown: one clean line, without the secrets Prohori recognises."""
+    return clean(dlp.redact(clean(text, 10 * MAX_TEXT)), limit)
+
+
 def build_view(
     session: Session,
     *,
@@ -53,14 +60,15 @@ def build_view(
     text, model = model_summary or ("", "")
     return {
         "id": clean(session.id, 100),
-        "headline": clean(sessions.headline(session, zone), 1000),
-        "project": clean(session.project),
+        "headline": _shown(sessions.headline(session, zone), 1000),
+        "project": _shown(session.project),
         "warning": "" if session.one_session else sessions.SEVERAL,
         "model_text": clean(text, 2000),
         "model_note": MODEL_NOTE.format(model=clean(model, 100)) if text else "",
-        "files": [clean(line) for line in sessions.file_lines(session, every=True)],
+        "files": [_shown(line) for line in sessions.file_lines(session, every=True)],
         "hosts": [
-            {"name": clean(host), "calls": count} for host, count in sorted(session.hosts().items())
+            {"name": _shown(host), "calls": count}
+            for host, count in sorted(session.hosts().items())
         ],
         "steps": [_step(step, session.project, zone) for step in session.steps],
         "undo": clean(undo) if undo else "",
@@ -77,11 +85,12 @@ def build_view(
 
 
 def _step(step: Step, project: str, zone: tzinfo | None) -> dict[str, Any]:
+    step = replace(step, what=dlp.redact(step.what))  # before step_line cuts it
     return {
         "time": sessions.clock(step.at, zone, "%Y-%m-%d %H:%M:%S"),
         "outcome": step.outcome,
-        "what": clean(sessions.step_line(step, project)),
-        "notes": [clean(note) for note in sessions.step_notes(step)],
+        "what": _shown(sessions.step_line(step, project)),
+        "notes": [_shown(note) for note in sessions.step_notes(step)],
     }
 
 

@@ -66,8 +66,12 @@ TASK = """Say in one paragraph what the agent worked on and what it changed.
 {}
 </session>"""
 
-#: What comes before an account name in a path: ``C:\\Users\\``, ``/home/``, ``/mnt/c/Users/``.
-_HOMES = r"(?:\b[A-Za-z]:|/mnt/[a-z]|/[a-z])?[\\/]+(?:Users|home)[\\/]+"
+#: What comes before an account name in a path: ``C:\\Users\\``, ``/home/``, ``/mnt/c/Users/``,
+#: ``\\\\wsl$\\Ubuntu\\home\\``. Only at the start of a path: ``src/home/index.ts`` names nobody.
+_HOMES = (
+    r"(?<![\w.~$\\/-])(?:[A-Za-z]:|/mnt/[a-z]|/[a-z]|[\\/]{2}wsl[^\\/\s]*[\\/]+[^\\/\s]+)?"
+    r"[\\/]+(?:Users|home)[\\/]+"
+)
 _ACCOUNT = re.compile(_HOMES + r"([^\\/\s\"':]+)", re.IGNORECASE)
 _PROJECT_ACCOUNT = re.compile(_HOMES + r"([^\\/]+)", re.IGNORECASE)  # it may hold a space
 _EMAIL = re.compile(r"[\w.%+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
@@ -103,6 +107,7 @@ class _Redactor:
 
     def __init__(self, session: Session, home: Path) -> None:
         texts = [session.project, *(t for s in session.steps for t in (s.what, s.reason))]
+        texts += [str(i.get("target", "")) for s in session.steps for i in s.items]
         names = {m.group(1) for text in texts for m in _ACCOUNT.finditer(text)}
         names |= {m.group(1) for m in _PROJECT_ACCOUNT.finditer(session.project)}
         names = {n for n in (*names, home.name) if n}

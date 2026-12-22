@@ -13,6 +13,7 @@ from prohori.endpoint.guard.sessions import Session, Step
 from prohori.reports import session as report
 from prohori.reports.pdf import MAX_TIMELINE_ROWS
 from prohori.version import __version__
+from tests.unit.endpoint.test_guard_dlp import GITHUB
 from tests.unit.endpoint.test_guard_sessions import _recorded
 from tests.unit.reports.conftest import pdf_text
 from tests.unit.reports.test_pdf import MARKUP
@@ -77,6 +78,26 @@ def test_markup_in_a_session_is_shown_as_text() -> None:
     raw = data.decode("latin-1")
     for live in ("/URI", "/Link", "/JavaScript", "/Subtype /Image", "/Launch", "/EmbeddedFile"):
         assert live not in raw, live
+
+
+def test_secrets_the_log_kept_are_replaced() -> None:
+    path = f"/w/shop/{GITHUB}.txt"
+    step = Step(
+        1.0,
+        "Write",
+        path,
+        "ran",
+        reason=f"holds {GITHUB}",
+        items=({"kind": "file", "target": path, "type": "missing"},),
+        left={path: "changed"},
+    )
+    view = report.build_view(
+        Session("aaa", "claude-code", f"/w/{GITHUB}", (step,)), exported=EXPORTED, zone=UTC
+    )
+    page = report.render_html(view).decode()
+    for shown in (page, pdf_text(report.render_pdf(view)).replace("\n", "")):
+        assert GITHUB not in shown
+        assert "[REDACTED:" in shown
 
 
 def test_what_the_reader_must_know_is_said() -> None:
