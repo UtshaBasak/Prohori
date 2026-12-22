@@ -4948,3 +4948,21 @@ not exist. A hook that uses the network can be slow, can fail, and tells someone
 
 **Consequences.** The default installation still does not notice a made-up name that resembles nothing; the
 benchmark, which runs offline with the default policy, shows that as a miss.
+
+## ADR-0105: Browser extensions: what they could do, and what changed (step 58, part A)
+
+**Context.** Browsers show an extension's permissions when it is installed and then hardly ever again. Extensions
+turn bad later, by an update after a sale or a stolen account.
+
+**Decision.**
+
+- **Read the browsers' own files,** the manifests and the lists of extensions, and nothing about browsing. Every field is
+  taken as optional, since the formats are not documented; what cannot be read is reported.
+- **Permissions that are in effect,** including those granted later, not only those in the manifest.
+- **Plain words instead of permission names,** and a risk for what an extension could do. Access to every site alone is
+  `medium`: ad blockers and password managers need it, and calling them all dangerous would hide the few that matter.
+- **An alert is a change:** more abilities, another source, or a new extension with high risk. Small permissions are left out.
+- **The history is a file in the user's folder,** told once per change, without a service.
+
+**Consequences.** A bad update that asks for nothing new is not noticed. On the maintainer's PC 49 extensions in 8
+profiles were read without an error. Blocking an extension is part B.

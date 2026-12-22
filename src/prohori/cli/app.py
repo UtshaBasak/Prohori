@@ -18,6 +18,7 @@ from prohori.cli.detect import detect_command
 from prohori.cli.drill import drill_app
 from prohori.cli.enrich import enrich_command
 from prohori.cli.explain import ask_command, explain_command
+from prohori.cli.extensions import extensions_app
 from prohori.cli.guard import guard_app
 from prohori.cli.incidents import incidents_command
 from prohori.cli.intel import intel_app
@@ -115,6 +116,7 @@ app.add_typer(agents_app)
 app.add_typer(drill_app)
 app.add_typer(pkg_app)
 app.add_typer(model_app)
+app.add_typer(extensions_app)
 
 
 def main() -> None:
