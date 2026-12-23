@@ -64,11 +64,16 @@ def test_every_expected_rule_lands_in_an_incident_about_the_attacker(
                 set(attack.expected_rules) <= {a.detector_id for a in i.alerts}
                 for i in about_attacker
             ), (name, [[a.detector_id for a in i.alerts] for i in about_attacker])
-            assert not any(
-                {a.detector_id for a in i.alerts} >= set(attack.expected_rules)
-                and len(i.alerts) > 4
-                for i in about_attacker
-            ), "the benign false positives joined the intrusion's incident"
+            # PRH-EXEC-006 sees the same hidden PowerShell start as PRH-PROC-001: a second alert
+            # about an event of the attack, not a benign one that joined.
+            for i in about_attacker:
+                if not {a.detector_id for a in i.alerts} >= set(attack.expected_rules):
+                    continue
+                first = [a for a in i.alerts if a.detector_id != "PRH-EXEC-006"]
+                again = [a for a in i.alerts if a.detector_id == "PRH-EXEC-006"]
+                assert len(first) <= 4, "the benign false positives joined the intrusion's incident"
+                seen = {e for a in first for e in a.event_ids}
+                assert all(set(a.event_ids) <= seen for a in again)
         assert about_attacker, f"{name}: no incident involves {sorted(attackers) or HOST}"
         fired = {a.detector_id for i in about_attacker for a in i.alerts}
         assert set(attack.expected_rules) & STABLE <= fired, (name, sorted(fired))
