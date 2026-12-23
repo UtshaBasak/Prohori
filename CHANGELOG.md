@@ -13,6 +13,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   account, an unknown program, a lost laptop), then says what to do, in order and in plain words, in English or
   Bangla, with whom to call in Bangladesh and the public guidance each step comes from. It works without internet, can
   look at the PC too, and saves the plan as a page or a bundle for the bank or the police.
+- `help-me` can act (ADR-0115): through the running service, after a yes to each question and Windows'
+  administrator prompt, it cuts the PC off the network for one hour, freezes a remote-access program, or freezes and
+  quarantines a program you do not know. Each action is journaled and can be taken back.
 - `prohori check-pc` (ADR-0111): has my PC been hacked? It looks back over what Windows itself recorded (sign-ins,
   new services, emptied logs, what Microsoft Defender found), says in plain words what is suspicious and what to
   do, and how far back it could see. Read-only.
@@ -58,6 +61,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it: pickle and joblib (also compressed), PyTorch archives, NumPy object arrays, skops, Keras
   `Lambda` layers, and safetensors headers that do not add up. `--sha256` compares the hash, and
   `--quarantine` renames unsafe files.
+
+### Changed
+
+- `prohori respond undo ID` asks Windows for administrator rights by itself; before, it had to be run in an
+  administrator prompt.
 
 ### Fixed
 

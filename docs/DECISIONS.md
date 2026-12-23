@@ -5151,3 +5151,26 @@ have to stay off the internet, and wrong advice can cost them money or their fil
 
 **Consequences.** Contacts are listed for Bangladesh only. The advice was written from the sources by one person; it has to be
 read by the owner before it is released.
+
+## ADR-0115: What Prohori does on the PC in an emergency (step 61, part B)
+
+**Context.** Somebody may see the mouse move by itself and not know how to stop it. The response engine can cut the PC off,
+freeze a program and quarantine a file. Used wrongly, the same actions lock a frightened person out.
+
+**Decision.**
+
+- **Only through the running service.** It ends the cut-off after one hour, also after a restart. Without it a block could
+  stay for good, so nothing is offered and the reader is told how to do it by hand.
+- **One new command, `contain`, for administrators only.** It knows three actions and a fixed time. It names processes by id
+  and start time, never a file: the service looks up the program itself, so a client cannot point it at a path.
+- **A yes to each question, at a terminal, then Windows' prompt.** "Not sure" is a no here. No option answers, so a script or an
+  AI agent cannot.
+- **The checks of the response engine stay:** Windows' own programs and Defender are never touched, protected folders are not
+  quarantined from, and the undo is journaled first. What the user asks for does not count towards the self-limit.
+- **Unknown programs** are offered only when they run from a folder where any program may write and have no trusted
+  signature, five at most. When the signature could not be checked, Prohori does not ask.
+- **`prohori respond undo` raises the prompt itself.** Somebody who froze the wrong program should not have to find an
+  administrator prompt.
+
+**Consequences.** The live test freezes and quarantines a real program, but never cuts the runner off, since GitHub would lose
+it. A file on another drive than the quarantine is only frozen, because a running program cannot be moved there.

@@ -2536,8 +2536,25 @@ Do this now
   Microsoft, BGD e-GOV CIRT and the Cyber Police Centre of Bangladesh. The plan says when its sources and telephone numbers
   were last checked, and a weekly job checks that the pages still exist.
 - **Looking at the PC** (`--look`, or yes to the question) is what [`check-pc`](#has-my-pc-been-hacked) does, plus known
-  remote-access programs that run or start by themselves, and protections that are off. It only reads. A remote-access program
-  under another name is missed, and one that is found may well be yours or your company's.
+  remote-access programs that run or start by themselves, programs without a trusted signature
+  running from folders where any program may write, and protections that are off. It only reads. A remote-access program under
+  another name is missed, and one that is found may well be yours or your company's.
+- **Acting** (step 61b, ADR-0115). For a scam call, ransomware or an unknown program, and only when the Prohori service runs,
+  it asks one question at a time:
+
+  | Offer | What the service does | Ends |
+  | ----- | --------------------- | ---- |
+  | Cut this PC off the network | Blocks all traffic but the PC's own in Windows' firewall | By itself after one hour |
+  | Freeze a remote-access program | Stops its processes where they are | When you take it back, or the PC restarts |
+  | Set an unknown program aside | Freezes it and moves its file to the quarantine | When you take it back |
+
+  Each needs your yes and Windows' administrator prompt, is written to the audit log with its undo first, and is taken back
+  with `prohori respond undo ID`, which Prohori shows. Scripts and AI agents cannot answer the questions. Without the service
+  it says how to do the same by hand.
+- **Limits of acting.** Pulling the cable is surer: another program with administrator rights could remove the firewall
+  rules, and a connection that is already open may last a little longer. A program can start again after a freeze is taken
+  back or the PC restarts, so remove it. The cut-off was tested on a fake machine and its address ranges on real Windows, but
+  not a whole PC being cut off.
 - **The bundle** adds the plan and questions to fill in to the bundle of `check-pc`; the same warning holds for what is in it.
 - Telephone numbers are given for Bangladesh only. The Bangla text was not yet reviewed by a second reader.
 - If you are in doubt, ask a professional or somebody you trust. This is general advice, and cannot know your case.
