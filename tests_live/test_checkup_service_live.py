@@ -18,6 +18,7 @@ anyone's PC (R12). Run by the ``Service live`` job; skipped without ``PROHORI_SE
 import contextlib
 import json
 import os
+import shutil
 import sys
 import time
 from collections.abc import Iterator
@@ -228,3 +229,62 @@ def test_the_service_looks_at_the_agent_files(service: None) -> None:
             settings.unlink(missing_ok=True)
         else:
             settings.write_bytes(kept)
+
+
+def _extension_look() -> dict[str, Any]:
+    before = _send("extensions")["last_look"]
+    deadline = time.monotonic() + 120
+    while not (answer := pipe.PipeClient().send("extensions_run")).ok:
+        assert "running" in answer.message or "ago" in answer.message, answer.message
+        assert time.monotonic() < deadline, "no look could be started"
+        time.sleep(3)
+    while True:
+        shown = _send("extensions")
+        if shown["running"] is None and shown["last_look"] != before:
+            print(f"extensions: {shown}")
+            return dict(shown["latest"])
+        assert time.monotonic() < deadline, "the look did not finish"
+        time.sleep(1)
+
+
+def test_the_service_looks_at_the_browser_extensions(service: None) -> None:
+    """A made-up Chrome profile whose extension gets an update that asks for more; and a stated
+    folder outside the profile, which the service (SYSTEM) must not read."""
+    data = Path(os.environ["LOCALAPPDATA"]) / "Google" / "Chrome" / "User Data"
+    profile = data / "Profile 97"
+    assert not profile.exists()
+    ours, outside = "b" * 32, "c" * 32
+    away = Path(os.environ["WINDIR"]) / "Temp"
+    states = {
+        ours: {"location": 1, "from_webstore": True, "state": 1},
+        outside: {"location": 4, "path": str(away)},
+    }
+    store = "https://clients2.google.com/service/update2/crx"
+
+    def update(version: str, permissions: list[str]) -> None:
+        folder = profile / "Extensions" / ours / f"{version}_0"
+        folder.mkdir(parents=True)
+        manifest = {"name": "Notes", "version": version, "update_url": store}
+        text = json.dumps({**manifest, "permissions": permissions})
+        (folder / "manifest.json").write_text(text, encoding="utf-8")
+
+    try:
+        update("1.0", ["storage"])
+        listed = json.dumps({"extensions": {"settings": states}})
+        (profile / "Preferences").write_text(listed, encoding="utf-8")
+        first = _extension_look()
+        assert f"Chrome/Profile 97/{ours}" in first["changed"]
+        assert any(str(away) in text for text in first["outside"])
+        assert first["skipped"] == []
+        before = len(_alerts("PRH-WIN-017"))
+        update("1.1", ["storage", "debugger"])
+        (alerted,) = _extension_look()["alerted"]
+        assert alerted["key"] == f"Chrome/Profile 97/{ours}"
+        assert "control every tab" in alerted["why"]
+        deadline = time.monotonic() + 30
+        while len(_alerts("PRH-WIN-017")) == before and time.monotonic() < deadline:
+            time.sleep(1)
+        assert len(_alerts("PRH-WIN-017")) == before + 1
+        assert _extension_look()["alerted"] == []  # alerted once
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)

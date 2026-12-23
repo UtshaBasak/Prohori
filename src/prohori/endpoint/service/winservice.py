@@ -37,11 +37,12 @@ import win32serviceutil
 from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
+from prohori.endpoint.extensions.read import Inventory
 from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.endpoint.sensors.winevent import WinEventSource, WinProbe
-from prohori.endpoint.service import acl
+from prohori.endpoint.service import acl, extensionwatch
 from prohori.endpoint.service.agentwatch import Profile, Reading, read_profile
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import (
@@ -151,6 +152,14 @@ def read_agent_files() -> Reading:
     return read_profile(profile)
 
 
+def read_extensions() -> extensionwatch.Look:
+    """The installing user's browser extensions, as the service reads them (read-only)."""
+    profile = installing_profile()
+    if profile is None:
+        return extensionwatch.Look(Inventory(), "no installing user's profile to look at")
+    return extensionwatch.read_profile(profile)
+
+
 def check_again(fix_id: str) -> Status | None:
     """Run one check of the checkup again, as the service sees it, after a fix."""
     try:
@@ -171,6 +180,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             verify=check_again,
             checkup=read_checkup,
             agent_files=read_agent_files,
+            extensions=read_extensions,
         )
 
     def open_server(core: ServiceCore) -> PipeServer:

@@ -35,7 +35,9 @@ SOURCE_WORDS = {
     Source.UNKNOWN: "from an unknown place",
 }
 
-#: Permissions worth telling: the risk, and what the extension can do with it.
+#: Permissions worth telling: the risk, and what the extension can do with it. The service keeps
+#: only the ones listed here that are not low (``extensionwatch.seen``): after an addition, it has
+#: to learn them for the extensions it knows before it alerts on them.
 PERMISSIONS: dict[str, tuple[Risk, str]] = {
     "debugger": (Risk.HIGH, "control every tab like a developer tool, passwords included"),
     "nativeMessaging": (Risk.HIGH, "talk to programs on this PC"),

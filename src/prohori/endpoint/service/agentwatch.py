@@ -40,15 +40,14 @@ import hashlib
 import json
 import os
 import stat
-import threading
-from collections.abc import Callable, Iterable
-from contextlib import AbstractContextManager
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
 from prohori.endpoint.content.injection import Sign
 from prohori.endpoint.guard import agentfiles
+from prohori.endpoint.service.looks import Looks
 from prohori.schema import Event
 
 RECORD_KIND = "agent_files"
@@ -58,8 +57,6 @@ TAMPERED = "prohori.agent_file.tampered"
 FIRST_DELAY = timedelta(minutes=3)
 #: How often it looks while the service runs.
 EVERY = timedelta(minutes=30)
-#: The shortest time between a finished look and one started on request.
-REQUEST_GAP = timedelta(seconds=30)
 #: At most this many project folders, files and folder levels are looked at.
 MAX_PROJECTS = 50
 MAX_FILES = 2000
@@ -69,10 +66,6 @@ _REPARSE = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT
 
 class RefusedError(Exception):
     """A path the service does not follow: a link, a reparse point, or one leading out."""
-
-
-class BusyError(Exception):
-    """A look is going on, or one finished a moment ago."""
 
 
 @dataclass(frozen=True)
@@ -119,8 +112,8 @@ def _final_path(fd: int, path: str) -> str:
     return final.removeprefix("\\\\?\\")
 
 
-def read_within(path: str, root: str) -> bytes | None:
-    """A plain file's bytes (up to :data:`agentfiles.MAX_BYTES`), ``None`` if it is missing.
+def read_within(path: str, root: str, limit: int = agentfiles.MAX_BYTES) -> bytes | None:
+    """A plain file's bytes (up to ``limit``), ``None`` if it is missing.
 
     ``root`` is the real path of the folder the file must be in. Raises :class:`RefusedError` for a
     link or reparse point, a file with more than one name, or one whose open handle is not
@@ -144,8 +137,8 @@ def read_within(path: str, root: str) -> bytes | None:
         if not _inside(_final_path(fd, path), root):
             raise RefusedError(path)
         chunks, size = [], 0
-        while size < agentfiles.MAX_BYTES:
-            chunk = os.read(fd, agentfiles.MAX_BYTES - size)
+        while size < limit:
+            chunk = os.read(fd, limit - size)
             if not chunk:
                 break
             chunks.append(chunk)
@@ -421,31 +414,20 @@ def tampered_event(path: str, why: str, after: Seen | None, at: datetime) -> Eve
 
 
 @dataclass
-class AgentWatch:
+class AgentWatch(Looks[Reading]):
     """The looks of one service run."""
 
-    look: Callable[[], Reading]
-    record: Callable[[dict[str, Any]], str]
-    feed: Callable[[list[Event]], None]
-    lock: AbstractContextManager[Any]
-    clock: Callable[[], datetime]
     every: timedelta = EVERY
     first_delay: timedelta = FIRST_DELAY
-    request_gap: timedelta = REQUEST_GAP
+
+    what = "the agent files"
+    thread_name = "prohori-agent-files"
 
     def __post_init__(self) -> None:
-        self.started = self.clock()
+        super().__post_init__()
         #: The files as last recorded; ``None`` until a look was ever recorded.
         self.known: dict[str, Seen] | None = None
         self.refused: list[str] = []
-        self.latest: dict[str, Any] | None = None
-        self.last_look: datetime | None = None
-        self.looked_since_start = False
-        self.stopping = False
-        self._running: str | None = None
-        self._finished: datetime | None = None
-        self._thread: threading.Thread | None = None
-        self._guard = threading.Lock()
 
     def load(self, records: Iterable[dict[str, Any]]) -> None:
         """Replay the audit log: the files as the last records left them."""
@@ -467,68 +449,13 @@ class AgentWatch:
             if "error" not in data:
                 self.known = known
 
-    @property
-    def running(self) -> str | None:
-        return self._running
-
-    def due(self, now: datetime) -> str | None:
-        if self._running is not None or self.stopping:
-            return None
-        if not self.looked_since_start:
-            return "start" if now - self.started >= self.first_delay else None
-        if self.last_look is not None and now - self.last_look >= self.every:
-            return "every"
-        return None
-
-    def tick(self, now: datetime) -> None:
-        trigger = self.due(now)
-        if trigger is not None:
-            self.start(trigger)
-
-    def request(self) -> dict[str, Any]:
-        if self._running is not None:
-            msg = "a look at the agent files is running; ask again when it has finished"
-            raise BusyError(msg)
-        if self._finished is not None and self.clock() - self._finished < self.request_gap:
-            seconds = int(self.request_gap.total_seconds())
-            msg = f"the agent files were looked at less than {seconds} s ago; that look is shown"
-            raise BusyError(msg)
-        self.start("request")
-        return {"running": "request"}
-
-    def start(self, trigger: str) -> None:
-        with self._guard:
-            if self._running is not None or self.stopping:
-                return
-            self._running = trigger
-            self.looked_since_start = True
-            self._thread = threading.Thread(
-                target=self.run, args=(trigger,), name="prohori-agent-files", daemon=True
-            )
-            self._thread.start()
-
-    def run(self, trigger: str) -> None:
-        """Read (no lock), then compare, record and alert (under the core's lock)."""
-        self._running = trigger
-        self.looked_since_start = True
-        try:
-            try:
-                reading = self.look()
-            except Exception as failure:  # a failed read is recorded, never a failed service
-                reading = Reading({}, [], f"{type(failure).__name__}: {str(failure)[:200]}")
-            with self.lock:
-                if not self.stopping:
-                    self._finish(trigger, reading)
-        finally:
-            self._running = None
-            self._finished = self.clock()
+    def _failed(self, error: str) -> Reading:
+        return Reading({}, [], error)
 
     def _finish(self, trigger: str, reading: Reading) -> None:
         at = self.clock()
         if reading.error is not None:
-            self.record({"trigger": trigger, "error": reading.error})
-            self.last_look = at
-            self.latest = {"time": at.isoformat(), "trigger": trigger, "error": reading.error}
+            self._record_error(trigger, reading.error)
             return
         baseline = self.known is None
         known = self.known or {}
@@ -571,15 +498,6 @@ class AgentWatch:
         }
         if events:
             self.feed(events)
-
-    def stop(self) -> None:
-        """No look records anything from now on (call under the core's lock)."""
-        self.stopping = True
-
-    def wait(self, timeout: float | None = None) -> None:
-        thread = self._thread
-        if thread is not None:
-            thread.join(timeout)
 
     def status(self) -> dict[str, Any]:
         latest = self.latest or {}

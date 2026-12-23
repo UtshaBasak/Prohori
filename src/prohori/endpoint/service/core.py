@@ -33,6 +33,8 @@ point takes one lock, because those calls come from different threads.
   and alerts when Prohori's hook is removed or hidden instructions appear
   (:mod:`prohori.endpoint.service.agentwatch`). ``agent_files`` (any user) shows the last look;
   ``agent_files_run`` (any user) asks for a new one.
+- **Browser extensions** (step 58c): the same for the user's extensions, every hour
+  (:mod:`prohori.endpoint.service.extensionwatch`; ``extensions``, ``extensions_run``).
 - **The policy file is the only source of truth.** Changing the mode or an allow entry means
   editing the policy file (which only administrators can change) and asking for a reload; an
   invalid file is refused and the policy in force stays.
@@ -68,11 +70,13 @@ from prohori.endpoint.policy import (
     load_policy,
 )
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
-from prohori.endpoint.service import agentwatch
+from prohori.endpoint.service import agentwatch, extensionwatch
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.checkups import Checkups
+from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
+from prohori.endpoint.service.looks import BusyError as LookBusyError
 from prohori.endpoint.service.protocol import (
     PROTOCOL_VERSION,
     Caller,
@@ -170,6 +174,8 @@ class ServiceCore:
         checkup_options: dict[str, Any] | None = None,
         agent_files: Callable[[], Reading] | None = None,
         agent_files_options: dict[str, Any] | None = None,
+        extensions: Callable[[], extensionwatch.Look] | None = None,
+        extensions_options: dict[str, Any] | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -247,6 +253,17 @@ class ServiceCore:
                 **(agent_files_options or {}),
             )
             self.agent_watch.load(read_records(audit.directory))
+        self.extension_watch: ExtensionWatch | None = None
+        if extensions is not None:
+            self.extension_watch = ExtensionWatch(
+                extensions,
+                self._record_extensions,
+                self.feed,
+                self.lock,
+                machine.now,
+                **(extensions_options or {}),
+            )
+            self.extension_watch.load(read_records(audit.directory))
 
     def _record_hardening(self, data: dict[str, Any]) -> str:
         if self.checkups is not None and isinstance(data.get("fix"), str):
@@ -258,6 +275,15 @@ class ServiceCore:
 
     def _record_agent_files(self, data: dict[str, Any]) -> str:
         return self.audit.append(agentwatch.RECORD_KIND, data).time
+
+    def _record_extensions(self, data: dict[str, Any]) -> str:
+        return self.audit.append(extensionwatch.RECORD_KIND, data).time
+
+    @property
+    def _looks(self) -> tuple[Checkups | AgentWatch | ExtensionWatch, ...]:
+        """Everything the service looks at by itself."""
+        every = (self.checkups, self.agent_watch, self.extension_watch)
+        return tuple(runs for runs in every if runs is not None)
 
     def _verify_audit(self) -> Report:
         return verify(self.audit.directory, key=self.audit.key, copy_dir=self.audit.copy_dir)
@@ -273,12 +299,10 @@ class ServiceCore:
         running one ``timeout`` seconds to see that (not under the core's lock: the run takes it
         to finish)."""
         with self.lock:
-            for runs in (self.checkups, self.agent_watch):
-                if runs is not None:
-                    runs.stop()
-        for runs in (self.checkups, self.agent_watch):
-            if runs is not None:
-                runs.wait(timeout)
+            for runs in self._looks:
+                runs.stop()
+        for runs in self._looks:
+            runs.wait(timeout)
         self.wait_for_processes(timeout)
 
     # ------------------------------------------------------------------ life cycle
@@ -352,6 +376,8 @@ class ServiceCore:
             self.checkups.tick(now)
         if self.agent_watch is not None:
             self.agent_watch.tick(now)
+        if self.extension_watch is not None:
+            self.extension_watch.tick(now)
         if self.agent_firewall is not None and self.attribution is not None:
             self.agent_firewall.tick(now, list(self.attribution.roots.values()))
 
@@ -391,9 +417,8 @@ class ServiceCore:
     @_serialized
     def on_stop(self, reason: str) -> None:
         """The service is stopping (a user stop, a shutdown or a restart)."""
-        for runs in (self.checkups, self.agent_watch):
-            if runs is not None:
-                runs.stop()
+        for runs in self._looks:
+            runs.stop()
         if self.agent_firewall is not None:
             with self.lock:
                 self.agent_firewall.clear("the service stopped")
@@ -548,6 +573,9 @@ class ServiceCore:
             "sensors": self.sensor_status() if self.sensor_status is not None else None,
             "checkup": self.checkups.status() if self.checkups is not None else None,
             "agent_files": self.agent_watch.status() if self.agent_watch is not None else None,
+            "extensions": (
+                self.extension_watch.status() if self.extension_watch is not None else None
+            ),
             "agents": self._agents_status(),
         }
 
@@ -693,7 +721,25 @@ def _cmd_agent_files(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa
 def _cmd_agent_files_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     try:
         return _agent_watch(core).request()
-    except agentwatch.BusyError as error:
+    except LookBusyError as error:
+        raise CommandError(ErrorCode.FAILED, str(error)) from None
+
+
+def _extension_watch(core: ServiceCore) -> ExtensionWatch:
+    if core.extension_watch is None:
+        raise CommandError(ErrorCode.FAILED, "this service does not look at the extensions")
+    return core.extension_watch
+
+
+def _cmd_extensions(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    watch = _extension_watch(core)
+    return {"latest": watch.latest, **watch.status()}
+
+
+def _cmd_extensions_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    try:
+        return _extension_watch(core).request()
+    except LookBusyError as error:
         raise CommandError(ErrorCode.FAILED, str(error)) from None
 
 
@@ -715,4 +761,6 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "checkup_run": (_cmd_checkup_run, False),
     "agent_files": (_cmd_agent_files, False),
     "agent_files_run": (_cmd_agent_files_run, False),
+    "extensions": (_cmd_extensions, False),
+    "extensions_run": (_cmd_extensions_run, False),
 }

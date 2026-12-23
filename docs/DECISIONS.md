@@ -4989,4 +4989,26 @@ are signed, undocumented and rewritten while the browser runs.
 
 **Consequences.** The block needs the service and holds for every user of the PC. That the browsers follow the list
 is taken from the documentation (Brave is built on Chromium); the live test proves the registry change and its undo, not the browser. The periodic
-look by the service is part C.
+look by the service is part C (ADR-0107).
+
+## ADR-0107: The service looks at the browser extensions (step 58, part C)
+
+**Context.** A hijacked extension arrives as an update the browser installs by itself. `prohori extensions check`
+notices it only when somebody runs it.
+
+**Decision.**
+
+- **An hourly look by the service,** at the installing user's profiles, compared by the same code as `check`.
+  Browsers look for updates every few hours, so an hour is often enough.
+- **One rule, PRH-WIN-017, medium.** It says what the extension could do; whether it does harm is for a person to see.
+- **SYSTEM reads nothing outside the profile.** The browser's list names the folder of each extension, and the user, or
+  malware running as the user, can write that list. The path is judged as text before anything is opened, so that a
+  path to another computer is never signed in to; then no part of it may be a link, and the opened file must really be
+  inside. `check`, which runs as the user, still follows it.
+- **The baseline is in the audit log,** in several records when it is long, not in the user's `~/.prohori`.
+- **Better late than wrong.** A profile whose list cannot be read right now is not compared. An extension that is gone
+  stays known, and one that another profile of the browser already has is not new.
+- **The timing of such looks is shared code** with the look at the AI agent's files.
+
+**Consequences.** Extensions outside the profile, portable browsers and other users' profiles are not watched. An update
+that turns bad without asking for more is not noticed.

@@ -31,6 +31,7 @@ from prohori.endpoint.checkup.fixes import Hardener, Verify
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.service.agentwatch import Reading
 from prohori.endpoint.service.core import ServiceCore
+from prohori.endpoint.service.extensionwatch import Look
 from prohori.endpoint.service.layout import Layout
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
 from prohori.schema import Event
@@ -204,6 +205,7 @@ def open_core(
     verify: Verify | None = None,
     checkup: Callable[[], Facts] | None = None,
     agent_files: Callable[[], Reading] | None = None,
+    extensions: Callable[[], Look] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -230,6 +232,7 @@ def open_core(
             verify=verify,
             checkup=checkup,
             agent_files=agent_files,
+            extensions=extensions,
             attribution=Attribution(machine),
         )
     except BaseException:

@@ -93,6 +93,7 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1098.007": Technique(
         "Additional Local or Domain Groups", ("attack.persistence", "attack.privilege_escalation")
     ),
+    "attack.t1176.001": Technique("Browser Extensions", ("attack.persistence",)),
     "attack.t1110": Technique("Brute Force", ("attack.credential_access",)),
     "attack.t1110.001": Technique("Password Guessing", ("attack.credential_access",)),
     "attack.t1110.003": Technique("Password Spraying", ("attack.credential_access",)),
