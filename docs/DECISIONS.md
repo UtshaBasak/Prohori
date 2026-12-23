@@ -5032,5 +5032,5 @@ got it, and opening it tells its sender that somebody did.
   ending that is missing makes the shown site too short by one part; it hides no finding about the name.
 - **"Nothing odd found" always says that this does not mean safe,** since most phishing sites have names that mean nothing.
 
-**Consequences.** Few false alarms (0.1 % of ordinary sites), and few catches by name alone (about 6 % of reported phishing
+**Consequences.** Few false alarms (0.1 % of ordinary sites), and few catches by name alone (5 to 6 % of reported phishing
 sites). Whole messages, and links an AI agent wants to open, are part B; downloaded programs are part C.
