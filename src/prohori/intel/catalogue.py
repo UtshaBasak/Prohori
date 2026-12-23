@@ -97,10 +97,8 @@ BUILTIN: dict[str, ListSource] = {
         ListSource(
             name="phishing-database",
             type=ListType.DOMAIN,
-            urls=(
-                "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/"
-                "master/phishing-domains-ACTIVE.txt",
-            ),
+            # The project serves its files from its own site; the repository no longer holds them.
+            urls=("https://phish.co.za/latest/phishing-domains-ACTIVE.txt",),
             parse=_domains,
             title="Phishing.Database active phishing domains",
             category="phishing domain",

@@ -5012,3 +5012,25 @@ notices it only when somebody runs it.
 
 **Consequences.** Extensions outside the profile, portable browsers and other users' profiles are not watched. An update
 that turns bad without asking for more is not noticed.
+
+## ADR-0108: Links are judged by their address, offline (step 59, part A)
+
+**Context.** People and AI agents are sent links that look like a known site's. Services that look a link up learn who
+got it, and opening it tells its sender that somebody did.
+
+**Decision.**
+
+- **The address alone, offline.** No request for the link, no unshortening. Lists the user downloaded are used when
+  they are there; the command says so when there are none.
+- **Read like a browser.** Backslashes, line breaks, percent signs, wide letters, numbers for addresses and `xn--` names
+  are resolved first; otherwise the check judges another site than the one that opens.
+- **A short list of often imitated sites, chosen by hand,** and not a ranking. More names mean more false alarms, and
+  rankings come with terms or without a licence. The list does not say that a site is safe.
+- **A typing slip counts only for names of six letters and more,** two slips from twelve. A well-known name inside another
+  name counts next to a word like `login`, or where names cost little or nothing.
+- **The endings of names are a small table,** not the Public Suffix List, which would be another file to keep current. An
+  ending that is missing makes the shown site too short by one part; it hides no finding about the name.
+- **"Nothing odd found" always says that this does not mean safe,** since most phishing sites have names that mean nothing.
+
+**Consequences.** Few false alarms (0.1 % of ordinary sites), and few catches by name alone (5 to 6 % of reported phishing
+sites). Whole messages, and links an AI agent wants to open, are part B; downloaded programs are part C.

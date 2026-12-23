@@ -102,7 +102,7 @@ class TestCommands:
         assert code == 1  # 404 from the fake server
         [result] = json.loads(out)
         assert result["status"] == "failed"
-        assert result["message"] == "raw.githubusercontent.com: HTTP 404"
+        assert result["message"] == "phish.co.za: HTTP 404"
 
     def test_unknown_list_is_a_usage_error(self, served: list[str]) -> None:
         code, _, err = run("intel", "update", "openphish")

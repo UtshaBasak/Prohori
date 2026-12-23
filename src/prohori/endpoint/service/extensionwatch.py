@@ -25,7 +25,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from prohori.endpoint.extensions.history import Change, differences
 from prohori.endpoint.extensions.model import ALL_SITES, PERMISSIONS, Extension, Risk
@@ -185,8 +185,8 @@ class ExtensionWatch(Looks[Look]):
     every: timedelta = EVERY
     first_delay: timedelta = FIRST_DELAY
 
-    what = "the browser extensions"
-    thread_name = "prohori-extensions"
+    what: ClassVar[str] = "the browser extensions"
+    thread_name: ClassVar[str] = "prohori-extensions"
 
     def __post_init__(self) -> None:
         super().__post_init__()

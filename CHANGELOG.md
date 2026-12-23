@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `prohori url check URL` (ADR-0108) says which site a link really goes to and what is odd about it: names that
+  imitate a well-known site, addresses that hide their goal, programs that look like documents. Offline; the
+  link is not opened.
 - `prohori extensions block ID` and `unblock ID` (ADR-0106) switch an extension off in Chrome, Edge or
   Brave through the browser's own policy list, and take exactly that back; `extensions blocked` lists the
   blocks in effect. The service makes the change behind the administrator prompt.
@@ -37,6 +40,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `prohori intel update phishing-database` failed since the project moved its files; it now gets them from the
+  project's new address.
 - Listing Prohori's firewall rules no longer fails when one of them is removed at that moment.
 
 ## [1.4.0] - 2026-12-23

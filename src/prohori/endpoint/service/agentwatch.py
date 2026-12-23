@@ -43,7 +43,7 @@ import stat
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from prohori.endpoint.content.injection import Sign
 from prohori.endpoint.guard import agentfiles
@@ -420,8 +420,8 @@ class AgentWatch(Looks[Reading]):
     every: timedelta = EVERY
     first_delay: timedelta = FIRST_DELAY
 
-    what = "the agent files"
-    thread_name = "prohori-agent-files"
+    what: ClassVar[str] = "the agent files"
+    thread_name: ClassVar[str] = "prohori-agent-files"
 
     def __post_init__(self) -> None:
         super().__post_init__()
