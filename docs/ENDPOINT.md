@@ -2368,7 +2368,7 @@ An address is read as a browser reads it, which other programs often do not: `ht
 
 - 0.1 % of 8,000 sites picked from the ranks 20,000 to 100,000 of the most visited (Tranco) need a closer look by
   mistake, and 0.3 % of the first 20,000.
-- Only about 6 % of 20,000 reported phishing sites are noticed by their name. Most stand on free hosting under names that
+- Only 5 to 6 % of 20,000 reported phishing sites are noticed by their name. Most stand on free hosting under names that
   mean nothing. **So "nothing odd found" does not mean safe.** `prohori intel update phishing-database` gets a list
   of some 390,000 reported sites, which `url check` then uses; new sites are missing from any list.
 
