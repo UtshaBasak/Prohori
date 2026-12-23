@@ -33,6 +33,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori agents check`](#prohori-agents) | Which AI agents and AI apps are on this PC and what in their setup is risky; read-only |
 | [`prohori agents fix ID` / `--undo FIX` / `--list`](#prohori-agents) | Fix one finding after showing the change and asking; every fix can be undone |
 | [`prohori agents sessions` / `session ID`](#prohori-agents) | What each AI agent session did: files changed, commands, refusals, hosts, and how to put things back; `-f html` or `pdf` exports one; read-only |
+| [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard destinations`](#prohori-guard) | The hosts agents' commands connected to, per session, from the audit log |
@@ -503,6 +504,17 @@ since, or whose copy is gone) and what cannot be undone, then asks at your termi
 piped in is refused). `--dry-run` stops after the list. The rollback is snapshotted first, so it
 can be undone. Exit codes: `0` everything Prohori could plan was put back (the list of
 what it cannot undo still applies), `1` something was left or failed, `2` no such session, `4` not confirmed. See [ENDPOINT.md](ENDPOINT.md#rolling-a-session-back).
+
+## `prohori drill`
+
+```bash
+prohori drill agents [-f table|json]
+```
+
+`agents` tests the guard's hook in your Claude Code settings with harmless descriptions of agent
+attacks and shows what it answers. Nothing described is carried out, and nothing is left behind.
+Exit codes: `0` the hook is in place and answered every case as it should, `3` it is missing or a
+case got through. See [ENDPOINT.md](ENDPOINT.md#testing-your-own-set-up).
 
 ## `prohori enrich`
 
