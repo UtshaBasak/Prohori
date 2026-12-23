@@ -2,27 +2,25 @@
 # Copyright (c) 2026 Utsha Basak
 """``prohori check-pc``: has my PC been hacked? Looks back over Windows' own logs (step 60a)."""
 
+import io
 import json
 import os
 import sys
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from pathlib import Path
+from typing import Annotated
 
 import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
-from prohori.endpoint.lookback.logs import Coverage, Finding, History, Report, Verdict, look_back
+from prohori.endpoint.lookback.logs import History, Verdict, look_back
 from prohori.endpoint.lookback.places import Places, judge
+from prohori.endpoint.lookback.render import as_bundle, as_dict, as_page, as_text
+from prohori.endpoint.lookback.words import Language
 from prohori.endpoint.os.provenance import check_signature
-from prohori.endpoint.sensors.hub import ChannelState
 from prohori.parsers import sanitize
 
-ANSWERS = {
-    Verdict.SIGNS: "There are signs of an attack.",
-    Verdict.LOOK: "Nothing certain, but there are things worth a look.",
-    Verdict.NOTHING: "Nothing suspicious was found in what Windows recorded.",
-}
 LOOKED_AT = (
     "Run keys",
     "Startup folders",
@@ -32,12 +30,6 @@ LOOKED_AT = (
     "Hosts file",
     "Defender's exclusions",
 )
-HEADINGS = {Verdict.SIGNS: "Signs of an attack", Verdict.LOOK: "Worth a look"}
-_STATES = {
-    ChannelState.DENIED: "not read: needs administrator rights",
-    ChannelState.MISSING: "not on this PC",
-    ChannelState.DISABLED: "turned off in Windows",
-}
 
 
 def open_history() -> History:
@@ -68,6 +60,16 @@ def check_pc_command(
     output: Annotated[
         OutputFormat, typer.Option("--format", "-f", help="Output format.")
     ] = OutputFormat.TABLE,
+    language: Annotated[
+        Language, typer.Option("--language", "-l", help="en (English) or bn (Bangla).")
+    ] = Language.EN,
+    page: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Also save the answer as a page (HTML).")
+    ] = None,
+    bundle: Annotated[
+        Path | None,
+        typer.Option("--bundle", help="Save a ZIP file for somebody who helps you."),
+    ] = None,
 ) -> None:
     """Has my PC been hacked? Looks back over what Windows itself recorded, and at the places where
     attackers hide, and says in plain words what is suspicious and what to do. Only reads; nothing
@@ -75,6 +77,10 @@ def check_pc_command(
     something was found."""
     from prohori.endpoint.scenario import builtin
 
+    for path in (page, bundle):
+        if path is not None and path.exists():
+            typer.echo(f"error: {sanitize(str(path))} exists; choose another name", err=True)
+            raise typer.Exit(ExitCode.USAGE)
     history = open_history()
     typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
     report = look_back(history, builtin(), datetime.now(UTC), days)
@@ -84,104 +90,29 @@ def check_pc_command(
     report.not_read = places.not_read
     report.sort()
     if output is OutputFormat.JSON:
-        typer.echo(json.dumps(_as_dict(report), indent=2))
+        typer.echo(json.dumps(as_dict(report), indent=2))
     else:
-        _show(report, days)
+        if language is Language.BN and isinstance(sys.stdout, io.TextIOWrapper):
+            # Into a file or another program, Windows would write an encoding without Bangla.
+            sys.stdout.reconfigure(encoding="utf-8")
+        typer.echo(as_text(report, days, language))
+    if page is not None:
+        _save(page, as_page(report, days, language).encode())
+    if bundle is not None:
+        _save(bundle, as_bundle(report, days))
     if report.verdict is not Verdict.NOTHING:
         raise typer.Exit(ExitCode.ALERTS_FOUND)
 
 
-def _day(moment: datetime) -> str:
-    local = moment.astimezone()
-    return f"{local.day} {local:%B %Y}"
-
-
-def _show(report: Report, days: int) -> None:
-    typer.echo(ANSWERS[report.verdict])
-    for verdict, heading in HEADINGS.items():
-        found = [f for f in report.findings if f.verdict is verdict]
-        if found:
-            typer.echo(f"\n{heading}")
-        for finding in found:
-            _show_finding(finding)
-    typer.echo(f"\nHow far back this looks ({days} days were asked for)")
-    for coverage in report.coverage:
-        typer.echo(sanitize(f"  {_covered(coverage, report)}"))
-    if report.places:
-        typer.echo("\nPlaces where attackers hide")
-        for place in report.places:
-            typer.echo(f"  {place}: {report.not_read.get(place, 'looked at')}")
-    denied = any(c.state is ChannelState.DENIED for c in report.coverage)
-    if denied:
-        typer.echo(
-            "\nTo include what needs administrator rights, run this in an administrator prompt."
-        )
-    typer.echo(
-        "\nThis cannot prove that a PC is clean: attackers can empty logs, and Windows does not "
-        "record everything."
-    )
-
-
-def _show_finding(finding: Finding) -> None:
-    times = "once" if finding.count == 1 else f"{finding.count} times"
-    if finding.first is None or finding.last is None:
-        when = f" ({finding.count})" if finding.count > 1 else ""
-    else:
-        first, last = _day(finding.first), _day(finding.last)
-        span = f"on {last}" if first == last else f"between {first} and {last}"
-        when = f" ({times}, {span})"
-    typer.echo(f"  - {finding.what}{when}")
-    for example in finding.examples:
-        typer.echo(sanitize(f"      {example}"))
-    typer.echo(f"      {finding.advice}")
-
-
-def _covered(coverage: Coverage, report: Report) -> str:
-    name = coverage.log.removeprefix("Microsoft-Windows-").removesuffix("/Operational")
-    if coverage.state is not ChannelState.READING:
-        return f"{name}: {_STATES.get(coverage.state, coverage.note or 'could not be read')}"
-    if coverage.oldest is None:
-        return f"{name}: empty"
-    start = max(coverage.oldest, report.since)
-    if coverage.cut_at is not None:
-        start = max(start, coverage.cut_at)
-    text = f"{name}: back to {_day(start)}"
-    if coverage.cut_at is not None:
-        return f"{text} (more records than can be read)"
-    return text if start == report.since else f"{text} (Windows kept no older records)"
-
-
-def _as_dict(report: Report) -> dict[str, Any]:
-    def text(moment: datetime | None) -> str | None:
-        return moment.isoformat() if moment else None
-
-    return {
-        "verdict": report.verdict.value,
-        "since": text(report.since),
-        "until": text(report.until),
-        "findings": [
-            {
-                "verdict": f.verdict.value,
-                "kind": f.kind,
-                "what": f.what,
-                "advice": f.advice,
-                "count": f.count,
-                "first": text(f.first),
-                "last": text(f.last),
-                "examples": list(f.examples),
-            }
-            for f in report.findings
-        ],
-        "places": {p: report.not_read.get(p, "looked at") for p in report.places},
-        "logs": [
-            {
-                "log": c.log,
-                "state": c.state.value,
-                "oldest": text(c.oldest),
-                "records": c.records,
-                "cut_at": text(c.cut_at),
-                "note": c.note,
-            }
-            for c in report.coverage
-        ],
-    }
+def _save(path: Path, content: bytes) -> None:
+    """Write a new file; one that exists is never replaced."""
+    try:
+        with path.open("xb") as file:
+            file.write(content)
+    except FileExistsError:
+        typer.echo(f"error: {sanitize(str(path))} exists; choose another name", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    except OSError as error:
+        typer.echo(f"error: {sanitize(str(path))} cannot be written ({error.strerror})", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    typer.echo(f"wrote {sanitize(str(path))}", err=True)

@@ -599,11 +599,12 @@ held one run. See [ENDPOINT.md](ENDPOINT.md#downloaded-programs).
 ## `prohori check-pc`
 
 ```bash
-prohori check-pc [--days N] [-f table|json]
+prohori check-pc [--days N] [-l en|bn] [-o PAGE.html] [--bundle FILE.zip] [-f table|json]
 ```
 
-Looks back over what Windows itself recorded (30 days, or as far as Windows kept it) and answers in plain words. Only
-reads, and sends nothing anywhere. In an administrator prompt it also reads the security log. Exit codes: `0` nothing
+Looks back over what Windows itself recorded (30 days, or as far as Windows kept it) and at the places where attackers
+hide, and answers in plain words. `-l bn` answers in Bangla. `-o` also saves the answer as a page, and `--bundle` a ZIP
+file for somebody who helps you; neither replaces a file that exists. Only reads your PC, and sends nothing anywhere. In an administrator prompt it also reads the security log. Exit codes: `0` nothing
 suspicious, `3` something was found. See [ENDPOINT.md](ENDPOINT.md#has-my-pc-been-hacked).
 
 ## `prohori enrich`

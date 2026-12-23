@@ -2451,6 +2451,8 @@ ADR-0111), and gives one of three answers: signs of an attack, things worth a lo
 ```bash
 prohori check-pc              # the last 30 days; use an administrator prompt to include the security log
 prohori check-pc --days 90
+prohori check-pc -l bn        # in Bangla
+prohori check-pc -o answer.html --bundle for-my-helper.zip
 ```
 
 ```text
@@ -2477,6 +2479,14 @@ How far back this looks (30 days were asked for)
   and it does not record everything. The answer always says how far back each log went.
 - **Honest causes are named,** and only what ordinary use hardly ever causes is called a sign of an attack.
 - It only reads, and nothing leaves your PC. On a development PC it took about 2 seconds without administrator rights.
+
+**In Bangla, and for a helper** (step 60c, ADR-0113). `-l bn` gives the answer in Bangla; names of menus and programs stay
+as Windows writes them. `-o` saves it as a page that needs no internet. `--bundle` makes a ZIP file for somebody who
+helps you: the report in both languages, the same as JSON, and only the Windows records behind the findings.
+
+- Recognised passwords and keys are replaced. **Names of accounts, computers and files, commands and network addresses stay in
+  the bundle,** since a helper needs them. Look at the report first, and give the file only to somebody you trust.
+- Nothing is sent anywhere, and a file that exists is never replaced.
 
 **The places where attackers hide** (step 60b, ADR-0112) are looked at too, as they are now:
 

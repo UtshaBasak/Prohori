@@ -36,6 +36,8 @@ from prohori.schema import Alert, Event
 MAX_EVENTS = 30_000
 #: The logs a finding below comes from. The others are not read, nor said to be checked.
 LOGS = tuple(c for c in CHANNELS if c.name not in {POWERSHELL_CHANNEL, TASK_CHANNEL})
+#: Records kept for each finding, the newest.
+MAX_RECORDS = 100
 #: Examples told with a finding.
 MAX_EXAMPLES = 5
 
@@ -90,6 +92,8 @@ class Report:
     #: Other places looked at (step 60b), and why some could not be read.
     places: tuple[str, ...] = ()
     not_read: dict[str, str] = field(default_factory=dict)
+    #: The records behind each finding from a log, by its kind, as Windows renders them.
+    records: dict[str, list[str]] = field(default_factory=dict)
 
     def sort(self) -> None:
         """The most serious first, then the most recent."""
@@ -198,6 +202,7 @@ def look_back(
     """Read the logs of the last ``days`` days and say what they show."""
     report = Report(now - timedelta(days=days), now)
     parser, events = WindowsSecurityParser(), []
+    rendered: dict[str, str] = {}
     for channel in channels:
         coverage, records = _read(history, channel, report.since)
         report.coverage.append(coverage)
@@ -208,11 +213,17 @@ def look_back(
                 continue
             if event is not None and report.since <= event.timestamp <= now:
                 events.append(event)
+                rendered[event.id] = record.xml
     events.sort(key=lambda e: (e.timestamp, e.id))
     known = [r for r in rules if r.id in _RULES]
     engine = RuleEngine(known, reference_time=now, ordered=True)
     alerts = list(engine.run(events))
-    report.findings = [*_from_alerts(alerts), *_from_events(events)]
+    noticed, behind = _from_events(events)
+    report.findings = [*_from_alerts(alerts), *noticed]
+    for alert in alerts:
+        behind.setdefault(alert.detector_id, []).extend(alert.event_ids)
+    for kind, ids in behind.items():
+        report.records[kind] = [rendered[i] for i in dict.fromkeys(ids)][-MAX_RECORDS:]
     report.sort()
     return report
 
@@ -262,8 +273,8 @@ def _who(alert: Alert) -> str:
     return " from ".join(dict.fromkeys(parts))
 
 
-def _from_events(events: Iterable[Event]) -> list[Finding]:
-    """What no rule covers, because on its own it is no alert."""
+def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list[str]]]:
+    """What no rule covers, because on its own it is no alert; and the events behind it."""
     threats, services = [], []
     for event in events:
         if event.event.action == "defender.malware.detected":
@@ -294,7 +305,8 @@ def _from_events(events: Iterable[Event]) -> list[Finding]:
                 "know this program.",
             )
         )
-    return findings
+    behind = {"defender-found": threats, "odd-service": services}
+    return findings, {k: [e.id for e, _text in found] for k, found in behind.items() if found}
 
 
 def _group(found: list[tuple[Event, str]], kind: str, what: str, advice: str) -> Finding:
