@@ -862,7 +862,8 @@ def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Se
 
     from prohori.endpoint import decoys
 
-    folder = Path.home() / f"prohori-decoy-live-{os.getpid()}"
+    # The name must not hold the decoys' marker, or creating the folder is an alert itself.
+    folder = Path.home() / f"prohori-rewrite-live-{os.getpid()}"
     files = folder / "files"
     files.mkdir(parents=True)
     (folder / "rewrite.py").write_text(REWRITER, encoding="utf-8")
@@ -874,8 +875,10 @@ def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Se
 
     before = len(alerts())
     decoys.place(files)
+    decoys.remove(files)
+    decoys.place(files)
     time.sleep(5)
-    assert len(alerts()) == before, "placing the decoys raised an alert"
+    assert len(alerts()) == before, "placing or removing the decoys raised an alert"
     old_policy = (
         DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
         if DEFAULT_LAYOUT.policy_file.exists()
