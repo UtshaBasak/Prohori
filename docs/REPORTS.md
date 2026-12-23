@@ -75,7 +75,7 @@ prohori report samples/incidents/INC-50346218c2074354.json -f pdf -o report.pdf
 6. **Evidence:** each alert with its rule, time range, explanation and up to 10 event ids.
 7. **ATT&CK mapping:** tactics with their techniques, and the ATT&CK version.
 8. **Score breakdown:** every component and the total (see [INCIDENTS.md](INCIDENTS.md#score)).
-9. **Recommended actions** from the runbooks. Prohori only recommends; it never acts.
+9. **Recommended actions** from the runbooks. A report only recommends; it changes nothing.
 10. **Confidence and limitations.**
 11. **Appendix:** rules fired (with the SHA-256 of each rule file), input files (name, parser,
     events, bytes, SHA-256), the versions that built the incident and rendered the report, the

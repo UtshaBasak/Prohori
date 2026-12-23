@@ -4,7 +4,7 @@ What Prohori protects, who might attack it, how, and what stops them. Every cont
 exists in the code, with the file it lives in. The residual risks are the ones the other
 documents already admit. To report a problem, see [SECURITY.md](../SECURITY.md).
 
-Reviewed for v1.0.1 on 2026-11-03.
+Reviewed for v1.5.0 on 2026-12-23.
 
 ## Contents
 
@@ -27,8 +27,12 @@ addresses with outside services, and writes reports. Optional parts:
 - an LLM analyst that gives a redacted incident to a model: Gemini, an OpenAI-compatible server
   or a local Ollama model.
 
-It runs as the user who starts it, on that user's machine, and never blocks, disables or changes
-anything outside its own output.
+The command line runs as the user who starts it, on that user's machine. The log toolkit changes nothing outside its
+own output.
+
+**On a Windows PC** Prohori can also act. A background service (installed on purpose, running as SYSTEM) watches events and
+acts only under the policy file or at the user's word; hooks check what AI coding agents do before it runs. What the service
+defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is about attacks on Prohori itself.
 
 ## Assets
 
@@ -41,6 +45,8 @@ anything outside its own output.
 | Detection results | An analyst acts on them; a hidden or invented finding misleads |
 | The enrichment cache and the warehouse | Local copies of third-party data and of events |
 | The released package and image | Installed by other people |
+| The Windows service | It runs as SYSTEM: whoever controls it controls the PC |
+| The policy, the audit log and its key | They decide what Prohori does, and show what it did |
 
 ## Trust boundaries
 
@@ -65,6 +71,8 @@ anything outside its own output.
    the host.
 7. **The supply chain.** Dependencies, container base images, GitHub Actions and the release
    pipeline.
+8. **The Windows service.** Programs of ordinary users talk to a process that runs as SYSTEM.
+9. **AI coding agents.** The guard judges what an agent proposes; the agent may have been misled by what it read.
 
 ## Threats and controls
 
@@ -109,7 +117,7 @@ anything outside its own output.
 | Tool misuse | Three read-only tools, a call limit, argument and result caps (`llm/tools.py`) |
 | Measured, not assumed | 30-case evaluation with 8 injection cases ([LLM_ANALYST.md](LLM_ANALYST.md#evaluation)) |
 
-### Output consumers (boundary 4)
+### Output consumers (boundary 5)
 
 | Threat | Controls |
 | -------- | ---------- |
@@ -118,7 +126,7 @@ anything outside its own output.
 | Spreadsheet formula injection in CSV | Cells starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed (`reports/render.py`) |
 | Personal data in shared reports | `--redact` / `--redact-ips` replace values with keyed pseudonyms and fail closed if any remains (`reports/redact.py`) |
 
-### The Docker stack (boundary 5)
+### The Docker stack (boundary 6)
 
 | Threat | Controls |
 | -------- | ---------- |
@@ -127,7 +135,7 @@ anything outside its own output.
 | A compromised stage | Prohori's containers run as a non-root user with memory limits; Grafana reads the warehouse through a read-only role (`pipeline/postgres/warehouse-init.sql`) |
 | Tampered images | Every image pinned by digest |
 
-### Supply chain (boundary 6)
+### Supply chain (boundary 7)
 
 | Threat | Controls |
 | -------- | ---------- |
@@ -138,15 +146,41 @@ anything outside its own output.
 | Tampered releases | PyPI trusted publishing (no stored token) with PyPI attestations, a TestPyPI rehearsal, a signed provenance attestation for the wheel and sdist (from 1.0.1, attached to the GitHub release) and for the container image (`gh attestation verify`) |
 | Unknown release contents | CycloneDX SBOMs of the package's dependencies and of the image, attested and attached to each release (from 1.1, ADR-0042) |
 
+### The Windows service (boundary 8)
+
+| Threat | Controls |
+| -------- | ---------- |
+| A program sends the service commands | Only SYSTEM, administrators and the user who installed it may connect, never over the network; who calls is read from the caller's own token (`endpoint/service/pipe.py`). Commands that act or weaken protection need an elevated caller (`endpoint/service/core.py`, `COMMANDS`) |
+| A command points the service at a file of the caller's choice | No request names a file or folder; `contain` names processes by id and start time (`endpoint/service/protocol.py`, `contain.py`). Requests are at most 64 KiB |
+| A program pretends to be the service | The client checks that the process behind the pipe is the installed service before it sends anything (`endpoint/service/pipe.py`) |
+| A user's files run as administrator | The administrator prompt starts only Prohori's own executable, never the user's Python; it reports back by exit code alone (`endpoint/service/admin.py`). Installed files can only be changed by administrators |
+| Prohori is turned against the PC | Observe mode by default; Windows' own programs, Defender and Prohori are never touched; more than 10 actions in a minute stop acting; blocks on the network end by themselves; the undo is written before the action (`endpoint/response/`) |
+| Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |
+
+### AI coding agents (boundary 9)
+
+| Threat | Controls |
+| -------- | ---------- |
+| An agent hides a command in quoting, nested shells or encodings | Commands are parsed and looked into; what cannot be seen into is asked about, and the check never answers "allow" by itself (`endpoint/guard/`) |
+| An agent switches the guard off | Turning Prohori off, taking its hook out and rolling back a session are refused to agents; the service alerts when the hook is removed. Only administrators can loosen the installed policy |
+| An agent confirms in the user's place | `help-me` acts only after answers at a terminal and Windows' prompt; no option answers for the user (`cli/contain.py`) |
+| Orders hidden in what an agent reads | Results of outside tools are scanned, and MCP servers run behind a proxy that pins their tools (`endpoint/content/`, `endpoint/mcp/`) |
+| Measured, not assumed | A published benchmark with held-out attacks and every miss ([AGENT_BENCHMARK.md](AGENT_BENCHMARK.md)) |
+
 ## Residual risks
+
+- **An administrator can defeat the service.** Whoever has administrator rights can stop it, change its policy or delete its
+  log and key. It reacts within about a second of an event, not before it.
+- **The agent guard is not a sandbox.** It reads what an agent proposes. A script the agent runs can still do what the user
+  may do, and about half of the held-out attacks of the benchmark still get through.
 
 - **Detection can be evaded.** Slow or widely distributed attacks stay under the thresholds;
   the held-out evaluation measures this ([SIMULATOR.md](SIMULATOR.md)). Anything not in the
   logs is invisible.
-- **Pickle model files run code when loaded.** The hash check only proves the file is the one
-  you trained.
-- **The Docker stack has no authentication.** It is bound to localhost and meant for one
-  analyst's machine; do not expose it.
+- **Old model files.** Models of 1.0 are pickle files. They are read through a restricted loader, and the hash check only
+  proves that the file is the one you trained; load none that you did not make.
+- **The Docker stack is for one machine.** It has logins since 1.1, but no TLS, and it is bound to localhost; do not expose
+  it.
 - **Free-tier LLM data use.** On Gemini's free tier, Google may use and review what is sent,
   even redacted.
 - **Injected claims made with real values.** An answer such as "no action needed" names no

@@ -79,6 +79,12 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    The workflow does not do this itself on purpose: creating a release needs a token that can
    write to the repository, and no job in the release workflow has one.
 
+6. **Afterwards**, bring up to date what does not follow by itself:
+   - the wiki: Home, Installation, Quick Start, FAQ, Roadmap, and "not released yet" notes;
+   - the repository's description and topics on GitHub, when the number of rules or the scope changed;
+   - the PyPI badge: GitHub keeps a copy of it for up to six hours. `curl -X PURGE` on the badge's `camo.githubusercontent.com`
+     address (right-click the badge on GitHub, *Copy image address*) fetches a new one.
+
 Running the workflow by hand (*Actions > Release > Run workflow*), or on a pull request that
 changes packaging, only builds and tests; it never publishes.
 

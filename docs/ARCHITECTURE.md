@@ -73,4 +73,5 @@ Both modes share the same core library.
   untrusted data.
 - The base install stays small; heavy dependencies sit behind the `ml`, `pipeline` and `llm` extras.
 - Everything works offline and on free services only.
-- Prohori recommends actions; it never takes them.
+- On logs, Prohori recommends actions and never takes them. Only the Windows service acts, on its own PC, under the policy
+  file or at the user's word ([ENDPOINT.md](ENDPOINT.md)).
