@@ -39,6 +39,9 @@ are not on Prohori's own list, 0.3 % are flagged, all honest as far as is known;
 With `--online`, one request per name goes to `pypi.org` or `registry.npmjs.org`, holding only the
 name.
 
+The [AI-agent guard](ENDPOINT.md#packages-an-agent-installs) makes the same offline check of every
+install an agent proposes.
+
 ## Check a lockfile
 
 ```bash

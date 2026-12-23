@@ -66,7 +66,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO, TypeGuard
 
-from prohori.endpoint.guard import agentfiles, dlp, network, record, staging
+from prohori.endpoint.guard import agentfiles, dlp, network, packages, record, staging
 from prohori.endpoint.guard import registry as registry_module
 from prohori.endpoint.guard.decide import FileCounter, check_command, check_paths
 from prohori.endpoint.guard.model import (
@@ -242,6 +242,9 @@ def judge(
     if reached.findings:
         decision = combine([*decision.findings, *reached.findings], decision.changes)
     hosts = reached.hosts
+    names = packages.check(tool_name, tool_input, ctx.settings)
+    if names:
+        decision = combine([*decision.findings, *names], decision.changes)
     decision, paused = _breaker(ctx, session, decision)
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
@@ -735,6 +738,9 @@ def settings_from_policy(policy: "Policy") -> GuardSettings:
         network_agents=policy.guard_network_agents,
         boundary_mode=policy.guard_boundary_mode,
         boundary_allow=policy.guard_boundary_allow,
+        packages_mode=policy.guard_packages_mode,
+        packages_allow=policy.guard_packages_allow,
+        packages_internal=policy.guard_packages_internal,
     )
 
 

@@ -100,6 +100,11 @@ class GuardSettings:
     #: Writes outside the agent's project folder (step 53b).
     boundary_mode: str = DEFAULT_BOUNDARY_MODE
     boundary_allow: tuple[str, ...] = ()
+    #: Names of packages agents install (step 57a): ``off`` or ``ask``, names that are fine
+    #: (``*`` allowed), and how the user's private packages start.
+    packages_mode: str = "ask"
+    packages_allow: tuple[str, ...] = ()
+    packages_internal: tuple[str, ...] = ()
 
 
 DEFAULT_SETTINGS = GuardSettings()

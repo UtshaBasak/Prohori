@@ -45,6 +45,7 @@ class Check(StrEnum):
     DESTINATION = "new-destination"
     OUTSIDE_PROJECT = "outside-project"
     PERSISTENCE = "persistence"
+    PACKAGE = "package-name"
 
 
 @dataclass(frozen=True)

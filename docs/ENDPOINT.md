@@ -1084,6 +1084,7 @@ deny: refused
 | `new-destination` | ask | Writing a settings file that redirects later commands' traffic (`.curlrc`, `.npmrc`, `pip.ini`, `.gitconfig`, `~/.ssh/config`, ...) to a host off the list, or from a shell command |
 | `outside-project` | ask | A write or delete outside the agent's [project folder](#the-project-folder), other than temporary folders, package caches and the agents' own folders (`deny` in the policy's `deny` mode) |
 | `persistence` | ask | Making Windows start a program by itself: the registry's `Run` keys, `schtasks /create`, `Register-ScheduledTask`, `sc create`, `New-Service` |
+| `package-name` | ask | Installing or fetching a package (`pip`, `uv`, `pipx`, Poetry, PDM, `npm`, `pnpm`, Yarn, Bun, `npx`, `uvx`) whose name looks like a popular one ([below](#packages-an-agent-installs)) |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
 | `hidden-command` | ask | What the guard cannot see into: anything piped into a shell or interpreter (`curl ... \| sh`, `base64 -d ... \| bash`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
@@ -1637,6 +1638,26 @@ guard:
 install` into a global folder); an agent started in your home folder, whose project folder is
 then the whole home folder; a session whose first folder was already outside the project. Agents
 without hooks are watched through their process trees ([step 53c](#outside-the-project-and-on-the-network)).
+
+### Packages an agent installs
+
+Agents install packages on their own and sometimes make the name up or mistype it; attackers register
+such names. Step 57 (ADR-0102) reads the package names out of an install command in any of the
+shells, also behind `npx`, `uvx`, `npm create` and `uv run --with`, and compares them with popular
+PyPI and npm packages ([how](SUPPLY_CHAIN.md#check-a-name)). A look-alike is asked about, never
+refused, because honest packages have such names too.
+
+```yaml
+guard:
+  packages:
+    mode: ask                  # off or ask; the default is ask
+    allow: ['our-tool', 'acme-*']   # names that are fine
+    internal: ['acme-']        # your private packages: asked about when fetched from the public registry
+```
+
+Not read: requirements files and a project's own list (`pip install -r`, `npm install` alone), for
+which there is `prohori pkg lock`; packages from a folder, file or web address (addresses fall under the
+[network check](#network-destinations)); Cargo and Go. A made-up name that resembles nothing is not noticed.
 
 ### The agent's own files
 

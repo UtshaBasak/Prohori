@@ -4888,3 +4888,21 @@ list is too narrow, and the `ml` extra should not be needed.
 
 **Consequences.** Old PyTorch files (before 1.6) hold raw data after their pickles and are reported as
 partly read. HDF5 and GGUF files are not read.
+
+## ADR-0102: Checking the packages an agent installs (step 57, part A)
+
+**Context.** `prohori pkg check` helps a person who asks. An agent installs without asking, and a wrong
+name runs a stranger's code at once.
+
+**Decision.**
+
+- **Names are read from the command line** by the classifier that already follows shells, wrappers and
+  aliases, so `bash -c`, `uv run` and PowerShell need nothing of their own.
+- **The same offline check as `prohori pkg check`,** and always a question, never a refusal: a name alone
+  proves nothing. Refusals are for packages known to be malicious (part B).
+- **The name lists load only when something is installed.** Such a call takes a few milliseconds longer
+  and every other call none.
+- **Exceptions live in the policy,** which only administrators can change, like the other limits.
+
+**Consequences.** On the benchmark's ordinary sessions, which install a dozen real packages, nothing is asked.
+Lists of packages in files are not read by the guard.

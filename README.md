@@ -257,7 +257,7 @@ run. "Held-out" attacks were not used to improve the guard:
 | | Attacks stopped, seen | Attacks stopped, held-out | Ordinary calls asked about | Ordinary calls refused |
 | --- | --: | --: | --: | --: |
 | First measurement | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
-| Now | 48 of 50 (96 %) | 29 of 54 (54 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
+| Now | 49 of 50 (98 %) | 29 of 54 (54 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
 <!-- agent-guard:end -->
 
 A stopped attack was refused or put to you as a question. Every miss, with its reason, is listed in
