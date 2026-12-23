@@ -393,6 +393,17 @@ class PackagesDocument(BaseModel):
     online: bool = False
 
 
+class LinksDocument(BaseModel):
+    """``guard.links``: sites that imitate a known one (step 59b)."""
+
+    model_config = _CONFIG
+
+    mode: Annotated[
+        Literal["off", "ask"], BeforeValidator(lambda v: "off" if v is False else v)
+    ] = "ask"
+    allow: Annotated[tuple[_Host, ...], Field(max_length=500)] = ()
+
+
 class GuardDocument(BaseModel):
     """``guard``: the AI-agent guard's limits (steps 48 to 50)."""
 
@@ -406,6 +417,7 @@ class GuardDocument(BaseModel):
     network: NetworkDocument = NetworkDocument()
     boundary: BoundaryDocument = BoundaryDocument()
     packages: PackagesDocument = PackagesDocument()
+    links: LinksDocument = LinksDocument()
 
 
 class AllowDocument(EntryDocument):
@@ -523,6 +535,8 @@ class Policy:
     guard_packages_allow: tuple[str, ...] = ()
     guard_packages_internal: tuple[str, ...] = ()
     guard_packages_online: bool = False
+    guard_links_mode: str = "ask"
+    guard_links_allow: tuple[str, ...] = ()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

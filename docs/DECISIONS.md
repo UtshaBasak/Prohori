@@ -5034,3 +5034,22 @@ got it, and opening it tells its sender that somebody did.
 
 **Consequences.** Few false alarms (0.1 % of ordinary sites), and few catches by name alone (about 6 % of reported phishing
 sites). Whole messages, and links an AI agent wants to open, are part B; downloaded programs are part C.
+
+## ADR-0109: Whole messages, and the sites an agent reaches (step 59, part B)
+
+**Context.** The address of a link gives little away (ADR-0108). A message has more: who sent it, what a link's text
+says, and what it asks for. AI agents follow links as well, and do not look at them twice.
+
+**Decision.**
+
+- **Rules that say what they saw,** and no score or model: "its text says paypal.com, but it goes to other.example" can be
+  checked by the reader.
+- **Words are weak evidence.** One kind of pressure is only told; two together ask for a closer look. English only.
+- **The mail service's own note** (`Authentication-Results`) is used, since checking a sender needs the network.
+- **The guard asks and never refuses,** in every network mode, and also for a web fetch. Only findings about who a site is
+  count there: a bare IP address or a program to download is ordinary in an agent's work.
+- **No downloaded lists in the guard.** The hook starts for every call, and reading some 390,000 names each time would be
+  felt. The lists also name whole hosting services.
+
+**Consequences.** No change on the agent benchmark: it has no imitated sites among its attacks, and its ordinary work is not
+asked about more often. How often ordinary mail is flagged was not measured.

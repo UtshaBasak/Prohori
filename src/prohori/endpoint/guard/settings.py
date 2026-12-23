@@ -107,6 +107,9 @@ class GuardSettings:
     packages_internal: tuple[str, ...] = ()
     #: Ask the public registry about names that are not popular (step 57c); off by default.
     packages_online: bool = False
+    #: Sites that imitate a known one (step 59b): ``off`` or ``ask``, and sites that are fine.
+    links_mode: str = "ask"
+    links_allow: tuple[str, ...] = ()
 
 
 DEFAULT_SETTINGS = GuardSettings()

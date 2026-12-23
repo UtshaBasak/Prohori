@@ -24,6 +24,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, unquote
 
 from prohori.endpoint.content.knownsites import (
@@ -37,9 +38,11 @@ from prohori.endpoint.content.knownsites import (
     SHARED,
     SHORTENERS,
 )
-from prohori.intel.store import IntelStore
 from prohori.supply.findings import Finding, Level
 from prohori.supply.names import distance, skeleton
+
+if TYPE_CHECKING:
+    from prohori.intel.store import IntelStore
 
 MAX_LENGTH = 16_000
 #: Known names shorter than this are not compared by typing slips; from the second on, two count.
@@ -207,7 +210,7 @@ def _plain(text: str) -> str:
 
 
 @functools.lru_cache(maxsize=1)
-def _names() -> dict[str, str]:
+def known_names() -> dict[str, str]:
     """The names of the known sites, each with its site."""
     found: dict[str, str] = {}
     for site in sorted(KNOWN, key=lambda s: (not s.endswith(".com"), s)):
@@ -218,7 +221,7 @@ def _names() -> dict[str, str]:
 
 @functools.lru_cache(maxsize=1)
 def _shapes() -> dict[str, str]:
-    return {skeleton(name): site for name, site in _names().items()}
+    return {skeleton(name): site for name, site in known_names().items()}
 
 
 def _is_address(host: str) -> bool:
@@ -229,7 +232,7 @@ def _is_address(host: str) -> bool:
     return True
 
 
-def check(address: str, store: IntelStore | None = None) -> Report:
+def check(address: str, store: "IntelStore | None" = None) -> Report:
     """What is odd about a link. Raises :class:`LinkError` when it is no address at all."""
     text = address.strip()
     hidden = [c for c in text if unicodedata.category(c) == "Cf"]
@@ -331,7 +334,7 @@ def _twin(site: str) -> Finding | None:
     """A site whose own name imitates a known one."""
     name = _name(site)
     plain = _plain(name)
-    known = _names()
+    known = known_names()
     if len(plain) < MIN_NAME:
         return None
     if name in known:
@@ -371,17 +374,17 @@ def _name_inside(host: str, site: str) -> Finding | None:
                 return Finding(Level.HIGH, "name-inside", reason, site)
     words = [w for part in [*parts, _name(site)] for w in _plain(part).split("-") if w]
     cue = any(w in CUES for w in words)
-    known_names = _names()
+    names = known_names()
     if site.partition(".")[2] in SHARED or site.rpartition(".")[2] in CHEAP_ENDINGS:
-        for name, known in known_names.items():
+        for name, known in names.items():
             if name in words or (len(name) >= MIN_ANYWHERE and any(name in w for w in words)):
                 reason = f"it uses the name of {known} where names cost little or nothing"
                 return Finding(Level.MEDIUM, "name-inside", reason, site)
     for word in words:
         for name in (word, *_without_cue(word)):
-            if name in known_names and (cue or name != word):
+            if name in names and (cue or name != word):
                 reason = (
-                    f"it uses the name of {known_names[name]} with a word like login or support, "
+                    f"it uses the name of {names[name]} with a word like login or support, "
                     f"but the site is {site}"
                 )
                 return Finding(Level.MEDIUM, "name-inside", reason, site)
@@ -416,19 +419,24 @@ def _goal(link: Link) -> Iterator[Finding]:
     if link.scheme == "http" and not _private(link.host):
         reason = "it is not encrypted (http): others on the way can read and change it"
         yield Finding(Level.INFO, "not-encrypted", reason, link.host)
-    file = unquote(link.path).rpartition("/")[2]
-    kind = _FILE.search(file)
+    found = file_finding(unquote(link.path).rpartition("/")[2])
+    if found is not None:
+        yield Finding(found.level, found.kind, f"it leads to a file: {found.reason}", link.host)
+
+
+def file_finding(name: str) -> Finding | None:
+    """What a file's name says about it: a program, one that looks like a document, a disk image."""
+    kind = _FILE.search(name)
     if kind is None:
-        return
-    if _DISGUISED.search(file[: kind.start()]):
-        reason = f"the file looks like a document but is a program (.{kind.group(1).lower()})"
-        yield Finding(Level.HIGH, "disguised-file", reason, link.host)
-    elif kind.group(1).lower() in _DISKS.split():
-        reason = "it downloads a disk image, a common way to bring programs past warnings"
-        yield Finding(Level.MEDIUM, "disk-image", reason, link.host)
-    else:
-        reason = f"it downloads a program (.{kind.group(1).lower()})"
-        yield Finding(Level.INFO, "program", reason, link.host)
+        return None
+    ending = kind.group(1).lower()
+    if _DISGUISED.search(name[: kind.start()]):
+        reason = f"it looks like a document but is a program (.{ending})"
+        return Finding(Level.HIGH, "disguised-file", reason, name[:200])
+    if ending in _DISKS.split():
+        reason = "a disk image, a common way to bring programs past warnings"
+        return Finding(Level.MEDIUM, "disk-image", reason, name[:200])
+    return Finding(Level.INFO, "program", f"a program (.{ending})", name[:200])
 
 
 def _private(host: str) -> bool:
@@ -456,7 +464,7 @@ def _passed_on(link: Link) -> list[Link]:
     return list(found.values())[:3]
 
 
-def _listed(link: Link, store: IntelStore) -> Iterator[Finding]:
+def _listed(link: Link, store: "IntelStore") -> Iterator[Finding]:
     host = _number_address(link.host) or link.ascii_host
     address = f"[{host}]" if ":" in host else host
     port = f":{link.port}" if link.port else ""
