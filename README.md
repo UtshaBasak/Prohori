@@ -59,13 +59,14 @@ are telling them. It has two halves that share one rule engine:
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
-> **Status: v1.4.0, stable.** The log toolkit is complete: one command from a log file to
+> **Status: v1.5.0, stable.** The log toolkit is complete: one command from a log file to
 > incidents and reports, a labelled attack simulator that measures every rule, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
-> ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events and checks your PC's protections. New in 1.4:
-> the guard for AI coding agents, which checks every command and file change an agent proposes, asks
-> you or refuses before damage is done, and can put a whole session back
-> ([how well it works](docs/AGENT_BENCHMARK.md)). See the [CHANGELOG](CHANGELOG.md), the
+> ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
+> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.5: checks of links,
+> messages, downloads, browser extensions, packages and AI models before you trust them,
+> `prohori check-pc` ("has my PC been hacked?") and `prohori help-me` ("I think I've been hacked"), in
+> English and Bangla. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -234,7 +235,7 @@ flowchart LR
     E --> G
 ```
 
-| Part | Today (v1.4.0) |
+| Part | Today (v1.5.0) |
 | ---- | -------------- |
 | **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
@@ -242,6 +243,8 @@ flowchart LR
 | **Audit log** | Every alert, decision and action, chained by hash and signed with a key only the service can read; `prohori audit verify` shows where a changed or removed record breaks the chain, and the service checks itself daily. |
 | **AI-agent guard** | A Claude Code hook that reads each command and file change before it runs, in bash, PowerShell or cmd, and asks you or refuses: deletes in system, key, `.git` and personal folders, force pushes, turning Defender or the firewall off, elevation and clearing logs are refused; pushes, pull requests, uploads and email wait for your approval. A large or wide delete you allow goes to a staging folder that `prohori guard restore` puts back, and an agent making changes too fast is paused until you resume it. Before a change, the files, folders, registry keys, environment variables and git state it touches are copied into a snapshot that `prohori guard rollback` puts back, and the service's audit log records each change with its hashes. Commands that would send a password or key out are refused, and reading secret files or writing keys into code is asked about. Commands that connect to a host outside the agent's network allow-list (model services, package registries and code hosts, plus your own) are asked about or refused, as the policy says, and every host is logged per session (`prohori guard destinations`). `prohori agents session` tells afterwards what a session did, step by step, and `prohori agents rollback` undoes the whole session without overwriting your own later changes. Writes and deletes outside the agent's project folder (other than temporary folders and package caches) are asked about. For scripts an agent starts and agents without hooks, the service raises an alert when the agent's processes reach a host off the allow-list or delete files outside the project (PRH-WIN-015, PRH-WIN-016); in the allow-list mode, an agent with its own program is also limited by Windows Firewall rules while it runs. Instructions hidden in the agent's memory and instruction files are caught, and those files can be put back from approved copies; the service checks them every half hour too and alerts when the hook is removed from settings. Results of web fetches, shell commands and MCP tools are read for hidden instructions, and the agent is told to treat them as data when signs are found. MCP servers can run behind a proxy that pins their tools, suspends a server whose tools change and refuses calls that carry a key. Cursor, Gemini CLI, Codex CLI and Cline get the same checks through their own hooks; `prohori guard exec` and the guarded shell `prohori-shell` bring them to agents without hooks. The service follows each known agent's process tree, so a script an agent starts that deletes many files or changes a key folder (`.ssh`, `.aws`, ...) raises an alert, and a policy can freeze the whole tree and put the files back from a copy of the agent's folder. |
 | **Security checkup** | `prohori checkup` explains 30 Windows protections (antivirus, SmartScreen, firewall, memory integrity, Secure Boot, drive encryption, updates, UAC, SMBv1, Remote Desktop, logging) and what to do about each one that is off. 21 of them have a fix with an undo (`prohori checkup fix ID`). The service runs it every day and alerts when a protection got weaker. |
+| **Before you trust it** | Links, messages, downloaded programs, browser extensions, packages and AI model files are checked offline by `prohori url`, `downloads`, `extensions`, `pkg` and `model`. |
+| **When something is wrong** | `prohori check-pc` looks back for signs of an attack, and `prohori help-me` says what to do and whom to call. |
 
 It adds to Microsoft Defender, it does not replace it, and it runs in user mode: it reacts
 within a second of an event, after the event, not before. Installing it takes a few minutes and
@@ -930,7 +933,8 @@ Prohori is honest about what it does not do:
 | v1.2.0 | More log sources: Suricata `eve.json` and Zeek `conn.log` with six network rules; Windows Security events (and `.evtx`), Sysmon and the systemd journal with ten Windows and host rules; AWS CloudTrail and gzip input with eight cloud rules; a Sigma rule importer; three new simulator scenarios | Released |
 | v1.3.0 | The first endpoint release: a Windows background service (installed and removed with `prohori service`, its own Python, a protected named pipe) that reads live Windows events and Sysmon in observe mode, a low-latency path from event to decision, a response engine with an undo journal and a recovery script, a tamper-evident audit log, and `prohori checkup`: 30 Windows protections checked, 21 undoable fixes, run daily by the service with alerts when a protection is switched off. Also: PDF reports, alert forwarding, offline threat-intel blocklists, Azure, Google Cloud, Entra ID and Linux audit logs | Released |
 | v1.4.0 | The AI agent guard: every command and file change checked before it runs in Claude Code, Cursor, Gemini CLI, Codex CLI and Cline, and in a guarded shell for other agents; staged deletes, snapshots and rollback of a whole session; secret checks, a scanner for hidden instructions and an MCP proxy; network allow-lists, a project-folder boundary, process-tree alerts and firewall rules; the AI setup checkup with undoable fixes; a plain-language story of each session; a published benchmark and a safe drill | Released |
-| v1.5.0 to v1.8.0 | Supply-chain and phishing checks, "Has my PC been hacked?" and a guided "I think I've been hacked" plan (v1.5.0); malware, ransomware, spyware, network, boot and device defenses (v1.6.0, v1.7.0); correlation, drills, evidence bundles for small teams, Linux (v1.8.0) | Planned |
+| v1.5.0 | Before, during and after: checks of links, messages, downloads, browser extensions, packages and AI model files; `prohori check-pc`, a look back for signs of an attack; `prohori help-me`, a guided plan for "I think I've been hacked" from public guidance, in English and Bangla, that can cut the PC off or stop a program at your word | Released |
+| v1.6.0 to v1.8.0 | Malware, ransomware, spyware, network, boot and device defenses (v1.6.0, v1.7.0); correlation, drills, evidence bundles for small teams, Linux (v1.8.0) | Planned |
 | v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 
 ## Development

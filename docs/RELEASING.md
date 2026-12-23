@@ -90,16 +90,16 @@ one:
 
 ```bash
 # A wheel, sdist or other file attached to a GitHub release (needs the GitHub CLI):
-gh attestation verify prohori-1.4.0-py3-none-any.whl --owner UtshaBasak
+gh attestation verify prohori-1.5.0-py3-none-any.whl --owner UtshaBasak
 # The container image:
-gh attestation verify oci://ghcr.io/utshabasak/prohori:1.4.0 --owner UtshaBasak
+gh attestation verify oci://ghcr.io/utshabasak/prohori:1.5.0 --owner UtshaBasak
 # The release tag (after git fetch --tags):
-git verify-tag v1.4.0
+git verify-tag v1.5.0
 ```
 
 Without the GitHub CLI, compare the file's SHA-256 with the one GitHub shows next to the asset
-on the release page: `Get-FileHash .\prohori-1.4.0-py3-none-any.whl` in PowerShell, or
-`sha256sum prohori-1.4.0-py3-none-any.whl` on Linux and macOS. PyPI shows the same attestation
+on the release page: `Get-FileHash .\prohori-1.5.0-py3-none-any.whl` in PowerShell, or
+`sha256sum prohori-1.5.0-py3-none-any.whl` on Linux and macOS. PyPI shows the same attestation
 under the file's *Verified details*.
 
 ## Signing tags
