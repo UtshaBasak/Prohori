@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-020
+title: A program pretends to be a part of Windows
+status: experimental
+severity: high
+description: >-
+  A program with the name of one of Windows' own (such as the service host) was started from another
+  folder, without a signature Windows trusts. In Task Manager it looks like Windows. The Prohori
+  service judges each program at its first start from a place and sets `extra.trust`.
+author: Prohori
+tags: [attack.stealth, attack.t1036.005]
+logsource: {category: process}
+names_process: true
+detection:
+  imitation:
+    event.action: process.created
+    extra.trust: imitation
+  condition: imitation
+falsepositives:
+  - Copies of Windows programs in the folders of virtual machines or development tools
+response: runbooks/windows-program-imitated.md

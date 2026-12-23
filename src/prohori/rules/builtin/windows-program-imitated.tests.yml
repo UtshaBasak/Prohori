@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-020
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  process.name: runtimebroker.exe
+cases:
+  - name: a start the service tagged alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, extra.trust: imitation}
+  - name: other starts do not
+    expect: {alerts: 0}
+    events:
+      - {process.pid: 4243}
+      - {process.pid: 4244, extra.trust: untrusted}

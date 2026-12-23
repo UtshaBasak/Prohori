@@ -58,6 +58,7 @@ KINDS = frozenset(
         "agent_files",
         "extensions",
         "downloads",
+        "programs",
         "mcp",
         "heartbeat",
         "note",

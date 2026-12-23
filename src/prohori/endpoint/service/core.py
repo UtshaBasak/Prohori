@@ -75,7 +75,7 @@ from prohori.endpoint.policy import (
 )
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled
-from prohori.endpoint.service import agentwatch, downloads, extensionwatch
+from prohori.endpoint.service import agentwatch, downloads, extensionwatch, trust
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.checkups import Checkups
@@ -92,6 +92,7 @@ from prohori.endpoint.service.protocol import (
     Response,
 )
 from prohori.endpoint.service.scripthosts import name_script_hosts
+from prohori.endpoint.service.trust import TrustWatch
 from prohori.rules import CompiledRule
 from prohori.schema import Alert, Event
 from prohori.version import __version__
@@ -275,6 +276,7 @@ class ServiceCore:
             self.extension_watch.load(read_records(audit.directory))
         #: Downloaded programs without a signature (step 59c); ``None`` turns it off.
         self.downloads: Downloads | None = None
+        self.trust: TrustWatch | None = None
         if programs is not None:
             self.downloads = Downloads(
                 programs,
@@ -283,6 +285,8 @@ class ServiceCore:
                 machine.now,
             )
             self.downloads.load(read_records(audit.directory))
+            self.trust = TrustWatch(programs, self.downloads.plain, self._record_programs)
+            self.trust.load(read_records(audit.directory))
 
     def _record_hardening(self, data: dict[str, Any]) -> str:
         if self.checkups is not None and isinstance(data.get("fix"), str):
@@ -297,6 +301,9 @@ class ServiceCore:
 
     def _record_extensions(self, data: dict[str, Any]) -> str:
         return self.audit.append(extensionwatch.RECORD_KIND, data).time
+
+    def _record_programs(self, data: dict[str, Any]) -> str:
+        return self.audit.append(trust.RECORD_KIND, data).time
 
     def _record_downloads(self, data: dict[str, Any]) -> str:
         return self.audit.append(downloads.RECORD_KIND, data).time
@@ -465,15 +472,19 @@ class ServiceCore:
         events = name_script_hosts(self.machine, events)
         if self.downloads is not None:
             events = self.downloads.feed(events)
+        if self.trust is not None:  # after the downloads, whose tag it reads
+            events = self.trust.feed(events)
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
-            if response.alert.detector_id == downloads.RULE:
+            if response.alert.detector_id in {downloads.RULE, *trust.RULES}:
                 pid = response.alert.entities.get("process.pid", "")
                 first_runs.setdefault(pid, []).append(handled)
         if self.downloads is not None:
             self.downloads.note(first_runs)
+        if self.trust is not None:
+            self.trust.note(first_runs)
         if self.attribution is not None:
             self.engine.restore_late_deletes()
 
@@ -663,6 +674,8 @@ def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: 
     result = core.engine.undo(action_id, UndoReason.USER)
     if core.downloads is not None and result.ok:
         core.downloads.released(action_id)
+    if core.trust is not None and result.ok:
+        core.trust.released(action_id)
     return _undo_results([result])
 
 
