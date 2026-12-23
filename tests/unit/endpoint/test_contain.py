@@ -261,8 +261,9 @@ def test_programs_nobody_vouches_for() -> None:
     assert (told.kind, told.examples) == ("unsigned-running", (UNKNOWN,))
     assert unsigned_running([]) == []
     # A signature that could not be checked is no reason to ask.
-    unknown = unsigned_programs(machine.processes(), lambda _p: Signature.UNKNOWN, own.pid)
-    assert unknown == []
+    for unclear in (Signature.UNKNOWN, Signature.UNTRUSTED):
+        answers = dict.fromkeys(signatures, unclear)
+        assert unsigned_programs(machine.processes(), answers.__getitem__, own.pid) == []
     machine.start_process(ANYDESK)
     assert [name for name, _e in remote_programs(machine.processes())] == ["AnyDesk"]
 

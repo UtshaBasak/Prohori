@@ -44,7 +44,8 @@ UI: dict[Language, dict[str, str]] = {
             "your own support uses it."
         ),
         "offer-aside": (
-            "Is this program unknown to you: {name}? Shall Prohori freeze and quarantine it?"
+            "Freeze this program and put it in quarantine: {name}? Say yes only if you do not "
+            "know it."
         ),
         "by-hand": (
             "Do it by hand: pull out the network cable or turn on Airplane mode. To end a program, "
@@ -91,7 +92,7 @@ UI: dict[Language, dict[str, str]] = {
             "{name} চলছে, আর এটি দিয়ে অন্য কেউ এই পিসি চালাতে পারে। Prohori কি এটি থামিয়ে রাখবে? আপনার "
             "নিজের সাপোর্ট এটি ব্যবহার করলে না বলুন।"
         ),
-        "offer-aside": ("এই প্রোগ্রামটি কি আপনার অচেনা: {name}? Prohori কি এটি থামিয়ে কোয়ারেন্টাইনে রাখবে?"),
+        "offer-aside": ("এই প্রোগ্রামটি থামিয়ে কোয়ারেন্টাইনে রাখব: {name}? শুধু না চিনলে তবেই হ্যাঁ বলুন।"),
         "by-hand": (
             "নিজে করুন: নেটওয়ার্কের তার খুলে ফেলুন বা Airplane mode চালু করুন। কোনো প্রোগ্রাম বন্ধ করতে "
             "Ctrl+Shift+Esc চেপে সেটি বেছে নিন, তারপর End task চাপুন। (Prohori-র service ইনস্টল ও চালু "

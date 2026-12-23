@@ -18,7 +18,9 @@ from prohori.endpoint.os import ProcessEntry
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.policy import never_touch_reason
 
-_NOBODY_VOUCHES = frozenset({Signature.NONE, Signature.BROKEN, Signature.UNTRUSTED})
+#: ``UNTRUSTED`` is left out: an honest signer looks so when Windows has not fetched the certificate
+#: above it yet, and this PC may just have been taken off the internet.
+_NOBODY_VOUCHES = frozenset({Signature.NONE, Signature.BROKEN})
 
 #: Product: how its program's name begins (lower case, without the folder).
 REMOTE_TOOLS: dict[str, tuple[str, ...]] = {

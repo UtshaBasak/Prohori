@@ -5170,7 +5170,8 @@ freeze a program and quarantine a file. Used wrongly, the same actions lock a fr
 - **The checks of the response engine stay:** Windows' own programs and Defender are never touched, protected folders are not
   quarantined from, and the undo is journaled first. What the user asks for does not count towards the self-limit.
 - **Unknown programs** are offered only when they run from a folder where any program may write and have no trusted
-  signature, five at most. When the signature could not be checked, Prohori does not ask.
+  signature, five at most. When the signature could not be checked, or Windows only lacks the certificate above it, Prohori
+  does not ask.
 - **`prohori respond undo` raises the prompt itself.** Somebody who froze the wrong program should not have to find an
   administrator prompt.
 
