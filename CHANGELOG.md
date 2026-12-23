@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `prohori help-me` (ADR-0114): "I think I've been hacked". It asks what happened (a scam call, locked files, a stolen
+  account, an unknown program, a lost laptop), then says what to do, in order and in plain words, in English or
+  Bangla, with whom to call in Bangladesh and the public guidance each step comes from. It works without internet, can
+  look at the PC too, and saves the plan as a page or a bundle for the bank or the police.
 - `prohori check-pc` (ADR-0111): has my PC been hacked? It looks back over what Windows itself recorded (sign-ins,
   new services, emptied logs, what Microsoft Defender found), says in plain words what is suspicious and what to
   do, and how far back it could see. Read-only.
