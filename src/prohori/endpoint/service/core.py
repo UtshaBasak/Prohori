@@ -91,6 +91,7 @@ from prohori.endpoint.service.protocol import (
     Request,
     Response,
 )
+from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.rules import CompiledRule
 from prohori.schema import Alert, Event
 from prohori.version import __version__
@@ -461,6 +462,7 @@ class ServiceCore:
         events = list(events)
         if self.checkups is not None:
             self.checkups.note_events(events)
+        events = name_script_hosts(self.machine, events)
         if self.downloads is not None:
             events = self.downloads.feed(events)
         first_runs: dict[str, list[Handled]] = {}

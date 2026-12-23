@@ -59,6 +59,7 @@ from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.parsers.base import ParseError
 from prohori.parsers.windows_security import WindowsSecurityParser
 from prohori.schema import Event
+from prohori.schema.event import ProcessInfo
 
 #: How long events wait, by their own time, so events of other channels can sort before them.
 HOLD = timedelta(milliseconds=300)
@@ -88,6 +89,7 @@ MAX_OWN_CHILDREN = 4096
 #: 32,000 characters can more than double when ``<`` and ``&`` are escaped.
 MAX_LIVE_XML = 262_144
 
+SCRIPT_ACTION = "powershell.script_block"
 _EXECUTION_PID_RE = re.compile(r"<Execution\b[^>]*\bProcessID=['\"](\d{1,10})['\"]")
 _RECORD_ID_RE = re.compile(r"<EventRecordID>\s*(\d{1,20})\s*</EventRecordID>")
 _CREATED_RE = re.compile(r"TimeCreated SystemTime=['\"]([^'\"]+)['\"]")
@@ -522,6 +524,9 @@ class SensorHub:
                 stats.skipped += 1
                 self._records[item.channel].done(item.record_id)
             return
+        if writer is not None and event.event.action == SCRIPT_ACTION and event.process is None:
+            # PowerShell writes its own log, so the writer is the process that runs the script.
+            event = event.model_copy(update={"process": ProcessInfo(pid=writer)})
         self._hold(event, item.channel, item.record_id)
 
     def _hold(self, event: Event, channel: str, record_id: int) -> None:

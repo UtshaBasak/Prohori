@@ -294,6 +294,19 @@ def test_a_failed_batch_still_moves_the_bookmark(tmp_path: Path) -> None:
     assert store.load() == {SYSMON_CHANNEL: 1}
 
 
+def test_a_script_block_carries_the_process_that_wrote_it() -> None:
+    clock = Clock()
+    hub = make_hub(clock)
+    hub.put([script_block(1, T0, text="Get-Date", writer_pid=4321)])
+    clock.advance(5)
+    fed = Fed()
+    hub.drain(fed, 0)
+    (event,) = fed.events
+    assert event.process is not None
+    assert event.process.pid == 4321
+    assert event.process.name is None  # the service looks the program up
+
+
 def test_a_note_about_the_bookmark_is_shown() -> None:
     source = FakeSource()
     source.note = "record 41 is gone (the log was full or cleared)"
