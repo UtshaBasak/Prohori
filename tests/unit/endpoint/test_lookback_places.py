@@ -128,6 +128,8 @@ def test_the_command_tells_them_together(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 if sys.platform == "win32":
+    import winreg
+
     from prohori.endpoint.lookback import places_windows
 
     TASKS = """<Tasks>
@@ -169,6 +171,69 @@ if sys.platform == "win32":
         text = TASKS.replace("  <Settings>", f"  <Triggers>{triggers}</Triggers>\n  <Settings>", 1)
         (task,) = places_windows.tasks_in(text)
         assert task.trigger == waits_for
+
+    @pytest.fixture
+    def fake_registry(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[tuple[str, object]]]:
+        """Values by the end of a key's path; no test reads this PC's registry."""
+        made: dict[str, list[tuple[str, object]]] = {}
+
+        def values(_hive: int, path: str) -> list[tuple[str, object]]:
+            return next((v for k, v in made.items() if path.endswith(k)), [])
+
+        class Key:
+            def __enter__(self) -> "Key":
+                return self
+
+            def __exit__(self, *_error: object) -> None:
+                return None
+
+        monkeypatch.setattr(places_windows, "_values", values)
+        monkeypatch.setattr(winreg, "OpenKey", lambda *_a: Key())
+        monkeypatch.setattr(winreg, "QueryInfoKey", lambda _k: (1, 0, 0))
+        monkeypatch.setattr(winreg, "EnumKey", lambda _k, _i: "one")
+        return made
+
+    def test_browsing_settings_are_read(
+        fake_registry: dict[str, list[tuple[str, object]]],
+    ) -> None:
+        assert list(places_windows._browsing("S-1")) == []
+        fake_registry["Internet Settings"] = [
+            ("ProxyEnable", 1),
+            ("ProxyServer", "192.0.2.7:8080"),
+            ("AutoConfigURL", "http://a.example/p.pac"),
+        ]
+        fake_registry["Interfaces\\one"] = [("NameServer", "192.0.2.53"), ("DhcpNameServer", "x")]
+        fake_registry["Google\\Chrome"] = [("HomepageLocation", "http://b.example")]
+        fake_registry["Chrome\\ExtensionInstallForcelist"] = [("1", "abc;http://c.example")]
+        found = {e.name: e.command for e in places_windows._browsing("S-1")}
+        assert found == {
+            "proxy": "192.0.2.7:8080",
+            "proxy script": "http://a.example/p.pac",
+            "DNS servers one": "192.0.2.53",
+            "Chrome policy HomepageLocation": "http://b.example",
+            "Chrome policy ExtensionInstallForcelist: abc;http://c.example": "abc;http://c.example",
+        }
+
+    def test_replaced_programs_are_read(
+        fake_registry: dict[str, list[tuple[str, object]]],
+    ) -> None:
+        usual = [("Shell", "explorer.exe"), ("Userinit", "C:\\Windows\\system32\\userinit.exe,")]
+        fake_registry["Winlogon"] = list(usual)
+        assert [*places_windows._logon(), *places_windows._in_front()] == []
+        fake_registry["Winlogon"] = [("Shell", "x.exe"), ("Userinit", "userinit.exe,y.exe")]
+        fake_registry["Options\\one"] = [("Debugger", "cmd.exe")]
+        found = [*places_windows._logon(), *places_windows._in_front()]
+        assert [(e.place, e.name, e.command) for e in found] == [
+            (Place.WINLOGON, "Shell", "x.exe"),
+            (Place.WINLOGON, "Userinit", "userinit.exe,y.exe"),
+            (Place.DEBUGGER, "one", "cmd.exe"),
+        ]
+
+    def test_the_users_own_variables_are_replaced() -> None:
+        home = "C:\\Users\\me"
+        assert (
+            places_windows._expand("%AppData%\\a.exe", home) == f"{home}\\AppData\\Roaming\\a.exe"
+        )
 
     def test_tests_cannot_read_the_pc() -> None:
         with pytest.raises(AssertionError, match="made-up"):
