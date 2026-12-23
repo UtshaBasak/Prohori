@@ -76,6 +76,7 @@ from prohori.endpoint.policy import (
 )
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled
+from prohori.endpoint.sensors.firewalllog import BlockedLog
 from prohori.endpoint.service import (
     agentwatch,
     downloads,
@@ -203,6 +204,7 @@ class ServiceCore:
         vault: Vault | None = None,
         startup: Callable[[], startupwatch.Look] | None = None,
         startup_signature: Callable[[str], Signature] | None = None,
+        blocked_log: BlockedLog | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -291,6 +293,8 @@ class ServiceCore:
                 **(extensions_options or {}),
             )
             self.extension_watch.load(read_records(audit.directory))
+        #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
+        self.blocked_log = blocked_log
         self.startup_watch: StartupWatch | None = None
         if startup is not None:
             self.startup_watch = StartupWatch(
@@ -461,6 +465,8 @@ class ServiceCore:
             self._list_processes(first=self._seed_due)
             self._seed_due = False
             self._last_refresh = now
+        if self.blocked_log is not None and (blocked := self.blocked_log.poll()):
+            self.feed(blocked)
         if self.checkups is not None:
             self.checkups.tick(now)
         if self.agent_watch is not None:
@@ -684,6 +690,7 @@ class ServiceCore:
                 self.extension_watch.status() if self.extension_watch is not None else None
             ),
             "agents": self._agents_status(),
+            "firewall_log": self.blocked_log.status() if self.blocked_log is not None else None,
         }
 
     def _agents_status(self) -> dict[str, Any] | None:

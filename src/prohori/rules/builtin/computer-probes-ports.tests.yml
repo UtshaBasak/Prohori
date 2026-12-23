@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-SPREAD-004
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: windows-firewall-log
+  event.category: network
+  event.action: network.blocked
+  extra.transport: tcp
+  source.ip: 192.168.1.66
+cases:
+  - name: fifteen ports from one address alert and name it
+    expect: {alerts: 1, entities: [{source.ip: 192.168.1.66}]}
+    events:
+      - {destination.port: 100}
+      - {destination.port: 101}
+      - {destination.port: 102}
+      - {destination.port: 103}
+      - {destination.port: 104}
+      - {destination.port: 105}
+      - {destination.port: 106}
+      - {destination.port: 107}
+      - {destination.port: 108}
+      - {destination.port: 109}
+      - {destination.port: 110}
+      - {destination.port: 111}
+      - {destination.port: 112}
+      - {destination.port: 113}
+      - {destination.port: 114}
+  - name: fourteen ports, and one port again and again, do not
+    expect: {alerts: 0}
+    events:
+      - {destination.port: 100}
+      - {destination.port: 101}
+      - {destination.port: 102}
+      - {destination.port: 103}
+      - {destination.port: 104}
+      - {destination.port: 105}
+      - {destination.port: 106}
+      - {destination.port: 107}
+      - {destination.port: 108}
+      - {destination.port: 109}
+      - {destination.port: 110}
+      - {destination.port: 111}
+      - {destination.port: 112}
+      - {destination.port: 113}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}
+      - {source.ip: 192.168.1.67, destination.port: 445}

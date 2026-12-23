@@ -5385,3 +5385,22 @@ stopped.
 - **The table of ATT&CK techniques in RULES.md is generated now.** Written by hand, it had missed the rules since step 62.
 
 **Consequences.** The thresholds are estimates; how often real PCs reach them was not measured. A worm that takes its time is missed.
+
+## ADR-0127: Computers that probe this one (step 66, part B)
+
+**Context.** Sysmon sees connections that programs of this PC make or accept. A probe that the firewall refuses reaches no program.
+Windows Firewall can write refused packets into a file.
+
+**Decision.**
+
+- **The service follows that file,** once a second, from its end. Its events carry the time they were read, since the file has whole
+  seconds of local time.
+- **A flood is not read line by line.** At most 1 MB in each look; what is skipped is counted and shown.
+- **Medium severity.** The firewall refused the connections; the alert is about the other device.
+- **A never-block list that no policy can change:** routers and DNS servers, asked from Windows at the moment of the block, and
+  link-local IPv6. If they cannot be read, nothing is blocked. It holds for every `block_address`, not only here.
+- **No blocking of whole subnets,** which the plan had. At home the subnet is the user's own printers and phones.
+- **Many sources at once name no address,** so nothing is blocked for them.
+
+**Consequences.** Without the firewall's logging nothing is seen; the checkup says so. Blocking an address adds little to a firewall that
+refuses it already, except for the ports that are open.

@@ -22,6 +22,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from enum import StrEnum
+from pathlib import Path
 from typing import Protocol
 
 from prohori.endpoint.attribution import Attribution
@@ -30,6 +31,7 @@ from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Verify
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.os.provenance import Signature
+from prohori.endpoint.sensors.firewalllog import BlockedLog
 from prohori.endpoint.service.agentwatch import Reading
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.downloads import Programs
@@ -213,6 +215,7 @@ def open_core(
     programs: Programs | None = None,
     startup: Callable[[], StartupLook] | None = None,
     startup_signature: Callable[[str], Signature] | None = None,
+    blocked_log: Path | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -244,6 +247,7 @@ def open_core(
             vault=Vault(layout.vault_dir, machine.now),
             startup=startup,
             startup_signature=startup_signature,
+            blocked_log=BlockedLog(blocked_log, machine.now) if blocked_log else None,
             attribution=Attribution(machine),
         )
     except BaseException:

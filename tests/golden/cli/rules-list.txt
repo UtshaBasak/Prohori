@@ -1,4 +1,4 @@
-                                            Rules (94)
+                                            Rules (96)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -236,6 +236,10 @@
 |                |          |              | computer or as an         | attack.t1080,            |
 |                |          |              | automatic start of a      | attack.t1091             |
 |                |          |              | drive                     |                          |
+| PRH-SPREAD-004 | medium   | experimental | Another computer tried    | attack.discovery,        |
+|                |          |              | many ports of this PC     | attack.t1046             |
+| PRH-SPREAD-005 | medium   | experimental | Many computers tried to   | attack.reconnaissance,   |
+|                |          |              | reach this PC at once     | attack.t1595             |
 | PRH-SSH-001    | high     | stable       | SSH invalid-user storm or | attack.credential_access |
 |                |          |              | repeated                  | , attack.t1110,          |
 |                |          |              | authentication-limit      | attack.t1110.001         |

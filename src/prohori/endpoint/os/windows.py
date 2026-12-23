@@ -179,6 +179,17 @@ ConvertTo-Json -InputObject $out -Compress -Depth 3
 """
 )
 
+LIST_ESSENTIALS = (
+    _PRELUDE
+    + """$out = @(
+  Get-NetRoute -DestinationPrefix '0.0.0.0/0', '::/0' -ErrorAction SilentlyContinue |
+    ForEach-Object { [string]$_.NextHop }
+  Get-DnsClientServerAddress | ForEach-Object { $_.ServerAddresses } | ForEach-Object { [string]$_ }
+) | Where-Object { $_ } | Sort-Object -Unique
+ConvertTo-Json -InputObject @($out) -Compress
+"""
+)
+
 _DIRECTIONS = {Direction.INBOUND: "Inbound", Direction.OUTBOUND: "Outbound"}
 _VID_PID = re.compile(r"VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})")
 _VARIABLE = re.compile(r"%([^%\\]+)%")
@@ -905,6 +916,12 @@ class WindowsOS:
             raise NotPermittedError(str(error)) from None
 
     # ------------------------------------------------------------------ devices and screen
+
+    def network_essentials(self) -> frozenset[str]:
+        items = self.powershell(LIST_ESSENTIALS, {}) or []
+        # A link-local address may carry the network card after a percent sign.
+        texts = [items] if isinstance(items, str) else items
+        return frozenset(str(item).partition("%")[0].lower() for item in texts)
 
     def devices(self) -> list[Device]:
         items = self.powershell(LIST_DEVICES, {}) or []

@@ -96,8 +96,10 @@ def resolve_process(
     return entry
 
 
-def resolve_address(alert: Alert) -> str:
-    """The remote address to block: ``destination.ip``, else ``source.ip``."""
+def resolve_address(machine: OperatingSystem, alert: Alert) -> str:
+    """The remote address to block: ``destination.ip``, else ``source.ip``. Never one the PC needs:
+    blocking the router or DNS server would cut it off, and whoever forges their address in a
+    packet could bring that about."""
     for field in ("destination.ip", "source.ip"):
         text = alert.entities.get(field, "").strip()
         if not text:
@@ -110,9 +112,26 @@ def resolve_address(alert: Alert) -> str:
         if address.is_loopback or address.is_unspecified or address.is_multicast:
             msg = f"{field} {address} is a loopback, unspecified or multicast address"
             raise RefusedError(msg)
+        _check_essential(machine, address)
         return str(address)
     msg = "the alert names no address (destination.ip or source.ip)"
     raise RefusedError(msg)
+
+
+def _check_essential(
+    machine: OperatingSystem, address: ipaddress.IPv4Address | ipaddress.IPv6Address
+) -> None:
+    if address.version == 6 and address.is_link_local:
+        msg = f"{address} may be the router; link-local IPv6 addresses are never blocked"
+        raise RefusedError(msg)
+    try:
+        essential = machine.network_essentials()
+    except Exception as error:
+        msg = f"the router and DNS servers could not be read ({type(error).__name__}), so no block"
+        raise RefusedError(msg) from error
+    if str(address) in essential:
+        msg = f"{address} is this PC's router or DNS server; Prohori never blocks it"
+        raise RefusedError(msg)
 
 
 def protected_by(machine: OperatingSystem, path: str, patterns: Iterable[str]) -> str | None:

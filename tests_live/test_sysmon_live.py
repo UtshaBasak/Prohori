@@ -948,3 +948,70 @@ def test_the_vault_keeps_what_a_user_program_cannot_reach(with_sysmon: Setup) ->
     finally:
         shutil.rmtree(folder, ignore_errors=True)
         shutil.rmtree(out, ignore_errors=True)
+
+
+SWEEP_POLICY = HOLD_POLICY.replace("PRH-WIN-018", "PRH-SPREAD-002")
+#: Connects to local ports only: those given on the command line, then waits.
+SWEEPER = """
+import socket, sys, time
+for port in map(int, sys.argv[1:]):
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+    except OSError:
+        pass
+time.sleep(300)
+"""
+
+
+def test_a_port_sweep_is_frozen_and_released(with_sysmon: Setup, tmp_path: Path) -> None:
+    """Step 66: a helper that sweeps local ports is suspended and let go again. It also measures
+    whether Sysmon tells of connections that nobody answers."""
+    import psutil
+
+    script = tmp_path / "sweep.py"
+    script.write_text(SWEEPER, encoding="utf-8")
+    servers = [socket.create_server(("127.0.0.1", 0)) for _ in range(40)]
+    open_ports = [str(s.getsockname()[1]) for s in servers]
+    spare = [socket.create_server(("127.0.0.1", 0)) for _ in range(20)]
+    closed_ports = [str(s.getsockname()[1]) for s in spare]
+    for server in spare:
+        server.close()
+
+    def told(pid: int) -> int:
+        query = "/q:*[System[(EventID=3) and TimeCreated[timediff(@SystemTime) <= 120000]]]"
+        text = _run(SYSTEM32 / "wevtutil.exe", "qe", SYSMON_CHANNEL, query, "/f:xml").stdout
+        return text.count(f"<Data Name='ProcessId'>{pid}</Data>")
+
+    python = getattr(sys, "_base_executable", sys.executable)
+    closed = subprocess.Popen([python, str(script), *closed_ports])
+    time.sleep(25)
+    print(f"connections nobody answers: Sysmon told {told(closed.pid)} of {len(closed_ports)}")
+    closed.kill()
+    closed.wait(timeout=30)
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(SWEEP_POLICY)
+    began = time.monotonic()
+    helper = subprocess.Popen([python, str(script), *open_ports])
+    try:
+        process = psutil.Process(helper.pid)
+        _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=60)
+        print(f"frozen {time.monotonic() - began:.2f} s after the sweep began")
+        held = [
+            r["data"]["id"]
+            for r in _records("action")
+            if r["data"].get("rule") == "PRH-SPREAD-002" and r["data"].get("phase") == "intent"
+        ]
+        answer = pipe.PipeClient().send("undo", id=held[-1])
+        assert answer.ok, answer.message
+        _wait_for(lambda: process.status() != psutil.STATUS_STOPPED, seconds=30)
+    finally:
+        with contextlib.suppress(Exception):
+            helper.kill()
+        helper.wait(timeout=30)
+        _reload(old_policy)
+        for server in servers:
+            server.close()
