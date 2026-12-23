@@ -311,6 +311,8 @@ def _checker() -> ModuleType:
 def test_a_page_that_is_gone_fails_the_check(monkeypatch: pytest.MonkeyPatch) -> None:
     checker = _checker()
     url = "https://www.example.org/x"
+    waited: list[float] = []
+    monkeypatch.setattr(checker.time, "sleep", waited.append)
 
     def answer(error: Exception) -> str:
         def asked(*_args: object, **_more: object) -> None:
@@ -325,7 +327,9 @@ def test_a_page_that_is_gone_fails_the_check(monkeypatch: pytest.MonkeyPatch) ->
     assert answer(status(404)) == "gone"
     assert answer(status(403)) == "warn"
     assert answer(TimeoutError()) == "warn"
+    assert waited == []
     assert answer(urllib.error.URLError(checker.socket.gaierror())) == "gone"
+    assert len(waited) == checker.TRIES - 1
     assert checker.look("http://www.example.org")[0] == "gone"
     monkeypatch.setattr(checker, "look", lambda _url: ("warn", "403"))
     assert checker.main() == 0
