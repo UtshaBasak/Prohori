@@ -2,11 +2,13 @@
 # Copyright (c) 2026 Utsha Basak
 """The real :class:`~prohori.endpoint.checkup.fixes.Hardener` (Windows only; used by the service).
 
-Every target comes from Prohori's own fix list, never from a request, and every value written is
+Every target comes from Prohori's own fix list, never from a request (of a blocked browser
+extension, the ID alone does, and only in its fixed form), and every value written is
 one of the fix's own or a previous value read back from Windows, checked against the kind's
 shape before it is used:
 
 - **Registry values** under ``HKLM`` only (``winreg``, 64-bit view): DWORDs and strings.
+- **Policy lists** of browser extensions: one entry is added or removed, the others are left.
 - **Defender** preferences and **attack surface reduction rules** with ``Set-MpPreference``,
   ``Add-MpPreference`` and ``Remove-MpPreference`` (one rule ID at a time).
 - **Firewall profiles** with ``Set-NetFirewallProfile`` in the local (persistent) store.
@@ -20,6 +22,7 @@ PowerShell and the tools run from System32. Unit tests cannot reach any of this:
 """
 
 import contextlib
+import itertools
 import json
 import re
 import subprocess
@@ -47,6 +50,11 @@ _NAME = re.compile(r"^[A-Za-z0-9]+$")
 _FIREWALL_VALUES = {"true": "True", "false": "False", "notconfigured": "NotConfigured"}
 _PROFILES = {"Domain", "Private", "Public"}
 _FIREWALL_PROPERTIES = {"Enabled", "LogBlocked"}
+_LIST = re.compile(
+    r"SOFTWARE\\Policies\\(?:Google\\Chrome|Microsoft\\Edge|BraveSoftware\\Brave)"
+    r"\\ExtensionInstall(?:Block|Allow|Force)list"
+)
+_EXTENSION = re.compile(r"[a-p]{32}")
 _SUCCESS = 0x1
 _FAILURE = 0x2
 
@@ -168,6 +176,69 @@ class WindowsHardener:
             winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_SET_VALUE | _VIEW_64
         ) as h:
             winreg.SetValueEx(h, name, 0, kind, data)
+
+    def _key_read(self, path: str) -> bool | None:
+        parent, name = _key(path)
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE, rf"{parent}\{name}", 0, winreg.KEY_READ | _VIEW_64
+            ):
+                return True
+        except FileNotFoundError:
+            return None
+
+    def _key_write(self, path: str, _value: object) -> None:
+        msg = f"Prohori only looks whether this key exists: {path!r}"
+        raise HardenError(msg)
+
+    # ------------------------------------------------------------------ policy lists
+
+    def _list(self, path: str) -> tuple[str, str]:
+        key, entry = _key(path)
+        if not _LIST.fullmatch(key) or not _EXTENSION.fullmatch(entry):
+            msg = f"not a list of extensions: {path!r}"
+            raise HardenError(msg)
+        return key, entry
+
+    def _entries(self, key: str) -> dict[str, str]:
+        """The list's numbered values; an entry may be followed by ``;`` and an address."""
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_READ | _VIEW_64) as h:
+                count = winreg.QueryInfoKey(h)[1]
+                values = [winreg.EnumValue(h, i) for i in range(count)]
+        except FileNotFoundError:
+            return {}
+        return {name: str(data).partition(";")[0].strip() for name, data, _kind in values}
+
+    def _listed_read(self, path: str) -> bool | None:
+        key, entry = self._list(path)
+        return True if entry in self._entries(key).values() else None
+
+    def _listed_write(self, path: str, value: object) -> None:
+        key, entry = self._list(path)
+        if not key.endswith("Blocklist") or value not in (True, None):
+            msg = f"not a list entry Prohori writes: {path!r} {value!r}"
+            raise HardenError(msg)
+        entries = self._entries(key)
+        names = [name for name, listed in entries.items() if listed == entry]
+        if value is None:
+            if not names:
+                return
+            access = winreg.KEY_READ | winreg.KEY_SET_VALUE | _VIEW_64
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0, access) as h:
+                for name in names:
+                    winreg.DeleteValue(h, name)
+                empty = winreg.QueryInfoKey(h)[:2] == (0, 0)
+            if empty:  # else the browser goes on saying that it is managed
+                winreg.DeleteKeyEx(winreg.HKEY_LOCAL_MACHINE, key, _VIEW_64, 0)
+            return
+        if names:
+            return
+        free = next(str(n) for n in itertools.count(1) if str(n) not in entries)
+        with winreg.CreateKeyEx(
+            winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_SET_VALUE | _VIEW_64
+        ) as h:
+            winreg.SetValueEx(h, free, 0, winreg.REG_SZ, entry)
 
     # ------------------------------------------------------------------ Defender
 
@@ -307,6 +378,8 @@ class WindowsHardener:
             Kind.AUDIT: self._audit_read,
             Kind.FEATURE: self._feature_read,
             Kind.LOG_SIZE: self._log_size_read,
+            Kind.LISTED: self._listed_read,
+            Kind.KEY: self._key_read,
         }
         return readers[setting.kind](setting.target)
 
@@ -320,5 +393,7 @@ class WindowsHardener:
             Kind.AUDIT: self._audit_write,
             Kind.FEATURE: self._feature_write,
             Kind.LOG_SIZE: self._log_size_write,
+            Kind.LISTED: self._listed_write,
+            Kind.KEY: self._key_write,
         }
         writers[setting.kind](setting.target, value)

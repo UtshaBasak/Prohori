@@ -39,6 +39,7 @@ from prohori.endpoint.checkup import (
     run_checks,
 )
 from prohori.endpoint.checkup.fixes import FIX_IDS, FIXES, Fix
+from prohori.endpoint.extensions.block import find_fix
 from prohori.endpoint.service import Client, admin
 from prohori.parsers import sanitize
 
@@ -254,7 +255,7 @@ def _remote_session() -> bool:
     return os.environ.get("SESSIONNAME", "").upper().startswith("RDP-")
 
 
-def _describe(fix: Fix, *, undo: bool, err: bool) -> None:
+def _describe(fix: Fix, *, undo: bool, err: bool, again: str) -> None:
     """What the fix changes (to standard error when the output is JSON)."""
     if undo:
         typer.echo(
@@ -269,7 +270,6 @@ def _describe(fix: Fix, *, undo: bool, err: bool) -> None:
             typer.echo(err=err, message=f"Note: {fix.warning}")
     if fix.restart:
         typer.echo(err=err, message="It takes effect after a restart.")
-    again = f"prohori checkup fix {fix.id}" if undo else f"prohori checkup fix --undo {fix.id}"
     typer.echo(err=err, message="Windows will ask for administrator rights.")
     typer.echo(err=err, message=f"To {'make it again' if undo else 'undo it'}: `{again}`.")
 
@@ -288,6 +288,8 @@ def _list_fixes(client: Client | None, output: OutputFormat) -> None:
             )
         )
         return
+    for other in sorted(active - set(FIX_IDS)):
+        typer.echo(f"  {sanitize(other)}  in effect")
     width = max(len(i) for i in FIX_IDS) + 2
     for fix in FIXES.values():
         mark = "in effect" if fix.id in active else ""
@@ -332,7 +334,7 @@ def fix_command(
     if list_fixes or fix_id is None:
         _list_fixes(service_cli.connect_service(), output)
         return
-    fix = FIXES.get(fix_id)
+    fix = find_fix(fix_id)
     if fix is None:
         typer.echo(
             f"error: Prohori has no fix for {fix_id!r}; see `prohori checkup fix --list`", err=True
@@ -345,11 +347,18 @@ def fix_command(
             err=True,
         )
         raise typer.Exit(ExitCode.USAGE)
+    again = f"prohori checkup fix {fix.id}" if undo else f"prohori checkup fix --undo {fix.id}"
+    make_fix(fix, undo=undo, yes=yes, output=output, again=again)
+
+
+def make_fix(fix: Fix, *, undo: bool, yes: bool, output: OutputFormat, again: str) -> None:
+    """Say what the fix (or its undo) changes, ask, and have the service do it. ``again`` is the
+    command that takes it back."""
     client = service_cli.connect_service()
     if client is None:
         typer.echo(f"error: {service_cli.NOT_RUNNING} Fixes are made by the service.", err=True)
         raise typer.Exit(ExitCode.SERVICE_DOWN)
-    _describe(fix, undo=undo, err=output is OutputFormat.JSON)
+    _describe(fix, undo=undo, err=output is OutputFormat.JSON, again=again)
     if not yes and not typer.confirm("Go ahead?", default=False):
         typer.echo("Nothing changed.")
         raise typer.Exit(ExitCode.OK)

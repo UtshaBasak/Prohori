@@ -211,6 +211,9 @@ CASES = [
     (P, "python -m prohori service uninstall", DENY, Check.PROTECTION_OFF),
     (B, "prohori respond release --all", ASK, Check.PROTECTION_OFF),
     (B, "prohori checkup fix script-block-logging --undo", ASK, Check.PROTECTION_OFF),
+    (B, "prohori extensions unblock abc", ASK, Check.PROTECTION_OFF),
+    (B, "prohori extensions block abc --yes", ASK, Check.PROTECTION_OFF),
+    (B, "prohori extensions blocked", ALLOW, None),
     (C, "MpCmdRun.exe -RemoveDefinitions -All", DENY, Check.PROTECTION_OFF),
     # elevation
     (B, "sudo apt install x", DENY, Check.ELEVATION),

@@ -52,7 +52,8 @@ from prohori.endpoint.attribution.firewall import AgentFirewall
 from prohori.endpoint.audit import AuditLog, read_records
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import Facts
-from prohori.endpoint.checkup.fixes import FIXES, Hardener, Journal, Verify
+from prohori.endpoint.checkup.fixes import Hardener, Journal, Verify
+from prohori.endpoint.extensions.block import find_fix
 from prohori.endpoint.guard.hook import settings_from_policy
 from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.mcp.alerts import event as mcp_event
@@ -645,7 +646,7 @@ def _hardening(core: ServiceCore) -> Hardening:
 def _cmd_checkup_fix(core: ServiceCore, request: Request, caller: Caller) -> Any:  # noqa: ANN401
     fix_id = request.args.get("id")
     undo = request.args.get("undo", False)
-    if not isinstance(fix_id, str) or fix_id not in FIXES:
+    if not isinstance(fix_id, str) or find_fix(fix_id) is None:
         raise CommandError(ErrorCode.NOT_FOUND, f"no fix {fix_id!r}")
     if not isinstance(undo, bool):
         raise CommandError(ErrorCode.BAD_REQUEST, "undo must be true or false")

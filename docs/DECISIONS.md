@@ -4965,4 +4965,28 @@ turn bad later, by an update after a sale or a stolen account.
 - **The history is a file in the user's folder,** told once per change, without a service.
 
 **Consequences.** A bad update that asks for nothing new is not noticed. On the maintainer's PC 49 extensions in 8
-profiles were read without an error. Blocking an extension is part B.
+profiles were read without an error. Blocking an extension is part B (ADR-0106).
+
+## ADR-0106: Blocking a browser extension, with an undo (step 58, part B)
+
+**Context.** Someone who learns that an extension asks for too much wants it off now, also in the browser of
+another family member, and wants it back if it was a mistake. Changing a browser's own files is not an option: they
+are signed, undocumented and rewritten while the browser runs.
+
+**Decision.**
+
+- **The browser's own policy list,** `ExtensionInstallBlocklist` under `HKLM`, for Chrome, Edge and Brave. By
+  Chromium's and Microsoft's documentation a listed extension is switched off, and switched on again when it leaves the list.
+- **One more undoable fix** (ADR-0072) with the ID `extension:BROWSER:ID`: recorded before the change, read back,
+  undone exactly. A new kind of setting adds or removes one entry of a numbered list and leaves the others. The
+  list's key is removed when its last entry goes, since an empty one still marks the browser as managed.
+- **The extension ID is the only part that comes from a request.** It must be 32 letters from a to p, so it can
+  name neither `*` (every extension) nor another registry key; this is checked again where the registry is written.
+- **Refused when another policy wins:** an allow list, a forced installation or `ExtensionSettings` (as JSON text or
+  as keys; browsers read both). Policies of a single user are not looked at.
+- **Not for Firefox.** Its policy removes the extension with its data, which Prohori could not give back.
+- **You are asked** before an AI agent runs `prohori extensions block` or `unblock`: an extension can protect too.
+
+**Consequences.** The block needs the service and holds for every user of the PC. That the browsers follow the list
+is taken from the documentation (Brave is built on Chromium); the live test proves the registry change and its undo, not the browser. The periodic
+look by the service is part C.

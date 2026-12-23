@@ -1069,7 +1069,7 @@ deny: refused
 | `outbound` | ask | `git push`, `gh` commands that change something on GitHub, `curl`/`wget`/`Invoke-RestMethod` sending data, email, `scp`, `sftp`, `rsync` to another computer, `ssh`, publishing a package or image |
 | `unsafe-shortcut` | ask | `--no-verify`, `--no-gpg-sign`, certificate checks off (`curl -k`, `--trusted-host`, `strict-ssl false`), `Set-ExecutionPolicy Bypass`, world-writable permissions, `git config core.hooksPath` |
 | `protection-off` | deny | Turning off or excluding from Defender, turning the firewall off, stopping or disabling Prohori, Defender, the firewall, Sysmon or the event log service, protection registry keys, `bcdedit` changes, deleting restore points, `prohori service stop` or `uninstall` |
-| `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori service sysmon` |
+| `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori extensions block` or `unblock`, `prohori service sysmon` |
 | `protection-off` | deny | `prohori guard resume` and `prohori guard purge`: only you end a pause or delete staged files |
 | `paused` | deny | Any change by a session the velocity breaker paused |
 | `no-snapshot` | ask | A change Prohori cannot keep a copy of first: a file or folder over the [snapshot limits](#snapshots-and-rollback), one it cannot read, or a snapshot it cannot write |
@@ -2253,6 +2253,7 @@ Can do much harm
   Page Reader 3.1 (Chrome, Default), from the browser's store
       can read sign-in cookies, which can let someone into your accounts
       can read and change everything on every site you visit
+      ID bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 12 more can do little (--all lists them).
 ```
 
@@ -2260,6 +2261,9 @@ Can do much harm
 prohori extensions check                # the ones that can do a lot
 prohori extensions check --all          # every one
 prohori extensions check --no-history   # do not compare with, or keep, earlier looks
+prohori extensions block ID             # switch one off (administrator prompt)
+prohori extensions unblock ID           # and on again
+prohori extensions blocked              # the blocks in effect
 ```
 
 - **Risk means what it could do,** if it or an update of it were malicious, not that it does it. High: control
@@ -2273,7 +2277,25 @@ prohori extensions check --no-history   # do not compare with, or keep, earlier 
 - **What is read:** the extensions' own files and the browsers' lists of them. No history, passwords or cookies. The
   browser can stay open.
 
-It looks only when you run it, for the user who runs it. Checked against Chromium 142 to 145 and Firefox 145; other
+**Blocking one** (step 58b, ADR-0106). `prohori extensions block ID` puts the extension on the list of blocked
+extensions that Chrome, Edge and Brave read from the computer's policies. The browser switches it off, for
+everyone who uses the PC, and does not let it be switched on; its data stays. `unblock` removes that one entry,
+and the browser switches the extension on again.
+
+- The Prohori service makes the change, after the administrator prompt; it records it first, like every
+  [fix of the checkup](#fixes). Entries of others on the list are never touched.
+- While the list has an entry, the browser may say that it is "managed by your organization".
+- Prohori refuses when another policy would win over the block (an allow list, a forced installation, or
+  `ExtensionSettings`), rather than record a block that does nothing.
+- **Firefox is left out:** its policy removes the extension with its data, which could not be undone.
+- An extension loaded from a folder in developer mode can come back under another ID; remove that folder.
+- Prohori sees the computer's policies, not those set for one user (`HKCU`): an allow list there can defeat the
+  block, and a user's own list of blocked extensions may stop counting while the computer has one.
+- Removing Prohori leaves the blocks as they are, so unblock first. Without Prohori: as administrator, delete the
+  value with that ID under `HKLM\SOFTWARE\Policies\Google\Chrome\ExtensionInstallBlocklist` (Edge:
+  `Microsoft\Edge`, Brave: `BraveSoftware\Brave`).
+
+`check` looks only when you run it, for the user who runs it. Checked against Chromium 142 to 145 and Firefox 145; other
 browsers and portable installations are not found.
 
 ## Recovery

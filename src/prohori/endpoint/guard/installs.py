@@ -53,7 +53,7 @@ _NPM_VALUES = frozenset(
 )  # fmt: skip
 _REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*+(?:\[[^\]]*\]\s*+)?(?:$|[=<>!~;@])")
 _NPM_NAME = re.compile(r"(?:@[^/@\s]+/)?[^/@\s:]+")
-_NPM_EXACT = re.compile(r"\d+\.\d+\.\d+[\w.+-]*")
+_NPM_EXACT = re.compile(r"\d+\.\d+\.\d++[\w.+-]*")
 
 
 def _words(args: list[str], values: Iterable[str]) -> tuple[list[str], list[tuple[str, str]]]:

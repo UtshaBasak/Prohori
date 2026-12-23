@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""Two security fixes made and undone by the installed service on a disposable GitHub Windows
+"""Three security fixes made and undone by the installed service on a disposable GitHub Windows
 runner (R8), never on anyone's PC (R12). Run by the ``Service live`` job; skipped without
 ``PROHORI_SERVICE_BUILD``.
 
@@ -11,7 +11,10 @@ runner (R8), never on anyone's PC (R12). Run by the ``Service live`` job; skippe
   fix`` with ``PROHORI_ALWAYS_PROMPT=1``, so the command takes the same path as from an ordinary
   prompt (the runner's administrator is never asked, so the prompt passes by itself).
 
-Both are reversible at once, need no restart and break nothing. The audit log must hold every
+- **A block of a browser extension** (step 58b): one entry of Chrome's policy list, for a made-up
+  ID; an entry someone else adds beside it must stay.
+
+All are reversible at once, need no restart and break nothing. The audit log must hold every
 step, and the fixes must be listed while in effect.
 """
 
@@ -174,3 +177,40 @@ def test_a_fix_windows_already_has_changes_nothing(service: dict[str, Any]) -> N
     job = pipe.PipeClient().send("checkup_fixes").result["jobs"][-1]
     print(job)
     assert job["result"]["outcome"] == "already"
+
+
+BLOCKLIST = r"SOFTWARE\Policies\Google\Chrome\ExtensionInstallBlocklist"
+
+
+def _blocklist() -> dict[str, str] | None:
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, BLOCKLIST) as key:
+            count = winreg.QueryInfoKey(key)[1]
+            return {str(v[0]): str(v[1]) for v in (winreg.EnumValue(key, i) for i in range(count))}
+    except FileNotFoundError:
+        return None
+
+
+def test_an_extension_is_blocked_and_unblocked(service: dict[str, Any]) -> None:
+    assert _blocklist() is None, "the runner already blocks extensions"
+    ours, theirs = "b" * 32, "c" * 32
+    exe = str(_executable())
+    block = [exe, "--admin", "checkup-fix", "--fix", f"extension:chrome:{ours}"]
+    assert subprocess.run(block, check=False, timeout=900).returncode == AdminExit.OK
+    assert _blocklist() == {"1": ours}
+    with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, BLOCKLIST) as key:
+        winreg.SetValueEx(key, "2", 0, winreg.REG_SZ, theirs)
+    try:
+        listed = runner.invoke(app, ["extensions", "blocked"])
+        print(listed.output)
+        assert ours in listed.output
+        assert theirs not in listed.output
+        assert subprocess.run([*block, "--undo"], check=False, timeout=900).returncode == 0
+        assert _blocklist() == {"2": theirs}
+    finally:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, BLOCKLIST, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key, "2")
+    # Once more, alone on the list: the key goes with the last entry.
+    assert subprocess.run(block, check=False, timeout=900).returncode == AdminExit.OK
+    assert subprocess.run([*block, "--undo"], check=False, timeout=900).returncode == 0
+    assert _blocklist() is None
