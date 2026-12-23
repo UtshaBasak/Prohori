@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Registry answers (recorded shapes, no network): missing, new, risky and odd packages."""
+
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+
+from prohori.supply import registry
+from prohori.supply.names import Ecosystem
+from prohori.supply.registry import PackageInfo, RegistryError, judge, look_up
+
+NOW = datetime(2026, 12, 24, tzinfo=UTC)
+PYPI, NPM = Ecosystem.PYPI, Ecosystem.NPM
+
+
+def _client(answer: Callable[[httpx.Request], httpx.Response]) -> httpx.Client:
+    return httpx.Client(transport=httpx.MockTransport(answer), follow_redirects=False)
+
+
+def _json(data: object, seen: list[httpx.Request] | None = None) -> httpx.Client:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request)
+        return httpx.Response(200, content=json.dumps(data).encode())
+
+    return _client(answer)
+
+
+def _file(name: str, days: int) -> dict[str, str]:
+    return {"filename": name, "upload-time": (NOW - timedelta(days=days)).isoformat()}
+
+
+def _kinds(name: str, ecosystem: Ecosystem, info: PackageInfo) -> set[str]:
+    return {f.kind for f in judge(name, ecosystem, info, NOW)}
+
+
+def test_pypi_answers() -> None:
+    seen: list[httpx.Request] = []
+    data: dict[str, Any] = {
+        "versions": ["1.0", "1.1"],
+        "files": [
+            _file("demo-1.0-py3-none-any.whl", 900),
+            _file("demo-1.1.tar.gz", 1),
+            {"filename": "no-date"},
+            "odd",
+        ],
+        "project-status": {"status": "archived"},
+    }
+    info = look_up("De_mo", PYPI, _json(data, seen))
+    assert str(seen[0].url) == "https://pypi.org/simple/de-mo/"
+    assert (info.exists, info.latest, info.releases) == (True, "1.1", 2)
+    assert _kinds("demo", PYPI, info) == {"registry-warning", "new-release", "runs-code"}
+    data["files"].append(_file("demo-1.1-py3-none-any.whl", 1))
+    data["project-status"] = {"status": "quarantined"}
+    info = look_up("demo", PYPI, _json(data))
+    assert info.runs_code == ""
+    assert judge("demo", PYPI, info, NOW)[0].level == "high"
+    assert look_up("demo", PYPI, _json({})).first_release is None
+
+
+def test_npm_answers() -> None:
+    seen: list[httpx.Request] = []
+    new = (NOW - timedelta(days=4)).isoformat().replace("+00:00", "Z")
+    data = {
+        "time": {"created": new, "modified": new, "0.1.0": new, "bad": "never"},
+        "dist-tags": {"latest": "0.1.0"},
+        "versions": {
+            "0.1.0": {"scripts": {"postinstall": "node x", "test": "y"}, "deprecated": "z"}
+        },
+    }
+    info = look_up("@team/tool", NPM, _json(data, seen))
+    assert str(seen[0].url) == "https://registry.npmjs.org/@team%2Ftool"
+    assert _kinds("x", NPM, info) == {"new-package", "runs-code", "registry-warning"}
+    assert "postinstall" in info.runs_code
+    assert not look_up("x", NPM, _json({"time": []})).exists
+
+
+def test_a_name_nobody_registered() -> None:
+    info = look_up("made-up", PYPI, _client(lambda _r: httpx.Response(404)))
+    (found,) = judge("made-up", PYPI, info, NOW)
+    assert (found.kind, found.serious) == ("not-found", True)
+    old = PackageInfo(True, NOW - timedelta(days=900), NOW - timedelta(days=200), "1", 9)
+    assert judge("x", PYPI, old, NOW) == []
+    today = PackageInfo(True, NOW, NOW, "1", 1)
+    assert "today" in judge("x", PYPI, today, NOW)[0].reason
+
+
+def test_answers_that_cannot_be_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no", request=request)
+
+    monkeypatch.setattr(registry, "MAX_ANSWER", 50)
+    cases = (
+        (_client(refused), "ConnectError"),
+        (_client(lambda _r: httpx.Response(302, headers={"Location": "/"})), "HTTP 302"),
+        (_client(lambda _r: httpx.Response(200, content=b"<html>")), "cannot be read"),
+        (_client(lambda _r: httpx.Response(200, content=b"[]")), "cannot be read"),
+        (_client(lambda _r: httpx.Response(200, content=b"x" * 60)), "more than 50 bytes"),
+    )
+    for client, message in cases:
+        with pytest.raises(RegistryError, match=message):
+            look_up("demo", PYPI, client)
+    with registry.make_client() as client:
+        assert not client.follow_redirects

@@ -16,6 +16,7 @@ Scripts are run explicitly; nothing is downloaded at import time.
 | `benchmark.py` | Measure throughput and peak memory on million-line logs and write `results/performance.json` |
 | `build_service.py` | Build the frozen Windows service (`dist/prohori-service/`) with PyInstaller; needs `uv sync --extra endpoint --group build`; installs nothing |
 | `agent_benchmark.py` | Measure the AI-agent guard on `tests/agent_corpus` and write `results/agent_guard.json` |
+| `popular_packages.py` | Renew the popular npm names for `prohori pkg`, or check Prohori's own PyPI list (`--check-pypi`); needs the network |
 | `endpoint_latency.py` | Measure event-to-decision time on the low-latency endpoint path and write `results/endpoint_latency.json` |
 | `build_attack_corpus.py` | Build `src/prohori/llm/data/attack.jsonl` from the pinned ATT&CK STIX bundle (network access, about 50 MB) |
 | `build_llm_eval_set.py` | Rebuild the LLM evaluation cases in `evaluation/llm/cases/` from the simulator |

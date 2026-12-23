@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Popular package names for the look-alike check (``src/prohori/supply/data``).
+
+- **npm:** the first names of ``npm-high-impact`` (MIT, by Titus Wormer), most downloaded first,
+  with its licence notice, written to ``popular-npm.txt``.
+- **PyPI:** ``popular-pypi.txt`` is Prohori's own choice. ``--check-pypi`` compares it with a public
+  list of the most downloaded packages and prints names that are not in it. That list has no
+  licence, so nothing from it is kept.
+
+Needs the network; not run in CI.
+
+    uv run python scripts/popular_packages.py [--check-pypi]
+"""
+
+import argparse
+import io
+import json
+import re
+import tarfile
+from pathlib import Path
+
+import httpx
+
+DATA = Path(__file__).resolve().parents[1] / "src" / "prohori" / "supply" / "data"
+VERSION = "1.14.0"
+NPM = f"https://registry.npmjs.org/npm-high-impact/-/npm-high-impact-{VERSION}.tgz"
+PYPI = "https://hugovk.dev/top-pypi-packages/top-pypi-packages.min.json"
+KEEP = 5000
+
+
+def _get(url: str) -> bytes:
+    answer = httpx.get(url, timeout=60)
+    answer.raise_for_status()
+    return answer.content
+
+
+def _member(archive: tarfile.TarFile, name: str) -> str:
+    found = archive.extractfile(name)
+    if found is None:
+        raise SystemExit(f"{name} is not in the archive")
+    return found.read().decode("utf-8")
+
+
+def write_npm() -> None:
+    with tarfile.open(fileobj=io.BytesIO(_get(NPM))) as archive:
+        source = _member(archive, "package/lib/top-download.js")
+        licence = _member(archive, "package/license").strip().splitlines()
+    names = re.findall(r"^  '([^']+)',?$", source, re.MULTILINE)[:KEEP]
+    head = [
+        f"The {len(names)} most downloaded names of npm-high-impact {VERSION}",
+        "(https://github.com/wooorm/npm-high-impact), under its licence:",
+        "",
+        *licence,
+    ]
+    text = "\n".join([*(f"# {line}".rstrip() for line in head), *names]) + "\n"
+    (DATA / "popular-npm.txt").write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {len(names)} names")
+
+
+def check_pypi() -> int:
+    rows = json.loads(_get(PYPI))["rows"]
+    known = {re.sub(r"[-_.]+", "-", r["project"]).lower() for r in rows}
+    lines = (DATA / "popular-pypi.txt").read_text(encoding="utf-8").splitlines()
+    names = [n for line in lines if not line.startswith("#") for n in line.split()]
+    unknown = [n for n in names if n not in known]
+    print(f"{len(names)} names, {len(unknown)} not among the {len(known)} most downloaded")
+    print("\n".join(unknown))
+    return 1 if unknown else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check-pypi", action="store_true", help="check our own PyPI list")
+    if parser.parse_args().check_pypi:
+        return check_pypi()
+    write_npm()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

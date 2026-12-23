@@ -4842,3 +4842,25 @@ their own PC is wired in and answers. Playing real attacks, even mild ones, on a
 
 **Consequences.** It shows that Claude Code's hook answers, not that Claude Code obeys it. Agents other
 than Claude Code are not covered.
+
+## ADR-0100: Checking package names and lockfiles (step 56, part A)
+
+**Context.** AI assistants propose packages that do not exist, and attackers register those names and
+near-copies of popular ones. The check must work offline, name no honest package without cause, and
+ship only data whose terms allow it.
+
+**Decision.**
+
+- **Compare with popular names,** by look-alike characters and by typing slips (one, or two for long
+  names). Names under five letters are not compared. An npm scope has one owner, so packages in a
+  popular scope pass, and other scopes are compared as scopes.
+- **Two name lists:** npm's from an MIT-licensed package, with its notice; PyPI's chosen by hand,
+  because the usual list of popular PyPI packages states no licence. It is used only to check ours.
+- **Honest neighbours are measured, not guessed:** popular packages outside the lists were run through
+  the check, and well-known ones it flagged were added to the PyPI list.
+- **The registry is asked only with `--online`,** one request per name. A package less than 30 days old is
+  `medium`; a fresh version of an old package only a note, since updates are normal.
+- **Lockfiles are read, never resolved.** A missing hash or plain http is `high`, another host `medium`.
+
+**Consequences.** Made-up names that resemble nothing are found only online. The installs an agent proposes
+are not checked yet; that is step 57.

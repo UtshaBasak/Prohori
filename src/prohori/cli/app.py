@@ -25,6 +25,7 @@ from prohori.cli.mcp import mcp_app
 from prohori.cli.notify import notify_command
 from prohori.cli.parse import parse_command
 from prohori.cli.pipeline import pipeline_app
+from prohori.cli.pkg import pkg_app
 from prohori.cli.policy import policy_app
 from prohori.cli.report import report_command
 from prohori.cli.respond import respond_app
@@ -111,6 +112,7 @@ app.add_typer(guard_app)
 app.add_typer(mcp_app)
 app.add_typer(agents_app)
 app.add_typer(drill_app)
+app.add_typer(pkg_app)
 
 
 def main() -> None:
