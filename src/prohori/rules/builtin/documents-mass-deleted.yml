@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-RANSOM-003
+title: One program deleted many documents and pictures
+status: experimental
+severity: high
+description: >-
+  One program deleted at least 100 documents, pictures or films from users' folders within a minute.
+  Ransomware that writes encrypted copies deletes the originals like that. Files that go to the
+  recycle bin are not deleted, and what Explorer deletes is left out.
+author: Prohori
+tags: [attack.impact, attack.t1485, attack.t1486]
+logsource: {category: file}
+detection:
+  deleted:
+    event.action: file.deleted
+    file.path|re: '^[a-z]:\\users\\'
+    file.extension: [doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, pdf, rtf, txt, csv, jpg, jpeg,
+                     png, heic, gif, raw, psd, mp3, wav, m4a, mp4, mov, avi, mkv, zip, 7z, rar, pst]
+  explorer:
+    process.name: explorer.exe
+  tool_folders:
+    file.path|contains: ['\node_modules\', '\.venv\', '\venv\', '\site-packages\', '\.git\']
+  aggregate:
+    group_by: [process.pid, process.executable]
+    window: 1m
+    count_gte: 100
+  condition: deleted and not explorer and not tool_folders and aggregate
+falsepositives:
+  - A clean-up or photo program deleting what you chose
+  - Synchronisation after many files were deleted on another device
+response: runbooks/documents-mass-deleted.md

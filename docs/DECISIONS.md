@@ -5290,3 +5290,25 @@ copies that Windows keeps are deleted, so that nothing can be brought back.
   a terminal or Windows' task scheduler. That waits for part B, which knows who changed files.
 
 **Consequences.** The command itself may finish before it is frozen. Deleting the copies without a command is not seen.
+
+## ADR-0122: Decoy files and many deleted originals (step 64, part B)
+
+**Context.** Ransomware is told from a photo program by what it does to files nobody asked it to touch. Sysmon names the
+program behind a created or deleted file, and is silent about files changed in place and about renaming.
+
+**Decision.**
+
+- **Placed by the user's own command,** without administrator rights. The service runs as SYSTEM and writes nothing into
+  users' folders, where a planted link could lead it elsewhere.
+- **Known by a marker in the name.** The rule and Sysmon's configuration need no list, and nothing has to be kept in step.
+  Malware that knows Prohori can avoid the name; malware that avoids files because of it does less harm.
+- **Placing and removing go through a name without the marker,** so that no exception for a program is needed, which malware
+  could use.
+- **A changed decoy is never removed,** and a file that has the name already is never replaced.
+- **The deleted originals are counted for each process,** over documents and pictures only. Explorer is left out: it deletes
+  what a person chose.
+- **No measuring of entropy.** Archives, pictures and films look random too, and reading every written file costs more than it
+  tells here.
+
+**Consequences.** Ransomware that rewrites in place and renames is not caught by these two rules. Windows can log every write to
+the decoys with the program's name when their auditing is switched on; that is left for later.

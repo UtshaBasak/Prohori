@@ -2483,7 +2483,15 @@ prohori respond undo act-42     # let it run on (administrator prompt)
 ## Ransomware
 
 Ransomware destroys the copies of files that Windows keeps before it encrypts anything. PRH-RANSOM-001 (critical) sees the
-commands for that (step 64a, ADR-0121). To freeze such a command:
+commands for that (step 64a, ADR-0121). Then it goes through the folders. Two more rules see that (step 64b, ADR-0122; they need
+Sysmon with Prohori's configuration, so run `prohori service sysmon --install` again after an update):
+
+- **Decoys.** `prohori decoys place` puts two small hidden files into your Desktop, Documents and Pictures, one that sorts first
+  and one that sorts last. A program that writes or deletes one is PRH-RANSOM-002 (critical). `prohori decoys remove` takes
+  them away without an alert.
+- **Many deleted originals.** One program that deletes 100 documents or pictures within a minute is PRH-RANSOM-003 (high).
+
+To freeze such a program:
 
 ```yaml
 mode: enforce
@@ -2494,7 +2502,10 @@ playbooks:
     mode: enforce
 ```
 
-- **What is frozen is the command,** such as `vssadmin`, a moment after its start. It is often quick enough to finish; the
+- **Some files are lost before the freeze.** The program is stopped about a second after it touched a decoy.
+- **A program that changes a file in place and only renames it** leaves no trace in Sysmon until it deletes or creates one;
+  the decoy then does not help. `prohori decoys list` still shows that it was changed.
+- **With PRH-RANSOM-001, what is frozen is the command,** such as `vssadmin`, a moment after its start. It is often quick enough to finish; the
   alert then is the warning to act on. The program that started it is named in the alert and runs on.
 - **Backup software** may delete old copies too. Add an `allow` entry that names it (`process.parent.name`).
 - **Keep a backup that is not connected to the PC.** No program can promise to stop ransomware in time.

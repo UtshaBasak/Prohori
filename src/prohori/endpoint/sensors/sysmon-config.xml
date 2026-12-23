@@ -73,6 +73,8 @@
         <TargetFilename condition="contains">\.kube\</TargetFilename>
         <TargetFilename condition="contains">\.gnupg\</TargetFilename>
         <TargetFilename condition="contains">\.docker\</TargetFilename>
+        <!-- Step 64b: the decoy files of "prohori decoys" (PRH-RANSOM-002). -->
+        <TargetFilename condition="contains">prohori-decoy</TargetFilename>
       </FileCreate>
     </RuleGroup>
     <RuleGroup name="autostart and protection keys (12, 13, 14)" groupRelation="or">
@@ -111,6 +113,7 @@
         <TargetFilename condition="end with">.ps1</TargetFilename>
         <TargetFilename condition="end with">.bat</TargetFilename>
         <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="contains">prohori-decoy</TargetFilename>
         <!-- Step 52d: deletes in users' own folders, for the AI agents' process trees (PRH-WIN-013).
              AppData (caches, browsers, temporary files) and folders tools rebuild are left out:
              they churn all day. -->

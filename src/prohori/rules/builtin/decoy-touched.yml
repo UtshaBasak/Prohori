@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-RANSOM-002
+title: A program changed or deleted a decoy file
+status: experimental
+severity: critical
+description: >-
+  A program wrote or deleted one of the hidden files that `prohori decoys place` puts among your
+  own. Nobody has a reason to touch them; a program that goes through a folder and encrypts
+  everything does. The alert names the program, so a playbook can freeze it.
+author: Prohori
+tags: [attack.impact, attack.t1486]
+logsource: {category: file}
+names_process: true
+detection:
+  touched:
+    event.action: [file.created, file.modified, file.deleted]
+    file.name|contains: prohori-decoy
+  condition: touched
+falsepositives:
+  - A person deleting the hidden files by hand (use `prohori decoys remove`)
+  - Synchronisation and backup programs that restore a folder
+response: runbooks/decoy-touched.md
