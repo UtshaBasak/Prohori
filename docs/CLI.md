@@ -41,6 +41,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
+| [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -606,6 +607,20 @@ Looks back over what Windows itself recorded (30 days, or as far as Windows kept
 hide, and answers in plain words. `-l bn` answers in Bangla. `-o` also saves the answer as a page, and `--bundle` a ZIP
 file for somebody who helps you; neither replaces a file that exists. Only reads your PC, and sends nothing anywhere. In an administrator prompt it also reads the security log. Exit codes: `0` nothing
 suspicious, `3` something was found. See [ENDPOINT.md](ENDPOINT.md#has-my-pc-been-hacked).
+
+## `prohori help-me`
+
+```bash
+prohori help-me [scam|ransomware|account|program|lost|unsure] [-l en|bn] [--look|--no-look]
+                [-o PAGE.html] [--bundle FILE.zip] [-f table|json]
+```
+
+Says what to do when you think you were hacked. Without a situation it asks what happened, then a few questions; Enter
+means "not sure". A step is left out only after a clear no. Outside a terminal nothing is asked and every step is shown.
+`--look` also looks at this PC, as `check-pc` does, and for remote-access programs and protections that are off. `-o` saves
+the plan as a page; `--bundle` saves the plan, the report and questions to fill in. Neither replaces a file that exists.
+It sends nothing and changes nothing. Exit codes: `0`, or `2` for invalid usage. See
+[ENDPOINT.md](ENDPOINT.md#i-think-ive-been-hacked).
 
 ## `prohori enrich`
 

@@ -121,7 +121,6 @@ def _startup() -> Iterator[Autostart]:
                 yield Autostart(Place.STARTUP, file.name, f'"{file}"')
 
 
-_TASK = re.compile(r"<!--\s(.*?)\s-->\s*<Task\s(.*?)</Task>", re.DOTALL)
 _EXEC = re.compile(r"<Exec>(.*?)</Exec>", re.DOTALL)
 
 
@@ -142,7 +141,13 @@ def _tasks() -> Iterator[Autostart]:
 
 def tasks_in(text: str) -> Iterator[Autostart]:
     """The enabled tasks that start a program, from the XML of ``schtasks``."""
-    for name, body in _TASK.findall(text):
+    # Each task follows a comment with its name. Cut at fixed marks: a pattern over the whole text
+    # could take very long on an odd one.
+    for part in text.split("<!--")[1:]:
+        name, _, rest = part.partition("-->")
+        body, closed, _ = rest.partition("</Task>")
+        if not closed or not body.lstrip().startswith("<Task "):
+            continue
         settings = body.partition("<Settings>")[2].partition("</Settings>")[0]
         if re.search(r"<Enabled>\s*false\s*</Enabled>", settings):
             continue
@@ -152,7 +157,7 @@ def tasks_in(text: str) -> Iterator[Autostart]:
                 continue
             program = os.path.expandvars(command.strip('"'))
             words = f'"{program}" {os.path.expandvars(arguments)}'.strip()
-            yield Autostart(Place.TASK, name.rsplit("\\", 1)[-1], words)
+            yield Autostart(Place.TASK, name.strip().rsplit("\\", 1)[-1], words)
 
 
 def _element(text: str, tag: str) -> str:

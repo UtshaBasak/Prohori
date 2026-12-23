@@ -2501,6 +2501,47 @@ None of these is called a sign of an attack, since each has honest causes. On a 
 themselves, none was worth a look. What a shortcut in the Startup folder starts, browser start pages, drivers, and rarer places
 (`Winlogon`, `AppInit_DLLs`, WMI subscriptions) are not looked at, and administrators are not listed.
 
+## I think I've been hacked
+
+`prohori help-me` is for the moment when something went wrong (step 61a, ADR-0114). It asks what happened, then says what to do
+now, what to do then, and whom to call.
+
+```bash
+prohori help-me                              # asks
+prohori help-me scam -l bn                   # a situation, in Bangla
+prohori help-me ransomware -o plan.html      # also as a page to print or keep
+prohori help-me scam --bundle proof.zip      # looks at this PC, and saves a file for the bank or the police
+```
+
+```text
+Do this now
+  1. End the call, and close the window
+     You owe them no explanation. Never call a number that a pop-up shows. If a page does not close, press Alt+F4, ... [1][2]
+  2. If they got into this PC: take it off the internet
+     Pull out the network cable, or turn on Airplane mode (click the network icon next to the clock). ... [2]
+```
+
+| Situation | For |
+| --------- | --- |
+| `scam` | A caller, message or pop-up tricked you, or a stranger used your PC |
+| `ransomware` | Files do not open, and a note asks for money |
+| `account` | Somebody got into your e-mail, social media, bank or other account |
+| `program` | A program or pop-up you do not know |
+| `lost` | A lost or stolen laptop |
+| `unsure` | Something is strange |
+
+- **The plan comes first,** before Prohori looks at the PC, because the first step may be to pull the plug. It needs no
+  internet.
+- **Every step names public guidance:** CISA, the NCSC of the United Kingdom and of Switzerland, Traficom, No More Ransom,
+  Microsoft, BGD e-GOV CIRT and the CID of Bangladesh. The plan says when its sources and telephone numbers
+  were last checked, and a weekly job checks that the pages still exist.
+- **Looking at the PC** (`--look`, or yes to the question) is what [`check-pc`](#has-my-pc-been-hacked) does, plus known
+  remote-access programs that run or start by themselves, and protections that are off. It only reads. A remote-access program
+  under another name is missed, and one that is found may well be yours or your company's.
+- **The bundle** adds the plan and questions to fill in to the bundle of `check-pc`; the same warning holds for what is in it.
+- Telephone numbers are given for Bangladesh only. The Bangla text was not yet reviewed by a second reader.
+- If you are in doubt, ask a professional or somebody you trust. This is general advice, and cannot know your case.
+
 ## Recovery
 
 The response engine acts only when your policy turns a playbook up to `ask` or `enforce`

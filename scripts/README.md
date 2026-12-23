@@ -14,6 +14,7 @@ Scripts are run explicitly; nothing is downloaded at import time.
 | `generate_examples.py` | Regenerate `docs/examples/` and `docs/images/demo.svg` |
 | `cross_dataset_study.py` | The pre-registered cross-dataset generalisation study (ADR-0041): every adaptation arm, both directions, seeds 0-2, paired bootstrap; writes `results/ml_adapt.json` |
 | `benchmark.py` | Measure throughput and peak memory on million-line logs and write `results/performance.json` |
+| `check_links.py` | Check that the public guidance `prohori help-me` cites is still there (run weekly by `.github/workflows/links.yml`); needs the network |
 | `build_service.py` | Build the frozen Windows service (`dist/prohori-service/`) with PyInstaller; needs `uv sync --extra endpoint --group build`; installs nothing |
 | `agent_benchmark.py` | Measure the AI-agent guard on `tests/agent_corpus` and write `results/agent_guard.json` |
 | `popular_packages.py` | Renew the popular npm names for `prohori pkg`, or check Prohori's own PyPI list (`--check-pypi`); needs the network |

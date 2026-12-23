@@ -22,6 +22,7 @@ from prohori.cli.enrich import enrich_command
 from prohori.cli.explain import ask_command, explain_command
 from prohori.cli.extensions import extensions_app
 from prohori.cli.guard import guard_app
+from prohori.cli.help_me import help_me_command
 from prohori.cli.incidents import incidents_command
 from prohori.cli.intel import intel_app
 from prohori.cli.mcp import mcp_app
@@ -106,6 +107,7 @@ app.command("demo")(demo_command)
 app.command("notify")(notify_command)
 app.command("scan")(scan_command)
 app.command("check-pc")(check_pc_command)
+app.command("help-me")(help_me_command)
 app.add_typer(rules_app)
 app.add_typer(intel_app)
 app.add_typer(pipeline_app)

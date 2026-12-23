@@ -5131,3 +5131,25 @@ noticed here.
 - **Existing files are never replaced,** and the AI-agent guard judges the paths, as for other reports.
 
 **Consequences.** The scanner does not know every password. The Bangla text was not yet reviewed by a second reader.
+
+## ADR-0114: A plan for "I think I've been hacked" (step 61, part A)
+
+**Context.** Somebody who has just been tricked needs to know what to do in the next minutes. They may not know Windows, may
+have to stay off the internet, and wrong advice can cost them money or their files.
+
+**Decision.**
+
+- **No advice of Prohori's own.** Each step names public guidance (CISA, NCSC, No More Ransom, Microsoft and others), and a
+  test fails when one does not. Where sources differ, the plan says which case is meant: Microsoft scans before changing a
+  password, others change it at once; so it is changed from another device, and after the scan if there is none.
+- **Telephone numbers only from the organisation's own page.** Numbers found only on other sites were left out.
+- **Nothing that cannot be undone comes before a way to save the files.** For ransomware the PC is cleaned, then a free key is
+  looked for, and only then is it wiped, with a warning to copy the locked files first. A test keeps that order.
+- **The plan is printed and saved before the PC is looked at,** and works offline.
+- **A step is left out only after a clear no.** "Not sure" counts as yes, and the words of such a step say whom it is for.
+- **Remote-access programs are reported as present, not as harmful.** Support staff use the same ones.
+- **Links are checked weekly, not in the tests,** which never use the network. Only a page that is gone fails the job;
+  public offices often block programs. Pages of the FTC answer some countries with "not found", so they are not cited.
+
+**Consequences.** Contacts are listed for Bangladesh only. The advice was written from the sources by one person; it has to be
+read by the owner before it is released.

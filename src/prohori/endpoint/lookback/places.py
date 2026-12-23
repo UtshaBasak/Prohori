@@ -84,17 +84,20 @@ _HIDDEN = re.compile(
 _NO_WINDOW = re.compile(r"\s[-/]w(?:indowstyle)?\s+hidden", re.IGNORECASE)
 _SCRIPT = re.compile(r"\.(?:vbs|vbe|js|jse|wsf|hta|ps1|bat|cmd)\b", re.IGNORECASE)
 _QUOTED = re.compile(r'^\s*"([^"]+)"')
-_BARE = re.compile(
-    r"^\s*(.+?\.(?:exe|com|scr|bat|cmd|vbs|js|ps1|dll|sys))(?=\s|$|,)", re.IGNORECASE
-)
+#: Where the name of a program ends, in a command without quotes.
+_ENDING = re.compile(r"\.(?:exe|com|scr|bat|cmd|vbs|js|ps1|dll|sys)(?=\s|$|,)", re.IGNORECASE)
 
 
 def program_of(command: str) -> str:
     """The program a command starts; Windows lets a path with spaces go without quotes."""
-    found = _QUOTED.match(command) or _BARE.match(command)
-    if found:
-        return found.group(1)
-    return command.split()[0] if command.split() else ""
+    quoted = _QUOTED.match(command)
+    if quoted:
+        return quoted.group(1)
+    bare = command.strip()
+    ending = _ENDING.search(bare, 1)
+    if ending:
+        return bare[: ending.end()]
+    return bare.split()[0] if bare else ""
 
 
 def _stem(path: str) -> str:

@@ -14,7 +14,7 @@ import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
-from prohori.endpoint.lookback.logs import History, Verdict, look_back
+from prohori.endpoint.lookback.logs import History, Report, Verdict, look_back
 from prohori.endpoint.lookback.places import Places, judge
 from prohori.endpoint.lookback.render import as_bundle, as_dict, as_page, as_text
 from prohori.endpoint.lookback.words import Language
@@ -53,6 +53,29 @@ def read_places() -> Places:
         return Places()
 
 
+def refuse_existing(*paths: Path | None) -> None:
+    """A file that exists is never replaced; say so before the work starts."""
+    for path in paths:
+        if path is not None and path.exists():
+            typer.echo(f"error: {sanitize(str(path))} exists; choose another name", err=True)
+            raise typer.Exit(ExitCode.USAGE)
+
+
+def read_report(days: int) -> tuple[Report, Places]:
+    """Look back over this PC's logs, and at the places where attackers hide."""
+    from prohori.endpoint.scenario import builtin
+
+    history = open_history()
+    typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
+    report = look_back(history, builtin(), datetime.now(UTC), days)
+    places = read_places()
+    report.findings += judge(places, check_signature)
+    report.places = LOOKED_AT
+    report.not_read = places.not_read
+    report.sort()
+    return report, places
+
+
 def check_pc_command(
     days: Annotated[
         int, typer.Option("--days", min=1, max=365, help="How many days to look back.")
@@ -75,20 +98,8 @@ def check_pc_command(
     attackers hide, and says in plain words what is suspicious and what to do. Only reads; nothing
     leaves the PC. Run it in an administrator prompt to include the security log. Exit code 3 when
     something was found."""
-    from prohori.endpoint.scenario import builtin
-
-    for path in (page, bundle):
-        if path is not None and path.exists():
-            typer.echo(f"error: {sanitize(str(path))} exists; choose another name", err=True)
-            raise typer.Exit(ExitCode.USAGE)
-    history = open_history()
-    typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
-    report = look_back(history, builtin(), datetime.now(UTC), days)
-    places = read_places()
-    report.findings += judge(places, check_signature)
-    report.places = LOOKED_AT
-    report.not_read = places.not_read
-    report.sort()
+    refuse_existing(page, bundle)
+    report, _places = read_report(days)
     if output is OutputFormat.JSON:
         typer.echo(json.dumps(as_dict(report), indent=2))
     else:
@@ -97,14 +108,14 @@ def check_pc_command(
             sys.stdout.reconfigure(encoding="utf-8")
         typer.echo(as_text(report, days, language))
     if page is not None:
-        _save(page, as_page(report, days, language).encode())
+        save(page, as_page(report, days, language).encode())
     if bundle is not None:
-        _save(bundle, as_bundle(report, days))
+        save(bundle, as_bundle(report, days))
     if report.verdict is not Verdict.NOTHING:
         raise typer.Exit(ExitCode.ALERTS_FOUND)
 
 
-def _save(path: Path, content: bytes) -> None:
+def save(path: Path, content: bytes) -> None:
     """Write a new file; one that exists is never replaced."""
     try:
         with path.open("xb") as file:

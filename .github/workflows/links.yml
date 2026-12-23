@@ -1,0 +1,35 @@
+name: Guidance links
+
+# The pages `prohori help-me` cites live elsewhere and move. Not a required check: a page that
+# moved must not hold up unrelated work.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  pull_request:
+    paths:
+      - src/prohori/endpoint/helpme/plans.py
+      - scripts/check_links.py
+      - .github/workflows/links.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: links-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  links:
+    name: Cited pages exist
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Needs only Python itself, so nothing is installed.
+      - run: python3 scripts/check_links.py
+        env:
+          PYTHONPATH: src
