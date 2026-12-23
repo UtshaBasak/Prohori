@@ -1,6 +1,7 @@
-# Packages and lockfiles
+# Packages, lockfiles and model files
 
-`prohori pkg` looks at package names and lockfiles **before** you install anything. AI coding
+`prohori pkg` looks at package names and lockfiles **before** you install anything, and
+[`prohori model scan`](#check-a-model-file) at AI model files before you load them. AI coding
 assistants make package names up, and attackers register such names and names one letter away from
 popular ones. Nothing is installed or run, and nothing leaves your PC unless you add `--online`.
 
@@ -59,6 +60,43 @@ Read are `uv.lock`, `package-lock.json` and `npm-shrinkwrap.json` (npm 7 or late
 Poetry, Yarn and pnpm lockfiles are not read.
 
 Exit codes: `0` nothing serious, `3` something needs a closer look, `2` not a file it can read.
+
+## Check a model file
+
+```bash
+prohori model scan model.pt weights.safetensors
+prohori model scan model.pkl --sha256 HASH       # is it the file its publisher describes?
+prohori model scan downloads/*.bin --quarantine  # rename unsafe files to NAME.unsafe
+```
+
+Many model files are not only numbers. A pickle, the format behind `.pkl`, `.joblib` and most `.pt`
+and `.bin` files, is a small program that runs when the file is loaded. The scan reads its
+instructions one by one **without loading the file** and lists what it would call.
+
+| Kind | What is checked |
+| ---- | --------------- |
+| pickle, joblib (also compressed), object arrays in `.npy` and `.npz` | Every function it names, also names put together from pieces. joblib's array data is skipped by its stated size |
+| PyTorch archive | The pickles in it; TorchScript code is reported |
+| safetensors | That the header describes the whole file: no gaps, overlaps or extra bytes |
+| skops | The types it asks for |
+| Keras (`.keras`) | `Lambda` layers, which hold Python code |
+| HDF5 (`.h5`), GGUF, anything else | Not read, and it says so |
+
+| Finding | Level | Meaning |
+| ------- | ----- | ------- |
+| `runs-code` | high | Loading it calls something that can run programs, load code, reach the network or change files |
+| `hidden-name` | high | It names a function in a way that hides which one |
+| `broken` | high | The archive or header does not add up |
+| `wrong-hash` | high | Not the file whose hash you gave |
+| `unknown-code` | medium | It uses code that is not on the list of harmless ones: often the author's own model class. Look at that code before you load it |
+| `partly-read`, `not-checked` | medium | Prohori could not read all of it |
+
+**"ok" means that nothing was found, not that a file is safe.** A list of harmless functions can be
+wrong, and a library can have a flaw in how it reads a file. Prefer safetensors, and load pickles only
+from people you trust. Prohori's own models are read with a
+[stricter list](MODEL_CARD.md) by `prohori score`.
+
+Exit codes: `0` nothing serious, `3` something needs a closer look, `2` a file it cannot open.
 
 ## Where the popular names come from
 

@@ -13,6 +13,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   offline; with `--online` it asks the registry whether the package exists, how old it is and whether
   installing it runs code. `prohori pkg lock FILE` finds packages without a hash, unusual sources and
   install scripts in `uv.lock`, `package-lock.json` and `requirements*.txt`.
+- `prohori model scan FILE` (ADR-0101) says what loading an AI model file would run, without loading
+  it: pickle and joblib (also compressed), PyTorch archives, NumPy object arrays, skops, Keras
+  `Lambda` layers, and safetensors headers that do not add up. `--sha256` compares the hash, and
+  `--quarantine` renames unsafe files.
 
 ## [1.4.0] - 2026-12-23
 

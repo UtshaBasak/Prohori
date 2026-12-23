@@ -22,6 +22,7 @@ from prohori.cli.guard import guard_app
 from prohori.cli.incidents import incidents_command
 from prohori.cli.intel import intel_app
 from prohori.cli.mcp import mcp_app
+from prohori.cli.model import model_app
 from prohori.cli.notify import notify_command
 from prohori.cli.parse import parse_command
 from prohori.cli.pipeline import pipeline_app
@@ -113,6 +114,7 @@ app.add_typer(mcp_app)
 app.add_typer(agents_app)
 app.add_typer(drill_app)
 app.add_typer(pkg_app)
+app.add_typer(model_app)
 
 
 def main() -> None:
