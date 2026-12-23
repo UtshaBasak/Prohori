@@ -25,7 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the sign-in programs of Windows and at programs put in front of others.
 - PRH-WIN-022 (ADR-0125): a changed proxy, DNS server, hosts entry or browser policy, as adware makes them. Tasks that wait for one
   date or for nobody to be at the PC count as odd when their program lies in a folder any program may write to.
-- Three rules about a program that spreads (ADR-0126): PRH-SPREAD-001 (many computers), PRH-SPREAD-002 (many ports of one) and
+- Three rules about a program that spreads (ADR-0126): PRH-SPREAD-001 (several computers), PRH-SPREAD-002 (many ports of one) and
   PRH-SPREAD-003 (programs written to a shared folder, or an `autorun.inf`). They need Sysmon.
 - Computers that probe this one (ADR-0127): the service reads what Windows Firewall refused; PRH-SPREAD-004 (many ports) and
   PRH-SPREAD-005 (many computers). `block_address` never blocks this PC's routers and DNS servers, whatever the policy says.

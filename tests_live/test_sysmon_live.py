@@ -951,12 +951,12 @@ def test_the_vault_keeps_what_a_user_program_cannot_reach(with_sysmon: Setup) ->
 
 
 SWEEP_POLICY = HOLD_POLICY.replace("PRH-WIN-018", "PRH-SPREAD-002")
-#: Connects to local ports only: those given on the command line, then waits.
+#: Connects to the ports given on the command line, all of this very machine, then waits.
 SWEEPER = """
 import socket, sys, time
-for port in map(int, sys.argv[1:]):
+for port in map(int, sys.argv[2:]):
     try:
-        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        socket.create_connection((sys.argv[1], port), timeout=1).close()
     except OSError:
         pass
 time.sleep(300)
@@ -970,9 +970,12 @@ def test_a_port_sweep_is_frozen_and_released(with_sysmon: Setup, tmp_path: Path)
 
     script = tmp_path / "sweep.py"
     script.write_text(SWEEPER, encoding="utf-8")
-    servers = [socket.create_server(("127.0.0.1", 0)) for _ in range(40)]
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("192.0.2.1", 9))  # sends nothing; tells the machine's own address
+        own = str(probe.getsockname()[0])
+    servers = [socket.create_server((own, 0)) for _ in range(40)]
     open_ports = [str(s.getsockname()[1]) for s in servers]
-    spare = [socket.create_server(("127.0.0.1", 0)) for _ in range(20)]
+    spare = [socket.create_server((own, 0)) for _ in range(20)]
     closed_ports = [str(s.getsockname()[1]) for s in spare]
     for server in spare:
         server.close()
@@ -983,7 +986,7 @@ def test_a_port_sweep_is_frozen_and_released(with_sysmon: Setup, tmp_path: Path)
         return text.count(f"<Data Name='ProcessId'>{pid}</Data>")
 
     python = getattr(sys, "_base_executable", sys.executable)
-    closed = subprocess.Popen([python, str(script), *closed_ports])
+    closed = subprocess.Popen([python, str(script), own, *closed_ports])
     time.sleep(25)
     print(f"connections nobody answers: Sysmon told {told(closed.pid)} of {len(closed_ports)}")
     closed.kill()
@@ -995,7 +998,7 @@ def test_a_port_sweep_is_frozen_and_released(with_sysmon: Setup, tmp_path: Path)
     )
     _reload(SWEEP_POLICY)
     began = time.monotonic()
-    helper = subprocess.Popen([python, str(script), *open_ports])
+    helper = subprocess.Popen([python, str(script), own, *open_ports])
     try:
         process = psutil.Process(helper.pid)
         _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=60)

@@ -424,8 +424,8 @@ usage. The full reference is [docs/CLI.md](docs/CLI.md).
 | PRH-RANSOM-002 | A program changed or deleted a decoy file (experimental) | critical | T1486 |
 | PRH-RANSOM-003 | One program deleted many documents and pictures (experimental) | high | T1485, T1486 |
 | PRH-RANSOM-004 | Most of your protected files changed or vanished at once (experimental) | high | T1486 |
-| PRH-SPREAD-001 | One program tried to reach many computers of your network (experimental) | high | T1021, T1210, T1046 |
-| PRH-SPREAD-002 | One program tried many ports of one computer (experimental) | medium | T1046 |
+| PRH-SPREAD-001 | One program connected to several computers of your network (experimental) | high | T1021, T1210, T1046 |
+| PRH-SPREAD-002 | One program connected to many ports of one computer (experimental) | medium | T1046 |
 | PRH-SPREAD-003 | A program or script was written to another computer or as an automatic start of a drive (experimental) | medium | T1570, T1080, T1091 |
 | PRH-SPREAD-004 | Another computer tried many ports of this PC (experimental) | medium | T1046 |
 | PRH-SPREAD-005 | Many computers tried to reach this PC at once (experimental) | medium | T1595 |

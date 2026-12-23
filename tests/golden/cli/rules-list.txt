@@ -224,13 +224,14 @@
 |                |          |              |                           | attack.lateral_movement, |
 |                |          |              |                           | attack.t1528,            |
 |                |          |              |                           | attack.t1550.001         |
-| PRH-SPREAD-001 | high     | experimental | One program tried to      | attack.lateral_movement, |
-|                |          |              | reach many computers of   | attack.t1021,            |
-|                |          |              | your network              | attack.t1210,            |
+| PRH-SPREAD-001 | high     | experimental | One program connected to  | attack.lateral_movement, |
+|                |          |              | several computers of your | attack.t1021,            |
+|                |          |              | network                   | attack.t1210,            |
 |                |          |              |                           | attack.discovery,        |
 |                |          |              |                           | attack.t1046             |
-| PRH-SPREAD-002 | medium   | experimental | One program tried many    | attack.discovery,        |
-|                |          |              | ports of one computer     | attack.t1046             |
+| PRH-SPREAD-002 | medium   | experimental | One program connected to  | attack.discovery,        |
+|                |          |              | many ports of one         | attack.t1046             |
+|                |          |              | computer                  |                          |
 | PRH-SPREAD-003 | medium   | experimental | A program or script was   | attack.lateral_movement, |
 |                |          |              | written to another        | attack.t1570,            |
 |                |          |              | computer or as an         | attack.t1080,            |

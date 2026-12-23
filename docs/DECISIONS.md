@@ -5380,11 +5380,16 @@ stopped.
 
 - **Ordinary threshold rules, counted for each process,** so the alert names it and a playbook can freeze it or cut its network.
 - **Only the ports a worm needs,** and only addresses of the local network. A browser or a sync program reaches hundreds of
-  addresses on the internet; no ordinary program reaches ten computers at home on the file-sharing port.
+  addresses on the internet; few ordinary programs reach five computers at home on the file-sharing port.
 - **Explorer is left out** where files are copied: that is a person.
 - **The table of ATT&CK techniques in RULES.md is generated now.** Written by hand, it had missed the rules since step 62.
 
-**Consequences.** The thresholds are estimates; how often real PCs reach them was not measured. A worm that takes its time is missed.
+- **Low thresholds, because only answered connections are seen.** Measured on a Windows runner: of 20 connections that nobody answered,
+  Sysmon reported none. The first thresholds (10 computers, 30 ports) would hardly ever have been reached in a home; they are 5 and 10.
+  Connections within the PC are left out in return, since test suites open many.
+
+**Consequences.** The thresholds are estimates; how often real PCs reach them was not measured. A worm that takes its time, and a scan
+of closed ports, are missed. Seeing refused attempts of a program would need another source, such as listing half-open connections.
 
 ## ADR-0127: Computers that probe this one (step 66, part B)
 
