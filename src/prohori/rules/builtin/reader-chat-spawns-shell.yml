@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-001
+title: A document reader, mail or chat program started a script
+status: experimental
+severity: high
+description: >-
+  A PDF reader or mail program started a shell or script host, or a chat or archive program
+  started a script host or a batch file. This is how a document or an archive sent by a stranger
+  runs its first script. PRH-PROC-002 does the same for Office and web browsers.
+author: Prohori
+tags: [attack.execution, attack.t1204.002, attack.t1059, attack.initial_access, attack.t1566.001]
+logsource: {category: process}
+names_process: true
+detection:
+  created:
+    event.action: process.created
+  reader_or_mail:
+    process.parent.name: [acrord32.exe, acrobat.exe, foxitpdfreader.exe, foxitreader.exe,
+                          foxitpdfeditor.exe, sumatrapdf.exe, pdfxedit.exe, nitropdf.exe,
+                          thunderbird.exe, olk.exe, hxoutlook.exe]
+  shell:
+    process.name: [cmd.exe, powershell.exe, pwsh.exe, powershell_ise.exe, bash.exe, wsl.exe]
+  script_host:
+    process.name: [wscript.exe, cscript.exe, mshta.exe, regsvr32.exe]
+  chat_or_archive:
+    process.parent.name: [teams.exe, ms-teams.exe, slack.exe, discord.exe, telegram.exe,
+                          whatsapp.exe, signal.exe, zoom.exe, skype.exe, viber.exe, messenger.exe,
+                          winrar.exe, 7zfm.exe, peazip.exe, bandizip.exe]
+  batch_file:
+    process.name: cmd.exe
+    process.command_line|re: '\.(bat|cmd)["\s]*$'
+  condition: created and ((reader_or_mail and (shell or script_host)) or (chat_or_archive and (script_host or batch_file)))
+falsepositives:
+  - A script you opened yourself from an archive or a chat
+  - PDF or mail add-ins that run a script on purpose (rare)
+response: runbooks/reader-chat-spawns-shell.md

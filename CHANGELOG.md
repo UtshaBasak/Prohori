@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Seven rules about how programs are started, PRH-EXEC-001 to PRH-EXEC-007 (ADR-0116): scripts opened from a document, chat
+  or archive, Windows tools that download or run code from the internet, shells under a server or WMI, programs saved
+  to temporary folders, and hidden or disguised PowerShell. They are experimental.
+- Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
+  older rules are unchanged.
+
 ### Changed
 
 - The README shows more badges: SonarCloud quality gate and coverage, live Windows tests, GitGuardian, Prowler, SBOM,

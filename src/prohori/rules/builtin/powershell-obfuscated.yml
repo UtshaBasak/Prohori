@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-007
+title: PowerShell command line written to hide what it does
+status: experimental
+severity: high
+description: >-
+  The command line breaks its words apart (backticks inside words, text glued together from tiny
+  pieces or character numbers, shuffled format strings, reversed text) or decodes Base64 and runs
+  the result. Scripts written by people for people do not look like that; it is done to get past
+  a search for known words.
+author: Prohori
+tags: [attack.stealth, attack.t1027.010, attack.execution, attack.t1059.001]
+logsource: {category: process}
+names_process: true
+detection:
+  powershell:
+    event.action: process.created
+    process.name: [powershell.exe, pwsh.exe, powershell_ise.exe]
+  powershell_renamed:
+    event.action: process.created
+    extra.original_file_name: [powershell.exe, pwsh.dll]
+  # A backtick before a letter that has no meaning after one (`n, `t and others do).
+  odd_backticks:
+    process.command_line|re: '([a-z]`[cdg-mo-qsw-z].*){3,}'
+  odd_pieces:
+    process.command_line|re: '(''[^'']{1,8}''\s*\+\s*){4,}'
+  odd_numbers:
+    process.command_line|re: '(\[char\]\s*\(?\s*(0x)?[0-9a-f]{2,4}\s*\)?\s*[+,]\s*){3,}'
+  odd_format:
+    process.command_line|re: '(\{\d+\}){4,}["'']+\s*-f'
+  odd_reverse:
+    process.command_line|re: '\[\s*-1\s*\.\.\s*-'
+  decode:
+    process.command_line|contains: frombase64string
+  run:
+    process.command_line|re: '(\b(iex|invoke-expression)\b|scriptblock\]?::create|reflection\.assembly)'
+  condition: 1 of powershell* and (1 of odd_* or (decode and run))
+falsepositives:
+  - Tools that wrap a script in Base64 to avoid quoting problems
+response: runbooks/powershell-obfuscated.md

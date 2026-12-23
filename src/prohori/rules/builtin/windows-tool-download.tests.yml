@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: documentation domains and text files. Closer look-alikes of real attacks are put
+# together in tests/unit/rules/test_process_rules.py, so that no file holds one.
+rule: PRH-EXEC-002
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  host: ws01.corp.example
+cases:
+  - name: the background transfer tool fetching a file alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: bitsadmin.exe}]}
+    events:
+      - {process.name: bitsadmin.exe, process.pid: 4242, process.command_line: 'bitsadmin /transfer job https://www.example.com/readme.txt C:\Temp\readme.txt'}
+
+  - name: the certificate tool with a web address alerts, also when renamed
+    expect: {alerts: 2}
+    events:
+      - {process.name: certutil.exe, process.command_line: 'certutil -verifyctl https://www.example.com/readme.txt'}
+      - {process.name: tool.exe, extra.original_file_name: CertUtil.exe, process.command_line: 'tool.exe -verifyctl https://www.example.com/readme.txt'}
+
+  - name: ordinary use of the same tools does not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: certutil.exe, process.command_line: 'certutil -hashfile C:\Users\me\Downloads\setup.exe SHA256'}
+      - {process.name: certutil.exe, process.command_line: 'certutil -store my'}
+      - {process.name: bitsadmin.exe, process.command_line: 'bitsadmin /list /allusers'}
+      - {process.name: MpCmdRun.exe, process.command_line: 'MpCmdRun.exe -SignatureUpdate'}
+      - {process.name: curl.exe, process.command_line: 'curl https://www.example.com/'}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\bitsadmin.exe</Data><Data Name="CommandLine">bitsadmin /transfer job https://www.example.com/readme.txt C:\Temp\readme.txt</Data><Data Name="User">CORP\amina</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Windows\explorer.exe</Data></EventData></Event>'

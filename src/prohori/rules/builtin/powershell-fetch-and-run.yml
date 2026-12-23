@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-006
+title: PowerShell started hidden with an encoded command, or to run code from the internet
+status: experimental
+severity: high
+description: >-
+  PowerShell was started without a window and with an encoded command, or with a command that
+  fetches text from the internet and runs it at once. Fake "fix it" pages and malicious documents
+  use exactly this. The official one-line installers of a few developer tools are left out, but
+  only when the whole command is that one line.
+author: Prohori
+tags: [attack.execution, attack.t1059.001, attack.command_and_control, attack.t1105,
+       attack.stealth, attack.t1564.003, attack.t1027.010]
+logsource: {category: process}
+names_process: true
+detection:
+  powershell:
+    event.action: process.created
+    process.name: [powershell.exe, pwsh.exe, powershell_ise.exe]
+  powershell_renamed:
+    event.action: process.created
+    extra.original_file_name: [powershell.exe, pwsh.dll]
+  hidden:
+    process.command_line|re: '\s[-/]w[a-z]*\s+"?(hidden|hid|h|1)\b'
+  encoded:
+    process.command_line|re: '\s[-/]e(c|n[a-z]*)?\s+"?[a-z0-9+/]{16,}={0,2}("|\s|$)'
+  fetch:
+    process.command_line|re: '(\b(irm|iwr|curl|wget|invoke-restmethod|invoke-webrequest)\b|download(string|file|data)|webclient|xmlhttp|bitstransfer)'
+  run:
+    process.command_line|re: '(\b(iex|invoke-expression)\b|scriptblock\]?::create)'
+  known_installer:
+    process.command_line|re: '^[^|;&#($\r\n]*\s"?(irm|invoke-restmethod)\s+https://(astral\.sh|claude\.ai|bun\.sh|get\.pnpm\.io)/([\w-]+/)*install\.ps1\s*\|\s*iex[\s"]*$'
+  condition: 1 of powershell* and ((hidden and encoded) or (fetch and run and not known_installer))
+falsepositives:
+  - One-line installers of tools that are not in the rule's short list
+  - Management software that runs encoded commands without a window
+response: runbooks/powershell-fetch-and-run.md

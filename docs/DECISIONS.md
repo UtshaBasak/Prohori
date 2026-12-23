@@ -5177,3 +5177,27 @@ freeze a program and quarantine a file. Used wrongly, the same actions lock a fr
 
 **Consequences.** The live test freezes and quarantines a real program, but never cuts the runner off, since GitHub would lose
 it. A file on another drive than the quarantine is only frozen, because a running program cannot be moved there.
+
+## ADR-0116: Process-behaviour rules, and alerts that name their process (step 62, part A)
+
+**Context.** Alerts of built-in rules named an account and a host, but no process, so a playbook could not suspend what
+raised them. Only the rule about first runs did (ADR-0110), through a special case in the engine. Naming the process in
+every alert would make policies that exist already begin to freeze programs with an update.
+
+**Decision.**
+
+- **A rule says so itself:** `names_process: true`, for rules about a single event. The special case is gone.
+- **Such an alert also names the parent program and the signer,** when known, so that an allow entry can say "what my build
+  tool starts" instead of allowing PowerShell as a whole. The command line is left out: it may hold secrets.
+- **A new family, `PRH-EXEC-*`.** The sample policy and the documentation use `PRH-PROC-*`; the older rules keep their alerts
+  as they were, and the new ones are not covered by such a pattern. A policy for `PRH-*` does cover them.
+- **Behaviour, not files:** who started what, and with which command line. Seven rules, each about one thing that a person can
+  judge.
+- **Known parents instead of "non-interactive".** On a developer's PC most shells are started by programs.
+- **A short list of official installers** is left out by a pattern for the whole command, so that adding such an address to
+  another command hides nothing. A test tries that.
+- **Samples close to real attacks are put together in memory** by the tests. No file of the repository or the package holds
+  one, or an antivirus might remove it.
+
+**Consequences.** The simulated working day raises none of these alerts; how often real PCs do was not measured, so the rules
+are experimental. An alert that names a process id is one of its kind, so repeated ones are not counted together.

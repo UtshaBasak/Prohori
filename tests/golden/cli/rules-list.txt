@@ -1,4 +1,4 @@
-                                            Rules (68)
+                                            Rules (75)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -99,6 +99,45 @@
 | PRH-AZ-002    | high     | experimental | Azure diagnostic setting  | attack.defense_impairment |
 |               |          |              | or activity log alert     | , attack.t1685,           |
 |               |          |              | deleted                   | attack.t1685.002          |
+| PRH-EXEC-001  | high     | experimental | A document reader, mail   | attack.execution,         |
+|               |          |              | or chat program started a | attack.t1204.002,         |
+|               |          |              | script                    | attack.t1059,             |
+|               |          |              |                           | attack.initial_access,    |
+|               |          |              |                           | attack.t1566.001          |
+| PRH-EXEC-002  | high     | experimental | A Windows tool was used   | attack.command_and_contro |
+|               |          |              | to download a file        | l, attack.t1105,          |
+|               |          |              |                           | attack.stealth,           |
+|               |          |              |                           | attack.t1197              |
+| PRH-EXEC-003  | high     | experimental | A Windows tool ran code   | attack.stealth,           |
+|               |          |              | from the internet or from | attack.t1218,             |
+|               |          |              | its command line          | attack.t1218.005,         |
+|               |          |              |                           | attack.t1218.007,         |
+|               |          |              |                           | attack.t1218.010,         |
+|               |          |              |                           | attack.t1218.011,         |
+|               |          |              |                           | attack.t1220,             |
+|               |          |              |                           | attack.execution,         |
+|               |          |              |                           | attack.t1047              |
+| PRH-EXEC-004  | high     | experimental | A server program or       | attack.persistence,       |
+|               |          |              | Windows management        | attack.t1505.003,         |
+|               |          |              | started a shell           | attack.initial_access,    |
+|               |          |              |                           | attack.t1190,             |
+|               |          |              |                           | attack.execution,         |
+|               |          |              |                           | attack.t1047,             |
+|               |          |              |                           | attack.t1059              |
+| PRH-EXEC-005  | medium   | experimental | A command line saved a    | attack.command_and_contro |
+|               |          |              | program from the internet | l, attack.t1105           |
+|               |          |              | in a temporary folder     |                           |
+| PRH-EXEC-006  | high     | experimental | PowerShell started hidden | attack.execution,         |
+|               |          |              | with an encoded command,  | attack.t1059.001,         |
+|               |          |              | or to run code from the   | attack.command_and_contro |
+|               |          |              | internet                  | l, attack.t1105,          |
+|               |          |              |                           | attack.stealth,           |
+|               |          |              |                           | attack.t1564.003,         |
+|               |          |              |                           | attack.t1027.010          |
+| PRH-EXEC-007  | high     | experimental | PowerShell command line   | attack.stealth,           |
+|               |          |              | written to hide what it   | attack.t1027.010,         |
+|               |          |              | does                      | attack.execution,         |
+|               |          |              |                           | attack.t1059.001          |
 | PRH-GCP-001   | medium   | experimental | Google Cloud IAM policy   | attack.persistence,       |
 |               |          |              | changed                   | attack.privilege_escalati |
 |               |          |              |                           | on, attack.t1098,         |

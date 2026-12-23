@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: everything hidden here is Write-Output of a fixed text. More forms are put together in
+# tests/unit/rules/test_process_rules.py.
+rule: PRH-EXEC-007
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  process.name: powershell.exe
+  host: ws01.corp.example
+cases:
+  - name: backticks inside words alert and name the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: powershell.exe}]}
+    events:
+      - {process.pid: 4242, process.command_line: 'powershell -c "Wr`ite-Out`put te`st"'}
+
+  - name: ordinary commands do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.command_line: 'powershell -c "Write-Output ''a`nb`nc`nd`te`tf''"'}
+      - {process.command_line: 'powershell -c "$a = ''one'' + ''two''; $a"'}
+      - {process.command_line: 'powershell -c "''{0} of {1}'' -f 1, 2"'}
+      - {process.command_line: 'powershell -c "$list[-1]; 1..10"'}
+      - {process.command_line: 'powershell -c "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($x))"'}
+      - {process.command_line: 'powershell -ExecutionPolicy Bypass -File C:\Scripts\build.ps1 -Name ''x'''}
+
+  - name: another program with the same text does not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: bash.exe, process.command_line: 'bash -c "Wr`ite-Out`put te`st"'}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</Data><Data Name="CommandLine">powershell -c "Wr`ite-Out`put te`st"</Data><Data Name="User">CORP\amina</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Windows\explorer.exe</Data></EventData></Event>'

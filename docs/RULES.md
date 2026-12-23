@@ -104,6 +104,13 @@ verified ATT&CK tags.
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
 | PRH-PROC-004 | critical | Credential store read by an unusual process | `lsass.exe` opened with memory-read rights by a process outside a short list of Windows ones, or `reg.exe save` of the SAM, SECURITY or SYSTEM hive |
+| PRH-EXEC-001 | high | A document reader, mail or chat program started a script | `process.created` of a shell or script host under a PDF reader or mail program, or of a script host or batch file under a chat or archive program (experimental, from 1.6) |
+| PRH-EXEC-002 | high | A Windows tool was used to download a file | `process.created` of `certutil`, `bitsadmin`, `certreq`, `MpCmdRun` or `desktopimgdownldr` with their download switch and a web address, also renamed (Sysmon's original file name) (experimental, from 1.6) |
+| PRH-EXEC-003 | high | A Windows tool ran code from the internet or from its command line | `mshta`, `regsvr32`, `rundll32`, `wmic` or a quiet `msiexec` with a web address, a network path or a script on the command line, or `wmic` starting a program (experimental, from 1.6) |
+| PRH-EXEC-004 | high | A server program or Windows management started a shell | a shell or script host whose parent is a web server, a database server, `wmiprvse.exe` or `scrcons.exe` (experimental, from 1.6) |
+| PRH-EXEC-005 | medium | A command line saved a program from the internet in a temporary folder | `curl` or `wget` writing a program or script to Temp, AppData, ProgramData or the Public user (experimental, from 1.6) |
+| PRH-EXEC-006 | high | PowerShell started hidden with an encoded command, or to run code from the internet | PowerShell with a hidden window and an encoded command, or fetching text and running it at once; four official installers are left out when they are the whole command (experimental, from 1.6) |
+| PRH-EXEC-007 | high | PowerShell command line written to hide what it does | backticks inside words, text from tiny pieces or character numbers, shuffled format strings, reversed text, or Base64 decoded and run (experimental, from 1.6) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -144,7 +151,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 56 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 75 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -226,6 +233,24 @@ defanged: no command line runs anything, and the encoded commands decode to `Wri
 - **PRH-PROC-004** leaves out `svchost`, `wininit`, `csrss`, `lsm`, `services`, `wmiprvse`,
   `taskmgr`, `mrt`, `lsaiso` and `werfault` in `C:\Windows\System32` and Defender's `MsMpEng`;
   query-only access (`0x1000`) is not counted. Other security products need a suppression.
+
+### Process-behaviour rules (from 1.6)
+
+PRH-EXEC-001 to PRH-EXEC-007 look at how a program is started, not at its file, so a new file does not get past
+them. They read `process.created` from Sysmon (event 1) or Windows itself (4688 with command lines). They are
+`experimental`: only PRH-EXEC-006 is met by a simulated attack (`windows-intrusion`), and none of them alerts on the
+simulated working day.
+
+- **They name their process** (`names_process: true`), so a playbook of the [endpoint policy](ENDPOINT.md#the-policy-file)
+  can act on it. PRH-PROC-001 to PRH-PROC-004 still do not, and the new rules have a family of their own: a policy
+  written for `PRH-PROC-*` does nothing new after an update (ADR-0116).
+- **Renamed tools** are recognised by the original file name that Sysmon records; Windows' own event 4688 has none.
+- **PRH-EXEC-004 watches a fixed list of parents.** "A shell without a person in front of it" also describes editors, Git,
+  build tools and AI agents, so a general rule would alert all day.
+- **PRH-EXEC-006 leaves out the official one-line installers** of uv, Claude Code, Bun and pnpm, and only when the whole
+  command is that line. Other installers of this kind do alert.
+- **What they miss:** a tool under another name when only 4688 is logged; a command read from a file or typed into an open
+  shell; a program that downloads by itself; PowerShell that saves a file first and starts it with a second command.
 
 ### AWS rules (since 1.2)
 
@@ -436,6 +461,7 @@ response: runbooks/brute-force.md
 | `response` | no | Relative path to a Markdown runbook, for example `runbooks/brute-force.md` |
 | `references` | no | List of `http(s)://` links |
 | `timezone` | no | IANA timezone for the `time.*` fields, for example `Asia/Dhaka` (default `UTC`) |
+| `names_process` | no | `true`: the alert names the event's process (`process.pid`, `process.executable`, `process.name`, and its signer and parent program when known), so a playbook of the endpoint policy can act on it and an allow entry can name what started it. Only for rules about a single event (default `false`; since 1.6) |
 
 Unknown keys are errors, so typos are caught.
 

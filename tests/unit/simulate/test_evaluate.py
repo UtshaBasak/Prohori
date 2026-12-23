@@ -40,7 +40,8 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
     # root use in AWS (the aws-intrusion attacker never has the root password), nor the cloud
     # rules of 1.3 (no scenario writes those calls, Azure or Google Cloud logs), nor the PC's own
     # health rules (Defender switched off, the service's checkup and audit log) and the
-    # rules on AI agents' process trees (the simulator starts no agent).
+    # rules on AI agents' process trees (the simulator starts no agent), nor the process-behaviour
+    # rules of 1.6 (their false positives on the simulated workstation are still counted).
     assert results["not_evaluated"] == [
         "PRH-ABUSE-001",
         "PRH-AUTH-004",
@@ -52,6 +53,13 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
         "PRH-AWS-012",
         "PRH-AZ-001",
         "PRH-AZ-002",
+        "PRH-EXEC-001",
+        "PRH-EXEC-002",
+        "PRH-EXEC-003",
+        "PRH-EXEC-004",
+        "PRH-EXEC-005",
+        "PRH-EXEC-006",
+        "PRH-EXEC-007",
         "PRH-GCP-001",
         "PRH-GCP-002",
         "PRH-GCP-003",
