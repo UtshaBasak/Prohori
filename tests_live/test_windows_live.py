@@ -4,6 +4,7 @@
 ``conftest.py``). Every test acts only on helper processes and files it created itself, and
 checks that the ``Prohori`` firewall group is empty afterwards."""
 
+import importlib
 import json
 import os
 import secrets
@@ -384,10 +385,11 @@ def test_a_new_start_up_entry_is_found_disabled_and_put_back(tmp_path: Path) -> 
     import win32con
     import win32security
 
-    from prohori.endpoint.lookback import places_windows
     from prohori.endpoint.lookback.places import oddity
     from prohori.endpoint.os.provenance import check_signature
 
+    # Loaded by name: the type checker on Linux knows nothing of this Windows-only module.
+    places_windows: Any = importlib.import_module("prohori.endpoint.lookback.places_windows")
     token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
     sid = win32security.ConvertSidToStringSid(
         win32security.GetTokenInformation(token, win32security.TokenUser)[0]
