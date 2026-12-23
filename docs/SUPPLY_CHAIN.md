@@ -39,6 +39,25 @@ are not on Prohori's own list, 0.3 % are flagged, all honest as far as is known;
 With `--online`, one request per name goes to `pypi.org` or `registry.npmjs.org`, holding only the
 name.
 
+### The list of known malicious packages
+
+```bash
+prohori pkg update            # PyPI and npm: a download of about 270 MB, of which some 12 MB are kept
+prohori pkg update -e pypi    # PyPI only (39 MB)
+```
+
+This gets the public list of malicious packages (OpenSSF, through [OSV](https://osv.dev/)): about 12,000
+reports for PyPI and 226,000 for npm on 2026-12-23. From then on `pkg check`, `pkg lock` and the
+AI-agent guard look names up on your PC; no name is sent anywhere.
+
+- `malicious` (high): the package, or exactly the version you name, is on the list.
+- `was-malicious` (medium): some versions were, and you did not name one. For popular packages this is not
+  mentioned: a bad release of `chalk` or `debug` after a stolen account is taken down within hours, and the
+  current version is fine.
+
+New packages are reported every day, so renew the list now and then; it is mentioned once it is more than
+7 days old. A failed download keeps the earlier list.
+
 The [AI-agent guard](ENDPOINT.md#packages-an-agent-installs) makes the same offline check of every
 install an agent proposes.
 
@@ -55,7 +74,7 @@ A lockfile makes sure that the same files are installed again, if every package 
 - files fetched over **plain http** (high) or from a host that is **not the public registry** (medium);
 - `--extra-index-url` in requirements files (medium): pip takes the highest version from any index,
   so a stranger's package can replace yours (dependency confusion);
-- names that look like popular ones, as above;
+- names that look like popular ones, and packages on the [list of malicious ones](#the-list-of-known-malicious-packages), as above;
 - packages that **run code when they are installed** (info). `npm config set ignore-scripts true` and
   `pip install --only-binary :all:` keep them from it.
 

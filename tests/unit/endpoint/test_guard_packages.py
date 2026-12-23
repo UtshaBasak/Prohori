@@ -3,6 +3,7 @@
 """Packages an agent installs (step 57a): read from the command line in every shell, and names that
 look like popular ones are asked about."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,8 @@ from prohori.endpoint.guard.hook import Context, judge, settings_from_policy
 from prohori.endpoint.guard.settings import GuardSettings
 from prohori.endpoint.guard.shell import parse
 from prohori.endpoint.policy import load_policy
+from prohori.supply.malicious import Entry, MaliciousList
+from prohori.supply.names import Ecosystem
 
 B, P, C = Shell.BASH, Shell.POWERSHELL, Shell.CMD
 
@@ -109,6 +112,31 @@ def test_the_policy_can_allow_names_and_turn_it_off(tmp_path: Path) -> None:
     assert _judged("pip install requets", off) == ""
     installs = classify(parse("pip install requets", B)).installs
     assert packages.judge(installs, off) == []
+
+
+def test_known_malicious_packages_are_refused() -> None:
+    known = MaliciousList()  # in the test's own folder
+    bad = [
+        Entry("evil-tool", "MAL-1", True),
+        Entry("chalk", "MAL-2", False, ("5.6.1",)),
+        Entry("half-bad", "MAL-3", False, ("1.0.0",)),
+    ]
+    known.store(Ecosystem.NPM, bad, datetime.now(UTC))
+    assert _judged("npm install evil-tool").startswith("deny: npm install would fetch evil-tool")
+    assert "MAL-1" in _judged("npx evil-tool")
+    assert _judged("npm install chalk") == ""
+    assert _judged("npm install chalk@5.6.1").startswith("deny")
+    assert _judged("npm install half-bad").startswith("ask")
+    assert _judged("pip install evil-tool") == ""  # another registry
+    allowed = GuardSettings(packages_allow=("evil-*",))
+    assert _judged("npm install evil-tool", allowed) == ""
+
+
+def test_versions() -> None:
+    found = classify(parse("pip install a==1.2 b>=1 'c == 2.0 ; x' d@3 e", B)).installs
+    assert [i.version for i in found] == ["1.2", "", "2.0", "3", ""]
+    found = classify(parse("npm i a@1.2.3 @s/b@2.0.0-rc.1 c@latest d@^1.0.0 e@1", B)).installs
+    assert [i.version for i in found] == ["1.2.3", "2.0.0-rc.1", "", "", ""]
 
 
 def test_only_shell_commands_are_read() -> None:

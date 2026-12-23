@@ -12,6 +12,7 @@ class ExitCode(IntEnum):
     NO_EVENTS = 1
     INVALID_RULES = 1  # alias: the same code, named for the rules commands
     REDACTION_FAILED = 1  # alias: a redacted report would still contain personal data
+    UPDATE_FAILED = 1  # alias: a list could not be downloaded; the earlier one is kept
     NOTIFY_FAILED = 1  # alias: a notification could not be delivered
     AUDIT_BROKEN = 1  # alias: the audit log does not verify
     UNDO_FAILED = 1  # alias: an action could not be undone, or the journal is not trusted

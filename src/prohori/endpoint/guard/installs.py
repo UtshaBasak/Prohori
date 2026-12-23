@@ -24,6 +24,8 @@ class Install:
     name: str
     #: The command, for the reason (``pip install``, ``npx``).
     by: str
+    #: The version, when the command names exactly one.
+    version: str = ""
 
 
 _PIP_VALUES = frozenset(
@@ -50,7 +52,8 @@ _NPM_VALUES = frozenset(
     }
 )  # fmt: skip
 _REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*+(?:\[[^\]]*\]\s*+)?(?:$|[=<>!~;@])")
-_NPM_NAME = re.compile(r"((?:@[^/@\s]+/)?[^/@\s:]+)(?:@.*)?$")
+_NPM_NAME = re.compile(r"(?:@[^/@\s]+/)?[^/@\s:]+")
+_NPM_EXACT = re.compile(r"\d+\.\d+\.\d+[\w.+-]*")
 
 
 def _words(args: list[str], values: Iterable[str]) -> tuple[list[str], list[tuple[str, str]]]:
@@ -83,7 +86,8 @@ def _python(words: Iterable[str], by: str) -> list[Install]:
             continue  # a folder, file or address, or a name only known when the command runs
         match = _REQUIREMENT.match(word)
         if match:
-            found.append(Install(PYPI, match.group(1), by))
+            exact = re.search(r"(?:===?|@)\s*(v?\d[\w.!+-]*)\s*(?:;|$)", word)
+            found.append(Install(PYPI, match.group(1), by, exact.group(1) if exact else ""))
     return found
 
 
@@ -94,9 +98,11 @@ def _javascript(words: Iterable[str], by: str) -> list[Install]:
         text = real if sep else word
         if "$" in text or text.startswith((".", "/", "~")) or "\\" in text:
             continue
-        match = _NPM_NAME.match(text)
-        if match:
-            found.append(Install(NPM, match.group(1), by))
+        at = text.find("@", 1)  # the first character may be a scope's
+        name, version = (text[:at], text[at + 1 :]) if at > 0 else (text, "")
+        if _NPM_NAME.fullmatch(name):
+            exact = version if _NPM_EXACT.fullmatch(version) else ""
+            found.append(Install(NPM, name, by, exact))
     return found
 
 

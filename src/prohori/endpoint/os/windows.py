@@ -139,13 +139,21 @@ LIST_RULES = (
     _PRELUDE
     + """$rules = @(Get-NetFirewallRule -Group $d.group -ErrorAction SilentlyContinue)
 $out = @(foreach ($r in $rules) {
+  try {
+    $program = [string](($r | Get-NetFirewallApplicationFilter).Program)
+    $remote = (@(($r | Get-NetFirewallAddressFilter).RemoteAddress) -join ',')
+  } catch {
+    # A rule removed since the list was read is skipped. Any other failure is still one.
+    if (Get-NetFirewallRule -Name $r.Name -ErrorAction SilentlyContinue) { throw }
+    continue
+  }
   [pscustomobject]@{
     name = $r.Name
     group = $r.Group
     direction = [string]$r.Direction
     description = $r.Description
-    program = [string](($r | Get-NetFirewallApplicationFilter).Program)
-    remote = (@(($r | Get-NetFirewallAddressFilter).RemoteAddress) -join ',')
+    program = $program
+    remote = $remote
   }
 })
 ConvertTo-Json -InputObject $out -Compress -Depth 4

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori pkg``: check package names and lockfiles before you install (step 56a)."""
+"""``prohori pkg``: check package names and lockfiles before you install (steps 56a and 57b)."""
 
 import json
 from dataclasses import asdict
@@ -13,7 +13,7 @@ import typer
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.parsers import sanitize
-from prohori.supply import registry
+from prohori.supply import malicious, registry
 from prohori.supply.findings import Finding
 from prohori.supply.lockfiles import LockfileError, check_lockfile
 from prohori.supply.names import REGISTRY_NAMES, Ecosystem, check_name, normalise, popular
@@ -36,6 +36,34 @@ InternalOption = Annotated[
 MAX_NOTES = 20
 
 
+@pkg_app.command("update")
+def update_command(
+    ecosystem: Annotated[
+        list[Ecosystem] | None,
+        typer.Option("--ecosystem", "-e", help="Only this registry (default: PyPI and npm)."),
+    ] = None,
+) -> None:
+    """Download the public list of malicious packages (OSV, about 270 MB, of which some 12 MB are
+    kept). `pkg check`, `pkg lock` and the AI-agent guard then use it offline. Exit code 1 when a
+    list could not be renewed; the earlier one is kept."""
+    known = malicious.MaliciousList()
+    failed = False
+    with registry.make_client() as client:
+        for wanted in ecosystem or list(Ecosystem):
+            typer.echo(f"{REGISTRY_NAMES[wanted]}: downloading ...", err=True)
+            try:
+                count = malicious.update(known, client, wanted)
+            except malicious.ListError as error:
+                typer.echo(
+                    f"{REGISTRY_NAMES[wanted]}: not renewed: {sanitize(str(error))}", err=True
+                )
+                failed = True
+            else:
+                typer.echo(f"{REGISTRY_NAMES[wanted]}: {count:,} reports of malicious packages")
+    if failed:
+        raise typer.Exit(ExitCode.UPDATE_FAILED)
+
+
 @pkg_app.command("check")
 def check_command(
     names: Annotated[list[str], typer.Argument(metavar="NAME...", help="Package names.")],
@@ -55,10 +83,12 @@ def check_command(
     a closer look."""
     results: dict[str, list[Finding]] = {}
     notes: dict[str, str] = {}
+    known = malicious.MaliciousList()
     client = registry.make_client() if online else None
     try:
         for name in names:
-            found = check_name(name, ecosystem, internal or ())
+            found = malicious.check(known, name, ecosystem)
+            found += check_name(name, ecosystem, internal or ())
             if client is not None and not any(f.kind == "invalid-name" for f in found):
                 try:
                     info = registry.look_up(name, ecosystem, client)
@@ -89,6 +119,7 @@ def check_command(
                 typer.echo(f"  note    {sanitize(notes[name])}")
             elif not found:
                 typer.echo("  ok      nothing odd found")
+    _mention_age(known, [ecosystem])
     if any(f.serious for found in results.values() for f in found):
         raise typer.Exit(ExitCode.ALERTS_FOUND)
 
@@ -117,8 +148,16 @@ def lock_command(
     else:
         for name, found in results.items():
             _show_lockfile(name, found)
+    _mention_age(malicious.MaliciousList(), list(Ecosystem))
     if any(f.serious for found in results.values() for f in found):
         raise typer.Exit(ExitCode.ALERTS_FOUND)
+
+
+def _mention_age(known: malicious.MaliciousList, ecosystems: list[Ecosystem]) -> None:
+    now = datetime.now(UTC)
+    notes = (malicious.age_note(known, e, now) for e in ecosystems)
+    for note in dict.fromkeys(n for n in notes if n):
+        typer.echo(f"note: {note}", err=True)
 
 
 def _show_lockfile(name: str, found: list[Finding]) -> None:

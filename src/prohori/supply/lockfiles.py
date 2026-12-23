@@ -7,17 +7,20 @@ here: ``uv.lock``, ``requirements*.txt`` (with ``--require-hashes`` style hashes
 ``package-lock.json`` or ``npm-shrinkwrap.json``. The files are only read; nothing is installed.
 
 Found: packages without a hash, plain ``http`` addresses, files from a host other than the public
-registry, packages that run code when they are installed, and names that look like popular ones.
+registry, packages that run code when they are installed, names that look like popular ones, and
+packages on the downloaded list of malicious ones (:mod:`prohori.supply.malicious`).
 """
 
 import json
 import re
 import tomllib
 from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from prohori.supply import malicious
 from prohori.supply.findings import Finding, Level
 from prohori.supply.names import Ecosystem, check_name
 
@@ -27,14 +30,16 @@ HOSTS = {
     Ecosystem.PYPI: frozenset({"files.pythonhosted.org", "pypi.org"}),
     Ecosystem.NPM: frozenset({"registry.npmjs.org", "registry.yarnpkg.com"}),
 }
-_REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*+(?:\[[^\]]*\]\s*+)?(.*)$")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 class LockfileError(Exception):
     """The file is not a lockfile Prohori reads, or is broken."""
 
 
-def check_lockfile(path: Path, internal: Iterable[str] = ()) -> list[Finding]:
+def check_lockfile(
+    path: Path, internal: Iterable[str] = (), known: malicious.MaliciousList | None = None
+) -> list[Finding]:
     """What is wrong with the lockfile at ``path``.
 
     Raises:
@@ -59,21 +64,32 @@ def check_lockfile(path: Path, internal: Iterable[str] = ()) -> list[Finding]:
                 f"{path.name} is not a lockfile Prohori reads (uv.lock, package-lock.json, "
                 "npm-shrinkwrap.json, requirements*.txt)"
             )
-        findings, names = [], set()
-        for package, finding in found:
-            names.add(package)
-            if finding is not None:
-                findings.append(finding)
+        findings: list[Finding] = []
+        packages: set[Package] = set()
+        for entry in found:
+            if isinstance(entry, Package):
+                packages.add(entry)
+            else:
+                findings.append(entry)
     except (ValueError, RecursionError, AttributeError, TypeError):
         raise LockfileError(f"{path.name} is broken") from None
     prefixes = tuple(internal)
-    for package in sorted(names):
-        findings += check_name(package, ecosystem, prefixes)
+    listed = known or malicious.MaliciousList()
+    for package in packages:
+        findings += malicious.check(listed, package.name, ecosystem, package.version)
+    for name in {p.name for p in packages}:
+        findings += check_name(name, ecosystem, prefixes)
     order = list(Level)
     return sorted(findings, key=lambda f: (order.index(f.level), f.kind, f.subject.lower()))
 
 
-Entry = tuple[str, Finding | None]
+@dataclass(frozen=True)
+class Package:
+    name: str
+    version: str = ""
+
+
+Entry = Package | Finding
 
 
 def _source(package: str, url: str, ecosystem: Ecosystem) -> Iterator[Entry]:
@@ -81,17 +97,17 @@ def _source(package: str, url: str, ecosystem: Ecosystem) -> Iterator[Entry]:
     parts = urlsplit(url)
     if parts.scheme == "http":
         reason = f"it is fetched without encryption, from {parts.hostname}"
-        yield package, Finding(Level.HIGH, "plain-http", reason, package)
+        yield Finding(Level.HIGH, "plain-http", reason, package)
     elif parts.scheme.startswith("git") or parts.hostname in ("github.com", "gitlab.com"):
-        yield package, Finding(Level.INFO, "from-git", f"it comes from {parts.hostname}", package)
+        yield Finding(Level.INFO, "from-git", f"it comes from {parts.hostname}", package)
     elif parts.hostname and parts.hostname not in HOSTS[ecosystem]:
         reason = f"it comes from {parts.hostname} and not from the public registry"
-        yield package, Finding(Level.MEDIUM, "other-registry", reason, package)
+        yield Finding(Level.MEDIUM, "other-registry", reason, package)
 
 
 def _no_hash(package: str) -> Entry:
     reason = "it has no hash, so a changed file would be installed without notice"
-    return package, Finding(Level.HIGH, "no-hash", reason, package)
+    return Finding(Level.HIGH, "no-hash", reason, package)
 
 
 def _uv(data: Mapping[str, Any]) -> Iterator[Entry]:
@@ -99,7 +115,7 @@ def _uv(data: Mapping[str, Any]) -> Iterator[Entry]:
         name, source = str(package["name"]), package.get("source") or {}
         if any(k in source for k in ("editable", "virtual", "directory", "path")):
             continue  # the project itself, or a folder of the user's
-        yield name, None
+        yield Package(name, str(package.get("version") or ""))
         yield from _source(name, str(source.get("registry") or source.get("git") or ""), _PYPI)
         if "git" in source:
             continue  # pinned by its commit
@@ -109,7 +125,7 @@ def _uv(data: Mapping[str, Any]) -> Iterator[Entry]:
             yield _no_hash(name)
         if files and not package.get("wheels"):
             reason = "it has no ready-made file (wheel), so installing it runs its build code"
-            yield name, Finding(Level.INFO, "runs-code", reason, name)
+            yield Finding(Level.INFO, "runs-code", reason, name)
 
 
 _PYPI = Ecosystem.PYPI
@@ -125,11 +141,14 @@ def _requirements(text: str) -> Iterator[Entry]:
             if option in ("-i", "--index-url", "--extra-index-url", "-f", "--find-links"):
                 yield from _index(option, value.strip())
             continue
-        match = _REQUIREMENT.match(line)
+        match = _NAME.match(line)
         if match is None:
             continue
-        name, rest = match.groups()
-        yield name, None
+        name, rest = match.group(), line[match.end() :].lstrip()
+        if rest.startswith("[") and "]" in rest:  # extras, as in "name[extra]==1.0"
+            rest = rest.partition("]")[2].lstrip()
+        exact = re.match(r"===?\s*([^\s;,]+)", rest)
+        yield Package(name, exact.group(1) if exact else "")
         address = re.match(r"@\s*(\S+)", rest)
         if address:
             yield from _source(name, address.group(1), _PYPI)
@@ -143,24 +162,24 @@ def _index(option: str, url: str) -> Iterator[Entry]:
         finding = Finding(
             Level.HIGH, "plain-http", f"{option} uses {host} without encryption", host
         )
-        yield "pip", finding
+        yield finding
     elif option == "--extra-index-url":
         reason = (
             f"--extra-index-url adds {host}: pip takes the highest version from any index, so a "
             "stranger's package on one can replace yours on the other"
         )
-        yield "pip", Finding(Level.MEDIUM, "mixed-registries", reason, host)
+        yield Finding(Level.MEDIUM, "mixed-registries", reason, host)
 
 
 def _npm(data: Mapping[str, Any]) -> Iterator[Entry]:
-    packages = data.get("packages")
-    if not isinstance(packages, dict):
+    listed = data.get("packages")
+    if not isinstance(listed, dict):
         raise ValueError("lockfileVersion 1")  # npm 6 and older
-    for place, package in packages.items():
+    for place, package in listed.items():
         if not place or package.get("link") or "node_modules/" not in place:
             continue  # the project itself, or a workspace
         name = str(package.get("name") or place.rpartition("node_modules/")[2])
-        yield name, None
+        yield Package(name, str(package.get("version") or ""))
         resolved = str(package.get("resolved") or "")
         yield from _source(name, resolved, Ecosystem.NPM)
         from_git = resolved.startswith("git")
@@ -168,4 +187,4 @@ def _npm(data: Mapping[str, Any]) -> Iterator[Entry]:
             yield _no_hash(name)
         if package.get("hasInstallScript"):
             reason = "it runs its own script when installed"
-            yield name, Finding(Level.INFO, "runs-code", reason, name)
+            yield Finding(Level.INFO, "runs-code", reason, name)

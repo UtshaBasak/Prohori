@@ -25,6 +25,7 @@ change, so check them again before relying on them.
 - [Fonts in PDF reports](#fonts-in-pdf-reports)
 - [Sysmon](#sysmon)
 - [Popular package names](#popular-package-names)
+- [Malicious packages](#malicious-packages)
 
 ## MITRE ATT&CK
 
@@ -324,3 +325,12 @@ They were taken from the Google Fonts repository at commit
   compares it with a public list of the most downloaded packages
   ([top-pypi-packages](https://github.com/hugovk/top-pypi-packages)), which states no licence, so
   nothing from it is shipped.
+
+## Malicious packages
+
+- **Used for:** `prohori pkg update` downloads the reports of the OpenSSF
+  [malicious-packages](https://github.com/ossf/malicious-packages) project from
+  [OSV](https://google.github.io/osv.dev/data/), checked on 2026-12-23.
+- **Terms:** Apache License 2.0.
+- **Prohori ships:** nothing of it. The user downloads the archives, and only names, versions and report
+  numbers are kept on their PC. Tests use made-up reports.

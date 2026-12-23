@@ -8,6 +8,9 @@ register such names. The names in a proposed install are compared with popular o
 an honest package can have a name close to a popular one. The policy's ``guard.packages`` can list
 names that are fine, name the prefixes of private packages, or turn the check off.
 
+A package on the public list of malicious packages (step 57b, :mod:`prohori.supply.malicious`) is
+refused, when that list has been downloaded with ``prohori pkg update``.
+
 The name lists are read only when a command installs something.
 """
 
@@ -36,12 +39,24 @@ def judge(found: Iterable[Install], settings: GuardSettings) -> list[Finding]:
     wanted = [i for i in found if not _allowed(i.name, settings.packages_allow)]
     if not wanted or settings.packages_mode == "off":
         return []
-    from prohori.supply.names import Ecosystem, check_name  # the lists take a moment to read
+    # The lists take a moment to read, so only a command that installs something waits for them.
+    from prohori.supply import malicious
+    from prohori.supply.findings import MALICIOUS
+    from prohori.supply.names import Ecosystem, check_name
 
+    known = malicious.MaliciousList()
     findings = []
     for install in wanted:
+        ecosystem = Ecosystem(install.ecosystem)
         internal = settings.packages_internal
-        for problem in check_name(install.name, Ecosystem(install.ecosystem), internal):
+        listed = malicious.check(known, install.name, ecosystem, install.version)
+        for problem in listed:
+            verdict = Verdict.DENY if problem.kind == MALICIOUS else Verdict.ASK
+            reason = f"{install.by} would fetch {install.name}: {problem.reason}"
+            findings.append(Finding(Check.PACKAGE, verdict, reason))
+        if listed:
+            continue
+        for problem in check_name(install.name, ecosystem, internal):
             reason = f"{install.by} would fetch {install.name}: {problem.reason}"
             findings.append(Finding(Check.PACKAGE, Verdict.ASK, reason))
     return findings

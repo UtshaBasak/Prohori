@@ -523,13 +523,15 @@ case got through. See [ENDPOINT.md](ENDPOINT.md#testing-your-own-set-up).
 ```bash
 prohori pkg check NAME... [-e pypi|npm] [--online] [--internal PREFIX]... [-f table|json]
 prohori pkg lock FILE... [--internal PREFIX]... [-f table|json]
+prohori pkg update [-e pypi|npm]...
 ```
 
 `check` compares package names with popular ones and, with `--online`, asks the public registry
 whether they exist, how old they are and whether installing them runs code. `lock` reads `uv.lock`,
 `package-lock.json` or `requirements*.txt` and finds packages without a hash, unusual sources and
-odd names. Exit codes: `0` nothing serious, `3` something needs a closer look, `2` invalid usage. See
-[SUPPLY_CHAIN.md](SUPPLY_CHAIN.md).
+odd names. `update` downloads the public list of malicious packages, which `check`, `lock` and the
+AI-agent guard then use offline. Exit codes: `0` nothing serious, `3` something needs a closer look, `1` a
+list could not be renewed, `2` invalid usage. See [SUPPLY_CHAIN.md](SUPPLY_CHAIN.md).
 
 ## `prohori model`
 

@@ -1085,6 +1085,7 @@ deny: refused
 | `outside-project` | ask | A write or delete outside the agent's [project folder](#the-project-folder), other than temporary folders, package caches and the agents' own folders (`deny` in the policy's `deny` mode) |
 | `persistence` | ask | Making Windows start a program by itself: the registry's `Run` keys, `schtasks /create`, `Register-ScheduledTask`, `sc create`, `New-Service` |
 | `package-name` | ask | Installing or fetching a package (`pip`, `uv`, `pipx`, Poetry, PDM, `npm`, `pnpm`, Yarn, Bun, `npx`, `uvx`) whose name looks like a popular one ([below](#packages-an-agent-installs)) |
+| `package-name` | deny | A package, or the exact version named, that is on the downloaded list of malicious packages |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
 | `hidden-command` | ask | What the guard cannot see into: anything piped into a shell or interpreter (`curl ... \| sh`, `base64 -d ... \| bash`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
@@ -1654,6 +1655,9 @@ guard:
     allow: ['our-tool', 'acme-*']   # names that are fine
     internal: ['acme-']        # your private packages: asked about when fetched from the public registry
 ```
+
+A package on the public list of malicious packages is **refused**, once you have downloaded the list with
+`prohori pkg update` ([how it works](SUPPLY_CHAIN.md#the-list-of-known-malicious-packages)).
 
 Not read: requirements files and a project's own list (`pip install -r`, `npm install` alone), for
 which there is `prohori pkg lock`; packages from a folder, file or web address (addresses fall under the
