@@ -1654,6 +1654,7 @@ guard:
     mode: ask                  # off or ask; the default is ask
     allow: ['our-tool', 'acme-*']   # names that are fine
     internal: ['acme-']        # your private packages: asked about when fetched from the public registry
+    online: false              # true: ask PyPI or npm about names that are not popular
 ```
 
 A package on the public list of malicious packages is **refused**, once you have downloaded the list with
@@ -1661,7 +1662,14 @@ A package on the public list of malicious packages is **refused**, once you have
 
 Not read: requirements files and a project's own list (`pip install -r`, `npm install` alone), for
 which there is `prohori pkg lock`; packages from a folder, file or web address (addresses fall under the
-[network check](#network-destinations)); Cargo and Go. A made-up name that resembles nothing is not noticed.
+[network check](#network-destinations)); Cargo and Go.
+
+**Made-up names.** A name that resembles nothing can only be found out by asking the registry. With
+`online: true` the guard asks PyPI or npm about each name that is not a popular one: a package that does
+not exist, or that PyPI has quarantined, is refused; one that first appeared less than 30 days ago is asked
+about. This tells the registry which package was asked for, as installing it would. Private names
+(`internal`) and names on the `allow` list are never sent. Answers are remembered for a day, and when the
+registry does not answer, you are asked.
 
 ### The agent's own files
 

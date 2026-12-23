@@ -741,6 +741,7 @@ def settings_from_policy(policy: "Policy") -> GuardSettings:
         packages_mode=policy.guard_packages_mode,
         packages_allow=policy.guard_packages_allow,
         packages_internal=policy.guard_packages_internal,
+        packages_online=policy.guard_packages_online,
     )
 
 

@@ -19,6 +19,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Known malicious packages (ADR-0103): `prohori pkg update` downloads the public OpenSSF list for PyPI and
   npm; the guard then refuses to let an agent install a package on it, and `pkg check` and `pkg lock`
   report it, all offline. Honest packages with one hijacked version are only refused at that version.
+- With the policy's `guard.packages.online` (off by default, ADR-0104), the guard asks PyPI or npm about
+  names that are not popular: packages that do not exist are refused, very new ones are asked about.
 - `prohori model scan FILE` (ADR-0101) says what loading an AI model file would run, without loading
   it: pickle and joblib (also compressed), PyTorch archives, NumPy object arrays, skops, Keras
   `Lambda` layers, and safetensors headers that do not add up. `--sha256` compares the hash, and

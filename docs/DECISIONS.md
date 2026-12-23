@@ -4928,3 +4928,23 @@ would tell it what the user works on.
 
 **Consequences.** On 2026-12-23 none of the 5,600 popular names was on the list as a whole, and a look-up took
 0.3 ms. A package nobody has reported yet is not found.
+
+## ADR-0104: Asking the registry about an agent's packages (step 57, part C)
+
+**Context.** A name an AI model made up usually resembles nothing, so only the registry can tell that it does
+not exist. A hook that uses the network can be slow, can fail, and tells someone what is asked for.
+
+**Decision.**
+
+- **Off until the policy turns it on,** like every use of the network in Prohori.
+- **Refuse what does not exist.** An install that would fail anyway loses nothing, and the refusal tells the
+  agent that the name is wrong before someone registers it. New packages are asked about: many are honest.
+- **Popular, private and allowed names are not sent.**
+- **Bounded time:** four seconds a request, ten seconds and ten names a command, within the 30 seconds Claude
+  Code waits. What is left over, or gets no answer, is put to the user: the check was asked for, so it
+  must not fail silently.
+- **Answers are remembered for a day** in the guard's folder ("does not exist" for an hour), since every hook
+  is a new process.
+
+**Consequences.** The default installation still does not notice a made-up name that resembles nothing; the
+benchmark, which runs offline with the default policy, shows that as a miss.

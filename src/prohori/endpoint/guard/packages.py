@@ -11,10 +11,14 @@ names that are fine, name the prefixes of private packages, or turn the check of
 A package on the public list of malicious packages (step 57b, :mod:`prohori.supply.malicious`) is
 refused, when that list has been downloaded with ``prohori pkg update``.
 
-The name lists are read only when a command installs something.
+With the policy's ``guard.packages.online`` (off by default) the public registry is asked about
+names that are not popular (step 57c): a package that does not exist is refused, since the agent
+made the name up and anyone could register it, and a very new one is asked about.
 """
 
+import time
 from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
 from fnmatch import fnmatchcase
 from typing import Any
 
@@ -42,23 +46,62 @@ def judge(found: Iterable[Install], settings: GuardSettings) -> list[Finding]:
     # The lists take a moment to read, so only a command that installs something waits for them.
     from prohori.supply import malicious
     from prohori.supply.findings import MALICIOUS
-    from prohori.supply.names import Ecosystem, check_name
+    from prohori.supply.names import Ecosystem, check_name, normalise, popular
 
     known = malicious.MaliciousList()
-    findings = []
+    findings, unfamiliar = [], []
     for install in wanted:
         ecosystem = Ecosystem(install.ecosystem)
-        internal = settings.packages_internal
-        listed = malicious.check(known, install.name, ecosystem, install.version)
-        for problem in listed:
+        problems = malicious.check(known, install.name, ecosystem, install.version)
+        problems = problems or check_name(install.name, ecosystem, settings.packages_internal)
+        for problem in problems:
             verdict = Verdict.DENY if problem.kind == MALICIOUS else Verdict.ASK
-            reason = f"{install.by} would fetch {install.name}: {problem.reason}"
-            findings.append(Finding(Check.PACKAGE, verdict, reason))
-        if listed:
-            continue
-        for problem in check_name(install.name, ecosystem, internal):
-            reason = f"{install.by} would fetch {install.name}: {problem.reason}"
-            findings.append(Finding(Check.PACKAGE, Verdict.ASK, reason))
+            findings.append(_finding(install, verdict, problem.reason))
+        # A private or refused name is not sent anywhere.
+        private = any(p.kind in ("internal-name", "invalid-name", MALICIOUS) for p in problems)
+        if not private and normalise(install.name, ecosystem) not in popular(ecosystem):
+            unfamiliar.append(install)
+    if settings.packages_online and unfamiliar:
+        findings += _online(unfamiliar)
+    return findings
+
+
+def _finding(install: Install, verdict: Verdict, reason: str) -> Finding:
+    return Finding(Check.PACKAGE, verdict, f"{install.by} would fetch {install.name}: {reason}")
+
+
+#: At most this many names of one command are looked up; the rest is asked about.
+MAX_LOOKED_UP = 10
+#: Claude Code waits 30 seconds for the hook; all look-ups together get a part of that.
+ONLINE_SECONDS = 10.0
+
+
+def _online(wanted: list[Install]) -> list[Finding]:
+    """What the public registry says about names that are not popular (the policy's
+    ``guard.packages.online``)."""
+    from prohori.supply import registry, remembered
+    from prohori.supply.names import Ecosystem
+
+    findings = []
+    known, started = remembered.Remembered(), time.monotonic()
+    with registry.make_client(timeout=4.0) as client:
+        for number, install in enumerate(wanted):
+            if number >= MAX_LOOKED_UP or time.monotonic() - started > ONLINE_SECONDS:
+                reason = "there was no time to ask the registry about it"
+                findings.append(_finding(install, Verdict.ASK, reason))
+                continue
+            ecosystem, now = Ecosystem(install.ecosystem), datetime.now(UTC)
+            try:
+                info = remembered.ask(install.name, ecosystem, client, now, known)
+            except registry.RegistryError as error:
+                reason = f"the registry could not be asked about it ({error})"
+                findings.append(_finding(install, Verdict.ASK, reason))
+                continue
+            for problem in registry.judge(install.name, ecosystem, info, now):
+                if problem.serious:
+                    missing = problem.kind == "not-found" or "quarantined" in problem.reason
+                    verdict = Verdict.DENY if missing else Verdict.ASK
+                    findings.append(_finding(install, verdict, problem.reason))
     return findings
 
 
