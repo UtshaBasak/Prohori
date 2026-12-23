@@ -7,6 +7,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
+Help before, during and after something goes wrong. Prohori now checks packages, AI models, links, messages, browser
+extensions and downloads before you trust them, answers "has my PC been hacked?", and says what to do when you think so.
+
+### Highlights
+
+- **"I think I've been hacked"** (ADR-0114, ADR-0115): `prohori help-me` gives a plan for a scam call, ransomware, a stolen
+  account, an unknown program or a lost laptop, in English or Bangla, from public guidance that it names. With the service
+  running it can also cut the PC off for an hour or stop a program, after your yes.
+- **"Has my PC been hacked?"** (ADR-0111 to ADR-0113): `prohori check-pc` looks back over what Windows recorded and at the
+  places where attackers hide, and answers in plain words.
+- **Links and messages** (ADR-0108, ADR-0109): `prohori url` says where a link really goes and what is odd about a message,
+  without opening anything.
+- **Browser extensions and downloads** (ADR-0105 to ADR-0107, ADR-0110): what each extension could do, alerts when one asks
+  for more, a block that can be taken back, and a hold on the first run of a downloaded unsigned program.
+- **Packages and AI models** (ADR-0100 to ADR-0104): look-alike, made-up and known malicious packages, also when an AI agent
+  installs them, and model files that would run code when loaded.
+
+To use what the service does, update it: download `prohori-service-windows-x64.zip` of this release and follow
+[Installing it on your PC](docs/ENDPOINT.md#installing-it-on-your-pc).
+
 ### Added
 
 - `prohori help-me` (ADR-0114): "I think I've been hacked". It asks what happened (a scam call, locked files, a stolen
@@ -1519,7 +1541,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/UtshaBasak/Prohori/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/UtshaBasak/Prohori/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/UtshaBasak/Prohori/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/UtshaBasak/Prohori/compare/v1.1.0...v1.2.0
