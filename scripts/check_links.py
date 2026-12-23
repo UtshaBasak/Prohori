@@ -30,6 +30,7 @@ def look(url: str) -> tuple[str, str]:
         with urllib.request.urlopen(asked, timeout=TIMEOUT) as answer:  # noqa: S310
             return "ok", str(answer.status)
     except urllib.error.HTTPError as error:
+        error.close()
         return ("gone" if error.code in GONE else "warn"), str(error.code)
     except urllib.error.URLError as error:
         missing = isinstance(error.reason, socket.gaierror)
