@@ -33,8 +33,10 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its older run. Every other run is a group of its own: on main
+# each merge keeps its result, instead of a red cross when the next merge cancels it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
