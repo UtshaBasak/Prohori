@@ -5276,3 +5276,17 @@ no such mark. Later steps also need one answer to "how far can this program be t
 
 **Consequences.** On a PC with unsigned tools the first days bring some low alerts, one for each. A program whose signature
 could not be checked is looked at again at its next start.
+
+## ADR-0121: The step before the encryption (step 64, part A)
+
+**Context.** Encrypting files looks like saving many files. What comes just before it does not look like anything else: the
+copies that Windows keeps are deleted, so that nothing can be brought back.
+
+**Decision.**
+
+- **One rule for commands and scripts,** critical, in a family of its own (`PRH-RANSOM-*`) that the later parts of the step share.
+- **Only destroying counts.** Listing and making copies, and reading the start-up settings, are ordinary work.
+- **The alert names the command and its parent.** Freezing the parent would stop the real culprit, and could just as well stop
+  a terminal or Windows' task scheduler. That waits for part B, which knows who changed files.
+
+**Consequences.** The command itself may finish before it is frozen. Deleting the copies without a command is not seen.

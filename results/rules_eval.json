@@ -59,6 +59,7 @@
     "PRH-NET-003",
     "PRH-PRIV-001",
     "PRH-PRIV-002",
+    "PRH-RANSOM-001",
     "PRH-WIN-005",
     "PRH-WIN-006",
     "PRH-WIN-007",
@@ -609,6 +610,15 @@
           "attacks_detected": 5,
           "precision": 1.0,
           "recall": 1.0
+        },
+        "PRH-RANSOM-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         },
         "PRH-SESS-001": {
           "alerts": 15,
@@ -1493,6 +1503,15 @@
           "attacks_detected": 5,
           "precision": 1.0,
           "recall": 1.0
+        },
+        "PRH-RANSOM-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         },
         "PRH-SESS-001": {
           "alerts": 15,
@@ -2396,6 +2415,15 @@
           "attacks_detected": 5,
           "precision": 1.0,
           "recall": 1.0
+        },
+        "PRH-RANSOM-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         },
         "PRH-SESS-001": {
           "alerts": 15,
