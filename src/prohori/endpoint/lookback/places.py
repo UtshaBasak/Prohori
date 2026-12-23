@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The places where attackers hide so that a restart does not remove them (step 60b, ADR-0112).
+
+Pure judgement over what :mod:`.places_windows` read, so it is tested with made-up entries:
+
+- **programs that start by themselves:** the ``Run`` keys, Startup folders, scheduled tasks and
+  services. Every PC has dozens. One is told only for a reason a reader can follow: a script or a
+  hidden command that starts by itself, or a program without a trusted signature in a folder where
+  any program may write;
+- **what lets an attacker back in:** Remote Desktop, a hosts file that sends a known site
+  elsewhere, folders Microsoft Defender was told to ignore.
+
+Nothing here is called a sign of an attack: each has honest causes.
+"""
+
+import ipaddress
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+from prohori.endpoint.content.knownsites import KNOWN
+from prohori.endpoint.content.links import site_of
+from prohori.endpoint.lookback.logs import MAX_EXAMPLES, Finding, Verdict
+from prohori.endpoint.os.provenance import Signature
+
+
+class Place(StrEnum):
+    RUN_KEY = "run-key"
+    STARTUP = "startup-folder"
+    TASK = "task"
+    SERVICE = "service"
+
+
+PLACE_WORDS = {
+    Place.RUN_KEY: "at sign-in",
+    Place.STARTUP: "at sign-in (Startup folder)",
+    Place.TASK: "as a scheduled task",
+    Place.SERVICE: "as a service",
+}
+
+
+@dataclass(frozen=True)
+class Autostart:
+    """Something Windows starts by itself."""
+
+    place: Place
+    name: str
+    #: The whole command, with ``%VARIABLES%`` replaced.
+    command: str
+
+
+@dataclass
+class Places:
+    """What was read. ``None``: it could not be; the reason is in :attr:`not_read`."""
+
+    autostarts: list[Autostart] = field(default_factory=list)
+    remote_desktop: bool | None = None
+    hosts: str | None = None
+    exclusions: list[str] | None = None
+    #: Place -> why it could not be read, in plain words.
+    not_read: dict[str, str] = field(default_factory=dict)
+
+
+#: Folders any program of the user may write to, so malware needs no rights to settle there.
+_OPEN_PLACE = re.compile(
+    r"^[a-z]:\\(?:users\\|programdata\\|temp\\|tmp\\|perflogs\\|\$recycle\.bin\\"
+    r"|windows\\(?:temp|tasks|debug|tracing)\\)",
+    re.IGNORECASE,
+)
+#: Programs of Windows that run what somebody else wrote.
+_RUNNERS = frozenset(
+    {
+        "powershell", "pwsh", "cmd", "wscript", "cscript", "mshta", "rundll32", "regsvr32",
+        "bitsadmin", "certutil", "msbuild", "installutil",
+    }
+)  # fmt: skip
+_HIDDEN = re.compile(
+    r"\s[-/]e(?:nc|ncodedcommand|c)?\s+[a-z0-9+/=]{20,}|frombase64string|downloadstring"
+    r"|\bhttps?://",
+    re.IGNORECASE,
+)
+_NO_WINDOW = re.compile(r"\s[-/]w(?:indowstyle)?\s+hidden", re.IGNORECASE)
+_SCRIPT = re.compile(r"\.(?:vbs|vbe|js|jse|wsf|hta|ps1|bat|cmd)\b", re.IGNORECASE)
+_QUOTED = re.compile(r'^\s*"([^"]+)"')
+_BARE = re.compile(
+    r"^\s*(.+?\.(?:exe|com|scr|bat|cmd|vbs|js|ps1|dll|sys))(?=\s|$|,)", re.IGNORECASE
+)
+
+
+def program_of(command: str) -> str:
+    """The program a command starts; Windows lets a path with spaces go without quotes."""
+    found = _QUOTED.match(command) or _BARE.match(command)
+    if found:
+        return found.group(1)
+    return command.split()[0] if command.split() else ""
+
+
+def _stem(path: str) -> str:
+    return re.sub(r"\.\w+$", "", path.replace("/", "\\").rsplit("\\", 1)[-1]).lower()
+
+
+def judge(places: Places, signature: Callable[[str], Signature]) -> list[Finding]:
+    """What is worth a look; ``signature`` checks a program's signature."""
+    hidden, unsigned = [], []
+    for entry in places.autostarts:
+        program = program_of(entry.command)
+        line = f"{entry.name} ({PLACE_WORDS[entry.place]}): {entry.command[:200]}"
+        if _hides(program, entry.command):
+            hidden.append(line)
+        elif _OPEN_PLACE.match(program) and signature(program) is not Signature.VALID:
+            unsigned.append(line)
+    findings = []
+    if hidden:
+        findings.append(
+            _finding(
+                "hidden-autostart",
+                "A script or hidden command starts by itself",
+                "Malware settles this way so that a restart does not remove it. Some drivers and "
+                "company tools do it too. Look whether you know the name.",
+                hidden,
+            )
+        )
+    if unsigned:
+        findings.append(
+            _finding(
+                "unsigned-autostart",
+                "A program nobody vouches for starts by itself",
+                "It has no trusted signature and lies where any program may put files. Small "
+                "honest tools look the same. If you do not know it, turn it off in Task Manager > "
+                "Startup apps and scan its folder with Microsoft Defender.",
+                unsigned,
+            )
+        )
+    if places.remote_desktop:
+        findings.append(
+            _finding(
+                "remote-desktop",
+                "Remote Desktop is on",
+                "Others can sign in to this PC over the network if they know a password. If you do "
+                "not use it, turn it off in Settings > System > Remote Desktop.",
+                [],
+            )
+        )
+    moved = list(_moved_sites(places.hosts or ""))
+    if moved:
+        findings.append(
+            _finding(
+                "hosts-file",
+                "A known site is sent to another address on this PC",
+                "The hosts file can lead you to a copy of a site, or keep security programs from "
+                "updating. Developers and some companies change it on purpose.",
+                moved,
+            )
+        )
+    if places.exclusions:
+        findings.append(
+            _finding(
+                "defender-exclusions",
+                "Microsoft Defender was told not to look in some places",
+                "Malware adds such places for itself; developers and games do it too. Look at "
+                "Windows Security > Virus & threat protection > Manage settings > Exclusions.",
+                places.exclusions,
+            )
+        )
+    return findings
+
+
+def _finding(kind: str, what: str, advice: str, examples: list[str]) -> Finding:
+    shown = tuple(text[:300] for text in examples[:MAX_EXAMPLES])
+    return Finding(Verdict.LOOK, kind, what, advice, max(len(examples), 1), examples=shown)
+
+
+def _hides(program: str, command: str) -> bool:
+    """Whether a script starts from an open place, or a runner of Windows runs a hidden command."""
+    stem = _stem(program)
+    if stem not in _RUNNERS:
+        return bool(_SCRIPT.search(program) and _OPEN_PLACE.match(program))
+    if stem == "mshta" or _HIDDEN.search(command):
+        return True
+    paths = re.findall(r"[a-zA-Z]:\\[^\s\"',;]+", command)[1:]
+    if any(_OPEN_PLACE.match(path) for path in paths):
+        return True
+    # A window kept out of sight is odd, unless what it runs lies in Windows' own folders, which
+    # only an administrator can write to: Windows has such tasks on every PC.
+    return bool(_NO_WINDOW.search(command)) and not paths
+
+
+def _moved_sites(text: str) -> Iterable[str]:
+    """Known sites the hosts file sends somewhere. Sending them nowhere (``0.0.0.0``) is how ad
+    blockers work, and is told only for Microsoft's own, which updates need."""
+    for raw in text.splitlines()[:200_000]:
+        words = raw.partition("#")[0].split()
+        if len(words) < 2:
+            continue
+        try:
+            address = ipaddress.ip_address(words[0])
+        except ValueError:
+            continue
+        nowhere = address.is_loopback or address.is_unspecified
+        for host in words[1:]:
+            name = host.lower().rstrip(".")
+            site = site_of(name)
+            if nowhere and not re.search(r"(?:update|defender|wdcp|smartscreen)", name):
+                continue
+            if site in KNOWN or site == "windowsupdate.com":
+                yield f"{name} -> {address}"

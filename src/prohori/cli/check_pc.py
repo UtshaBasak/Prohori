@@ -4,6 +4,7 @@
 
 import json
 import os
+import sys
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -12,6 +13,8 @@ import typer
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.lookback.logs import Coverage, Finding, History, Report, Verdict, look_back
+from prohori.endpoint.lookback.places import Places, judge
+from prohori.endpoint.os.provenance import check_signature
 from prohori.endpoint.sensors.hub import ChannelState
 from prohori.parsers import sanitize
 
@@ -20,6 +23,15 @@ ANSWERS = {
     Verdict.LOOK: "Nothing certain, but there are things worth a look.",
     Verdict.NOTHING: "Nothing suspicious was found in what Windows recorded.",
 }
+LOOKED_AT = (
+    "Run keys",
+    "Startup folders",
+    "Scheduled tasks",
+    "Services",
+    "Remote Desktop",
+    "Hosts file",
+    "Defender's exclusions",
+)
 HEADINGS = {Verdict.SIGNS: "Signs of an attack", Verdict.LOOK: "Worth a look"}
 _STATES = {
     ChannelState.DENIED: "not read: needs administrator rights",
@@ -39,6 +51,16 @@ def open_history() -> History:
     return history
 
 
+def read_places() -> Places:
+    """The places where attackers hide, on this PC."""
+    if sys.platform == "win32":
+        from prohori.endpoint.lookback import places_windows
+
+        return places_windows.read()
+    else:
+        return Places()
+
+
 def check_pc_command(
     days: Annotated[
         int, typer.Option("--days", min=1, max=365, help="How many days to look back.")
@@ -47,14 +69,20 @@ def check_pc_command(
         OutputFormat, typer.Option("--format", "-f", help="Output format.")
     ] = OutputFormat.TABLE,
 ) -> None:
-    """Has my PC been hacked? Looks back over what Windows itself recorded and says in plain words
-    what is suspicious and what to do. Only reads; nothing leaves the PC. Run it in an
-    administrator prompt to include the security log. Exit code 3 when something was found."""
+    """Has my PC been hacked? Looks back over what Windows itself recorded, and at the places where
+    attackers hide, and says in plain words what is suspicious and what to do. Only reads; nothing
+    leaves the PC. Run it in an administrator prompt to include the security log. Exit code 3 when
+    something was found."""
     from prohori.endpoint.scenario import builtin
 
     history = open_history()
     typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
     report = look_back(history, builtin(), datetime.now(UTC), days)
+    places = read_places()
+    report.findings += judge(places, check_signature)
+    report.places = LOOKED_AT
+    report.not_read = places.not_read
+    report.sort()
     if output is OutputFormat.JSON:
         typer.echo(json.dumps(_as_dict(report), indent=2))
     else:
@@ -79,9 +107,15 @@ def _show(report: Report, days: int) -> None:
     typer.echo(f"\nHow far back this looks ({days} days were asked for)")
     for coverage in report.coverage:
         typer.echo(sanitize(f"  {_covered(coverage, report)}"))
+    if report.places:
+        typer.echo("\nPlaces where attackers hide")
+        for place in report.places:
+            typer.echo(f"  {place}: {report.not_read.get(place, 'looked at')}")
     denied = any(c.state is ChannelState.DENIED for c in report.coverage)
     if denied:
-        typer.echo("\nTo include the security log, run this in an administrator prompt.")
+        typer.echo(
+            "\nTo include what needs administrator rights, run this in an administrator prompt."
+        )
     typer.echo(
         "\nThis cannot prove that a PC is clean: attackers can empty logs, and Windows does not "
         "record everything."
@@ -90,9 +124,13 @@ def _show(report: Report, days: int) -> None:
 
 def _show_finding(finding: Finding) -> None:
     times = "once" if finding.count == 1 else f"{finding.count} times"
-    first, last = _day(finding.first), _day(finding.last)
-    when = f"on {last}" if first == last else f"between {first} and {last}"
-    typer.echo(f"  - {finding.what} ({times}, {when})")
+    if finding.first is None or finding.last is None:
+        when = f" ({finding.count})" if finding.count > 1 else ""
+    else:
+        first, last = _day(finding.first), _day(finding.last)
+        span = f"on {last}" if first == last else f"between {first} and {last}"
+        when = f" ({times}, {span})"
+    typer.echo(f"  - {finding.what}{when}")
     for example in finding.examples:
         typer.echo(sanitize(f"      {example}"))
     typer.echo(f"      {finding.advice}")
@@ -134,6 +172,7 @@ def _as_dict(report: Report) -> dict[str, Any]:
             }
             for f in report.findings
         ],
+        "places": {p: report.not_read.get(p, "looked at") for p in report.places},
         "logs": [
             {
                 "log": c.log,

@@ -2477,7 +2477,19 @@ How far back this looks (30 days were asked for)
   and it does not record everything. The answer always says how far back each log went.
 - **Honest causes are named,** and only what ordinary use hardly ever causes is called a sign of an attack.
 - It only reads, and nothing leaves your PC. On a development PC it took about 2 seconds without administrator rights.
-- Start-up entries, scheduled tasks, accounts and other places where attackers hide are not looked at yet.
+
+**The places where attackers hide** (step 60b, ADR-0112) are looked at too, as they are now:
+
+| Place | Worth a look |
+| ----- | ------------ |
+| Run keys, Startup folders, scheduled tasks, services | A script or hidden command that starts by itself; a program without a trusted signature in a folder where any program may write |
+| Remote Desktop | It is on |
+| Hosts file | A well-known site is sent to another address, or Windows' and Defender's updates are sent nowhere |
+| Microsoft Defender | Folders, programs or file types it was told to ignore (needs an administrator prompt) |
+
+None of these is called a sign of an attack, since each has honest causes. On a development PC with 435 programs that start by
+themselves, none was worth a look. What a shortcut in the Startup folder starts, browser start pages, drivers, and rarer places
+(`Winlogon`, `AppInit_DLLs`, WMI subscriptions) are not looked at, and administrators are not listed.
 
 ## Recovery
 

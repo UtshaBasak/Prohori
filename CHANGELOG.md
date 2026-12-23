@@ -12,6 +12,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `prohori check-pc` (ADR-0111): has my PC been hacked? It looks back over what Windows itself recorded (sign-ins,
   new services, emptied logs, what Microsoft Defender found), says in plain words what is suspicious and what to
   do, and how far back it could see. Read-only.
+- `check-pc` also looks at the places where attackers hide (ADR-0112): programs that start by themselves (Run
+  keys, Startup folders, scheduled tasks, services), Remote Desktop, the hosts file and what Microsoft
+  Defender was told to ignore.
 - The Prohori service notices the first run of a downloaded program without a trusted signature (ADR-0110, rule
   PRH-WIN-018). A playbook can hold it until you let it run; it is then not asked about again. `prohori
   downloads check FILE` says where a file came from, `downloads list` shows the ones that were started.
