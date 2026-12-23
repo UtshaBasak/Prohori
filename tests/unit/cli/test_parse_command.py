@@ -39,7 +39,7 @@ def run(*args: str, stdin: bytes | None = None) -> tuple[int, str, str]:
         ("windows-security.jsonl", "windows_security", 34),
         ("windows-security.xml", "windows_security", 21),
         ("journald.json", "journald", 32),
-        ("windows-sysmon.jsonl", "windows_security", 21),
+        ("windows-sysmon.jsonl", "windows_security", 22),
         ("aws-cloudtrail.json", "cloudtrail", 20),
     ],
 )
