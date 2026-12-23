@@ -12,6 +12,7 @@ import html
 import io
 import json
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -114,7 +115,7 @@ def as_text(report: Report, days: int, language: Language) -> str:
     return "\n".join(lines)
 
 
-_STYLE = """
+PAGE_STYLE = """
 :root { color-scheme: light dark; }
 body { font: 1rem/1.6 "Segoe UI", "Nirmala UI", "Noto Sans Bengali", sans-serif; max-width: 46rem;
   margin: 2rem auto; padding: 0 1rem; }
@@ -145,7 +146,7 @@ def as_page(report: Report, days: int, language: Language) -> str:
     return (
         f'<!doctype html>\n<html lang="{language.value}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{text(view.title)}</title><style>{_STYLE}</style></head>\n"
+        f"<title>{text(view.title)}</title><style>{PAGE_STYLE}</style></head>\n"
         f"<body>{chr(10).join(body)}</body></html>\n"
     )
 
@@ -193,6 +194,8 @@ What is in here
 report-en.html, report-bn.html   the answer, in English and Bangla
 report.json                      the same, for programs
 records/                         the Windows records behind the findings, and no others
+plan-en.html, plan-bn.html       what to do now (from `prohori help-me` only)
+what-happened.txt                questions to fill in (from `prohori help-me` only)
 
 Before you give this to somebody
 ================================
@@ -205,11 +208,13 @@ Prohori sent nothing anywhere. Do not run anything a stranger sends you back.
 """
 
 
-def as_bundle(report: Report, days: int) -> bytes:
-    """A ZIP file for somebody who helps."""
+def as_bundle(report: Report, days: int, extra: Mapping[str, str] | None = None) -> bytes:
+    """A ZIP file for somebody who helps; ``extra`` holds more files, by name."""
     made = io.BytesIO()
     with zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as bundle:
         bundle.writestr("READ-ME.txt", _READ_ME)
+        for name, text in (extra or {}).items():
+            bundle.writestr(name, text)
         for language in Language:
             bundle.writestr(f"report-{language.value}.html", as_page(report, days, language))
         bundle.writestr("report.json", json.dumps(as_dict(report), indent=2))

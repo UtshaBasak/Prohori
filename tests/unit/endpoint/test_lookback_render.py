@@ -17,7 +17,7 @@ from typer.testing import CliRunner
 from prohori.cli import app, check_pc
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.guard import Shell, Verdict, check_command
-from prohori.endpoint.lookback import logs, places
+from prohori.endpoint.lookback import logs, places, remote
 from prohori.endpoint.lookback.logs import Finding, Report, look_back
 from prohori.endpoint.lookback.logs import Verdict as Answer
 from prohori.endpoint.lookback.places import Places
@@ -50,7 +50,7 @@ def made() -> Report:
 def _kinds() -> set[str]:
     """Every kind of finding the code can make."""
     found = set(logs._RULES)
-    for module in (logs, places):
+    for module in (logs, places, remote):
         assert module.__file__ is not None
         tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
         for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):

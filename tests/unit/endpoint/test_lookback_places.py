@@ -103,6 +103,9 @@ not an address
         ('"C:\\a b\\c.exe" -x', "C:\\a b\\c.exe"),
         ("C:\\a b\\c.exe -x y.exe", "C:\\a b\\c.exe"),
         ("tool -x", "tool"),
+        ("C:\\a b\\c.exe, -x", "C:\\a b\\c.exe"),
+        (".exe y", ".exe"),
+        ("a" * 200_000, "a" * 200_000),
         ("  ", ""),
     ],
 )
