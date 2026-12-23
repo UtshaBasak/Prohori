@@ -15,6 +15,7 @@ from prohori.cli.audit import audit_app
 from prohori.cli.checkup import checkup_app
 from prohori.cli.demo import demo_command
 from prohori.cli.detect import detect_command
+from prohori.cli.downloads import downloads_app
 from prohori.cli.drill import drill_app
 from prohori.cli.enrich import enrich_command
 from prohori.cli.explain import ask_command, explain_command
@@ -119,6 +120,7 @@ app.add_typer(pkg_app)
 app.add_typer(model_app)
 app.add_typer(extensions_app)
 app.add_typer(url_app)
+app.add_typer(downloads_app)
 
 
 def main() -> None:

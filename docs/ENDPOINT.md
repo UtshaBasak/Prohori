@@ -2399,6 +2399,50 @@ Each link is also judged [by its address](#links). To save a message: in Outlook
 - The words are looked for in English only. Pictures, QR codes and the content of attachments are not read.
 - The note about the sender is only as good as the mail service that wrote it.
 
+## Downloaded programs
+
+Many Trojans arrive as a program somebody downloads and starts (S1.2). Windows marks what a browser downloads (the
+"mark of the web") and asks once; with many ways of starting a program it does not ask. The Prohori service looks at each
+program that starts (step 59c, ADR-0110). If it carries the mark and no signature Windows trusts, PRH-WIN-018 (medium)
+is raised, once for each program.
+
+**To hold such a program until you have decided,** add this to your policy; by default Prohori only alerts:
+
+```yaml
+mode: enforce
+playbooks:
+  - id: downloads
+    when: {rule: PRH-WIN-018}
+    do: [suspend_process]
+    mode: enforce
+```
+
+```bash
+prohori downloads list          # what was held, and the command that lets it run
+prohori respond undo act-42     # let it run on (administrator prompt)
+prohori downloads check FILE    # where a file came from, and whether it is signed; nothing is started
+```
+
+- **What you see:** a held program looks frozen, and nothing on the screen says why. `prohori downloads list` does.
+- **One answer per program.** A program is known by its content. Once you let it run, that very file is not asked about
+  again; a new version is. A program you do not let go is held again at its next start: end it in Task Manager.
+- **It is held a moment after its start,** not before: the sensors have to see it first. A program that needs only that
+  moment is not stopped; it is asked about again when it starts once more. Prohori is no replacement for Microsoft
+  Defender or SmartScreen; keep both on.
+- **Honest small tools often have no signature.** Medium and "alert only" are the default for that reason. A signed program
+  can be asked about too, when this Windows does not know who vouches for its signer; Prohori does not go online to find out.
+
+Not covered:
+
+- Files without the mark. `curl`, `Invoke-WebRequest`, `git` and most tools an AI agent uses do not set it, nor does copying
+  from a USB drive or a network share, or unpacking with a program that does not pass it on. Any program can remove it.
+- What an installer unpacks and starts (the installer itself is covered), installers in `.msi` form, and scripts, which run
+  inside a program of Windows. Programs on a mounted disk image were not tested.
+- Programs on network drives, or behind a folder link: the service runs as SYSTEM and does not follow those.
+- A program with the name of one of Windows' own, such as `svchost.exe`: it is alerted, but the response engine
+  [never touches](#the-never-touch-list) such names.
+- Programs that were alerted before you added the playbook: they count as seen.
+
 ## Recovery
 
 The response engine acts only when your policy turns a playbook up to `ask` or `enforce`

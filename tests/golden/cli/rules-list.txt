@@ -1,4 +1,4 @@
-                                            Rules (67)
+                                            Rules (68)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -202,4 +202,7 @@
 |               |          |              |                           | l, attack.t1071           |
 | PRH-WIN-017   | medium   | experimental | A browser extension can   | attack.persistence,       |
 |               |          |              | do more than before       | attack.t1176.001          |
+| PRH-WIN-018   | medium   | experimental | A downloaded program      | attack.execution,         |
+|               |          |              | without a trusted         | attack.t1204.002          |
+|               |          |              | signature was started     |                           |
 +---------------+----------+--------------+---------------------------+---------------------------+

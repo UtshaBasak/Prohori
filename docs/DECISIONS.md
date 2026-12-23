@@ -5053,3 +5053,28 @@ says, and what it asks for. AI agents follow links as well, and do not look at t
 
 **Consequences.** No change on the agent benchmark: it has no imitated sites among its attacks, and its ordinary work is not
 asked about more often. How often ordinary mail is flagged was not measured.
+
+## ADR-0110: The first run of a downloaded program (step 59, part C)
+
+**Context.** Windows Home has no sandbox to try a download in. SmartScreen asks only for some ways of starting a program,
+and once somebody clicked it away, nothing asks again.
+
+**Decision.**
+
+- **Windows' own mark and signature check** decide what is worth a question: a program with the mark of the web and without a
+  signature that `WinVerifyTrust` accepts. No reputation service is asked, so nothing about your programs leaves the PC.
+- **An ordinary rule and an ordinary playbook.** PRH-WIN-018 alerts; holding is `suspend_process` with its journal, undo and
+  safety rules, and only when the policy enforces it. No second way of stopping programs was built.
+- **The user's undo is the answer.** It is remembered by the file's SHA-256, never by its name or folder. Undoing everything
+  at once (`release --all`), as in an emergency, is not an answer.
+- **Hold first, hash later.** Hashing 600 MB takes half a second, in which a padded program would run on. It is
+  hashed before only when a known program has the same size.
+- **Only a program the policy left alone counts as seen.** If it should have been held and was not, because it had
+  ended already or the policy asks first, it is asked about again.
+- **Not remembered by signer:** only programs without a trusted signature are asked about, so there is none.
+- **These alerts name their process,** which alerts of other built-in rules do not yet: a policy written for those would
+  otherwise begin to act on processes with an update.
+- **The service opens only paths on local drives that lead through no link.** It runs as SYSTEM, and opening a path on
+  another computer would sign in there.
+
+**Consequences.** A held program ran for a moment. Files without the mark are not noticed.

@@ -38,6 +38,7 @@ from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
 from prohori.endpoint.extensions.read import Inventory
+from prohori.endpoint.os import provenance
 from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
@@ -181,6 +182,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             checkup=read_checkup,
             agent_files=read_agent_files,
             extensions=read_extensions,
+            programs=provenance.Files(),
         )
 
     def open_server(core: ServiceCore) -> PipeServer:

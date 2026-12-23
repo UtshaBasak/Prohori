@@ -99,6 +99,7 @@ verified ATT&CK tags.
 | PRH-WIN-015 | medium | An AI agent's processes changed files outside its project folder | A file event of an agent's process tree that the service tagged `extra.agent_outside`: the first delete, or new program or script, per folder outside the project (experimental) |
 | PRH-WIN-016 | medium | An AI agent's processes reached a host off its network allow-list | A `dns.query` or `network.connection` of an agent's process tree that the service tagged `extra.agent_destination`: the first per host off the agent's `guard.network` list (experimental) |
 | PRH-WIN-017 | medium | A browser extension can do more than before | `prohori.extension.changed` from the service's hourly look at the browser extensions (experimental) |
+| PRH-WIN-018 | medium | A downloaded program without a trusted signature was started | `process.created` that the service tagged `extra.download_first_run`: the program carries the mark of the web and no signature Windows trusts (experimental) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
@@ -257,13 +258,14 @@ free Event history record; data events (S3 objects, Lambda invocations) are not 
 The `windows_security` parser ([PARSERS.md](PARSERS.md#windows_security)) turns Windows Security
 events into `windows.*` actions, and six rules use them. PRH-WIN-001 to PRH-WIN-004 are scored
 on the simulator's `windows-signin` scenario (default and held-out); PRH-WIN-005 and PRH-WIN-006
-are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-017 watch
+are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-018 watch
 the PC itself; PRH-WIN-008 to PRH-WIN-012 and PRH-WIN-017 read events the Prohori service makes (its daily
 checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service); its looks at the AI agent's files and the browser extensions; the MCP
 proxy's suspensions), so their fixtures give events, not log lines. PRH-WIN-013 to PRH-WIN-016
 read events the service has tagged with the AI agent whose process tree made them, and (015,
 016) with what the tree did outside its project or which new host it reached
-([ENDPOINT.md](ENDPOINT.md#agents-process-trees)).
+([ENDPOINT.md](ENDPOINT.md#agents-process-trees)). PRH-WIN-018 reads program starts that the service
+tagged as the first run of a downloaded program.
 
 - **Thresholds** follow the sign-in rules of the web app and SSH (10 failures in 5 minutes,
   5 accounts in 10 minutes, 5 failures then a success in 15 minutes). The source is the client
@@ -355,7 +357,7 @@ uv run python scripts/verify_attack.py
 | T1685.005 | Disable or Modify Tools: Clear Windows Event Logs | WIN-005 |
 | T1059.001 | Command and Scripting Interpreter: PowerShell | PROC-001 |
 | T1027.010 | Obfuscated Files or Information: Command Obfuscation | PROC-001 |
-| T1204.002 | User Execution: Malicious File | PROC-002 |
+| T1204.002 | User Execution: Malicious File | PROC-002, WIN-018 |
 | T1059 | Command and Scripting Interpreter | PROC-002 |
 | T1566.001 | Phishing: Spearphishing Attachment | PROC-002 |
 | T1543.003 | Create or Modify System Process: Windows Service | PROC-003 |

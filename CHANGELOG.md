@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The Prohori service notices the first run of a downloaded program without a trusted signature (ADR-0110, rule
+  PRH-WIN-018). A playbook can hold it until you let it run; it is then not asked about again. `prohori
+  downloads check FILE` says where a file came from, `downloads list` shows the ones that were started.
 - `prohori url check URL` (ADR-0108) says which site a link really goes to and what is odd about it: names that
   imitate a well-known site, addresses that hide their goal, programs that look like documents. Offline; the
   link is not opened.

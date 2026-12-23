@@ -624,3 +624,86 @@ def test_an_agent_in_allowlist_mode_gets_firewall_rules_while_it_runs(
             print(f"{count} addresses: refused ({type(error).__name__}: {str(error)[:200]})")
         finally:
             machine.remove_firewall_rule(name)
+
+
+HOLD_POLICY = """version: 1
+mode: enforce
+playbooks:
+  - id: downloads
+    when: {rule: PRH-WIN-018}
+    do: [suspend_process]
+    mode: enforce
+"""
+
+
+def _program(sha256: str) -> dict[str, Any]:
+    answer = pipe.PipeClient().send("downloads")
+    assert answer.ok, answer.message
+    found = (p for p in answer.result["programs"] if p["sha256"] == sha256)
+    return dict(next(found, {}))
+
+
+def test_a_downloaded_program_is_held_until_it_is_let_go(with_sysmon: Setup) -> None:
+    """Step 59c's definition of done: a copy of ping.exe with a mark of the web (its signature is in
+    Windows' catalogue, not in the file) is frozen at its first run, and released for good by
+    the user's undo."""
+    import psutil
+
+    from prohori.endpoint.os import provenance
+
+    folder = Path.home() / f"prohori-download-{os.getpid()}"
+    folder.mkdir()
+    program = folder / "tool.exe"
+    shutil.copyfile(SYSTEM32 / "PING.EXE", program)
+    with program.open("ab") as handle:
+        handle.write(os.urandom(16))  # its own content, so nothing knows it yet
+    mark = "[ZoneTransfer]\nZoneId=3\nHostUrl=https://files.example/tool.exe\n"
+    Path(f"{program}:Zone.Identifier").write_text(mark, encoding="utf-8")
+    digest = provenance.sha256_of(str(program))
+    origin = provenance.origin(str(program))
+    print(f"origin: {origin}")
+    assert origin is not None
+    assert origin.signature is not provenance.Signature.VALID
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(HOLD_POLICY)
+    running: list[subprocess.Popen[bytes]] = []
+
+    def start() -> subprocess.Popen[bytes]:
+        done = subprocess.Popen(
+            [str(program), "-n", "300", "127.0.0.1"],
+            cwd=folder,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        running.append(done)
+        return done
+
+    def frozen(process: subprocess.Popen[bytes]) -> bool:
+        return psutil.Process(process.pid).status() == psutil.STATUS_STOPPED
+
+    try:
+        began = time.monotonic()
+        first = start()
+        _wait_for(lambda: frozen(first), seconds=60)
+        print(f"held {time.monotonic() - began:.2f} s after its start")
+        _wait_for(lambda: _program(digest).get("state") == "held", seconds=30)
+        held = _program(digest)
+        assert held["host"] == "files.example"
+        answer = pipe.PipeClient().send("undo", id=held["action"])
+        assert answer.ok, answer.message
+        _wait_for(lambda: not frozen(first), seconds=30)
+        assert _program(digest)["state"] == "allowed"
+        second = start()
+        time.sleep(15)
+        assert not frozen(second), "held again although it was let go"
+    finally:
+        for process in running:
+            with contextlib.suppress(Exception):
+                process.kill()
+            process.wait(timeout=30)
+        _reload(old_policy)
+        shutil.rmtree(folder, ignore_errors=True)
