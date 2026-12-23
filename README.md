@@ -10,7 +10,7 @@
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot)](https://github.com/UtshaBasak/Prohori/blob/main/.github/dependabot.yml)
 
 <!-- Package -->
-[![PyPI](https://img.shields.io/pypi/v/prohori?logo=pypi&logoColor=white)](https://pypi.org/project/prohori/)
+[![PyPI](https://img.shields.io/pypi/v/prohori?logo=pypi&logoColor=white&label=pypi)](https://pypi.org/project/prohori/)
 [![Python versions](https://img.shields.io/pypi/pyversions/prohori?logo=python&logoColor=white)](https://pypi.org/project/prohori/)
 [![Wheel](https://img.shields.io/pypi/wheel/prohori)](https://pypi.org/project/prohori/#files)
 [![Downloads](https://img.shields.io/pypi/dm/prohori)](https://pypistats.org/packages/prohori)

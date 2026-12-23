@@ -79,6 +79,13 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    The workflow does not do this itself on purpose: creating a release needs a token that can
    write to the repository, and no job in the release workflow has one.
 
+6. **Afterwards**, bring up to date what does not follow by itself:
+   - the wiki: Home, Installation, Quick Start, FAQ, Roadmap, and "not released yet" notes;
+   - the repository's description and topics on GitHub, when the number of rules or the scope changed;
+   - the PyPI badge: shields.io and GitHub each keep a copy for up to six hours, so it may show the previous version for
+     some hours. It follows by itself; a change to the badge's address in the README (for example `&label=pypi`) shows the
+     new one at once.
+
 Running the workflow by hand (*Actions > Release > Run workflow*), or on a pull request that
 changes packaging, only builds and tests; it never publishes.
 

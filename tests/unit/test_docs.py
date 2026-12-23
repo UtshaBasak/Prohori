@@ -44,6 +44,22 @@ def test_readme_facts_match_the_code() -> None:
     assert f"MITRE ATT&CK v{ATTACK_VERSION}" in text
 
 
+def test_the_pages_name_this_version() -> None:
+    """A release that forgets a page fails here."""
+    from prohori.version import __version__
+
+    def text(name: str) -> str:
+        return (ROOT / name).read_text(encoding="utf-8")
+
+    assert f"**Status: v{__version__}" in text("README.md")
+    assert f"Today (v{__version__})" in text("README.md")
+    assert f"| v{__version__} |" in text("README.md")
+    assert f"**Status: v{__version__}" in text("docs/ENDPOINT.md")
+    assert f"prohori=={__version__}" in text("docs/ENDPOINT.md")
+    assert f"verify-tag v{__version__}" in text("docs/RELEASING.md")
+    assert f"Reviewed for v{__version__} on" in text("docs/THREAT_MODEL.md")
+
+
 def test_core_coverage_floor_names_real_packages() -> None:
     """The packages CI holds to the core coverage floor are still there."""
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
