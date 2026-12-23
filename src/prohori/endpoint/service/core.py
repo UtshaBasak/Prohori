@@ -35,6 +35,8 @@ point takes one lock, because those calls come from different threads.
   ``agent_files_run`` (any user) asks for a new one.
 - **Browser extensions** (step 58c): the same for the user's extensions, every hour
   (:mod:`prohori.endpoint.service.extensionwatch`; ``extensions``, ``extensions_run``).
+- **Downloaded programs** (step 59c): the first run of one without a trusted signature is
+  tagged for PRH-WIN-018 (:mod:`prohori.endpoint.service.downloads`; ``downloads``).
 - **The policy file is the only source of truth.** Changing the mode or an allow entry means
   editing the policy file (which only administrators can change) and asking for a reload; an
   invalid file is refused and the policy in force stays.
@@ -70,10 +72,12 @@ from prohori.endpoint.policy import (
     load_policy,
 )
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
-from prohori.endpoint.service import agentwatch, extensionwatch
+from prohori.endpoint.response.engine import Handled
+from prohori.endpoint.service import agentwatch, downloads, extensionwatch
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.checkups import Checkups
+from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.looks import BusyError as LookBusyError
@@ -176,6 +180,7 @@ class ServiceCore:
         agent_files_options: dict[str, Any] | None = None,
         extensions: Callable[[], extensionwatch.Look] | None = None,
         extensions_options: dict[str, Any] | None = None,
+        programs: Programs | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -264,6 +269,16 @@ class ServiceCore:
                 **(extensions_options or {}),
             )
             self.extension_watch.load(read_records(audit.directory))
+        #: Downloaded programs without a signature (step 59c); ``None`` turns it off.
+        self.downloads: Downloads | None = None
+        if programs is not None:
+            self.downloads = Downloads(
+                programs,
+                lambda path: not machine.crosses_link(path[:3], path),
+                self._record_downloads,
+                machine.now,
+            )
+            self.downloads.load(read_records(audit.directory))
 
     def _record_hardening(self, data: dict[str, Any]) -> str:
         if self.checkups is not None and isinstance(data.get("fix"), str):
@@ -278,6 +293,9 @@ class ServiceCore:
 
     def _record_extensions(self, data: dict[str, Any]) -> str:
         return self.audit.append(extensionwatch.RECORD_KIND, data).time
+
+    def _record_downloads(self, data: dict[str, Any]) -> str:
+        return self.audit.append(downloads.RECORD_KIND, data).time
 
     @property
     def _looks(self) -> tuple[Checkups | AgentWatch | ExtensionWatch, ...]:
@@ -440,9 +458,17 @@ class ServiceCore:
         events = list(events)
         if self.checkups is not None:
             self.checkups.note_events(events)
+        if self.downloads is not None:
+            events = self.downloads.feed(events)
+        first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
+            if response.alert.detector_id == downloads.RULE:
+                pid = response.alert.entities.get("process.pid", "")
+                first_runs.setdefault(pid, []).append(handled)
+        if self.downloads is not None:
+            self.downloads.note(first_runs)
         if self.attribution is not None:
             self.engine.restore_late_deletes()
 
@@ -629,7 +655,10 @@ def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: 
     action_id = request.args.get("id")
     if not isinstance(action_id, str) or action_id not in core.engine.actions:
         raise CommandError(ErrorCode.NOT_FOUND, f"no action {action_id!r} in the journal")
-    return _undo_results([core.engine.undo(action_id, UndoReason.USER)])
+    result = core.engine.undo(action_id, UndoReason.USER)
+    if core.downloads is not None and result.ok:
+        core.downloads.released(action_id)
+    return _undo_results([result])
 
 
 def _cmd_release_all(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
@@ -743,6 +772,12 @@ def _cmd_extensions_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # n
         raise CommandError(ErrorCode.FAILED, str(error)) from None
 
 
+def _cmd_downloads(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    if core.downloads is None:
+        raise CommandError(ErrorCode.FAILED, "this service does not look at downloads")
+    return core.downloads.status()
+
+
 #: Every command, and whether it needs an elevated caller.
 COMMANDS: dict[str, tuple[Handler, bool]] = {
     "ping": (_cmd_ping, False),
@@ -763,4 +798,5 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "agent_files_run": (_cmd_agent_files_run, False),
     "extensions": (_cmd_extensions, False),
     "extensions_run": (_cmd_extensions_run, False),
+    "downloads": (_cmd_downloads, False),
 }

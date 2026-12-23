@@ -39,6 +39,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori extensions block ID` / `unblock ID` / `blocked`](#prohori-extensions) | Switch an extension off in Chrome, Edge or Brave through the service (administrator prompt), take it back, or list the blocks |
 | [`prohori url check URL...`](#prohori-url) | Is this link what it seems? Offline, without opening it |
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
+| [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -147,7 +148,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 67 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 68 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -581,6 +582,18 @@ needs a closer look, `3` something does, `2` an address that cannot be read.
 
 `message` reads a saved e-mail (`.eml`), page or text, `-` for standard input, and looks at its sender, links,
 attachments' names and words. The exit codes are the same. See [ENDPOINT.md](ENDPOINT.md#links).
+
+## `prohori downloads`
+
+```bash
+prohori downloads check FILE... [-f table|json]
+prohori downloads list [-f table|json]
+```
+
+`check` says where a file was downloaded from (Windows' mark of the web), whether it carries a signature Windows
+trusts, and its SHA-256. It does not run the file and asks no server. Exit code `3` for a downloaded file without a
+trusted signature. `list` shows the ones that were started while the Prohori service ran, and the command that lets a
+held one run. See [ENDPOINT.md](ENDPOINT.md#downloaded-programs).
 
 ## `prohori enrich`
 

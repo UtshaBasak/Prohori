@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-018
+title: A downloaded program without a trusted signature was started
+status: experimental
+severity: medium
+description: >-
+  A program that Windows marked as downloaded from the internet, and that has no signature Windows
+  trusts, was started for the first time. The Prohori service looks at each program that starts and
+  sets `extra.download_first_run`, with the site it came from (`extra.download_host`), when that is
+  so. Each program is known by its content and alerted once, unless a playbook holds it: then it is
+  held again until you let it run.
+author: Prohori
+tags: [attack.execution, attack.t1204.002]
+logsource: {category: process}
+detection:
+  first_run:
+    event.action: process.created
+    extra.download_first_run: 'true'
+  condition: first_run
+falsepositives:
+  - Tools of small projects, which often have no signature
+  - Your own programs, downloaded from your build server
+response: runbooks/download-first-run.md

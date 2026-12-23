@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-018
+start: 2026-12-23T09:00:00Z
+defaults:
+  log_source: process-poll
+  event.category: process
+cases:
+  - name: the first run of a downloaded program alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: process.created, event.outcome: success, process.pid: 6120, process.name: tool.exe, process.executable: 'C:\Users\me\Downloads\tool.exe', extra.download_first_run: 'true', extra.download_host: files.example, extra.download_signature: none}
+
+  - name: an ordinary program does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: process.created, event.outcome: success, process.pid: 6121, process.name: notepad.exe, process.executable: 'C:\Windows\System32\notepad.exe'}
