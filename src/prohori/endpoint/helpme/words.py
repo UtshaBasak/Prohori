@@ -44,7 +44,8 @@ UI: dict[Language, dict[str, str]] = {
             "your own support uses it."
         ),
         "offer-aside": (
-            "Is this program unknown to you: {name}? Shall Prohori freeze and quarantine it?"
+            "Freeze this program and put it in quarantine: {name}? Say yes only if you do not "
+            "know it."
         ),
         "by-hand": (
             "Do it by hand: pull out the network cable or turn on Airplane mode. To end a program, "
@@ -91,7 +92,7 @@ UI: dict[Language, dict[str, str]] = {
             "{name} চলছে, আর এটি দিয়ে অন্য কেউ এই পিসি চালাতে পারে। Prohori কি এটি থামিয়ে রাখবে? আপনার "
             "নিজের সাপোর্ট এটি ব্যবহার করলে না বলুন।"
         ),
-        "offer-aside": ("এই প্রোগ্রামটি কি আপনার অচেনা: {name}? Prohori কি এটি থামিয়ে কোয়ারেন্টাইনে রাখবে?"),
+        "offer-aside": ("এই প্রোগ্রামটি থামিয়ে কোয়ারেন্টাইনে রাখব: {name}? শুধু না চিনলে তবেই হ্যাঁ বলুন।"),
         "by-hand": (
             "নিজে করুন: নেটওয়ার্কের তার খুলে ফেলুন বা Airplane mode চালু করুন। কোনো প্রোগ্রাম বন্ধ করতে "
             "Ctrl+Shift+Esc চেপে সেটি বেছে নিন, তারপর End task চাপুন। (Prohori-র service ইনস্টল ও চালু "
@@ -223,20 +224,25 @@ STEPS: dict[Language, dict[str, tuple[str, str]]] = {
             "pay are more likely to be attacked again.",
         ),
         "clean": (
-            "Remove the malware before you do anything with your files",
-            "Run a Microsoft Defender Offline scan (Windows Security > Virus & threat protection > "
-            "Scan options). The safest way is to wipe the PC and install Windows again; an expert "
-            "can help. Cleaning does not unlock the files.",
+            "Remove the malware, but do not wipe the PC yet",
+            "Run a Microsoft Defender Offline scan (Windows Security > Virus & threat protection "
+            "> Scan options). This does not unlock the files. Do not delete them: the next step "
+            "may still open them.",
         ),
         "free-key": (
             "Look for a free key, from another device",
             "Open nomoreransom.org and use its Crypto Sheriff with the note. It says whether a "
             "free tool exists for your kind.",
         ),
+        "ransom-wipe": (
+            "Then wipe the PC and install Windows again",
+            "This is the safest way to be rid of it, but it deletes the locked files and "
+            "everything else on the PC. Copy the locked files to an empty drive first; without a "
+            "backup they are all you have. Ask an expert if you have not done it before.",
+        ),
         "ransom-passwords": (
             "Change your passwords, from another device",
-            "Start with e-mail and bank. Whoever locked the files may have copied them and your "
-            "passwords.",
+            "Start with e-mail and bank. Whoever got into the PC may know them.",
         ),
         "restore": (
             "Bring your files back from a backup, only onto a clean PC",
@@ -287,8 +293,9 @@ STEPS: dict[Language, dict[str, tuple[str, str]]] = {
         ),
         "wipe": (
             "If the scan cannot clean it, start afresh",
-            "Wipe the PC and install Windows again, then bring back your files from a backup made "
-            "before the trouble. Ask an expert if you have not done it before.",
+            "Wipe the PC and install Windows again, then bring back your files from a backup "
+            "made before the trouble. What is not backed up is lost. Ask an expert if you have "
+            "not done it before.",
         ),
         "update": (
             "Bring Windows and your programs up to date",
@@ -316,8 +323,8 @@ STEPS: dict[Language, dict[str, tuple[str, str]]] = {
         ),
         "found-trap": (
             "Do not trust messages that say it was found",
-            "Thieves send links that ask for your password. No company writes to you that your "
-            "lost device was found.",
+            "Thieves send messages in the name of the maker, with a link that asks for your "
+            "password. Do not follow it; open the maker's own page yourself.",
         ),
         "careful": (
             "Until it is checked, do not open your bank or e-mail on it",
@@ -364,7 +371,8 @@ STEPS: dict[Language, dict[str, tuple[str, str]]] = {
         "remove-tool": (
             "তারা কোনো প্রোগ্রাম ইনস্টল করিয়ে থাকলে: সেটি সরান",
             "Settings > Apps > Installed apps খুলে তারিখ অনুযায়ী সাজান, আর তারা যা ইনস্টল করিয়েছে তা "
-            "Uninstall করুন (প্রায়ই AnyDesk, TeamViewer বা এ ধরনের কিছু)। তারপর আবার ইন্টারনেটে যুক্ত হোন।",
+            "Uninstall করুন (প্রায়ই AnyDesk, TeamViewer বা এ ধরনের কিছু)। তারপর আবার ইন্টারনেটে "
+            "যুক্ত হোন।",
         ),
         "scan": (
             "Microsoft Defender দিয়ে পিসি স্ক্যান করুন",
@@ -403,19 +411,25 @@ STEPS: dict[Language, dict[str, tuple[str, str]]] = {
             "আবার আক্রমণের সম্ভাবনা বেশি।",
         ),
         "clean": (
-            "ফাইল নিয়ে কিছু করার আগে ম্যালওয়্যার সরান",
-            "Microsoft Defender Offline scan চালান (Windows Security > Virus & threat protection > "
-            "Scan options)। সবচেয়ে নিরাপদ হলো পিসি পুরো মুছে নতুন করে Windows ইনস্টল করা; এতে অভিজ্ঞ কারও "
-            "সাহায্য নিন। ম্যালওয়্যার সরালেও ফাইলের লক খোলে না।",
+            "ম্যালওয়্যার সরান, তবে এখনই পিসি মুছবেন না",
+            "Microsoft Defender Offline scan চালান (Windows Security > Virus & threat protection "
+            "> Scan options)। এতে ফাইলের লক খোলে না। লক হওয়া ফাইলগুলো মুছবেন না: পরের ধাপে "
+            "সেগুলো হয়তো খোলা যাবে।",
         ),
         "free-key": (
             "অন্য ডিভাইস থেকে বিনা মূল্যের সমাধান খুঁজুন",
             "nomoreransom.org খুলে সেখানকার Crypto Sheriff-এ বার্তাটি দিন। আপনার ধরনটির জন্য বিনা মূল্যের টুল "
             "আছে কি না, সেটি বলে দেবে।",
         ),
+        "ransom-wipe": (
+            "তারপর পিসি পুরো মুছে নতুন করে Windows ইনস্টল করুন",
+            "ম্যালওয়্যার থেকে মুক্ত হওয়ার সবচেয়ে নিরাপদ উপায় এটি, কিন্তু এতে লক হওয়া ফাইলসহ "
+            "পিসির সবকিছু মুছে যায়। আগে লক হওয়া ফাইলগুলো একটি খালি ড্রাইভে কপি করুন; ব্যাকআপ "
+            "না থাকলে আপনার কাছে শুধু এগুলোই আছে। আগে না করে থাকলে অভিজ্ঞ কারও সাহায্য নিন।",
+        ),
         "ransom-passwords": (
             "অন্য ডিভাইস থেকে পাসওয়ার্ডগুলো বদলান",
-            "আগে ইমেইল আর ব্যাংক। যারা ফাইল লক করেছে, তারা ফাইল ও পাসওয়ার্ডের কপিও নিয়ে থাকতে পারে।",
+            "আগে ইমেইল আর ব্যাংক। যারা পিসিতে ঢুকেছে, তারা পাসওয়ার্ডগুলো জেনে থাকতে পারে।",
         ),
         "restore": (
             "ব্যাকআপ থেকে ফাইল ফেরত আনুন, তবে শুধু পরিষ্কার পিসিতে",
@@ -465,8 +479,9 @@ STEPS: dict[Language, dict[str, tuple[str, str]]] = {
         ),
         "wipe": (
             "স্ক্যানে পরিষ্কার না হলে নতুন করে শুরু করুন",
-            "পিসি পুরো মুছে আবার Windows ইনস্টল করুন, তারপর সমস্যা শুরুর আগের ব্যাকআপ থেকে ফাইল ফেরত আনুন। আগে "
-            "না করে থাকলে অভিজ্ঞ কারও সাহায্য নিন।",
+            "পিসি পুরো মুছে আবার Windows ইনস্টল করুন, তারপর সমস্যা শুরুর আগের ব্যাকআপ থেকে ফাইল "
+            "ফেরত আনুন। যার ব্যাকআপ নেই, তা আর ফেরত পাওয়া যাবে না। আগে না করে থাকলে অভিজ্ঞ কারও "
+            "সাহায্য নিন।",
         ),
         "update": (
             "Windows ও প্রোগ্রামগুলো আপডেট করুন",
@@ -492,9 +507,9 @@ STEPS: dict[Language, dict[str, tuple[str, str]]] = {
             "ল্যাপটপ উদ্ধারের চেষ্টা করবেন না।",
         ),
         "found-trap": (
-            '"পাওয়া গেছে" বলে আসা মেসেজ বিশ্বাস করবেন না',
-            "চোরেরা এমন লিংক পাঠায় যা আপনার পাসওয়ার্ড চায়। হারানো ডিভাইস পাওয়া গেছে, এমন মেসেজ কোনো কোম্পানি "
-            "পাঠায় না।",
+            "“পাওয়া গেছে” বলে আসা মেসেজ বিশ্বাস করবেন না",
+            "চোরেরা কোম্পানির নামে মেসেজ পাঠায়, আর তাতে এমন লিংক থাকে যা আপনার পাসওয়ার্ড চায়। "
+            "সেই লিংকে যাবেন না; কোম্পানির নিজস্ব সাইট নিজে খুলে দেখুন।",
         ),
         "careful": (
             "যাচাই না হওয়া পর্যন্ত এই পিসিতে ব্যাংক বা ইমেইল খুলবেন না",

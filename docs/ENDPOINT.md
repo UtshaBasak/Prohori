@@ -2533,7 +2533,7 @@ Do this now
 - **The plan comes first,** before Prohori looks at the PC, because the first step may be to pull the plug. It needs no
   internet.
 - **Every step names public guidance:** CISA, the NCSC of the United Kingdom and of Switzerland, Traficom, No More Ransom,
-  Microsoft, BGD e-GOV CIRT and the Cyber Police Centre of Bangladesh. The plan says when its sources and telephone numbers
+  Microsoft, BGD e-GOV CIRT and the CID of Bangladesh. The plan says when its sources and telephone numbers
   were last checked, and a weekly job checks that the pages still exist.
 - **Looking at the PC** (`--look`, or yes to the question) is what [`check-pc`](#has-my-pc-been-hacked) does, plus known
   remote-access programs that run or start by themselves, programs without a trusted signature

@@ -5143,6 +5143,8 @@ have to stay off the internet, and wrong advice can cost them money or their fil
   test fails when one does not. Where sources differ, the plan says which case is meant: Microsoft scans before changing a
   password, others change it at once; so it is changed from another device, and after the scan if there is none.
 - **Telephone numbers only from the organisation's own page.** Numbers found only on other sites were left out.
+- **Nothing that cannot be undone comes before a way to save the files.** For ransomware the PC is cleaned, then a free key is
+  looked for, and only then is it wiped, with a warning to copy the locked files first. A test keeps that order.
 - **The plan is printed and saved before the PC is looked at,** and works offline.
 - **A step is left out only after a clear no.** "Not sure" counts as yes, and the words of such a step say whom it is for.
 - **Remote-access programs are reported as present, not as harmful.** Support staff use the same ones.
@@ -5168,7 +5170,8 @@ freeze a program and quarantine a file. Used wrongly, the same actions lock a fr
 - **The checks of the response engine stay:** Windows' own programs and Defender are never touched, protected folders are not
   quarantined from, and the undo is journaled first. What the user asks for does not count towards the self-limit.
 - **Unknown programs** are offered only when they run from a folder where any program may write and have no trusted
-  signature, five at most. When the signature could not be checked, Prohori does not ask.
+  signature, five at most. When the signature could not be checked, or Windows only lacks the certificate above it, Prohori
+  does not ask.
 - **`prohori respond undo` raises the prompt itself.** Somebody who froze the wrong program should not have to find an
   administrator prompt.
 
