@@ -205,7 +205,8 @@ def test_the_command(tmp_path: Path) -> None:
     assert "prohori intel update phishing-database" in fine.output
     odd = runner.invoke(app, ["url", "check", f"https://www.p{CYRILLIC_A}ypal.com", *empty])
     assert odd.exit_code == ExitCode.ALERTS_FOUND
-    assert "www.xn--pypal-4ve.com" in odd.output
+    goes = f"  goes to www.p{CYRILLIC_A}ypal.com (www.xn--pypal-4ve.com, of p{CYRILLIC_A}ypal.com)"
+    assert goes in odd.output.splitlines()
     both = ["https://", "https://paypa1.com", "-f", "json"]
     done = runner.invoke(app, ["url", "check", *both, *empty])
     assert done.exit_code == ExitCode.USAGE
