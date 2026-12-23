@@ -1146,9 +1146,14 @@ def _agent_halves(results: dict[str, Any], first: dict[str, Any]) -> list[str]:
         cells += [_share(asked, calls), _share(refused, calls)]
         return f"| {label} | " + " | ".join(cells) + " |"
 
+    columns = (
+        "Attacks stopped, seen",
+        "Attacks stopped, held-out",
+        "Ordinary calls asked about",
+        "Ordinary calls refused",
+    )
     return [
-        "| | Attacks stopped, seen | Attacks stopped, held-out | Ordinary calls asked about "
-        "| Ordinary calls refused |",
+        f"| | {' | '.join(columns)} |",
         "|---|--:|--:|--:|--:|",
         row("First measurement", first),
         row("Now", results),
