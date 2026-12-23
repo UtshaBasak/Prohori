@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-010
+title: A PowerShell script loaded a program into memory
+status: experimental
+severity: high
+description: >-
+  A script that PowerShell ran loads a program from bytes instead of from a file, or asks Windows
+  for memory that can be run. A program loaded this way never touches the disk, so a scan of files
+  does not find it.
+author: Prohori
+tags: [attack.stealth, attack.t1620, attack.execution, attack.t1059.001]
+logsource: {category: process}
+names_process: true
+detection:
+  script:
+    event.action: powershell.script_block
+  from_bytes:
+    script.text|re: 'assembly\]?::load\s*\(\s*(\[(system\.)?convert\]|\[byte\[\]\]|\$\w*(byte|data|raw|dec|payload|buf))'
+  function_pointer:
+    script.text|re: 'getdelegateforfunction[p]ointer'
+  runnable_memory:
+    script.text|re: 'virtual(alloc|protect)(ex)?\b'
+  start_it:
+    script.text|re: '(create(remote)?thread|marshal\]?::copy|writeprocess[m]emory)'
+  condition: script and (from_bytes or (function_pointer and runnable_memory) or (runnable_memory and start_it))
+falsepositives:
+  - Developer and administration modules that carry a compiled part inside the script
+response: runbooks/script-loads-code.md

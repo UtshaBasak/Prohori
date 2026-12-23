@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-009
+title: A PowerShell script was written to hide what it does
+status: experimental
+severity: medium
+description: >-
+  A script that PowerShell ran breaks its words apart (backticks inside words, text glued together
+  from tiny pieces or character numbers, shuffled format strings), or decodes Base64 and runs the
+  result in the same line. PRH-EXEC-007 sees the same on a command line.
+author: Prohori
+tags: [attack.stealth, attack.t1027.010, attack.execution, attack.t1059.001]
+logsource: {category: process}
+names_process: true
+detection:
+  script:
+    event.action: powershell.script_block
+  # A backtick before a letter that has no meaning after one (`n, `t and others do).
+  odd_backticks:
+    script.text|re: '([a-z]`[cdg-mo-qsw-z][^\r\n]*){4,}'
+  odd_pieces:
+    script.text|re: '(''[^''\r\n]{1,4}''\s*\+\s*){5,}'
+  odd_numbers:
+    script.text|re: '(\[char\]\s*\(?\s*(0x)?[0-9a-f]{2,4}\s*\)?\s*\+\s*){4,}'
+  odd_format:
+    script.text|re: '(\{\d+\}){5,}["'']+\s*-f'
+  decode_and_run:
+    script.text|re: '(\b(iex|invoke-expression)\b|scriptblock\]?::create)[^\r\n]*frombase64string'
+  condition: script and 1 of odd_* or script and decode_and_run
+falsepositives:
+  - Protected scripts of commercial products
+  - Tools that wrap a script in Base64 to avoid quoting problems
+response: runbooks/script-obfuscated.md

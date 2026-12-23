@@ -12,6 +12,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Seven rules about how programs are started, PRH-EXEC-001 to PRH-EXEC-007 (ADR-0116): scripts opened from a document, chat
   or archive, Windows tools that download or run code from the internet, shells under a server or WMI, programs saved
   to temporary folders, and hidden or disguised PowerShell. They are experimental.
+- Four rules about what PowerShell scripts do, PRH-EXEC-008 to PRH-EXEC-011 (ADR-0117): code run straight from the
+  internet, disguised scripts, programs loaded into memory, and tampering with Windows' protection. In the Prohori
+  service their alerts name the process that ran the script.
 - Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
   older rules are unchanged.
 

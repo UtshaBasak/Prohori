@@ -1,0 +1,22 @@
+# Hand-written for Prohori's tests (not a SigmaHQ rule).
+title: PowerShell script that reads the clipboard
+id: 0d6c1e2a-7b3f-4c55-9a10-111111111111
+status: test
+description: A script block that reads the clipboard, outside one administration folder.
+author: Prohori tests
+date: 2026-12-23
+tags:
+  - attack.collection
+  - attack.t1115
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: 'Get-Clipboard'
+  filter_admin:
+    Path|startswith: 'C:\Admin\'
+  condition: selection and not 1 of filter_*
+falsepositives:
+  - Scripts that work with the clipboard on purpose
+level: medium

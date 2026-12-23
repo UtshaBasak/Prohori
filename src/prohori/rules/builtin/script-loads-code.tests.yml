@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: three bytes that are no program. Closer look-alikes of real attacks are put together in
+# tests/unit/rules/test_script_rules.py, so that no file holds one.
+rule: PRH-EXEC-010
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: windows-powershell
+  event.category: process
+  event.action: powershell.script_block
+  host: ws01.corp.example
+cases:
+  - name: a program loaded from bytes alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, script.text: '[Reflection.Assembly]::Load([byte[]](1, 2, 3))'}
+
+  - name: ordinary use of libraries does not alert
+    expect: {alerts: 0}
+    events:
+      - {script.text: "[Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms')"}
+      - {script.text: "[Reflection.Assembly]::LoadFrom('C:\\Program Files\\Viewer\\viewer.dll')"}
+      - {script.text: "[System.Reflection.Assembly]::Load('System.Drawing, Version=4.0.0.0')"}
+      - {script.text: 'Add-Type -AssemblyName System.Drawing'}
+
+  - name: Winlogbeat record of the PowerShell log
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '{"@timestamp":"2026-10-24T09:00:00.000Z","winlog":{"channel":"Microsoft-Windows-PowerShell/Operational","computer_name":"WS01.corp.example","event_id":"4104","provider_name":"Microsoft-Windows-PowerShell","record_id":"1","event_data":{"MessageNumber":"1","MessageTotal":"1","ScriptBlockText":"[Reflection.Assembly]::Load([byte[]](1, 2, 3))","ScriptBlockId":"00000000-0000-4000-8000-000000000001","Path":""}}}'

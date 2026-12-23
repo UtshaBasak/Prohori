@@ -259,7 +259,7 @@ def test_names_process_is_only_for_single_events() -> None:
 
 
 def test_every_exec_rule_names_its_process() -> None:
-    assert len(EXEC) == 7
+    assert len(EXEC) == 11
     assert all(r.meta.names_process for r in EXEC)
     others = {r.id for r in RULES if r.meta.names_process} - {r.id for r in EXEC}
     assert others == {"PRH-WIN-018"}

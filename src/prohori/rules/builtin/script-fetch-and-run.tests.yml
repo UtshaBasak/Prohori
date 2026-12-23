@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: a documentation domain and a text file. Closer look-alikes of real attacks are put
+# together in tests/unit/rules/test_script_rules.py, so that no file holds one.
+rule: PRH-EXEC-008
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: windows-powershell
+  event.category: process
+  event.action: powershell.script_block
+  host: ws01.corp.example
+cases:
+  - name: text from the internet run in the same line alerts and names the process
+    expect: {alerts: 1, entities: [{host: ws01.corp.example, process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, script.text: 'Invoke-Expression (Invoke-RestMethod https://www.example.com/hello.txt)'}
+
+  - name: ordinary downloads do not alert
+    expect: {alerts: 0}
+    events:
+      - {script.text: 'Invoke-WebRequest https://www.example.com/data.json -OutFile data.json'}
+      - {script.text: '$news = Invoke-RestMethod https://www.example.com/news.json; $news | ConvertTo-Json'}
+      - {script.text: "# wget and curl are aliases here\nGet-Command curl | Format-List\nInvoke-Expression 'Get-Date'"}
+
+  - name: the official installers of developer tools do not alert
+    expect: {alerts: 0}
+    events:
+      - {script.text: 'irm https://astral.sh/uv/install.ps1 | iex'}
+      - {script.text: 'irm https://claude.ai/install.ps1 | iex'}
+
+  - name: Winlogbeat record of the PowerShell log
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '{"@timestamp":"2026-10-24T09:00:00.000Z","winlog":{"channel":"Microsoft-Windows-PowerShell/Operational","computer_name":"WS01.corp.example","event_id":"4104","provider_name":"Microsoft-Windows-PowerShell","record_id":"1","event_data":{"MessageNumber":"1","MessageTotal":"1","ScriptBlockText":"Invoke-Expression (Invoke-RestMethod https://www.example.com/hello.txt)","ScriptBlockId":"00000000-0000-4000-8000-000000000001","Path":""}}}'
