@@ -46,6 +46,7 @@ class Check(StrEnum):
     OUTSIDE_PROJECT = "outside-project"
     PERSISTENCE = "persistence"
     PACKAGE = "package-name"
+    LINK = "imitated-site"
 
 
 @dataclass(frozen=True)

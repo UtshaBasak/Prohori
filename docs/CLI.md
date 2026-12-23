@@ -38,6 +38,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori extensions check`](#prohori-extensions) | What the browser extensions on this PC may do, and which ask for more than before |
 | [`prohori extensions block ID` / `unblock ID` / `blocked`](#prohori-extensions) | Switch an extension off in Chrome, Edge or Brave through the service (administrator prompt), take it back, or list the blocks |
 | [`prohori url check URL...`](#prohori-url) | Is this link what it seems? Offline, without opening it |
+| [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -571,11 +572,15 @@ not made. See [ENDPOINT.md](ENDPOINT.md#browser-extensions).
 
 ```bash
 prohori url check URL... [--dir DIR] [-f table|json]
+prohori url message FILE... [--dir DIR] [-f table|json]
 ```
 
-Says which site a link really goes to and what is odd about it. Nothing is opened or sent anywhere; put the link in
+`check` says which site a link really goes to and what is odd about it. Nothing is opened or sent anywhere; put the link in
 quotes when it holds a `&`. `--dir` is the blocklist directory, as for `prohori intel`. Exit codes: `0` nothing that
-needs a closer look, `3` something does, `2` an address that cannot be read. See [ENDPOINT.md](ENDPOINT.md#links).
+needs a closer look, `3` something does, `2` an address that cannot be read.
+
+`message` reads a saved e-mail (`.eml`), page or text, `-` for standard input, and looks at its sender, links,
+attachments' names and words. The exit codes are the same. See [ENDPOINT.md](ENDPOINT.md#links).
 
 ## `prohori enrich`
 

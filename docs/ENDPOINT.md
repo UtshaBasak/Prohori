@@ -1087,12 +1087,14 @@ deny: refused
 | `persistence` | ask | Making Windows start a program by itself: the registry's `Run` keys, `schtasks /create`, `Register-ScheduledTask`, `sc create`, `New-Service` |
 | `package-name` | ask | Installing or fetching a package (`pip`, `uv`, `pipx`, Poetry, PDM, `npm`, `pnpm`, Yarn, Bun, `npx`, `uvx`) whose name looks like a popular one ([below](#packages-an-agent-installs)) |
 | `package-name` | deny | A package, or the exact version named, that is on the downloaded list of malicious packages |
+| `imitated-site` | ask | Reaching a site, also with a web fetch, whose address imitates a known one or hides which site it is ([below](#sites-that-imitate-another)) |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
 | `hidden-command` | ask | What the guard cannot see into: anything piped into a shell or interpreter (`curl ... \| sh`, `base64 -d ... \| bash`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
 
 Writes and edits by the file tools (Write, Edit, NotebookEdit) and reads (Read, Grep, Glob) are
-judged by the same path rules. Web fetches are checked only against the network mode. MCP tools
+judged by the same path rules. Web fetches are checked against
+the network mode and for imitated sites. MCP tools
 get no objection here; the MCP proxy (step 50) checks them.
 
 ### How it reads a command
@@ -1671,6 +1673,23 @@ not exist, or that PyPI has quarantined, is refused; one that first appeared les
 about. This tells the registry which package was asked for, as installing it would. Private names
 (`internal`) and names on the `allow` list are never sent. Answers are remembered for a day, and when the
 registry does not answer, you are asked.
+
+### Sites that imitate another
+
+An agent follows links it read somewhere and does not notice that `paypa1.com` is not PayPal. Step 59b
+(ADR-0109) judges each site a tool call reaches by its address, with the checks of
+[`prohori url check`](#links), and asks you when it imitates a known site or hides which site it is. It never
+refuses, because honest sites have such names too.
+
+```yaml
+guard:
+  links:
+    mode: ask                    # off or ask; the default is ask
+    allow: ['our-paypal.example']   # sites that are fine; *.example.com takes the subdomains
+```
+
+This holds in every network mode. Sites on the network allow-list are not judged. The downloaded lists of phishing sites
+are not used here: they would make every call slower, and they also name whole hosting services.
 
 ### The agent's own files
 
@@ -2354,6 +2373,31 @@ An address is read as a browser reads it, which other programs often do not: `ht
   of some 390,000 reported sites, which `url check` then uses; new sites are missing from any list.
 
 If a message asks you to sign in or pay, type the site's address yourself instead of using its link.
+
+### A whole message
+
+`prohori url message` reads a saved e-mail (`.eml`), a page or plain text (step 59b, ADR-0109), offline:
+
+```bash
+prohori url message suspicious.eml
+```
+
+| Finding | Level | Meaning |
+| ------- | ----- | ------- |
+| `sender` | high or medium | The sender's address imitates a known site, or the name shown is not the address's |
+| `shows-other` | high or info | A link's text names one site and the link goes to another; high when the text names a well-known site |
+| `not-confirmed` | high or medium | Your mail service noted that it could not confirm the sender (DMARC, SPF or DKIM) |
+| `attachment` | high or medium | A program, a disk image or a web page is attached |
+| `pressure` | medium or info | Haste, threats, prizes, secrecy, asking for passwords or money; medium when two kinds come together |
+| `reply-to` | info | An answer goes to another place than the message came from |
+
+Each link is also judged [by its address](#links). To save a message: in Outlook, Thunderbird and Gmail on the web, use
+"Save as" or "Download message".
+
+- **Honest messages use such words too,** and newsletters send links through a counting service. The words are told, so
+  that you can judge; how often this is wrong was not measured, since there is no free collection of ordinary mail.
+- The words are looked for in English only. Pictures, QR codes and the content of attachments are not read.
+- The note about the sender is only as good as the mail service that wrote it.
 
 ## Recovery
 

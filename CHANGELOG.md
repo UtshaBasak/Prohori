@@ -12,6 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `prohori url check URL` (ADR-0108) says which site a link really goes to and what is odd about it: names that
   imitate a well-known site, addresses that hide their goal, programs that look like documents. Offline; the
   link is not opened.
+- `prohori url message FILE` (ADR-0109) looks at a whole e-mail, page or text in the same way: a sender that
+  is not who it says, links that go elsewhere than their text says, programs as attachments, and words
+  that press you.
+- The AI-agent guard asks before an agent reaches a site that imitates a known one (check
+  `imitated-site`, policy `guard.links`), also for a web fetch.
 - `prohori extensions block ID` and `unblock ID` (ADR-0106) switch an extension off in Chrome, Edge or
   Brave through the browser's own policy list, and take exactly that back; `extensions blocked` lists the
   blocks in effect. The service makes the change behind the administrator prompt.

@@ -169,6 +169,8 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_packages_allow=top.guard.packages.allow,
         guard_packages_internal=top.guard.packages.internal,
         guard_packages_online=top.guard.packages.online,
+        guard_links_mode=top.guard.links.mode,
+        guard_links_allow=top.guard.links.allow,
     )
     return policy, []
 
