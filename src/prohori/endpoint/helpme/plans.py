@@ -75,7 +75,7 @@ class Plan:
     checks: bool = True
 
 
-#: When the sources and the numbers were last read by a person.
+#: When the sources and the numbers were last looked up.
 REVIEWED = "2026-12-23"
 
 SOURCES: dict[str, Source] = {
@@ -158,10 +158,10 @@ SOURCES: dict[str, Source] = {
         "https://support.microsoft.com/en-us/windows/"
         "reset-your-pc-0ef73740-b927-549b-b7c9-e6f2b48d275e",
     ),
-    "cid-portal": Source(
-        "Cyber Police Centre, CID (Bangladesh)",
-        "Cyber Crime Support Portal",
-        "https://cpccid.org/",
+    "cid-report": Source(
+        "Criminal Investigation Department (Bangladesh)",
+        "Cyber Crime Complain",
+        "https://www.cid.gov.bd/hot-line-number-for-cyber-complain",
     ),
     "cirt-report": Source(
         "BGD e-GOV CIRT (Bangladesh)",
@@ -171,7 +171,11 @@ SOURCES: dict[str, Source] = {
 }
 
 CONTACTS: tuple[Contact, ...] = (
-    Contact("police", "999", "https://cpccid.org/"),
+    Contact(
+        "police",
+        "999",
+        "https://bangladesh.gov.bd/pages/static-pages/69a55ba386514399668e4e89",
+    ),
     Contact("cid", "01320010148", "https://www.cid.gov.bd/cpc"),
     Contact("women", "01320000888", "https://www.police.gov.bd/en/police_cyber_support_for_women"),
     Contact("cirt", "+880255007183", "https://www.cirt.gov.bd/report-incident"),
@@ -188,12 +192,12 @@ _PASSWORDS = Step(
     ("traficom-calls", "ms-account"),
     (_Q.PASSWORD, _Q.ACCESS, _Q.TYPED),
 )
-_EVIDENCE = Step("evidence", Phase.NEXT, ("cid-portal",))
-_SCAN = Step("scan", Phase.NEXT, ("ms-offline", "ncsc-infected"))
+_EVIDENCE = Step("evidence", Phase.NEXT, ("traficom-calls",))
+_SCAN = Step("scan", Phase.NEXT, ("ms-scams", "ms-offline"))
 _EXTENSIONS = Step("extensions", Phase.NEXT, ("ms-unwanted",))
 _UPDATE = Step("update", Phase.LATER, ("ncsc-infected",))
 _WIPE = Step("wipe", Phase.LATER, ("ncsc-infected", "ms-reset"))
-_REPORT = Step("report", Phase.LATER, ("cirt-report", "cid-portal"))
+_REPORT = Step("report", Phase.LATER, ("cirt-report", "cid-report"))
 
 PLANS: Mapping[Situation, Plan] = {
     Situation.SCAM: Plan(
@@ -219,9 +223,10 @@ PLANS: Mapping[Situation, Plan] = {
             Step("photo", Phase.NOW, ("no-more-ransom",)),
             Step("no-pay", Phase.NOW, ("no-more-ransom", "ncsc-ransomware")),
             _WORK,
-            Step("clean", Phase.NEXT, ("no-more-ransom", "ncsc-ransomware")),
+            Step("clean", Phase.NEXT, ("no-more-ransom", "ms-offline")),
             Step("free-key", Phase.NEXT, ("no-more-ransom",)),
             Step("ransom-passwords", Phase.NEXT, ("ncsc-ransomware",)),
+            Step("ransom-wipe", Phase.LATER, ("ncsc-ransomware",)),
             Step("restore", Phase.LATER, ("ncsc-ransomware",)),
             _REPORT,
         ),
@@ -273,7 +278,7 @@ PLANS: Mapping[Situation, Plan] = {
     Situation.UNSURE: Plan(
         (_Q.WORK,),
         (
-            Step("careful", Phase.NOW, ("ms-account",)),
+            Step("careful", Phase.NOW, ("traficom-calls",)),
             _WORK,
             Step("signs", Phase.NEXT, ("ncsc-infected",)),
             _SCAN,

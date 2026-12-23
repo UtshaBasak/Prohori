@@ -121,7 +121,13 @@ def test_what_must_never_go_wrong() -> None:
     scam = [step.id for step in PLANS[Situation.SCAM].steps]
     assert scam.index("evidence") < scam.index("remove-tool") < scam.index("scan")
     ransom = [step.id for step in PLANS[Situation.RANSOMWARE].steps]
-    assert ransom.index("clean") < ransom.index("free-key") < ransom.index("restore")
+    # Wiping deletes the locked files, which a free key may still open.
+    order = ["clean", "free-key", "ransom-wipe", "restore"]
+    assert [step for step in ransom if step in order] == order
+    before = {
+        words.STEPS[Language.EN][step][1].lower() for step in ransom[: ransom.index("free-key")]
+    }
+    assert not [text for text in before if "install windows" in text]
     assert not PLANS[Situation.LOST].checks
 
 
