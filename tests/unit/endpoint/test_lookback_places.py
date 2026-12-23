@@ -153,6 +153,23 @@ if sys.platform == "win32":
         (task,) = places_windows.tasks_in(TASKS)
         assert task == Autostart(Place.TASK, "Updater", '"C:\\Windows\\tool.exe" -a "b & c"')
 
+    @pytest.mark.parametrize(
+        ("triggers", "waits_for"),
+        [
+            (
+                "<TimeTrigger><StartBoundary>2027-01-01T00:00:00</StartBoundary></TimeTrigger>",
+                "once",
+            ),
+            ("<TimeTrigger><Repetition><Interval>PT1H</Interval></Repetition></TimeTrigger>", ""),
+            ("<IdleTrigger />", "idle"),
+            ("<LogonTrigger />", ""),
+        ],
+    )
+    def test_a_task_tells_what_it_waits_for(triggers: str, waits_for: str) -> None:
+        text = TASKS.replace("  <Settings>", f"  <Triggers>{triggers}</Triggers>\n  <Settings>", 1)
+        (task,) = places_windows.tasks_in(text)
+        assert task.trigger == waits_for
+
     def test_tests_cannot_read_the_pc() -> None:
         with pytest.raises(AssertionError, match="made-up"):
             places_windows.read()

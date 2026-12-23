@@ -5351,3 +5351,22 @@ add ordinary ones every week, and an alert for each would soon be ignored.
 
 **Consequences.** Something that starts itself and removes the entry within half an hour is missed. Tasks and services cannot be
 switched off by a playbook yet.
+
+## ADR-0125: Browsing settings, and tasks that wait (step 65, part B)
+
+**Context.** Adware earns money by leading the browser elsewhere, and does it with a few settings that people never look at. A logic
+bomb is a program that waits.
+
+**Decision.**
+
+- **In the same look as the start-up entries,** with the same memory. Each setting is an entry with a name and a value.
+- **Every new or different setting is alerted,** medium: there are few, and people change them rarely. The first look at them is a
+  baseline, also on a PC that had an older Prohori.
+- **Only DNS servers that somebody set.** Those a network hands out change with every network.
+- **Policies, not the browser's own preferences.** Those are protected by the browser itself, and change with ordinary use.
+- **Waiting alone is not odd.** Windows and updaters have such tasks. It counts only for a program in a folder where any program
+  may put files, also a signed one.
+- **Alert only.** Putting a DNS server or proxy back could cut a person off who uses a VPN; the runbook says where to do it.
+
+**Consequences.** On one developer's PC there was no such setting, and four waiting tasks, none of them odd. A setting that is changed
+and changed back within half an hour is missed.

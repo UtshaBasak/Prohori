@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-022
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-startup
+  event.category: admin
+cases:
+  - name: the service's event alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: prohori.browsing.changed, extra.setting: proxy, extra.after: '192.0.2.7:8080'}
+  - name: other events do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: windows.protection.weakened}

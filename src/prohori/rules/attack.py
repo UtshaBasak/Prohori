@@ -148,6 +148,9 @@ TECHNIQUES: dict[str, Technique] = {
         "Multi-Factor Authentication",
         ("attack.defense_impairment", "attack.persistence", "attack.credential_access"),
     ),
+    "attack.t1557": Technique(
+        "Adversary-in-the-Middle", ("attack.credential_access", "attack.collection")
+    ),
     "attack.t1564.003": Technique("Hidden Window", ("attack.stealth",)),
     "attack.t1566.001": Technique("Spearphishing Attachment", ("attack.initial_access",)),
     "attack.t1580": Technique("Cloud Infrastructure Discovery", ("attack.discovery",)),

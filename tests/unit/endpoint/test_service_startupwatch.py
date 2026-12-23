@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
-from prohori.endpoint.lookback.places import Autostart, Oddity, Place, Places, oddity
+from prohori.endpoint.lookback.places import Autostart, Oddity, Place, Places, moved_sites, oddity
 from prohori.endpoint.os import FakeOS
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.scenario import builtin
@@ -156,3 +156,46 @@ def test_a_playbook_disables_the_entry_and_the_undo_puts_it_back(rig: Rig) -> No
     done = next(a["id"] for a in actions if a.get("action") == "disable_persistence")
     assert LoopbackClient(rig.core.handle, ADMIN).send("undo", id=done).ok
     assert rig.machine.registry_read(BAD.item) == BAD.command
+
+
+PROXY = Autostart(Place.BROWSING, "proxy", "192.0.2.7:8080")
+
+
+def test_a_changed_browsing_setting_is_alerted_and_the_first_ones_are_not(rig: Rig) -> None:
+    rig.places.settings.append(PROXY)
+    rig.look()
+    rig.start()
+    rig.look()
+    assert rig.alerts() == []
+    rig.places.settings[0] = Autostart(Place.BROWSING, "proxy", "198.51.100.9:3128")
+    rig.places.settings += moved_sites("203.0.113.5 www.paypal.com\n127.0.0.1 localhost\n")
+    rig.look()
+    rig.look()
+    assert [a["rule"] for a in rig.alerts()] == ["PRH-WIN-022"] * 2
+
+
+def test_the_first_setting_on_a_pc_without_any_is_alerted(rig: Rig) -> None:
+    rig.look()
+    rig.start()
+    rig.places.settings.append(PROXY)
+    rig.look()
+    assert [a["rule"] for a in rig.alerts()] == ["PRH-WIN-022"]
+
+
+def test_settings_that_could_not_be_read_are_not_compared(rig: Rig) -> None:
+    rig.places = Places(not_read={"Browsing settings": "could not be read"})
+    rig.look()
+    rig.places = Places(settings=[PROXY])
+    rig.look()
+    assert rig.alerts() == []
+
+
+def test_a_task_that_waits_is_odd_only_from_an_open_folder() -> None:
+    def valid(_path: str) -> Signature:
+        return Signature.VALID
+
+    inside = "C:\\Users\\me\\AppData\\t.exe"
+    assert oddity(Autostart(Place.TASK, "t", inside, trigger="once"), valid) is Oddity.WAITS
+    assert oddity(Autostart(Place.TASK, "t", inside), valid) is None
+    installed = '"C:\\Program Files\\t.exe"'
+    assert oddity(Autostart(Place.TASK, "t", installed, trigger="idle"), valid) is None

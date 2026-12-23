@@ -65,6 +65,7 @@ GENERATED_IDS = {
     "PRH-WIN-019",
     "PRH-WIN-020",
     "PRH-WIN-021",
+    "PRH-WIN-022",
     "PRH-RANSOM-004",
 }
 

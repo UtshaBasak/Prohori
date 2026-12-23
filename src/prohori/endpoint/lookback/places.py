@@ -35,6 +35,8 @@ class Place(StrEnum):
     WINLOGON = "sign-in-program"
     #: A program that Windows starts instead of another one.
     DEBUGGER = "in-front-of"
+    #: Not a start-up entry: a setting that decides where the browser goes (step 65b).
+    BROWSING = "browsing"
 
 
 PLACE_WORDS = {
@@ -44,6 +46,7 @@ PLACE_WORDS = {
     Place.SERVICE: "as a service",
     Place.WINLOGON: "at sign-in, in place of Windows' own program",
     Place.DEBUGGER: "whenever this program is started, in its place",
+    Place.BROWSING: "a setting of your browsing",
 }
 
 
@@ -57,12 +60,15 @@ class Autostart:
     command: str
     #: The registry value or file that holds it, where there is one.
     item: str = ""
+    #: For a task that waits: ``once`` (one date) or ``idle`` (nobody at the PC).
+    trigger: str = ""
 
 
 class Oddity(StrEnum):
     HIDDEN = "hidden"
     UNSIGNED = "unsigned"
     REPLACED = "replaced"
+    WAITS = "waits"
 
 
 @dataclass
@@ -73,6 +79,8 @@ class Places:
     remote_desktop: bool | None = None
     hosts: str | None = None
     exclusions: list[str] | None = None
+    #: Proxy, DNS servers and browser policies, as entries with a name and a value.
+    settings: list[Autostart] = field(default_factory=list)
     #: Place -> why it could not be read, in plain words.
     not_read: dict[str, str] = field(default_factory=dict)
 
@@ -125,9 +133,17 @@ def oddity(entry: Autostart, signature: Callable[[str], Signature]) -> Oddity | 
     program = program_of(entry.command)
     if _hides(program, entry.command):
         return Oddity.HIDDEN
-    if OPEN_PLACE.match(program) and signature(program) is not Signature.VALID:
+    if not OPEN_PLACE.match(program):
+        return None
+    if signature(program) is not Signature.VALID:
         return Oddity.UNSIGNED
-    return None
+    return Oddity.WAITS if entry.trigger else None
+
+
+def moved_sites(text: str) -> list[Autostart]:
+    """The known sites a hosts file sends elsewhere, as entries to compare."""
+    pairs = (line.split(" -> ") for line in _moved_sites(text))
+    return [Autostart(Place.BROWSING, f"hosts file: {name}", to) for name, to in pairs]
 
 
 def judge(places: Places, signature: Callable[[str], Signature]) -> list[Finding]:

@@ -18,7 +18,7 @@ assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is 
 
 import win32api
 
-from prohori.endpoint.lookback.places import Autostart, Place, Places
+from prohori.endpoint.lookback.places import Autostart, Place, Places, moved_sites
 
 #: Set by the tests' autouse fixture: no test may read this PC (R8).
 READ_BLOCKED = False
@@ -75,6 +75,12 @@ def read(sid: str | None = None, home: str = "") -> Places:
         places.hosts = ""
     except OSError as error:
         places.not_read["Hosts file"] = _why(error)
+    try:
+        places.settings = [*_browsing(sid), *moved_sites(places.hosts or "")]
+    except OSError as error:
+        places.not_read["Browsing settings"] = _why(error)
+    if places.hosts is None:  # half of them is not all of them
+        places.not_read["Browsing settings"] = places.not_read["Hosts file"]
     try:
         places.exclusions = [
             name
@@ -150,6 +156,47 @@ def _in_front() -> Iterator[Autostart]:
                 yield Autostart(Place.DEBUGGER, name, os.path.expandvars(instead))
 
 
+_INTERNET = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings"
+_INTERFACES = r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces"
+_BROWSERS = {
+    "Chrome": r"SOFTWARE\Policies\Google\Chrome",
+    "Edge": r"SOFTWARE\Policies\Microsoft\Edge",
+    "Brave": r"SOFTWARE\Policies\BraveSoftware\Brave",
+}
+_POLICIES = (
+    "HomepageLocation", "NewTabPageLocation", "DefaultSearchProviderSearchURL", "ProxyServer",
+    "ProxyPacUrl", "ProxySettings",
+)  # fmt: skip
+_POLICY_LISTS = ("ExtensionInstallForcelist", "RestoreOnStartupURLs")
+
+
+def _browsing(sid: str | None = None) -> Iterator[Autostart]:
+    """The settings that decide where the browser goes and what it shows first."""
+    user = (winreg.HKEY_USERS, f"{sid}\\") if sid else (winreg.HKEY_CURRENT_USER, "")
+    machine = (winreg.HKEY_LOCAL_MACHINE, "")
+    values = dict(_values(user[0], user[1] + _INTERNET))
+    if values.get("ProxyEnable") == 1 and values.get("ProxyServer"):
+        yield Autostart(Place.BROWSING, "proxy", str(values["ProxyServer"]))
+    if values.get("AutoConfigURL"):
+        yield Autostart(Place.BROWSING, "proxy script", str(values["AutoConfigURL"]))
+    root = winreg.HKEY_LOCAL_MACHINE
+    with winreg.OpenKey(root, _INTERFACES, 0, _READ) as key:
+        cards = [winreg.EnumKey(key, i) for i in range(winreg.QueryInfoKey(key)[0])]
+    for card in cards:  # only servers somebody set; those of the network are DhcpNameServer
+        servers = dict(_values(root, rf"{_INTERFACES}\{card}")).get("NameServer")
+        if isinstance(servers, str) and servers.strip():
+            yield Autostart(Place.BROWSING, f"DNS servers {card}", servers.strip())
+    for browser, path in _BROWSERS.items():
+        for hive, before in (user, machine):
+            found = dict(_values(hive, before + path))
+            for name in _POLICIES:
+                if found.get(name):
+                    yield Autostart(Place.BROWSING, f"{browser} policy {name}", str(found[name]))
+            for name in _POLICY_LISTS:
+                for _number, value in _values(hive, rf"{before}{path}\{name}"):
+                    yield Autostart(Place.BROWSING, f"{browser} policy {name}: {value}", str(value))
+
+
 def _startup(home: str = "") -> Iterator[Autostart]:
     roots = [rf"{home}\AppData\Roaming" if home else os.environ.get("APPDATA")]
     folders = [
@@ -202,7 +249,17 @@ def tasks_in(text: str) -> Iterator[Autostart]:
                 continue
             program = os.path.expandvars(command.strip('"'))
             words = f'"{program}" {os.path.expandvars(arguments)}'.strip()
-            yield Autostart(Place.TASK, name.strip().rsplit("\\", 1)[-1], words)
+            short = name.strip().rsplit("\\", 1)[-1]
+            yield Autostart(Place.TASK, short, words, trigger=_waits(body))
+
+
+def _waits(body: str) -> str:
+    """Whether a task waits for one date, or for nobody to be at the PC."""
+    triggers = body.partition("<Triggers>")[2].partition("</Triggers>")[0]
+    if "<IdleTrigger" in triggers:
+        return "idle"
+    once = triggers.partition("<TimeTrigger")[2].partition("</TimeTrigger>")[0]
+    return "once" if once and "<Repetition>" not in once else ""
 
 
 def _element(text: str, tag: str) -> str:

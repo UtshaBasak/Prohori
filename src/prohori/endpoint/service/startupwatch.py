@@ -25,6 +25,7 @@ from prohori.schema import Event
 RECORD_KIND = "startup"
 LOG_SOURCE = "prohori-startup"
 ADDED = "prohori.startup.added"
+SETTING = "prohori.browsing.changed"
 EVERY = timedelta(minutes=30)
 FIRST_DELAY = timedelta(minutes=3)
 MAX_ENTRIES = 5000
@@ -38,10 +39,13 @@ READERS = {
     "Services": Place.SERVICE,
     "Sign-in programs": Place.WINLOGON,
     "Programs put in front of others": Place.DEBUGGER,
+    "Browsing settings": Place.BROWSING,
 }
 REASONS = {
     Oddity.HIDDEN: "a script or hidden command",
     Oddity.UNSIGNED: "a program without a trusted signature, in a folder any program may write to",
+    Oddity.WAITS: "a task that waits for one date or for nobody to be at the PC, and starts a "
+    "program from a folder any program may write to",
     Oddity.REPLACED: "it takes the place of a program of Windows",
 }
 
@@ -54,6 +58,23 @@ class Look:
 
 def key_of(entry: Autostart) -> str:
     return f"{entry.place.value}|{(entry.item or entry.name)[:300]}".casefold()
+
+
+def setting_event(entry: Autostart, before: str, at: datetime) -> Event:
+    """The event PRH-WIN-022 reads."""
+    return Event.model_validate(
+        {
+            "timestamp": at,
+            "log_source": LOG_SOURCE,
+            "event": {"action": SETTING, "category": "admin", "outcome": "success"},
+            "raw": f"{at.isoformat()} {entry.name[:300]}: {entry.command[:MAX_COMMAND]}",
+            "extra": {
+                "setting": entry.name[:300],
+                "before": before,
+                "after": entry.command[:MAX_COMMAND],
+            },
+        }
+    )
 
 
 def added_event(entry: Autostart, reason: Oddity, changed: bool, at: datetime) -> Event:
@@ -98,6 +119,9 @@ class StartupWatch(Looks[Look]):
         super().__post_init__()
         #: By place and name; ``None`` until a look was ever recorded.
         self.known: dict[str, dict[str, Any]] | None = None
+        #: Whether the browsing settings were ever read; a PC may simply have none.
+        self.settings_seen = False
+        self._settings_recorded = False
 
     def load(self, records: Iterable[dict[str, Any]]) -> None:
         """Replay the audit log."""
@@ -112,6 +136,8 @@ class StartupWatch(Looks[Look]):
             for key in data.get("gone") or []:
                 known.pop(str(key), None)
             self.known = known
+            self.settings_seen = self.settings_seen or bool(data.get("settings"))
+            self._settings_recorded = self.settings_seen
 
     def _failed(self, error: str) -> Look:
         return Look(error=error)
@@ -127,13 +153,18 @@ class StartupWatch(Looks[Look]):
         changes: list[dict[str, Any]] = []
         events: list[Event] = []
         found: set[str] = set()
-        for entry in reading.places.autostarts[:MAX_ENTRIES]:
+        # Older records know nothing of the settings: the first look at them is a baseline too.
+        first_settings = not any(k.startswith(f"{Place.BROWSING.value}|") for k in known)
+        first_settings = first_settings and not self.settings_seen
+        entries = [*reading.places.autostarts[:MAX_ENTRIES], *reading.places.settings[:500]]
+        for entry in entries:
             key, command = key_of(entry), entry.command[:MAX_COMMAND]
             before = known.get(key)
             found.add(key)
             if entry.place.value in unread or (before and before.get("command") == command):
                 continue
-            reason = oddity(entry, self.signature)
+            setting = entry.place is Place.BROWSING
+            reason = None if setting else oddity(entry, self.signature)
             now = {
                 "name": entry.name[:200],
                 "place": entry.place.value,
@@ -143,15 +174,20 @@ class StartupWatch(Looks[Look]):
             }
             changes.append({"key": key, "now": now})
             known[key] = now
+            if setting and not baseline and not first_settings:
+                events.append(setting_event(entry, str((before or {}).get("command", "")), at))
             if reason and not baseline:
                 events.append(added_event(entry, reason, before is not None, at))
         gone = [k for k in known if k not in found and k.partition("|")[0] not in unread]
         for key in gone:
             del known[key]
         self.known = known
+        if Place.BROWSING.value not in unread:
+            self.settings_seen = True
         self.last_look = at
         self.latest = {"time": at.isoformat(), "trigger": trigger, "entries": len(known)}
-        if baseline or changes or gone:
+        news = self.settings_seen and not self._settings_recorded
+        if baseline or changes or gone or news:
             self._write(trigger, changes, gone, baseline)
         if events:
             self.feed(events)
@@ -170,7 +206,9 @@ class StartupWatch(Looks[Look]):
                 part, size, first = [], 0, {}
             part.append(change)
             size += length
-        self.record({"trigger": trigger, "changes": part, "gone": gone[:200], **first})
+        last = {"trigger": trigger, "changes": part, "gone": gone[:200], **first}
+        self.record({**last, "settings": self.settings_seen})
+        self._settings_recorded = self.settings_seen
 
     def status(self) -> dict[str, Any]:
         entries = sorted(
