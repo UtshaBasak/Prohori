@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The README shows more badges: SonarCloud quality gate and coverage, live Windows tests, GitGuardian, Prowler, SBOM,
+  build provenance, ATT&CK version and others.
+
 ## [1.5.0] - 2026-12-23
 
 Help before, during and after something goes wrong. Prohori now checks packages, AI models, links, messages, browser

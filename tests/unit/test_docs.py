@@ -42,6 +42,7 @@ def test_readme_facts_match_the_code() -> None:
     assert len(SCENARIOS) == 12
     assert "Twelve labelled attack scenarios" in text
     assert f"MITRE ATT&CK v{ATTACK_VERSION}" in text
+    assert f"badge/MITRE%20ATT%26CK-v{ATTACK_VERSION}-" in text
 
 
 def test_the_pages_name_this_version() -> None:

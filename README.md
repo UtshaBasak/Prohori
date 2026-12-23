@@ -5,8 +5,13 @@
 [![CodeQL](https://github.com/UtshaBasak/Prohori/actions/workflows/codeql.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/codeql.yml)
 [![Lint](https://github.com/UtshaBasak/Prohori/actions/workflows/lint.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/lint.yml)
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/UtshaBasak/Prohori/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/UtshaBasak/Prohori/tree/main)
+[![Endpoint live tests](https://github.com/UtshaBasak/Prohori/actions/workflows/endpoint-live.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/endpoint-live.yml)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_Prohori&metric=alert_status)](https://sonarcloud.io/summary/overall?id=UtshaBasak_Prohori)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_Prohori&metric=coverage)](https://sonarcloud.io/component_measures?id=UtshaBasak_Prohori&metric=coverage)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/UtshaBasak/Prohori/badge)](https://scorecard.dev/viewer/?uri=github.com/UtshaBasak/Prohori)
 [![Secret scanning: gitleaks](https://img.shields.io/badge/secrets-gitleaks-blue?logo=git)](https://github.com/gitleaks/gitleaks)
+[![GitGuardian scan](https://github.com/UtshaBasak/Prohori/actions/workflows/gitguardian.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/gitguardian.yml)
+[![Prowler IaC scan](https://github.com/UtshaBasak/Prohori/actions/workflows/prowler.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/prowler.yml)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot)](https://github.com/UtshaBasak/Prohori/blob/main/.github/dependabot.yml)
 
 <!-- Package -->
@@ -15,9 +20,12 @@
 [![Wheel](https://img.shields.io/pypi/wheel/prohori)](https://pypi.org/project/prohori/#files)
 [![Downloads](https://img.shields.io/pypi/dm/prohori)](https://pypistats.org/packages/prohori)
 [![GitHub release](https://img.shields.io/github/v/release/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/releases)
+[![Release date](https://img.shields.io/github/release-date/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/releases/latest)
 [![Release workflow](https://github.com/UtshaBasak/Prohori/actions/workflows/release.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/release.yml)
 [![Docker stack](https://github.com/UtshaBasak/Prohori/actions/workflows/docker.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/docker.yml)
 [![Docker image](https://img.shields.io/badge/ghcr.io-utshabasak%2Fprohori-2496ED?logo=docker&logoColor=white)](https://github.com/UtshaBasak/Prohori/pkgs/container/prohori)
+[![SBOM: CycloneDX](https://img.shields.io/badge/SBOM-CycloneDX-blue)](https://github.com/UtshaBasak/Prohori/releases/latest)
+[![Build provenance: Sigstore](https://img.shields.io/badge/provenance-Sigstore-blue?logo=sigstore&logoColor=white)](https://github.com/UtshaBasak/Prohori/attestations)
 ![Status: stable](https://img.shields.io/badge/status-stable-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)
 [![License: PolyForm Strict 1.0.0](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-blue)](LICENSE)
@@ -26,8 +34,12 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Checked with mypy](https://img.shields.io/badge/mypy-strict-2A6DB2)](https://mypy-lang.org/)
+[![Tests: pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![Property tests: Hypothesis](https://img.shields.io/badge/property%20tests-Hypothesis-blue)](https://hypothesis.readthedocs.io/)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
 [![Conventional Commits](https://img.shields.io/badge/conventional%20commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org/)
+[![Keep a Changelog](https://img.shields.io/badge/changelog-Keep%20a%20Changelog-E05735?logo=keepachangelog&logoColor=white)](CHANGELOG.md)
+[![MITRE ATT&CK v20.0](https://img.shields.io/badge/MITRE%20ATT%26CK-v20.0-red)](docs/RULES.md)
 [![Contributor Covenant](https://img.shields.io/badge/contributor%20covenant-2.1-4baaaa)](CODE_OF_CONDUCT.md)
 
 <!-- Repository -->
@@ -36,6 +48,9 @@
 [![Commit activity](https://img.shields.io/github/commit-activity/m/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/graphs/commit-activity)
 [![Open issues](https://img.shields.io/github/issues/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/issues)
 [![Pull requests](https://img.shields.io/github/issues-pr/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/pulls)
+[![Discussions](https://img.shields.io/github/discussions/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/discussions)
+[![Top language](https://img.shields.io/github/languages/top/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/search?l=python)
+[![Code size](https://img.shields.io/github/languages/code-size/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori)
 [![Wiki](https://img.shields.io/badge/docs-wiki-blue?logo=github)](https://github.com/UtshaBasak/Prohori/wiki)
 
 **A security operations center that fits on one laptop: turn raw logs into scored,
