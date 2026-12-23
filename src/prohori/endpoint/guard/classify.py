@@ -944,6 +944,11 @@ def _prohori(call: Call, out: Result) -> None:
         output = _option(call.args, ("-o", "--output"))
         if output:
             out.path(PathKind.WRITE, [output], "prohori")
+    if pair[:1] == ("check-pc",):
+        for flags in (("-o", "--output"), ("--bundle",)):
+            output = _option(call.args, flags)
+            if output:
+                out.path(PathKind.WRITE, [output], "prohori")
     if pair in (("service", "stop"), ("service", "uninstall")):
         out.deny(Check.PROTECTION_OFF, f"prohori {' '.join(pair)} turns Prohori off")
     elif pair in (("respond", "release"), ("respond", "undo")):

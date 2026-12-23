@@ -5115,3 +5115,19 @@ list of them helps nobody who does not know Windows.
 
 **Consequences.** Malware with a stolen signature, or that gained administrator rights and settled in Windows' own folders, is not
 noticed here.
+
+## ADR-0113: The answer in Bangla, and a bundle for a helper (step 60, part C)
+
+**Context.** Whoever is worried about their PC may not read English well, and often asks a friend or relative for help.
+
+**Decision.**
+
+- **English and Bangla for each finding,** written by hand and kept by the finding's kind. A test reads the code for every
+  kind of finding and fails when one has no Bangla. Names of menus and programs stay in English, as the reader sees them.
+- **A page without scripts or anything loaded,** so that it opens anywhere and tells nobody that it was opened.
+- **The bundle holds only the records behind the findings,** at most 100 for each, not whole logs: those say when somebody
+  used the PC. The guard's scanner replaces the passwords and keys it knows.
+- **What stays in is said in the bundle itself.** Hiding account names and addresses would leave a helper with nothing.
+- **Existing files are never replaced,** and the AI-agent guard judges the paths, as for other reports.
+
+**Consequences.** The scanner does not know every password. The Bangla text was not yet reviewed by a second reader.

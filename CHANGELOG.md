@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `check-pc` also looks at the places where attackers hide (ADR-0112): programs that start by themselves (Run
   keys, Startup folders, scheduled tasks, services), Remote Desktop, the hosts file and what Microsoft
   Defender was told to ignore.
+- `check-pc` answers in English or Bangla (`-l bn`), saves the answer as a page (`-o`), and makes a bundle for
+  somebody who helps (`--bundle`): the report in both languages and only the Windows records behind its
+  findings, with recognised passwords and keys replaced (ADR-0113).
 - The Prohori service notices the first run of a downloaded program without a trusted signature (ADR-0110, rule
   PRH-WIN-018). A playbook can hold it until you let it run; it is then not asked about again. `prohori
   downloads check FILE` says where a file came from, `downloads list` shows the ones that were started.
