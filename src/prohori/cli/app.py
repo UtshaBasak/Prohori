@@ -12,6 +12,7 @@ import typer
 
 from prohori.cli.agents import agents_app
 from prohori.cli.audit import audit_app
+from prohori.cli.check_pc import check_pc_command
 from prohori.cli.checkup import checkup_app
 from prohori.cli.demo import demo_command
 from prohori.cli.detect import detect_command
@@ -104,6 +105,7 @@ app.command("triage")(triage_command)
 app.command("demo")(demo_command)
 app.command("notify")(notify_command)
 app.command("scan")(scan_command)
+app.command("check-pc")(check_pc_command)
 app.add_typer(rules_app)
 app.add_typer(intel_app)
 app.add_typer(pipeline_app)

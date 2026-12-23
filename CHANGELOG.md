@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `prohori check-pc` (ADR-0111): has my PC been hacked? It looks back over what Windows itself recorded (sign-ins,
+  new services, emptied logs, what Microsoft Defender found), says in plain words what is suspicious and what to
+  do, and how far back it could see. Read-only.
 - The Prohori service notices the first run of a downloaded program without a trusted signature (ADR-0110, rule
   PRH-WIN-018). A playbook can hold it until you let it run; it is then not asked about again. `prohori
   downloads check FILE` says where a file came from, `downloads list` shows the ones that were started.
@@ -50,6 +53,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `prohori intel update phishing-database` failed since the project moved its files; it now gets them from the
   project's new address.
+- Saving MCP pins, MCP settings and the approved copies of an agent's files is tried again when Windows refuses
+  it for a moment under load.
 - Listing Prohori's firewall rules no longer fails when one of them is removed at that moment.
 
 ## [1.4.0] - 2026-12-23

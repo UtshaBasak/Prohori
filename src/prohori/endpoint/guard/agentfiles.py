@@ -27,7 +27,7 @@ or a settings file that lost the hook, is also raised by the hook at the agent's
 """
 
 # Paths stay strings, as the guard's paths do.
-# ruff: noqa: PTH100, PTH103, PTH105, PTH113, PTH114, PTH118, PTH119
+# ruff: noqa: PTH100, PTH103, PTH113, PTH114, PTH118, PTH119
 # ruff: noqa: PTH120, PTH123, PTH208
 
 import hashlib
@@ -43,6 +43,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint import moving
 from prohori.endpoint.content.injection import Sign, scan, summary
 from prohori.endpoint.guard import staging
 from prohori.endpoint.guard.model import Check, Finding, PathKind, Verdict
@@ -529,7 +530,7 @@ class IntegrityStore:
         }
         temp = self.root / f".integrity-{secrets.token_hex(3)}.tmp"
         temp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        os.replace(temp, self.file)
+        moving.replace(temp, self.file)
 
     @staticmethod
     def key(path: str) -> str:
@@ -730,7 +731,7 @@ class IntegrityStore:
         temp = os.path.join(folder, f".{os.path.basename(path)}.prohori-{secrets.token_hex(3)}")
         with open(temp, "wb") as handle:
             handle.write(content)
-        os.replace(temp, path)
+        moving.replace(temp, path)
         entry = self._load().entries[self.key(path)]
         entry.raised = ""
         entry.seen_size = -1

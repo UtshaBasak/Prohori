@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint import moving
 from prohori.endpoint.guard import staging
 
 FORMAT = "prohori.mcp-server-pins/1"
@@ -110,7 +111,7 @@ class PinStore:
         payload = {"format": FORMAT, **asdict(entry)}
         temp = self.folder / f".{secrets.token_hex(4)}.tmp"
         temp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        temp.replace(self.file(entry.name))
+        moving.replace(temp, self.file(entry.name))
 
     def _entry(self, name: str) -> Server:
         return self.server(name) or Server(name=name[:MAX_NAME])
