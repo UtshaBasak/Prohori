@@ -35,6 +35,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori agents sessions` / `session ID`](#prohori-agents) | What each AI agent session did: files changed, commands, refusals, hosts, and how to put things back; `-f html` or `pdf` exports one; read-only |
 | [`prohori pkg check NAME` / `pkg lock FILE`](#prohori-pkg) | Check package names and lockfiles before you install: look-alikes, made-up names, missing hashes; offline unless `--online` |
 | [`prohori model scan FILE`](#prohori-model) | Can loading this AI model file run code? Read without loading it |
+| [`prohori extensions check`](#prohori-extensions) | What the browser extensions on this PC may do, and which ask for more than before |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -544,6 +545,17 @@ says what loading them would run. `--sha256` compares one file with the hash its
 `--quarantine` renames unsafe files to `NAME.unsafe`, never over another file. Exit codes: `0`
 nothing serious, `3` something needs a closer look, `2` invalid usage or a file it cannot open. See
 [SUPPLY_CHAIN.md](SUPPLY_CHAIN.md#check-a-model-file).
+
+## `prohori extensions`
+
+```bash
+prohori extensions check [--all] [--no-history] [-f table|json]
+```
+
+Lists the extensions of your Chrome, Edge, Brave and Firefox profiles, what each could do in plain words,
+and which ask for more than at the last look. Reads the browsers' files only. Exit codes: `0` nothing new to worry
+about, `3` an extension came to ask for more, comes from elsewhere, or is new and risky. See
+[ENDPOINT.md](ENDPOINT.md#browser-extensions).
 
 ## `prohori enrich`
 

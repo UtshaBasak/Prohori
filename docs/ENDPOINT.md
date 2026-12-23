@@ -29,6 +29,7 @@ targets, the policy file and how to recover.
 - [Live Windows events](#live-windows-events)
 - [Security checkup](#security-checkup)
 - [AI-agent guard](#ai-agent-guard)
+- [Browser extensions](#browser-extensions)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -97,7 +98,7 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 | S4.1 | Compromised packages, dependency confusion | v1.5.0 (names and lockfiles: `prohori pkg`) | N, D |
 | S4.2 | MCP server and tool poisoning | v1.4.0 | P: servers run through the proxy, with pins in your home folder |
 | S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.5.0 (any model file: `prohori model scan`) | N |
-| S4.4 | Hijacked browser extensions | v1.5.0 | D, N; X extension storage isolation |
+| S4.4 | Hijacked browser extensions | v1.5.0 (`prohori extensions check`) | D, N; X extension storage isolation |
 | S5.1 | Cookie and sign-in token theft | v1.7.0 | N (on the first read, not before) |
 | S5.2 | ARP, DNS and rogue Wi-Fi interception | v1.7.0 | N, W; X TLS-downgrade blocking |
 | S5.3 | Attacks spreading from other devices on the network | v1.7.0 | N, W |
@@ -2236,6 +2237,44 @@ is measured in [AGENT_BENCHMARK.md](AGENT_BENCHMARK.md).
 - **Hooks for some agents, process trees for the rest.** Claude Code, Cursor, Gemini CLI, Codex
   CLI and Cline have hooks (step 52a); agents with none are followed by their process trees,
   which see deletes but cannot stop a call before it runs.
+
+## Browser extensions
+
+An extension runs inside the browser, next to your mail and your bank. Good ones are bought up or
+hijacked, and the next update asks for more (S4.4). `prohori extensions check` lists the extensions in
+your Chrome, Edge, Brave and Firefox profiles and says in plain words what each one could do (step 58a,
+ADR-0105). The names here are made up:
+
+```text
+Changed since the last look
+  ! Page Reader 3.1 (Chrome, Default), was 3.0: it can now read sign-in cookies, which can let someone into your accounts
+
+Can do much harm
+  Page Reader 3.1 (Chrome, Default), from the browser's store
+      can read sign-in cookies, which can let someone into your accounts
+      can read and change everything on every site you visit
+12 more can do little (--all lists them).
+```
+
+```bash
+prohori extensions check                # the ones that can do a lot
+prohori extensions check --all          # every one
+prohori extensions check --no-history   # do not compare with, or keep, earlier looks
+```
+
+- **Risk means what it could do,** if it or an update of it were malicious, not that it does it. High: control
+  every tab (`debugger`), talk to programs on your PC, redirect your traffic (`proxy`), or read cookies of
+  every site; also access to every site by an extension that does not come from a store.
+- **Changes are the point.** Each look is kept in `~/.prohori/extensions.json` (names, versions, permissions
+  and sites) and compared with the next. You are told when an extension can do clearly more than before, comes from
+  somewhere else, or is new and risky; the exit code is then `3`. Each change is told once.
+- **Where it came from:** the browser's store, a policy, another program on your PC, or a folder in developer
+  mode.
+- **What is read:** the extensions' own files and the browsers' lists of them. No history, passwords or cookies. The
+  browser can stay open.
+
+It looks only when you run it, for the user who runs it. Checked against Chromium 142 to 145 and Firefox 145; other
+browsers and portable installations are not found.
 
 ## Recovery
 

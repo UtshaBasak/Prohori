@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `prohori extensions check` (ADR-0105) lists the browser extensions in Chrome, Edge, Brave and Firefox
+  profiles, says in plain words what each could do and where it came from, and tells which ask for more
+  than at the last look.
 - `prohori pkg check NAME` (ADR-0100) finds package names that imitate popular PyPI and npm packages,
   offline; with `--online` it asks the registry whether the package exists, how old it is and whether
   installing it runs code. `prohori pkg lock FILE` finds packages without a hash, unusual sources and
