@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-001
+title: One program tried to reach many computers of your network
+status: experimental
+severity: high
+description: >-
+  One program connected to at least 10 different addresses of the local network within 5 minutes, on
+  the ports for file sharing, remote control and remote administration. Worms look for the next
+  computer like that. Needs Sysmon, which names the program behind a connection.
+author: Prohori
+tags: [attack.lateral_movement, attack.t1021, attack.t1210, attack.discovery, attack.t1046]
+logsource: {category: network}
+detection:
+  local:
+    event.action: network.connection
+    destination.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 'fc00::/7', 'fe80::/10']
+    destination.port: [22, 23, 135, 139, 445, 3389, 5900, 5985, 5986]
+  inbound:
+    extra.initiated: 'false'
+  aggregate:
+    group_by: [process.pid, process.executable]
+    window: 5m
+    distinct: {field: destination.ip, gte: 10}
+  condition: local and not inbound and aggregate
+falsepositives:
+  - A network scanner or administration tool you started
+  - Company software that looks after many computers
+response: runbooks/spreading-connections.md

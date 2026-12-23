@@ -25,6 +25,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the sign-in programs of Windows and at programs put in front of others.
 - PRH-WIN-022 (ADR-0125): a changed proxy, DNS server, hosts entry or browser policy, as adware makes them. Tasks that wait for one
   date or for nobody to be at the PC count as odd when their program lies in a folder any program may write to.
+- Three rules about a program that spreads (ADR-0126): PRH-SPREAD-001 (many computers), PRH-SPREAD-002 (many ports of one) and
+  PRH-SPREAD-003 (programs written to a shared folder, or an `autorun.inf`). They need Sysmon.
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a

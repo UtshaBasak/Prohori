@@ -59,6 +59,9 @@
     "PRH-RANSOM-002",
     "PRH-RANSOM-003",
     "PRH-RANSOM-004",
+    "PRH-SPREAD-001",
+    "PRH-SPREAD-002",
+    "PRH-SPREAD-003",
     "PRH-WIN-005",
     "PRH-WIN-006",
     "PRH-WIN-007",
@@ -656,6 +659,33 @@
           "attacks_detected": 1,
           "precision": 1.0,
           "recall": 1.0
+        },
+        "PRH-SPREAD-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPREAD-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPREAD-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         },
         "PRH-SSH-001": {
           "alerts": 10,
@@ -1594,6 +1624,33 @@
           "attacks_detected": 1,
           "precision": 1.0,
           "recall": 1.0
+        },
+        "PRH-SPREAD-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPREAD-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPREAD-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         },
         "PRH-SSH-001": {
           "alerts": 2,
@@ -2551,6 +2608,33 @@
           "attacks_detected": 1,
           "precision": 1.0,
           "recall": 1.0
+        },
+        "PRH-SPREAD-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPREAD-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPREAD-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         },
         "PRH-SSH-001": {
           "alerts": 2,

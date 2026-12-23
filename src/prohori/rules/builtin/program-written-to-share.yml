@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-003
+title: A program or script was written to another computer or as an automatic start of a drive
+status: experimental
+severity: medium
+description: >-
+  A program wrote a program or script to a shared folder of another computer, or an autorun.inf file
+  to a drive. Worms copy themselves like that. Explorer, where a person copies a file, is left out.
+author: Prohori
+tags: [attack.lateral_movement, attack.t1570, attack.t1080, attack.t1091]
+logsource: {category: file}
+names_process: true
+detection:
+  created:
+    event.action: file.created
+  on_share:
+    file.path|re: '^\\\\[^\\?.][^\\]*\\'
+    file.extension: [exe, dll, scr, com, ps1, bat, cmd, vbs, js, hta, lnk]
+  autorun:
+    file.path|re: '^[a-z]:\\autorun\.inf$'
+  explorer:
+    process.name: explorer.exe
+  condition: created and (on_share or autorun) and not explorer
+falsepositives:
+  - Build and deployment tools that publish to a shared folder
+  - Backup programs that copy to a network drive
+response: runbooks/program-written-to-share.md

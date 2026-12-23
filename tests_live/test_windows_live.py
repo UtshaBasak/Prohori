@@ -353,7 +353,6 @@ def test_the_look_back_reads_windows_logs() -> None:
 def test_the_places_are_read() -> None:
     """Step 60b: every place can be read by an administrator, and a harmless entry planted in the
     user's Run key is found. It names a file that does not exist, and is removed again."""
-    import importlib
 
     from prohori.endpoint.lookback import places, places_windows
     from prohori.endpoint.os.provenance import check_signature

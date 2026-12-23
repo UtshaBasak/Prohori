@@ -73,6 +73,8 @@
         <TargetFilename condition="contains">\.kube\</TargetFilename>
         <TargetFilename condition="contains">\.gnupg\</TargetFilename>
         <TargetFilename condition="contains">\.docker\</TargetFilename>
+        <!-- Step 66a: the automatic start of a drive (PRH-SPREAD-003). -->
+        <TargetFilename condition="end with">\autorun.inf</TargetFilename>
         <!-- Step 64b: the decoy files of "prohori decoys" (PRH-RANSOM-002). -->
         <TargetFilename condition="contains">prohori-decoy</TargetFilename>
       </FileCreate>

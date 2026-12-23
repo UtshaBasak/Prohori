@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-SPREAD-003
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: file
+  event.action: file.created
+  process.name: tool.exe
+cases:
+  - name: a program written to another computer alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, file.path: '\\server\public\setup.exe', file.extension: exe}
+  - name: documents on a share, local programs and what a person copies do not
+    expect: {alerts: 0}
+    events:
+      - {file.path: '\\server\public\plan.docx', file.extension: docx}
+      - {file.path: 'C:\src\build\app.exe', file.extension: exe}
+      - {file.path: '\\?\C:\src\app.exe', file.extension: exe}
+      - {file.path: '\\server\public\setup.exe', file.extension: exe, process.name: explorer.exe}
+      - {file.path: 'C:\src\autorun.inf', file.extension: inf}
+  - name: Sysmon event XML of an automatic start on a drive
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>11</EventID><TimeCreated SystemTime="2026-12-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01</Computer></System><EventData><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Users\me\tool.exe</Data><Data Name="TargetFilename">E:\autorun.inf</Data></EventData></Event>'
