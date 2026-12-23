@@ -3,6 +3,7 @@
 """The vault (step 64c); only in temporary folders."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -63,11 +64,15 @@ def test_only_changes_are_copied_and_every_run_can_be_restored(rig: Rig) -> None
     second = rig.vault.back_up(rig.settings)
     assert second.copied == 1
     assert [r.id for r in rig.vault.runs()] == [second.id, first.id]
-    assert rig.vault.restore(first.id, rig.base / "out") == (3, [])
+    done = rig.vault.restore(first.id, rig.base / "out")
+    assert done == (3, [])
+
     assert restored(rig.base / "out") == {"a.txt": "one", "b.txt": "same", "c.txt": "same"}
     under = str(rig.home / "deep")
-    assert rig.vault.restore(second.id, rig.base / "part", under)[0] == 2
-    assert rig.write("a.txt", "two!").read_text(encoding="utf-8") == "two!"
+    done = rig.vault.restore(second.id, rig.base / "part", under)
+    assert done[0] == 2
+
+    assert (rig.home / "a.txt").read_text(encoding="utf-8") == "two!"  # the original stays
 
 
 def test_after_an_encryption_the_good_run_is_never_removed(rig: Rig) -> None:
@@ -86,7 +91,8 @@ def test_after_an_encryption_the_good_run_is_never_removed(rig: Rig) -> None:
         assert not rig.vault.back_up(rig.settings).mass_change
     ids = {r.id for r in rig.vault.runs()}
     assert good.id in ids
-    assert rig.vault.restore(good.id, rig.base / "out") == (60, [])
+    done = rig.vault.restore(good.id, rig.base / "out")
+    assert done == (60, [])
 
 
 def test_old_runs_and_their_contents_go(rig: Rig) -> None:
@@ -162,7 +168,9 @@ def test_a_list_cannot_lead_out_of_the_folder(rig: Rig) -> None:
     (entry,) = data["files"].values()
     data["files"] = {"/x/../../../evil.txt": entry}
     file.write_text(json.dumps(data), encoding="utf-8")
-    assert rig.vault.restore(run.id, rig.base / "out")[0] == 0
+    done = rig.vault.restore(run.id, rig.base / "out")
+    assert done[0] == 0
+
     assert not list(rig.base.glob("**/evil.txt"))
 
 
@@ -197,14 +205,14 @@ def service(tmp_path: Path) -> Any:
 
 
 def test_the_service_copies_only_what_the_policy_names(
-    service: tuple[FakeOS, ServiceCore, Path, Path], monkeypatch: pytest.MonkeyPatch
+    service: tuple[FakeOS, ServiceCore, Path, Path],
 ) -> None:
     machine, core, home, base = service
     assert core.vault_watch is not None
     core.vault_watch.run("every")
     assert not (base / "vault").exists()
     settings = Settings(folders=(str(home),))
-    monkeypatch.setattr(core, "vault_settings", lambda: settings)
+    core.path.policy = replace(core.path.policy, vault=settings)
     core.vault_watch.run("every")
     for file in home.iterdir():
         file.write_text("noise", encoding="utf-8")

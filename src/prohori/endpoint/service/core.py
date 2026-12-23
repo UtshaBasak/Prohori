@@ -281,7 +281,7 @@ class ServiceCore:
         self.vault_watch: VaultWatch | None = None
         if vault is not None:
             self.vault_watch = VaultWatch(
-                vaultwatch.reader(vault, lambda: self.vault_settings()),
+                vaultwatch.reader(vault, self.vault_settings),
                 self._record_vault,
                 self.feed,
                 self.lock,
