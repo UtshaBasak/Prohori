@@ -35,7 +35,29 @@ UI: dict[Language, dict[str, str]] = {
         "reviewed": "The advice and the numbers were last checked on {day}.",
         "looking": "Now Prohori looks at this PC; this can take a minute. It changes nothing.",
         "looked": "What Prohori found on this PC",
-        "not-looked": "Prohori did not look at this PC.",
+        "offer-cut": (
+            "If you cannot pull the plug: shall Prohori cut this PC off the network for one hour? "
+            "It ends by itself."
+        ),
+        "offer-freeze": (
+            "{name} is running and lets others use this PC. Shall Prohori freeze it? Say no if "
+            "your own support uses it."
+        ),
+        "offer-aside": (
+            "Is this program unknown to you: {name}? Shall Prohori freeze and quarantine it?"
+        ),
+        "by-hand": (
+            "Do it by hand: pull out the network cable or turn on Airplane mode. To end a program, "
+            "press Ctrl+Shift+Esc, choose it, then End task. (When Prohori's service is installed "
+            "and running, Prohori can do both for you.)"
+        ),
+        "done": "Done:",
+        "undo-with": "To take it back:",
+        "failed": "Not done:",
+        "cut": (
+            "The PC is cut off for one hour. If somebody still moves the mouse, pull the cable or "
+            "turn the PC off. Updates and web pages do not work in the meantime."
+        ),
     },
     Language.BN: {
         "title": "মনে হচ্ছে আমি হ্যাক হয়েছি",
@@ -61,7 +83,27 @@ UI: dict[Language, dict[str, str]] = {
         "reviewed": "পরামর্শ ও নম্বরগুলো সর্বশেষ {day} তারিখে যাচাই করা হয়েছে।",
         "looking": "এখন Prohori এই পিসিটি দেখছে; এক মিনিট লাগতে পারে। এটি কিছু বদলায় না।",
         "looked": "এই পিসিতে Prohori যা পেয়েছে",
-        "not-looked": "Prohori এই পিসিটি দেখেনি।",
+        "offer-cut": (
+            "নিজে সংযোগ খুলতে না পারলে: Prohori কি এক ঘণ্টার জন্য এই পিসিকে নেটওয়ার্ক থেকে আলাদা করবে? সময় "
+            "শেষে এটি নিজেই আবার চালু হবে।"
+        ),
+        "offer-freeze": (
+            "{name} চলছে, আর এটি দিয়ে অন্য কেউ এই পিসি চালাতে পারে। Prohori কি এটি থামিয়ে রাখবে? আপনার "
+            "নিজের সাপোর্ট এটি ব্যবহার করলে না বলুন।"
+        ),
+        "offer-aside": ("এই প্রোগ্রামটি কি আপনার অচেনা: {name}? Prohori কি এটি থামিয়ে কোয়ারেন্টাইনে রাখবে?"),
+        "by-hand": (
+            "নিজে করুন: নেটওয়ার্কের তার খুলে ফেলুন বা Airplane mode চালু করুন। কোনো প্রোগ্রাম বন্ধ করতে "
+            "Ctrl+Shift+Esc চেপে সেটি বেছে নিন, তারপর End task চাপুন। (Prohori-র service ইনস্টল ও চালু "
+            "থাকলে Prohori এ দুটিই করে দিতে পারে।)"
+        ),
+        "done": "হয়েছে:",
+        "undo-with": "ফিরিয়ে নিতে:",
+        "failed": "হয়নি:",
+        "cut": (
+            "পিসিটি এক ঘণ্টার জন্য নেটওয়ার্ক থেকে আলাদা। তারপরও কেউ মাউস নাড়ালে তার খুলে ফেলুন বা পিসি বন্ধ "
+            "করুন। এ সময় আপডেট ও ওয়েব পেজ কাজ করবে না।"
+        ),
     },
 }
 

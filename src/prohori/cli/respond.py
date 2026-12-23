@@ -31,7 +31,7 @@ from prohori.endpoint.audit import (
 )
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult, load_journal
-from prohori.endpoint.service import ErrorCode
+from prohori.endpoint.service import ErrorCode, admin
 from prohori.endpoint.service.layout import keys_for
 from prohori.parsers import sanitize
 
@@ -201,6 +201,9 @@ def _through_service(cmd: str, **args: object) -> bool:
     if client is None:
         return False
     answer = service_cli.send(client, cmd, **args)
+    if cmd == "undo" and answer.error is ErrorCode.NOT_PERMITTED:
+        _undo_behind_the_prompt(str(args["id"]))
+        return True
     if not answer.ok:
         typer.echo(f"error: {sanitize(answer.message)}", err=True)
         if answer.error is ErrorCode.NOT_FOUND:
@@ -220,6 +223,16 @@ def _through_service(cmd: str, **args: object) -> bool:
     return True
 
 
+def _undo_behind_the_prompt(action_id: str) -> None:
+    """An ordinary prompt may not undo; ask Windows for administrator rights, for this alone."""
+    executable = service_cli.installed_executable()
+    code = service_cli.run_admin(executable, admin.admin_arguments("undo", action_id=action_id))
+    if code != admin.AdminExit.OK:
+        typer.echo(f"error: {admin.message(code)}", err=True)
+        raise typer.Exit(ExitCode.UNDO_FAILED)
+    typer.echo(f"OK   {sanitize(action_id)} was undone")
+
+
 def _need_dir(directory: Path | None) -> Path:
     if directory is None:
         raise typer.BadParameter(
@@ -233,8 +246,8 @@ def undo_command(
     action_id: Annotated[str, typer.Argument(help="The action id, as `respond list` shows it.")],
     directory: OptionalDirOption = None,
 ) -> None:
-    """Undo one action on this PC (through the service when it runs). Needs an administrator
-    prompt."""
+    """Undo one action on this PC (through the service when it runs). Windows asks for
+    administrator rights."""
     if _through_service("undo", id=action_id):
         return
     audit, engine = _engine(_need_dir(directory))

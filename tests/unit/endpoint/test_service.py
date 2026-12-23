@@ -173,10 +173,13 @@ def test_exactly_the_weakening_commands_need_elevation() -> None:
         "reload_policy",
         "stop",
         "checkup_fix",
+        "contain",
     }
 
 
-@pytest.mark.parametrize("cmd", ["undo", "release_all", "reset_breaker", "reload_policy", "stop"])
+@pytest.mark.parametrize(
+    "cmd", ["undo", "contain", "release_all", "reset_breaker", "reload_policy", "stop"]
+)
 def test_an_unelevated_caller_cannot_weaken_protection(rig: Rig, cmd: str) -> None:
     answer = rig.client(USER).send(cmd, id="act-1")
     assert answer.error is ErrorCode.NOT_PERMITTED

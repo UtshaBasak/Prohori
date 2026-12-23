@@ -37,6 +37,8 @@ point takes one lock, because those calls come from different threads.
   (:mod:`prohori.endpoint.service.extensionwatch`; ``extensions``, ``extensions_run``).
 - **Downloaded programs** (step 59c): the first run of one without a trusted signature is
   tagged for PRH-WIN-018 (:mod:`prohori.endpoint.service.downloads`; ``downloads``).
+- **What the user has Prohori do at once** (step 61b): ``contain`` (elevated) cuts the PC off for an
+  hour, or freezes programs or sets them aside (:mod:`prohori.endpoint.service.contain`).
 - **The policy file is the only source of truth.** Changing the mode or an allow entry means
   editing the policy file (which only administrators can change) and asking for a reload; an
   invalid file is refused and the policy in force stays.
@@ -77,6 +79,7 @@ from prohori.endpoint.service import agentwatch, downloads, extensionwatch
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.checkups import Checkups
+from prohori.endpoint.service.contain import Contain, contain, parse_refs
 from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
@@ -638,7 +641,7 @@ def _undo_results(results: list[UndoResult]) -> list[dict[str, Any]]:
 
 
 def _cmd_ping(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401 - JSON
-    return {"version": __version__, "protocol": PROTOCOL_VERSION}
+    return {"version": __version__, "protocol": PROTOCOL_VERSION, "commands": sorted(COMMANDS)}
 
 
 def _cmd_status(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
@@ -659,6 +662,14 @@ def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: 
     if core.downloads is not None and result.ok:
         core.downloads.released(action_id)
     return _undo_results([result])
+
+
+def _cmd_contain(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    try:
+        what = Contain(str(request.args.get("what")))
+        return contain(core.engine, what, parse_refs(request.args.get("processes", [])))
+    except ValueError as error:
+        raise CommandError(ErrorCode.BAD_REQUEST, str(error)) from None
 
 
 def _cmd_release_all(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
@@ -784,6 +795,7 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "status": (_cmd_status, False),
     "actions": (_cmd_actions, False),
     "undo": (_cmd_undo, True),
+    "contain": (_cmd_contain, True),
     "release_all": (_cmd_release_all, True),
     "reset_breaker": (_cmd_reset_breaker, True),
     "reload_policy": (_cmd_reload_policy, True),

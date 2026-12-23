@@ -260,6 +260,11 @@ class ResponseEngine:
         self._note_agent_action(proposal.alert, proposal.action, result)
         return result
 
+    def act_now(self, alert: Alert, action: Action, ttl: timedelta) -> Result:
+        """Carry out what the user asked for. Checked and journaled like any other action; it does
+        not count towards the breaker, which limits what Prohori does by itself."""
+        return self._execute(alert, action, ttl, approved=True)
+
     def decline(self, proposal_id: str) -> None:
         del self.proposals[proposal_id]
 
