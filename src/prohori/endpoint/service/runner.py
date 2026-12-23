@@ -34,6 +34,7 @@ from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.downloads import Programs
 from prohori.endpoint.service.extensionwatch import Look
 from prohori.endpoint.service.layout import Layout
+from prohori.endpoint.vault import Vault
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
 from prohori.schema import Event
 
@@ -236,6 +237,7 @@ def open_core(
             agent_files=agent_files,
             extensions=extensions,
             programs=programs,
+            vault=Vault(layout.vault_dir, machine.now),
             attribution=Attribution(machine),
         )
     except BaseException:

@@ -28,6 +28,7 @@ from prohori.endpoint.policy.model import (
     TopDocument,
     parse_duration,
 )
+from prohori.endpoint.vault import Settings as VaultSettings
 from prohori.rules.loader import LocatedError, RuleLoadError, locate, read_yaml_file
 from prohori.rules.matching import RuleError
 from prohori.suppress import ANY_RULE
@@ -171,6 +172,13 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_packages_online=top.guard.packages.online,
         guard_links_mode=top.guard.links.mode,
         guard_links_allow=top.guard.links.allow,
+        vault=VaultSettings(
+            folders=top.vault.folders,
+            every=parse_duration(top.vault.every),
+            keep_days=top.vault.keep_days,
+            max_bytes=top.vault.max_total_gb * 1024**3,
+            max_file_bytes=top.vault.max_file_mb * 1024**2,
+        ),
     )
     return policy, []
 

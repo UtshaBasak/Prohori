@@ -128,6 +128,11 @@ class Layout:
         return self.data_dir / "snapshots"
 
     @property
+    def vault_dir(self) -> Path:
+        """Protected copies of users' files: private, since they are read as SYSTEM."""
+        return self.data_dir / "vault"
+
+    @property
     def state_dir(self) -> Path:
         """What the service keeps between runs (the event channels' bookmarks): only SYSTEM and
         administrators may write it, or a user could make Prohori skip events."""
@@ -146,6 +151,7 @@ class Layout:
             (self.keys_dir, PRIVATE_SDDL),
             (self.quarantine_dir, PRIVATE_SDDL),
             (self.snapshot_dir, PRIVATE_SDDL),
+            (self.vault_dir, PRIVATE_SDDL),
             (self.state_dir, PRIVATE_SDDL),
         ]
 

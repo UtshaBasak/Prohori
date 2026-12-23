@@ -909,3 +909,42 @@ def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Se
         helper.wait(timeout=30)
         _reload(old_policy)
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_the_vault_keeps_what_a_user_program_cannot_reach(with_sysmon: Setup) -> None:
+    """Step 64c: the installed service's vault folder is closed to users, and dummy files that were
+    rewritten come back from it byte for byte. The copying is done here with the service's own
+    code, since the service itself starts 10 minutes after its start."""
+    from datetime import UTC
+
+    from prohori.endpoint.vault import Settings, Vault
+
+    folder = Path.home() / f"prohori-vault-live-{os.getpid()}"
+    folder.mkdir()
+    out = folder.with_name(folder.name + "-out")
+    contents = {f"file-{n}.bin": os.urandom(2000) for n in range(60)}
+    for name, data in contents.items():
+        (folder / name).write_bytes(data)
+    rights = _run("icacls", str(DEFAULT_LAYOUT.vault_dir)).stdout
+    print(rights)
+    assert "SYSTEM" in rights
+    assert "BUILTIN\\Users" not in rights
+    assert "Everyone" not in rights
+    vault = Vault(DEFAULT_LAYOUT.vault_dir, lambda: datetime.now(UTC))
+    settings = Settings(folders=(str(folder),))
+    try:
+        good = vault.back_up(settings)
+        assert len(good.files) == 60, good.summary()
+        for name in contents:
+            (folder / name).write_bytes(os.urandom(2001))
+        assert vault.back_up(settings).mass_change
+        assert vault.restore(good.id, out) == (60, [])
+        back = {p.name: p.read_bytes() for p in out.rglob("*.bin")}
+        assert back == contents
+        answer = pipe.PipeClient().send("vault")
+        assert answer.ok, answer.message
+        print(answer.result)
+        assert answer.result["folders"] == 0  # the policy names none: the service copied nothing
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.rmtree(out, ignore_errors=True)

@@ -32,6 +32,7 @@ targets, the policy file and how to recover.
 - [Browser extensions](#browser-extensions)
 - [Suspicious programs and scripts](#suspicious-programs-and-scripts)
 - [Ransomware](#ransomware)
+- [The vault](#the-vault)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -237,6 +238,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | An action on a process needs an alert that names one: those of the PRH-EXEC-*, PRH-PRIV-* and PRH-INJ-* rules and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
 
@@ -2509,6 +2511,33 @@ playbooks:
   alert then is the warning to act on. The program that started it is named in the alert and runs on.
 - **Backup software** may delete old copies too. Add an `allow` entry that names it (`process.parent.name`).
 - **Keep a backup that is not connected to the PC.** No program can promise to stop ransomware in time.
+
+## The vault
+
+Older versions of the folders you choose, where your programs cannot reach them (step 64c, ADR-0123). Name them in the policy;
+without that nothing is copied:
+
+```yaml
+vault:
+  folders: ['C:\Users\me\Documents', 'C:\Users\me\Pictures']
+  every: 6h          # 1h to 7d
+  keep_days: 14
+  max_total_gb: 5
+  max_file_mb: 100
+```
+
+- **Where:** `C:\ProgramData\Prohori\vault`, which only Windows itself and administrators may open. A program that runs as you
+  can neither change nor delete the copies. Equal contents are kept once, and only changed files are copied.
+- **After an attack** the encrypted files are copied like any change, but they never push out the good ones: when more than half
+  of at least 50 known files are gone or different, PRH-RANSOM-004 (high) is raised, and the run before stays for good.
+- **To get files back,** on a clean PC and in a terminal opened as administrator: `prohori vault list`, then
+  `prohori vault restore RUN --to C:\Restored`. Nothing is replaced.
+- **Left out:** links, files larger than the limit, files that are open at that moment, OneDrive files that are not on this PC, and
+  folders that tools rebuild (`node_modules`, `.venv`, `.git`, ...). `prohori vault status` counts the files it could not copy.
+- **Disk space:** never more than `max_total_gb`, and 5 GB of the drive always stay free. When the vault is full, new versions are
+  not copied and `status` says so; older ones go after `keep_days`.
+- **It is no replacement for a backup.** The copies are on the same drive and not encrypted: a broken or stolen drive takes them
+  along, and an attacker with administrator rights can delete them. Every administrator of the PC can read them.
 
 ## Programs nobody vouches for
 

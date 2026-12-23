@@ -8,14 +8,13 @@ into a :class:`Policy`. Every mode defaults to ``observe`` (safety rule R1): ``a
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
-# Re-exported: the list lives in a module without imports, for the guard's hook.
 from prohori.endpoint.guard.settings import (
     DEFAULT_BULK_DELETE_FILES,
     DEFAULT_SNAPSHOT_ACTION_BYTES,
@@ -29,6 +28,9 @@ from prohori.endpoint.guard.settings import (
     NetworkRule,
 )
 from prohori.endpoint.protected import BUILTIN_PROTECTED_PATHS as BUILTIN_PROTECTED_PATHS
+
+# Re-exported: the list lives in a module without imports, for the guard's hook.
+from prohori.endpoint.vault import Settings as VaultSettings
 from prohori.schema import Severity
 from prohori.suppress import Entry, EntryDocument
 
@@ -420,6 +422,31 @@ class GuardDocument(BaseModel):
     links: LinksDocument = LinksDocument()
 
 
+def _vault_folder(value: str) -> str:
+    # The service runs as SYSTEM, so %USERPROFILE% would be its own profile.
+    if not re.match(r"^[A-Za-z]:[\\/][^\\/%]", value) or "%" in value:
+        msg = f"{value!r}: write a folder's whole path, such as C:\\Users\\me\\Documents"
+        raise ValueError(msg)
+    return value.rstrip("\\/")
+
+
+class VaultDocument(BaseModel):
+    """``vault``: folders the service keeps protected copies of (step 64c)."""
+
+    model_config = _CONFIG
+
+    folders: Annotated[
+        tuple[Annotated[str, Field(max_length=260), AfterValidator(_vault_folder)], ...],
+        Field(max_length=50),
+    ] = ()
+    every: Annotated[
+        str, Field(max_length=8), _bounded_duration(timedelta(hours=1), timedelta(days=7))
+    ] = "6h"
+    keep_days: Annotated[int, Field(ge=1, le=365)] = 14
+    max_total_gb: Annotated[int, Field(ge=1, le=1000)] = 5
+    max_file_mb: Annotated[int, Field(ge=1, le=10_000)] = 100
+
+
 class AllowDocument(EntryDocument):
     """``allow[]``: a suppression entry, optionally limited to programs signed by ``signer``."""
 
@@ -441,6 +468,7 @@ class TopDocument(BaseModel):
     playbooks: Annotated[list[object], Field(max_length=MAX_PLAYBOOKS)] = []
     quotas: Annotated[list[object], Field(max_length=MAX_QUOTAS)] = []
     guard: GuardDocument = GuardDocument()
+    vault: VaultDocument = VaultDocument()
 
 
 # ---------------------------------------------------------------- compiled policy
@@ -537,6 +565,7 @@ class Policy:
     guard_packages_online: bool = False
     guard_links_mode: str = "ask"
     guard_links_allow: tuple[str, ...] = ()
+    vault: VaultSettings = field(default_factory=VaultSettings)
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

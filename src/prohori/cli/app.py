@@ -42,6 +42,7 @@ from prohori.cli.service import service_app
 from prohori.cli.simulate import simulate_command
 from prohori.cli.triage import triage_command
 from prohori.cli.url import url_app
+from prohori.cli.vault import vault_app
 from prohori.rules import builtin_rules_dir
 from prohori.rules.attack import ATTACK_VERSION
 from prohori.version import COPYRIGHT, LICENCE_SUMMARY, __version__
@@ -127,6 +128,7 @@ app.add_typer(extensions_app)
 app.add_typer(url_app)
 app.add_typer(downloads_app)
 app.add_typer(decoys_app)
+app.add_typer(vault_app)
 
 
 def main() -> None:

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-RANSOM-004
+title: Most of your protected files changed or vanished at once
+status: experimental
+severity: high
+description: >-
+  Between two runs of the vault, more than half of at least 50 known files were gone or different.
+  Encryption looks like that, also when nothing else noticed it; so does moving a folder. The copies
+  made before are kept.
+author: Prohori
+tags: [attack.impact, attack.t1486]
+logsource: {category: file}
+detection:
+  changed:
+    event.action: prohori.vault.mass_change
+  condition: changed
+falsepositives:
+  - You moved, renamed or converted most files of a folder
+response: runbooks/vault-mass-change.md

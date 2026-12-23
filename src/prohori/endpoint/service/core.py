@@ -75,7 +75,7 @@ from prohori.endpoint.policy import (
 )
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled
-from prohori.endpoint.service import agentwatch, downloads, extensionwatch, trust
+from prohori.endpoint.service import agentwatch, downloads, extensionwatch, trust, vaultwatch
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.checkups import Checkups
@@ -93,6 +93,8 @@ from prohori.endpoint.service.protocol import (
 )
 from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.endpoint.service.trust import TrustWatch
+from prohori.endpoint.service.vaultwatch import VaultWatch
+from prohori.endpoint.vault import Settings, Vault
 from prohori.rules import CompiledRule
 from prohori.schema import Alert, Event
 from prohori.version import __version__
@@ -186,6 +188,7 @@ class ServiceCore:
         extensions: Callable[[], extensionwatch.Look] | None = None,
         extensions_options: dict[str, Any] | None = None,
         programs: Programs | None = None,
+        vault: Vault | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -274,6 +277,19 @@ class ServiceCore:
                 **(extensions_options or {}),
             )
             self.extension_watch.load(read_records(audit.directory))
+        #: Protected copies of the folders the policy names (step 64c); ``None`` turns it off.
+        self.vault_watch: VaultWatch | None = None
+        if vault is not None:
+            self.vault_watch = VaultWatch(
+                vaultwatch.reader(vault, lambda: self.vault_settings()),
+                self._record_vault,
+                self.feed,
+                self.lock,
+                machine.now,
+                every=policy.vault.every,
+                first_delay=vaultwatch.FIRST_DELAY,
+            )
+            self.vault_watch.load(read_records(audit.directory))
         #: Downloaded programs without a signature (step 59c); ``None`` turns it off.
         self.downloads: Downloads | None = None
         self.trust: TrustWatch | None = None
@@ -302,6 +318,13 @@ class ServiceCore:
     def _record_extensions(self, data: dict[str, Any]) -> str:
         return self.audit.append(extensionwatch.RECORD_KIND, data).time
 
+    def vault_settings(self) -> Settings:
+        """What the policy in force says now."""
+        return self.path.policy.vault
+
+    def _record_vault(self, data: dict[str, Any]) -> str:
+        return self.audit.append(vaultwatch.RECORD_KIND, data).time
+
     def _record_programs(self, data: dict[str, Any]) -> str:
         return self.audit.append(trust.RECORD_KIND, data).time
 
@@ -309,9 +332,9 @@ class ServiceCore:
         return self.audit.append(downloads.RECORD_KIND, data).time
 
     @property
-    def _looks(self) -> tuple[Checkups | AgentWatch | ExtensionWatch, ...]:
+    def _looks(self) -> tuple[Checkups | AgentWatch | ExtensionWatch | VaultWatch, ...]:
         """Everything the service looks at by itself."""
-        every = (self.checkups, self.agent_watch, self.extension_watch)
+        every = (self.checkups, self.agent_watch, self.extension_watch, self.vault_watch)
         return tuple(runs for runs in every if runs is not None)
 
     def _verify_audit(self) -> Report:
@@ -407,6 +430,9 @@ class ServiceCore:
             self.agent_watch.tick(now)
         if self.extension_watch is not None:
             self.extension_watch.tick(now)
+        if self.vault_watch is not None:
+            self.vault_watch.every = self.vault_settings().every
+            self.vault_watch.tick(now)
         if self.agent_firewall is not None and self.attribution is not None:
             self.agent_firewall.tick(now, list(self.attribution.roots.values()))
 
@@ -798,6 +824,12 @@ def _cmd_extensions_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # n
         raise CommandError(ErrorCode.FAILED, str(error)) from None
 
 
+def _cmd_vault(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    if core.vault_watch is None:
+        raise CommandError(ErrorCode.FAILED, "this service has no vault")
+    return {**core.vault_watch.status(), "folders": len(core.vault_settings().folders)}
+
+
 def _cmd_downloads(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     if core.downloads is None:
         raise CommandError(ErrorCode.FAILED, "this service does not look at downloads")
@@ -826,4 +858,5 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "extensions": (_cmd_extensions, False),
     "extensions_run": (_cmd_extensions_run, False),
     "downloads": (_cmd_downloads, False),
+    "vault": (_cmd_vault, False),
 }
