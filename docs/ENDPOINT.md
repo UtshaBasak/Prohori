@@ -1057,16 +1057,16 @@ deny: refused
 | `delete-home` | deny | Deleting the home folder, everything in it, or a personal folder in it (Documents, Desktop, Downloads, Pictures, Music, Videos, OneDrive and the like) |
 | `delete-home` | ask | Deleting another folder directly in the home folder, such as an old project or `.cache` |
 | `delete-wide` | ask | A recursive delete of the working folder itself or everything in it, or of anything outside it (the temporary folder excepted); `git clean -f`; `robocopy /MIR` |
-| `delete-unknown` | ask | A recursive delete of something only known when it runs: `rm -rf "$DIR"`, `$(...)`, `xargs rm`, `Remove-Item $_` |
+| `delete-unknown` | ask | A recursive delete of something only known when it runs: `rm -rf "$DIR"`, `$(...)`, `xargs rm -r`, `Remove-Item $_`, `Get-ChildItem ... \| Remove-Item` |
 | `bulk-delete` | ask | A recursive or wildcard delete of more files than `guard.bulk_delete_files` (default 100), counted on disk; folders tools rebuild (`node_modules`, `.venv`, `build`, `dist`, caches) are not counted |
 | `write-protected` | deny | Writing in Windows, Program Files or Prohori's data (also `.prohori` in your home folder: the breaker's record and the staging folder) |
 | `write-sensitive` | ask | Writing in a key folder, a `.git` folder (hooks, config) or a `protected_paths` folder |
-| `read-keys` | ask | Reading a key folder or token file |
+| `read-keys` | ask | Reading or packing (`tar`, `zip`, `7z`, `Compress-Archive`) a key folder, token file or browser profile (Chrome, Edge, Brave, Firefox); inline code (`python -c`) that names one |
 | `guard-wiring` | ask | Changing or deleting a Claude Code settings file, which holds this hook |
 | `history-rewrite` | deny | `git push --force`, `-f`, `+branch`, `--mirror`; `git filter-repo`, `filter-branch` |
 | `history-rewrite` | ask | `git push --force-with-lease` or deleting a remote branch, `reset --hard`, `branch -D`, `checkout -- .`, `restore`, `stash clear`, `reflog expire`, `gc --prune=now`, `update-ref -d` |
 | `outbound` | ask | `git push`, `gh` commands that change something on GitHub, `curl`/`wget`/`Invoke-RestMethod` sending data, email, `scp`, `sftp`, `rsync` to another computer, `ssh`, publishing a package or image |
-| `unsafe-shortcut` | ask | `--no-verify`, `--no-gpg-sign`, certificate checks off (`curl -k`, `--trusted-host`, `strict-ssl false`), `Set-ExecutionPolicy Bypass`, world-writable permissions |
+| `unsafe-shortcut` | ask | `--no-verify`, `--no-gpg-sign`, certificate checks off (`curl -k`, `--trusted-host`, `strict-ssl false`), `Set-ExecutionPolicy Bypass`, world-writable permissions, `git config core.hooksPath` |
 | `protection-off` | deny | Turning off or excluding from Defender, turning the firewall off, stopping or disabling Prohori, Defender, the firewall, Sysmon or the event log service, protection registry keys, `bcdedit` changes, deleting restore points, `prohori service stop` or `uninstall` |
 | `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori service sysmon` |
 | `protection-off` | deny | `prohori guard resume` and `prohori guard purge`: only you end a pause or delete staged files |
@@ -1083,9 +1083,10 @@ deny: refused
 | `new-destination` | deny | The same in the `allowlist` mode, and a `WebFetch` of such a host |
 | `new-destination` | ask | Writing a settings file that redirects later commands' traffic (`.curlrc`, `.npmrc`, `pip.ini`, `.gitconfig`, `~/.ssh/config`, ...) to a host off the list, or from a shell command |
 | `outside-project` | ask | A write or delete outside the agent's [project folder](#the-project-folder), other than temporary folders, package caches and the agents' own folders (`deny` in the policy's `deny` mode) |
+| `persistence` | ask | Making Windows start a program by itself: the registry's `Run` keys, `schtasks /create`, `Register-ScheduledTask`, `sc create`, `New-Service` |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
-| `hidden-command` | ask | What the guard cannot see into: a script piped from a download into a shell (`curl ... \| sh`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
+| `hidden-command` | ask | What the guard cannot see into: anything piped into a shell or interpreter (`curl ... \| sh`, `base64 -d ... \| bash`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
 
 Writes and edits by the file tools (Write, Edit, NotebookEdit) and reads (Read, Grep, Glob) are
 judged by the same path rules. Web fetches are checked only against the network mode. MCP tools

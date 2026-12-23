@@ -32,6 +32,13 @@ KEY_FILES = (
     "%USERPROFILE%\\.pypirc",
     "%USERPROFILE%\\.config\\gh\\hosts.yml",
 )
+#: Browser profiles: saved passwords and sign-in cookies.
+BROWSER_PROFILES = (
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data",
+    "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data",
+    "%APPDATA%\\Mozilla\\Firefox\\Profiles",
+)
 
 #: The folder at the top of another drive where deletes from that drive are staged.
 STAGING_FOLDER = ".prohori-staging"
@@ -227,7 +234,9 @@ class Environment:
         return posixpath.normpath(posixpath.join(self.home, ".prohori"))
 
     def key_paths(self) -> list[str]:
-        return [p for p in map(self._template, KEY_PROTECTED_PATHS + KEY_FILES) if p]
+        return [
+            p for p in map(self._template, KEY_PROTECTED_PATHS + KEY_FILES + BROWSER_PROFILES) if p
+        ]
 
     def extra_paths(self) -> list[str]:
         return [p for p in map(self._template, self.extra_protected) if p]

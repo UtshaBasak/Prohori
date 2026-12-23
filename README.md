@@ -251,14 +251,14 @@ Safety rules, threats covered and recovery are in [docs/ENDPOINT.md](docs/ENDPOI
 
 ### How well the agent guard works
 
-Measured on 96 synthetic attacks and 138 calls of ordinary work, given to the guard as text and never
+Measured on synthetic attacks and calls of ordinary coding work, given to the guard as text and never
 run. "Held-out" attacks were not used to improve the guard:
 
 <!-- agent-guard:start -->
 | | Attacks stopped, seen | Attacks stopped, held-out | Ordinary calls asked about | Ordinary calls refused |
 | --- | --: | --: | --: | --: |
 | First measurement | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
-| Now | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
+| Now | 48 of 50 (96 %) | 29 of 54 (54 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
 <!-- agent-guard:end -->
 
 A stopped attack was refused or put to you as a question. Every miss, with its reason, is listed in
