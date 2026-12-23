@@ -216,6 +216,16 @@ class ResponseEngine:
             return f"no file deleted since {action_id} put files back"
         return None
 
+    def _held_by(self, undo: dict[str, Any] | None) -> str | None:
+        """The action that holds this very process now. Windows counts how often a process was
+        suspended, so holding it twice would keep it frozen after the user's undo."""
+        if undo is None or undo.get("kind") != "resume":
+            return None
+        for record in self.in_effect():
+            if record.undo == undo:
+                return record.id
+        return None
+
     def _note_agent_action(
         self, alert: Alert, action: Action, result: Result, ttl: timedelta = DEFAULT_TTL
     ) -> None:
@@ -277,6 +287,10 @@ class ResponseEngine:
         base = {"id": id_, "action": action.value, "alert": alert.id, "rule": alert.detector_id}
         try:
             plan = PLANS[action](self.context, alert, id_, now + ttl)
+            if (held := self._held_by(plan.undo)) is not None:
+                return Result(
+                    action, Status.SKIPPED, "", f"{plan.target} is frozen already ({held})"
+                )
         except RefusedError as refused:
             written = self.audit.append(
                 "action", base | {"phase": Phase.REFUSED.value, "error": str(refused)}

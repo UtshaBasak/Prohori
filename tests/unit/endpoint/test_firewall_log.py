@@ -103,7 +103,7 @@ def test_a_computer_that_tries_many_ports_is_alerted_and_blocked_for_a_while(rig
     assert rig.machine.firewall_rules() == []
 
 
-@pytest.mark.parametrize("address", ["192.168.1.1", "fe80::1"])
+@pytest.mark.parametrize("address", ["192.0.2.1", "fe80::1"])
 def test_the_router_is_alerted_and_never_blocked(rig: Rig, address: str) -> None:
     rig.write(*(line(address, port) for port in range(100, 120)))
     assert [a["rule"] for a in rig.alerts()] == ["PRH-SPREAD-004"]

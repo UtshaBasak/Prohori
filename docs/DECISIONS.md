@@ -5236,6 +5236,7 @@ ending it cannot be taken back.
 - **The answer is not remembered,** unlike for a downloaded program: the program is PowerShell or another part of Windows, and
   letting one command run must not allow the next. A standing exception is an allow entry, with an end date.
 - **Not in the default policy.** Developers and administrators meet these alerts in ordinary work.
+- **Held once.** Windows counts suspensions, so a second alert about a frozen program does nothing; else one undo would not let it go.
 
 **Consequences.** A live test on a Windows runner freezes a harmless hidden command and a harmless script, and lets both go. A
 command that ends within the first second is only alerted.

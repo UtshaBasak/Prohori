@@ -119,7 +119,7 @@ class FakeOS:
         self._now = start.astimezone(UTC)
         self.host = host
         #: The router and DNS servers; a test may set others.
-        self.essentials: frozenset[str] = frozenset({"192.168.1.1"})
+        self.essentials: frozenset[str] = frozenset({"192.0.2.1"})
         self.calls: list[Call] = []
         self._processes: dict[int, ProcessEntry] = {}
         self._protected: set[int] = set()

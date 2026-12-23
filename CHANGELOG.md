@@ -42,6 +42,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Suspend and ask (ADR-0118): a documented playbook freezes what the PRH-EXEC-* rules notice until you decide. Endpoint
   scenarios can run a PowerShell script (`run_script`).
 
+### Fixed
+
+- A program that two alerts concern is frozen once, so that one undo lets it run again.
+
 ### Changed
 
 - The README shows more badges: SonarCloud quality gate and coverage, live Windows tests, GitGuardian, Prowler, SBOM,
