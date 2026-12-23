@@ -2473,7 +2473,8 @@ prohori respond undo act-42     # let it run on (administrator prompt)
 - **Each start is asked about again.** An answer is for this one process; a program that should always run needs an `allow`
   entry.
 - **It ran for a moment.** The sensors have to see the start or the script first, so a very short command is over before the
-  hold. Prohori adds to Microsoft Defender and does not replace it.
+  hold. In the live test on a Windows runner with Sysmon a hidden command was frozen 0.5 seconds after its start, and a
+  script 1.0 second after the start of its PowerShell (one run each). Prohori adds to Microsoft Defender and does not replace it.
 - **Without Sysmon,** Windows logs command lines and full scripts only when that is switched on; `prohori checkup` says
   whether it is.
 
