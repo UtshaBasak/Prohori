@@ -84,6 +84,9 @@ PROCESS_ENTITIES = (
     "process.parent.name",
 )
 
+#: Copied too for a rule with ``names_item``: the file or registry value a playbook can undo.
+ITEM_ENTITIES = ("registry.path", "file.path")
+
 _SCORES = {Severity.LOW: 25.0, Severity.MEDIUM: 50.0, Severity.HIGH: 75.0, Severity.CRITICAL: 100.0}
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -202,7 +205,11 @@ class _StatelessEvaluator(_Evaluator):
         if not self.rule.matches_filter(event):
             return []
         entities = {}
-        for path in ENTITY_FIELDS + (PROCESS_ENTITIES if self.rule.meta.names_process else ()):
+        meta = self.rule.meta
+        more = (PROCESS_ENTITIES if meta.names_process else ()) + (
+            ITEM_ENTITIES if meta.names_item else ()
+        )
+        for path in ENTITY_FIELDS + more:
             value = get_field(event, path)
             if value is not None:
                 entities[path] = str(value)

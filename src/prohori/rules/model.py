@@ -260,6 +260,8 @@ class RuleMeta(BaseModel):
     timezone: Annotated[str, Field(max_length=64), AfterValidator(_timezone)] = "UTC"
     #: The alert names the event's process (id, program), so that a playbook can act on it.
     names_process: bool = False
+    #: The alert names the event's file or registry value, so that a playbook can act on it.
+    names_item: bool = False
     references: Annotated[
         list[Annotated[str, Field(pattern=r"^https?://\S+$", max_length=500)]],
         Field(max_length=32),
@@ -267,8 +269,9 @@ class RuleMeta(BaseModel):
 
     @model_validator(mode="after")
     def _one_event(self) -> Self:
-        if self.names_process and self.detection.keys() & {"aggregate", "sequence"}:
-            msg = "names_process is for rules about a single event, not aggregate or sequence"
+        named = self.names_process or self.names_item
+        if named and self.detection.keys() & {"aggregate", "sequence"}:
+            msg = "names_process and names_item are for a single event, not aggregate or sequence"
             raise ValueError(msg)
         return self
 

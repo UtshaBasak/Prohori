@@ -31,6 +31,7 @@ targets, the policy file and how to recover.
 - [AI-agent guard](#ai-agent-guard)
 - [Browser extensions](#browser-extensions)
 - [Suspicious programs and scripts](#suspicious-programs-and-scripts)
+- [What starts by itself](#what-starts-by-itself)
 - [Ransomware](#ransomware)
 - [The vault](#the-vault)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
@@ -2481,6 +2482,32 @@ prohori respond undo act-42     # let it run on (administrator prompt)
   script 1.0 second after the start of its PowerShell (one run each). Prohori adds to Microsoft Defender and does not replace it.
 - **Without Sysmon,** Windows logs command lines and full scripts only when that is switched on; `prohori checkup` says
   whether it is.
+
+## What starts by itself
+
+Malware wants to survive a restart (S1.7, S1.11). The service compares every half hour what starts by itself (step 65a, ADR-0124):
+the Run keys, Startup folders, scheduled tasks and services, the programs of Windows' sign-in, and programs that Windows starts in
+place of others. Its first look is the baseline. A new or changed entry is PRH-WIN-021 (high) when it starts a script or
+a hidden command, starts a program nobody vouches for from a folder any program may write to, or takes the place of a
+program of Windows. Ordinary ones, as updaters make all the time, are only listed: `prohori startup list --new`.
+
+**To have such an entry switched off until you decide:**
+
+```yaml
+mode: enforce
+playbooks:
+  - id: startup
+    when: {rule: PRH-WIN-021}
+    do: [disable_persistence]
+    mode: enforce
+```
+
+- **`prohori respond undo ID` puts it back** exactly as it was. A Run entry is taken out of the registry with a copy; a file in a
+  Startup folder goes to the quarantine.
+- **Scheduled tasks and services are alerted, not switched off yet.** Use Task Scheduler or `services.msc`.
+- **On one developer's PC** none of 434 entries was odd.
+- **Not covered:** what a shortcut in a Startup folder starts, WMI subscriptions, drivers, and other users of the PC than the one who
+  installed the service. An entry that comes and goes between two looks is missed.
 
 ## Ransomware
 

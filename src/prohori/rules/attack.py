@@ -64,6 +64,10 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1046": Technique("Network Service Discovery", ("attack.discovery",)),
     "attack.t1047": Technique("Windows Management Instrumentation", ("attack.execution",)),
     "attack.t1048": Technique("Exfiltration Over Alternative Protocol", ("attack.exfiltration",)),
+    "attack.t1053.005": Technique(
+        "Scheduled Task",
+        ("attack.execution", "attack.persistence", "attack.privilege_escalation"),
+    ),
     "attack.t1055": Technique(
         "Process Injection", ("attack.stealth", "attack.privilege_escalation")
     ),

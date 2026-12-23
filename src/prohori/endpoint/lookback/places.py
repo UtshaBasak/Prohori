@@ -31,6 +31,10 @@ class Place(StrEnum):
     STARTUP = "startup-folder"
     TASK = "task"
     SERVICE = "service"
+    #: The program Windows starts for you at sign-in, when it is not the usual one.
+    WINLOGON = "sign-in-program"
+    #: A program that Windows starts instead of another one.
+    DEBUGGER = "in-front-of"
 
 
 PLACE_WORDS = {
@@ -38,6 +42,8 @@ PLACE_WORDS = {
     Place.STARTUP: "at sign-in (Startup folder)",
     Place.TASK: "as a scheduled task",
     Place.SERVICE: "as a service",
+    Place.WINLOGON: "at sign-in, in place of Windows' own program",
+    Place.DEBUGGER: "whenever this program is started, in its place",
 }
 
 
@@ -49,6 +55,14 @@ class Autostart:
     name: str
     #: The whole command, with ``%VARIABLES%`` replaced.
     command: str
+    #: The registry value or file that holds it, where there is one.
+    item: str = ""
+
+
+class Oddity(StrEnum):
+    HIDDEN = "hidden"
+    UNSIGNED = "unsigned"
+    REPLACED = "replaced"
 
 
 @dataclass
@@ -104,16 +118,28 @@ def _stem(path: str) -> str:
     return re.sub(r"\.\w+$", "", path.replace("/", "\\").rsplit("\\", 1)[-1]).lower()
 
 
+def oddity(entry: Autostart, signature: Callable[[str], Signature]) -> Oddity | None:
+    """Why an entry is worth a look, if it is."""
+    if entry.place in {Place.WINLOGON, Place.DEBUGGER}:
+        return Oddity.REPLACED
+    program = program_of(entry.command)
+    if _hides(program, entry.command):
+        return Oddity.HIDDEN
+    if OPEN_PLACE.match(program) and signature(program) is not Signature.VALID:
+        return Oddity.UNSIGNED
+    return None
+
+
 def judge(places: Places, signature: Callable[[str], Signature]) -> list[Finding]:
     """What is worth a look; ``signature`` checks a program's signature."""
     hidden, unsigned = [], []
     for entry in places.autostarts:
-        program = program_of(entry.command)
+        reason = oddity(entry, signature)
         line = f"{entry.name} ({PLACE_WORDS[entry.place]}): {entry.command[:200]}"
-        if _hides(program, entry.command):
-            hidden.append(line)
-        elif OPEN_PLACE.match(program) and signature(program) is not Signature.VALID:
+        if reason is Oddity.UNSIGNED:
             unsigned.append(line)
+        elif reason is not None:
+            hidden.append(line)
     findings = []
     if hidden:
         findings.append(

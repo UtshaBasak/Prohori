@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-021
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-startup
+  event.category: process
+cases:
+  - name: the service's event alerts and names the registry value
+    expect: {alerts: 1, entities: [{registry.path: 'HKU\S-1-5-21-1\Software\Microsoft\Windows\CurrentVersion\Run\Helper'}]}
+    events:
+      - {event.action: prohori.startup.added, registry.path: 'HKU\S-1-5-21-1\Software\Microsoft\Windows\CurrentVersion\Run\Helper'}
+  - name: other events do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: process.created, process.name: a.exe}

@@ -65,6 +65,7 @@ from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.os import OperatingSystem, OSActionError
+from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import (
     DEFAULT_POLICY,
@@ -75,7 +76,14 @@ from prohori.endpoint.policy import (
 )
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled
-from prohori.endpoint.service import agentwatch, downloads, extensionwatch, trust, vaultwatch
+from prohori.endpoint.service import (
+    agentwatch,
+    downloads,
+    extensionwatch,
+    startupwatch,
+    trust,
+    vaultwatch,
+)
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.checkups import Checkups
@@ -92,6 +100,7 @@ from prohori.endpoint.service.protocol import (
     Response,
 )
 from prohori.endpoint.service.scripthosts import name_script_hosts
+from prohori.endpoint.service.startupwatch import StartupWatch
 from prohori.endpoint.service.trust import TrustWatch
 from prohori.endpoint.service.vaultwatch import VaultWatch
 from prohori.endpoint.vault import Settings, Vault
@@ -166,6 +175,9 @@ class CommandError(Exception):
         self.code = code
 
 
+AnyLooks = Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch
+
+
 class ServiceCore:
     """Runs on ``machine``, records in ``audit``, follows the policy in ``policy_file``."""
 
@@ -189,6 +201,8 @@ class ServiceCore:
         extensions_options: dict[str, Any] | None = None,
         programs: Programs | None = None,
         vault: Vault | None = None,
+        startup: Callable[[], startupwatch.Look] | None = None,
+        startup_signature: Callable[[str], Signature] | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -277,6 +291,18 @@ class ServiceCore:
                 **(extensions_options or {}),
             )
             self.extension_watch.load(read_records(audit.directory))
+        self.startup_watch: StartupWatch | None = None
+        if startup is not None:
+            self.startup_watch = StartupWatch(
+                startup,
+                self._record_startup,
+                self.feed,
+                self.lock,
+                machine.now,
+            )
+            if startup_signature is not None:
+                self.startup_watch.signature = startup_signature
+            self.startup_watch.load(read_records(audit.directory))
         #: Protected copies of the folders the policy names (step 64c); ``None`` turns it off.
         self.vault_watch: VaultWatch | None = None
         if vault is not None:
@@ -322,6 +348,9 @@ class ServiceCore:
         """What the policy in force says now."""
         return self.path.policy.vault
 
+    def _record_startup(self, data: dict[str, Any]) -> str:
+        return self.audit.append(startupwatch.RECORD_KIND, data).time
+
     def _record_vault(self, data: dict[str, Any]) -> str:
         return self.audit.append(vaultwatch.RECORD_KIND, data).time
 
@@ -332,9 +361,17 @@ class ServiceCore:
         return self.audit.append(downloads.RECORD_KIND, data).time
 
     @property
-    def _looks(self) -> tuple[Checkups | AgentWatch | ExtensionWatch | VaultWatch, ...]:
+    def _looks(
+        self,
+    ) -> tuple[Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch, ...]:
         """Everything the service looks at by itself."""
-        every = (self.checkups, self.agent_watch, self.extension_watch, self.vault_watch)
+        every = (
+            self.checkups,
+            self.agent_watch,
+            self.extension_watch,
+            self.startup_watch,
+            self.vault_watch,
+        )
         return tuple(runs for runs in every if runs is not None)
 
     def _verify_audit(self) -> Report:
@@ -430,6 +467,8 @@ class ServiceCore:
             self.agent_watch.tick(now)
         if self.extension_watch is not None:
             self.extension_watch.tick(now)
+        if self.startup_watch is not None:
+            self.startup_watch.tick(now)
         if self.vault_watch is not None:
             self.vault_watch.every = self.vault_settings().every
             self.vault_watch.tick(now)
@@ -824,6 +863,12 @@ def _cmd_extensions_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # n
         raise CommandError(ErrorCode.FAILED, str(error)) from None
 
 
+def _cmd_startup(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    if core.startup_watch is None:
+        raise CommandError(ErrorCode.FAILED, "this service does not look at what starts by itself")
+    return core.startup_watch.status()
+
+
 def _cmd_vault(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     if core.vault_watch is None:
         raise CommandError(ErrorCode.FAILED, "this service has no vault")
@@ -859,4 +904,5 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "extensions_run": (_cmd_extensions_run, False),
     "downloads": (_cmd_downloads, False),
     "vault": (_cmd_vault, False),
+    "startup": (_cmd_startup, False),
 }

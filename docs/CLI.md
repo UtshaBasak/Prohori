@@ -41,6 +41,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori decoys place` / `list` / `remove`](#prohori-decoys) | Hidden decoy files that give ransomware away |
+| [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
 | [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
 | [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
@@ -152,7 +153,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 89 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 90 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -613,6 +614,17 @@ itself, which only administrators may do: open the terminal with "Run as adminis
 each file below its drive letter, and replaces nothing; `--under` takes only one folder or file. Exit codes: 0; 2 when the run or
 folder is wrong, the vault may not be opened, or a file could not be written; 1 without the service (`status`).
 See [ENDPOINT.md](ENDPOINT.md#the-vault).
+
+## `prohori startup`
+
+```text
+prohori startup list [--new] [--odd] [--output table|json]
+```
+
+The programs, scripts, scheduled tasks and services that start by themselves, as the Prohori service saw them last, the newest
+first. `--new` leaves out what was there at its first look, `--odd` shows only what is worth a look. Exit codes: 0; 1 without the
+service. Without the service, `prohori check-pc` judges the same places once. See
+[ENDPOINT.md](ENDPOINT.md#what-starts-by-itself).
 
 ## `prohori downloads`
 
