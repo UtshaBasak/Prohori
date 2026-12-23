@@ -5097,3 +5097,21 @@ nobody can read them without knowing event numbers.
 
 **Consequences.** Without administrator rights the security log, and so sign-ins, are missing; the answer says so. The places
 where attackers hide are part B; a report in Bangla and a bundle for a helper are part C.
+
+## ADR-0112: The places where attackers hide (step 60, part B)
+
+**Context.** What starts by itself survives a restart, so malware puts itself there. A PC has hundreds of such entries, and a
+list of them helps nobody who does not know Windows.
+
+**Decision.**
+
+- **Only entries with a reason a reader can follow are told:** a hidden command or a script that starts by itself, or a program
+  without a trusted signature where any program may write. An unsigned program in `Program Files` is not: writing there takes
+  administrator rights.
+- **Always "worth a look".** What is there now does not say who put it there.
+- **Reading is apart from judging,** so the judgement is tested with made-up entries. Tasks are read through `schtasks /query
+  /xml`, whose XML is the same in every language, and never through a task's own files.
+- **Sites sent nowhere in the hosts file are left alone,** as ad blockers do that, except for Windows' and Defender's updates.
+
+**Consequences.** Malware with a stolen signature, or that gained administrator rights and settled in Windows' own folders, is not
+noticed here.

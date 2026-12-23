@@ -14,6 +14,7 @@ from prohori.cli import app, check_pc
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.lookback import logs
 from prohori.endpoint.lookback.logs import Verdict, look_back
+from prohori.endpoint.lookback.places import Places
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.sensors.channels import SECURITY_CHANNEL, Channel
 from prohori.endpoint.sensors.hub import ChannelState, RenderedEvent, SubscribeError, time_of
@@ -190,6 +191,7 @@ def test_unreadable_records_are_skipped(history: FakeHistory) -> None:
 
 def test_the_command(history: FakeHistory, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(check_pc, "open_history", lambda: history)
+    monkeypatch.setattr(check_pc, "read_places", Places)
     now = datetime.now(UTC)
     fine = runner.invoke(app, ["check-pc", "--days", "7"])
     assert fine.exit_code == 0, fine.output

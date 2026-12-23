@@ -14,6 +14,7 @@ import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -346,3 +347,31 @@ def test_the_look_back_reads_windows_logs() -> None:
     states = {c.log: c.state for c in report.coverage}
     assert states["Security"] is ChannelState.READING
     assert states["System"] is ChannelState.READING
+
+
+def test_the_places_are_read() -> None:
+    """Step 60b: every place can be read by an administrator, and a harmless entry planted in the
+    user's Run key is found. It names a file that does not exist, and is removed again."""
+    import importlib
+
+    from prohori.endpoint.lookback import places, places_windows
+    from prohori.endpoint.os.provenance import check_signature
+
+    winreg: Any = importlib.import_module("winreg")  # typed on Windows only
+    name = f"ProhoriPlaces{os.getpid()}"
+    run = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, run, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, name, 0, winreg.REG_SZ, r"C:\ProgramData\prohori-nothing.exe")
+    try:
+        started = time.monotonic()
+        found = places_windows.read()  # type: ignore[attr-defined,unused-ignore]
+        findings = places.judge(found, check_signature)
+        print(f"places: {time.monotonic() - started:.1f} s, {len(found.autostarts)} entries")
+    finally:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, run, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key, name)
+    for finding in findings:
+        print(f"  {finding.kind} {finding.count} {finding.examples}")
+    assert found.not_read == {}
+    unsigned = next(f for f in findings if f.kind == "unsigned-autostart")
+    assert any(name in text for text in unsigned.examples)

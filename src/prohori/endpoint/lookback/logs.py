@@ -60,8 +60,9 @@ class Finding:
     #: What it can mean, the harmless causes included, and what to do.
     advice: str
     count: int
-    first: datetime
-    last: datetime
+    #: When, for what a log recorded; ``None`` for what is so now.
+    first: datetime | None = None
+    last: datetime | None = None
     examples: tuple[str, ...] = ()
 
 
@@ -86,6 +87,15 @@ class Report:
     until: datetime
     findings: list[Finding] = field(default_factory=list)
     coverage: list[Coverage] = field(default_factory=list)
+    #: Other places looked at (step 60b), and why some could not be read.
+    places: tuple[str, ...] = ()
+    not_read: dict[str, str] = field(default_factory=dict)
+
+    def sort(self) -> None:
+        """The most serious first, then the most recent."""
+        self.findings.sort(
+            key=lambda f: (-f.verdict.rank, -(f.last.timestamp() if f.last else 0.0))
+        )
 
     @property
     def verdict(self) -> Verdict:
@@ -203,7 +213,7 @@ def look_back(
     engine = RuleEngine(known, reference_time=now, ordered=True)
     alerts = list(engine.run(events))
     report.findings = [*_from_alerts(alerts), *_from_events(events)]
-    report.findings.sort(key=lambda f: (-f.verdict.rank, -f.last.timestamp()))
+    report.sort()
     return report
 
 
