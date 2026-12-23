@@ -82,7 +82,7 @@ def test_the_hook_asks_and_reports_it() -> None:
     assert judged is not None
     assert judged.verdict is Verdict.ASK
     assert "imitated-site" in judged.reason
-    assert "paypal.com" in judged.reason
+    assert "the name looks the same as paypal.com and is not it" in judged.reason
     assert sent[-1]["verdict"] == "ask"
     payload["tool_input"] = {"url": "https://docs.python.org/3/"}
     assert hook_judge(payload, ctx) is None
