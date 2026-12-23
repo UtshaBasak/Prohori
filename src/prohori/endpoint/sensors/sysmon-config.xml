@@ -27,9 +27,14 @@
     <RuleGroup name="network connections (3)" groupRelation="or">
       <NetworkConnect onmatch="exclude" />
     </RuleGroup>
-    <RuleGroup name="off (5, 6)" groupRelation="or">
+    <RuleGroup name="off (5)" groupRelation="or">
       <ProcessTerminate onmatch="include" />
-      <DriverLoad onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="drivers without a valid signature (6)" groupRelation="or">
+      <DriverLoad onmatch="include">
+        <Signed condition="is">false</Signed>
+        <SignatureStatus condition="is">Revoked</SignatureStatus>
+      </DriverLoad>
     </RuleGroup>
     <RuleGroup name="unsigned libraries (7)" groupRelation="or">
       <ImageLoad onmatch="include">
@@ -79,6 +84,8 @@
         <TargetObject condition="contains">\Winlogon\</TargetObject>
         <TargetObject condition="contains">\Windows Defender\</TargetObject>
         <TargetObject condition="contains">\Control\Lsa\</TargetObject>
+        <TargetObject condition="contains">\shell\open\command</TargetObject>
+        <TargetObject condition="contains">\shell\runas\command</TargetObject>
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup name="off (15, 17, 18, 19, 20, 21)" groupRelation="or">

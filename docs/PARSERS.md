@@ -478,6 +478,7 @@ exist at all is up to the Sysmon configuration, so a missing event type is never
 | ----- | -------------- | -------- | ------ |
 | 1 | `process.created` | `process` | `process.pid`, `.name`, `.executable`, `.command_line`, `.hash` (the SHA-256 in `Hashes`), `.integrity_level`; `process.parent.*`; `extra.original_file_name`, `extra.current_directory`, `extra.hashes`, `extra.description`, `extra.company`, `extra.product` |
 | 3 | `network.connection` | `network` | `process.*`, `source.ip`, `destination.ip`, `.port`, `.domain`, `extra.transport`, `extra.source_port` |
+| 6 | `driver.loaded` (from 1.6) | `process` | `file.path` (the driver), `extra.signed`, `extra.signature`, `extra.signature_status` |
 | 7 | `process.image_loaded` | `process` | `process.*`, `file.path` (the DLL), `extra.signed`, `extra.signature` |
 | 8 | `process.remote_thread_created` | `process` | `process.*` (the source), `extra.target_image`, `extra.target_name`, `extra.start_module` |
 | 10 | `process.accessed` | `process` | `process.*` (the source), `extra.target_name`, `extra.granted_access`, `extra.call_trace` (first 1,024 characters) |

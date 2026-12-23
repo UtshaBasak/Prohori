@@ -131,6 +131,7 @@ def test_every_logged_event_type_is_one_prohori_maps() -> None:
     ids = {
         "ProcessCreate": {1},
         "NetworkConnect": {3},
+        "DriverLoad": {6},
         "ImageLoad": {7},
         "CreateRemoteThread": {8},
         "ProcessAccess": {10},

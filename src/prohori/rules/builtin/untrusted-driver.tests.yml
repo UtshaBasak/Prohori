@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up drivers.
+rule: PRH-DRV-001
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: driver.loaded
+  host: ws01.corp.example
+cases:
+  - name: an unsigned driver and one with a withdrawn signature alert
+    expect: {alerts: 2}
+    events:
+      - {extra.signed: 'false', file.path: 'C:\Windows\Temp\x.sys'}
+      - {extra.signed: 'true', extra.signature_status: Revoked, file.path: 'C:\Windows\System32\drivers\old.sys'}
+
+  - name: signed drivers and unsigned libraries do not alert
+    expect: {alerts: 0}
+    events:
+      - {extra.signed: 'true', extra.signature_status: Valid, file.path: 'C:\Windows\System32\drivers\disk.sys'}
+      - {event.action: process.image_loaded, extra.signed: 'false', file.path: 'C:\Tools\x.dll'}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>6</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ImageLoaded">C:\Windows\Temp\x.sys</Data><Data Name="Hashes">SHA256=abababababababababababababababababababababababababababababababab</Data><Data Name="Signed">false</Data><Data Name="Signature">-</Data><Data Name="SignatureStatus">Unavailable</Data></EventData></Event>'

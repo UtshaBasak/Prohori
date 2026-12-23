@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Four rules about what PowerShell scripts do, PRH-EXEC-008 to PRH-EXEC-011 (ADR-0117): code run straight from the
   internet, disguised scripts, programs loaded into memory, and tampering with Windows' protection. In the Prohori
   service their alerts name the process that ran the script.
+- Four rules about programs that take more rights than they were given (ADR-0119): PRH-PRIV-001 (SYSTEM from a user's
+  program), PRH-PRIV-002 (the administrator prompt bypassed), PRH-INJ-001 (code run inside another program) and PRH-DRV-001
+  (a driver without a valid signature). They need Sysmon; apply its new configuration with `prohori service sysmon --install`.
 - Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
   older rules are unchanged.
 

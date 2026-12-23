@@ -125,6 +125,22 @@ class TestSysmonMapping:
         ("event_id", "data", "action", "category", "field", "value"),
         [
             (
+                6,
+                {"ImageLoaded": "C:\\Windows\\Temp\\x.sys", "Signed": "false"},
+                "driver.loaded",
+                "process",
+                "extra.signed",
+                "false",
+            ),
+            (
+                1,
+                {"Image": PS, "User": "NT AUTHORITY\\SYSTEM", "ParentUser": "CORP\\amina"},
+                "process.created",
+                "process",
+                "extra.parent_user",
+                "amina",
+            ),
+            (
                 7,
                 {"Image": PS, "ImageLoaded": "C:\\Windows\\System32\\dbghelp.dll"},
                 "process.image_loaded",
@@ -248,7 +264,7 @@ class TestSysmonMapping:
         assert get_field(event, "process.hash") is None  # Hashes describe a file here
 
     def test_unmapped_sysmon_ids_are_skipped(self) -> None:
-        events, stats = parse(beat(6, {"ImageLoaded": "x.sys"}), beat(255, {}))
+        events, stats = parse(beat(5, {"Image": "x.exe"}), beat(255, {}))
         assert (events, stats.skipped) == ([], 2)
 
     def test_missing_fields_are_unset_not_errors(self) -> None:
@@ -317,11 +333,11 @@ class TestSysmonMapping:
         events = list(
             WindowsSecurityParser().parse_file(SAMPLES / "windows-sysmon.jsonl", stats=stats)
         )
-        assert (stats.errors, stats.skipped, len(events)) == (0, 1, 21)
+        assert (stats.errors, stats.skipped, len(events)) == (0, 0, 22)
 
     @settings(max_examples=300)
     @given(
-        st.sampled_from([1, 3, 7, 8, 10, 11, 12, 13, 14, 22, 23, 26]),
+        st.sampled_from([1, 3, 6, 7, 8, 10, 11, 12, 13, 14, 22, 23, 26]),
         st.dictionaries(
             st.sampled_from(
                 [

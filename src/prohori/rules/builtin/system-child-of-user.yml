@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-PRIV-001
+title: A user's program started another one as SYSTEM
+status: experimental
+severity: high
+description: >-
+  A program that ran under an ordinary or a service account started one with the rights of Windows
+  itself (SYSTEM). Windows' own service programs do that; other programs normally cannot, not even
+  after the administrator prompt. It is what a successful attack on Windows' rights looks like.
+  Needs Sysmon, which records the account of the parent program.
+author: Prohori
+tags: [attack.privilege_escalation, attack.t1068, attack.t1134.002]
+logsource: {category: process}
+names_process: true
+detection:
+  as_system:
+    event.action: process.created
+    process.integrity_level: system
+    extra.parent_user|exists: true
+  same_account:
+    user.name|fieldref: extra.parent_user
+  routine:
+    process.parent.executable|re: '^c:\\windows\\system32\\(svchost|services|wininit|winlogon|smss|wbem\\wmiprvse)\.exe$'
+  condition: as_system and not same_account and not routine
+falsepositives:
+  - Administration tools that start a program as SYSTEM on purpose
+response: runbooks/system-child-of-user.md

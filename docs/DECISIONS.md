@@ -5239,3 +5239,21 @@ ending it cannot be taken back.
 
 **Consequences.** A live test on a Windows runner freezes a harmless hidden command and a harmless script, and lets both go. A
 command that ends within the first second is only alerted.
+
+## ADR-0119: Injection, privileges and drivers (step 63, part A)
+
+**Context.** An attack that uses an unknown hole has no known file, but it has to do something with it: run inside another
+program, become SYSTEM, or load a driver.
+
+**Decision.**
+
+- **Four rules on Sysmon events,** in families of their own (`PRH-PRIV-*`, `PRH-INJ-*`, `PRH-DRV-*`), so that a policy can treat them
+  apart. Freezing something that debugs or protects other programs needs more care than freezing a shell.
+- **The parent's account,** which Sysmon records since version 13.30, tells who gained SYSTEM. Names of accounts are translated
+  in Windows, so they are compared with each other and not with a list.
+- **Two more things in the Sysmon configuration:** drivers without a valid signature, and commands written for opening files
+  and settings. Both are rare, so the log grows hardly at all.
+- **Reading a browser's memory is not logged.** It would be many events a second. Theft from browsers is the subject of step 69.
+
+**Consequences.** Without Sysmon only a part of PRH-PRIV-002 works. An installed Sysmon keeps its old configuration until the
+owner applies the new one.

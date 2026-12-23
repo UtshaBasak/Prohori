@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up programs.
+rule: PRH-INJ-001
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.remote_thread_created
+  process.name: tool.exe
+  process.executable: 'C:\Users\me\AppData\Local\Temp\tool.exe'
+  host: ws01.corp.example
+cases:
+  - name: a thread in a browser alerts and names the process that made it
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: tool.exe}]}
+    events:
+      - {process.pid: 4242, extra.target_name: chrome.exe}
+
+  - name: a library loaded into any program alerts
+    expect: {alerts: 1}
+    events:
+      - {extra.target_name: notepad.exe, extra.start_function: LoadLibraryW}
+
+  - name: what Windows, Defender, browsers and debuggers of other programs do does not alert
+    expect: {alerts: 0}
+    events:
+      - {extra.target_name: explorer.exe, process.name: csrss.exe, process.executable: 'C:\Windows\System32\csrss.exe'}
+      - {extra.target_name: chrome.exe, process.name: chrome.exe, process.executable: 'C:\Program Files\Google\Chrome\Application\chrome.exe'}
+      - {extra.target_name: lsass.exe, process.name: MsMpEng.exe, process.executable: 'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.1-0\MsMpEng.exe'}
+      - {extra.target_name: myprogram.exe, process.name: vsdbg.exe, extra.start_function: DbgUiRemoteBreakin}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>8</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="SourceProcessId">4242</Data><Data Name="SourceImage">C:\Users\me\tool.exe</Data><Data Name="TargetProcessId">5000</Data><Data Name="TargetImage">C:\Program Files\Mozilla Firefox\firefox.exe</Data><Data Name="SourceUser">CORP\amina</Data><Data Name="TargetUser">CORP\amina</Data></EventData></Event>'

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: the commands name Notepad.
+rule: PRH-PRIV-002
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  host: ws01.corp.example
+cases:
+  - name: a command written for such a tool alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: tool.exe}]}
+    events:
+      - {event.category: registry, event.action: registry.value_set, process.pid: 4242, process.name: tool.exe, registry.path: 'HKU\S-1-5-21-1-2-3-1001_Classes\ms-settings\shell\open\command\(Default)', registry.data: notepad.exe}
+
+  - name: such a tool starting a shell alerts
+    expect: {alerts: 1}
+    events:
+      - {event.category: process, event.action: process.created, process.name: cmd.exe, process.parent.name: fodhelper.exe}
+
+  - name: ordinary settings and starts do not alert
+    expect: {alerts: 0}
+    events:
+      - {event.category: registry, event.action: registry.value_set, registry.path: 'HKU\S-1-5-21-1-2-3-1001_Classes\.txt\shell\open\command\(Default)'}
+      - {event.category: registry, event.action: registry.value_set, registry.path: 'HKLM\Software\Classes\mscfile\shell\open\command\(Default)'}
+      - {event.category: process, event.action: process.created, process.name: mmc.exe, process.parent.name: eventvwr.exe}
+      - {event.category: process, event.action: process.created, process.name: fodhelper.exe, process.parent.name: SystemSettings.exe}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\cmd.exe</Data><Data Name="CommandLine">cmd.exe</Data><Data Name="User">CORP\amina</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Windows\System32\fodhelper.exe</Data></EventData></Event>'

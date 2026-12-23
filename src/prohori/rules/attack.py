@@ -56,12 +56,22 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1530": Technique("Data from Cloud Storage", ("attack.collection",)),
     "attack.t1648": Technique("Serverless Execution", ("attack.execution",)),
     "attack.t1003.001": Technique("LSASS Memory", ("attack.credential_access",)),
+    "attack.t1014": Technique("Rootkit", ("attack.stealth",)),
     "attack.t1027.010": Technique("Command Obfuscation", ("attack.stealth",)),
     "attack.t1046": Technique("Network Service Discovery", ("attack.discovery",)),
     "attack.t1047": Technique("Windows Management Instrumentation", ("attack.execution",)),
     "attack.t1048": Technique("Exfiltration Over Alternative Protocol", ("attack.exfiltration",)),
+    "attack.t1055": Technique(
+        "Process Injection", ("attack.stealth", "attack.privilege_escalation")
+    ),
+    "attack.t1055.001": Technique(
+        "Dynamic-link Library Injection", ("attack.stealth", "attack.privilege_escalation")
+    ),
     "attack.t1059": Technique("Command and Scripting Interpreter", ("attack.execution",)),
     "attack.t1059.001": Technique("PowerShell", ("attack.execution",)),
+    "attack.t1068": Technique(
+        "Exploitation for Privilege Escalation", ("attack.privilege_escalation",)
+    ),
     "attack.t1071": Technique("Application Layer Protocol", ("attack.command_and_control",)),
     "attack.t1078": Technique(
         "Valid Accounts",
@@ -94,6 +104,9 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1098.007": Technique(
         "Additional Local or Domain Groups", ("attack.persistence", "attack.privilege_escalation")
     ),
+    "attack.t1134.002": Technique(
+        "Create Process with Token", ("attack.stealth", "attack.privilege_escalation")
+    ),
     "attack.t1176.001": Technique("Browser Extensions", ("attack.persistence",)),
     "attack.t1105": Technique("Ingress Tool Transfer", ("attack.command_and_control",)),
     "attack.t1110": Technique("Brute Force", ("attack.credential_access",)),
@@ -120,6 +133,7 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1547.001": Technique(
         "Registry Run Keys / Startup Folder", ("attack.persistence", "attack.privilege_escalation")
     ),
+    "attack.t1548.002": Technique("Bypass User Account Control", ("attack.privilege_escalation",)),
     "attack.t1550.001": Technique("Application Access Token", ("attack.lateral_movement",)),
     "attack.t1556.006": Technique(
         "Multi-Factor Authentication",

@@ -1,4 +1,4 @@
-                                            Rules (79)
+                                            Rules (83)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -99,6 +99,11 @@
 | PRH-AZ-002    | high     | experimental | Azure diagnostic setting  | attack.defense_impairment |
 |               |          |              | or activity log alert     | , attack.t1685,           |
 |               |          |              | deleted                   | attack.t1685.002          |
+| PRH-DRV-001   | high     | experimental | Windows loaded a driver   | attack.privilege_escalati |
+|               |          |              | without a valid signature | on, attack.persistence,   |
+|               |          |              |                           | attack.t1543.003,         |
+|               |          |              |                           | attack.stealth,           |
+|               |          |              |                           | attack.t1014              |
 | PRH-EXEC-001  | high     | experimental | A document reader, mail   | attack.execution,         |
 |               |          |              | or chat program started a | attack.t1204.002,         |
 |               |          |              | script                    | attack.t1059,             |
@@ -170,6 +175,10 @@
 |               |          |              | 2                         |                           |
 | PRH-IDS-003   | low      | experimental | Suricata alert, severity  |                           |
 |               |          |              | 3 or above                |                           |
+| PRH-INJ-001   | high     | experimental | A program ran its code    | attack.stealth,           |
+|               |          |              | inside another program    | attack.privilege_escalati |
+|               |          |              |                           | on, attack.t1055,         |
+|               |          |              |                           | attack.t1055.001          |
 | PRH-NET-001   | medium   | experimental | Port scan from one        | attack.discovery,         |
 |               |          |              | address                   | attack.t1046,             |
 |               |          |              |                           | attack.reconnaissance,    |
@@ -178,6 +187,12 @@
 |               |          |              |                           | attack.t1048              |
 | PRH-NET-003   | low      | experimental | Long outbound connection  | attack.command_and_contro |
 |               |          |              |                           | l, attack.t1071           |
+| PRH-PRIV-001  | high     | experimental | A user's program started  | attack.privilege_escalati |
+|               |          |              | another one as SYSTEM     | on, attack.t1068,         |
+|               |          |              |                           | attack.t1134.002          |
+| PRH-PRIV-002  | high     | experimental | Windows' administrator    | attack.privilege_escalati |
+|               |          |              | prompt was bypassed or    | on, attack.t1548.002      |
+|               |          |              | prepared to be            |                           |
 | PRH-PROC-001  | high     | test         | PowerShell started with   | attack.execution,         |
 |               |          |              | an encoded command        | attack.t1059.001,         |
 |               |          |              |                           | attack.stealth,           |

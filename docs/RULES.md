@@ -115,6 +115,10 @@ verified ATT&CK tags.
 | PRH-EXEC-009 | medium | A PowerShell script was written to hide what it does | a script block with backticks inside words, text from tiny pieces or character numbers, shuffled format strings, or Base64 decoded and run in one line (experimental, from 1.6) |
 | PRH-EXEC-010 | high | A PowerShell script loaded a program into memory | a script block that loads an assembly from bytes, or asks for memory that can be run and starts it (experimental, from 1.6) |
 | PRH-EXEC-011 | high | A PowerShell script tampered with Windows' protection | a script block that switches a part of Defender off, adds an exclusion, or touches the script-scanning or event-tracing interface (experimental, from 1.6) |
+| PRH-PRIV-001 | high | A user's program started another one as SYSTEM | `process.created` at SYSTEM integrity whose parent ran under another account (Sysmon), except under Windows' own service programs (experimental, from 1.6) |
+| PRH-PRIV-002 | high | Windows' administrator prompt was bypassed or prepared to be | a command written to the user's registry where auto-elevated Windows tools look, or a shell started by such a tool (experimental, from 1.6) |
+| PRH-INJ-001 | high | A program ran its code inside another program | a remote thread (Sysmon 8) in a browser, Explorer or a sign-in process, or one that loads a library (experimental, from 1.6) |
+| PRH-DRV-001 | high | Windows loaded a driver without a valid signature | `driver.loaded` (Sysmon 6) unsigned or with a withdrawn signature (experimental, from 1.6) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -155,7 +159,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 79 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 83 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -260,6 +264,18 @@ simulated working day.
 - **Measured on one developer's PC:** 315 different scripts that Windows had recorded there as suspicious raised no alert.
 - **What they miss:** a tool under another name when only 4688 is logged; a script past the first 8,192 characters
   of a part; a program that downloads by itself; PowerShell that saves a file first and starts it with a second command.
+
+### Injection, privilege and driver rules (from 1.6)
+
+PRH-PRIV-001, PRH-PRIV-002, PRH-INJ-001 and PRH-DRV-001 look for a program that takes more rights than it was given (ADR-0119).
+They need Sysmon with Prohori's configuration; run `prohori service sysmon --install` again after an update to apply it. All
+but the driver rule name their process. They are `experimental`: their false alarms on real PCs were not measured.
+
+- **PRH-PRIV-001 compares accounts, not names,** so it works on a Windows in any language. An administrator's program after the
+  prompt runs as that user and is not meant.
+- **PRH-INJ-001** leaves out Windows' own programs, Defender and a program's own processes. Reading the memory of a
+  browser is not logged: browsers and their helpers do it all day.
+- **What they miss:** injection without a new thread, and holes that never start a program.
 
 ### AWS rules (since 1.2)
 

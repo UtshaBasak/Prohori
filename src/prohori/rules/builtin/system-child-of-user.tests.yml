@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up programs.
+rule: PRH-PRIV-001
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  process.name: cmd.exe
+  process.integrity_level: system
+  user.name: SYSTEM
+  host: ws01.corp.example
+cases:
+  - name: a user's program starting a SYSTEM shell alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: cmd.exe}]}
+    events:
+      - {process.pid: 4242, extra.parent_user: amina, process.parent.executable: 'C:\Users\amina\Downloads\tool.exe'}
+
+  - name: a service account's program doing the same alerts
+    expect: {alerts: 1}
+    events:
+      - {extra.parent_user: LOCAL SERVICE, process.parent.executable: 'C:\inetpub\tool.exe'}
+
+  - name: ordinary starts do not alert
+    expect: {alerts: 0}
+    events:
+      - {extra.parent_user: SYSTEM, process.parent.executable: 'C:\Program Files\Updater\updater.exe'}
+      - {extra.parent_user: NETWORK SERVICE, process.parent.executable: 'C:\Windows\System32\wbem\WmiPrvSE.exe'}
+      - {extra.parent_user: amina, process.integrity_level: high, user.name: amina}
+      - {process.parent.executable: 'C:\Users\amina\Downloads\tool.exe'}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\cmd.exe</Data><Data Name="CommandLine">cmd.exe</Data><Data Name="User">NT AUTHORITY\SYSTEM</Data><Data Name="IntegrityLevel">System</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Users\amina\Downloads\tool.exe</Data><Data Name="ParentUser">CORP\amina</Data></EventData></Event>'

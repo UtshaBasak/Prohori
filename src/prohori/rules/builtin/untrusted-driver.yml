@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-DRV-001
+title: Windows loaded a driver without a valid signature
+status: experimental
+severity: high
+description: >-
+  A driver without a signature, or with one that was withdrawn, was loaded into the core of Windows
+  (Sysmon event 6). Code there can hide programs and switch protections off. Windows normally
+  refuses such drivers, so one that loads is unusual.
+author: Prohori
+tags: [attack.privilege_escalation, attack.persistence, attack.t1543.003, attack.stealth, attack.t1014]
+logsource: {category: process}
+detection:
+  loaded:
+    event.action: driver.loaded
+  unsigned:
+    extra.signed: 'false'
+  withdrawn:
+    extra.signature_status: revoked
+  condition: loaded and (unsigned or withdrawn)
+falsepositives:
+  - Driver developers who switched Windows' signature check off
+response: runbooks/untrusted-driver.md
