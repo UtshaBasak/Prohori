@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -306,3 +306,43 @@ def test_windows_accepts_the_isolation_ranges(machine: WindowsOS) -> None:
         assert "127.0.0.1" not in (rules[0].remote_address or "")
     finally:
         machine.remove_firewall_rule(name)
+
+
+def test_the_look_back_reads_windows_logs() -> None:
+    """Step 60a: every log is read or said why not, and a harmless service planted in an odd
+    place is found. The service is never started, and removed again."""
+    from prohori.endpoint.lookback.logs import look_back
+    from prohori.endpoint.scenario import builtin
+    from prohori.endpoint.sensors import winevent
+    from prohori.endpoint.sensors.hub import ChannelState
+
+    history = winevent.WinHistory()  # type: ignore[attr-defined,unused-ignore]
+    name = f"ProhoriLookBack{os.getpid()}"
+    program = Path.home() / "Downloads" / "prohori-nothing.exe"  # there is no such file
+    sc = Path(os.environ["WINDIR"]) / "System32" / "sc.exe"
+    subprocess.run(  # noqa: S603
+        [str(sc), "create", name, "binPath=", str(program), "start=", "demand"],
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            started = time.monotonic()
+            report = look_back(history, builtin(), datetime.now(UTC), days=1)
+            found = [f for f in report.findings if f.kind == "odd-service"]
+            if any(name in text for f in found for text in f.examples):
+                break
+            assert time.monotonic() < deadline, report
+            time.sleep(2)
+    finally:
+        subprocess.run(  # noqa: S603
+            [str(sc), "delete", name], check=False, capture_output=True, timeout=60
+        )
+    print(f"look back: {time.monotonic() - started:.1f} s, {report.verdict}")
+    for coverage in report.coverage:
+        print(f"  {coverage.log}: {coverage.state} {coverage.oldest} {coverage.records} records")
+    states = {c.log: c.state for c in report.coverage}
+    assert states["Security"] is ChannelState.READING
+    assert states["System"] is ChannelState.READING

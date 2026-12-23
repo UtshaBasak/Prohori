@@ -28,6 +28,7 @@ import sys
 import uuid
 import winreg
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any
 from xml.sax.saxutils import quoteattr
 
@@ -38,7 +39,13 @@ import win32event
 import win32evtlog
 
 from prohori.endpoint.sensors.channels import Channel
-from prohori.endpoint.sensors.hub import ChannelState, RenderedEvent, SubscribeError, record_id_of
+from prohori.endpoint.sensors.hub import (
+    ChannelState,
+    RenderedEvent,
+    SubscribeError,
+    record_id_of,
+    time_of,
+)
 
 #: Set by the tests' autouse fixture: no unit test may read the PC's event logs (R8).
 SUBSCRIBE_BLOCKED = False
@@ -204,6 +211,59 @@ class WinEventSource:
         return win32evtlog.EvtSubscribe(
             channel.name, flags, SignalEvent=signal, Query=channel.query, Bookmark=bookmark
         )
+
+
+class WinHistory:
+    """Reads past records of real Windows event logs (step 60a)."""
+
+    def oldest(self, channel: Channel) -> datetime | None:
+        """When the log's oldest record was written, or ``None`` when it is empty."""
+        found = self._records(channel, "*", win32evtlog.EvtQueryForwardDirection, 1)
+        return time_of(found[0].xml) if found else None
+
+    def read(self, channel: Channel, since: datetime, limit: int) -> list[RenderedEvent]:
+        """The newest ``limit`` matching records written since then, the newest first."""
+        moment = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        when = f"TimeCreated[@SystemTime>='{moment}']"
+        chosen = channel.query.removeprefix("*[System[").removesuffix("]]")
+        query = f"*[System[{when}]]" if chosen == "*" else f"*[System[{chosen} and {when}]]"
+        return self._records(channel, query, win32evtlog.EvtQueryReverseDirection, limit)
+
+    @staticmethod
+    def _records(channel: Channel, query: str, order: int, limit: int) -> list[RenderedEvent]:
+        if not channel_enabled(channel.name):
+            msg = "the channel is turned off in Windows"
+            raise SubscribeError(ChannelState.DISABLED, msg)
+        flags = win32evtlog.EvtQueryChannelPath | order
+        found: list[RenderedEvent] = []
+        try:
+            handle = win32evtlog.EvtQuery(channel.name, flags, query, None)
+            try:
+                while len(found) < limit:
+                    wanted = min(_PER_CALL, limit - len(found))
+                    records = _next_records(handle, wanted)
+                    if not records:
+                        break
+                    for record in records:
+                        try:
+                            xml = win32evtlog.EvtRender(record, win32evtlog.EvtRenderEventXml)
+                        finally:
+                            _close(record)
+                        found.append(RenderedEvent(channel.name, record_id_of(xml) or 0, xml))
+            finally:
+                _close(handle)
+        except pywintypes.error as error:
+            raise SubscribeError(_state(error), _message(error)) from None
+        return found
+
+
+def _next_records(handle: Handle, count: int) -> tuple[Handle, ...]:
+    try:
+        return tuple(win32evtlog.EvtNext(handle, count, 5000, 0))
+    except pywintypes.error as error:
+        if error.winerror in _EMPTY:
+            return ()
+        raise
 
 
 def query_works(channel: Channel) -> bool:

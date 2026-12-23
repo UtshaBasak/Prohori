@@ -5078,3 +5078,22 @@ and once somebody clicked it away, nothing asks again.
   another computer would sign in there.
 
 **Consequences.** A held program ran for a moment. Files without the mark are not noticed.
+
+## ADR-0111: Looking back over Windows' own logs (step 60, part A)
+
+**Context.** Somebody with a bad feeling about their PC has no sensors that ran before. Windows does keep records, but
+nobody can read them without knowing event numbers.
+
+**Decision.**
+
+- **The parsers and rules the live sensors use,** on past records. No second set of detections.
+- **Plain words are written for each rule** that can appear, with the honest causes and what to do. A rule without such a
+  text is not used here, so a reader never sees a rule's technical title.
+- **"Signs of an attack" is kept for two rules** whose honest causes are rare. All others are "worth a look", also when the
+  rule's severity is high: a wrong alarm frightens people into harmful steps, such as wiping a healthy PC.
+- **What could not be seen is part of the answer:** each log's state and how far back it goes. Logs that no finding uses are
+  neither read nor mentioned.
+- **The newest 30,000 records of each log at most,** and the answer says when there were more.
+
+**Consequences.** Without administrator rights the security log, and so sign-ins, are missing; the answer says so. The places
+where attackers hide are part B; a report in Bangla and a bundle for a helper are part C.

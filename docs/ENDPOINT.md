@@ -2426,7 +2426,7 @@ prohori downloads check FILE    # where a file came from, and whether it is sign
 - **What you see:** a held program looks frozen, and nothing on the screen says why. `prohori downloads list` does.
 - **One answer per program.** A program is known by its content. Once you let it run, that very file is not asked about
   again; a new version is. A program you do not let go is held again at its next start: end it in Task Manager.
-- **It is held a moment after its start,** not before: the sensors have to see it first. A program that needs only that
+- **It is held a moment after its start,** not before: the sensors have to see it first (1.0 second in the live test). A program that needs only that
   moment is not stopped; it is asked about again when it starts once more. Prohori is no replacement for Microsoft
   Defender or SmartScreen; keep both on.
 - **Honest small tools often have no signature.** Medium and "alert only" are the default for that reason. A signed program
@@ -2442,6 +2442,42 @@ Not covered:
 - A program with the name of one of Windows' own, such as `svchost.exe`: it is alerted, but the response engine
   [never touches](#the-never-touch-list) such names.
 - Programs that were alerted before you added the playbook: they count as seen.
+
+## Has my PC been hacked?
+
+`prohori check-pc` looks back over what Windows recorded by itself, without anything installed beforehand (step 60a,
+ADR-0111), and gives one of three answers: signs of an attack, things worth a look, or nothing suspicious.
+
+```bash
+prohori check-pc              # the last 30 days; use an administrator prompt to include the security log
+prohori check-pc --days 90
+```
+
+```text
+Nothing certain, but there are things worth a look.
+
+Worth a look
+  - Microsoft Defender found malware on this PC (2 times, between 18 December 2026 and 19 December 2026)
+      Example:Test/File
+      Defender normally removes what it finds. Open Windows Security > Virus & threat protection > Protection history, ...
+
+How far back this looks (30 days were asked for)
+  Sysmon: not on this PC
+  Security: not read: needs administrator rights
+  Windows Defender: back to 23 November 2026
+  System: back to 23 November 2026
+```
+
+| Answer | From |
+| ------ | ---- |
+| Signs of an attack | A sign-in that succeeded after many wrong passwords from one place; a program reading Windows' password store (needs Sysmon) |
+| Worth a look | Many wrong passwords, new administrators, an emptied security log, Defender detections, Defender turned off, services running from odd places; with Sysmon or process logging also hidden commands and Office starting a shell |
+
+- **"Nothing suspicious" does not prove that a PC is clean.** Attackers can empty logs, Windows overwrites old records,
+  and it does not record everything. The answer always says how far back each log went.
+- **Honest causes are named,** and only what ordinary use hardly ever causes is called a sign of an attack.
+- It only reads, and nothing leaves your PC. On a development PC it took about 2 seconds without administrator rights.
+- Start-up entries, scheduled tasks, accounts and other places where attackers hide are not looked at yet.
 
 ## Recovery
 

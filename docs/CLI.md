@@ -40,6 +40,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url check URL...`](#prohori-url) | Is this link what it seems? Offline, without opening it |
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
+| [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
@@ -594,6 +595,16 @@ prohori downloads list [-f table|json]
 trusts, and its SHA-256. It does not run the file and asks no server. Exit code `3` for a downloaded file without a
 trusted signature. `list` shows the ones that were started while the Prohori service ran, and the command that lets a
 held one run. See [ENDPOINT.md](ENDPOINT.md#downloaded-programs).
+
+## `prohori check-pc`
+
+```bash
+prohori check-pc [--days N] [-f table|json]
+```
+
+Looks back over what Windows itself recorded (30 days, or as far as Windows kept it) and answers in plain words. Only
+reads, and sends nothing anywhere. In an administrator prompt it also reads the security log. Exit codes: `0` nothing
+suspicious, `3` something was found. See [ENDPOINT.md](ENDPOINT.md#has-my-pc-been-hacked).
 
 ## `prohori enrich`
 

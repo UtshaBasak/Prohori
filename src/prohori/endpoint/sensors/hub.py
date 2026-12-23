@@ -90,6 +90,7 @@ MAX_LIVE_XML = 262_144
 
 _EXECUTION_PID_RE = re.compile(r"<Execution\b[^>]*\bProcessID=['\"](\d{1,10})['\"]")
 _RECORD_ID_RE = re.compile(r"<EventRecordID>\s*(\d{1,20})\s*</EventRecordID>")
+_CREATED_RE = re.compile(r"TimeCreated SystemTime=['\"]([^'\"]+)['\"]")
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,18 @@ def record_id_of(xml: str) -> int | None:
     """The ``EventRecordID`` of a rendered event, or ``None``."""
     found = _RECORD_ID_RE.search(xml)
     return int(found.group(1)) if found else None
+
+
+def time_of(xml: str) -> datetime | None:
+    """When a rendered event was written. Windows writes seven decimals of a second; Python reads
+    six."""
+    found = _CREATED_RE.search(xml)
+    if found is None:
+        return None
+    try:
+        return datetime.fromisoformat(re.sub(r"(\.\d{6})\d*Z?$", r"\1+00:00", found.group(1)))
+    except ValueError:
+        return None
 
 
 class ChannelState(StrEnum):

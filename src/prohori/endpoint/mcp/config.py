@@ -24,6 +24,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint import moving
+
 MODULE = "prohori.endpoint.mcp.run"
 
 
@@ -110,5 +112,5 @@ def wrap_file(
         shutil.copy2(path, backup)
         temp = path.with_name(f".{path.name}.prohori-tmp")
         temp.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        temp.replace(path)
+        moving.replace(temp, path)
     return changes, backup
