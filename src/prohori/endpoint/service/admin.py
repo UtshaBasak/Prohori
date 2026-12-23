@@ -34,21 +34,29 @@ over its pipe and as an administrator, to make (or undo) one fix of the checkup,
 job and reports through the exit code; the command line then reads the outcome from the service.
 Blocking a browser extension (step 58b) is such a fix too.
 
+**Acting at once** (step 61b): ``--admin contain --what cut-off|freeze|set-aside``, with
+``--process PID@TIME`` for each program, asks the running service to do what the user said yes to
+in ``prohori help-me``. ``--admin undo --id ID`` takes one action back.
+
 Everything here is plain logic over a :class:`Control`, so it is tested with a fake one; the real
 one is :class:`prohori.endpoint.service.installer.SystemControl`.
 """
 
 import argparse
+import re
 import subprocess
 import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import IntEnum
 from pathlib import Path
 from typing import Any, Protocol
 
 from prohori.endpoint.extensions.block import find_fix
+from prohori.endpoint.os import ProcessRef
 from prohori.endpoint.sensors.sysmon import Plan, SysmonState, plan, trusted_binary
+from prohori.endpoint.service.contain import Contain
 from prohori.endpoint.service.layout import ServiceState, valid_user_sid
 
 
@@ -70,6 +78,8 @@ class AdminExit(IntEnum):
     SERVICE_STOPPED = 9
     #: A security fix (or its undo) was refused, not accepted by Windows, or failed.
     FIX_NOT_MADE = 10
+    #: The service could not do all of what was asked (or could not take it back).
+    NOT_CONTAINED = 11
     #: Not an exit code of ours: Windows' ERROR_CANCELLED, when the prompt was declined.
     DECLINED = 1223
 
@@ -105,6 +115,7 @@ MESSAGES = {
         "the Prohori service is not running; start it with `prohori service start`"
     ),
     AdminExit.FIX_NOT_MADE: "the change was not made; `prohori checkup fix --list` says why",
+    AdminExit.NOT_CONTAINED: "the Prohori service could not do all of it",
     AdminExit.DECLINED: "the administrator prompt was declined; nothing changed",
 }
 
@@ -161,6 +172,12 @@ class Control(Protocol):
 
     def checkup_fix(self, fix_id: str, *, undo: bool) -> dict[str, Any]:
         """Ask the running service to make (or undo) a fix and wait; the job's result."""
+
+    def contain(self, what: str, processes: Sequence[ProcessRef]) -> list[dict[str, Any]]:
+        """Ask the running service to act at once; one result each, with ``ok``."""
+
+    def undo(self, action_id: str) -> list[dict[str, Any]]:
+        """Ask the running service to take one action back; its result, with ``ok``."""
 
 
 @dataclass
@@ -259,7 +276,42 @@ def checkup_fix(control: Control, fix_id: str | None, *, undo: bool) -> Outcome:
     return Outcome(AdminExit.OK)
 
 
-ACTIONS = ("install", "start", "stop", "uninstall", "sysmon", "checkup-fix")
+def _through_service(control: Control, act: Callable[[], list[dict[str, Any]]]) -> Outcome:
+    state = control.query()
+    if not state.installed:
+        return Outcome(AdminExit.NOT_INSTALLED)
+    if state.state != "running":
+        return Outcome(AdminExit.SERVICE_STOPPED)
+    failed = [r for r in act() if not r.get("ok")]
+    if failed:
+        return Outcome(AdminExit.NOT_CONTAINED, [str(r.get("detail", ""))[:300] for r in failed])
+    return Outcome(AdminExit.OK)
+
+
+def contain(control: Control, what: str | None, processes: Sequence[ProcessRef]) -> Outcome:
+    """Cut the PC off, freeze programs or set them aside, through the running service."""
+    if what is None or (what == Contain.CUT_OFF) == bool(processes):
+        return Outcome(AdminExit.USAGE, ["cutting off names no process; the others need one"])
+    return _through_service(control, lambda: control.contain(what, processes))
+
+
+def undo_action(control: Control, action_id: str | None) -> Outcome:
+    """Take one action back, through the running service."""
+    if action_id is None or not re.fullmatch(r"act-\d{1,12}", action_id):
+        return Outcome(AdminExit.USAGE, [f"no action {action_id!r}"])
+    return _through_service(control, lambda: control.undo(action_id))
+
+
+def _process(text: str) -> ProcessRef:
+    """``PID@TIME``, as :func:`admin_arguments` writes it."""
+    pid, _, started = text.partition("@")
+    moment = datetime.fromisoformat(started)
+    if moment.tzinfo is None:
+        raise ValueError(text)
+    return ProcessRef(int(pid), moment)
+
+
+ACTIONS = ("install", "start", "stop", "uninstall", "sysmon", "checkup-fix", "contain", "undo")
 
 
 def parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -272,6 +324,9 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--accept-eula", action="store_true")
     parser.add_argument("--fix")
     parser.add_argument("--undo", action="store_true")
+    parser.add_argument("--what", choices=[c.value for c in Contain])
+    parser.add_argument("--process", type=_process, action="append", default=[])
+    parser.add_argument("--id")
     args = parser.parse_args(list(argv))
     if (args.action == "install") != (args.source is not None):
         parser.error("--source is for install, and install needs it")
@@ -303,6 +358,10 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = sysmon(control, accept_eula=args.accept_eula)
         elif args.action == "checkup-fix":
             outcome = checkup_fix(control, args.fix, undo=args.undo)
+        elif args.action == "contain":
+            outcome = contain(control, args.what, args.process)
+        elif args.action == "undo":
+            outcome = undo_action(control, args.id)
         else:
             outcome = uninstall(control, remove_data=args.remove_data)
     except Exception:
@@ -322,6 +381,9 @@ def admin_arguments(
     remove_data: bool = False,
     fix: str | None = None,
     undo: bool = False,
+    what: str | None = None,
+    processes: Sequence[ProcessRef] = (),
+    action_id: str | None = None,
 ) -> list[str]:
     """The arguments of ``prohori-service.exe --admin ...`` for one action."""
     args = ["--admin", action]
@@ -337,6 +399,12 @@ def admin_arguments(
         args += ["--fix", fix]
     if undo:
         args.append("--undo")
+    if what is not None:
+        args += ["--what", what]
+    for ref in processes:
+        args += ["--process", f"{ref.pid}@{ref.started.isoformat()}"]
+    if action_id is not None:
+        args += ["--id", action_id]
     return args
 
 

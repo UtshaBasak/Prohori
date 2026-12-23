@@ -4,13 +4,14 @@
 
 import io
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from prohori.cli import check_pc, checkup
+from prohori.cli import check_pc, checkup, contain
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.cli.respond import make_machine
@@ -19,13 +20,26 @@ from prohori.endpoint.helpme.plans import PLANS, Question, Situation
 from prohori.endpoint.helpme.render import NOTES, plan_dict, plan_page, plan_text
 from prohori.endpoint.helpme.words import QUESTIONS, SITUATIONS, UI
 from prohori.endpoint.lookback.logs import Report
-from prohori.endpoint.lookback.remote import protections_off, remote_access
+from prohori.endpoint.lookback.remote import (
+    protections_off,
+    remote_access,
+    remote_programs,
+    unsigned_programs,
+    unsigned_running,
+)
 from prohori.endpoint.lookback.render import as_bundle, as_dict, as_text
 from prohori.endpoint.lookback.words import Language, number
+from prohori.endpoint.os.provenance import check_signature
+from prohori.endpoint.service import Client
+from prohori.endpoint.service.contain import Contain
 from prohori.parsers import sanitize
 
 #: How far back the look at the PC goes: a scam or an attack one worries about is recent.
 DAYS = 30
+#: Situations in which something on this PC may have to be stopped at once.
+CONTAINED = frozenset({Situation.SCAM, Situation.RANSOMWARE, Situation.PROGRAM})
+#: At most this many unknown programs are asked about.
+MAX_OFFERS = 5
 _NO = {"n", "no", "না"}
 _YES = {"y", "yes", "হ্যাঁ"}
 
@@ -62,12 +76,25 @@ def _ask(question: str, language: Language) -> bool | None:
 
 
 def look_at_this_pc() -> Report:
-    """The look back of ``check-pc``, with remote-access tools and protections that are off."""
+    """The look back of ``check-pc``, with programs that run now and protections that are off."""
     report, places = check_pc.read_report(DAYS)
-    report.findings += remote_access(make_machine().processes(), places.autostarts)
+    processes = make_machine().processes()
+    report.findings += remote_access(processes, places.autostarts)
+    report.findings += unsigned_running(unsigned_programs(processes, check_signature, os.getpid()))
     report.findings += protections_off(run_checks(checkup.collect_facts()))
     report.sort()
     return report
+
+
+def _offer_programs(client: Client, situation: Situation, language: Language) -> None:
+    """Offer to freeze what may let a stranger in, or to set aside a program nobody knows."""
+    processes = make_machine().processes()  # read again: the look took a while
+    remote = remote_programs(processes)
+    contain.offer_programs(client, Contain.FREEZE, remote, _ask, language)
+    if situation is Situation.PROGRAM:
+        unknown = unsigned_programs(processes, check_signature, os.getpid())
+        shown = unknown[:MAX_OFFERS]
+        contain.offer_programs(client, Contain.SET_ASIDE, shown, _ask, language)
 
 
 def help_me_command(
@@ -103,7 +130,8 @@ def help_me_command(
 ) -> None:
     """I think I've been hacked: what do I do? Asks a few questions, then says what to do, in order
     and in plain words, whom to call, and where the advice comes from. Can look at this PC too.
-    Works without internet; sends nothing and changes nothing."""
+    Works without internet and sends nothing. At a terminal it offers to cut this PC off for an hour
+    or to stop a program; it changes nothing without your yes."""
     check_pc.refuse_existing(page, bundle)
     if language is Language.BN and isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -132,10 +160,18 @@ def help_me_command(
     if page is not None:
         check_pc.save(page, plan_page(situation, answers, language).encode())
     report = None
+    client = None
     if plan.checks:
         if look is None and bundle is None and asking:
             typer.echo("")
             look = _ask(UI[language]["here"], language)
+        if look and asking and situation in CONTAINED:
+            client = contain.ready()
+            typer.echo("")
+            if client is None:
+                typer.echo(UI[language]["by-hand"])
+            elif answers.get(Question.ACCESS, True):
+                contain.offer_cut_off(client, _ask, language)
         if look or bundle is not None:
             typer.echo("", err=True)
             typer.echo(UI[language]["looking"], err=True)
@@ -147,6 +183,9 @@ def help_me_command(
     elif report is not None:
         typer.echo(f"\n{UI[language]['looked']}\n")
         typer.echo(as_text(report, DAYS, language))
+        if client is not None:
+            typer.echo("")
+            _offer_programs(client, situation, language)
     if bundle is not None and report is not None:
         extra = {
             f"plan-{tongue}.html": plan_page(situation, answers, tongue) for tongue in Language

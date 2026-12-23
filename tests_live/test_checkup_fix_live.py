@@ -14,12 +14,17 @@ runner (R8), never on anyone's PC (R12). Run by the ``Service live`` job; skippe
 - **A block of a browser extension** (step 58b): one entry of Chrome's policy list, for a made-up
   ID; an entry someone else adds beside it must stay.
 
+- **A program set aside** (step 61b): a copy of ``ping.exe`` that runs is frozen and its file moved
+  to the quarantine by ``--admin contain``, and both are taken back with ``prohori respond undo``.
+  The runner is never cut off the network: GitHub would lose it.
+
 All are reversible at once, need no restart and break nothing. The audit log must hold every
 step, and the fixes must be listed while in effect.
 """
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -214,3 +219,46 @@ def test_an_extension_is_blocked_and_unblocked(service: dict[str, Any]) -> None:
     assert subprocess.run(block, check=False, timeout=900).returncode == AdminExit.OK
     assert subprocess.run([*block, "--undo"], check=False, timeout=900).returncode == 0
     assert _blocklist() is None
+
+
+def test_a_program_is_set_aside_and_comes_back(service: dict[str, Any]) -> None:
+    import psutil
+
+    from prohori.endpoint.os.windows import WindowsOS
+    from prohori.endpoint.service.admin import admin_arguments
+
+    folder = Path.home() / f"prohori-aside-{os.getpid()}"
+    folder.mkdir()
+    program = folder / "tool.exe"
+    system32 = Path(os.environ.get("SYSTEMROOT", "C:\\Windows")) / "System32"
+    shutil.copyfile(system32 / "PING.EXE", program)
+    process = subprocess.Popen(
+        [str(program), "-n", "300", "127.0.0.1"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        entry = WindowsOS().process(process.pid)
+        assert entry is not None
+        before = {a["id"] for a in pipe.PipeClient().send("actions", all=True).result}
+        args = admin_arguments("contain", what="set-aside", processes=[entry.ref])
+        done = subprocess.run([str(_executable()), *args], check=False, timeout=120)
+        actions = pipe.PipeClient().send("actions", all=True).result
+        made = [a for a in actions if a["id"] not in before]
+        print(made)
+        assert done.returncode == AdminExit.OK
+        assert [a["action"] for a in made] == ["suspend_process", "quarantine_file"]
+        assert psutil.Process(process.pid).status() == psutil.STATUS_STOPPED
+        assert not program.exists()
+        os.environ["PROHORI_ALWAYS_PROMPT"] = "1"
+        for action in made:
+            undone = runner.invoke(app, ["respond", "undo", action["id"]])
+            print(undone.output)
+            assert undone.exit_code == 0
+        assert psutil.Process(process.pid).status() != psutil.STATUS_STOPPED
+        assert program.exists()
+    finally:
+        os.environ.pop("PROHORI_ALWAYS_PROMPT", None)
+        process.kill()
+        process.wait(timeout=30)
+        shutil.rmtree(folder, ignore_errors=True)

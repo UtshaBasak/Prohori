@@ -3,12 +3,14 @@
 """The administrator step behind ``prohori service install|start|stop|uninstall``, on a fake
 machine: what each action does, the uninstall order and its refusals, exit codes, arguments."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from prohori.endpoint.os import ProcessRef
 from prohori.endpoint.sensors.sysmon import Feature, SysmonState
 from prohori.endpoint.service.admin import (
     ACTIONS,
@@ -99,6 +101,14 @@ class FakeControl:
     def checkup_fix(self, fix_id: str, *, undo: bool) -> dict[str, Any]:
         self._call(f"fix {fix_id} undo={undo}")
         return self.fix_result
+
+    def contain(self, what: str, processes: Sequence[ProcessRef]) -> list[dict[str, Any]]:
+        self._call(f"contain {what} {len(processes)}")
+        return self.release
+
+    def undo(self, action_id: str) -> list[dict[str, Any]]:
+        self._call(f"undo {action_id}")
+        return self.release
 
 
 def _running() -> FakeControl:
@@ -216,7 +226,8 @@ def test_every_code_has_a_message() -> None:
         assert message(code)
     assert "declined" in message(1223)
     assert "code 77" in message(77)
-    assert set(ACTIONS) == {"install", "start", "stop", "uninstall", "sysmon", "checkup-fix"}
+    changing = {"install", "start", "stop", "uninstall", "sysmon", "checkup-fix"}
+    assert set(ACTIONS) == changing | {"contain", "undo"}
 
 
 # ---------------------------------------------------------------------- Sysmon (step 46b)

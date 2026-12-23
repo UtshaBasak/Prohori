@@ -8,13 +8,19 @@ They are known by the name of their program: a renamed one is missed.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from prohori.endpoint.checkup import Result
 from prohori.endpoint.checkup.model import Status
 from prohori.endpoint.lookback.logs import MAX_EXAMPLES, Finding, Verdict
-from prohori.endpoint.lookback.places import Autostart, program_of
+from prohori.endpoint.lookback.places import OPEN_PLACE, Autostart, program_of
 from prohori.endpoint.os import ProcessEntry
+from prohori.endpoint.os.provenance import Signature
+from prohori.endpoint.policy import never_touch_reason
+
+#: ``UNTRUSTED`` is left out: an honest signer looks so when Windows has not fetched the certificate
+#: above it yet, and this PC may just have been taken off the internet.
+_NOBODY_VOUCHES = frozenset({Signature.NONE, Signature.BROKEN})
 
 #: Product: how its program's name begins (lower case, without the folder).
 REMOTE_TOOLS: dict[str, tuple[str, ...]] = {
@@ -69,6 +75,57 @@ def remote_access(
             "not want it, take the PC off the internet, then remove the program in Settings > Apps "
             "> Installed apps.",
             lines,
+        )
+    ]
+
+
+def remote_programs(processes: Iterable[ProcessEntry]) -> list[tuple[str, list[ProcessEntry]]]:
+    """The remote-access tools that run now, each with its processes."""
+    found: dict[str, list[ProcessEntry]] = {}
+    for entry in processes:
+        product = remote_tool(entry.executable or entry.name)
+        if product is not None:
+            found.setdefault(product, []).append(entry)
+    return sorted(found.items())
+
+
+def unsigned_programs(
+    processes: Iterable[ProcessEntry], signature: Callable[[str], Signature], own_pid: int
+) -> list[tuple[str, list[ProcessEntry]]]:
+    """Programs that run now from a folder where any program may write, and that nobody vouches
+    for. Prohori itself and what started it are left out."""
+    listed = {entry.pid: entry for entry in processes}
+    own: set[str] = set()
+    pid: int | None = own_pid
+    while pid is not None and (entry := listed.pop(pid, None)) is not None:
+        own.add((entry.executable or "").casefold())
+        pid = entry.parent_pid
+    found: dict[str, list[ProcessEntry]] = {}
+    for entry in listed.values():
+        path = entry.executable
+        if not path or path.casefold() in own or not OPEN_PLACE.match(path):
+            continue
+        # Defender's program lies in such a folder; whatever its signature says, it stays.
+        if never_touch_reason({"process.executable": path}) is None:
+            found.setdefault(path.casefold(), []).append(entry)
+    return [
+        (group[0].executable or "", group)
+        for _key, group in sorted(found.items())
+        if signature(group[0].executable or "") in _NOBODY_VOUCHES
+    ]
+
+
+def unsigned_running(programs: Iterable[tuple[str, list[ProcessEntry]]]) -> list[Finding]:
+    paths = [path for path, _processes in programs]
+    if not paths:
+        return []
+    return [
+        _finding(
+            "unsigned-running",
+            "A program nobody vouches for is running now",
+            "It has no trusted signature and lies where any program may put files. Small honest "
+            "tools look the same. If you do not know it, scan its folder with Microsoft Defender.",
+            paths,
         )
     ]
 

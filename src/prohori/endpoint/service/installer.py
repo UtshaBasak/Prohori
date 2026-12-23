@@ -28,6 +28,7 @@ import shutil
 import sys
 import time
 import winreg
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -41,6 +42,7 @@ import win32security
 import win32service
 import winerror
 
+from prohori.endpoint.os import ProcessRef
 from prohori.endpoint.sensors.sysmon import SysmonState
 from prohori.endpoint.service import acl
 from prohori.endpoint.service.layout import (
@@ -426,6 +428,23 @@ class SystemControl:
             if not job["running"]:
                 return dict(job["result"] or {"ok": False, "detail": "no result"})
         return {"ok": False, "detail": "the fix did not finish in time"}
+
+    # ------------------------------------------------------------------ acting at once (step 61b)
+
+    def contain(self, what: str, processes: Sequence[ProcessRef]) -> list[dict[str, Any]]:
+        named = [{"pid": p.pid, "started": p.started.isoformat()} for p in processes]
+        return self._ask_service("contain", what=what, processes=named)
+
+    def undo(self, action_id: str) -> list[dict[str, Any]]:
+        return self._ask_service("undo", id=action_id)
+
+    def _ask_service(self, cmd: str, **args: object) -> list[dict[str, Any]]:
+        from prohori.endpoint.service.pipe import PipeClient
+
+        answer = PipeClient().send(cmd, **args)
+        if not answer.ok:
+            return [{"ok": False, "detail": answer.message}]
+        return list(answer.result or [])
 
     # ------------------------------------------------------------------ Sysmon (step 46b)
 

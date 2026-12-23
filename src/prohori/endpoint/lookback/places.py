@@ -64,7 +64,7 @@ class Places:
 
 
 #: Folders any program of the user may write to, so malware needs no rights to settle there.
-_OPEN_PLACE = re.compile(
+OPEN_PLACE = re.compile(
     r"^[a-z]:\\(?:users\\|programdata\\|temp\\|tmp\\|perflogs\\|\$recycle\.bin\\"
     r"|windows\\(?:temp|tasks|debug|tracing)\\)",
     re.IGNORECASE,
@@ -112,7 +112,7 @@ def judge(places: Places, signature: Callable[[str], Signature]) -> list[Finding
         line = f"{entry.name} ({PLACE_WORDS[entry.place]}): {entry.command[:200]}"
         if _hides(program, entry.command):
             hidden.append(line)
-        elif _OPEN_PLACE.match(program) and signature(program) is not Signature.VALID:
+        elif OPEN_PLACE.match(program) and signature(program) is not Signature.VALID:
             unsigned.append(line)
     findings = []
     if hidden:
@@ -179,11 +179,11 @@ def _hides(program: str, command: str) -> bool:
     """Whether a script starts from an open place, or a runner of Windows runs a hidden command."""
     stem = _stem(program)
     if stem not in _RUNNERS:
-        return bool(_SCRIPT.search(program) and _OPEN_PLACE.match(program))
+        return bool(_SCRIPT.search(program) and OPEN_PLACE.match(program))
     if stem == "mshta" or _HIDDEN.search(command):
         return True
     paths = re.findall(r"[a-zA-Z]:\\[^\s\"',;]+", command)[1:]
-    if any(_OPEN_PLACE.match(path) for path in paths):
+    if any(OPEN_PLACE.match(path) for path in paths):
         return True
     # A window kept out of sight is odd, unless what it runs lies in Windows' own folders, which
     # only an administrator can write to: Windows has such tasks on every PC.

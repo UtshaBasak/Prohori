@@ -619,7 +619,9 @@ Says what to do when you think you were hacked. Without a situation it asks what
 means "not sure". A step is left out only after a clear no. Outside a terminal nothing is asked and every step is shown.
 `--look` also looks at this PC, as `check-pc` does, and for remote-access programs and protections that are off. `-o` saves
 the plan as a page; `--bundle` saves the plan, the report and questions to fill in. Neither replaces a file that exists.
-It sends nothing and changes nothing. Exit codes: `0`, or `2` for invalid usage. See
+It sends nothing. At a terminal, with the Prohori service running, it offers to cut the PC off for an hour, to freeze a
+remote-access program, or to quarantine an unknown one; nothing is changed without a yes to that question and Windows'
+administrator prompt, and no option answers for you. Exit codes: `0`, or `2` for invalid usage. See
 [ENDPOINT.md](ENDPOINT.md#i-think-ive-been-hacked).
 
 ## `prohori enrich`
