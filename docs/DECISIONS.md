@@ -5221,3 +5221,21 @@ are experimental. An alert that names a process id is one of its kind, so repeat
 **Consequences.** On one developer's PC, 315 different scripts recorded by Windows raised no alert; other PCs were not
 measured. PowerShell 7 writes to a log of its own, which Prohori does not read yet. Suspending the process of a script stops
 the whole window it ran in.
+
+## ADR-0118: Suspend and ask (step 62, part C)
+
+**Context.** Behaviour rules are right often, not always. Asking first (`ask`) lets the program run on until somebody looks;
+ending it cannot be taken back.
+
+**Decision.**
+
+- **Freeze first, then the user decides.** It is the playbook of ADR-0110 for another family of rules: `suspend_process` in
+  `enforce` mode, with `prohori respond undo` as the answer. No new action or mode was added.
+- **No time limit.** A frozen program does no harm, and one that runs on by itself after 15 minutes would make the hold a
+  delay. Undoing it, or ending the process, is up to the user.
+- **The answer is not remembered,** unlike for a downloaded program: the program is PowerShell or another part of Windows, and
+  letting one command run must not allow the next. A standing exception is an allow entry, with an end date.
+- **Not in the default policy.** Developers and administrators meet these alerts in ordinary work.
+
+**Consequences.** A live test on a Windows runner freezes a harmless hidden command and a harmless script, and lets both go. A
+command that ends within the first second is only alerted.

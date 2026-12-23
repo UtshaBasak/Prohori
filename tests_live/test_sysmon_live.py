@@ -33,6 +33,7 @@ import subprocess
 import sys
 import threading
 import time
+import winreg
 import zipfile
 from collections import Counter
 from collections.abc import Iterator
@@ -624,6 +625,81 @@ def test_an_agent_in_allowlist_mode_gets_firewall_rules_while_it_runs(
             print(f"{count} addresses: refused ({type(error).__name__}: {str(error)[:200]})")
         finally:
             machine.remove_firewall_rule(name)
+
+
+ASK_POLICY = """version: 1
+mode: enforce
+playbooks:
+  - id: suspend-and-ask
+    when: {rule: [PRH-EXEC-006, PRH-EXEC-009]}
+    do: [suspend_process]
+    mode: enforce
+"""
+SCRIPT_LOGGING = r"SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
+
+
+@pytest.mark.parametrize("way", ["hidden command", "script"])
+def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
+    with_sysmon: Setup, tmp_path: Path, way: str
+) -> None:
+    """Step 62's definition of done: a harmless helper that runs an encoded ``Write-Output`` is
+    suspended by the installed service and runs on after the undo. The second helper runs a
+    harmless disguised script from a file: only its script block (4104) gives it away, so the
+    process is found through the id in the event's header."""
+    import psutil
+
+    done = tmp_path / "done.txt"
+    # The helper writes its file 20 seconds later, so it must be frozen before that.
+    work = f"Start-Sleep 20; Write-Output prohori | Out-File '{done}'; Start-Sleep 300"
+    if way == "script":
+        script = tmp_path / "helper.ps1"
+        script.write_text(f"Wr`ite-Out`put te`st a`xy\n{work}\n", encoding="utf-8")
+        arguments = ["-ExecutionPolicy", "Bypass", "-File", str(script)]
+        rule = "PRH-EXEC-009"
+    else:
+        arguments = ["-WindowStyle", "Hidden", "-EncodedCommand", _encoded(work)]
+        rule = "PRH-EXEC-006"
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(ASK_POLICY)
+    key = winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, SCRIPT_LOGGING, 0, winreg.KEY_ALL_ACCESS)
+    with key:  # on the disposable runner only
+        winreg.SetValueEx(key, "EnableScriptBlockLogging", 0, winreg.REG_DWORD, 1)
+    began = time.monotonic()
+    helper = subprocess.Popen([str(POWERSHELL), "-NoProfile", *arguments])
+
+    def holds() -> list[dict[str, Any]]:
+        alerts = {
+            r["data"]["id"]
+            for r in _records("alert")
+            if r["data"]["rule"] == rule
+            and r["data"]["entities"].get("process.pid") == str(helper.pid)
+        }
+        return [r["data"] for r in _records("action") if r["data"].get("alert") in alerts]
+
+    def frozen() -> bool:
+        return bool(psutil.Process(helper.pid).status() == psutil.STATUS_STOPPED)
+
+    try:
+        _wait_for(frozen, seconds=60)
+        print(f"{way}: frozen {time.monotonic() - began:.2f} s after its start")
+        _wait_for(lambda: bool(holds()), seconds=30)
+        print(json.dumps(holds(), default=str)[:800])
+        time.sleep(25)
+        assert not done.exists(), "it ran on although it was frozen"
+        answer = pipe.PipeClient().send("undo", id=holds()[0]["id"])
+        assert answer.ok, answer.message
+        _wait_for(lambda: not frozen(), seconds=30)
+        _wait_for(done.exists, seconds=60)
+    finally:
+        with contextlib.suppress(Exception):
+            helper.kill()
+        helper.wait(timeout=30)
+        winreg.DeleteKey(winreg.HKEY_LOCAL_MACHINE, SCRIPT_LOGGING)
+        _reload(old_policy)
 
 
 HOLD_POLICY = """version: 1

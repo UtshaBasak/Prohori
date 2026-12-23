@@ -96,6 +96,12 @@ class Resolve(_Step):
     by: Alias
 
 
+class RunScript(_Step):
+    do: Literal["run_script"]
+    text: Annotated[str, Field(min_length=1, max_length=8192)]
+    by: Alias
+
+
 class PlugDevice(_Step):
     do: Literal["plug_device"]
     id: Annotated[str, Field(min_length=1, max_length=512)]
@@ -124,6 +130,7 @@ Step = Annotated[
     | SetRegistry
     | Connect
     | Resolve
+    | RunScript
     | PlugDevice
     | UnplugDevice
     | Power,
@@ -320,6 +327,8 @@ def run_scenario(scenario: Scenario, rules: Sequence[CompiledRule] | None = None
                 machine.connect(step.ip, step.port, by=pid(step.by, index), domain=step.domain)
             case Resolve():
                 machine.resolve(step.question, by=pid(step.by, index))
+            case RunScript():
+                machine.run_script(step.text, by=pid(step.by, index))
             case PlugDevice():
                 machine.plug_device(
                     Device(step.id, step.type, step.name, step.vendor_id, step.product_id, step.bus)

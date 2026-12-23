@@ -607,6 +607,13 @@ class FakeOS:
         extra = {"query_results": "".join(f"{a};" for a in answers)} if answers else {}
         self._emit("dns.query", "dns", process=self._actor(by), dns={"question": name}, extra=extra)
 
+    def run_script(self, text: str, *, by: int) -> None:
+        """A PowerShell process runs a script; queues ``powershell.script_block``, which names the
+        process as the service does (step 62b)."""
+        self._emit(
+            "powershell.script_block", "process", process=self._actor(by), script={"text": text}
+        )
+
     def plug_device(self, device: Device) -> None:
         """A device is connected; queues ``device.connected``."""
         self._devices[device.id] = device
