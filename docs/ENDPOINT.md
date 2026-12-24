@@ -2696,11 +2696,17 @@ playbooks:
 
 - **What it changes:** the audit list of these files, and Windows' audit policy for files. `prohori credentials unwatch` puts back what was
   there. The files themselves are neither read nor changed.
-- **It is seen after the first read, not before.** Freezing and cutting the network can keep the passwords from being sent; it cannot
+- **It is seen after the first read, not before.** In the live test the reader was frozen 1.1 seconds after its start (one run). Freezing and cutting the network can keep the passwords from being sent; it cannot
   promise that. If the alert is real, change them.
 - **Run it again** after you installed a browser. Only a browser's first profile is watched.
 - **Backup, synchronisation and security programs** read these files too. Add an `allow` entry for yours.
 - **Missed:** a thief inside the browser itself, or one that put itself into the browser's folder in your profile.
+
+**Keys in plain files** (step 69b, ADR-0131). `prohori credentials find DIR` looks through a folder of yours and tells which files hold a
+key or password, what kind it is, and whether Git keeps the file. It never shows the key, changes nothing and sends nothing. A key
+that Git keeps has to be replaced, since it stays in the history. It knows the shapes of common keys
+(GitHub, AWS, Google, OpenAI, Anthropic, Slack, private keys, ...) everywhere, and values beside a word such as `password` only in settings
+files (`.env`, `.ini`, `.json`, ...). A password written into source code is missed.
 
 ## Programs nobody vouches for
 

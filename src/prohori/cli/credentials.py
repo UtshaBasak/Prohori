@@ -3,6 +3,7 @@
 """``prohori credentials``: watch who reads your saved passwords and keys (step 69a)."""
 
 import json
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -11,7 +12,9 @@ from prohori.cli import service as service_cli
 from prohori.cli.checkup import make_fix
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
+from prohori.endpoint import plainkeys
 from prohori.endpoint.credentials import FIX_ID, STORES, watch_fix
+from prohori.parsers import sanitize
 
 credentials_app = typer.Typer(
     name="credentials",
@@ -62,3 +65,39 @@ def status_command(output: FormatOption = OutputFormat.TABLE) -> None:
     typer.echo("Windows records who reads:")
     for name in watched:
         typer.echo(f"  {name}")
+
+
+@credentials_app.command("find")
+def find_command(
+    folder: Annotated[Path, typer.Argument(metavar="DIR", help="The folder to look through.")],
+    output: FormatOption = OutputFormat.TABLE,
+) -> None:
+    """Find keys and passwords that lie in ordinary files below a folder. Tells where they are and
+    never what they are; nothing is changed or sent. Exit code 3 when there are any."""
+    if not folder.is_dir():
+        typer.echo(f"error: {sanitize(str(folder))} is not a folder", err=True)
+        raise typer.Exit(ExitCode.USAGE)
+    result = plainkeys.search(folder)
+    if output is OutputFormat.JSON:
+        rows = [
+            {"path": str(f.path), "kinds": list(f.kinds), "in_git": f.in_git} for f in result.found
+        ]
+        data = {"found": rows, "looked_at": result.looked_at, "cut": result.cut}
+        typer.echo(json.dumps(data, indent=2))
+    else:
+        for found in result.found:
+            typer.echo(sanitize(f"  {found.path}: {', '.join(found.kinds)}"))
+            if found.in_git:
+                typer.echo("      Git keeps this file: everybody with the repository has the key")
+        if result.found:
+            typer.echo(
+                "Every program that runs as you can read these. Replace a key that Git keeps, "
+                "since it stays in the history. Keep keys in Windows' Credential Manager or a "
+                "password manager, and .env files out of Git."
+            )
+        else:
+            typer.echo(f"No key found in {result.looked_at} files.")
+        if result.cut:
+            typer.echo("Not everything was looked at: the folder is too large.", err=True)
+    if result.found:
+        raise typer.Exit(ExitCode.ALERTS_FOUND)

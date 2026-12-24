@@ -5470,3 +5470,20 @@ is on.
 - **High for browsers, medium for keys.** Developer tools in a user's own folders use keys all day.
 
 **Consequences.** The first read is not prevented. New files are watched only after the command ran again.
+
+## ADR-0131: Keys in plain files (step 69, part B)
+
+**Context.** Watching the known places does not help for a key in a project's settings file, which every program can read.
+
+**Decision.**
+
+- **The scanner of the AI-agent guard is used,** so there is one list of key shapes to keep current.
+- **Strict in code, looser in settings.** Tried on this project, the guard's loose match for values beside `password` or `token` gave
+  some 40 false finds in source code. It is used only in settings files now, for values that look random.
+- **Asked for, on a folder the user names.** Prohori does not search a whole PC for passwords by itself.
+- **The key is never returned,** not even in part: output ends up in chats and tickets.
+- **What Git keeps is told apart,** since deleting the line does not help there.
+- **No moving into the credential store,** which the plan had. The program that uses the file would stop working; `prohori agents fix`
+  does it where Prohori knows how the key is read (ADR-0079).
+
+**Consequences.** Finds have to be judged by a person. A password in source code is missed. Files over 256 KB and folders that tools rebuild are not looked at.
