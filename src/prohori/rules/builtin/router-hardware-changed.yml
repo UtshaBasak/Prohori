@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LAN-001
+title: Your router suddenly answers from other hardware
+status: experimental
+severity: high
+description: >-
+  Within a minute, and without a change of network, the address of your router began to belong to
+  other hardware. That is how somebody in the same network puts their device between you and the
+  internet to read along (ARP spoofing). The Prohori service looks every 15 seconds and sends nothing.
+author: Prohori
+tags: [attack.credential_access, attack.t1557, attack.t1557.002]
+logsource: {category: network}
+detection:
+  seen:
+    event.action: prohori.network.router_changed
+  condition: seen
+falsepositives:
+  - Two routers that stand in for each other
+  - A router that was just replaced or restarted with other settings
+response: runbooks/router-hardware-changed.md

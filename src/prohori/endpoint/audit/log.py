@@ -62,6 +62,7 @@ KINDS = frozenset(
         "vault",
         "startup",
         "senses",
+        "network",
         "mcp",
         "heartbeat",
         "note",

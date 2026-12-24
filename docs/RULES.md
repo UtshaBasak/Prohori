@@ -141,6 +141,9 @@ verified ATT&CK tags.
 | PRH-SPY-002 | medium | A program from an open folder read your key files | `file.accessed` (4663) in `.ssh`, `.aws`, `.azure`, `.kube`, `gcloud` or Docker's settings by a program in a folder where any program may put files (experimental, from 1.7) |
 | PRH-SPY-003 | high | A program nobody vouches for used your camera or microphone | `prohori.sense.used` (from Windows' own notes, read by the service every 5 s) of a program without a trusted signature in an open folder (experimental, from 1.7) |
 | PRH-SPY-004 | low | A program used your camera or microphone for the first time | the same of any other program that was never seen with that device; once for each (experimental, from 1.7) |
+| PRH-LAN-001 | high | Your router suddenly answers from other hardware | `prohori.network.router_changed` from the service: the router's address belongs to other hardware than 15 s before, in the same network (experimental, from 1.7) |
+| PRH-LAN-002 | high | A Wi-Fi you know is protected less than before | `prohori.network.wifi_weaker`: the Wi-Fi in use has a known name and weaker protection than ever seen (experimental, from 1.7) |
+| PRH-LAN-003 | medium | A certificate authority was added to those your PC trusts | `prohori.trust.authority_added`: a new entry in the trusted authorities of the PC or the user, except those Windows brings along (experimental, from 1.7) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -181,7 +184,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 105 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 108 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -478,9 +481,12 @@ uv run python scripts/verify_attack.py
 | T1550.001 | Application Access Token | SESS-001 |
 | T1552.001 | Credentials In Files | SPY-002 |
 | T1552.004 | Private Keys | SPY-002 |
+| T1553.004 | Install Root Certificate | LAN-003 |
 | T1555.003 | Credentials from Web Browsers | SPY-001 |
 | T1556.006 | Multi-Factor Authentication | ACCT-001, AWS-004 |
-| T1557 | Adversary-in-the-Middle | WIN-022 |
+| T1557 | Adversary-in-the-Middle | LAN-001, LAN-002, WIN-022 |
+| T1557.002 | Adversary-in-the-Middle: ARP Cache Poisoning | LAN-001 |
+| T1557.004 | Adversary-in-the-Middle: Evil Twin | LAN-002 |
 | T1564.003 | Hidden Window | EXEC-006 |
 | T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
 | T1568.002 | Domain Generation Algorithms | C2-003 |

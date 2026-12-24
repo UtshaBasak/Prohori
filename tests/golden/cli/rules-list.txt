@@ -1,4 +1,4 @@
-                                            Rules (105)
+                                            Rules (108)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -192,6 +192,15 @@
 |                |          |              | inside another program    | attack.privilege_escalat |
 |                |          |              |                           | ion, attack.t1055,       |
 |                |          |              |                           | attack.t1055.001         |
+| PRH-LAN-001    | high     | experimental | Your router suddenly      | attack.credential_access |
+|                |          |              | answers from other        | , attack.t1557,          |
+|                |          |              | hardware                  | attack.t1557.002         |
+| PRH-LAN-002    | high     | experimental | A Wi-Fi you know is       | attack.credential_access |
+|                |          |              | protected less than       | , attack.t1557,          |
+|                |          |              | before                    | attack.t1557.004         |
+| PRH-LAN-003    | medium   | experimental | A certificate authority   | attack.defense_impairmen |
+|                |          |              | was added to those your   | t, attack.t1553.004      |
+|                |          |              | PC trusts                 |                          |
 | PRH-LIMIT-001  | medium   | experimental | A program used more of    | attack.impact,           |
 |                |          |              | the PC than your policy   | attack.t1496.001         |
 |                |          |              | allows                    |                          |

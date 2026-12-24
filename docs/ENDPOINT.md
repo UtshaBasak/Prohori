@@ -39,6 +39,7 @@ targets, the policy file and how to recover.
 - [Limits for programs](#limits-for-programs)
 - [Saved passwords and keys](#saved-passwords-and-keys)
 - [Camera and microphone](#camera-and-microphone)
+- [The network around you](#the-network-around-you)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -2734,6 +2735,22 @@ playbooks:
   [starts by itself](#what-starts-by-itself) and [reports somewhere](#programs-that-take-orders).
 - **Missed:** spyware with administrator rights that goes around Windows' notes, spyware inside a program you trust, and pictures of the
   screen, for which Windows keeps no such notes.
+
+## The network around you
+
+Somebody in the same network can try to get between you and the internet (S5.2). The service compares every 15 seconds what Windows
+knows about the network (step 71a, ADR-0133). It sends nothing and asks nobody:
+
+- **PRH-LAN-001 (high):** your router suddenly answers from other hardware while you stayed in the same network.
+- **PRH-LAN-002 (high):** a Wi-Fi you know is protected less than ever before, such as a false one of the same name without a password.
+- **PRH-LAN-003 (medium):** a certificate authority was added to those your PC trusts. Whoever holds its key can pretend to be any
+  website. Those that Windows itself brings along do not count.
+
+Prohori alerts and does not cut the connection: at home a replaced router would then leave you without internet.
+
+- **A changed DNS server** is [PRH-WIN-022](#what-starts-by-itself).
+- **Not seen:** a false Wi-Fi with the right password, somebody who was between you and the router from the start, attacks on the router
+  itself, and IPv6 routers.
 
 ## Programs nobody vouches for
 

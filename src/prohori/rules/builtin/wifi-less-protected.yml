@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LAN-002
+title: A Wi-Fi you know is protected less than before
+status: experimental
+severity: high
+description: >-
+  The PC is in a Wi-Fi whose name it knows, but with weaker protection than ever before, such as none
+  at all. Somebody may have set up a false one with the same name, to read along.
+author: Prohori
+tags: [attack.credential_access, attack.t1557, attack.t1557.004]
+logsource: {category: network}
+detection:
+  seen:
+    event.action: prohori.network.wifi_weaker
+  condition: seen
+falsepositives:
+  - You or the owner changed the protection of that Wi-Fi
+  - Different places that use the same name for their Wi-Fi
+response: runbooks/wifi-less-protected.md

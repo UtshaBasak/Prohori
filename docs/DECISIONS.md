@@ -5504,3 +5504,21 @@ is on.
 
 **Consequences.** A use shorter than the 5 seconds between two looks is still seen, since the note stays. The alert comes up to 5 seconds
 late.
+
+## ADR-0133: The network around the PC (step 71, part A)
+
+**Context.** Reading along in the same network leaves traces in what the PC knows of it: the router's hardware address, the Wi-Fi's
+protection, the trusted authorities.
+
+**Decision.**
+
+- **Compared, not probed.** Windows' own tables are read; no packet is sent. One reading takes about 25 milliseconds.
+- **Only a change during one stay.** Every second home has a router at 192.168.1.1. Two looks count as one stay when they are less than
+  a minute apart and in a network of the same name.
+- **The best protection ever seen is remembered for each Wi-Fi.** A new access point of a known name is not told: homes with
+  several, offices and trains have them all the time.
+- **Only authorities somebody added.** Windows keeps those it brings along in a list of its own, which changes by itself.
+- **No answer by itself.** Cutting the PC off a home network because the router was replaced would do more harm than good.
+- **The hardware addresses stay in the alert,** on this PC. They are needed to find the device.
+
+**Consequences.** How often these alerts come on real PCs was not measured. An attacker who was there before the PC joined is missed.
