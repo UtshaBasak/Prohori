@@ -98,6 +98,18 @@ def triage_file(
         models=models,
         suppressions=suppressions,
     )
+    return write_triage(run, out, fmt, redact=redact, redact_ips=redact_ips)
+
+
+def write_triage(
+    run: IncidentRun,
+    out: Path,
+    fmt: ReportFormat,
+    *,
+    redact: bool = False,
+    redact_ips: bool = False,
+) -> TriageResult:
+    """Write the incidents of ``run``, a report for each and the summary to ``out``."""
     key = os.urandom(32)
     written = [_redacted(i, key, redact_ips) if redact or redact_ips else i for i in run.incidents]
     lines = "".join(incident.model_dump_json() + "\n" for incident in written).encode("utf-8")

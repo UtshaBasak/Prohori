@@ -2935,6 +2935,7 @@ dependencies = [
 [package.optional-dependencies]
 all = [
     { name = "confluent-kafka" },
+    { name = "cryptography" },
     { name = "duckdb" },
     { name = "evtx" },
     { name = "geoip2" },
@@ -2979,6 +2980,9 @@ pipeline = [
     { name = "duckdb" },
     { name = "psycopg", extra = ["binary"] },
 ]
+team = [
+    { name = "cryptography" },
+]
 
 [package.dev-dependencies]
 build = [
@@ -2991,6 +2995,7 @@ dbt = [
 ]
 dev = [
     { name = "confluent-kafka" },
+    { name = "cryptography" },
     { name = "duckdb" },
     { name = "geoip2" },
     { name = "hypothesis" },
@@ -3022,6 +3027,8 @@ dev = [
 requires-dist = [
     { name = "confluent-kafka", marker = "extra == 'all'", specifier = ">=2.6" },
     { name = "confluent-kafka", marker = "extra == 'pipeline'", specifier = ">=2.6" },
+    { name = "cryptography", marker = "extra == 'all'", specifier = ">=50" },
+    { name = "cryptography", marker = "extra == 'team'", specifier = ">=50" },
     { name = "duckdb", marker = "extra == 'all'", specifier = ">=1.1" },
     { name = "duckdb", marker = "extra == 'pipeline'", specifier = ">=1.1" },
     { name = "evtx", marker = "extra == 'all'", specifier = ">=0.18.0,<0.19" },
@@ -3059,7 +3066,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.29.4" },
     { name = "tzdata", specifier = ">=2024.1" },
 ]
-provides-extras = ["all", "endpoint", "evtx", "geoip", "llm", "ml", "pdf", "pipeline"]
+provides-extras = ["all", "endpoint", "evtx", "geoip", "llm", "ml", "pdf", "pipeline", "team"]
 
 [package.metadata.requires-dev]
 build = [{ name = "pyinstaller", specifier = ">=6.22" }]
@@ -3070,6 +3077,7 @@ dbt = [
 ]
 dev = [
     { name = "confluent-kafka", specifier = ">=2.6" },
+    { name = "cryptography", specifier = ">=50" },
     { name = "duckdb", specifier = ">=1.1" },
     { name = "geoip2", specifier = ">=5.0" },
     { name = "hypothesis", specifier = ">=6.177.0" },

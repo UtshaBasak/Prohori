@@ -16,6 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A table of how soon Prohori alerts or stops harmless versions of 14 attacks, measured on GitHub's Windows runners (ADR-0143).
 - Attacks on Prohori itself are alerted (ADR-0144): PRH-SELF-001 (ended while the PC ran on), PRH-SELF-002 (events missed in a flood),
   PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
+- `prohori team` (ADR-0146): several PCs without a server. Each writes an encrypted, signed file with code words instead of names; one laptop
+  finds incidents across them. The new `team` extra brings the encryption.
 
 ## [1.7.0] - 2026-12-24
 
