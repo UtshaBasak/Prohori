@@ -16,6 +16,7 @@ here against the machine as it is now:
 """
 
 import ipaddress
+import ntpath
 import re
 from collections.abc import Iterable
 from datetime import timedelta
@@ -132,6 +133,16 @@ def _check_essential(
     if str(address) in essential:
         msg = f"{address} is this PC's router or DNS server; Prohori never blocks it"
         raise RefusedError(msg)
+
+
+def behind_link(machine: OperatingSystem, path: str) -> bool:
+    """Whether a folder on the way to ``path`` is a link or junction.
+
+    A program may replace a folder of its user with a junction to a system folder. Moving a file
+    with administrator rights would follow it, into or out of a folder that program may not touch.
+    """
+    drive, _rest = ntpath.splitdrive(path)
+    return machine.crosses_link(f"{drive}\\", path)
 
 
 def protected_by(machine: OperatingSystem, path: str, patterns: Iterable[str]) -> str | None:
