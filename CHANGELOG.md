@@ -72,6 +72,8 @@ again for its new configuration; without it the rules about files, connections a
 - What the PC starts from (ADR-0135): the service compares the firmware's own log of the last start and the programs on the EFI
   partition. PRH-BOOT-001 (another boot program), PRH-BOOT-002 (a boot program nobody vouches for), PRH-BOOT-003 (the firmware
   changed without an update) and PRH-BOOT-004 (firmware update or new card).
+- New drivers (ADR-0136): PRH-DRV-002 (nobody vouches for it), PRH-DRV-003 (a known driver has a new signer) and PRH-DRV-004 (the first
+  driver of a maker new to the PC). Signatures in Windows' catalogues count.
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a

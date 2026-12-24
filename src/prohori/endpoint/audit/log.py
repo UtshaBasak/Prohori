@@ -64,6 +64,7 @@ KINDS = frozenset(
         "senses",
         "network",
         "boot",
+        "drivers",
         "mcp",
         "heartbeat",
         "note",

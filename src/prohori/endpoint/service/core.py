@@ -61,6 +61,7 @@ from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Journal, Verify
+from prohori.endpoint.drivers import Driver
 from prohori.endpoint.extensions.block import find_fix
 from prohori.endpoint.guard.hook import settings_from_policy
 from prohori.endpoint.guard.record import problem as agent_record_problem
@@ -86,6 +87,7 @@ from prohori.endpoint.service import (
     agentwatch,
     bootwatch,
     downloads,
+    driverwatch,
     extensionwatch,
     netwatch,
     sensewatch,
@@ -100,6 +102,7 @@ from prohori.endpoint.service.bootwatch import BootWatch
 from prohori.endpoint.service.checkups import Checkups
 from prohori.endpoint.service.contain import Contain, contain, parse_refs
 from prohori.endpoint.service.downloads import Downloads, Programs
+from prohori.endpoint.service.driverwatch import DriverWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.looks import BusyError as LookBusyError
@@ -199,6 +202,7 @@ AnyLooks = (
     | SenseWatch
     | NetWatch
     | BootWatch
+    | DriverWatch
 )
 
 
@@ -231,6 +235,7 @@ class ServiceCore:
         senses: Callable[[], list[Use]] | None = None,
         network: Callable[[], NetState | None] | None = None,
         boot: Callable[[], BootState | None] | None = None,
+        drivers: Callable[[], list[Driver] | None] | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -321,6 +326,13 @@ class ServiceCore:
             self.extension_watch.load(read_records(audit.directory))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
+        #: The drivers and who vouches for them (step 72b); ``None`` turns it off.
+        self.driver_watch: DriverWatch | None = None
+        if drivers is not None:
+            self.driver_watch = DriverWatch(
+                drivers, self._record_drivers, self.feed, self.lock, machine.now
+            )
+            self.driver_watch.load(read_records(audit.directory))
         #: What the PC starts from (step 72a); ``None`` turns it off.
         self.boot_watch: BootWatch | None = None
         if boot is not None:
@@ -425,6 +437,9 @@ class ServiceCore:
     def _record_startup(self, data: dict[str, Any]) -> str:
         return self.audit.append(startupwatch.RECORD_KIND, data).time
 
+    def _record_drivers(self, data: dict[str, Any]) -> str:
+        return self.audit.append(driverwatch.RECORD_KIND, data).time
+
     def _record_boot(self, data: dict[str, Any]) -> str:
         return self.audit.append(bootwatch.RECORD_KIND, data).time
 
@@ -456,6 +471,7 @@ class ServiceCore:
             self.sense_watch,
             self.net_watch,
             self.boot_watch,
+            self.driver_watch,
         )
         return tuple(runs for runs in every if runs is not None)
 
@@ -561,6 +577,8 @@ class ServiceCore:
             self.net_watch.tick(now)
         if self.boot_watch is not None:
             self.boot_watch.tick(now)
+        if self.driver_watch is not None:
+            self.driver_watch.tick(now)
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
         if self.vault_watch is not None:

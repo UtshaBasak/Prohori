@@ -41,6 +41,7 @@ targets, the policy file and how to recover.
 - [Camera and microphone](#camera-and-microphone)
 - [The network around you](#the-network-around-you)
 - [What the PC starts from](#what-the-pc-starts-from)
+- [New drivers](#new-drivers)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -2796,6 +2797,24 @@ playbooks:
 - **Not seen:** what was there before Prohori, a firmware that lies about itself, the settings inside Windows' boot files (`BCD`), and
   more than 200 programs on the EFI partition.
 - **With Linux beside Windows,** expect PRH-BOOT-001 or PRH-BOOT-002 after updates of its boot loader.
+
+## New drivers
+
+A driver runs in the core of Windows, where it can hide programs and switch protections off (S1.4). The service looks at all
+drivers Windows knows a minute after each start and every 5 minutes (step 72b, ADR-0136), without the network:
+
+- **PRH-DRV-002 (high):** a driver nobody vouches for was added, or took the place of another.
+- **PRH-DRV-003 (medium):** a driver you had is now signed by somebody new to this PC.
+- **PRH-DRV-004 (low):** the first driver of a maker new to this PC. Attackers bring old signed drivers with known holes, so it is worth
+  knowing.
+
+A signature in the file counts, and so does one in Windows' catalogues, where most of Windows' own drivers have theirs. Sysmon's
+PRH-DRV-001 tells when a driver without a signature was loaded; these rules need no Sysmon.
+
+- **Turn on the list of refused drivers and memory integrity** (`prohori checkup`): Windows then refuses many of these itself.
+- **Missed:** a driver that was there before Prohori, one that hides itself from Windows' list, and, until the service starts again, a
+  file replaced with the same size and times.
+- **Prohori removes no driver.** Taking away the wrong one can keep the PC from starting.
 
 ## Programs nobody vouches for
 
