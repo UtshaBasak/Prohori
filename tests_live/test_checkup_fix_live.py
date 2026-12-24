@@ -456,6 +456,7 @@ if ($r) {
   $from = ($r | Get-NetFirewallAddressFilter).RemoteAddress -join ','
   "$($r.Enabled) $($r.Direction) $($r.Action) $from $ports"
 }
+exit 0
 """
 
     def rule() -> str:

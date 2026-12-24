@@ -253,6 +253,28 @@ def test_powershell_settings_are_built_from_the_fix_list(commands: list[list[str
         assert command[0].lower().startswith(str(harden_windows._system32()).lower())
 
 
+def test_the_rule_against_neighbours_may_be_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Runs the real PowerShell: it ends with 1 when the last thing it looked for is not there. The
+    firewall's commands are replaced, so nothing on this PC is read or changed."""
+    monkeypatch.setattr(harden_windows, "HARDEN_BLOCKED", False)
+    real = harden_windows._powershell
+    stand_ins = (
+        "function Get-NetFirewallRule { [CmdletBinding()] param($Name) "
+        "$e = [Management.Automation.ErrorRecord]::new([Exception]::new('no rule'), 'x', "
+        "'ObjectNotFound', $Name); $PSCmdlet.WriteError($e) }; "
+        "function Remove-NetFirewallRule { param([Parameter(ValueFromPipeline)]$r) }; "
+        "function New-NetFirewallRule { throw 'refused' }; "
+    )
+    with pytest.raises(harden_windows.HardenError):  # the trap itself
+        real(stand_ins + "Get-NetFirewallRule -Name x -ErrorAction SilentlyContinue")
+    monkeypatch.setattr(harden_windows, "_powershell", lambda script: real(stand_ins + script))
+    hardener = harden_windows.WindowsHardener()
+    assert hardener._neighbours_read("22,445") is None
+    hardener._neighbours_write("22,445", None)
+    with pytest.raises(harden_windows.HardenError, match="refused"):  # real errors still count
+        hardener._neighbours_write("22,445", True)
+
+
 @pytest.mark.parametrize(
     ("setting", "value"),
     [

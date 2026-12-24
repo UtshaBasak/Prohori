@@ -93,6 +93,11 @@ def _run(args: list[str], timeout: float = _TIMEOUT) -> str:
     return done.stdout
 
 
+#: PowerShell ends with 1 when the last thing it looked for is not there, even if it was told not to
+#: mind. Real errors still stop the script before this ("Stop").
+_NOT_THERE_IS_FINE = "; exit 0"
+
+
 def _powershell(script: str) -> str:
     full = "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; " + script
     powershell = _system32() / "WindowsPowerShell" / "v1.0" / "powershell.exe"
@@ -361,7 +366,7 @@ class WindowsHardener:
         found = _powershell(
             f"$r = Get-NetFirewallRule -Name '{NEIGHBOURS_RULE}' -ErrorAction SilentlyContinue; "
             "if ($r -and $r.Enabled -eq 'True' -and $r.Action -eq 'Block') "
-            "{ @(($r | Get-NetFirewallPortFilter).LocalPort) -join ',' }"
+            "{ @(($r | Get-NetFirewallPortFilter).LocalPort) -join ',' }" + _NOT_THERE_IS_FINE
         )
         return True if found.strip() == _ports(ports) else None
 
@@ -379,7 +384,7 @@ class WindowsHardener:
                 "-Direction Inbound -Action Block -Protocol TCP -Profile Any "
                 f"-LocalPort {listed} -RemoteAddress LocalSubnet | Out-Null"
             )
-        _powershell(script)
+        _powershell(script + _NOT_THERE_IS_FINE)
 
     # ------------------------------------------------------------------ who reads a file
 
