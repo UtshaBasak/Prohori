@@ -58,9 +58,9 @@ def test_only_what_is_asked_for_is_loaded() -> None:
     assert len(commands) == 2
     assert commands["parse"] is commands["parse"]
     with pytest.raises(KeyError):
-        commands["other"]
+        assert commands["other"]
     with pytest.raises(ModuleNotFoundError):
-        commands["no"]
+        assert commands["no"]
     commands["own"] = "mine"
     del commands["no"]
     assert list(commands) == ["parse", "own"]
