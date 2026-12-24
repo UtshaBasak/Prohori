@@ -6,7 +6,7 @@ prompt; Prohori does not watch a Mac, since live events need an entitlement from
 
 import re
 
-from prohori.endpoint.checkup.checks import Check, Outcome
+from prohori.endpoint.checkup.check import Check, Outcome
 from prohori.endpoint.checkup.checks_linux import _unread
 from prohori.endpoint.checkup.model import Area, Facts, Risk, Status
 

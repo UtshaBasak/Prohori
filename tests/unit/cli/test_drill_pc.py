@@ -18,8 +18,8 @@ from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint import pcdrill
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore
 from prohori.endpoint.os import FakeOS
-from prohori.endpoint.pcdrill import Drill, Trace
 from prohori.endpoint.pcdrill_linux import LINUX_DRILLS
+from prohori.endpoint.pcdrill_model import Drill, Trace
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.service import Caller, LoopbackClient, ServiceCore
 

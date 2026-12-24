@@ -26,37 +26,17 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from prohori.endpoint.pcdrill_model import Drill, Trace
 
 #: What the disguised commands do: print a line, and stay long enough to be looked at.
 LINE = "Write-Output 'Prohori drill: harmless'; Start-Sleep -Seconds 5"
 POLL_SECONDS = 0.1
 #: Asks the service; the answer to a command, or ``None`` when it refused.
 Ask = Callable[..., Any]
-
-
-@dataclass(frozen=True)
-class Trace:
-    """What tells a drill's own alert from others."""
-
-    field: str
-    value: str
-
-
-Play = Callable[[], AbstractContextManager[Trace]]
-
-
-@dataclass(frozen=True)
-class Drill:
-    id: str
-    words: str
-    rule: str
-    #: How long the alert may take.
-    seconds: float
-    play: Play
 
 
 @dataclass(frozen=True)
