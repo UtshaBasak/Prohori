@@ -41,7 +41,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori decoys place` / `list` / `remove`](#prohori-decoys) | Hidden decoy files that give ransomware away |
-| [`prohori credentials watch` / `unwatch` / `status`](#prohori-credentials) | Watch who reads your saved passwords and keys |
+| [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
 | [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
@@ -633,11 +633,15 @@ service. Without the service, `prohori check-pc` judges the same places once. Se
 prohori credentials watch [--yes] [-f table|json]
 prohori credentials unwatch [--yes] [-f table|json]
 prohori credentials status [-f table|json]
+prohori credentials find DIR [-f table|json]
 ```
 
 `watch` has Windows record which programs read your browsers' saved passwords and sign-ins, SSH and cloud keys and Windows' saved
 credentials. The Prohori service makes the change behind the administrator prompt, and `unwatch` takes back exactly that. Nothing in
 the files is read. The exit codes are those of `prohori checkup fix`; `status` gives 1 without the service.
+
+`find` looks for keys and passwords in ordinary files below a folder and tells where they are, their kind, and whether Git keeps the
+file, never the key. It needs no service. Exit codes: 0 for none, 3 when there are any, 2 for a wrong folder.
 See [ENDPOINT.md](ENDPOINT.md#saved-passwords-and-keys).
 
 ## `prohori downloads`

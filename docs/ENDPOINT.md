@@ -2699,6 +2699,12 @@ playbooks:
 - **Backup, synchronisation and security programs** read these files too. Add an `allow` entry for yours.
 - **Missed:** a thief inside the browser itself, or one that put itself into the browser's folder in your profile.
 
+**Keys in plain files** (step 69b, ADR-0131). `prohori credentials find DIR` looks through a folder of yours and tells which files hold a
+key or password, what kind it is, and whether Git keeps the file. It never shows the key, changes nothing and sends nothing. A key
+that Git keeps has to be replaced, since it stays in the history. It knows the shapes of common keys
+(GitHub, AWS, Google, OpenAI, Anthropic, Slack, private keys, ...) everywhere, and values beside a word such as `password` only in settings
+files (`.env`, `.ini`, `.json`, ...). A password written into source code is missed.
+
 ## Programs nobody vouches for
 
 The service judges each program the first time it starts from a place (step 63b, ADR-0120), without asking anybody over the
