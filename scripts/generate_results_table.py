@@ -1288,9 +1288,11 @@ def render_drills(results: dict[str, Any] | None) -> str:
 def render_performance(results: dict[str, Any]) -> str:
     """The tables for docs/PERFORMANCE.md."""
     machine = results["machine"]
+    rules = f" ({machine['rules']} rules)" if "rules" in machine else ""
     intro = (
         f"Generated from `results/performance.json` by `scripts/benchmark.py`, run on "
-        f"{results['date']} with Prohori {machine['prohori']} and Python {machine['python']} on "
+        f"{results['date']} with Prohori {machine['prohori']}{rules} and Python "
+        f"{machine['python']} on "
         f"{machine['system']} ({machine['machine']}, {machine['cpus']} logical CPUs, "
         f"{machine['processor']}). Do not edit by hand."
     )

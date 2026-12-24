@@ -5863,3 +5863,24 @@ other words. An audit of all steps found it, and that the self-limit could not b
 - **The rules PRH-PROC-001 to 004 still name no process.** Adding one would make old policies act where they never did (step 62).
 
 **Consequences.** The program runs on while the question waits. No window shows it yet; that comes with the desktop app.
+
+## ADR-0153: Load what is called, ask the rules that can answer (step 79)
+
+**Context.** Every command loaded the code of all others first, about 0.9 s, `--version` included. And every event was put to every rule: with 132
+rules instead of 15 the batch commands had become slower than in 1.0.
+
+**Decision.**
+
+- **The root of the command line knows names and places only** (`cli/app.py`, `cli/lazy.py`). A command's module is imported when the command is called. `--help`
+  loads all of them, since it shows what each one says about itself; a second copy of those texts would go stale.
+- **Events are sorted by kind:** category, log source and action. For each kind the engine finds out once which rules can match at all, by working out
+  their conditions with everything else unknown. A rule is left out only when the answer is a certain "no".
+- **Rules that wait for a follow-up see every event,** because the time of any event can decide what waits.
+- **What a rule keeps is still forgotten in time:** every 1024 events, and before its size is asked for, all rules drop what is too old.
+- **At most 4096 kinds are remembered.** A log can make up as many actions as it likes.
+- **A list of plain texts is one test** instead of one for each, and a field's path is taken apart once.
+- **The AI-agent guard's hook stays as it is.** It takes about 0.2 s, of which Python's own start is nearly half. Loading its parts later would save
+  little and could fail in the middle of a decision. A test keeps heavy parts out of it.
+
+**Consequences.** The alerts are the same, byte for byte: tests compare with an engine that asks every rule, on the examples of all rules and on
+made-up events. The way of a stand-alone build has to name the commands' modules itself, since it cannot see them being imported (step 99).

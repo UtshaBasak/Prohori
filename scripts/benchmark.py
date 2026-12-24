@@ -44,6 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from prohori import __version__
+from prohori.rules import builtin_rules_dir
 from prohori.simulate.addresses import AddressPool
 from prohori.simulate.model import Recorder
 from prohori.simulate.run import get_scenario, resolve_params
@@ -265,6 +266,8 @@ def run(lines: int, work: Path, *, pipeline: bool = True) -> dict[str, Any]:
             "cpus": os.cpu_count(),
             "python": platform.python_version(),
             "prohori": __version__,
+            "rules": len(list(builtin_rules_dir().glob("*.yml")))
+            - len(list(builtin_rules_dir().glob("*.tests.yml"))),
         },
         "runs": runs,
     }

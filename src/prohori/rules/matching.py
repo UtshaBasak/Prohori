@@ -80,6 +80,8 @@ class FieldMatcher:
     #: ``fieldref``: the fields whose values this field must equal (any of them, or all).
     references: tuple[str, ...] = ()
     cased: bool = False
+    #: One test for all values at once, where they are plain text; it says what ``predicates`` say.
+    together: Predicate | None = None
 
     def matches(self, event: Event) -> bool:
         value = (
@@ -104,6 +106,8 @@ class FieldMatcher:
             return False
         if self.urldecode and isinstance(value, str):
             value = url_decode(value)
+        if self.together is not None:
+            return self.together(value)
         if self.require_all:
             return all(predicate(value) for predicate in self.predicates)
         return any(predicate(value) for predicate in self.predicates)
@@ -124,6 +128,8 @@ class Selection:
 
 
 def _text(value: JsonScalar, cased: bool) -> str | None:
+    if type(value) is str:  # nearly always
+        return value if cased else value.casefold()
     if value is None:
         return None
     if isinstance(value, bool):
@@ -302,6 +308,36 @@ _COMPARISONS: dict[str, Callable[[float, float], bool]] = {
 }
 
 
+def _together(
+    operator: str | None, values: Sequence[object], cased: bool, require_all: bool
+) -> Predicate | None:
+    """One test for a list of texts, so that a value is folded once and not once for each."""
+    if operator not in {None, "contains", "startswith", "endswith"}:
+        return None
+    texts = [v if cased else v.casefold() for v in values if isinstance(v, str)]
+    if len(texts) != len(values) or len(texts) < 2:
+        return None
+    needles = tuple(texts)
+    if operator is None:
+        if require_all or any(has_wildcards(str(v)) for v in values):
+            return None
+        literals = frozenset(_unescape(text) for text in texts)
+        return lambda value: _text(value, cased) in literals
+    if operator == "contains":
+        check = all if require_all else any
+
+        def contains(value: JsonScalar) -> bool:
+            text = _text(value, cased)
+            return text is not None and check(needle in text for needle in needles)
+
+        return contains
+    if require_all:
+        return None
+    if operator == "startswith":
+        return lambda value: (text := _text(value, cased)) is not None and text.startswith(needles)
+    return lambda value: (text := _text(value, cased)) is not None and text.endswith(needles)
+
+
 def _in_network(value: JsonScalar, network: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
     if not isinstance(value, str):
         return False
@@ -371,7 +407,14 @@ def compile_field(
             predicates.append(predicate)
     if len(errors) > before:
         return None
-    return FieldMatcher(field, tuple(predicates), require_all, urldecode, tz)
+    return FieldMatcher(
+        field,
+        tuple(predicates),
+        require_all,
+        urldecode,
+        tz,
+        together=_together(operator, values, cased, require_all),
+    )
 
 
 def _fieldref(

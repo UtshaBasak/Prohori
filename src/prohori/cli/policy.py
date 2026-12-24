@@ -39,7 +39,7 @@ MAX_INPUT_BYTES = 32 * 1024 * 1024
 
 policy_app = typer.Typer(
     name="policy",
-    help="Check an endpoint policy file and explain what it would decide (nothing is acted on).",
+    help="Check an endpoint policy file, explain what it would decide, and put it into force.",
     no_args_is_help=True,
     add_completion=False,
 )

@@ -25,8 +25,11 @@ def test_cli_reference_lists_every_command() -> None:
     from prohori.cli import app
 
     text = (ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
-    for command in app.registered_commands:
-        assert f"`prohori {command.name}" in text, command.name
+    from prohori.cli.app import PLACES
+
+    assert {c.name for c in app.registered_commands} == {"version"}
+    for name in ("version", *PLACES):
+        assert f"`prohori {name}" in text, name
 
 
 def test_readme_facts_match_the_code() -> None:

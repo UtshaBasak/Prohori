@@ -39,7 +39,7 @@ RECOVERY_SCRIPT = "prohori-recover.ps1"
 
 respond_app = typer.Typer(
     name="respond",
-    help="Show what the endpoint response engine did, undo it, and get the recovery script.",
+    help="See what Prohori did, answer what it asks, undo it, and get the recovery script.",
     no_args_is_help=True,
     add_completion=False,
 )

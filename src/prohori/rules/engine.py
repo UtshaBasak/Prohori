@@ -57,6 +57,10 @@ MAX_ALERT_EVENT_IDS = 100
 MAX_GROUP_EVENTS = 10_000
 #: Candidate events one ``unless_followed`` rule holds while their follow-up time runs.
 MAX_WAITING_EVENTS = 10_000
+#: Kinds of events (category, source, action) whose rules are remembered.
+MAX_KINDS = 4096
+#: After this many events every rule drops what is too old, also one that no event concerned.
+IDLE_EVERY = 1024
 #: Fields copied into the entities of alerts from stateless rules, when present. The AI agent's
 #: process tree (set by the endpoint service, step 52) lets an action act on the whole tree.
 ENTITY_FIELDS = (
@@ -197,6 +201,13 @@ class _Evaluator:
         """Events held for a follow-up time."""
         return 0
 
+    def concerns(self, event: Event) -> bool:
+        """Whether an event of this kind can change anything here but let time pass."""
+        return self.rule.could_match(event)
+
+    def idle(self, now: datetime) -> None:
+        """Time passed with events that do not concern the rule: let old groups go."""
+
     def state_size(self) -> int:
         return 0
 
@@ -259,6 +270,14 @@ class _AggregateEvaluator(_Evaluator):
 
     def state_size(self) -> int:
         return sum(g.size() for g in self.groups.values()) + len(self.groups) + len(self.waiting)
+
+    def concerns(self, event: Event) -> bool:
+        # Waiting events are decided by the time of any event, so these rules see them all.
+        return self.spec.unless_followed is not None or super().concerns(event)
+
+    def idle(self, now: datetime) -> None:
+        if self.spec.unless_followed is None:
+            self._expire_groups(now)
 
     def process(self, event: Event) -> list[Alert]:
         follow = self.spec.unless_followed
@@ -469,6 +488,9 @@ class _SequenceEvaluator(_Evaluator):
     def state_size(self) -> int:
         return sum(g.size() for g in self.groups.values()) + len(self.groups)
 
+    def idle(self, now: datetime) -> None:
+        self._expire_groups(now)
+
     def _expire_groups(self, now: datetime) -> None:
         within = self.spec.within
         while self.groups:
@@ -629,6 +651,9 @@ class RuleEngine:
         self._watermark: datetime | None = None
         self._released: tuple[datetime, str] | None = None
         self._evaluators: list[_Evaluator] = []
+        #: By kind of event, the evaluators it concerns, in their order.
+        self._concerned: dict[tuple[str, str, str], tuple[_Evaluator, ...]] = {}
+        self._until_idle = IDLE_EVERY
         for rule in rules:
             if rule.aggregate is not None:
                 self._evaluators.append(_AggregateEvaluator(rule, self.stats, max_groups))
@@ -687,6 +712,7 @@ class RuleEngine:
         Safe to call more than once.
         """
         alerts = self.flush()
+        self._idle()
         for evaluator in self._evaluators:
             found = evaluator.finish()
             self.stats.alerts += len(found)
@@ -701,6 +727,7 @@ class RuleEngine:
 
     def state_size(self) -> dict[str, int]:
         """Current amount of held state, for monitoring and tests."""
+        self._idle()
         return {
             "buffered_events": len(self._buffer),
             "rule_state": sum(e.state_size() for e in self._evaluators),
@@ -711,7 +738,7 @@ class RuleEngine:
         """A late event in ordered mode: only rules that look at one event at a time see it."""
         self.stats.late_evaluated += 1
         alerts: list[Alert] = []
-        for evaluator in self._evaluators:
+        for evaluator in self._for(event):
             if isinstance(evaluator, _StatelessEvaluator):
                 alerts.extend(evaluator.process(event))
         self.stats.alerts += len(alerts)
@@ -721,7 +748,29 @@ class RuleEngine:
         self._released = (event.timestamp, event.id)
         self.stats.events_evaluated += 1
         alerts: list[Alert] = []
-        for evaluator in self._evaluators:
+        for evaluator in self._for(event):
             alerts.extend(evaluator.process(event))
         self.stats.alerts += len(alerts)
+        self._until_idle -= 1
+        if self._until_idle <= 0:
+            self._idle()
         return alerts
+
+    def _for(self, event: Event) -> tuple[_Evaluator, ...]:
+        """The evaluators ``event`` concerns. Most events are of a few kinds, and most rules ask
+        for one kind, so nearly all rules are left out without being asked."""
+        kind = (event.event.category.value, event.log_source, event.event.action)
+        found = self._concerned.get(kind)
+        if found is None:
+            if len(self._concerned) >= MAX_KINDS:  # a log can make up as many as it likes
+                self._concerned.clear()
+            found = tuple(e for e in self._evaluators if e.concerns(event))
+            self._concerned[kind] = found
+        return found
+
+    def _idle(self) -> None:
+        """Let every rule drop what is too old, also those no event concerned lately."""
+        self._until_idle = IDLE_EVERY
+        if self._released is not None:
+            for evaluator in self._evaluators:
+                evaluator.idle(self._released[0])

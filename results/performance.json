@@ -1,6 +1,6 @@
 {
   "format": "prohori.performance/1",
-  "date": "2026-11-21",
+  "date": "2026-12-24",
   "target_lines": 1000000,
   "machine": {
     "system": "Windows 11",
@@ -8,67 +8,68 @@
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "cpus": 12,
     "python": "3.13.14",
-    "prohori": "1.0.1"
+    "prohori": "1.8.0",
+    "rules": 132
   },
   "runs": [
     {
       "name": "incidents-access_log",
       "command": "prohori incidents WORK/access_log.log -p access_log -f json --exit-zero",
-      "seconds": 149.27,
-      "peak_memory_mib": 148.7,
+      "seconds": 149.98,
+      "peak_memory_mib": 145.8,
       "exit_code": 0,
       "output_lines": 6,
       "parser": "access_log",
       "lines": 1068041,
       "bytes": 216228514,
-      "lines_per_second": 7155,
+      "lines_per_second": 7121,
       "enrichment": "offline"
     },
     {
       "name": "pipeline-replay",
       "command": "prohori pipeline replay WORK/access_log.log -p access_log --state WORK/pipeline-state",
-      "seconds": 563.87,
-      "peak_memory_mib": 1096.3,
+      "seconds": 606.52,
+      "peak_memory_mib": 987.4,
       "exit_code": 0,
       "output_lines": 11,
       "parser": "access_log",
       "lines": 1068041,
       "bytes": 216228514,
-      "lines_per_second": 1894,
+      "lines_per_second": 1761,
       "enrichment": "offline",
-      "state_bytes": 1837724006
+      "state_bytes": 1836937574
     },
     {
       "name": "incidents-auth_log",
       "command": "prohori incidents WORK/auth_log.log -p auth_log -f json --exit-zero --year 2026",
-      "seconds": 99.97,
-      "peak_memory_mib": 179.5,
+      "seconds": 78.0,
+      "peak_memory_mib": 177.0,
       "exit_code": 0,
       "output_lines": 1256,
       "parser": "auth_log",
       "lines": 1000591,
       "bytes": 105736586,
-      "lines_per_second": 10009,
+      "lines_per_second": 12828,
       "enrichment": "offline"
     },
     {
       "name": "incidents-app_json",
       "command": "prohori incidents WORK/app_json.log -p app_json -f json --exit-zero",
-      "seconds": 166.11,
-      "peak_memory_mib": 245.3,
+      "seconds": 159.53,
+      "peak_memory_mib": 275.3,
       "exit_code": 0,
-      "output_lines": 1873,
+      "output_lines": 2394,
       "parser": "app_json",
       "lines": 1036150,
       "bytes": 486056189,
-      "lines_per_second": 6238,
+      "lines_per_second": 6495,
       "enrichment": "offline"
     },
     {
       "name": "demo",
       "command": "prohori demo --out WORK/demo",
-      "seconds": 1.47,
-      "peak_memory_mib": 61.8,
+      "seconds": 1.94,
+      "peak_memory_mib": 63.0,
       "exit_code": 0,
       "output_lines": 23
     }
@@ -80,13 +81,13 @@
       {
         "name": "storm-detect-json",
         "command": "prohori detect WORK/alert-storm.jsonl -p app_json --exit-zero -f json",
-        "seconds": 134.05,
-        "peak_memory_mib": 67.9,
+        "seconds": 132.37,
+        "peak_memory_mib": 59.3,
         "exit_code": 0,
         "output_lines": 1360000,
         "lines": 1000000,
         "bytes": 151541046,
-        "lines_per_second": 7460,
+        "lines_per_second": 7555,
         "alerts": 1360000,
         "alerts_not_kept": 0,
         "within_bound": true
@@ -94,13 +95,13 @@
       {
         "name": "storm-detect-table",
         "command": "prohori detect WORK/alert-storm.jsonl -p app_json --exit-zero",
-        "seconds": 118.55,
-        "peak_memory_mib": 68.3,
+        "seconds": 103.71,
+        "peak_memory_mib": 60.9,
         "exit_code": 0,
         "output_lines": 568,
         "lines": 1000000,
         "bytes": 151541046,
-        "lines_per_second": 8435,
+        "lines_per_second": 9642,
         "alerts": null,
         "alerts_not_kept": 0,
         "within_bound": true
@@ -108,18 +109,18 @@
       {
         "name": "storm-incidents",
         "command": "prohori incidents WORK/alert-storm.jsonl -p app_json --exit-zero -f json",
-        "seconds": 131.79,
+        "seconds": 118.42,
         "peak_memory_mib": 201.4,
         "exit_code": 0,
         "output_lines": 2,
         "lines": 1000000,
         "bytes": 151541046,
-        "lines_per_second": 7588,
+        "lines_per_second": 8445,
         "alerts": 1360000,
         "alerts_not_kept": 1340000,
         "within_bound": true
       }
     ],
-    "date": "2026-11-21"
+    "date": "2026-12-24"
   }
 }

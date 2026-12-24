@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""Root Typer application. Feature commands are registered here as they are built."""
+"""Root Typer application. Feature commands are named here and loaded when they are called."""
 
 import hashlib
 import io
@@ -10,52 +10,57 @@ from typing import Annotated
 
 import typer
 
-from prohori.cli.agents import agents_app
-from prohori.cli.audit import audit_app
-from prohori.cli.check_pc import check_pc_command
-from prohori.cli.checkup import checkup_app
-from prohori.cli.credentials import credentials_app
-from prohori.cli.decoys import decoys_app
-from prohori.cli.demo import demo_command
-from prohori.cli.detect import detect_command
-from prohori.cli.downloads import downloads_app
-from prohori.cli.drill import drill_app
-from prohori.cli.enrich import enrich_command
 from prohori.cli.exit_codes import ExitCode
-from prohori.cli.explain import ask_command, explain_command
-from prohori.cli.extensions import extensions_app
-from prohori.cli.guard import guard_app
-from prohori.cli.help_me import help_me_command
-from prohori.cli.incidents import incidents_command
-from prohori.cli.intel import intel_app
-from prohori.cli.mcp import mcp_app
-from prohori.cli.model import model_app
-from prohori.cli.neighbours import neighbours_app
-from prohori.cli.notify import notify_command
-from prohori.cli.parse import parse_command
-from prohori.cli.pipeline import pipeline_app
-from prohori.cli.pkg import pkg_app
-from prohori.cli.policy import policy_app
-from prohori.cli.report import report_command
-from prohori.cli.respond import respond_app
-from prohori.cli.rules import rules_app
-from prohori.cli.scan import scan_command
-from prohori.cli.score import score_command
-from prohori.cli.senses import senses_command
-from prohori.cli.service import service_app
-from prohori.cli.simulate import simulate_command
-from prohori.cli.startup import startup_app
-from prohori.cli.story import story_app
-from prohori.cli.team import team_app
-from prohori.cli.triage import triage_command
-from prohori.cli.url import url_app
-from prohori.cli.vault import vault_app
-from prohori.rules import builtin_rules_dir
-from prohori.rules.attack import ATTACK_VERSION
+from prohori.cli.lazy import lazy_group
 from prohori.version import COPYRIGHT, LICENCE_SUMMARY, __version__
+
+#: Every command but ``version``, in the order ``--help`` shows, and where it is.
+PLACES = {
+    "parse": "prohori.cli.parse:parse_command",
+    "detect": "prohori.cli.detect:detect_command",
+    "enrich": "prohori.cli.enrich:enrich_command",
+    "incidents": "prohori.cli.incidents:incidents_command",
+    "report": "prohori.cli.report:report_command",
+    "explain": "prohori.cli.explain:explain_command",
+    "ask": "prohori.cli.explain:ask_command",
+    "simulate": "prohori.cli.simulate:simulate_command",
+    "score": "prohori.cli.score:score_command",
+    "triage": "prohori.cli.triage:triage_command",
+    "demo": "prohori.cli.demo:demo_command",
+    "notify": "prohori.cli.notify:notify_command",
+    "scan": "prohori.cli.scan:scan_command",
+    "senses": "prohori.cli.senses:senses_command",
+    "check-pc": "prohori.cli.check_pc:check_pc_command",
+    "help-me": "prohori.cli.help_me:help_me_command",
+    "rules": "prohori.cli.rules:rules_app",
+    "intel": "prohori.cli.intel:intel_app",
+    "pipeline": "prohori.cli.pipeline:pipeline_app",
+    "policy": "prohori.cli.policy:policy_app",
+    "audit": "prohori.cli.audit:audit_app",
+    "respond": "prohori.cli.respond:respond_app",
+    "service": "prohori.cli.service:service_app",
+    "checkup": "prohori.cli.checkup:checkup_app",
+    "guard": "prohori.cli.guard:guard_app",
+    "mcp": "prohori.cli.mcp:mcp_app",
+    "agents": "prohori.cli.agents:agents_app",
+    "drill": "prohori.cli.drill:drill_app",
+    "pkg": "prohori.cli.pkg:pkg_app",
+    "model": "prohori.cli.model:model_app",
+    "extensions": "prohori.cli.extensions:extensions_app",
+    "url": "prohori.cli.url:url_app",
+    "downloads": "prohori.cli.downloads:downloads_app",
+    "decoys": "prohori.cli.decoys:decoys_app",
+    "vault": "prohori.cli.vault:vault_app",
+    "startup": "prohori.cli.startup:startup_app",
+    "story": "prohori.cli.story:story_app",
+    "team": "prohori.cli.team:team_app",
+    "credentials": "prohori.cli.credentials:credentials_app",
+    "neighbours": "prohori.cli.neighbours:neighbours_app",
+}
 
 app = typer.Typer(
     name="prohori",
+    cls=lazy_group(PLACES),
     help="Prohori: from raw logs to detections, enriched incidents and analyst-ready reports.",
     no_args_is_help=True,
     add_completion=False,
@@ -89,6 +94,9 @@ def root(
 @app.command("version")
 def version_command() -> None:
     """Show the Prohori version, the ATT&CK release and the built-in rule set."""
+    from prohori.rules import builtin_rules_dir
+    from prohori.rules.attack import ATTACK_VERSION
+
     rules = sorted(builtin_rules_dir().glob("*.yml"))
     rule_files = [r for r in rules if not r.name.endswith(".tests.yml")]
     digest = hashlib.sha256()
@@ -100,48 +108,6 @@ def version_command() -> None:
     typer.echo(f"Python {platform.python_version()} on {platform.system()}")
     typer.echo(f"Licence: {LICENCE_SUMMARY}")
     typer.echo(COPYRIGHT)
-
-
-app.command("parse")(parse_command)
-app.command("detect")(detect_command)
-app.command("enrich")(enrich_command)
-app.command("incidents")(incidents_command)
-app.command("report")(report_command)
-app.command("explain")(explain_command)
-app.command("ask")(ask_command)
-app.command("simulate")(simulate_command)
-app.command("score")(score_command)
-app.command("triage")(triage_command)
-app.command("demo")(demo_command)
-app.command("notify")(notify_command)
-app.command("scan")(scan_command)
-app.command("senses")(senses_command)
-app.command("check-pc")(check_pc_command)
-app.command("help-me")(help_me_command)
-app.add_typer(rules_app)
-app.add_typer(intel_app)
-app.add_typer(pipeline_app)
-app.add_typer(policy_app)
-app.add_typer(audit_app)
-app.add_typer(respond_app)
-app.add_typer(service_app)
-app.add_typer(checkup_app)
-app.add_typer(guard_app)
-app.add_typer(mcp_app)
-app.add_typer(agents_app)
-app.add_typer(drill_app)
-app.add_typer(pkg_app)
-app.add_typer(model_app)
-app.add_typer(extensions_app)
-app.add_typer(url_app)
-app.add_typer(downloads_app)
-app.add_typer(decoys_app)
-app.add_typer(vault_app)
-app.add_typer(startup_app)
-app.add_typer(story_app)
-app.add_typer(team_app)
-app.add_typer(credentials_app)
-app.add_typer(neighbours_app)
 
 
 #: The optional part of Prohori (its extra) that brings a package.

@@ -7,7 +7,7 @@ point at the exact line.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC
 from typing import Any, TypeVar
@@ -18,8 +18,13 @@ from pydantic import BaseModel, ValidationError
 from prohori.rules.condition import (
     NAME_PATTERN,
     SPECIAL_BLOCKS,
+    And,
     ConditionError,
     Node,
+    Not,
+    Or,
+    Quantifier,
+    Ref,
     evaluate,
     parse_condition,
     references,
@@ -34,6 +39,11 @@ M = TypeVar("M", bound=BaseModel)
 _NAME_RE = re.compile(rf"^{NAME_PATTERN}$")
 _RESERVED = frozenset({"condition", *SPECIAL_BLOCKS})
 _KEYWORDS = frozenset({"and", "or", "not", "of", "them", "any", "all"})
+
+
+#: What the engine sorts events by before it asks the rules: few values, and nearly every rule names
+#: one of them.
+KIND_FIELDS = frozenset({"event.action", "event.category", "log_source"})
 
 
 @dataclass(frozen=True)
@@ -94,6 +104,57 @@ class CompiledRule:
         if self.sequence is not None:
             return any(self.selection_matches(s.selection, event) for s in self.sequence.steps)
         return False  # pragma: no cover - compile_rule guarantees a filter or a sequence
+
+    def could_match(self, event: Event) -> bool:
+        """Whether an event of this kind (the same :data:`KIND_FIELDS`) can pass the filter,
+        whatever its other fields hold. ``False`` is certain; ``True`` means "ask"."""
+        if not self.matches_logsource(event):
+            return False
+        if self.filter is not None:
+            return _by_kind(self.filter, self.selections, event) is not False
+        steps = self.sequence.steps if self.sequence is not None else ()
+        return any(_selection(self.selections[s.selection], event) is not False for s in steps)
+
+
+def _any(results: Iterable[bool | None]) -> bool | None:
+    """``or`` with an unknown (``None``)."""
+    found = set(results)
+    return True if True in found else None if None in found else False
+
+
+def _not(result: bool | None) -> bool | None:
+    return None if result is None else not result
+
+
+def _all(results: Iterable[bool | None]) -> bool | None:
+    return _not(_any(_not(r) for r in results))
+
+
+def _selection(selection: Selection, event: Event) -> bool | None:
+    """What the kind of ``event`` alone says about a selection."""
+    return _any(
+        _all(
+            m.matches(event) if m.field in KIND_FIELDS and not m.references else None for m in group
+        )
+        for group in selection.groups
+    )
+
+
+def _by_kind(node: Node, selections: Mapping[str, Selection], event: Event) -> bool | None:
+    """:func:`~.condition.evaluate` with what the kind of ``event`` alone says."""
+    match node:
+        case Ref(name):
+            return _selection(selections[name], event)
+        case Not(operand):
+            return _not(_by_kind(operand, selections, event))
+        case And(operands):
+            return _all(_by_kind(o, selections, event) for o in operands)
+        case Or(operands):
+            return _any(_by_kind(o, selections, event) for o in operands)
+        case Quantifier(require_all, names):
+            check = _all if require_all else _any
+            return check(_selection(selections[name], event) for name in names)
+    raise TypeError(node)  # pragma: no cover
 
 
 @dataclass
