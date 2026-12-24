@@ -97,14 +97,12 @@ def check_https(url: str, what: str) -> str:
     return host
 
 
-def own_authority(file: str) -> ssl.SSLContext | None:
-    """The usual authorities and the one in the PEM ``file``; ``None`` without a file.
+def own_authority(file: str) -> ssl.SSLContext:
+    """The usual authorities and the one in the PEM ``file``.
 
     Raises:
         NotifyConfigError: if the file cannot be read or holds no certificate.
     """
-    if not file:
-        return None
     context = ssl.create_default_context()
     try:
         context.load_verify_locations(cafile=file)
@@ -123,27 +121,15 @@ def _retry_after(response: httpx.Response) -> float | None:
     return min(float(value), MAX_WAIT) if value.isdigit() else None
 
 
-def _new_client(timeout: float, context: ssl.SSLContext | None) -> httpx.Client:
-    if context is None:  # the usual authorities
-        return httpx.Client(timeout=timeout, follow_redirects=False)
-    return httpx.Client(timeout=timeout, follow_redirects=False, verify=context)
-
-
 class _HTTPChannel:
     label: ClassVar[str]
 
     def __init__(
-        self,
-        url: str,
-        *,
-        timeout: float,
-        client: httpx.Client | None,
-        sleep: Sleep,
-        context: ssl.SSLContext | None = None,
+        self, url: str, *, timeout: float, client: httpx.Client | None, sleep: Sleep
     ) -> None:
         self._url = url.strip()
         self.host = check_https(self._url, self.setting)
-        self._client = client or _new_client(timeout, context)
+        self._client = client or httpx.Client(timeout=timeout, follow_redirects=False)
         self._sleep = sleep
 
     setting: ClassVar[str]
@@ -191,14 +177,13 @@ class WebhookChannel(_HTTPChannel):
         client: httpx.Client | None = None,
         sleep: Sleep = time.sleep,
         clock: Callable[[], float] = time.time,
-        context: ssl.SSLContext | None = None,
     ) -> None:
         if len(secret) < self.MIN_SECRET:
             raise NotifyConfigError(
                 f"PROHORI_NOTIFY_WEBHOOK_SECRET must be at least {self.MIN_SECRET} characters; "
                 "the webhook is always signed"
             )
-        super().__init__(url, timeout=timeout, client=client, sleep=sleep, context=context)
+        super().__init__(url, timeout=timeout, client=client, sleep=sleep)
         self._secret = secret.encode("utf-8")
         self._clock = clock
 
