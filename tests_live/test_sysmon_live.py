@@ -679,7 +679,7 @@ def _the_user_was_told(action: str) -> None:
             seen.append(text)
             if f"respond undo {action}" in text:
                 return True
-            screen.close_all()
+            screen.close(window)
         return False
 
     try:
