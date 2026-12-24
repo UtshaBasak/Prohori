@@ -10,6 +10,7 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 
+from prohori.endpoint.os import linux as linux_backend
 from prohori.endpoint.os import windows as windows_backend
 
 #: Windows-only test modules, left out elsewhere (their platform asserts would fail).
@@ -76,6 +77,7 @@ def no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
     so a test that forgets to pass FakeOS or fakes fails instead of suspending or blocking
     something on the developer's machine."""
     monkeypatch.setattr(windows_backend, "REAL_MACHINE_BLOCKED", True)
+    monkeypatch.setattr(linux_backend, "REAL_MACHINE_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

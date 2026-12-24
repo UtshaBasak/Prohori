@@ -3,6 +3,7 @@
 """The response engine on FakeOS: every action and its undo, the safety checks, TTL expiry,
 the undo journal across restarts and the self-limit (R5)."""
 
+import dataclasses
 import tempfile
 from collections.abc import Callable, Iterator
 from datetime import timedelta
@@ -362,6 +363,40 @@ def test_restore_never_overwrites(bench: Make) -> None:
     restarted = b.restart().actions[record.id]
     assert restarted.state is State.ACTIVE
     assert restarted.error is not None
+
+
+def test_quarantine_with_linux_paths(bench: Make) -> None:
+    b = bench(["quarantine_file"])
+    b.engine.context = dataclasses.replace(
+        b.engine.context, quarantine_dir="/var/lib/prohori/quarantine"
+    )
+    path = _file(b, "/home/me/Downloads/tool")
+    assert b.respond(b.alert({"file.path": path})) == [Status.DONE]
+    record = b.engine.in_effect()[0]
+    assert record.undo is not None
+    folder = f"/var/lib/prohori/quarantine/{record.id}"
+    assert record.undo["quarantined"] == f"{folder}/tool.quarantine"
+    assert b.machine.file(f"{folder}/record.json") is not None
+    b.machine.make_link("/home/me/Downloads")
+    assert not b.engine.undo(record.id).ok
+    for refused in ("/usr/bin/tool", "/home/me/.ssh/id_ed25519"):
+        _file(b, refused)
+        assert b.respond(b.alert({"file.path": refused})) == [Status.REFUSED]
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("/home/me/.config/autostart/odd.desktop", Status.DONE),
+        ("/home/me/.config/systemd/user/odd.service", Status.DONE),
+        ("/etc/systemd/system/odd.service", Status.REFUSED),
+        ("/home/me/notes.txt", Status.REFUSED),
+    ],
+)
+def test_what_starts_by_itself_on_linux(bench: Make, path: str, status: Status) -> None:
+    b = bench(["disable_persistence"])
+    _file(b, path)
+    assert b.respond(b.alert({"file.path": path})) == [status]
 
 
 def test_a_file_is_not_put_back_through_a_link(bench: Make) -> None:

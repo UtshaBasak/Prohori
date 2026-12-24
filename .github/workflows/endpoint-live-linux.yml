@@ -1,0 +1,64 @@
+name: Endpoint live (Linux)
+
+# Real containment on a disposable GitHub Ubuntu machine (safety rule R8): the response engine
+# freezes a helper process it started, blocks an address behind a network cable of its own, and
+# moves a dummy file into the quarantine and back. Never on anyone's PC (R12).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/prohori/endpoint/**"
+      - "tests_live/linux/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/endpoint-live-linux.yml"
+  pull_request:
+    paths:
+      - "src/prohori/endpoint/**"
+      - "tests_live/linux/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/endpoint-live-linux.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  live:
+    name: Live containment (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      # Finished packages only: no setup script of a dependency runs. Prohori itself is read from src.
+      - run: uv sync --no-build --no-install-project --extra endpoint
+      - name: What the machine brings along
+        run: |
+          uname -r
+          sudo nft --version
+          sudo nft list tables
+      - name: Live tests
+        run: >
+          sudo env PYTHONPATH=src PROHORI_LIVE_OS_TESTS=1 GITHUB_ACTIONS=true RUNNER_OS=Linux PYTHONUTF8=1
+          .venv/bin/python -m pytest tests_live/linux -v -s -p no:cacheprovider
+      - name: Nothing of Prohori is left behind
+        if: always()
+        run: |
+          if sudo nft list tables | grep -w prohori; then echo "::error::the table is still there"; exit 1; fi
+          if ip netns list | grep -w prohori-test; then echo "::error::the namespace is still there"; exit 1; fi

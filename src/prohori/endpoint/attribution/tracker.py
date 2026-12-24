@@ -31,7 +31,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from prohori.endpoint.attribution.folders import FolderSnapshots, Snapshot, path_key, snapshot_id
+from prohori.endpoint.attribution.folders import FolderSnapshots, Snapshot, snapshot_id
 from prohori.endpoint.attribution.known import KNOWN_AGENTS, KnownAgent, identify
 from prohori.endpoint.attribution.watch import (
     DESTINATION_FIELD,
@@ -41,6 +41,7 @@ from prohori.endpoint.attribution.watch import (
     project_of,
 )
 from prohori.endpoint.os import OperatingSystem, ProcessEntry, ProcessRef
+from prohori.endpoint.pathstyle import path_key
 from prohori.schema import Event
 from prohori.schema.types import MAX_EXTRA_KEYS
 

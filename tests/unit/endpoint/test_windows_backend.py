@@ -28,6 +28,7 @@ from prohori.endpoint.os import (
     ProcessChangedError,
     ProcessNotFoundError,
     ProcessRef,
+    local,
 )
 from prohori.endpoint.os import windows as w
 
@@ -569,7 +570,7 @@ def test_a_junction_missed_by_the_folder_check_is_caught_by_the_handle(
     outside = tmp_path / "outside"
     outside.mkdir()
     _link_folder(shop / "linked", outside)
-    monkeypatch.setattr(w, "_plain_folder", lambda _folder: None)
+    monkeypatch.setattr(local, "_plain_folder", lambda _folder: None)
     source = tmp_path / "copy.bin"
     source.write_bytes(b"data")
     with pytest.raises(NotPermittedError, match="outside"):

@@ -20,13 +20,13 @@ observes, so by default nothing is copied.
 """
 
 import json
-import ntpath
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
 from prohori.endpoint.os import OperatingSystem, OSActionError
+from prohori.endpoint.pathstyle import basename, dirname, join, path_key
 
 DEFAULT_DIRECTORY = "C:\\ProgramData\\Prohori\\snapshots\\agents"
 DEFAULT_MAX_FILES = 5000
@@ -34,13 +34,10 @@ DEFAULT_MAX_BYTES = 256 * 1024 * 1024
 DEFAULT_KEEP = 10
 FORMAT = "prohori.agent-folder/1"
 MANIFEST = "manifest.json"
-#: A drive, or a folder directly under ``Users`` (a whole profile).
-_TOO_BROAD = re.compile(r"^(?:[a-z]:|[a-z]:\\users(?:\\[^\\]+)?)$")
-
-
-def path_key(path: str) -> str:
-    """A Windows path as paths are compared: lower case, backslashes, no trailing slash."""
-    return path.strip().replace("/", "\\").casefold().rstrip("\\")
+#: A drive, or a folder directly under ``Users`` or ``/home`` (a whole profile).
+_TOO_BROAD = re.compile(
+    r"^(?:[a-z]:|[a-z]:\\users(?:\\[^\\]+)?|/|/root|/(?:home|Users)(?:/[^/]+)?)$"
+)
 
 
 @dataclass(frozen=True)
@@ -101,11 +98,11 @@ class FolderSnapshots:
         total = sum(size for _, size in listing)
         if total > self.max_bytes:
             return None, f"{folder} holds {total} bytes, more than {self.max_bytes}"
-        target = f"{self.directory}\\{id_}"
+        target = join(self.directory, id_)
         files: dict[str, Copied] = {}
         unreadable = 0
         for number, (path, _size) in enumerate(listing, 1):
-            copy = f"{target}\\{number:05d}-{ntpath.basename(path)}"
+            copy = join(target, f"{number:05d}-{basename(path)}")
             try:
                 self.machine.copy_file(path, copy)
                 files[path_key(path)] = Copied(path, copy, self.machine.file_sha256(copy))
@@ -120,7 +117,7 @@ class FolderSnapshots:
             "files": [{"path": c.path, "copy": c.copy, "sha256": c.sha256} for c in files.values()],
         }
         self.machine.write_text(
-            f"{target}\\{MANIFEST}", json.dumps(manifest, indent=1, ensure_ascii=False) + "\n"
+            join(target, MANIFEST), json.dumps(manifest, indent=1, ensure_ascii=False) + "\n"
         )
         self._ids.append(id_)
         self.prune()
@@ -133,9 +130,9 @@ class FolderSnapshots:
         """The ids of the copies in the directory (from earlier runs too), oldest first."""
         listing = self.machine.list_files(self.directory, 10 * self.keep * self.max_files)
         ids = {
-            ntpath.basename(ntpath.dirname(path))
+            basename(dirname(path))
             for path, _ in listing or []
-            if ntpath.basename(path).casefold() == MANIFEST
+            if basename(path).casefold() == MANIFEST
         }
         return sorted(ids | set(self._ids))
 
@@ -149,7 +146,7 @@ class FolderSnapshots:
         return removed
 
     def _remove(self, id_: str) -> None:
-        folder = f"{self.directory}\\{id_}"
+        folder = join(self.directory, id_)
         for path in _paths(self.machine.list_files(folder, 10 * self.max_files)):
             self.machine.remove_file(path)
 

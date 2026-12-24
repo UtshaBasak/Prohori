@@ -140,13 +140,17 @@ class ReadOnlyKeys:
 
 
 def make_machine() -> OperatingSystem:
-    """This PC. Replaced in tests; refused anywhere but Windows."""
+    """This PC. Replaced in tests; refused anywhere but on Windows and Linux."""
     if sys.platform == "win32":
         from prohori.endpoint.os.windows import WindowsOS
 
         return WindowsOS()
-    else:  # both branches written out, so mypy checks each platform without dead code
-        typer.echo("error: undoing actions works on Windows only", err=True)
+    elif sys.platform == "linux":
+        from prohori.endpoint.os.linux import LinuxOS
+
+        return LinuxOS()
+    else:  # every branch written out, so mypy checks each platform without dead code
+        typer.echo("error: undoing actions works on Windows and Linux only", err=True)
         raise typer.Exit(ExitCode.USAGE)
 
 

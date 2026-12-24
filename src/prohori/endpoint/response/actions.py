@@ -13,7 +13,6 @@ tell (a crash between the action and its ``done`` record).
 """
 
 import json
-import ntpath
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -32,12 +31,12 @@ from prohori.endpoint.os import (
     ProcessNotFoundError,
     ProcessRef,
 )
+from prohori.endpoint.pathstyle import basename, is_posix, join, path_key
 from prohori.endpoint.policy import Action, Policy, never_touch_reason
 from prohori.endpoint.response.targets import (
     RefusedError,
     behind_link,
     check_process,
-    path_key,
     protected_by,
     resolve_address,
     resolve_process,
@@ -81,6 +80,8 @@ TIMED = frozenset(
 _RUN_VALUE = re.compile(
     r".*\\software\\(?:wow6432node\\)?microsoft\\windows\\currentversion\\run(?:once)?\\[^\\]+"
 )
+#: What starts by itself for one user of a Linux desktop. The system's own lie in protected folders.
+_AUTOSTART_ITEM = re.compile(r"/.+/\.config/(?:autostart/[^/]+\.desktop|systemd/user/.+)")
 _STARTUP_ITEM = re.compile(r".*\\microsoft\\windows\\start menu\\programs\\startup\\[^\\]+")
 
 
@@ -247,9 +248,9 @@ def _quarantine_plan(ctx: Context, alert: Alert, id_: str, path: str) -> Plan:
         msg = f"a folder on the way to {path} is a link; Prohori does not move files through links"
         raise RefusedError(msg)
     sha256 = ctx.machine.file_sha256(path)
-    folder_path = f"{ctx.quarantine_dir}\\{id_}"
-    quarantined = f"{folder_path}\\{ntpath.basename(path)}.quarantine"
-    record_file = f"{folder_path}\\record.json"
+    folder_path = join(ctx.quarantine_dir, id_)
+    quarantined = join(folder_path, basename(path) + ".quarantine")
+    record_file = join(folder_path, "record.json")
     record = {
         "format": "prohori.quarantine/1",
         "id": id_,
@@ -328,7 +329,7 @@ def plan_disable_persistence(ctx: Context, alert: Alert, id_: str, _expires: dat
             msg = f"{registry} is not set"
             raise RefusedError(msg)
         key = registry.rsplit("\\", 1)[0]
-        backup = f"{ctx.snapshot_dir}\\{id_}\\run-key.reg.txt"
+        backup = join(ctx.snapshot_dir, id_, "run-key.reg.txt")
 
         def run() -> None:
             ctx.machine.write_text(backup, ctx.machine.registry_export(key))
@@ -336,7 +337,8 @@ def plan_disable_persistence(ctx: Context, alert: Alert, id_: str, _expires: dat
 
         return Plan(registry, {"kind": "registry", "path": registry, "data": data}, run)
     path = alert.entities.get("file.path", "").strip()
-    if path and _STARTUP_ITEM.fullmatch(path_key(path)):
+    pattern = _AUTOSTART_ITEM if is_posix(path) else _STARTUP_ITEM
+    if path and pattern.fullmatch(path_key(path)):
         return _quarantine_plan(ctx, alert, id_, path)
     msg = (
         "the alert names no Run registry value or Startup folder item; scheduled tasks and "
@@ -440,7 +442,7 @@ def plan_restore_agent_files(ctx: Context, alert: Alert, id_: str, _expires: dat
         )
         raise RefusedError(msg)
     items = list(chosen.values())
-    listing = f"{ctx.snapshot_dir}\\{id_}\\restored.json"
+    listing = join(ctx.snapshot_dir, id_, "restored.json")
 
     def run() -> None:
         restored = [{"path": p, "sha256": h} for p, _, h in items]
@@ -495,7 +497,7 @@ def undo_remove_restored(ctx: Context, undo: dict[str, Any]) -> str:
 
 def plan_snapshot(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
     machine = ctx.machine
-    folder = f"{ctx.snapshot_dir}\\{id_}"
+    folder = join(ctx.snapshot_dir, id_)
     files = [
         path
         for field in ("file.path", "process.executable")
@@ -506,8 +508,8 @@ def plan_snapshot(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> P
     if not files and not keys:
         msg = "the alert names no existing file and no registry key to copy"
         raise RefusedError(msg)
-    copies = [(p, f"{folder}\\{n:02d}-{ntpath.basename(p)}") for n, p in enumerate(files, 1)]
-    exports = [(k, f"{folder}\\registry-{n:02d}.reg.txt") for n, k in enumerate(keys, 1)]
+    copies = [(p, join(folder, f"{n:02d}-{basename(p)}")) for n, p in enumerate(files, 1)]
+    exports = [(k, join(folder, f"registry-{n:02d}.reg.txt")) for n, k in enumerate(keys, 1)]
 
     def run() -> None:
         manifest: dict[str, Any] = {"format": "prohori.snapshot/1", "id": id_, "alert": alert.id}
@@ -521,7 +523,7 @@ def plan_snapshot(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> P
         for key, file in exports:
             machine.write_text(file, machine.registry_export(key))
             manifest["registry"].append({"key": key, "file": file})
-        machine.write_text(f"{folder}\\manifest.json", _json(manifest))
+        machine.write_text(join(folder, "manifest.json"), _json(manifest))
 
     return Plan(f"{len(copies)} files, {len(exports)} registry keys -> {folder}", None, run)
 
