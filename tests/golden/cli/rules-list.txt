@@ -1,4 +1,4 @@
-                                            Rules (132)
+                                            Rules (133)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -430,4 +430,8 @@
 |                |          |              | where your browser goes   | , attack.t1557,          |
 |                |          |              | was changed               | attack.persistence,      |
 |                |          |              |                           | attack.t1176.001         |
+| PRH-WIN-023    | high     | experimental | An account became an      | attack.persistence,      |
+|                |          |              | administrator of this PC  | attack.privilege_escalat |
+|                |          |              |                           | ion, attack.t1098.007,   |
+|                |          |              |                           | attack.t1136.001         |
 +----------------+----------+--------------+---------------------------+--------------------------+

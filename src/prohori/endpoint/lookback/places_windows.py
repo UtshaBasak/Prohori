@@ -4,7 +4,9 @@
 where Windows allows it. Scheduled tasks come from ``schtasks.exe /query /xml``, whose XML is the
 same in every language of Windows."""
 
+import base64
 import contextlib
+import json
 import os
 import re
 import subprocess
@@ -16,7 +18,10 @@ from xml.sax.saxutils import unescape
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
+import pywintypes
 import win32api
+import win32net
+import win32security
 
 from prohori.endpoint.lookback.places import Autostart, Place, Places, moved_sites
 
@@ -30,6 +35,12 @@ _RUN_KEYS = tuple(
 )
 _LOGON = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
 _IN_FRONT = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
+_INJECT = (
+    r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Windows",
+    r"SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\Windows",
+)
+#: Where Windows keeps the definition of each task.
+TASKS = r"C:\Windows\System32\Tasks"
 _SERVICES = r"SYSTEM\CurrentControlSet\Services"
 _TERMINAL = r"SYSTEM\CurrentControlSet\Control\Terminal Server"
 _EXCLUSIONS = r"SOFTWARE\Microsoft\Windows Defender\Exclusions"
@@ -55,12 +66,18 @@ def read(sid: str | None = None, home: str = "") -> Places:
         ("Services", _services),
         ("Sign-in programs", _logon),
         ("Programs put in front of others", _in_front),
+        ("Libraries in every program", _injected),
+        ("WMI subscriptions", _subscriptions),
     )
     for name, reader in readers:
         try:
             places.autostarts += list(reader())
         except (OSError, subprocess.SubprocessError, ValueError) as error:
             places.not_read[name] = _why(error)
+    try:
+        places.admins = list(_administrators())
+    except (OSError, pywintypes.error) as error:
+        places.not_read["Administrators"] = _why(error)
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _TERMINAL, 0, _READ) as key:
             places.remote_desktop = winreg.QueryValueEx(key, "fDenyTSConnections")[0] == 0
@@ -138,10 +155,12 @@ def _logon() -> Iterator[Autostart]:
     values = {n.lower(): d for n, d in _values(winreg.HKEY_LOCAL_MACHINE, _LOGON)}
     shell, init = str(values.get("shell") or ""), str(values.get("userinit") or "")
     if shell and shell.strip().lower() not in {"explorer.exe", r"c:\windows\explorer.exe"}:
-        yield Autostart(Place.WINLOGON, "Shell", os.path.expandvars(shell))
+        yield Autostart(Place.WINLOGON, "Shell", os.path.expandvars(shell), rf"HKLM\{_LOGON}\Shell")
     started = [part.strip().lower() for part in os.path.expandvars(init).split(",") if part.strip()]
     if any(part.rsplit("\\", 1)[-1] != "userinit.exe" for part in started):
-        yield Autostart(Place.WINLOGON, "Userinit", os.path.expandvars(init))
+        yield Autostart(
+            Place.WINLOGON, "Userinit", os.path.expandvars(init), rf"HKLM\{_LOGON}\Userinit"
+        )
 
 
 def _in_front() -> Iterator[Autostart]:
@@ -153,7 +172,74 @@ def _in_front() -> Iterator[Autostart]:
         with contextlib.suppress(OSError):
             values = {n.lower(): d for n, d in _values(root, rf"{_IN_FRONT}\{name}")}
             if isinstance(instead := values.get("debugger"), str) and instead.strip():
-                yield Autostart(Place.DEBUGGER, name, os.path.expandvars(instead))
+                item = rf"HKLM\{_IN_FRONT}\{name}\Debugger"
+                yield Autostart(Place.DEBUGGER, name, os.path.expandvars(instead), item)
+
+
+def _injected() -> Iterator[Autostart]:
+    """``AppInit_DLLs``: loaded into every program with a window, while that is switched on."""
+    for key in _INJECT:
+        values = {n.lower(): d for n, d in _values(winreg.HKEY_LOCAL_MACHINE, key)}
+        libraries = values.get("appinit_dlls")
+        if values.get("loadappinit_dlls") and isinstance(libraries, str) and libraries.strip():
+            item = rf"HKLM\{key}\AppInit_DLLs"
+            yield Autostart(Place.INJECTED, "AppInit_DLLs", libraries.strip(), item)
+
+
+#: What is bound to an event and runs something; Windows' own subscription only writes to a log.
+_WMI = """
+$ErrorActionPreference = 'Stop'
+$ns = 'root/subscription'
+$bound = @(Get-CimInstance -Namespace $ns -ClassName __FilterToConsumerBinding |
+    ForEach-Object { $_.Consumer.Name })
+$found = foreach ($kind in 'CommandLineEventConsumer', 'ActiveScriptEventConsumer') {
+    Get-CimInstance -Namespace $ns -ClassName $kind | Where-Object { $bound -contains $_.Name } |
+        ForEach-Object { @{ name = [string]$_.Name; command = -join @(
+            $_.ExecutablePath, ' ', $_.CommandLineTemplate, $_.ScriptFileName, $_.ScriptText) } }
+}
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+ConvertTo-Json -Compress -InputObject @($found)
+"""
+
+
+def _subscriptions() -> Iterator[Autostart]:
+    done = subprocess.run(  # noqa: S603 - Windows' own PowerShell, a fixed script
+        [
+            str(_system32() / "WindowsPowerShell" / "v1.0" / "powershell.exe"),
+            *("-NoProfile", "-NonInteractive", "-EncodedCommand"),
+            base64.b64encode(_WMI.encode("utf-16-le")).decode("ascii"),
+        ],
+        capture_output=True,
+        timeout=60,
+        check=False,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    if done.returncode != 0:
+        msg = "WMI could not be asked"
+        raise OSError(msg)
+    yield from subscriptions_in(done.stdout.decode("utf-8", errors="replace"))
+
+
+def subscriptions_in(text: str) -> Iterator[Autostart]:
+    """The subscriptions from the answer of the script above."""
+    for item in json.loads(text.strip() or "[]"):
+        if isinstance(item, dict) and item.get("name"):
+            command = " ".join(str(item.get("command") or "").split())
+            yield Autostart(Place.WMI, str(item["name"]), command)
+
+
+def _administrators() -> Iterator[Autostart]:
+    """The members of the local administrators group, by name with their SID."""
+    group = win32security.CreateWellKnownSid(win32security.WinBuiltinAdministratorsSid, None)
+    name, _domain, _kind = win32security.LookupAccountSid(None, group)
+    resume = 0
+    while True:
+        members, _total, resume = win32net.NetLocalGroupGetMembers(None, name, 2, resume)
+        for member in members:
+            sid = str(win32security.ConvertSidToStringSid(member["sid"]))
+            yield Autostart(Place.ADMIN, str(member["domainandname"]), sid, sid)
+        if not resume:
+            return
 
 
 _INTERNET = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings"
@@ -249,8 +335,10 @@ def tasks_in(text: str) -> Iterator[Autostart]:
                 continue
             program = os.path.expandvars(command.strip('"'))
             words = f'"{program}" {os.path.expandvars(arguments)}'.strip()
-            short = name.strip().rsplit("\\", 1)[-1]
-            yield Autostart(Place.TASK, short, words, trigger=_waits(body))
+            whole = name.strip()
+            item = f"{TASKS}{whole}" if whole.startswith("\\") else ""
+            short = whole.rsplit("\\", 1)[-1]
+            yield Autostart(Place.TASK, short, words, item, trigger=_waits(body))
 
 
 def _waits(body: str) -> str:
@@ -280,4 +368,4 @@ def _services() -> Iterator[Autostart]:
             if values.get("Start") == _DISABLED:
                 continue
             path = os.path.expandvars(image).removeprefix("\\??\\")
-            yield Autostart(Place.SERVICE, name, path)
+            yield Autostart(Place.SERVICE, name, path, rf"HKLM\{_SERVICES}\{name}")

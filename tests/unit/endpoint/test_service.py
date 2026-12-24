@@ -175,6 +175,7 @@ def test_exactly_the_weakening_commands_need_elevation() -> None:
         "reload_policy",
         "policy_level",
         "test_message",
+        "startup_disable",
         "stop",
         "checkup_fix",
         "contain",

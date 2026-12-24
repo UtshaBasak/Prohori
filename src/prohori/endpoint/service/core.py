@@ -88,6 +88,7 @@ from prohori.endpoint.policy.model import Quota
 from prohori.endpoint.policy.templates import Level, describe, document, level_of
 from prohori.endpoint.response import ResponseEngine, Status, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled, Proposal
+from prohori.endpoint.response.startup import item_of as startup_item
 from prohori.endpoint.senses import Use
 from prohori.endpoint.sensors.firewalllog import BlockedLog
 from prohori.endpoint.service import (
@@ -109,7 +110,7 @@ from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.beacons import Beacons
 from prohori.endpoint.service.bootwatch import BootWatch
 from prohori.endpoint.service.checkups import Checkups
-from prohori.endpoint.service.contain import Contain, contain, parse_refs
+from prohori.endpoint.service.contain import Contain, contain, parse_refs, user_alert
 from prohori.endpoint.service.devicewatch import DeviceWatch
 from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.driverwatch import DriverWatch
@@ -1025,6 +1026,12 @@ def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: 
     if not isinstance(action_id, str) or action_id not in core.engine.actions:
         raise CommandError(ErrorCode.NOT_FOUND, f"no action {action_id!r} in the journal")
     result = core.engine.undo(action_id, UndoReason.USER)
+    if (
+        result.ok
+        and core.startup_watch is not None
+        and result.record.action == Action.DISABLE_PERSISTENCE.value
+    ):
+        core.startup_watch.expect(startup_item(result.record.undo or {}))
     if core.downloads is not None and result.ok:
         core.downloads.released(action_id)
     if core.trust is not None and result.ok:
@@ -1225,6 +1232,28 @@ def _cmd_extensions_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # n
         raise CommandError(ErrorCode.FAILED, str(error)) from None
 
 
+def _cmd_startup_disable(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    """Switch off one entry of ``startup list``. Checked and journaled like every action."""
+    if core.startup_watch is None:
+        raise CommandError(ErrorCode.FAILED, "this service does not look at what starts by itself")
+    wanted = str(request.args.get("id"))
+    entry = core.startup_watch.entry(wanted)
+    if entry is None:
+        raise CommandError(ErrorCode.NOT_FOUND, f"nothing that starts by itself is called {wanted}")
+    named = startupwatch.entities_of(entry)
+    if named is None:
+        raise CommandError(ErrorCode.FAILED, "Prohori cannot switch this one off")
+    alert = user_alert(core.engine, named)
+    done = core.engine.act_now(alert, Action.DISABLE_PERSISTENCE, timedelta(hours=1))
+    ok = done.status is Status.DONE
+    return [{"id": done.id, "action": done.action.value, "ok": ok, "detail": done.detail}]
+
+
+def _switched_off(core: ServiceCore) -> list[dict[str, Any]]:
+    kind = Action.DISABLE_PERSISTENCE.value
+    return [a.as_dict() for a in core.engine.in_effect() if a.action == kind]
+
+
 def _cmd_look_now(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     """Take every look that is due by itself later. Each kind at most twice a minute."""
     rows = []
@@ -1244,7 +1273,7 @@ def _cmd_look_now(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: A
 def _cmd_startup(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     if core.startup_watch is None:
         raise CommandError(ErrorCode.FAILED, "this service does not look at what starts by itself")
-    return core.startup_watch.status()
+    return {**core.startup_watch.status(), "switched_off": _switched_off(core)}
 
 
 def _cmd_vault(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
@@ -1326,6 +1355,7 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "downloads": (_cmd_downloads, False),
     "vault": (_cmd_vault, False),
     "startup": (_cmd_startup, False),
+    "startup_disable": (_cmd_startup_disable, True),
     "look_now": (_cmd_look_now, False),
     "stories": (_cmd_stories, False),
     "summary": (_cmd_summary, False),

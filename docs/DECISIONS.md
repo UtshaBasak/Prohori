@@ -5973,3 +5973,23 @@ folder beside the log, which whoever deletes the one can delete too.
 
 **Consequences.** An agent that can change its own record could lower its count; the record lies in Claude Code's folder, which the guard watches only in part. Whoever controls
 the PC while the stick is in it can change that copy as well: take it out.
+
+## ADR-0159: Switched off, not removed (step 82)
+
+**Context.** Prohori told that something odd starts by itself, and could only take Run entries and Startup files away. For tasks and services it sent people to Windows'
+own tools, where nothing remembers how it was before.
+
+**Decision.**
+
+- **One action for all kinds.** `disable_persistence` reads from the alert's registry value or file what kind it is. So a policy, the level `protect` and
+  the command do the same thing, with the same journal and undo.
+- **The smallest change that works:** a service gets the start type "disabled", a task is disabled, a value is removed with its type kept. Nothing is deleted that holds
+  settings. A sign-in program gets Windows' own value instead of none, since a PC without `Userinit` lets nobody sign in.
+- **Windows' own is known by who owns the file,** not by its folder or name. Only Windows' installer writes as TrustedInstaller. An attacker with administrator rights
+  can put a program into `System32`, and a list of names would then protect it. An attacker who also changes the owner gets past this; the entry is still told.
+- **Programs that run what others wrote are not Windows' own work.** A service that starts `cmd /c something` is judged as what it is.
+- **It runs on until the next start.** Freezing a program is another action with another undo.
+- **WMI subscriptions are told and left alone.** They consist of three objects that refer to each other; putting them back exactly could not be promised.
+
+**Consequences.** A task that was never disabled before has a line `<Enabled>true</Enabled>` in its definition after it was put back, which means the same. On one
+developer's PC, of 64 services looked at 57 count as Windows' own, and of 87 tasks 43.

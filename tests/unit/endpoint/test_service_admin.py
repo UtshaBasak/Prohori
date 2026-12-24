@@ -239,6 +239,7 @@ def test_every_code_has_a_message() -> None:
         "reload-policy",
         "test-message",
         "policy-level",
+        "startup-disable",
     }
     assert set(ACTIONS) == changing | answers | {"contain"}
 
@@ -249,6 +250,7 @@ def test_every_code_has_a_message() -> None:
         (["approve", "--id", "prop-12"], "approve {'id': 'prop-12'}"),
         (["decline", "--id", "prop-12"], "decline {'id': 'prop-12'}"),
         (["reset-limit"], "reset_breaker {}"),
+        (["startup-disable", "--id", "st-0a1b2c3d"], "startup_disable {'id': 'st-0a1b2c3d'}"),
         (["reload-policy"], "reload_policy {}"),
         (["test-message"], "test_message {}"),
         (
@@ -266,6 +268,7 @@ def test_answers_go_through_the_running_service(argv: list[str], asked: str) -> 
     assert run(argv, control) == AdminExit.NOT_CONTAINED
     assert run(["approve", "--id", "act-1"], control) == AdminExit.USAGE
     assert run(["decline"], control) == AdminExit.USAGE
+    assert run(["startup-disable", "--id", "act-1"], control) == AdminExit.USAGE
 
 
 # ---------------------------------------------------------------------- Sysmon (step 46b)

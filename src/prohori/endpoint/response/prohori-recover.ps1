@@ -16,8 +16,8 @@
 
     Only with a switch, because they write what the journal says to the registry or the disk,
     and this script cannot check the journal's signatures the way Prohori does:
-      -RestoreRegistry   puts back the Run values Prohori removed (only where the value is
-                         still missing).
+      -RestoreRegistry   puts back the start-up values, services and tasks Prohori switched off
+                         (only where nothing else was set since).
       -RestoreFiles      moves quarantined files back to their original path (only if that path
                          is free and the file is unchanged).
     Without them it prints what it would restore. Check that list before using them.
@@ -234,7 +234,10 @@ foreach ($action in $registryActions) {
         continue
     }
     $now = (Get-ItemProperty -LiteralPath $key -Name $valueName -ErrorAction SilentlyContinue)
-    if ($null -ne $now) {
+    # Where Prohori put Windows' own value in place, that one may be there.
+    $ours = $null -ne $now -and $null -ne $action.undo.now -and
+        ([string]$now.$valueName) -eq ([string]$action.undo.now.data)
+    if ($null -ne $now -and -not $ours) {
         Write-Skip "$($action.id): $path is set again; left as it is"
         continue
     }
@@ -244,12 +247,42 @@ foreach ($action in $registryActions) {
     }
     try {
         if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
-        New-ItemProperty -LiteralPath $key -Name $valueName -Value $data -PropertyType String | Out-Null
+        $types = @{ '2' = 'ExpandString'; '4' = 'DWord' }
+        $type = $types[[string]$action.undo.type]
+        if (-not $type) { $type = 'String' }
+        New-ItemProperty -LiteralPath $key -Name $valueName -Value $data -PropertyType $type -Force | Out-Null
         Write-Done "restored $path"
     } catch { Write-Fail "${path}: $($_.Exception.Message)" }
 }
 
-# ------------------------------------------------------------------ 5. quarantine
+# ------------------------------------------------------------------ 5. services and tasks
+
+Write-Step 'Services and scheduled tasks Prohori switched off'
+$switched = @($actions | Where-Object { $_.undo.kind -eq 'service' -or $_.undo.kind -eq 'task' })
+if ($switched.Count -eq 0) { Write-Skip 'none in the journal' }
+foreach ($action in $switched) {
+    $undo = $action.undo
+    $what = "$($action.id): $($undo.kind) $($undo.name)"
+    if (-not $RestoreRegistry -or $DryRun) {
+        Write-Done "would switch on $what   (add -RestoreRegistry to do it)"
+        continue
+    }
+    try {
+        if ($undo.kind -eq 'service') {
+            $types = @{ '2' = 'Automatic'; '3' = 'Manual' }
+            $type = $types[[string]$undo.start]
+            if (-not $type) { throw "start type $($undo.start) is not one this script sets" }
+            Set-Service -Name ([string]$undo.name) -StartupType $type
+        } else {
+            $path = [string]$undo.name
+            $cut = $path.LastIndexOf('\') + 1
+            Enable-ScheduledTask -TaskPath $path.Substring(0, $cut) -TaskName $path.Substring($cut) | Out-Null
+        }
+        Write-Done "switched on $what"
+    } catch { Write-Fail "${what}: $($_.Exception.Message)" }
+}
+
+# ------------------------------------------------------------------ 6. quarantine
 
 Write-Step "Quarantined files in $QuarantineDir"
 $records = @()

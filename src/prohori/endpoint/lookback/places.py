@@ -35,6 +35,12 @@ class Place(StrEnum):
     WINLOGON = "sign-in-program"
     #: A program that Windows starts instead of another one.
     DEBUGGER = "in-front-of"
+    #: Libraries that every program with a window loads.
+    INJECTED = "in-every-program"
+    #: Something Windows' management runs when an event happens.
+    WMI = "on-an-event"
+    #: Not a start-up entry: who may do everything on this PC.
+    ADMIN = "administrator"
     #: Not a start-up entry: a setting that decides where the browser goes (step 65b).
     BROWSING = "browsing"
 
@@ -46,6 +52,9 @@ PLACE_WORDS = {
     Place.SERVICE: "as a service",
     Place.WINLOGON: "at sign-in, in place of Windows' own program",
     Place.DEBUGGER: "whenever this program is started, in its place",
+    Place.INJECTED: "inside every program with a window",
+    Place.WMI: "when an event of Windows happens (WMI)",
+    Place.ADMIN: "an administrator of this PC",
     Place.BROWSING: "a setting of your browsing",
 }
 
@@ -68,6 +77,8 @@ class Oddity(StrEnum):
     HIDDEN = "hidden"
     UNSIGNED = "unsigned"
     REPLACED = "replaced"
+    INJECTED = "injected"
+    WMI = "wmi"
     WAITS = "waits"
 
 
@@ -81,10 +92,14 @@ class Places:
     exclusions: list[str] | None = None
     #: Proxy, DNS servers and browser policies, as entries with a name and a value.
     settings: list[Autostart] = field(default_factory=list)
+    #: The members of the administrators group; the command is the account's SID.
+    admins: list[Autostart] = field(default_factory=list)
     #: Place -> why it could not be read, in plain words.
     not_read: dict[str, str] = field(default_factory=dict)
 
 
+#: Windows' own Administrator, which is switched off, and the account of whoever set up the PC.
+USUAL_ADMINS = 2
 #: Folders any program of the user may write to, so malware needs no rights to settle there.
 OPEN_PLACE = re.compile(
     r"^[a-z]:\\(?:users\\|programdata\\|temp\\|tmp\\|perflogs\\|\$recycle\.bin\\"
@@ -122,6 +137,11 @@ def program_of(command: str) -> str:
     return bare.split()[0] if bare else ""
 
 
+def runs_others(program: str) -> bool:
+    """Whether a program runs what somebody else wrote (``powershell``, ``rundll32``, ...)."""
+    return _stem(program) in _RUNNERS
+
+
 def _stem(path: str) -> str:
     return re.sub(r"\.\w+$", "", path.replace("/", "\\").rsplit("\\", 1)[-1]).lower()
 
@@ -130,6 +150,10 @@ def oddity(entry: Autostart, signature: Callable[[str], Signature]) -> Oddity | 
     """Why an entry is worth a look, if it is."""
     if entry.place in {Place.WINLOGON, Place.DEBUGGER}:
         return Oddity.REPLACED
+    if entry.place is Place.INJECTED:
+        return Oddity.INJECTED
+    if entry.place is Place.WMI:
+        return Oddity.WMI
     program = program_of(entry.command)
     if _hides(program, entry.command):
         return Oddity.HIDDEN
@@ -176,6 +200,17 @@ def judge(places: Places, signature: Callable[[str], Signature]) -> list[Finding
                 "honest tools look the same. If you do not know it, turn it off in Task Manager > "
                 "Startup apps and scan its folder with Microsoft Defender.",
                 unsigned,
+            )
+        )
+    if len(places.admins) > USUAL_ADMINS:
+        findings.append(
+            _finding(
+                "administrators",
+                "Several accounts are administrators of this PC",
+                "An administrator may do everything here. Usual are Windows' own Administrator, "
+                "which is switched off, and one of yours. If you do not know one of these, take it "
+                "out in Settings > Accounts > Other users.",
+                [entry.name for entry in places.admins],
             )
         )
     if places.remote_desktop:

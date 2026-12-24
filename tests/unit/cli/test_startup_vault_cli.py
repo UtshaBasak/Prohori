@@ -13,8 +13,16 @@ from prohori.cli import service as service_cli
 from prohori.cli.app import app
 
 runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
-OLD = {"name": "App", "place": "at sign-in", "command": "app.exe", "since": "", "odd": ""}
+OLD = {
+    "id": "st-00000001",
+    "name": "App",
+    "place": "at sign-in",
+    "command": "app.exe",
+    "since": "",
+    "odd": "",
+}
 NEW = {
+    "id": "st-00000002",
     "name": "Helper",
     "place": "as a scheduled task",
     "command": "h.exe",

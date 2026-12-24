@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-023
+title: An account became an administrator of this PC
+status: experimental
+severity: high
+description: >-
+  An account is in this PC's Administrators group that was not there at the last look. An attacker
+  who got in once makes an administrator of their own to come back. The Prohori service compares the
+  group every half hour, so this also works where Windows does not log such changes (PRH-WIN-004
+  reads the log).
+author: Prohori
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098.007, attack.t1136.001]
+logsource: {category: admin}
+detection:
+  added:
+    event.action: prohori.administrator.added
+  condition: added
+falsepositives:
+  - You made an account an administrator yourself, or a new PC of a company was set up
+response: runbooks/new-administrator.md

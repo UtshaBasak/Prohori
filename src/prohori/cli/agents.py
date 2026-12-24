@@ -190,7 +190,11 @@ class _NoRegistry:
         self._refuse()
         return path
 
-    def write(self, path: str, data: str) -> None:
+    def typed(self, path: str) -> tuple[int, object] | None:
+        self._refuse()
+        return (0, path)
+
+    def write(self, path: str, data: object, kind: int = 1) -> None:
         self._refuse()
 
     def delete(self, path: str) -> None:

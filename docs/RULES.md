@@ -104,6 +104,7 @@ verified ATT&CK tags.
 | PRH-WIN-020 | high | A program pretends to be a part of Windows | `process.created` that the service tagged `extra.trust: imitation`: the name of one of Windows' own programs, elsewhere and without a trusted signature (experimental, from 1.6) |
 | PRH-WIN-021 | high | Something odd was set to start by itself | `prohori.startup.added` from the service's half-hourly comparison: a new or changed entry that starts a script, a hidden command or a program nobody vouches for, or replaces one of Windows (experimental, from 1.6) |
 | PRH-WIN-022 | medium | A setting that decides where your browser goes was changed | `prohori.browsing.changed` from the same comparison: a proxy, a set DNS server, a hosts entry for a known site, or a browser policy (start page, search, forced extension) is new or different (experimental, from 1.6) |
+| PRH-WIN-023 | high | An account became an administrator of this PC | `prohori.administrator.added` from the same comparison of the Administrators group (experimental, from 1.9) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
@@ -208,7 +209,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 132 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 133 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -363,7 +364,7 @@ free Event history record; data events (S3 objects, Lambda invocations) are not 
 The `windows_security` parser ([PARSERS.md](PARSERS.md#windows_security)) turns Windows Security
 events into `windows.*` actions, and six rules use them. PRH-WIN-001 to PRH-WIN-004 are scored
 on the simulator's `windows-signin` scenario (default and held-out); PRH-WIN-005 and PRH-WIN-006
-are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-022 watch
+are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-023 watch
 the PC itself; PRH-WIN-008 to PRH-WIN-012 and PRH-WIN-017 read events the Prohori service makes (its daily
 checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service); its looks at the AI agent's files and the browser extensions; the MCP
 proxy's suspensions), so their fixtures give events, not log lines. PRH-WIN-013 to PRH-WIN-016
@@ -371,7 +372,7 @@ read events the service has tagged with the AI agent whose process tree made the
 016) with what the tree did outside its project or which new host it reached
 ([ENDPOINT.md](ENDPOINT.md#agents-process-trees)). PRH-WIN-018 reads program starts that the service
 tagged as the first run of a downloaded program, and PRH-WIN-019 and PRH-WIN-020 those it judged by where the program came from.
-PRH-WIN-021 and PRH-WIN-022 read the service's own events about a new start-up entry and a changed browsing setting.
+PRH-WIN-021 to PRH-WIN-023 read the service's own events about a new start-up entry, a changed browsing setting and a new administrator.
 
 - **Thresholds** follow the sign-in rules of the web app and SSH (10 failures in 5 minutes,
   5 accounts in 10 minutes, 5 failures then a success in 15 minutes). The source is the client
@@ -473,7 +474,7 @@ uv run python scripts/verify_attack.py
 | T1098.001 | Account Manipulation: Additional Cloud Credentials | AWS-005, GCP-002 |
 | T1098.003 | Account Manipulation: Additional Cloud Roles | AZ-001, GCP-001 |
 | T1098.004 | Account Manipulation: SSH Authorized Keys | WIN-014 |
-| T1098.007 | Account Manipulation: Additional Local or Domain Groups | LNX-008, WIN-004 |
+| T1098.007 | Account Manipulation: Additional Local or Domain Groups | LNX-008, WIN-004, WIN-023 |
 | T1105 | Ingress Tool Transfer | EXEC-002, EXEC-005, EXEC-006, EXEC-008, LNX-002 |
 | T1110 | Brute Force | AUTH-001, AUTH-003, AUTH-004, AUTH-005, AUTH-006, AUTH-010, AWS-001, AWS-002, SSH-001, WIN-001, WIN-003, WIN-006 |
 | T1110.001 | Brute Force: Password Guessing | AUTH-001, AUTH-005, AUTH-006, AWS-001, SSH-001, WIN-001 |
@@ -482,7 +483,7 @@ uv run python scripts/verify_attack.py
 | T1123 | Audio Capture | SPY-003, SPY-004 |
 | T1125 | Video Capture | SPY-003, SPY-004 |
 | T1134.002 | Create Process with Token | PRIV-001 |
-| T1136.001 | Local Account | LNX-008 |
+| T1136.001 | Local Account | LNX-008, WIN-023 |
 | T1176.001 | Browser Extensions | WIN-017, WIN-022 |
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
 | T1197 | BITS Jobs | EXEC-002 |

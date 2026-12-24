@@ -42,6 +42,7 @@ from prohori.endpoint.os.base import (
     OSActionError,
     PathError,
     Priority,
+    RegistryData,
 )
 from prohori.endpoint.os.local import LocalOS, Runner, run_command
 from prohori.endpoint.os.local import RealMachineBlockedError as RealMachineBlockedError
@@ -53,6 +54,10 @@ ICACLS = _SYSTEM32 + "icacls.exe"
 DATA_VARIABLE = "PROHORI_DATA"
 EXPIRES_PREFIX = "prohori-expires="
 EVERYONE = "*S-1-1-0"
+SCHTASKS = _SYSTEM32 + "schtasks.exe"
+_SERVICES = "SYSTEM\\CurrentControlSet\\Services"
+#: The account of Windows' installer: nobody else owns Windows' own files.
+TRUSTED_INSTALLER = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
 #: A rule in the group whose expiry cannot be read counts as long expired.
 UNKNOWN_EXPIRY = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -240,8 +245,11 @@ class Registry(Protocol):
     def read(self, path: str) -> str | None:
         """The data of a value, or ``None`` if it is not set."""
 
-    def write(self, path: str, data: str) -> None:
-        """Set a string value, creating its key if needed."""
+    def typed(self, path: str) -> tuple[int, object] | None:
+        """The type and data of a value, or ``None`` if it is not set."""
+
+    def write(self, path: str, data: object, kind: int = 1) -> None:
+        """Set a value (type 1: text), creating its key if needed."""
 
     def delete(self, path: str) -> None:
         """Remove a value; a missing one is not an error."""
@@ -269,11 +277,20 @@ class WinRegistry:  # pragma: no cover - Windows only; exercised by the live tes
             return None
         return str(data)
 
-    def write(self, path: str, data: str) -> None:
+    def typed(self, path: str) -> tuple[int, object] | None:
+        hive, key, name = split_value_path(path)
+        try:
+            with self._open(hive, key, self.winreg.KEY_READ) as handle:
+                data, kind = self.winreg.QueryValueEx(handle, name)
+        except FileNotFoundError:
+            return None
+        return int(kind), data
+
+    def write(self, path: str, data: object, kind: int = 1) -> None:
         hive, key, name = split_value_path(path)
         access = self.winreg.KEY_SET_VALUE | self.winreg.KEY_WOW64_64KEY
         with self.winreg.CreateKeyEx(getattr(self.winreg, hive), key, 0, access) as handle:
-            self.winreg.SetValueEx(handle, name, 0, self.winreg.REG_SZ, data)
+            self.winreg.SetValueEx(handle, name, 0, kind, data)
 
     def delete(self, path: str) -> None:
         hive, key, name = split_value_path(path)
@@ -376,6 +393,61 @@ def _real_lock() -> None:  # pragma: no cover - Windows only, needs a signed-in 
         raise OSActionError(msg)
 
 
+def _blocked_in_tests() -> None:
+    if REAL_MACHINE_BLOCKED:
+        msg = "tests may not use the real Windows backend"
+        raise RealMachineBlockedError(msg)
+
+
+def _real_service_start(name: str, start: int) -> None:  # pragma: no cover - Windows only
+    """Through the service manager, which then knows it at once, unlike a change of the registry."""
+    _blocked_in_tests()
+    if sys.platform == "win32":
+        import pywintypes
+        import win32service
+
+        manager = service = None
+        keep: Any = win32service.SERVICE_NO_CHANGE
+        nothing: Any = None
+        try:
+            manager = win32service.OpenSCManager(nothing, nothing, win32service.SC_MANAGER_CONNECT)
+            service = win32service.OpenService(manager, name, win32service.SERVICE_CHANGE_CONFIG)
+            win32service.ChangeServiceConfig(
+                service, keep, start, keep, nothing, nothing, False, nothing, nothing, nothing,
+                nothing,
+            )  # fmt: skip
+        except pywintypes.error as error:
+            msg = f"the service {name}: {error.strerror}"
+            raise NotPermittedError(msg) from None
+        finally:
+            for handle in (service, manager):
+                if handle is not None:
+                    win32service.CloseServiceHandle(handle)
+    else:
+        msg = "services of Windows exist only on Windows"
+        raise OSActionError(msg)
+
+
+def _real_owner(path: str) -> str:  # pragma: no cover - Windows only
+    _blocked_in_tests()
+    if sys.platform == "win32":
+        import pywintypes
+        import win32security
+
+        try:
+            found = win32security.GetNamedSecurityInfo(
+                path, win32security.SE_FILE_OBJECT, win32security.OWNER_SECURITY_INFORMATION
+            )
+            return str(win32security.ConvertSidToStringSid(found.GetSecurityDescriptorOwner()))
+        except pywintypes.error as error:
+            if error.winerror in {2, 3}:
+                raise FileNotFoundError(path) from None
+            raise OSError(error.winerror, error.strerror) from None
+    else:
+        msg = "owners by SID exist only on Windows"
+        raise OSActionError(msg)
+
+
 # ---------------------------------------------------------------------- the backend
 
 
@@ -391,6 +463,8 @@ class WindowsOS(LocalOS):
         registry: Registry | None = None,
         lock: Callable[[], None] | None = None,
         environ: Mapping[str, str] | None = None,
+        set_service_start: Callable[[str, int], None] | None = None,
+        owner: Callable[[str], str] | None = None,
     ) -> None:
         real = [
             n
@@ -409,6 +483,8 @@ class WindowsOS(LocalOS):
         self._ps = processes
         self._registry = registry
         self._lock = lock or _real_lock
+        self._set_service_start = set_service_start or _real_service_start
+        self._owner = owner or _real_owner
         self._environ = environ if environ is not None else os.environ
 
     # ------------------------------------------------------------------ helpers
@@ -500,11 +576,55 @@ class WindowsOS(LocalOS):
         lines += [f"{json.dumps(n)}={json.dumps(d)}" for n, d in self.registry.values(key)]
         return "\n".join(lines) + "\n"
 
-    def registry_set(self, path: str, data: str) -> None:
+    def registry_value(self, path: str) -> RegistryData | None:
+        found = self.registry.typed(path)
+        if found is None:
+            return None
+        kind, data = found
+        if isinstance(data, str | int):
+            return RegistryData(kind, data)
+        if isinstance(data, list):
+            return RegistryData(kind, [str(item) for item in data])
+        msg = f"{path} holds binary data"
+        raise PathError(msg)
+
+    def registry_put(self, path: str, value: RegistryData) -> None:
         try:
-            self.registry.write(path, data)
+            self.registry.write(path, value.data, value.kind)
         except PermissionError as error:
             raise NotPermittedError(str(error)) from None
+
+    # ------------------------------------------------------------------ services and tasks
+
+    def service_start(self, name: str) -> int | None:
+        found = self.registry_value(f"HKLM\\{_SERVICES}\\{name}\\Start")
+        return found.data if found is not None and isinstance(found.data, int) else None
+
+    def set_service_start(self, name: str, start: int) -> None:
+        self._set_service_start(name, start)
+
+    def task_enabled(self, name: str) -> bool | None:
+        done = self._run([SCHTASKS, "/query", "/tn", name, "/xml"])
+        if done.returncode != 0:
+            return None
+        settings = done.stdout.partition("<Settings>")[2].partition("</Settings>")[0]
+        return re.search(r"<Enabled>\s*false\s*</Enabled>", settings) is None
+
+    def set_task_enabled(self, name: str, *, enabled: bool) -> None:
+        done = self._run([SCHTASKS, "/change", "/tn", name, "/enable" if enabled else "/disable"])
+        if done.returncode != 0:
+            raise _error(done.stderr or done.stdout)
+
+    def belongs_to_system(self, path: str) -> bool:
+        windows = self.expand_path("%SystemRoot%").rstrip("\\").casefold() + "\\"
+        if not path.casefold().startswith(windows):
+            return False
+        try:
+            return self._owner(path) == TRUSTED_INSTALLER
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return True
 
     def registry_delete(self, path: str) -> None:
         try:

@@ -11,6 +11,7 @@
 - **A place that could not be read is not compared,** or everything in it would look new next time.
 """
 
+import hashlib
 import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ RECORD_KIND = "startup"
 LOG_SOURCE = "prohori-startup"
 ADDED = "prohori.startup.added"
 SETTING = "prohori.browsing.changed"
+ADMIN = "prohori.administrator.added"
 EVERY = timedelta(minutes=30)
 FIRST_DELAY = timedelta(minutes=3)
 MAX_ENTRIES = 5000
@@ -39,6 +41,9 @@ READERS = {
     "Services": Place.SERVICE,
     "Sign-in programs": Place.WINLOGON,
     "Programs put in front of others": Place.DEBUGGER,
+    "Libraries in every program": Place.INJECTED,
+    "WMI subscriptions": Place.WMI,
+    "Administrators": Place.ADMIN,
     "Browsing settings": Place.BROWSING,
 }
 REASONS = {
@@ -47,6 +52,8 @@ REASONS = {
     Oddity.WAITS: "a task that waits for one date or for nobody to be at the PC, and starts a "
     "program from a folder any program may write to",
     Oddity.REPLACED: "it takes the place of a program of Windows",
+    Oddity.INJECTED: "a library that every program with a window loads",
+    Oddity.WMI: "it runs when an event of Windows happens, which few honest programs use",
 }
 
 
@@ -81,13 +88,8 @@ def added_event(entry: Autostart, reason: Oddity, changed: bool, at: datetime) -
     """The event PRH-WIN-021 reads. It names the registry value or file, so that a playbook can
     disable it, with an undo."""
     item = entry.item
-    where = (
-        {"registry": {"path": item}}
-        if entry.place is Place.RUN_KEY
-        else {"file": {"path": item}}
-        if entry.place is Place.STARTUP
-        else {}
-    )
+    in_file = entry.place in {Place.STARTUP, Place.TASK}
+    where = {"file" if in_file else "registry": {"path": item}}
     return Event.model_validate(
         {
             "timestamp": at,
@@ -106,6 +108,34 @@ def added_event(entry: Autostart, reason: Oddity, changed: bool, at: datetime) -
     )
 
 
+def admin_event(entry: Autostart, at: datetime) -> Event:
+    """The event PRH-WIN-023 reads."""
+    return Event.model_validate(
+        {
+            "timestamp": at,
+            "log_source": LOG_SOURCE,
+            "event": {"action": ADMIN, "category": "admin", "outcome": "success"},
+            "raw": f"{at.isoformat()} {entry.name[:300]} {entry.command}",
+            "user": {"name": entry.name.rsplit("\\", 1)[-1][:200]},
+            "extra": {"account": entry.name[:300], "account_sid": entry.command[:200]},
+        }
+    )
+
+
+def entities_of(entry: dict[str, Any]) -> dict[str, str] | None:
+    """What the response engine needs to switch ``entry`` off; ``None`` when it cannot be."""
+    place, item = Place(entry["place"]), str(entry.get("item") or "")
+    if not item or place in {Place.WMI, Place.ADMIN, Place.BROWSING}:
+        return None
+    field = "file.path" if place in {Place.STARTUP, Place.TASK} else "registry.path"
+    return {field: item, "extra.startup_command": str(entry["command"])}
+
+
+def id_of(key: str) -> str:
+    """A short name for an entry, the same as long as the entry is there."""
+    return f"st-{hashlib.sha256(key.encode()).hexdigest()[:8]}"
+
+
 @dataclass
 class StartupWatch(Looks[Look]):
     signature: Callable[[str], Signature] = lambda _path: Signature.UNKNOWN
@@ -122,6 +152,7 @@ class StartupWatch(Looks[Look]):
         #: Whether the browsing settings were ever read; a PC may simply have none.
         self.settings_seen = False
         self._settings_recorded = False
+        self._put_back: set[str] = set()
 
     def load(self, records: Iterable[dict[str, Any]]) -> None:
         """Replay the audit log."""
@@ -156,7 +187,12 @@ class StartupWatch(Looks[Look]):
         # Older records know nothing of the settings: the first look at them is a baseline too.
         first_settings = not any(k.startswith(f"{Place.BROWSING.value}|") for k in known)
         first_settings = first_settings and not self.settings_seen
-        entries = [*reading.places.autostarts[:MAX_ENTRIES], *reading.places.settings[:500]]
+        first_admins = not any(k.startswith(f"{Place.ADMIN.value}|") for k in known)
+        entries = [
+            *reading.places.autostarts[:MAX_ENTRIES],
+            *reading.places.admins[:200],
+            *reading.places.settings[:500],
+        ]
         for entry in entries:
             key, command = key_of(entry), entry.command[:MAX_COMMAND]
             before = known.get(key)
@@ -164,18 +200,25 @@ class StartupWatch(Looks[Look]):
             if entry.place.value in unread or (before and before.get("command") == command):
                 continue
             setting = entry.place is Place.BROWSING
-            reason = None if setting else oddity(entry, self.signature)
+            admin = entry.place is Place.ADMIN
+            reason = None if setting or admin else oddity(entry, self.signature)
             now = {
                 "name": entry.name[:200],
                 "place": entry.place.value,
                 "command": command,
                 "since": "" if baseline else at.isoformat(),
                 "odd": REASONS[reason] if reason else "",
+                "item": entry.item[:400],
             }
             changes.append({"key": key, "now": now})
             known[key] = now
             if setting and not baseline and not first_settings:
                 events.append(setting_event(entry, str((before or {}).get("command", "")), at))
+            if admin and not baseline and not first_admins:
+                events.append(admin_event(entry, at))
+            if entry.item.casefold() in self._put_back:
+                self._put_back.discard(entry.item.casefold())
+                continue
             if reason and not baseline:
                 events.append(added_event(entry, reason, before is not None, at))
         gone = [k for k in known if k not in found and k.partition("|")[0] not in unread]
@@ -210,9 +253,20 @@ class StartupWatch(Looks[Look]):
         self.record({**last, "settings": self.settings_seen})
         self._settings_recorded = self.settings_seen
 
+    def entry(self, wanted: str) -> dict[str, Any] | None:
+        """The entry with this short name, as last seen."""
+        found = (e for key, e in (self.known or {}).items() if id_of(key) == wanted)
+        return next(found, None)
+
+    def expect(self, item: str) -> None:
+        """The user put ``item`` back: the next look finds it again and tells nothing."""
+        self._put_back.add(item.casefold())
+
     def status(self) -> dict[str, Any]:
         entries = sorted(
-            (self.known or {}).values(), key=lambda e: (e["since"], e["name"]), reverse=True
+            ({"id": id_of(key), **entry} for key, entry in (self.known or {}).items()),
+            key=lambda e: (e["since"], e["name"]),
+            reverse=True,
         )
         return {
             "running": self.running,

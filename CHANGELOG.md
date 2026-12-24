@@ -16,6 +16,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Your week in five lines** (ADR-0156): `prohori summary`, and once a week as a message: alerts, what Prohori did, what waits for you, and your settings.
 - **Ready-made policies** (ADR-0157): `prohori policy init --level watch|ask|protect` puts one into force without writing anything, and `prohori policy show` tells a
   policy in plain words. `prohori drill pc` and `prohori service status` say under which level Prohori runs.
+- **Switching off what starts by itself** (ADR-0159): `prohori startup disable ID` for sign-in entries, scheduled tasks, services, sign-in programs, programs put in front of
+  others and libraries in every program, and `prohori startup restore ID` puts it back exactly. A policy can do the same. What belongs to Windows is refused.
+- The service also compares `AppInit_DLLs`, WMI subscriptions and the administrators of the PC. PRH-WIN-023 (high): an account became an administrator.
 - **Limits for a guarded agent** (ADR-0158): `guard.budget` in the policy pauses a session after so many changing calls or tokens.
 - **A second folder for the audit log's signed state** (`audit: {copy_to: ...}`), on another disk or synced; the daily check compares with it.
 - `prohori service look-now` has the service take its regular looks at once.

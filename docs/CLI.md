@@ -45,7 +45,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori neighbours refuse` / `allow` / `status`](#prohori-neighbours) | Refuse unasked connections from your local network |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
-| [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
+| [`prohori startup list` / `disable` / `restore`](#prohori-startup) | What starts by itself, what is new; switch one off, and put it back |
 | [`prohori summary`](#prohori-summary) | The last days on this PC in five lines |
 | [`prohori story`](#prohori-story) | Alerts that belong together, and what was touched |
 | [`prohori team`](#prohori-team) | Several PCs together, without a server |
@@ -161,7 +161,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 132 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 133 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -708,12 +708,17 @@ found. Encryption needs the `team` extra. See [TEAM.md](TEAM.md).
 
 ```text
 prohori startup list [--new] [--odd] [--output table|json]
+prohori startup disable ID [--yes]
+prohori startup restore ID
 ```
 
 The programs, scripts, scheduled tasks and services that start by themselves, as the Prohori service saw them last, the newest
 first. `--new` leaves out what was there at its first look, `--odd` shows only what is worth a look. Exit codes: 0; 1 without the
 service. Without the service, `prohori check-pc` judges the same places once. See
 [ENDPOINT.md](ENDPOINT.md#what-starts-by-itself).
+
+`disable` switches off the entry with the id that `list` shows (`st-...`); `restore` puts it back by the action's id (`act-...`), which `disable` and `list` name. Both
+need administrator rights. What belongs to Windows is refused with the reason. Exit codes: 0 done; 1 refused or without the service; 2 no such id.
 
 ## `prohori credentials`
 

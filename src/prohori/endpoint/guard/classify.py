@@ -961,6 +961,8 @@ def _prohori(call: Call, out: Result) -> None:
             Check.PROTECTION_OFF,
             f"prohori {' '.join(pair)} is an answer only the user gives",
         )
+    elif pair in (("startup", "disable"), ("startup", "restore")):
+        out.ask(Check.PROTECTION_OFF, f"prohori {' '.join(pair)} changes what starts by itself")
     elif pair == ("policy", "init"):
         output = _option(call.args, ("-o", "--output"))
         if output:  # only writes a file, and what is put into force is what counts

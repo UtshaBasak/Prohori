@@ -38,6 +38,7 @@ from prohori.endpoint.os.base import (
     ProcessEntry,
     ProcessNotFoundError,
     ProcessRef,
+    RegistryData,
     ResourceUse,
 )
 from prohori.schema import Event, PowerState
@@ -133,6 +134,13 @@ class FakeOS:
         #: Folders a test made into links (keys as :func:`_key` gives them).
         self._links: set[str] = set()
         self._registry: dict[str, tuple[str, str]] = {}
+        #: Values that are no plain text, by key; the rest is in ``_registry`` alone.
+        self._typed: dict[str, RegistryData] = {}
+        #: Services by name (lower case) with their start type, and tasks with their state.
+        self.services: dict[str, int] = {}
+        self.tasks: dict[str, bool] = {}
+        #: Files of Windows' own, as :meth:`belongs_to_system` tells.
+        self.system_files: set[str] = set()
         self._firewall: dict[str, FirewallRule] = {}
         self._devices: dict[str, Device] = {}
         self._events: list[Event] = []
@@ -414,13 +422,44 @@ class FakeOS:
         ]
         return "\n".join(lines) + "\n"
 
-    def registry_set(self, path: str, data: str) -> None:
-        self._record("registry_set", path, data)
-        self._registry[_key(path)] = (path, data)
+    def registry_value(self, path: str) -> RegistryData | None:
+        self._record("registry_value", path)
+        if (typed := self._typed.get(_key(path))) is not None:
+            return typed
+        found = self._registry.get(_key(path))
+        return RegistryData(1, found[1]) if found else None
+
+    def registry_put(self, path: str, value: RegistryData) -> None:
+        self._record("registry_put", path, value)
+        self._registry[_key(path)] = (path, str(value.data))
+        self._typed.pop(_key(path), None)
+        if value.kind != 1:
+            self._typed[_key(path)] = value
+
+    def service_start(self, name: str) -> int | None:
+        self._record("service_start", name)
+        return self.services.get(name.casefold())
+
+    def set_service_start(self, name: str, start: int) -> None:
+        self._record("set_service_start", name, start)
+        self.services[name.casefold()] = start
+
+    def task_enabled(self, name: str) -> bool | None:
+        self._record("task_enabled", name)
+        return self.tasks.get(name.casefold())
+
+    def set_task_enabled(self, name: str, *, enabled: bool) -> None:
+        self._record("set_task_enabled", name, enabled)
+        self.tasks[name.casefold()] = enabled
+
+    def belongs_to_system(self, path: str) -> bool:
+        self._record("belongs_to_system", path)
+        return _key(path) in {_key(p) for p in self.system_files}
 
     def registry_delete(self, path: str) -> None:
         self._record("registry_delete", path)
         self._registry.pop(_key(path), None)
+        self._typed.pop(_key(path), None)
 
     def network_essentials(self) -> frozenset[str]:
         self._record("network_essentials")
@@ -457,6 +496,10 @@ class FakeOS:
             "expand_path",
             "registry_read",
             "registry_export",
+            "registry_value",
+            "service_start",
+            "task_enabled",
+            "belongs_to_system",
             "devices",
             "process_folder",
             "list_files",
@@ -605,6 +648,7 @@ class FakeOS:
         """A process writes a registry value; queues ``registry.value_set``."""
         actor = self._actor(by)
         self._registry[_key(path)] = (path, data)
+        self._typed.pop(_key(path), None)
         self._emit(
             "registry.value_set",
             "registry",

@@ -95,13 +95,13 @@ def _cut_off(engine: ResponseEngine) -> dict[str, Any]:
     for record in engine.in_effect():
         if record.action == Action.ISOLATE_HOST.value:
             return _told(Action.ISOLATE_HOST, "the PC is cut off already", record.id)
-    return _done(engine.act_now(_alert(engine, {}), Action.ISOLATE_HOST, CUT_OFF))
+    return _done(engine.act_now(user_alert(engine, {}), Action.ISOLATE_HOST, CUT_OFF))
 
 
 def _freeze(engine: ResponseEngine, entry: ProcessEntry) -> dict[str, Any]:
     if entry.suspended:
         return _told(Action.SUSPEND_PROCESS, f"{entry.name} stands still already", "")
-    return _done(engine.act_now(_alert(engine, _names(entry)), Action.SUSPEND_PROCESS, CUT_OFF))
+    return _done(engine.act_now(user_alert(engine, _names(entry)), Action.SUSPEND_PROCESS, CUT_OFF))
 
 
 def _set_aside(engine: ResponseEngine, entry: ProcessEntry) -> dict[str, Any]:
@@ -113,7 +113,7 @@ def _set_aside(engine: ResponseEngine, entry: ProcessEntry) -> dict[str, Any]:
     )
     if here != there:
         return _told(Action.QUARANTINE_FILE, f"{path} is on another drive; it was only frozen")
-    alert = _alert(engine, _names(entry) | {"file.path": path})
+    alert = user_alert(engine, _names(entry) | {"file.path": path})
     return _done(engine.act_now(alert, Action.QUARANTINE_FILE, CUT_OFF))
 
 
@@ -124,7 +124,7 @@ def _names(entry: ProcessEntry) -> dict[str, str]:
     return named
 
 
-def _alert(engine: ResponseEngine, entities: dict[str, str]) -> Alert:
+def user_alert(engine: ResponseEngine, entities: dict[str, str]) -> Alert:
     """What the journal says the action was for: the user asked."""
     now = engine.machine.now()
     return Alert(
