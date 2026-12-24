@@ -661,6 +661,23 @@ def test_the_drills_for_this_pc_are_alerted_in_time(with_sysmon: Setup) -> None:
         assert all(result.ok for result in found)
 
 
+def _the_user_was_told(action: str) -> None:
+    """Step 80a: the installed service opened a window about it, if somebody is at the screen."""
+    from tests_live import screen
+
+    messages = _status()["messages"]
+    texts = [screen.text_of(window) for window in screen.windows()]
+    print(f"{screen.sessions()}\n{messages}\n{texts}")
+    if messages["last"] == "nobody":
+        assert messages["waiting"] >= 1  # kept until the user signs in
+        return
+    assert texts, "no window is on the screen"
+    assert "froze a program" in texts[0]
+    if f"respond undo {action}" not in texts[0]:  # a window of before is still open
+        assert messages["waiting"] >= 1
+    screen.close_all()
+
+
 @pytest.mark.parametrize("way", ["hidden command", "script"])
 def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
     with_sysmon: Setup, tmp_path: Path, way: str
@@ -714,6 +731,7 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
         print(json.dumps(holds(), default=str)[:800])
         time.sleep(25)
         assert not done.exists(), "it ran on although it was frozen"
+        _the_user_was_told(holds()[0]["id"])
         answer = pipe.PipeClient().send("undo", id=holds()[0]["id"])
         assert answer.ok, answer.message
         _wait_for(lambda: not frozen(), seconds=30)

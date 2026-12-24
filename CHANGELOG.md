@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Prohori tells you** (ADR-0154): a window on your screen, or a desktop notification on Linux, when it froze or blocked something, asks you, or
+  raised a critical alert. One window at a time, at most six an hour, and none that asks for anything. `messages` in the policy changes or ends it.
+
 ### Changed
 
 - **Faster** (ADR-0153): a command loads only its own code, so `prohori --version` takes a fifth of the time and most others about half. The rules

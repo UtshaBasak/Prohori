@@ -172,6 +172,43 @@ def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
     assert max(took) < P95_LIMIT
 
 
+def _bus() -> Path:
+    import pwd
+
+    return Path(f"/run/user/{pwd.getpwnam(USER).pw_uid}/bus")  # type: ignore[attr-defined,unused-ignore]
+
+
+def test_the_user_is_told_on_the_desktop(tmp_path: Path) -> None:
+    """The service runs as root; the message arrives on the user's own bus, sent as the user."""
+    _run("loginctl", "enable-linger", USER)  # a session without a screen, removed below
+    _wait(lambda: _bus().is_socket(), "the user has no message bus")
+    told = Path(f"/tmp/prohori-told-{os.getpid()}")  # noqa: S108 - the user writes it
+    desktop = subprocess.Popen(
+        [
+            *("sudo", "-u", USER, "env", f"DBUS_SESSION_BUS_ADDRESS=unix:path={_bus()}"),
+            *("/usr/bin/python3", str(Path(__file__).with_name("desktop.py")), str(told)),
+        ],
+        stdout=subprocess.PIPE,
+    )
+    try:
+        assert desktop.stdout is not None
+        assert desktop.stdout.readline() == b"ready\n"
+        with _harmless_match():
+            begun = time.monotonic()
+            _wait(told.exists, "no message came")
+            print(f"start to message: {time.monotonic() - begun:.2f} s")
+            text = told.read_text(encoding="utf-8")
+            assert "Prohori froze a program: " in text
+            assert "respond undo act-" in text
+            _wait(lambda: SocketClient().send("status").result["messages"]["shown"] >= 1, "count")
+            _run(PROHORI, "respond", "undo", _actions()[0]["id"])
+    finally:
+        desktop.terminate()
+        desktop.wait(timeout=10)
+        told.unlink(missing_ok=True)
+        _run("loginctl", "disable-linger", USER)
+
+
 def test_a_question_is_answered_by_root_only() -> None:
     machine = LinuxOS()
     LINUX_LAYOUT.policy_file.write_text(POLICY.replace("enforce", "ask"), encoding="utf-8")

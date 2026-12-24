@@ -447,6 +447,26 @@ class VaultDocument(BaseModel):
     max_file_mb: Annotated[int, Field(ge=1, le=10_000)] = 100
 
 
+class MessagesDocument(BaseModel):
+    """``messages``: what the service tells the signed-in user on the screen (step 80a)."""
+
+    model_config = _CONFIG
+
+    screen: bool = True
+    #: The lowest severity told when nothing was done; what was done or asked is always told.
+    alerts: Literal["low", "medium", "high", "critical", "none"] = "critical"
+    per_hour: Annotated[int, Field(ge=1, le=60)] = 6
+
+
+@dataclass(frozen=True)
+class MessageSettings:
+    """``messages`` as the service uses it; ``alerts`` is ``None`` for "none"."""
+
+    screen: bool = True
+    alerts: Severity | None = Severity.CRITICAL
+    per_hour: int = 6
+
+
 class AllowDocument(EntryDocument):
     """``allow[]``: a suppression entry, optionally limited to programs signed by ``signer``."""
 
@@ -469,6 +489,7 @@ class TopDocument(BaseModel):
     quotas: Annotated[list[object], Field(max_length=MAX_QUOTAS)] = []
     guard: GuardDocument = GuardDocument()
     vault: VaultDocument = VaultDocument()
+    messages: MessagesDocument = MessagesDocument()
 
 
 # ---------------------------------------------------------------- compiled policy
@@ -566,6 +587,7 @@ class Policy:
     guard_links_mode: str = "ask"
     guard_links_allow: tuple[str, ...] = ()
     vault: VaultSettings = field(default_factory=VaultSettings)
+    messages: MessageSettings = MessageSettings()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

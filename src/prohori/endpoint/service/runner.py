@@ -43,6 +43,7 @@ from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.downloads import Programs
 from prohori.endpoint.service.extensionwatch import Look
 from prohori.endpoint.service.layout import Layout
+from prohori.endpoint.service.messages import Show
 from prohori.endpoint.service.startupwatch import Look as StartupLook
 from prohori.endpoint.vault import Vault
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
@@ -228,6 +229,7 @@ def open_core(
     drivers: Callable[[], list[Driver] | None] | None = None,
     booted: Callable[[], datetime] | None = None,
     devices: Callable[[], DeviceState | None] | None = None,
+    screen: Show | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -267,6 +269,7 @@ def open_core(
             devices=devices,
             blocked_log=BlockedLog(blocked_log, machine.now) if blocked_log else None,
             attribution=Attribution(machine),
+            screen=screen,
         )
     except BaseException:
         audit.close()

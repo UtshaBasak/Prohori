@@ -114,6 +114,7 @@ from prohori.endpoint.service.driverwatch import DriverWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.looks import BusyError as LookBusyError
+from prohori.endpoint.service.messages import ScreenMessages, Show
 from prohori.endpoint.service.netwatch import NetWatch
 from prohori.endpoint.service.protocol import (
     PROTOCOL_VERSION,
@@ -249,6 +250,7 @@ class ServiceCore:
         booted: Callable[[], datetime] | None = None,
         devices: Callable[[], DeviceState | None] | None = None,
         attribution: Attribution | None = None,
+        screen: Show | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -266,6 +268,15 @@ class ServiceCore:
         self.path = EndpointPath(machine, rules, policy, audit=audit, attribution=attribution)
         #: Firewall rules for agents in the allowlist network mode (step 53d).
         self.agent_firewall: AgentFirewall | None = None
+        #: Tells the signed-in user what happened (step 80a); ``None`` turns it off.
+        self.messages: ScreenMessages | None = None
+        if screen is not None:
+            self.messages = ScreenMessages(
+                screen,
+                lambda: self.path.policy.messages,
+                machine.now,
+                open_questions=self.engine.proposals,
+            )
         if attribution is not None:
             self.agent_firewall = AgentFirewall(
                 machine,
@@ -674,6 +685,8 @@ class ServiceCore:
         if self.agent_firewall is not None:
             with self.lock:
                 self.agent_firewall.clear("the service stopped")
+        if self.messages is not None:
+            self.messages.stop()
         self.save_stories(wait=False)
         self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
 
@@ -710,6 +723,8 @@ class ServiceCore:
             alerted = self.stories.alert(response.alert) is not None or alerted
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
+            if self.messages is not None:  # only noted here; shown on a thread of its own
+                self.messages.alert(response.alert, handled)
             if response.alert.detector_id in {downloads.RULE, *trust.RULES}:
                 pid = response.alert.entities.get("process.pid", "")
                 first_runs.setdefault(pid, []).append(handled)
@@ -862,6 +877,7 @@ class ServiceCore:
                 self.extension_watch.status() if self.extension_watch is not None else None
             ),
             "agents": self._agents_status(),
+            "messages": self.messages.status() if self.messages is not None else None,
             "quotas": self.quota_watch.status(),
             "firewall_log": self.blocked_log.status() if self.blocked_log is not None else None,
         }

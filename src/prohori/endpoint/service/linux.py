@@ -504,6 +504,7 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
         LinuxEventSource,
     )
     from prohori.endpoint.sensors.poller import ProcessPoller
+    from prohori.endpoint.service import screen_linux
     from prohori.endpoint.service.core import ServiceCore
     from prohori.endpoint.service.runner import ServiceRunner, open_core
 
@@ -512,7 +513,13 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
 
     def start_core() -> ServiceCore:
         secure_data(layout)
-        return open_core(LinuxOS(), layout, booted=booted, checkup=collect)
+        return open_core(
+            LinuxOS(),
+            layout,
+            booted=booted,
+            checkup=collect,
+            screen=screen_linux.for_user(installing_user(layout)),
+        )
 
     def open_server(core: ServiceCore) -> SocketServer:
         return SocketServer(core.handle, user=installing_user(layout))

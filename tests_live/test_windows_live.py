@@ -519,3 +519,32 @@ def test_the_router_is_never_blocked(tmp_path: Path) -> None:
         (result,) = engine.handle(Response(alert, decide(alert, policy))).results
     assert result.status is Status.REFUSED, result
     assert _group(machine) == []
+
+
+def test_a_message_window_opens_on_the_users_screen() -> None:
+    """Windows opens the window in the session itself. Where nobody is at the screen (some of
+    GitHub's machines), the service must say so instead of claiming that it told somebody."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from prohori.endpoint.service.messages import Shown
+
+    screen_windows = importlib.import_module("prohori.endpoint.service.screen_windows")
+    screen = importlib.import_module("tests_live.screen")
+    print(screen.sessions())
+    sid = importlib.import_module("prohori.endpoint.service.pipe").current_user_sid()
+    show = screen_windows.for_user(sid)
+    if not screen_windows.sessions_of(sid):
+        assert show("Prohori test", "nobody is there", 2) is Shown.NOBODY
+        return
+    with ThreadPoolExecutor(1) as pool:
+        waiting = pool.submit(show, "Prohori test", "first line\nsecond line", 60)
+        deadline = time.monotonic() + 20
+        while not screen.windows("Prohori test") and not waiting.done():
+            assert time.monotonic() < deadline, "no window"
+            time.sleep(0.1)
+        found = screen.windows("Prohori test")
+        text = screen.text_of(found[0]) if found else ""
+        screen.close_all("Prohori test")
+        assert waiting.result(timeout=70) is Shown.READ
+    assert "second line" in text
+    assert show("Prohori test", "nobody closes this one", 2) is Shown.UNREAD
