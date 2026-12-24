@@ -357,10 +357,14 @@ def test_an_agent_tree_deleting_files_is_frozen_and_the_files_come_back(
     )
     _reload(AGENT_POLICY)
     before = len([r for r in _records("alert") if r["data"]["rule"] == "PRH-WIN-013"])
-    started = time.monotonic()
     agent = subprocess.Popen([sys.executable, "-m", "aider"], cwd=shop)
     tree: list[psutil.Process] = []
     try:
+        deadline = time.monotonic() + 60
+        while all(path.exists() for path in contents):  # the agent waits before it deletes
+            assert time.monotonic() < deadline, "the agent deleted nothing"
+            time.sleep(0.05)
+        started = time.monotonic()
         _wait_for(
             lambda: (
                 len([r for r in _records("alert") if r["data"]["rule"] == "PRH-WIN-013"]) > before
