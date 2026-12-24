@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-022
+title: A setting that decides where your browser goes was changed
+status: experimental
+severity: medium
+description: >-
+  A proxy, a DNS server, an entry of the hosts file for a known site, or a browser policy (start
+  page, search, forced extension) is new or different. Adware changes these to show its own pages
+  and advertisements; an attacker can read along or lead you to a copy of a site. The Prohori
+  service compares them every half hour.
+author: Prohori
+tags: [attack.credential_access, attack.t1557, attack.persistence, attack.t1176.001]
+logsource: {category: admin}
+detection:
+  changed:
+    event.action: prohori.browsing.changed
+  condition: changed
+falsepositives:
+  - You, a VPN or your company changed the proxy or the DNS servers
+  - Ad blockers and family filters that set a DNS server
+response: runbooks/browsing-setting-changed.md

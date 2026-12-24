@@ -79,7 +79,8 @@
     "PRH-WIN-018",
     "PRH-WIN-019",
     "PRH-WIN-020",
-    "PRH-WIN-021"
+    "PRH-WIN-021",
+    "PRH-WIN-022"
   ],
   "variants": {
     "default": {
@@ -886,6 +887,15 @@
           "recall": null
         },
         "PRH-WIN-021": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-022": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -1815,6 +1825,15 @@
           "recall": null
         },
         "PRH-WIN-021": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-022": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2763,6 +2782,15 @@
           "recall": null
         },
         "PRH-WIN-021": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-022": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,

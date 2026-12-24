@@ -2489,7 +2489,8 @@ Malware wants to survive a restart (S1.7, S1.11). The service compares every hal
 the Run keys, Startup folders, scheduled tasks and services, the programs of Windows' sign-in, and programs that Windows starts in
 place of others. Its first look is the baseline. A new or changed entry is PRH-WIN-021 (high) when it starts a script or
 a hidden command, starts a program nobody vouches for from a folder any program may write to, or takes the place of a
-program of Windows. Ordinary ones, as updaters make all the time, are only listed: `prohori startup list --new`.
+program of Windows. A task that waits for one date, or for nobody to be at the PC, is odd too when its program lies in such a
+folder: that is how a "logic bomb" waits. Ordinary ones, as updaters make all the time, are only listed: `prohori startup list --new`.
 
 **To have such an entry switched off until you decide:**
 
@@ -2505,6 +2506,10 @@ playbooks:
 - **`prohori respond undo ID` puts it back** exactly as it was. A Run entry is taken out of the registry with a copy; a file in a
   Startup folder goes to the quarantine.
 - **Scheduled tasks and services are alerted, not switched off yet.** Use Task Scheduler or `services.msc`.
+- **Settings of your browsing** are compared at the same time (step 65b, ADR-0125): the proxy, DNS servers somebody set, known sites in the
+  hosts file, and policies of Chrome, Edge and Brave for the start page, search and forced extensions. A new or different one is
+  PRH-WIN-022 (medium); adware changes them to show its own pages. Taking one away is not alerted. The router's DNS servers
+  and the settings inside the browser are not seen.
 - **On one developer's PC** none of 434 entries was odd.
 - **Not covered:** what a shortcut in a Startup folder starts, WMI subscriptions, drivers, and other users of the PC than the one who
   installed the service. An entry that comes and goes between two looks is missed.
