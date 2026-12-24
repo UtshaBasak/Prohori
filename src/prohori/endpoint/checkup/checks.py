@@ -70,6 +70,8 @@ REG_AUTORUN_TYPES = (
 )
 REG_AUTORUN_OFF = (HKLM + _EXPLORER_POLICY + "\\NoAutorun", HKCU + _EXPLORER_POLICY + "\\NoAutorun")
 REG_DOH_POLICY = _SERVICES + "\\Dnscache\\Parameters\\DoHPolicy"
+#: How long after sleep Windows asks for the sign-in, on PCs with Modern Standby.
+REG_DELAY_LOCK = HKCU + "Control Panel\\Desktop\\DelayLockInterval"
 REG_SECURITY_LOG_SIZE = _SERVICES + "\\EventLog\\Security\\MaxSize"
 
 #: The attack surface reduction rules Microsoft calls "standard protection": they rarely get in
@@ -517,6 +519,27 @@ def _kernel_dma(facts: Facts) -> Outcome:
     return Status.UNKNOWN, "not reported", ""
 
 
+#: ``DelayLockInterval`` for "never".
+_NEVER = 0xFFFFFFFF
+
+
+def _sign_in(facts: Facts) -> Outcome:
+    value = facts.get("sleep.sign_in")
+    blocked = unreadable(value)
+    if blocked is not None:
+        return blocked
+    if not isinstance(value, dict):
+        return Status.UNKNOWN, "not reported", ""
+    if _int(facts.reg(REG_DELAY_LOCK)) in {_NEVER, -1}:
+        return Status.WEAK, "not asked for after sleep", ""
+    off = [name for key, name in _POWER.items() if value.get(key) is False]
+    if off:
+        return Status.WEAK, f"not asked for after sleep ({' and '.join(off)})", ""
+    return Status.OK, "asked for after sleep", ""
+
+
+_POWER = {"plugged_in": "plugged in", "battery": "on battery"}
+
 _ENCRYPTION = {
     "on": (Status.OK, "on"),
     "encrypting": (Status.OK, "encrypting now"),
@@ -926,6 +949,18 @@ CHECKS: tuple[Check, ...] = (
         "Turn on Device encryption (Settings > Privacy & security > Device encryption) or "
         "BitLocker. Save the recovery key first: without it, a hardware change can lock you out.",
         _encryption,
+    ),
+    Check(
+        "sign-in-after-sleep",
+        Area.DEVICE,
+        "Sign-in after sleep",
+        Risk.MEDIUM,
+        "Without it, whoever opens your sleeping PC is signed in as you.",
+        "Settings > Accounts > Sign-in options > If you've been away, when should Windows require "
+        "you to sign in again: choose When PC wakes up from sleep. When you travel, hibernate or "
+        "shut down instead of sleeping: a sleeping PC keeps what you had open in its memory.",
+        _sign_in,
+        (REG_DELAY_LOCK,),
     ),
     Check(
         "windows-update",

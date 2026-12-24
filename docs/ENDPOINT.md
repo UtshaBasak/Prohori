@@ -132,7 +132,7 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 | TLS-downgrade blocking | Needs Prohori to intercept TLS, a bigger risk than the threat | Watching trusted root certificates, encrypted DNS and Wi-Fi changes |
 | Per-key API spend for every app | Needs TLS interception | Key-file protection, budgets for Prohori and guarded agents, provider budget alerts |
 | Deepfake media detection | Needs large media models and is unreliable | Urgency and spoofing checks on links and attachments |
-| Clearing memory on sleep | Kernel only | Lock, clear the clipboard, drop Prohori's secrets; hibernation and encryption advice |
+| Clearing memory on sleep | Kernel only | The checkup tells whether Windows asks for the sign-in after sleep; hibernation and encryption advice |
 | Extension storage isolation | Browsers already isolate extensions | Permission and version history |
 
 ## Safety rules for your PC
@@ -820,6 +820,7 @@ Each check gives one status:
 | TPM security chip | `tpm` | Device security | low | no (advice only) |
 | Kernel DMA protection | `kernel-dma` | Device security | low | no (advice only) |
 | Drive encryption | `device-encryption` | Device security | medium | no (advice only) |
+| Sign-in after sleep | `sign-in-after-sleep` | Device security | medium | no (advice only) |
 | Windows Update | `windows-update` | Updates and accounts | high | no (advice only) |
 | User Account Control | `uac` | Updates and accounts | high | yes, after a restart |
 | Everyday account | `local-admin` | Updates and accounts | low | no (advice only) |
@@ -2846,6 +2847,10 @@ Prohori blocks no keyboard.
 - **Missed:** a stick that claims to be the same model as a keyboard you already use, and devices whose maker and product Windows does
   not name.
 - **Not told:** virtual keyboards of remote sessions, mice, cameras, printers and phones.
+
+**When you leave the PC** (S6.4): `prohori checkup` tells whether Windows asks for the sign-in after sleep (ADR-0138). A sleeping PC
+keeps in its memory what you had open. When you travel, hibernate it or shut it down, and turn on drive encryption. After each
+wake-up the service looks again at [what the PC starts from](#what-the-pc-starts-from).
 
 ## Programs nobody vouches for
 

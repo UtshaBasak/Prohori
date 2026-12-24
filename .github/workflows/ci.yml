@@ -49,10 +49,10 @@ jobs:
     name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
-    # Tracing for coverage doubles the time on Windows with the older Pythons, so those two only run
-    # the tests; the other seven jobs measure coverage too.
+    # Every job runs all the tests. Coverage is measured on Linux and Windows with Python 3.14, which
+    # does it itself; tracing for it in the older ones doubles the time and more.
     env:
-      COVERAGE: ${{ !(matrix.os == 'windows-latest' && contains(fromJSON('["3.11", "3.12"]'), matrix.python-version)) }}
+      COVERAGE: ${{ matrix.python-version == '3.14' }}
     strategy:
       fail-fast: false
       matrix:

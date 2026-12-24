@@ -148,6 +148,7 @@ def test_collect_puts_the_facts_together(unblocked: pytest.MonkeyPatch) -> None:
     )
     unblocked.setattr(reader, "run_probe", lambda now: dict.fromkeys(SECTIONS))
     unblocked.setattr(reader, "kernel_dma", lambda: True)
+    unblocked.setattr(reader, "sign_in_after_sleep", lambda: {"battery": False})
     unblocked.setattr(reader, "user_is_admin", lambda sid: sid is None)
     unblocked.setattr(reader, "doh_servers", lambda: 0)
     unblocked.setattr(
@@ -158,6 +159,7 @@ def test_collect_puts_the_facts_together(unblocked: pytest.MonkeyPatch) -> None:
     assert found.windows.home
     assert not found.elevated
     assert found.get("dma") is True
+    assert found.get("sleep.sign_in") == {"battery": False}
     assert found.get("user.is_admin") is True
     assert f"reg:{REG_BUILD}" in found.values
     assert found.get("audit.process_creation").reason is Reason.NEEDS_ADMIN
