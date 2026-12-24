@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-002
+title: A script from the internet went straight into a Linux shell
+status: experimental
+severity: medium
+description: >-
+  A command line fetched something with curl or wget and handed it to a shell without saving it.
+  Whatever the site delivers at that moment runs at once, and no file is left to look at. Many
+  install guides ask for exactly this, and so do attackers after they got in.
+author: Prohori
+tags: [attack.command_and_control, attack.execution, attack.t1105, attack.t1059.004]
+logsource: {category: process}
+names_process: true
+detection:
+  started:
+    event.action: process.created
+    process.name: [sh, bash, dash, zsh, ksh, ash]
+  piped:
+    process.command_line|re: '\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+(-\w+\s+)*)?(/\w+)*/?(env\s+)?(ba|da|z|k|a)?sh\b'
+  substituted:
+    process.command_line|re: '\b(ba|da|z|k|a)?sh\s+(-\w+\s+)*["'']?(<\(|\$\(|`)\s*(curl|wget)\b'
+  condition: started and (piped or substituted)
+falsepositives:
+  - Installing a developer tool the way its website says
+  - Set-up scripts of servers and build jobs
+response: runbooks/linux-fetch-and-run.md

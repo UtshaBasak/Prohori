@@ -164,6 +164,8 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | Somebody in the network gets between the PC and the internet | The router's hardware, the protection of known Wi-Fis and the trusted authorities are compared, without sending anything (`endpoint/service/netwatch.py`) |
 | Something is changed below Windows | The firmware's log, the boot programs and the drivers are compared with the last look; read only (`endpoint/service/bootwatch.py`, `driverwatch.py`) |
 | A device types or reads the memory | A new keyboard, disk or card is told; a policy can lock the screen, and no keyboard is ever blocked, so that nobody is locked out (`endpoint/service/devicewatch.py`) |
+| The service on Linux is used to become root | It runs only code that nobody but root can change, checked at the install and at each start; the kernel tells who asks at its socket; files are moved without following links (`endpoint/service/linux.py`, `endpoint/os/linux.py`) |
+| Somebody writes false sign-ins into Linux' journal to have an address blocked | Only entries that root or the system's `sudo` and `su` wrote count (`endpoint/sensors/linux.py`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |
 
 ### AI coding agents (boundary 9)

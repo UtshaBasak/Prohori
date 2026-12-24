@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-006
+title: Logs or the command history of Linux were removed
+status: experimental
+severity: high
+description: >-
+  A command deleted or emptied system logs, or the list of commands somebody typed. Attackers do so
+  to hide what they did. Logs are normally shortened by the system itself, not by hand.
+author: Prohori
+tags: [attack.defense_impairment, attack.stealth, attack.t1685.006, attack.t1070.003]
+logsource: {category: process}
+names_process: true
+detection:
+  started:
+    event.action: process.created
+  remover:
+    process.name: [rm, shred, truncate, unlink, srm, wipe]
+  logs:
+    process.command_line|re: '\s/var/log(/(journal|audit|auth\.log|secure|syslog|messages|wtmp|btmp|lastlog|kern\.log)\S*|/?\*?)(\s|$)'
+  history:
+    process.command_line|re: '/\.(bash|zsh|ash|python|mysql|psql|lesshst)_?hist(ory)?\b'
+  journal:
+    process.name: journalctl
+    process.command_line|re: '--vacuum-(size|time|files)[= ]\s*(0|1)([a-zA-Z]*)(\s|$)'
+  condition: started and ((remover and (logs or history)) or journal)
+falsepositives:
+  - You made room on a full disk
+  - Preparing an image of a system for others
+response: runbooks/linux-traces-removed.md

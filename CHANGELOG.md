@@ -23,6 +23,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The service on Linux (ADR-0149): `sudo prohori service install` from an environment that belongs to root; systemd runs it, and only root and you
   may ask it.
 - `prohori checkup` on Linux (18 checks) and macOS (9 checks), read-only (ADR-0150). The service on Linux runs it every day.
+- Nine rules for Linux, PRH-LNX-001 to PRH-LNX-009: shells started by servers or tied to a network, scripts run straight from the internet, programs in
+  hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, and the password file read.
+- `prohori drill pc` on Linux: three programs that only wait and look like steps of an attack (ADR-0151).
 
 ### Fixed
 

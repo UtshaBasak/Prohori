@@ -329,6 +329,7 @@ def test_every_exec_rule_names_its_process() -> None:
         "PRH-C2-001",
         "PRH-C2-002",
         "PRH-LIMIT-001",
+        *(f"PRH-LNX-{n:03d}" for n in range(1, 10)),
         "PRH-SPY-001",
         "PRH-SPY-002",
         "PRH-SPY-003",

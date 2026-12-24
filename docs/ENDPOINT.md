@@ -74,7 +74,8 @@ Prohori adds to Windows Security; it does not replace it.
   audit log and a heartbeat make that visible; Defender's tamper protection stays the strong
   layer.
 - **Other systems.** macOS needs a paid Apple entitlement for real-time monitoring, so it gets
-  posture checks only. Linux gets the same defenses in v1.8.0.
+  posture checks only. [Linux](#linux) has the service, the responses, rules of its own and the
+  checkup from v1.8.0; the watchers of Windows' own places do not run there.
 
 ## Threats covered
 
@@ -3094,6 +3095,14 @@ things, waits for the alert of each, and takes everything away again:
 It needs no administrator and no network, and touches none of your files. What your policy says is done as for a real alert; a frozen
 drill is ended by the command itself. Your antivirus may react to the first two, since malware starts PowerShell in the same way.
 
+On Linux the three are others:
+
+| Drill | What it does | Rule | Limit |
+| ----- | ------------ | ---- | ----: |
+| `fetched` | A shell waits; its command line names a script fetched from the internet | PRH-LNX-002 | 5 s |
+| `connected` | A shell waits; its command line names another computer | PRH-LNX-003 | 5 s |
+| `memory` | A copy of `sleep` starts from shared memory | PRH-LNX-004 | 5 s |
+
 - **It proves the way from the sensor to the alert,** not that a real attack is caught.
 - **What you see besides:** the alerts and one or more [stories](#one-story) stay in the audit log.
 
@@ -3204,6 +3213,23 @@ What is read (ADR-0148), as root and without changing a setting:
 - **Program starts,** from the kernel itself, with command line and parent. Programs that end within a moment are missed.
 - **Sign-ins and `sudo`,** from the systemd journal. Entries that anybody could have written under a false name do not count.
 - **Not yet:** network connections, DNS lookups and file changes.
+
+The rules for Linux are PRH-LNX-001 to PRH-LNX-009 ([RULES.md](RULES.md)): shells started by servers or tied to a network, scripts run straight
+from the internet, programs in hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, and the
+password file read. The rules about sign-ins and miners work on Linux too. To freeze what the serious ones notice:
+
+```yaml
+version: 1
+mode: enforce
+playbooks:
+  - id: linux-suspend-and-ask
+    when: {rule: 'PRH-LNX-*', severity: '>=high'}
+    do: [suspend_process]
+    mode: enforce
+```
+
+`prohori respond list` shows what is frozen, `sudo /opt/prohori/bin/prohori respond undo ID` lets it go on. Watch the alerts for some days first. A
+command that is over within a moment, such as `rm`, has done its work before it can be frozen.
 
 Good to know:
 

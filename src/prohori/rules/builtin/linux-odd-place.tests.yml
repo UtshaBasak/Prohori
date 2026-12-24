@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LNX-004
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: linux-proc
+  event.category: process
+  event.action: process.created
+  process.name: tool
+  host: pc01
+cases:
+  - name: a program in shared memory alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.executable: /dev/shm/tool}]}
+    events:
+      - {process.pid: 4242, process.executable: /dev/shm/tool}
+
+  - name: hidden folders and programs without a file alert
+    expect: {alerts: 3}
+    events:
+      - {process.executable: /tmp/.x/tool}
+      - {process.executable: /var/tmp/.cache/a/tool}
+      - {process.executable: '/memfd:tool'}
+
+  - name: ordinary places do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.executable: /usr/bin/tool}
+      - {process.executable: /tmp/build/tool}
+      - {process.executable: /home/me/.local/bin/tool}
+      - {process.executable: /tmp/.mount_Editor/usr/bin/editor}
+      - {process.executable: '/memfd:runc_cloned:/proc/self/exe'}
+
+  - name: lines of the audit log
+    expect: {alerts: 1}
+    log:
+      parser: auditd
+      lines:
+        - 'type=SYSCALL msg=audit(1798102800.123:421): arch=c000003e syscall=59 success=yes exit=0 a0=55 a1=55 a2=55 a3=8 items=2 ppid=4100 pid=4242 auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="tool" exe="/dev/shm/tool" key=(null)'
+        - 'type=EXECVE msg=audit(1798102800.123:421): argc=1 a0="/dev/shm/tool"'

@@ -5825,3 +5825,23 @@ Linux. Whoever is root can switch Prohori off.
 
 **Consequences.** Nine checks on macOS, eighteen on Linux. Commands of macOS change their words with its versions; an answer that is not
 understood is "unknown".
+
+## ADR-0151: Rules and drills for Linux (step 77, part E)
+
+**Context.** Most process rules name programs and folders of Windows. On Linux they stay silent.
+
+**Decision.**
+
+- **Rules of their own, PRH-LNX-*,** instead of more names in the rules for Windows. Their words, runbooks and false alarms differ, and a policy can treat
+  them apart.
+- **Only what program starts show.** There are no network, DNS or file events on Linux yet, so nothing is claimed about them. The rules also work on
+  exported logs of auditd and Sysmon for Linux.
+- **`sudo` itself is left out where the command it starts is judged:** otherwise one act gives two alerts.
+- **Known users of odd places are named:** AppImage programs run from a hidden folder, and the tool that starts containers from memory. Somebody
+  who copies these names is missed.
+- **Medium for what honest people do as well:** scripts straight from the internet, new administrators, the setuid mark.
+- **Drills that only wait.** Two shells have the telling text after a colon, which the shell reads and does not run; the third is a copy of `sleep`. They need
+  no root, no network and no file of the user.
+
+**Consequences.** How often the rules are wrong on real Linux PCs is not known; all are experimental. What a shell does by itself, without starting a program,
+is not seen, such as clearing its history from inside.

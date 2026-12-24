@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LNX-007
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: linux-proc
+  event.category: process
+  event.action: process.created
+  process.name: chmod
+  host: pc01
+cases:
+  - name: the mark set by letter alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: chmod}]}
+    events:
+      - {process.pid: 4242, process.command_line: 'chmod u+s /home/me/tool'}
+
+  - name: the mark set by number alerts
+    expect: {alerts: 3}
+    events:
+      - {process.command_line: 'chmod 4755 /usr/local/bin/tool'}
+      - {process.command_line: 'chmod 06755 tool'}
+      - {process.command_line: 'chmod -v u+xs tool'}
+
+  - name: ordinary rights do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.command_line: 'chmod 755 tool'}
+      - {process.command_line: 'chmod 0644 a.txt'}
+      - {process.command_line: 'chmod +x tool'}
+      - {process.command_line: 'chmod 1777 /srv/tmp'}
+      - {process.command_line: 'chmod g+s /srv/team'}
+      - {process.command_line: 'chmod 4755 /usr/bin/su', process.parent.name: dpkg}
+
+  - name: lines of the audit log
+    expect: {alerts: 1}
+    log:
+      parser: auditd
+      lines:
+        - 'type=SYSCALL msg=audit(1798102800.123:421): arch=c000003e syscall=59 success=yes exit=0 a0=55 a1=55 a2=55 a3=8 items=2 ppid=4100 pid=4242 auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="chmod" exe="/usr/bin/chmod" key=(null)'
+        - 'type=EXECVE msg=audit(1798102800.123:421): argc=3 a0="chmod" a1="4755" a2="/home/amina/tool"'

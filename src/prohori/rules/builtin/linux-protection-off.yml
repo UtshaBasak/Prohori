@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-005
+title: A protection of Linux was switched off
+status: experimental
+severity: high
+description: >-
+  A command stopped the firewall, the limits for programs (AppArmor, SELinux), the audit log or
+  Prohori itself, or threw all firewall rules away. Attackers do this first, so that what follows is
+  neither stopped nor seen.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685, attack.t1685.004]
+logsource: {category: process}
+names_process: true
+detection:
+  started:
+    event.action: process.created
+  # sudo's own start tells the same command a second time.
+  sudo:
+    process.name: [sudo, sudo-rs]
+  service:
+    process.name: [systemctl, service]
+    process.command_line|re: '\b(stop|disable|mask)\b.*\b(ufw|firewalld|nftables|apparmor|auditd|rsyslog|systemd-journald|prohori|clamav-daemon|fail2ban)\b'
+  service_old_style:
+    process.command_line|re: '\bservice\s+(ufw|firewalld|nftables|apparmor|auditd|rsyslog|prohori|fail2ban)\s+stop\b'
+  ufw:
+    process.command_line|re: '\bufw\s+(--force\s+)?(disable|reset)\b'
+  selinux:
+    process.command_line|re: '\bsetenforce\s+(0|permissive)\b'
+  apparmor:
+    process.command_line|re: '\b(aa-teardown|aa-disable)\b'
+  audit:
+    process.command_line|re: '\bauditctl\s+(-D|-e\s*0)(\s|$)'
+  rules_gone:
+    process.command_line|re: '(\bnft\s+flush\s+ruleset\b|\bnft\s+delete\s+table\s+inet\s+prohori\b|\bip6?tables\s+(-w\s+)?(-F|--flush)\s*$)'
+  condition: started and not sudo and (service or service_old_style or ufw or selinux or apparmor or audit or rules_gone)
+falsepositives:
+  - You changed the firewall or updated one of these programs yourself
+  - Docker and other tools that rebuild their firewall rules
+response: runbooks/linux-protection-off.md

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LNX-006
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: linux-proc
+  event.category: process
+  event.action: process.created
+  process.name: rm
+  host: pc01
+cases:
+  - name: a deleted sign-in log alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: rm}]}
+    events:
+      - {process.pid: 4242, process.command_line: 'rm -f /var/log/auth.log'}
+
+  - name: emptied logs and a removed history alert
+    expect: {alerts: 5}
+    events:
+      - {process.command_line: 'rm -rf /var/log'}
+      - {process.name: truncate, process.command_line: 'truncate -s 0 /var/log/syslog'}
+      - {process.name: shred, process.command_line: 'shred -u /home/me/.bash_history'}
+      - {process.command_line: 'rm /root/.zsh_history'}
+      - {process.name: journalctl, process.command_line: 'journalctl --vacuum-time=1s'}
+
+  - name: ordinary cleaning does not alert
+    expect: {alerts: 0}
+    events:
+      - {process.command_line: 'rm -f /var/log/myapp/old.log'}
+      - {process.command_line: 'rm -rf /home/me/project/build'}
+      - {process.name: journalctl, process.command_line: 'journalctl --vacuum-time=30d'}
+      - {process.name: journalctl, process.command_line: 'journalctl -u ssh'}
+      - {process.name: cat, process.command_line: 'cat /var/log/auth.log'}
+
+  - name: lines of the audit log
+    expect: {alerts: 1}
+    log:
+      parser: auditd
+      lines:
+        - 'type=SYSCALL msg=audit(1798102800.123:421): arch=c000003e syscall=59 success=yes exit=0 a0=55 a1=55 a2=55 a3=8 items=2 ppid=4100 pid=4242 auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="rm" exe="/usr/bin/rm" key=(null)'
+        - 'type=EXECVE msg=audit(1798102800.123:421): argc=3 a0="rm" a1="-f" a2="/var/log/auth.log"'
