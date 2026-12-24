@@ -24,6 +24,7 @@ step, and the fixes must be listed while in effect.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -278,8 +279,10 @@ def test_a_reader_of_saved_passwords_is_frozen(service: dict[str, Any]) -> None:
     """Step 69a: with the watch on, a helper that reads a made-up browser password file is frozen;
     the undo of the watch leaves no audit entry behind."""
     import psutil
+    import win32security
 
     from prohori.endpoint.audit import read_records
+    from prohori.endpoint.checkup import harden_windows
     from prohori.endpoint.credentials import FIX_ID, STORES
 
     home = Path.home()
@@ -291,14 +294,14 @@ def test_a_reader_of_saved_passwords_is_frozen(service: dict[str, Any]) -> None:
     store.write_text("made up, no password", encoding="utf-8")
 
     def entries() -> str:
-        script = f"(Get-Acl -Audit -LiteralPath '{store}').Audit | Out-String"
-        done = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", script],
-            capture_output=True,
-            text=True,
-            check=True,
+        """The file's own audit entries, asked from Windows and not through Prohori's reader."""
+        harden_windows._security_privilege()
+        what = win32security.SACL_SECURITY_INFORMATION
+        found = win32security.GetNamedSecurityInfo(str(store), win32security.SE_FILE_OBJECT, what)
+        text = win32security.ConvertSecurityDescriptorToStringSecurityDescriptor(
+            found, win32security.SDDL_REVISION_1, what
         )
-        return done.stdout.strip()
+        return "".join(re.findall(r"\([^()]*\)", str(text)))
 
     def alerts() -> list[dict[str, Any]]:
         records = read_records(DEFAULT_LAYOUT.audit_dir)
