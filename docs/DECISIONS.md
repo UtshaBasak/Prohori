@@ -5616,3 +5616,21 @@ is not noticed.
 - **Advice instead:** hibernate or shut down on a journey, with drive encryption on.
 
 **Consequences.** A PC taken while it sleeps, by somebody able to read its memory chips, is not protected by Prohori.
+
+## ADR-0139: One story instead of many alerts (step 74, part A)
+
+**Context.** The incidents of log files are grouped by account, address and host. On one PC these are always the same, so everything
+would be one incident.
+
+**Decision.**
+
+- **Grouped by process tree,** not by user and time. Two programs of the same user in the same minute mostly have nothing to do with
+  each other.
+- **A file joins two trees** when one wrote it and the other runs it or is given it. That is how an attack goes on after a restart.
+- **The tree ends at programs that start everything,** recognised by name and folder, so that a file named `explorer.exe` in the
+  downloads does not end one.
+- **Kept beside the decisions.** The response to an alert never waits for its story.
+- **In the audit log** with each alert, once a minute while a story goes on, and when the service stops. A crash loses a minute at most.
+
+**Consequences.** What several people do in one editor or one terminal tab stays one story. A program that starts another through
+Windows' scheduler or WMI begins a new one, unless a file leads back.

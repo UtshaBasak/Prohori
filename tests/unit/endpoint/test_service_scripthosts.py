@@ -161,8 +161,9 @@ def test_two_alerts_about_one_program_hold_it_once(
     machine.advance(1)
     core.feed([script(machine.now(), shell.pid, "[Reflection.Assembly]::Load([byte[]](1, 2))")])
     assert len([c for c in machine.actions() if c.name == "suspend_process"]) == 1
+    alerts = [r["data"]["rule"] for r in read_records(audit) if r["kind"] == "alert"]
+    assert set(alerts) == {"PRH-EXEC-010", "PRH-EXEC-011"}
     records = [r["data"] for r in read_records(audit)]
-    assert {r["rule"] for r in records if "severity" in r} == {"PRH-EXEC-010", "PRH-EXEC-011"}
     (held,) = [r["id"] for r in records if r.get("action") == "suspend_process"]
     caller = Caller(user="S-1-5-21-1-1001", elevated=True, pid=4401)
     assert LoopbackClient(core.handle, caller).send("undo", id=held).ok

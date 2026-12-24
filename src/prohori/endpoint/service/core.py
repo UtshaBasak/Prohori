@@ -54,6 +54,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
+from prohori.endpoint import stories
 from prohori.endpoint.attribution import Attribution, FolderSnapshots
 from prohori.endpoint.attribution.firewall import AgentFirewall
 from prohori.endpoint.audit import AuditLog, read_records
@@ -331,6 +332,9 @@ class ServiceCore:
             self.extension_watch.load(read_records(audit.directory))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
+        #: Alerts that belong together (step 74a).
+        self.stories = stories.Stories()
+        self.stories.load(read_records(audit.directory))
         #: What is plugged in (step 73a); ``None`` turns it off.
         self.device_watch: DeviceWatch | None = None
         if devices is not None:
@@ -599,6 +603,7 @@ class ServiceCore:
             self.device_watch.tick(now)
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
+        self.save_stories()
         if self.vault_watch is not None:
             self.vault_watch.every = self.vault_settings().every
             self.vault_watch.tick(now)
@@ -620,6 +625,7 @@ class ServiceCore:
             except (OSError, OSActionError):
                 return  # tried again at the next refresh
             with self.lock:
+                self.stories.seed(running)
                 if first:
                     attribution.seed(running)
                 else:
@@ -646,6 +652,7 @@ class ServiceCore:
         if self.agent_firewall is not None:
             with self.lock:
                 self.agent_firewall.clear("the service stopped")
+        self.save_stories(wait=False)
         self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
 
     @_serialized
@@ -673,19 +680,28 @@ class ServiceCore:
             events = self.trust.feed(events)
         if self.beacons is not None:
             events = self.beacons.feed(events)
+        self.stories.observe(events)
+        alerted = False
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):
+            alerted = self.stories.alert(response.alert) is not None or alerted
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
             if response.alert.detector_id in {downloads.RULE, *trust.RULES}:
                 pid = response.alert.entities.get("process.pid", "")
                 first_runs.setdefault(pid, []).append(handled)
+        if alerted:
+            self.save_stories(wait=False)
         if self.downloads is not None:
             self.downloads.note(first_runs)
         if self.trust is not None:
             self.trust.note(first_runs)
         if self.attribution is not None:
             self.engine.restore_late_deletes()
+
+    def save_stories(self, *, wait: bool = True) -> None:
+        for data in self.stories.unsaved(self.machine.now(), wait=wait):
+            self.audit.append(stories.RECORD_KIND, data)
 
     # ------------------------------------------------------------------ MCP proxy alerts
 
@@ -1011,6 +1027,27 @@ def _cmd_vault(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN4
     return {**core.vault_watch.status(), "folders": len(core.vault_settings().folders)}
 
 
+def _cmd_stories(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    """All stories in short, the latest first, or one with what Prohori did about it."""
+    wanted = request.args.get("id")
+    every = core.stories.stories
+    if wanted is None:
+        short = ("id", "began", "last_alert", "severity", "program", "families", "alert_count")
+        listed = [story.as_dict() for story in reversed(every.values())]
+        return [{key: story[key] for key in short} for story in listed]
+    story = every.get(wanted) if isinstance(wanted, str) else None
+    if story is None:
+        raise CommandError(ErrorCode.NOT_FOUND, f"no story {wanted!r}")
+    alerts = {alert["id"] for alert in story.alerts}
+    done = [a.as_dict() for a in core.engine.actions.values() if a.alert in alerts]
+    waiting = [
+        {"id": p.id, "action": p.action.value}
+        for p in core.engine.proposals.values()
+        if p.alert.id in alerts
+    ]
+    return {**story.as_dict(), "actions": done, "proposals": waiting}
+
+
 def _cmd_downloads(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     if core.downloads is None:
         raise CommandError(ErrorCode.FAILED, "this service does not look at downloads")
@@ -1041,4 +1078,5 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "downloads": (_cmd_downloads, False),
     "vault": (_cmd_vault, False),
     "startup": (_cmd_startup, False),
+    "stories": (_cmd_stories, False),
 }

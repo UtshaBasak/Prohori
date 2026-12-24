@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
+
 ## [1.7.0] - 2026-12-24
 
 Spyware, the network, the start of the PC and what is plugged in. The Windows service now notices who reads your saved passwords, who uses

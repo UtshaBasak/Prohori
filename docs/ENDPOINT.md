@@ -44,6 +44,7 @@ targets, the policy file and how to recover.
 - [New drivers](#new-drivers)
 - [What is plugged in](#what-is-plugged-in)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
+- [One story](#one-story)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -3001,6 +3002,22 @@ Do this now
 - **The bundle** adds the plan and questions to fill in to the bundle of `check-pc`; the same warning holds for what is in it.
 - Telephone numbers are given for Bangladesh only. The Bangla text was not yet reviewed by a second reader.
 - If you are in doubt, ask a professional or somebody you trust. This is general advice, and cannot know your case.
+
+## One story
+
+An attack raises several alerts: a document starts a shell, the shell puts a program somewhere and makes it start by itself, and the
+program calls home. The service joins them into one story (step 74a, ADR-0139), and `prohori story show story-1` tells it: what started
+it, the alerts in order, what was touched, and what Prohori did.
+
+- **Together belongs** what happens in one tree of processes with no more than 2 hours between two alerts, and what runs, or is given, a
+  file the story wrote within the last 7 days. So a program that starts at the next sign-in leads back to what put it there.
+- **A tree ends at the programs that start everything,** such as the desktop, Windows' service manager, browsers and the terminal.
+  Otherwise all you open would be one story.
+- **Touched** are the programs, files, registry values and connections the sensors report. Without Sysmon, files, registry and most
+  connections are missing. Reading a file is not listed.
+- **An alert that names neither a process nor such a file** stays alone, for example one about the router.
+- **The latest 50 stories are kept,** with up to 100 alerts each and 40 things of a kind listed; more are counted. They stand in the
+  audit log, on this PC only.
 
 ## Recovery
 

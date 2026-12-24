@@ -66,6 +66,7 @@ KINDS = frozenset(
         "boot",
         "drivers",
         "devices",
+        "story",
         "mcp",
         "heartbeat",
         "note",

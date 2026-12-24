@@ -45,6 +45,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
+| [`prohori story`](#prohori-story) | Alerts that belong together, and what was touched |
 | [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
 | [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
@@ -617,6 +618,17 @@ itself, which only administrators may do: open the terminal with "Run as adminis
 each file below its drive letter, and replaces nothing; `--under` takes only one folder or file. Exit codes: 0; 2 when the run or
 folder is wrong, the vault may not be opened, or a file could not be written; 1 without the service (`status`).
 See [ENDPOINT.md](ENDPOINT.md#the-vault).
+
+## `prohori story`
+
+```text
+prohori story list [--output table|json]
+prohori story show ID [--output table|json]
+```
+
+Alerts of the service that belong together, as one story: the program that started it, the alerts in order, the programs, files,
+settings and connections its processes touched, and what Prohori did or waits to do. Needs the running service; without it, or for
+an unknown ID, the exit code is 1. See [ENDPOINT.md](ENDPOINT.md#one-story).
 
 ## `prohori startup`
 
