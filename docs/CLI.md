@@ -623,11 +623,13 @@ See [ENDPOINT.md](ENDPOINT.md#the-vault).
 
 ```text
 prohori story list [--output table|json]
-prohori story show ID [--output table|json]
+prohori story show ID [--format table|json|html|pdf] [--output FILE] [--summary]
 ```
 
 Alerts of the service that belong together, as one story: the program that started it, the alerts in order, the programs, files,
-settings and connections its processes touched, and what Prohori did or waits to do. Needs the running service; without it, or for
+settings and connections its processes touched, and what Prohori did or waits to do. `--format html` or `pdf` writes a page to
+keep or to show to somebody who helps, with account names and recognised passwords replaced; an existing file is never overwritten.
+`--summary` adds a paragraph by a model on this PC (`PROHORI_LLM_PROVIDER=ollama`) and is refused for any other. Needs the running service; without it, or for
 an unknown ID, the exit code is 1. See [ENDPOINT.md](ENDPOINT.md#one-story).
 
 ## `prohori startup`

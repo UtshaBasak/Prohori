@@ -17,7 +17,7 @@ a check cannot tell that "nothing was refused" is untrue, but the sentence besid
 import ipaddress
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -96,20 +96,18 @@ def local_provider(settings: LLMSettings) -> Provider:
     provider = make_provider(settings.provider.value, settings)
     if provider.sends_data:
         raise ProviderError(
-            f"the {provider.name} provider is set to a model that is not on this PC, and a session "
+            f"the {provider.name} provider is set to a model that is not on this PC, and this "
             "is never sent away"
         )
     return provider
 
 
-class _Redactor:
-    """Takes secrets, account names and email addresses out of a session's text."""
+class Redactor:
+    """Takes secrets, account names and email addresses out of text from this PC."""
 
-    def __init__(self, session: Session, home: Path) -> None:
-        texts = [session.project, *(t for s in session.steps for t in (s.what, s.reason))]
-        texts += [str(i.get("target", "")) for s in session.steps for i in s.items]
+    def __init__(self, texts: Iterable[str], project: str, home: Path) -> None:
         names = {m.group(1) for text in texts for m in _ACCOUNT.finditer(text)}
-        names |= {m.group(1) for m in _PROJECT_ACCOUNT.finditer(session.project)}
+        names |= {m.group(1) for m in _PROJECT_ACCOUNT.finditer(project)}
         names = {n for n in (*names, home.name) if n}
         longest_first = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
         self._home = re.compile(
@@ -128,14 +126,21 @@ def payload(
     session: Session, *, nonce: str, max_input_tokens: int = 6000, home: Path | None = None
 ) -> str:
     """What the model is given, as JSON text with everything the agent chose fenced."""
-    private = _Redactor(session, home or Path.home())
+    texts = [session.project, *(t for s in session.steps for t in (s.what, s.reason))]
+    texts += [str(i.get("target", "")) for s in session.steps for i in s.items]
+    private = Redactor(texts, session.project, home or Path.home())
 
     def quoted(text: str) -> str:
         return fence(private(text), nonce)
 
+    return fitting(lambda limit: _fields(session, limit, quoted), max_input_tokens)
+
+
+def fitting(fields: Callable[[int], dict[str, Any]], max_input_tokens: int) -> str:
+    """The JSON text with as many entries as fit."""
     text = ""
     for limit in _LIMITS:
-        text = json.dumps(_fields(session, limit, quoted), ensure_ascii=False, indent=1)
+        text = json.dumps(fields(limit), ensure_ascii=False, indent=1)
         if estimate_tokens(text) <= max_input_tokens:
             break
     return text
@@ -201,18 +206,42 @@ def summarise(
     ``provider`` comes from :func:`local_provider`.
     """
 
+    return ask_local(
+        provider,
+        SYSTEM,
+        TASK,
+        lambda nonce: payload(session, nonce=nonce, max_input_tokens=max_input_tokens, home=home),
+        lambda answer, given: check(answer, session, given),
+        budget=budget,
+        max_output_tokens=max_output_tokens,
+    )
+
+
+def ask_local(
+    provider: Provider,
+    system: str,
+    task: str,
+    give: Callable[[str], str],
+    find_problems: Callable[[str, str], dict[str, list[str]]],
+    *,
+    budget: DailyBudget | None,
+    max_output_tokens: int,
+) -> Explanation:
+    """Ask a model on this PC for one paragraph and show it only if it passes the checks. ``give``
+    makes the payload for a nonce."""
+
     def none(reason: str, rejected: dict[str, list[str]] | None = None) -> Explanation:
         return Explanation("", "local", None, False, reason, rejected=rejected or {})
 
     if provider.sends_data:
-        return none("a session is never sent away from this PC")
+        return none("this is never sent away from this PC")
     nonce = new_nonce()
     try:
-        text = payload(session, nonce=nonce, max_input_tokens=max_input_tokens, home=home)
+        text = give(nonce)
         if budget is not None:
             budget.spend()
         answer = provider.generate(
-            Request(SYSTEM.format(nonce=nonce), TASK.format(text), max_output_tokens)
+            Request(system.format(nonce=nonce), task.format(text), max_output_tokens)
         )
     except BudgetExhaustedError as error:
         return none(f"daily request budget reached ({error})")
@@ -220,7 +249,7 @@ def summarise(
         return none(str(error))
     shown = clean_answer(answer.text.rpartition("</think>")[2])  # without its reasoning
     shown = " ".join(re.sub(r"[`*#]", "", shown).split())
-    unknown = check(shown, session, text)
+    unknown = find_problems(shown, text)
     if unknown or not shown:
         found = "; ".join(f"{kind} {', '.join(v[:5])}" for kind, v in unknown.items())
         return none(f"its answer did not pass the checks ({sanitize(found)[:300]})", unknown)
@@ -238,10 +267,15 @@ def summarise(
 def check(answer: str, session: Session, given: str) -> dict[str, list[str]]:
     """What ``answer`` says that it may not: kind of problem -> examples (empty: it may be shown).
     ``given`` is the payload."""
+    return problems(answer, session.hosts(), given, "session")
+
+
+def problems(answer: str, hosts: Iterable[str], given: str, what: str) -> dict[str, list[str]]:
+    """What an answer about ``what`` says that stands neither in ``hosts`` nor in ``given``."""
     if len(answer) > MAX_SUMMARY:
         return {"too long": [f"{len(answer)} characters"]}
     allowed = Allowed()
-    for host in session.hosts():
+    for host in hosts:
         try:
             allowed.ips.add(str(ipaddress.ip_address(host)))
         except ValueError:
@@ -250,8 +284,8 @@ def check(answer: str, session: Session, given: str) -> dict[str, list[str]]:
     text, known = normalise(answer), given.casefold()
     names = {n for n in _DOTTED.findall(text) if n.casefold() not in _ABBREVIATIONS}
     checks = {
-        "names not in the session": {n for n in names if n.casefold() not in known},
-        "numbers not in the session": set(_NUMBER.findall(text)) - set(_NUMBER.findall(given)),
+        f"names not in the {what}": {n for n in names if n.casefold() not in known},
+        f"numbers not in the {what}": set(_NUMBER.findall(text)) - set(_NUMBER.findall(given)),
         "command text": set(_COMMAND.findall(text)),
     }
     unknown.update({kind: sorted(found)[:20] for kind, found in checks.items() if found})

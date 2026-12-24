@@ -1,14 +1,17 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori story``: alerts that belong together, and what was touched (step 74a)."""
+"""``prohori story``: alerts that belong together, and what was touched (step 74)."""
 
 import json
+import time
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
+from prohori.cli.export import ExportFormat, ask_model, check_export, write_export
 from prohori.cli.parse import OutputFormat
 from prohori.parsers import sanitize
 
@@ -64,11 +67,38 @@ def list_command(output: OutputFormat = OutputFormat.TABLE) -> None:
 @story_app.command("show")
 def show_command(
     story_id: Annotated[str, typer.Argument(metavar="ID", help="For example story-3.")],
-    output: OutputFormat = OutputFormat.TABLE,
+    output_format: Annotated[
+        ExportFormat,
+        typer.Option("--format", "-f", help="table, json, or a file to keep: html, pdf."),
+    ] = ExportFormat.TABLE,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write the html or pdf to this new file."),
+    ] = None,
+    summary: Annotated[
+        bool,
+        typer.Option(
+            "--summary",
+            help="Add a paragraph written by the model on this PC (PROHORI_LLM_PROVIDER=ollama). "
+            "Never sent elsewhere.",
+        ),
+    ] = False,
 ) -> None:
     """One story: what started it, the alerts in order, what was touched, and what Prohori did."""
+    check_export(output_format, output)
     story = _ask(id=story_id)
-    if output is OutputFormat.JSON:
+    written = _summary(story) if summary else None
+    if output_format.export:
+        from prohori.reports import story as report
+
+        view = report.build_view(story, exported=time.time(), model_summary=written)
+        pdf = output_format is ExportFormat.PDF
+        write_export(report.render_pdf(view) if pdf else report.render_html(view), output)
+        return
+    if output_format is ExportFormat.JSON:
+        if summary:
+            told = {"text": written[0], "model": written[1]} if written else None
+            story = {**story, "model_summary": told}
         typer.echo(json.dumps(story, indent=2))
         return
     _say(f"{story['id']}: {story['severity']}, {story['alert_count']} alert(s)")
@@ -94,3 +124,14 @@ def show_command(
         _say(f"  {proposal['id']}  {proposal['action']}: waits for your answer")
     if not story["actions"] and not story["proposals"]:
         typer.echo("  Nothing: it only told you.")
+    if written is not None:
+        _say(f"\nSummary by {written[1]}, on this PC (it can be wrong)")
+        _say(written[0])
+
+
+def _summary(story: dict[str, Any]) -> tuple[str, str] | None:
+    """The text of the model on this PC, and its name."""
+    from prohori.llm.story import summarise
+
+    found = ask_model(lambda provider, **limits: summarise(story, provider, **limits))
+    return (found.text, str(found.model)) if found is not None else None

@@ -5650,3 +5650,18 @@ Windows' scheduler or WMI begins a new one, unless a file leads back.
 
 **Consequences.** An attack that shows only two kinds is not raised; its single alerts are there as before. How often the rule is wrong
 on real PCs is not known.
+
+## ADR-0141: A story as a page, and a model's words about it (step 74, part C)
+
+**Context.** The plan wanted endpoint sections in the incident reports, `prohori triage --endpoint`, and the explanation by the language
+model with the same redaction.
+
+**Decision.**
+
+- **A page of its own.** The incident report is built around accounts, addresses and enrichment, which a story does not have. `prohori
+  story show` with `--format` takes the place of `triage --endpoint`.
+- **Account names are always replaced,** since they help nobody who reads the page.
+- **Only a model on this PC,** as for the sessions of AI agents (ADR-0097): file names and programs of a private PC are never sent away.
+  The answer is checked in the same way and stands next to the record, never instead of it.
+
+**Consequences.** Without a model on the PC there is no paragraph; the page is complete without it.
