@@ -711,17 +711,18 @@ class ServiceCore:
             if response.alert.detector_id in {downloads.RULE, *trust.RULES}:
                 pid = response.alert.entities.get("process.pid", "")
                 first_runs.setdefault(pid, []).append(handled)
-        if alerted:
-            grown = self.stories.grown(self.machine.now())
-            self.save_stories(wait=False)
-            if grown:
-                self.feed(grown)
         if self.downloads is not None:
             self.downloads.note(first_runs)
         if self.trust is not None:
             self.trust.note(first_runs)
         if self.attribution is not None:
             self.engine.restore_late_deletes()
+        # Last: this runs the path once more, and what was done above has to be noted by then.
+        if alerted:
+            grown = self.stories.grown(self.machine.now())
+            self.save_stories(wait=False)
+            if grown:
+                self.feed(grown)
 
     def save_stories(self, *, wait: bool = True) -> None:
         for data in self.stories.unsaved(self.machine.now(), wait=wait):

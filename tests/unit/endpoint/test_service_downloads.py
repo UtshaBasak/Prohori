@@ -373,3 +373,16 @@ def test_list_the_programs(holding: Rig, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(service_cli, "connect_service", lambda: None)
     down = runner.invoke(app, ["downloads", "list"])
     assert down.exit_code == ExitCode.SERVICE_DOWN
+
+
+def test_a_held_program_is_noted_also_when_its_alert_completes_a_story(
+    holding: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 74b: the alert about the story once came between holding the program and noting it."""
+    from prohori.endpoint import stories
+
+    monkeypatch.setattr(stories, "SIGNS_OF_ATTACK", 1)
+    assert holding.run().suspended
+    records = read_records(holding.folder / "audit")
+    assert any(r["kind"] == "alert" and r["data"]["rule"] == "PRH-STORY-001" for r in records)
+    assert [program["state"] for program in holding.programs()] == ["held"]
