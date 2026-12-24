@@ -48,6 +48,7 @@ import functools
 import json
 import os
 import threading
+from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -137,6 +138,7 @@ REFRESH_EVERY = timedelta(minutes=5)
 AGENT_RECORDS_PER_MINUTE = 120
 AGENT_RECORDS_PER_HOUR = 2000
 #: MCP proxy alerts accepted an hour (any user may send one): a flood is counted, not raised.
+RECENT_ALERTS = 200
 MCP_ALERTS_PER_HOUR = 20
 #: An agent record larger than this (as written, ASCII-escaped) is refused.
 MAX_AGENT_RECORD_BYTES = 48 * 1024
@@ -272,6 +274,8 @@ class ServiceCore:
         self._listing: threading.Thread | None = None
         self.started = machine.now()
         self.raised: list[Alert] = []
+        #: The last alerts, for ``prohori drill pc`` (step 75a).
+        self.recent: deque[dict[str, Any]] = deque(maxlen=RECENT_ALERTS)
         self.stop_requested = False
         self.gap = self._find_gap()
         self._last_beat = self.started
@@ -684,6 +688,7 @@ class ServiceCore:
         alerted = False
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):
+            self.recent.append(_short(response.alert, self.stories.who(response.alert)))
             alerted = self.stories.alert(response.alert) is not None or alerted
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
@@ -1030,6 +1035,25 @@ def _cmd_vault(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN4
     return {**core.vault_watch.status(), "folders": len(core.vault_settings().folders)}
 
 
+def _cmd_alerts(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    """The last alerts since the service started, the oldest first."""
+    return list(core.recent)
+
+
+def _short(alert: Alert, who: dict[str, str]) -> dict[str, Any]:
+    named = {k: v[:300] for k, v in alert.entities.items() if k in _WHO}
+    return {
+        "id": alert.id,
+        "rule": alert.detector_id,
+        "severity": alert.severity.value,
+        "time": alert.last_seen.isoformat(),
+        "entities": who | named,
+    }
+
+
+_WHO = ("process.pid", "process.executable")
+
+
 def _cmd_stories(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
     """All stories in short, the latest first, or one with what Prohori did about it."""
     wanted = request.args.get("id")
@@ -1082,4 +1106,5 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "vault": (_cmd_vault, False),
     "startup": (_cmd_startup, False),
     "stories": (_cmd_stories, False),
+    "alerts": (_cmd_alerts, False),
 }

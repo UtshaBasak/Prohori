@@ -638,6 +638,24 @@ playbooks:
 SCRIPT_LOGGING = r"SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
 
 
+def test_the_drills_for_this_pc_are_alerted_in_time(with_sysmon: Setup) -> None:
+    """Step 75a: `prohori drill pc` as a user runs it, against the installed service, twice: the
+    second time shows that a drill is told again and leaves nothing behind."""
+    from prohori.endpoint import pcdrill
+
+    client = pipe.PipeClient()
+
+    def ask(cmd: str, **args: object) -> object:
+        answer = client.send(cmd, **args)
+        return answer.result if answer.ok else None
+
+    for _ in range(2):
+        found = [pcdrill.run(drill, ask) for drill in pcdrill.DRILLS]
+        for result in found:
+            print(result.drill.id, result.alerted, result.actions, result.error)
+        assert all(result.ok for result in found)
+
+
 @pytest.mark.parametrize("way", ["hidden command", "script"])
 def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
     with_sysmon: Setup, tmp_path: Path, way: str

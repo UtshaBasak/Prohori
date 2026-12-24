@@ -50,6 +50,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
 | [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
+| [`prohori drill pc`](#prohori-drill) | Test that the service on this PC alerts, with three harmless things |
 | [`prohori agents rollback ID`](#prohori-agents) | Undo one AI agent session after showing what goes back and asking; later changes by anyone else are left alone |
 | [`prohori guard check COMMAND`](#prohori-guard) | What the AI-agent guard decides about a command line: allow, ask or deny, and why |
 | [`prohori guard destinations`](#prohori-guard) | The hosts agents' commands connected to, per session, from the audit log |
@@ -525,12 +526,16 @@ what it cannot undo still applies), `1` something was left or failed, `2` no suc
 
 ```bash
 prohori drill agents [-f table|json]
+prohori drill pc [-f table|json]
 ```
 
 `agents` tests the guard's hook in your Claude Code settings with harmless descriptions of agent
 attacks and shows what it answers. Nothing described is carried out, and nothing is left behind.
 Exit codes: `0` the hook is in place and answered every case as it should, `3` it is missing or a
 case got through. See [ENDPOINT.md](ENDPOINT.md#testing-your-own-set-up).
+
+`pc` does three harmless things that look like steps of an attack and shows how soon the running service alerts. Exit codes: `0` each
+was alerted in time, `1` the service does not run, `3` one was not. See [ENDPOINT.md](ENDPOINT.md#try-it-yourself).
 
 ## `prohori pkg`
 
