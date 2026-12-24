@@ -18,6 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
   older rules are unchanged.
 
+- Suspend and ask (ADR-0118): a documented playbook freezes what the PRH-EXEC-* rules notice until you decide. Endpoint
+  scenarios can run a PowerShell script (`run_script`).
+
 ### Changed
 
 - The README shows more badges: SonarCloud quality gate and coverage, live Windows tests, GitGuardian, Prowler, SBOM,

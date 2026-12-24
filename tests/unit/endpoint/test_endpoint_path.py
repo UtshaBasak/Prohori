@@ -106,6 +106,11 @@ def test_sample_scenario_passes_and_replays_identically() -> None:
     assert first.counts.events == 5
 
 
+def test_the_suspend_and_ask_scenario_passes() -> None:
+    result = run_scenario(load_scenario(SAMPLE.with_name("suspend-and-ask.yml")))
+    assert result.problems() == []
+
+
 def _document(**changes: object) -> dict[str, object]:
     document: dict[str, object] = yaml.safe_load(SAMPLE.read_text(encoding="utf-8"))
     document.update(changes)

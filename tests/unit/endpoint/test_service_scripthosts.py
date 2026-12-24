@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """An alert about a PowerShell script names the process that ran it (step 62b)."""
 
+import base64
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -12,7 +13,7 @@ import pytest
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
 from prohori.endpoint.os import FakeOS, ProcessEntry
 from prohori.endpoint.scenario import builtin
-from prohori.endpoint.service.core import ServiceCore
+from prohori.endpoint.service import Caller, LoopbackClient, ServiceCore
 from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.schema import Event
 
@@ -103,6 +104,30 @@ def service(tmp_path: Path) -> Iterator[tuple[FakeOS, ServiceCore, Path]]:
     core.start()
     yield machine, core, tmp_path / "audit"
     log.close()
+
+
+def test_a_hidden_command_is_frozen_until_the_user_undoes_it(
+    service: tuple[FakeOS, ServiceCore, Path],
+) -> None:
+    machine, core, audit = service
+    text = base64.b64encode("Write-Output prohori".encode("utf-16-le")).decode()
+    hidden = machine.start_process(SHELL, command_line=f"powershell -w hidden -enc {text}")
+    core.feed(machine.take_events())
+    now = machine.process(hidden.pid)
+    assert now is not None
+    assert now.suspended
+    machine.advance(24 * 3600)
+    core.tick()
+    now = machine.process(hidden.pid)
+    assert now is not None
+    assert now.suspended  # no time limit: it waits for the user
+    actions = [r["data"] for r in read_records(audit) if r["kind"] == "action"]
+    (action,) = [a for a in actions if a.get("action") == "suspend_process"]
+    caller = Caller(user="S-1-5-21-1-1001", elevated=True, pid=4401)
+    assert LoopbackClient(core.handle, caller).send("undo", id=action["id"]).ok
+    now = machine.process(hidden.pid)
+    assert now is not None
+    assert not now.suspended
 
 
 def test_a_playbook_suspends_the_shell_that_ran_the_script(

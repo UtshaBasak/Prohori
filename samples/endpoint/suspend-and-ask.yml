@@ -1,0 +1,61 @@
+# An endpoint scenario (docs/ENDPOINT.md#scenarios): a hidden PowerShell is frozen until the user
+# decides, and so is a window whose script tells Defender to ignore a folder. The work of a
+# developer beside it is left alone. Synthetic and harmless: the encoded text is Write-Output.
+name: suspend-and-ask
+description: >-
+  PowerShell is started without a window and with an encoded command; later a script in another
+  window adds an exclusion to Defender. An editor and an AI agent start shells meanwhile.
+policy:
+  version: 1
+  mode: enforce
+  playbooks:
+    - id: suspend-and-ask
+      when: {rule: 'PRH-EXEC-*', severity: '>=high'}
+      do: [suspend_process]
+      mode: enforce
+steps:
+  - at: 0
+    do: start_process
+    name: editor
+    executable: C:\Program Files\Microsoft VS Code\Code.exe
+  - at: 1
+    do: start_process
+    name: terminal
+    parent: editor
+    executable: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    command_line: powershell.exe -NoLogo
+  - at: 2
+    do: start_process
+    name: agent
+    executable: C:\Users\me\.local\bin\claude.exe
+  - at: 3
+    do: start_process
+    name: git
+    parent: agent
+    executable: C:\Program Files\Git\bin\bash.exe
+    command_line: bash.exe -c "git status"
+  - at: 4
+    do: run_script
+    by: terminal
+    text: Get-ChildItem -Recurse -Filter *.py | Measure-Object
+  - at: 10
+    do: start_process
+    name: hidden
+    executable: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    command_line: powershell.exe -WindowStyle Hidden -EncodedCommand VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIABwAHIAbwBoAG8AcgBpAC0AdABlAHMAdAA=
+  - at: 20
+    do: run_script
+    by: terminal
+    text: Add-MpPreference -ExclusionPath C:\src\build
+expect:
+  alerts: [PRH-PROC-001, PRH-EXEC-006, PRH-EXEC-011]
+  decisions:
+    # The older rule sees the same start, but no playbook is for it.
+    - rule: PRH-PROC-001
+      outcome: nothing
+    - rule: PRH-EXEC-006
+      outcome: enforce
+      actions: [suspend_process]
+    - rule: PRH-EXEC-011
+      outcome: enforce
+      actions: [suspend_process]

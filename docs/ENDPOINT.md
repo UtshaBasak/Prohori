@@ -30,6 +30,7 @@ targets, the policy file and how to recover.
 - [Security checkup](#security-checkup)
 - [AI-agent guard](#ai-agent-guard)
 - [Browser extensions](#browser-extensions)
+- [Suspicious programs and scripts](#suspicious-programs-and-scripts)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -317,9 +318,8 @@ Nothing was done: `prohori policy explain` never acts.
   the JSON Lines of `prohori detect -f json` (`-` for standard input). Without `--policy` it
   uses the built-in policy, which only observes.
 
-The sample alerts name processes; today's built-in rules group alerts by account and host, so
-their alerts name no process and process actions are left out. Endpoint rules that name the
-process arrive with the sensors.
+The sample alerts name processes. Of the built-in rules, PRH-EXEC-* and PRH-WIN-018 do so; alerts of the others name an
+account and a host, so actions on a process are left out.
 
 ## Testing without a real PC
 
@@ -359,7 +359,8 @@ lead to. The harness (`prohori.endpoint.scenario`) replays it through the built-
 policy on the low-latency path, and reports every difference; a replay is deterministic. Until
 the response engine exists, a scenario checks decisions, not actions taken; it also fails if the
 machine was acted on at all or an event was not evaluated.
-[samples/endpoint/office-macro.yml](../samples/endpoint/office-macro.yml) is a worked example:
+[samples/endpoint/office-macro.yml](../samples/endpoint/office-macro.yml) is a worked example (and
+[suspend-and-ask.yml](../samples/endpoint/suspend-and-ask.yml) shows a hold):
 
 ```yaml
 name: office-macro
@@ -380,7 +381,7 @@ expect:
 - `do` is one of `start_process` (`name`, `executable`, `parent`, `command_line`, `user`,
   `signer`), `end_process` (`process`), `write_file` (`path`, `by`, `size`, `entropy`),
   `delete_file`, `set_registry` (`path`, `data`, `by`), `connect` (`ip`, `port`, `by`, `domain`),
-  `resolve` (`question`, `by`), `plug_device` (`id`, `type`, `name`, `vendor_id`, `product_id`,
+  `resolve` (`question`, `by`), `run_script` (`text`, `by`: a PowerShell script), `plug_device` (`id`, `type`, `name`, `vendor_id`, `product_id`,
   `bus`), `unplug_device` (`id`) and `power` (`state`).
 - Processes are named with `name` and referred to by that name in `parent`, `by` and
   `process`; `explorer` and `system` are always running.
@@ -2442,6 +2443,40 @@ Not covered:
 - A program with the name of one of Windows' own, such as `svchost.exe`: it is alerted, but the response engine
   [never touches](#the-never-touch-list) such names.
 - Programs that were alerted before you added the playbook: they count as seen.
+
+## Suspicious programs and scripts
+
+Much malware brings hardly any file of its own: it uses PowerShell and other tools that Windows has (S1.10, S2.1, S2.3).
+The rules [PRH-EXEC-001 to PRH-EXEC-011](RULES.md#process-behaviour-rules-from-16) look at how programs are started and at
+what PowerShell scripts do (step 62, ADR-0116, ADR-0117). By default Prohori only alerts.
+
+**To freeze such a program until you have decided** (suspend and ask, ADR-0118), add this to your policy:
+
+```yaml
+mode: enforce
+playbooks:
+  - id: suspend-and-ask
+    when: {rule: 'PRH-EXEC-*', severity: '>=high'}
+    do: [suspend_process]
+    mode: enforce
+```
+
+```bash
+prohori respond list            # what is frozen, and its action id
+prohori respond undo act-42     # let it run on (administrator prompt)
+```
+
+- **Watch first.** Leave the playbook out for some days and look at the alerts. For what your own tools do, add an `allow`
+  entry; its `match` can name the program that started the process (`process.parent.name`).
+- **What you see:** the program, or the whole PowerShell window, stops answering, and nothing on the screen says why.
+  `prohori respond list` does. It stays frozen until you undo it or end it in Task Manager.
+- **Each start is asked about again.** An answer is for this one process; a program that should always run needs an `allow`
+  entry.
+- **It ran for a moment.** The sensors have to see the start or the script first, so a very short command is over before the
+  hold. In the live test on a Windows runner with Sysmon a hidden command was frozen 0.5 seconds after its start, and a
+  script 1.0 second after the start of its PowerShell (one run each). Prohori adds to Microsoft Defender and does not replace it.
+- **Without Sysmon,** Windows logs command lines and full scripts only when that is switched on; `prohori checkup` says
+  whether it is.
 
 ## Has my PC been hacked?
 
