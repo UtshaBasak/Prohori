@@ -1,4 +1,4 @@
-                                            Rules (101)
+                                            Rules (103)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -257,6 +257,12 @@
 |                |          |              | many ports of this PC     | attack.t1046             |
 | PRH-SPREAD-005 | medium   | experimental | Many computers tried to   | attack.reconnaissance,   |
 |                |          |              | reach this PC at once     | attack.t1595             |
+| PRH-SPY-001    | high     | experimental | A program that is not the | attack.credential_access |
+|                |          |              | browser read its saved    | , attack.t1555.003,      |
+|                |          |              | passwords or sign-ins     | attack.t1539             |
+| PRH-SPY-002    | medium   | experimental | A program from an open    | attack.credential_access |
+|                |          |              | folder read your key      | , attack.t1552.004,      |
+|                |          |              | files                     | attack.t1552.001         |
 | PRH-SSH-001    | high     | stable       | SSH invalid-user storm or | attack.credential_access |
 |                |          |              | repeated                  | , attack.t1110,          |
 |                |          |              | authentication-limit      | attack.t1110.001         |

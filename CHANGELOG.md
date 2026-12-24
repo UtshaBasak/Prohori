@@ -33,6 +33,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   miners), PRH-C2-003 (many names that do not exist) and PRH-C2-004 (a flood of connections). They need Sysmon.
 - The policy's `quotas` are applied now (ADR-0129): PRH-LIMIT-001 when a program stays over a limit for processor time or memory, and
   the quota's own action (slow it down, or freeze it) up to the policy's mode.
+- `prohori credentials watch` (ADR-0130): Windows records who reads your saved passwords, sign-ins and key files. PRH-SPY-001 alerts
+  when a program other than the browser reads its passwords, PRH-SPY-002 when a program from an open folder reads your keys.
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-SPY-002
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: windows-security
+  event.category: file
+  event.action: file.accessed
+  file.path: 'C:\Users\me\.ssh\id_ed25519'
+cases:
+  - name: a program from an open folder reading a key alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, process.executable: 'C:\Users\me\Downloads\tool.exe'}
+
+  - name: cloud keys alert too
+    expect: {alerts: 2}
+    events:
+      - {process.executable: 'C:\Temp\t.exe', file.path: 'C:\Users\me\.aws\credentials'}
+      - {process.executable: 'C:\Temp\t.exe', file.path: 'C:\Users\me\.docker\config.json'}
+
+  - name: installed tools, the editor and other files do not
+    expect: {alerts: 0}
+    events:
+      - {process.executable: 'C:\Windows\System32\OpenSSH\ssh.exe'}
+      - {process.executable: 'C:\Program Files\Git\usr\bin\ssh.exe'}
+      - {process.executable: 'C:\Program Files\Amazon\AWSCLIV2\aws.exe', file.path: 'C:\Users\me\.aws\credentials'}
+      - {process.executable: 'C:\Users\me\AppData\Local\Programs\Microsoft VS Code\Code.exe'}
+      - {process.executable: 'C:\Temp\t.exe', file.path: 'C:\Users\me\notes\ssh.txt'}
+
+  - name: Security event 4663
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Security-Auditing"/><EventID>4663</EventID><TimeCreated SystemTime="2026-12-24T09:00:00.0000000Z"/><Channel>Security</Channel><Computer>WS01</Computer></System><EventData><Data Name="SubjectUserSid">S-1-5-21-1-2-3-1001</Data><Data Name="SubjectUserName">me</Data><Data Name="ObjectType">File</Data><Data Name="ObjectName">C:\Users\me\.ssh\id_ed25519</Data><Data Name="AccessMask">0x1</Data><Data Name="ProcessId">0x1092</Data><Data Name="ProcessName">C:\Users\me\Downloads\tool.exe</Data></EventData></Event>'

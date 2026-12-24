@@ -24,7 +24,9 @@ PowerShell and the tools run from System32. Unit tests cannot reach any of this:
 import contextlib
 import itertools
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 import uuid
@@ -35,10 +37,11 @@ from typing import Any
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
 import win32api
+import win32security
 
 from prohori.endpoint.checkup.collect import VERSION_VALUES, encoded_command, split_registry_path
 from prohori.endpoint.checkup.collect import windows_version as version_from
-from prohori.endpoint.checkup.fixes import Kind, Setting
+from prohori.endpoint.checkup.fixes import READ_MARKS, Kind, Setting
 from prohori.endpoint.checkup.model import WindowsVersion
 
 #: Set by the tests' autouse fixture: no unit test may change this PC's settings (R8).
@@ -124,6 +127,16 @@ def _key(path: str) -> tuple[str, str]:
 _TYPES = {winreg.REG_DWORD: "dword", winreg.REG_SZ: "string"}
 _WRITE_TYPES = {"dword": winreg.REG_DWORD, "string": winreg.REG_SZ}
 _VIEW_64 = winreg.KEY_WOW64_64KEY
+
+
+def _security_privilege() -> None:
+    """Turn on the privilege to read and set audit entries; administrators and SYSTEM have it."""
+    token = win32security.OpenProcessToken(
+        win32api.GetCurrentProcess(),
+        win32security.TOKEN_ADJUST_PRIVILEGES | win32security.TOKEN_QUERY,
+    )
+    name = win32security.LookupPrivilegeValue(None, "SeSecurityPrivilege")  # type: ignore[arg-type]
+    win32security.AdjustTokenPrivileges(token, False, [(name, win32security.SE_PRIVILEGE_ENABLED)])  # type: ignore[arg-type]
 
 
 class WindowsHardener:
@@ -334,6 +347,66 @@ class WindowsHardener:
             ]
         )
 
+    # ------------------------------------------------------------------ who reads a file
+
+    def _watched_path(self, target: str) -> Path | None:
+        """The file or folder in the installing user's profile, if it is there and reached through
+        no link: the service must not mark something else for whoever planted one."""
+        from prohori.endpoint.service.winservice import installing_profile
+
+        profile = installing_profile()
+        if profile is None or not target.startswith("%PROFILE%\\"):
+            msg = "no installing user's profile to look at"
+            raise HardenError(msg)
+        path = Path(profile.home)
+        for part in target.split("\\")[1:]:
+            path = path / part
+            try:
+                info = os.lstat(path)
+            except (FileNotFoundError, NotADirectoryError):
+                return None
+            if info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                return None
+        return path
+
+    def _watched_read(self, target: str) -> str | None:
+        """Its own audit entries, without those it inherits; the mark in the form of a file."""
+        path = self._watched_path(target)
+        if path is None:
+            return None
+        _security_privilege()
+        found = win32security.GetNamedSecurityInfo(
+            str(path), win32security.SE_FILE_OBJECT, win32security.SACL_SECURITY_INFORMATION
+        )
+        text = win32security.ConvertSecurityDescriptorToStringSecurityDescriptor(
+            found, win32security.SDDL_REVISION_1, win32security.SACL_SECURITY_INFORMATION
+        )
+        own = [e for e in re.findall(r"\([^()]*\)", str(text)) if "ID" not in e.split(";")[1]]
+        return "".join(own).replace(READ_MARKS[1], READ_MARKS[0])
+
+    def _watched_write(self, target: str, value: object) -> None:
+        path = self._watched_path(target)
+        if path is None:
+            return  # it went away; so did its entries
+        if not isinstance(value, str) or not re.fullmatch(r"(\([^()]*\))*", value):
+            msg = f"not a list of audit entries: {value!r}"
+            raise HardenError(msg)
+        if path.is_dir():
+            value = value.replace(READ_MARKS[0], READ_MARKS[1])
+        _security_privilege()
+        wanted = win32security.ConvertStringSecurityDescriptorToSecurityDescriptor(
+            f"S:{value}", win32security.SDDL_REVISION_1
+        )
+        win32security.SetNamedSecurityInfo(
+            str(path),
+            win32security.SE_FILE_OBJECT,
+            win32security.SACL_SECURITY_INFORMATION,
+            None,
+            None,
+            None,
+            wanted.GetSecurityDescriptorSacl(),
+        )
+
     # ------------------------------------------------------------------ features and logs
 
     def _feature_read(self, name: str) -> str:
@@ -380,6 +453,7 @@ class WindowsHardener:
             Kind.LOG_SIZE: self._log_size_read,
             Kind.LISTED: self._listed_read,
             Kind.KEY: self._key_read,
+            Kind.WATCHED: self._watched_read,
         }
         return readers[setting.kind](setting.target)
 
@@ -395,5 +469,6 @@ class WindowsHardener:
             Kind.LOG_SIZE: self._log_size_write,
             Kind.LISTED: self._listed_write,
             Kind.KEY: self._key_write,
+            Kind.WATCHED: self._watched_write,
         }
         writers[setting.kind](setting.target, value)

@@ -152,8 +152,12 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1547.001": Technique(
         "Registry Run Keys / Startup Folder", ("attack.persistence", "attack.privilege_escalation")
     ),
+    "attack.t1539": Technique("Steal Web Session Cookie", ("attack.credential_access",)),
     "attack.t1548.002": Technique("Bypass User Account Control", ("attack.privilege_escalation",)),
     "attack.t1550.001": Technique("Application Access Token", ("attack.lateral_movement",)),
+    "attack.t1552.001": Technique("Credentials In Files", ("attack.credential_access",)),
+    "attack.t1552.004": Technique("Private Keys", ("attack.credential_access",)),
+    "attack.t1555.003": Technique("Credentials from Web Browsers", ("attack.credential_access",)),
     "attack.t1556.006": Technique(
         "Multi-Factor Authentication",
         ("attack.defense_impairment", "attack.persistence", "attack.credential_access"),

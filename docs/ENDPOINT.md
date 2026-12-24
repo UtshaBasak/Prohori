@@ -37,6 +37,7 @@ targets, the policy file and how to recover.
 - [Spreading to other computers](#spreading-to-other-computers)
 - [Programs that take orders](#programs-that-take-orders)
 - [Limits for programs](#limits-for-programs)
+- [Saved passwords and keys](#saved-passwords-and-keys)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -2671,6 +2672,32 @@ quotas:
 - **Each process counts for itself.** A program that spreads its work over many processes stays below.
 - **Not measured:** the graphics card, the network, Docker containers, and programs of Windows on the
   [never-touch list](#the-never-touch-list).
+
+## Saved passwords and keys
+
+Password thieves need seconds: they read the files in which browsers keep passwords and sign-ins, send them away and end (S1.5,
+S5.1). `prohori credentials watch` marks those files, so that Windows records who reads them (step 69a, ADR-0130):
+
+- **PRH-SPY-001 (high):** a program that is not an installed browser read saved passwords or sign-ins of Chrome, Edge, Brave or Firefox,
+  or Windows' saved credentials.
+- **PRH-SPY-002 (medium):** a program in a folder where any program may put files read SSH or cloud keys.
+
+```yaml
+mode: enforce
+playbooks:
+  - id: password-thief
+    when: {rule: PRH-SPY-001}
+    do: [suspend_process, block_process_network]
+    mode: enforce
+```
+
+- **What it changes:** the audit list of these files, and Windows' audit policy for files. `prohori credentials unwatch` puts back what was
+  there. The files themselves are neither read nor changed.
+- **It is seen after the first read, not before.** Freezing and cutting the network can keep the passwords from being sent; it cannot
+  promise that. If the alert is real, change them.
+- **Run it again** after you installed a browser. Only a browser's first profile is watched.
+- **Backup, synchronisation and security programs** read these files too. Add an `allow` entry for yours.
+- **Missed:** a thief inside the browser itself, or one that put itself into the browser's folder in your profile.
 
 ## Programs nobody vouches for
 

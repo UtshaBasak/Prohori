@@ -262,3 +262,82 @@ def test_a_program_is_set_aside_and_comes_back(service: dict[str, Any]) -> None:
         process.kill()
         process.wait(timeout=30)
         shutil.rmtree(folder, ignore_errors=True)
+
+
+SPY_POLICY = """version: 1
+mode: enforce
+playbooks:
+  - id: password-thief
+    when: {rule: PRH-SPY-001}
+    do: [suspend_process]
+    mode: enforce
+"""
+
+
+def test_a_reader_of_saved_passwords_is_frozen(service: dict[str, Any]) -> None:
+    """Step 69a: with the watch on, a helper that reads a made-up browser password file is frozen;
+    the undo of the watch leaves no audit entry behind."""
+    import psutil
+
+    from prohori.endpoint.audit import read_records
+    from prohori.endpoint.credentials import FIX_ID, STORES
+
+    home = Path.home()
+    brave = next(path for path, name in STORES if name == "Brave's saved passwords")
+    store = home.joinpath(*brave.split("\\")[1:])
+    top = home / "AppData" / "Local" / "BraveSoftware"
+    assert not top.exists(), "the runner has a Brave profile"
+    store.parent.mkdir(parents=True)
+    store.write_text("made up, no password", encoding="utf-8")
+
+    def entries() -> str:
+        script = f"(Get-Acl -Audit -LiteralPath '{store}').Audit | Out-String"
+        done = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return done.stdout.strip()
+
+    def alerts() -> list[dict[str, Any]]:
+        records = read_records(DEFAULT_LAYOUT.audit_dir)
+        found = [r["data"] for r in records if r["kind"] == "alert"]
+        return [a for a in found if a["rule"] == "PRH-SPY-001"]
+
+    policy = DEFAULT_LAYOUT.policy_file
+    old_policy = policy.read_text(encoding="utf-8") if policy.exists() else None
+    exe = str(_executable())
+    change = [exe, "--admin", "checkup-fix", "--fix", FIX_ID]
+    helper: subprocess.Popen[bytes] | None = None
+    try:
+        assert entries() == ""
+        assert subprocess.run(change, check=False, timeout=900).returncode == AdminExit.OK
+        print("audit entries while watched:", entries()[:300])
+        assert entries() != ""
+        policy.write_text(SPY_POLICY, encoding="utf-8")
+        assert pipe.PipeClient().send("reload_policy").ok
+        code = "import sys, time; open(sys.argv[1], 'rb').read(); time.sleep(300)"
+        python = getattr(sys, "_base_executable", sys.executable)
+        began = time.monotonic()
+        helper = subprocess.Popen([python, "-c", code, str(store)])
+        process = psutil.Process(helper.pid)
+        while process.status() != psutil.STATUS_STOPPED:
+            assert time.monotonic() - began < 60, "not frozen"
+            time.sleep(0.05)
+        print(f"frozen {time.monotonic() - began:.2f} s after the reader's start")
+        assert str(helper.pid) in {a["entities"].get("process.pid") for a in alerts()}
+    finally:
+        if helper is not None:
+            helper.kill()
+            helper.wait(timeout=30)
+        if old_policy is None:
+            policy.unlink(missing_ok=True)
+        else:
+            policy.write_text(old_policy, encoding="utf-8")
+        pipe.PipeClient().send("reload_policy")
+        undone = subprocess.run([*change, "--undo"], check=False, timeout=900).returncode
+        left = entries()
+        shutil.rmtree(top, ignore_errors=True)
+    assert undone == AdminExit.OK
+    assert left == ""

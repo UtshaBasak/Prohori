@@ -63,6 +63,20 @@ class Kind(StrEnum):
     LISTED = "listed"
     #: ``HKLM\\Key``: ``True`` when the key exists, else ``None``. Only read, never written.
     KEY = "key"
+    #: a file or folder: its own audit entries as text (``""`` for none), ``None`` when it does not
+    #: exist. Prohori adds one entry and takes back exactly that.
+    WATCHED = "watched"
+
+
+#: "Record it when anybody reads this", for a file and for everything in a folder.
+READ_MARKS = ("(AU;SA;CC;;;WD)", "(AU;OICISA;CC;;;WD)")
+
+
+def _with_mark(entries: str) -> str:
+    """The audit entries with Prohori's mark; the hardener picks the form for a file or folder."""
+    if any(mark in entries for mark in READ_MARKS):
+        return entries
+    return entries + READ_MARKS[0]
 
 
 @dataclass(frozen=True)
@@ -78,6 +92,8 @@ class Setting:
         if self.kind is Kind.AUDIT:
             failure = bool(current.get("failure")) if isinstance(current, dict) else False
             return {"success": True, "failure": failure}
+        if self.kind is Kind.WATCHED:
+            return _with_mark(str(current or ""))
         if self.kind is Kind.LOG_SIZE and isinstance(current, int):
             return max(current, int(self.desired))
         return self.desired
@@ -88,6 +104,8 @@ class Setting:
             return isinstance(current, dict) and current.get("data") == wanted.get("data")
         if self.kind is Kind.FIREWALL:
             return str(current).casefold() == str(wanted).casefold()
+        if self.kind is Kind.WATCHED:  # what does not exist needs no mark
+            return current is None or str(current) == wanted
         if self.kind is Kind.FEATURE:
             # Disabled, or disabled with its files removed, or not on this Windows at all.
             return not current or str(current).casefold().startswith("disabled")
@@ -622,6 +640,8 @@ class Fixer:
 
 
 def _same(setting: Setting, now: Any, previous: Any) -> bool:  # noqa: ANN401
+    if setting.kind is Kind.WATCHED and now is None:
+        return True  # the file is gone, and its mark with it
     if previous is None or now is None:
         return previous is None and now is None
     if setting.kind is Kind.REGISTRY:
