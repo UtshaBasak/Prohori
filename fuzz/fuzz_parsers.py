@@ -18,9 +18,13 @@ with atheris.instrument_imports():
     from prohori.parsers import (
         AccessLogParser,
         AppJsonParser,
+        AuditdParser,
         AuthLogParser,
+        AzureActivityParser,
         CloudTrailParser,
+        EntraIdParser,
         FieldMapping,
+        GcpAuditParser,
         GenericJsonParser,
         JournaldParser,
         LineParser,
@@ -52,6 +56,10 @@ _PARSERS: list[LineParser] = [
     JournaldParser(),
     SysmonParser(),
     CloudTrailParser(),
+    AuditdParser(),
+    AzureActivityParser(),
+    EntraIdParser(),
+    GcpAuditParser(),
 ]
 
 

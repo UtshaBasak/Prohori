@@ -2,6 +2,8 @@
 # Copyright (c) 2026 Utsha Basak
 """Generated documentation stays in sync with the code."""
 
+import json
+import re
 from pathlib import Path
 
 from scripts import generate_examples
@@ -59,6 +61,46 @@ def test_the_pages_name_this_version() -> None:
     assert f"prohori=={__version__}" in text("docs/ENDPOINT.md")
     assert f"verify-tag v{__version__}" in text("docs/RELEASING.md")
     assert f"Reviewed for v{__version__} on" in text("docs/THREAT_MODEL.md")
+
+
+def test_the_docs_name_the_images_the_stack_runs() -> None:
+    compose = (ROOT / "pipeline" / "docker-compose.yml").read_text(encoding="utf-8")
+    pipeline = (ROOT / "docs" / "PIPELINE.md").read_text(encoding="utf-8")
+    names = {"redpanda": "Redpanda", "postgres": "PostgreSQL", "grafana": "Grafana"}
+    found = dict(re.findall(r"image: (?:\w+/)?(\w+):v?([\d.]+)", compose))
+    assert found.keys() >= names.keys()
+    for image, name in names.items():
+        assert re.search(rf"{name} v?{re.escape(found[image])}\b", pipeline), image
+    dashboard = (ROOT / "docs" / "DASHBOARD.md").read_text(encoding="utf-8")
+    assert f"grafana/grafana:{found['grafana']}`" in dashboard
+
+
+def test_the_fuzzer_knows_every_parser() -> None:
+    from prohori import parsers
+
+    harness = (ROOT / "fuzz" / "fuzz_parsers.py").read_text(encoding="utf-8")
+    for name in parsers.__all__:
+        if name.endswith("Parser") and name != "LineParser":
+            assert f"    {name}(" in harness, name
+
+
+def test_the_architecture_names_every_package() -> None:
+    text = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    for folder in (ROOT / "src" / "prohori").iterdir():
+        if (folder / "__init__.py").exists():
+            assert f"| `prohori.{folder.name}` |" in text, folder.name
+
+
+def test_the_docs_say_how_many_rules_are_measured() -> None:
+    results = json.loads((ROOT / "results" / "rules_eval.json").read_text(encoding="utf-8"))
+    from prohori.rules import builtin_rules_dir, load_rules
+
+    total = len(load_rules([builtin_rules_dir()]))
+    without = len(results["not_evaluated"])
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"recall of the {total - without} rules" in readme
+    simulator = (ROOT / "docs" / "SIMULATOR.md").read_text(encoding="utf-8")
+    assert f"{without} of {total} rules" in simulator
 
 
 def test_core_coverage_floor_names_real_packages() -> None:
