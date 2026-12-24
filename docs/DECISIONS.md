@@ -5429,3 +5429,22 @@ programs connect regularly too, and names of content networks look made up.
 
 **Consequences.** The thresholds are estimates and were not measured on real PCs. What is known of a rhythm is kept in memory only: a
 restart of the service begins again.
+
+## ADR-0129: Limits for programs (step 68)
+
+**Context.** `quotas` could be written into a policy since v1.3 and were checked, but nothing applied them.
+
+**Decision.**
+
+- **Only what the policy names.** There is no built-in limit: what is too much on one PC is a game on another. Without quotas
+  nothing is read.
+- **An ordinary alert, with the quota's own actions.** The decision function treats the quota like a playbook at `enforce`, under the
+  global mode, after allow entries, the never-touch list and any playbook for the rule.
+- **The average over the whole time,** not single samples, so that a short burst does nothing. A pause, as when the PC sleeps, begins
+  the measurement again.
+- **Read every 30 seconds.** One reading of 373 processes took 0.75 s of one processor on a developer's PC. Quotas with a short time
+  are read sooner, at most every 5 seconds.
+- **No measuring of the graphics card, the network or containers,** which the plan had, and no "focus mode": an allow entry does
+  the same. The graphics card needs Windows' performance counters, whose names are translated.
+
+**Consequences.** A miner that uses only the graphics card is not seen here; PRH-C2-002 sees it by its options or its pool.

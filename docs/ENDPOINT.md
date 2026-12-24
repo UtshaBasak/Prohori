@@ -36,6 +36,7 @@ targets, the policy file and how to recover.
 - [The vault](#the-vault)
 - [Spreading to other computers](#spreading-to-other-computers)
 - [Programs that take orders](#programs-that-take-orders)
+- [Limits for programs](#limits-for-programs)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -243,7 +244,7 @@ quotas:
 | `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
 | `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
-| `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
+| `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). See [Limits for programs](#limits-for-programs). |
 
 Ids are unique across `allow`, `playbooks` and `quotas`. A `never_touch` key is refused: the
 list is built in.
@@ -2639,6 +2640,37 @@ playbooks:
   with a stolen signature, or inside a program of Windows, is missed.
 - **A connection that stays open has no rhythm,** and only answered connections are seen.
 - **The list of pools is short and will age.** `prohori intel` keeps longer lists for log files.
+
+## Limits for programs
+
+A hidden miner, or a program that hangs, uses the PC up (S1.8, S2.5). `quotas` in the policy set limits (step 68, ADR-0129). Without
+them nothing is measured.
+
+```yaml
+mode: enforce
+allow:
+  - id: my-game
+    rule: PRH-LIMIT-001
+    match: {process.executable: 'C:\Games\game.exe'}
+    reason: a game may use the whole PC
+    owner: me
+    expires: 2027-12-31
+quotas:
+  - {id: slow-down, process: '*', cpu_percent: 80, for: 10m, do: [lower_priority]}
+  - {id: stop, process: '*', cpu_percent: 80, for: 30m, do: [suspend_process]}
+```
+
+- **`cpu_percent` is the share of the whole PC,** as Task Manager shows it, averaged over the time in `for`. A program that keeps one of
+  eight processors busy uses 12 %. `memory_mb` has to be exceeded for the whole time.
+- **What happens** is in the quota's own `do`, up to the policy's `mode`: in `observe` you get only the alert PRH-LIMIT-001 (medium), in
+  `ask` a proposal. A playbook for PRH-LIMIT-001 comes first, if there is one.
+- **`lower_priority`** lets other programs go first; it ends after 15 minutes. A frozen program stays frozen until
+  `prohori respond undo ID`.
+- **Games, builds, video editing and AI models** reach such limits honestly. Name them under `allow`, or name the programs you mean in
+  `process` instead of `*`.
+- **Each process counts for itself.** A program that spreads its work over many processes stays below.
+- **Not measured:** the graphics card, the network, Docker containers, and programs of Windows on the
+  [never-touch list](#the-never-touch-list).
 
 ## Programs nobody vouches for
 

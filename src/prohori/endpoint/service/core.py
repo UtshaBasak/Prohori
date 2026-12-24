@@ -46,6 +46,7 @@ point takes one lock, because those calls come from different threads.
 
 import functools
 import json
+import os
 import threading
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
@@ -74,6 +75,7 @@ from prohori.endpoint.policy import (
     can_restore,
     load_policy,
 )
+from prohori.endpoint.policy.model import Quota
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled
 from prohori.endpoint.sensors.firewalllog import BlockedLog
@@ -101,6 +103,7 @@ from prohori.endpoint.service.protocol import (
     Request,
     Response,
 )
+from prohori.endpoint.service.quotawatch import QuotaWatch
 from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.endpoint.service.startupwatch import StartupWatch
 from prohori.endpoint.service.trust import TrustWatch
@@ -177,7 +180,7 @@ class CommandError(Exception):
         self.code = code
 
 
-AnyLooks = Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch
+AnyLooks = Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch | QuotaWatch
 
 
 class ServiceCore:
@@ -296,6 +299,16 @@ class ServiceCore:
             self.extension_watch.load(read_records(audit.directory))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
+        #: The policy's limits for processor time and memory (step 68).
+        self.quota_watch = QuotaWatch(
+            machine.resource_use,
+            lambda _data: "",
+            self.feed,
+            self.lock,
+            machine.now,
+            quotas=self._quotas,
+            own_pids=frozenset({os.getpid()}),
+        )
         self.startup_watch: StartupWatch | None = None
         if startup is not None:
             self.startup_watch = StartupWatch(
@@ -352,6 +365,9 @@ class ServiceCore:
     def _record_extensions(self, data: dict[str, Any]) -> str:
         return self.audit.append(extensionwatch.RECORD_KIND, data).time
 
+    def _quotas(self) -> tuple[Quota, ...]:
+        return self.path.policy.quotas
+
     def vault_settings(self) -> Settings:
         """What the policy in force says now."""
         return self.path.policy.vault
@@ -369,9 +385,7 @@ class ServiceCore:
         return self.audit.append(downloads.RECORD_KIND, data).time
 
     @property
-    def _looks(
-        self,
-    ) -> tuple[Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch, ...]:
+    def _looks(self) -> tuple[AnyLooks, ...]:
         """Everything the service looks at by itself."""
         every = (
             self.checkups,
@@ -379,6 +393,7 @@ class ServiceCore:
             self.extension_watch,
             self.startup_watch,
             self.vault_watch,
+            self.quota_watch,
         )
         return tuple(runs for runs in every if runs is not None)
 
@@ -477,6 +492,7 @@ class ServiceCore:
             self.agent_watch.tick(now)
         if self.extension_watch is not None:
             self.extension_watch.tick(now)
+        self.quota_watch.tick(now)
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
         if self.vault_watch is not None:
@@ -696,6 +712,7 @@ class ServiceCore:
                 self.extension_watch.status() if self.extension_watch is not None else None
             ),
             "agents": self._agents_status(),
+            "quotas": self.quota_watch.status(),
             "firewall_log": self.blocked_log.status() if self.blocked_log is not None else None,
         }
 

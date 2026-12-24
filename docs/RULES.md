@@ -136,6 +136,7 @@ verified ATT&CK tags.
 | PRH-C2-002 | high | A program that mines cryptocurrency was started or looked up its pool | options of a mining program on the command line, or a `dns.query` for a known pool, except by a browser (experimental, from 1.6) |
 | PRH-C2-003 | high | One program looked up many names that do not exist | >= 20 distinct unknown names (`extra.query_status` 9003) by one process in 5 min, except names of the local network (experimental, from 1.6) |
 | PRH-C2-004 | medium | One program opened a flood of connections to one address | >= 200 `network.connection` of one process to one address outside the local network in 1 min (experimental, from 1.6) |
+| PRH-LIMIT-001 | medium | A program used more of the PC than your policy allows | `prohori.quota.exceeded`, which the service makes when a process stays over a quota of the policy for its whole time (experimental, from 1.6) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -176,7 +177,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 100 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 101 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -458,7 +459,7 @@ uv run python scripts/verify_attack.py
 | T1485 | Data Destruction | AWS-010, RANSOM-003, WIN-013, WIN-015 |
 | T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004 |
 | T1490 | Inhibit System Recovery | RANSOM-001 |
-| T1496.001 | Compute Hijacking | C2-002 |
+| T1496.001 | Compute Hijacking | C2-002, LIMIT-001 |
 | T1498.001 | Direct Network Flood | C2-004 |
 | T1499.002 | Service Exhaustion Flood | ABUSE-001 |
 | T1505.003 | Web Shell | EXEC-004 |

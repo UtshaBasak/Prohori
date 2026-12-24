@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LIMIT-001
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-quotas
+  event.category: process
+cases:
+  - name: the service's event alerts and names the process and the quota
+    expect: {alerts: 1, entities: [{process.pid: '4242', extra.quota: compute}]}
+    events:
+      - {event.action: prohori.quota.exceeded, process.pid: 4242, extra.quota: compute}
+  - name: a program that starts does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: process.created, process.pid: 4242}

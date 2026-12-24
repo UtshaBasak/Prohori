@@ -76,6 +76,7 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
         "PRH-IDS-002",
         "PRH-IDS-003",
         "PRH-INJ-001",
+        "PRH-LIMIT-001",
         "PRH-NET-001",
         "PRH-NET-002",
         "PRH-NET-003",

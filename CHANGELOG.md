@@ -31,6 +31,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   PRH-SPREAD-005 (many computers). `block_address` never blocks this PC's routers and DNS servers, whatever the policy says.
 - Programs that take orders (ADR-0128): PRH-C2-001 (an unsigned program that reports at regular times), PRH-C2-002 (cryptocurrency
   miners), PRH-C2-003 (many names that do not exist) and PRH-C2-004 (a flood of connections). They need Sysmon.
+- The policy's `quotas` are applied now (ADR-0129): PRH-LIMIT-001 when a program stays over a limit for processor time or memory, and
+  the quota's own action (slow it down, or freeze it) up to the policy's mode.
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a
