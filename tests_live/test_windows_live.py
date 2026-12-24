@@ -687,6 +687,43 @@ def test_subscriptions_and_administrators_are_read(tmp_path: Path) -> None:
             a.name: a for a in places_windows.read().autostarts if a.place.value == "on-an-event"
         }
         assert "whoami.exe /never" in found[name].command
+        # Step 84b: Windows wrote it down as well, and the look back finds it there.
+        told = _until_told("wmi-subscription", name)
+        assert "whoami.exe /never" in told, told
     finally:
         subscribe("remove")
     assert name not in {a.name for a in places_windows.read().autostarts}
+
+
+def _until_told(kind: str, name: str) -> str:
+    """The example of a finding of the look back that holds ``name``; waits for the log."""
+    from prohori.endpoint.lookback.logs import look_back
+    from prohori.endpoint.scenario import builtin
+    from prohori.endpoint.sensors import winevent
+
+    history = winevent.WinHistory()  # type: ignore[attr-defined,unused-ignore]
+    deadline = time.monotonic() + 60
+    while True:
+        report = look_back(history, builtin(), datetime.now(UTC), days=1)
+        texts = [t for f in report.findings if f.kind == kind for t in f.examples if name in t]
+        if texts:
+            return texts[0]
+        states = {c.log: (c.state.value, c.records) for c in report.coverage}
+        assert time.monotonic() < deadline, (states, report.findings)
+        time.sleep(2)
+
+
+def test_a_task_that_lives_for_a_moment_is_found_afterwards() -> None:
+    """Step 84b. The log of the Task Scheduler is off by default; the test turns it on."""
+    log = "Microsoft-Windows-TaskScheduler/Operational"
+    was_on = "enabled: true" in _tool("wevtutil.exe", "gl", log)
+    _tool("wevtutil.exe", "sl", log, "/e:true")
+    name = f"prohori-test-{secrets.token_hex(4)}"
+    try:
+        program = ("/tr", "whoami.exe", "/sc", "once", "/st", "23:59")
+        _tool("schtasks.exe", "/create", "/tn", name, *program)
+        _tool("schtasks.exe", "/delete", "/tn", name, "/f")
+        assert _until_told("short-lived-task", name) == f"\\{name}"
+    finally:
+        if not was_on:
+            _tool("wevtutil.exe", "sl", log, "/e:false")

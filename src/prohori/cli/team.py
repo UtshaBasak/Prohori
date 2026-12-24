@@ -100,7 +100,7 @@ def collect_command(
 
 def read_records(days: int) -> Records:
     """This PC's logs, as ``prohori check-pc`` reads them. Replaced in tests."""
-    from prohori.endpoint.lookback.logs import look_back
+    from prohori.endpoint.lookback.logs import SHAREABLE_LOGS, look_back
     from prohori.endpoint.lookback.places import judge
     from prohori.endpoint.os.provenance import check_signature
     from prohori.endpoint.scenario import builtin
@@ -109,7 +109,7 @@ def read_records(days: int) -> Records:
     history = check_pc.open_history()
     typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
     until = datetime.now(UTC)
-    report = look_back(history, builtin(), until, days)
+    report = look_back(history, builtin(), until, days, SHAREABLE_LOGS)
     places = check_pc.read_places()
     report.findings += judge(places, check_signature)
     report.sort()

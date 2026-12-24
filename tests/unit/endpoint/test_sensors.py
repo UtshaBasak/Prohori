@@ -23,7 +23,7 @@ from prohori.endpoint.sensors import (
     SensorHub,
     record_id_of,
 )
-from prohori.endpoint.sensors.channels import MAX_IDS_PER_QUERY, event_query
+from prohori.endpoint.sensors.channels import HISTORY_CHANNELS, MAX_IDS_PER_QUERY, event_query
 from prohori.endpoint.sensors.hub import MAX_LIVE_XML
 from prohori.parsers.windows import OTHER_EVENTS, PROVIDER_CHANNELS
 from prohori.schema import Event
@@ -88,9 +88,9 @@ def stats(hub: SensorHub, channel: str) -> dict[str, object]:
 
 
 def test_every_mapped_source_has_a_channel_and_queries_are_short() -> None:
-    names = {c.name.lower() for c in CHANNELS}
-    assert set(PROVIDER_CHANNELS.values()) <= names
-    for channel in CHANNELS:
+    every = (*CHANNELS, *HISTORY_CHANNELS)
+    assert set(PROVIDER_CHANNELS.values()) <= {c.name.lower() for c in every}
+    for channel in every:
         if channel.query != "*":
             assert channel.query.count("EventID=") <= MAX_IDS_PER_QUERY
     system = next(c for c in CHANNELS if c.name == "System")

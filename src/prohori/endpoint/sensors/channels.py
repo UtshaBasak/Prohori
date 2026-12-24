@@ -21,9 +21,11 @@ from prohori.parsers.windows import (
     POWERSHELL7_CHANNEL,
     POWERSHELL_CHANNEL,
     PROVIDER_CHANNELS,
+    SESSION_CHANNEL,
     SUPPORTED_EVENT_IDS,
     SYSTEM_CHANNEL,
     TASK_CHANNEL,
+    WMI_CHANNEL,
 )
 
 SYSMON_CHANNEL = f"{SYSMON_PROVIDER}/Operational"
@@ -108,5 +110,20 @@ CHANNELS: tuple[Channel, ...] = (
         SYSTEM_CHANNEL,
         event_query(_other_ids(SYSTEM_CHANNEL)),
         "new services, cleared logs, start-up, shutdown, sleep and wake",
+    ),
+)
+
+#: Logs only ``prohori check-pc`` reads (step 84b). The service compares WMI subscriptions and the
+#: Remote Desktop switch themselves.
+HISTORY_CHANNELS: tuple[Channel, ...] = (
+    Channel(
+        WMI_CHANNEL,
+        event_query(_other_ids(WMI_CHANNEL)),
+        "commands bound to an event of Windows (WMI)",
+    ),
+    Channel(
+        SESSION_CHANNEL,
+        event_query(_other_ids(SESSION_CHANNEL)),
+        "who used this PC through Remote Desktop",
     ),
 )

@@ -24,18 +24,26 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 
-from prohori.endpoint.sensors.channels import CHANNELS, Channel
+from prohori.endpoint.sensors.channels import CHANNELS, HISTORY_CHANNELS, Channel
 from prohori.endpoint.sensors.hub import ChannelState, RenderedEvent, SubscribeError, time_of
 from prohori.parsers.base import ParseError
-from prohori.parsers.windows import POWERSHELL_CHANNEL, TASK_CHANNEL
+from prohori.parsers.windows import POWERSHELL7_CHANNEL, POWERSHELL_CHANNEL, WMI_CHANNEL
 from prohori.parsers.windows_security import WindowsSecurityParser
 from prohori.rules import CompiledRule, RuleEngine
 from prohori.schema import Alert, Event
 
 #: At most this many records of one log are read, the newest first.
 MAX_EVENTS = 30_000
-#: The logs a finding below comes from. The others are not read, nor said to be checked.
-LOGS = tuple(c for c in CHANNELS if c.name not in {POWERSHELL_CHANNEL, TASK_CHANNEL})
+#: The logs a finding below comes from.
+LOGS = (*CHANNELS, *HISTORY_CHANNELS)
+#: Without the logs that hold whole commands, for a team bundle, which others read.
+SHAREABLE_LOGS = tuple(
+    c for c in LOGS if c.name not in {POWERSHELL_CHANNEL, POWERSHELL7_CHANNEL, WMI_CHANNEL}
+)
+#: A task that is taken away again this soon was made to run something once.
+SHORT_LIVED = timedelta(minutes=10)
+#: Windows' own subscription, on every PC.
+_OWN_SUBSCRIPTION = "SCM Event Log"
 #: Records kept for each finding, the newest.
 MAX_RECORDS = 100
 #: Examples told with a finding.
@@ -184,6 +192,34 @@ _RULES: dict[str, tuple[Verdict, str, str]] = {
         "A new Windows service was installed",
         "Most programs with an installer do this. Look whether you know the program.",
     ),
+    "PRH-EXEC-008": (
+        Verdict.LOOK,
+        "A script fetched something from the internet and ran it at once",
+        "Malware arrives this way, and so do some honest installers of tools for developers. Think "
+        "of what you installed at that time.",
+    ),
+    "PRH-EXEC-009": (
+        Verdict.LOOK,
+        "A script was written so that nobody can read it",
+        "Malware hides its text; some companies protect their scripts the same way.",
+    ),
+    "PRH-EXEC-010": (
+        Verdict.LOOK,
+        "A script put a program into memory without a file",
+        "Malware does this to leave no trace on the disk, and few honest tools do. Run a scan with "
+        "Microsoft Defender Offline.",
+    ),
+    "PRH-EXEC-011": (
+        Verdict.LOOK,
+        "A script switched off a part of Windows' protection",
+        "Look in Windows Security whether everything is on, and run a full scan.",
+    ),
+    "PRH-RANSOM-001": (
+        Verdict.LOOK,
+        "The copies Windows keeps for repairs were removed",
+        "Ransomware does this before it encrypts; cleaning programs do it to make room. See "
+        "whether your documents still open.",
+    ),
 }
 #: Folders a service's program does not normally run from.
 _ODD_PLACE = re.compile(
@@ -208,7 +244,7 @@ def look_back(
     for channel in channels:
         coverage, records = _read(history, channel, report.since)
         report.coverage.append(coverage)
-        for record in records:
+        for record in reversed(records):  # oldest first: long scripts are joined in that order
             try:
                 event = parser.parse_rendered(record.xml, f"{record.channel}:{record.record_id}")
             except ParseError:
@@ -278,14 +314,31 @@ def _who(alert: Alert) -> str:
 
 def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list[str]]]:
     """What no rule covers, because on its own it is no alert; and the events behind it."""
-    threats, services = [], []
+    threats, services, sessions, bound = [], [], [], []
+    made: dict[str, Event] = {}
+    short: list[tuple[Event, str]] = []
     for event in events:
+        task = str(event.extra.get("task_name") or "")
         if event.event.action == "defender.malware.detected":
             threats.append((event, str(event.extra.get("threat_name") or "a threat")))
         elif event.event.action == "windows.service.installed":
             program = str(event.extra.get("service_image") or "")
             if _ODD_PLACE.search(program) or _ODD_PROGRAM.search(program):
                 services.append((event, f"{event.extra.get('service_name') or '?'}: {program}"))
+        elif event.event.action in {"windows.session.started", "windows.session.resumed"}:
+            if event.source.ip is not None and not event.source.ip.is_loopback:
+                sessions.append((event, f"{event.user.name or '?'} from {event.source.ip}"))
+        elif event.event.action == "windows.wmi.subscribed":
+            consumer = str(event.extra.get("wmi_consumer") or "?")
+            if _OWN_SUBSCRIPTION not in consumer:
+                bound.append((event, str(event.extra.get("wmi_binding") or consumer)))
+        elif event.event.action == "windows.task.created":
+            if not task.lower().startswith("\\microsoft\\"):
+                made[task] = event
+        elif event.event.action == "windows.task.deleted":
+            first = made.pop(task, None)
+            if first is not None and event.timestamp - first.timestamp <= SHORT_LIVED:
+                short.append((first, task))
     findings = []
     if threats:
         findings.append(
@@ -308,7 +361,43 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
                 "know this program.",
             )
         )
-    behind = {"defender-found": threats, "odd-service": services}
+    if sessions:
+        findings.append(
+            _group(
+                sessions,
+                "remote-session",
+                "Somebody used this PC through Remote Desktop",
+                "If that was not you, take the PC off the network, change the account's password "
+                "from another device, and turn Remote Desktop off.",
+            )
+        )
+    if bound:
+        findings.append(
+            _group(
+                bound,
+                "wmi-subscription",
+                "A command was bound to an event of Windows (WMI)",
+                "It runs by itself each time that happens, and Task Manager does not show it. "
+                "Tools of the PC's maker and of companies use this; so does some malware.",
+            )
+        )
+    if short:
+        findings.append(
+            _group(
+                short,
+                "short-lived-task",
+                "A scheduled task was made and taken away again within minutes",
+                "Attackers run a program with higher rights this way. Installers and updaters do "
+                "it too. Look whether you know the name.",
+            )
+        )
+    behind = {
+        "defender-found": threats,
+        "odd-service": services,
+        "remote-session": sessions,
+        "wmi-subscription": bound,
+        "short-lived-task": short,
+    }
     return findings, {k: [e.id for e, _text in found] for k, found in behind.items() if found}
 
 

@@ -6056,3 +6056,22 @@ an honest program for remote access. Neither looks like an attack to an antiviru
 
 **Consequences.** Setting up a new PC raises a few of these alerts. A remote-access program under a changed name is missed. The Run window is compared, so a command
 that is typed and removed from the list within two seconds is missed.
+
+## ADR-0163: Four more logs for the look back (step 84, part B)
+
+**Context.** `prohori check-pc` was planned with the logs of PowerShell, the Task Scheduler, WMI and Remote Desktop, and came without them. Its tests used a stand-in for
+Windows' log files.
+
+**Decision.**
+
+- **Only what somebody can judge.** A list of all scripts and tasks helps nobody. A script is told when a rule for scripts speaks, a task when it was taken away within ten
+  minutes, a session when it came from another machine, a WMI subscription unless it is the one Windows brings along.
+- **All of it is worth a look, none a sign of an attack.** Installers do the first two, and the owner may be the one who signed in from elsewhere.
+- **Not read by the service.** It compares the WMI subscriptions and the Remote Desktop switch themselves every half hour, and reads PowerShell and the Task
+  Scheduler already.
+- **A team bundle gets sessions and tasks, but no scripts and no WMI commands.** Others read it, and commands can hold names and passwords.
+- **Made-up log files, written by the tests.** A small writer makes real `.evtx` files. Windows itself reads them in the tests, and the `evtx` package on every system. So no log of
+  a real PC is in the repository or needed for a test.
+
+**Consequences.** The log of the Task Scheduler is off on most PCs; the answer says so. Sessions from another machine cannot be made on GitHub's machines, so that
+finding is only tested with made-up files.

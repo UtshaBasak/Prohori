@@ -83,9 +83,19 @@ def _part(finding: Finding, language: Language) -> _Part:
     return _Part(f"{what}{when}", advice, examples)
 
 
+#: Logs whose own name says little.
+_LOG_NAMES = {
+    "PowerShellCore": "PowerShell 7",
+    "TaskScheduler": "Task Scheduler",
+    "WMI-Activity": "WMI",
+    "TerminalServices-LocalSessionManager": "Remote Desktop",
+}
+
+
 def _covered(coverage: Coverage, report: Report, language: Language) -> str:
     words = WORDS[language]
     name = coverage.log.removeprefix("Microsoft-Windows-").removesuffix("/Operational")
+    name = _LOG_NAMES.get(name, name)
     if coverage.state is not ChannelState.READING:
         return f"{name}: {words.get(coverage.state.value, words['failed'])}"
     if coverage.oldest is None:

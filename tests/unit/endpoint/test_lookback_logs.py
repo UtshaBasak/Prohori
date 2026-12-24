@@ -115,7 +115,7 @@ def test_a_clean_pc(history: FakeHistory) -> None:
     )
     report = look_back(history, RULES, NOW)
     assert (report.verdict, report.findings) == (Verdict.NOTHING, [])
-    assert POWERSHELL_CHANNEL not in history.asked  # nothing uses it, so it is not claimed
+    assert POWERSHELL_CHANNEL in history.asked
 
 
 def test_a_guessed_password_is_a_sign_of_an_attack(history: FakeHistory) -> None:
