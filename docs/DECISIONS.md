@@ -3381,6 +3381,10 @@ is too much for one PR.
 - **Prohori's own activity is dropped:** events whose process or parent is the service, or a
   process it (or its children) started in the last ten minutes, and PowerShell events written
   by such a process. They are counted as `own`.
+  *Corrected in 1.6.0:* knowing a child by its number alone was a hole. Windows gives a number out
+  again within seconds, and for ten minutes whatever got it, and all it started, was taken for
+  Prohori's. Now the start of another program with that number ends it, and the program's name has
+  to fit. Now and then a late event of an ended child is judged; that is the better mistake.
 - **Bookmarks** are the newest record per channel with every older record fed or deliberately
   skipped, saved every five seconds and at stop in `C:\ProgramData\Prohori\state` (a new
   administrators-only folder taken over at every start). Rebuilt with `EvtCreateBookmark` and

@@ -6,11 +6,11 @@ keep its **blast radius** small. This page is the design every endpoint feature 
 threats it covers, what it adds to Windows Security, the safety rules for your PC, the speed
 targets, the policy file and how to recover.
 
-> **Status: v1.5.0.** The service watches live Windows
+> **Status: v1.7.0.** The service watches live Windows
 > events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
 > checkup; the response engine acts only under a policy you write. The
 > [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Later
-> defenses arrive in v1.6.0 to v2.0.0 ([roadmap](../README.md#roadmap)).
+> defenses arrive in v1.8.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -617,7 +617,7 @@ what Windows itself logs, which on a home PC is little ([Live Windows events](#l
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
 2. **Get the build.** Download `prohori-service-windows-x64.zip` from the newest
    [release](https://github.com/UtshaBasak/Prohori/releases) (from v1.3.0), and install the
-   same version of the command line (`pipx install prohori==1.5.0`). Unzip it, for example to
+   same version of the command line (`pipx install prohori==1.7.0`). Unzip it, for example to
    `Downloads\prohori-service`. A build of unreleased changes is the
    **prohori-service-windows-x64** artifact of the newest successful *Endpoint live (Windows)*
    run of `main`, under the repository's **Actions** tab (kept for 90 days).
@@ -642,6 +642,9 @@ ran that Python, such a program would get administrator rights the moment you ap
 administrators can change. `install` has to run the executable of the build you downloaded,
 which is why you check where it came from first. Approve a prompt only when you started the
 command yourself.
+
+**Updating.** Update the command line, run `prohori service uninstall`, then install the new build as above. The policy, the audit log
+and the quarantine are kept. Run `prohori service sysmon --install` again if the changelog names a new configuration.
 
 **Stopping and removing.**
 
