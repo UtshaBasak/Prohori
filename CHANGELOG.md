@@ -51,6 +51,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   while the screen was locked) and PRH-DEV-003 (any other new disk, USB network card or card).
 - `prohori checkup` tells whether Windows asks for the sign-in after sleep (ADR-0138); the service alerts when that is switched off.
 - `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
+- A table of how soon Prohori alerts or stops harmless versions of 14 attacks, measured on GitHub's Windows runners (ADR-0143).
 - `prohori drill pc` (ADR-0142): three harmless steps of an attack show whether, and how soon, the service on this PC alerts.
 - `prohori story show ID -f html|pdf` (ADR-0141): a story as a page to keep; `--summary` adds a paragraph by a model on this PC.
 - PRH-STORY-001 (ADR-0140): alerts of three different kinds that belong together are one critical alert, which a policy can answer.

@@ -36,6 +36,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from scripts.live_drills import measured
 from tests_live.conftest import LIVE
 
 if not LIVE:  # a second guard, should the collection rule ever change
@@ -328,7 +329,7 @@ def test_a_reader_of_saved_passwords_is_frozen(service: dict[str, Any]) -> None:
         while process.status() != psutil.STATUS_STOPPED:
             assert time.monotonic() - began < 60, "not frozen"
             time.sleep(0.05)
-        print(f"frozen {time.monotonic() - began:.2f} s after the reader's start")
+        measured("password-reader", time.monotonic() - began)
         assert str(helper.pid) in {a["entities"].get("process.pid") for a in alerts()}
     finally:
         if helper is not None:
@@ -375,7 +376,7 @@ def test_an_unknown_program_at_the_microphone_is_alerted(service: dict[str, Any]
         while len(alerts()) == before:
             assert time.monotonic() - began < 60, "no alert"
             time.sleep(0.25)
-        print(f"alerted {time.monotonic() - began:.1f} s after the note was written")
+        measured("microphone", time.monotonic() - began)
         assert alerts()[-1]["entities"]["process.executable"].casefold() == str(program).casefold()
         shown = runner.invoke(app, ["senses"])
         assert "listener.exe" in shown.output
@@ -436,7 +437,7 @@ def test_an_added_authority_is_alerted_and_the_network_is_read(service: dict[str
         while len(found()) == before:
             assert time.monotonic() - began < 90, "no alert"
             time.sleep(0.5)
-        print(f"alerted {time.monotonic() - began:.0f} s after it was added")
+        measured("authority", time.monotonic() - began)
         now = netstate.read().authorities or {}
         assert now.get(thumbprint) == "Prohori live test"
     finally:
@@ -542,7 +543,7 @@ def test_the_boot_programs_are_read_unchanged_and_a_stranger_is_alerted(
         while not found():
             assert time.monotonic() - began < 120, "no alert"
             time.sleep(0.5)
-        print(f"alerted {time.monotonic() - began:.0f} s after the start of the service")
+        measured("boot-file", time.monotonic() - began)
         assert [a["rule"] for a in found()] == ["PRH-BOOT-002"]
     finally:
         shutil.rmtree(ours)
@@ -588,7 +589,7 @@ def test_an_unsigned_driver_is_alerted_and_the_others_have_a_signer(
         while not found():
             assert time.monotonic() - began < 150, "no alert"
             time.sleep(0.5)
-        print(f"alerted {time.monotonic() - began:.0f} s after the start of the service")
+        measured("driver", time.monotonic() - began)
         assert len(found()) == 1
     finally:
         subprocess.run([sc, "delete", "ProhoriTestDriver"], check=True)

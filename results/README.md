@@ -14,6 +14,7 @@ by `scripts/generate_results_table.py`.
 | `agent_guard.json` | The AI-agent guard on attacks and ordinary work: stopped, missed and why, questions asked, decision time ([AGENT_BENCHMARK.md](../docs/AGENT_BENCHMARK.md)) | `scripts/agent_benchmark.py` |
 | `agent_guard_first.json` | The same, the first time the corpus was measured (2026-12-23); kept as it was | `scripts/agent_benchmark.py` |
 | `endpoint_latency.json` | Event-to-decision time on the low-latency endpoint path, with the machine ([ENDPOINT.md](../docs/ENDPOINT.md#prohoris-own-share-event-to-decision)) | `scripts/endpoint_latency.py` |
+| `live_drills.json` | How soon Prohori alerted or stopped harmless versions of attacks on GitHub's Windows runners ([ENDPOINT.md](../docs/ENDPOINT.md#measured-from-start-to-finish-live-drills)) | `scripts/live_drills.py`, from the artifacts of the live workflow |
 | `llm_eval.json` | LLM analyst: factual errors, indicators, points and injections per system and case, from recorded answers ([LLM_ANALYST.md](../docs/LLM_ANALYST.md#evaluation)) | `python -m prohori.llm.evaluate score` |
 
 Trained models are not kept here: they go to the git-ignored `models/` directory.

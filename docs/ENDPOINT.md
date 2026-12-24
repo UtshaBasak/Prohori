@@ -184,6 +184,19 @@ Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`,
 | 0.20 ms | 0.24 ms | 0.32 ms | 0.53 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
+### Measured from start to finish: live drills
+
+GitHub's Windows runners play harmless versions of attacks against the installed service, with every change to Prohori's endpoint code
+(step 75b, ADR-0143). The time counts from the start of the harmful act until Prohori alerted, slowed the program down or froze it. A
+drill that takes longer than its limit fails:
+
+<!-- live-drills:start -->
+No results of live drills yet.
+<!-- live-drills:end -->
+
+- **The runner is a fast, clean PC in a data centre.** Yours may be slower. `prohori drill pc` [tells](#try-it-yourself).
+- **What has no row** was not measured: network changes such as another router, a weaker Wi-Fi, a real new keyboard, firmware.
+
 This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills in v1.8.0
 measure the whole chain on a real machine.
 
