@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-004
+title: Another computer tried many ports of this PC
+status: experimental
+severity: medium
+description: >-
+  Windows Firewall turned away connections from one address to at least 15 different ports within 5
+  minutes: somebody, or an infected device, looks for a way in. The Prohori service reads the
+  firewall's log, which has to be switched on (`prohori checkup fix firewall-logging`).
+author: Prohori
+tags: [attack.discovery, attack.t1046]
+logsource: {category: network}
+detection:
+  blocked:
+    event.action: network.blocked
+    extra.transport: tcp
+  aggregate:
+    group_by: [source.ip]
+    window: 5m
+    distinct: {field: destination.port, gte: 15}
+  condition: blocked and aggregate
+falsepositives:
+  - A router or security program that checks the devices of your network
+  - Your own network scanner on another computer
+response: runbooks/computer-probes-ports.md

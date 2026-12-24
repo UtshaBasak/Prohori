@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-005
+title: Many computers tried to reach this PC at once
+status: experimental
+severity: medium
+description: >-
+  Windows Firewall turned away connections from at least 20 different addresses within a minute. At
+  home the router keeps strangers out, so this means that the PC is open to the internet, or that
+  several devices of the network act together.
+author: Prohori
+tags: [attack.reconnaissance, attack.t1595]
+logsource: {category: network}
+detection:
+  blocked:
+    event.action: network.blocked
+    extra.transport: tcp
+  aggregate:
+    group_by: [log_source]
+    window: 1m
+    distinct: {field: source.ip, gte: 20}
+  condition: blocked and aggregate
+falsepositives:
+  - A PC connected to the internet without a router, where strangers knock all day
+  - A file-sharing program that was closed a moment ago
+response: runbooks/many-computers-probe.md

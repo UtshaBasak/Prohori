@@ -147,3 +147,31 @@ def test_a_playbook_suspends_the_shell_that_ran_the_script(
     (alert,) = [r["data"] for r in read_records(audit) if r["kind"] == "alert"]
     assert alert["rule"] == "PRH-EXEC-011"
     assert alert["entities"]["process.executable"] == SHELL
+
+
+def test_two_alerts_about_one_program_hold_it_once(
+    service: tuple[FakeOS, ServiceCore, Path],
+) -> None:
+    """Windows counts suspensions: held twice, a program would stay frozen after one undo."""
+    machine, core, audit = service
+    shell = machine.start_process(SHELL)
+    machine.advance(5)
+    machine.take_events()
+    core.feed([script(machine.now(), shell.pid)])
+    machine.advance(1)
+    core.feed([script(machine.now(), shell.pid, "[Reflection.Assembly]::Load([byte[]](1, 2))")])
+    assert len([c for c in machine.actions() if c.name == "suspend_process"]) == 1
+    records = [r["data"] for r in read_records(audit)]
+    assert {r["rule"] for r in records if "severity" in r} == {"PRH-EXEC-010", "PRH-EXEC-011"}
+    (held,) = [r["id"] for r in records if r.get("action") == "suspend_process"]
+    caller = Caller(user="S-1-5-21-1-1001", elevated=True, pid=4401)
+    assert LoopbackClient(core.handle, caller).send("undo", id=held).ok
+    now = machine.process(shell.pid)
+    assert now is not None
+    assert not now.suspended
+    # Once let go, a new alert may hold it again.
+    machine.advance(60)
+    core.feed([script(machine.now(), shell.pid)])
+    now = machine.process(shell.pid)
+    assert now is not None
+    assert now.suspended

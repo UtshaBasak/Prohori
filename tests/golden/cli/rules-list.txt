@@ -1,4 +1,4 @@
-                                            Rules (94)
+                                            Rules (96)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -224,18 +224,23 @@
 |                |          |              |                           | attack.lateral_movement, |
 |                |          |              |                           | attack.t1528,            |
 |                |          |              |                           | attack.t1550.001         |
-| PRH-SPREAD-001 | high     | experimental | One program tried to      | attack.lateral_movement, |
-|                |          |              | reach many computers of   | attack.t1021,            |
-|                |          |              | your network              | attack.t1210,            |
+| PRH-SPREAD-001 | high     | experimental | One program connected to  | attack.lateral_movement, |
+|                |          |              | several computers of your | attack.t1021,            |
+|                |          |              | network                   | attack.t1210,            |
 |                |          |              |                           | attack.discovery,        |
 |                |          |              |                           | attack.t1046             |
-| PRH-SPREAD-002 | medium   | experimental | One program tried many    | attack.discovery,        |
-|                |          |              | ports of one computer     | attack.t1046             |
+| PRH-SPREAD-002 | medium   | experimental | One program connected to  | attack.discovery,        |
+|                |          |              | many ports of one         | attack.t1046             |
+|                |          |              | computer                  |                          |
 | PRH-SPREAD-003 | medium   | experimental | A program or script was   | attack.lateral_movement, |
 |                |          |              | written to another        | attack.t1570,            |
 |                |          |              | computer or as an         | attack.t1080,            |
 |                |          |              | automatic start of a      | attack.t1091             |
 |                |          |              | drive                     |                          |
+| PRH-SPREAD-004 | medium   | experimental | Another computer tried    | attack.discovery,        |
+|                |          |              | many ports of this PC     | attack.t1046             |
+| PRH-SPREAD-005 | medium   | experimental | Many computers tried to   | attack.reconnaissance,   |
+|                |          |              | reach this PC at once     | attack.t1595             |
 | PRH-SSH-001    | high     | stable       | SSH invalid-user storm or | attack.credential_access |
 |                |          |              | repeated                  | , attack.t1110,          |
 |                |          |              | authentication-limit      | attack.t1110.001         |

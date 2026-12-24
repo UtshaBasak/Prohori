@@ -118,6 +118,8 @@ class FakeOS:
     def __init__(self, *, start: datetime = DEFAULT_START, host: str = "pc01") -> None:
         self._now = start.astimezone(UTC)
         self.host = host
+        #: The router and DNS servers; a test may set others.
+        self.essentials: frozenset[str] = frozenset({"192.0.2.1"})
         self.calls: list[Call] = []
         self._processes: dict[int, ProcessEntry] = {}
         self._protected: set[int] = set()
@@ -405,6 +407,10 @@ class FakeOS:
     def registry_delete(self, path: str) -> None:
         self._record("registry_delete", path)
         self._registry.pop(_key(path), None)
+
+    def network_essentials(self) -> frozenset[str]:
+        self._record("network_essentials")
+        return self.essentials
 
     def devices(self) -> list[Device]:
         self._record("devices")

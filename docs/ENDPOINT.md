@@ -2575,8 +2575,8 @@ vault:
 ## Spreading to other computers
 
 A worm on this PC looks for the next computer (S1.1, S2.2). With Sysmon, which names the program behind each connection, three rules
-see that (step 66a, ADR-0126): one program that tries to reach 10 computers of your network within 5 minutes (PRH-SPREAD-001,
-high), one that tries 30 ports of the same address within a minute (PRH-SPREAD-002), and one that writes a program to another
+see that (step 66a, ADR-0126): one program that connects to 5 computers of your network within 5 minutes (PRH-SPREAD-001,
+high), one that connects to 10 ports of the same address within a minute (PRH-SPREAD-002), and one that writes a program to another
 computer's shared folder or an `autorun.inf` to a drive (PRH-SPREAD-003). To cut such a program off:
 
 ```yaml
@@ -2589,7 +2589,29 @@ playbooks:
 ```
 
 - **What Windows does by itself** (looking for printers and shared folders) uses other ports or few addresses.
-- **Slow worms are missed:** fewer than 10 addresses in 5 minutes. So is a scan by another computer; that is part B.
+- **Only answered connections count.** Sysmon tells nothing of the others: in the live test it reported 0 of 20 connections that nobody
+  answered. A worm that finds fewer than 5 computers, or takes its time, is missed; so is a scan of closed ports.
+- **In the live test** a helper that swept ports was frozen 3.0 seconds after it began (one run).
+
+**Computers that probe this one** (step 66b, ADR-0127) are seen in Windows Firewall's own log, without Sysmon. It has to be switched on:
+`prohori checkup fix firewall-logging`. One address that tries 15 ports within 5 minutes is PRH-SPREAD-004, 20 addresses within a minute
+are PRH-SPREAD-005 (both medium: the firewall refused them already). To block such an address for a while:
+
+```yaml
+mode: enforce
+playbooks:
+  - id: probing
+    when: {rule: PRH-SPREAD-004}
+    do: [block_address]
+    mode: enforce
+    ttl: 1h
+```
+
+- **Never blocked:** this PC's routers and DNS servers, whatever a rule or policy says, and link-local IPv6 addresses, which may be the
+  router. Somebody could forge their address in a packet to have Prohori cut the PC off. When Prohori cannot tell which they are, it
+  blocks nothing.
+- **Behind a router** strangers of the internet do not reach the PC, so an alert usually means a device of your own network.
+- **Not seen:** connections to a port that is open, since the firewall lets them through.
 
 ## Programs nobody vouches for
 

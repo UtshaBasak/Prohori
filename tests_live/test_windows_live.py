@@ -430,3 +430,27 @@ def test_a_new_start_up_entry_is_found_disabled_and_put_back(tmp_path: Path) -> 
             assert machine.registry_read(f"{RUN_KEY}\\{name}") == command
     finally:
         machine.registry_delete(f"{RUN_KEY}\\{name}")
+
+
+def test_the_router_is_never_blocked(tmp_path: Path) -> None:
+    """Step 66b: Windows tells its routers and DNS servers, and a policy cannot block them."""
+    machine = WindowsOS()
+    essential = sorted(a for a in machine.network_essentials() if ":" not in a and a != "0.0.0.0")  # noqa: S104 - compared, not bound
+    print(f"{len(essential)} IPv4 routers and DNS servers")
+    assert essential
+    policy = _policy(["block_address"])
+    now = machine.now()
+    alert = Alert(
+        detector_id="PRH-SPREAD-004",
+        title="live",
+        severity=Severity.MEDIUM,
+        event_ids=("evt-live",),
+        entities={"source.ip": essential[0]},
+        first_seen=now,
+        last_seen=now,
+    )
+    with AuditLog(tmp_path / "audit", clock=machine.now, keys=KeyringKeyStore()) as log:
+        engine = ResponseEngine(machine, log, policy)
+        (result,) = engine.handle(Response(alert, decide(alert, policy))).results
+    assert result.status is Status.REFUSED, result
+    assert _group(machine) == []

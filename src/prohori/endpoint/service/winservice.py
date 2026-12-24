@@ -29,6 +29,7 @@ from typing import Any
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
 import servicemanager
+import win32api
 import win32evtlog
 import win32evtlogutil
 import win32service
@@ -194,6 +195,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             programs=provenance.Files(),
             startup=read_startup,
             startup_signature=provenance.check_signature,
+            blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
         )
 
     def open_server(core: ServiceCore) -> PipeServer:

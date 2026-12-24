@@ -1,10 +1,10 @@
-# One program tried many ports of one computer
+# One program connected to many ports of one computer
 
 **Rules:** PRH-SPREAD-002
 
 ## What it means
 
-One program on this PC connected to at least 30 different ports of the same address within a
+One program on this PC connected to at least 10 different ports of another address within a
 minute. That is how a program, or an AI agent that was led astray, looks for a weak service.
 
 ## Triage
@@ -22,7 +22,7 @@ minute. That is how a program, or an AI agent that was led astray, looks for a w
 ## False positives
 
 - A port scanner you started yourself.
-- Test suites that open many local servers.
+- Administration tools that look after one computer through many ports.
 
 ## ATT&CK
 

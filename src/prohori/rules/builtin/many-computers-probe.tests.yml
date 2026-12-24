@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-SPREAD-005
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: windows-firewall-log
+  event.category: network
+  event.action: network.blocked
+  extra.transport: tcp
+  destination.port: 22
+cases:
+  - name: twenty addresses within a minute alert
+    expect: {alerts: 1}
+    events:
+      - {source.ip: 198.51.100.1}
+      - {source.ip: 198.51.100.2}
+      - {source.ip: 198.51.100.3}
+      - {source.ip: 198.51.100.4}
+      - {source.ip: 198.51.100.5}
+      - {source.ip: 198.51.100.6}
+      - {source.ip: 198.51.100.7}
+      - {source.ip: 198.51.100.8}
+      - {source.ip: 198.51.100.9}
+      - {source.ip: 198.51.100.10}
+      - {source.ip: 198.51.100.11}
+      - {source.ip: 198.51.100.12}
+      - {source.ip: 198.51.100.13}
+      - {source.ip: 198.51.100.14}
+      - {source.ip: 198.51.100.15}
+      - {source.ip: 198.51.100.16}
+      - {source.ip: 198.51.100.17}
+      - {source.ip: 198.51.100.18}
+      - {source.ip: 198.51.100.19}
+      - {source.ip: 198.51.100.20}
+  - name: nineteen do not
+    expect: {alerts: 0}
+    events:
+      - {source.ip: 198.51.100.1}
+      - {source.ip: 198.51.100.2}
+      - {source.ip: 198.51.100.3}
+      - {source.ip: 198.51.100.4}
+      - {source.ip: 198.51.100.5}
+      - {source.ip: 198.51.100.6}
+      - {source.ip: 198.51.100.7}
+      - {source.ip: 198.51.100.8}
+      - {source.ip: 198.51.100.9}
+      - {source.ip: 198.51.100.10}
+      - {source.ip: 198.51.100.11}
+      - {source.ip: 198.51.100.12}
+      - {source.ip: 198.51.100.13}
+      - {source.ip: 198.51.100.14}
+      - {source.ip: 198.51.100.15}
+      - {source.ip: 198.51.100.16}
+      - {source.ip: 198.51.100.17}
+      - {source.ip: 198.51.100.18}
+      - {source.ip: 198.51.100.19}

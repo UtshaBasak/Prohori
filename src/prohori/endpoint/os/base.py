@@ -228,6 +228,9 @@ class OperatingSystem(Protocol):
     def registry_delete(self, path: str) -> None:
         """Remove a registry value; removing one that is gone is a no-op."""
 
+    def network_essentials(self) -> frozenset[str]:
+        """The addresses the PC cannot do without: its routers and DNS servers."""
+
     def devices(self) -> list[Device]:
         """Connected devices, ordered by id."""
 

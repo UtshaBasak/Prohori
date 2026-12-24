@@ -5236,6 +5236,7 @@ ending it cannot be taken back.
 - **The answer is not remembered,** unlike for a downloaded program: the program is PowerShell or another part of Windows, and
   letting one command run must not allow the next. A standing exception is an allow entry, with an end date.
 - **Not in the default policy.** Developers and administrators meet these alerts in ordinary work.
+- **Held once.** Windows counts suspensions, so a second alert about a frozen program does nothing; else one undo would not let it go.
 
 **Consequences.** A live test on a Windows runner freezes a harmless hidden command and a harmless script, and lets both go. A
 command that ends within the first second is only alerted.
@@ -5380,8 +5381,32 @@ stopped.
 
 - **Ordinary threshold rules, counted for each process,** so the alert names it and a playbook can freeze it or cut its network.
 - **Only the ports a worm needs,** and only addresses of the local network. A browser or a sync program reaches hundreds of
-  addresses on the internet; no ordinary program reaches ten computers at home on the file-sharing port.
+  addresses on the internet; few ordinary programs reach five computers at home on the file-sharing port.
 - **Explorer is left out** where files are copied: that is a person.
 - **The table of ATT&CK techniques in RULES.md is generated now.** Written by hand, it had missed the rules since step 62.
 
-**Consequences.** The thresholds are estimates; how often real PCs reach them was not measured. A worm that takes its time is missed.
+- **Low thresholds, because only answered connections are seen.** Measured on a Windows runner: of 20 connections that nobody answered,
+  Sysmon reported none. The first thresholds (10 computers, 30 ports) would hardly ever have been reached in a home; they are 5 and 10.
+  Connections within the PC are left out in return, since test suites open many.
+
+**Consequences.** The thresholds are estimates; how often real PCs reach them was not measured. A worm that takes its time, and a scan
+of closed ports, are missed. Seeing refused attempts of a program would need another source, such as listing half-open connections.
+
+## ADR-0127: Computers that probe this one (step 66, part B)
+
+**Context.** Sysmon sees connections that programs of this PC make or accept. A probe that the firewall refuses reaches no program.
+Windows Firewall can write refused packets into a file.
+
+**Decision.**
+
+- **The service follows that file,** once a second, from its end. Its events carry the time they were read, since the file has whole
+  seconds of local time.
+- **A flood is not read line by line.** At most 1 MB in each look; what is skipped is counted and shown.
+- **Medium severity.** The firewall refused the connections; the alert is about the other device.
+- **A never-block list that no policy can change:** routers and DNS servers, asked from Windows at the moment of the block, and
+  link-local IPv6. If they cannot be read, nothing is blocked. It holds for every `block_address`, not only here.
+- **No blocking of whole subnets,** which the plan had. At home the subnet is the user's own printers and phones.
+- **Many sources at once name no address,** so nothing is blocked for them.
+
+**Consequences.** Without the firewall's logging nothing is seen; the checkup says so. Blocking an address adds little to a firewall that
+refuses it already, except for the ports that are open.

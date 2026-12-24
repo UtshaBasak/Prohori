@@ -1,10 +1,10 @@
-# One program tried to reach many computers
+# One program connected to several computers
 
 **Rules:** PRH-SPREAD-001
 
 ## What it means
 
-One program connected to at least 10 different addresses of the local network within 5 minutes, on
+One program connected to at least 5 different addresses of the local network within 5 minutes, on
 the ports for file sharing, remote control and remote administration. Worms look for the next
 computer like that.
 

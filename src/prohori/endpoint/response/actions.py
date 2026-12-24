@@ -211,7 +211,7 @@ def plan_block_process_network(ctx: Context, alert: Alert, id_: str, expires: da
 
 
 def plan_block_address(ctx: Context, alert: Alert, id_: str, expires: datetime) -> Plan:
-    address = resolve_address(alert)
+    address = resolve_address(ctx.machine, alert)
     return _firewall_plan(ctx, address, _pair(id_, expires, remote_address=address))
 
 
