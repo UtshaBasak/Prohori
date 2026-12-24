@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-DRV-002
+title: A driver nobody vouches for was added to this PC
+status: experimental
+severity: high
+description: >-
+  A driver was registered, or took the place of another, and neither the file nor a catalogue of
+  Windows has a signature that Windows trusts. Drivers run in the core of Windows and can hide
+  programs and switch protections off. Told before the driver has to be loaded.
+author: Prohori
+tags: [attack.persistence, attack.privilege_escalation, attack.t1543.003, attack.stealth, attack.t1014]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.driver.unsigned
+  condition: seen
+falsepositives:
+  - Driver developers who switched Windows' signature check off
+  - Very old hardware whose driver was never signed
+response: runbooks/driver-unsigned.md

@@ -547,3 +547,48 @@ def test_the_boot_programs_are_read_unchanged_and_a_stranger_is_alerted(
     finally:
         shutil.rmtree(ours)
     assert content() == before
+
+
+def test_an_unsigned_driver_is_alerted_and_the_others_have_a_signer(
+    service: dict[str, Any], tmp_path: Path
+) -> None:
+    """Step 72b. A text file is registered as a driver that nothing starts, told by the installed
+    service after its next start, and its entry is taken away again."""
+    from prohori.endpoint import drivers
+
+    began = time.monotonic()
+    listed = drivers.read()
+    assert listed
+    unsigned = [d.name for d in listed if not d.signer]
+    print(f"{len(listed)} drivers in {time.monotonic() - began:.1f} s, unsigned: {unsigned}")
+    print(sorted({d.signer for d in listed}))
+    assert len(unsigned) < len(listed) / 50
+
+    def records(kind: str) -> list[dict[str, Any]]:
+        every = read_records(DEFAULT_LAYOUT.audit_dir)
+        return [r["data"] for r in every if r["kind"] == kind]
+
+    def found() -> list[dict[str, Any]]:
+        return [a for a in records("alert") if a["rule"] == "PRH-DRV-002"]
+
+    began = time.monotonic()
+    while not records("drivers"):
+        assert time.monotonic() - began < 150, "no first look"
+        time.sleep(1)
+    assert found() == []
+    file = tmp_path / "prohori-test.sys"
+    file.write_text("Prohori live test, no driver", encoding="utf-8")
+    sc = str(Path(os.environ["WINDIR"]) / "System32" / "sc.exe")
+    make = [sc, "create", "ProhoriTestDriver", "type=", "kernel", "start=", "demand"]
+    subprocess.run([*make, "binPath=", str(file)], check=True)
+    try:
+        installer.stop()
+        installer.start()
+        began = time.monotonic()
+        while not found():
+            assert time.monotonic() - began < 150, "no alert"
+            time.sleep(0.5)
+        print(f"alerted {time.monotonic() - began:.0f} s after the start of the service")
+        assert len(found()) == 1
+    finally:
+        subprocess.run([sc, "delete", "ProhoriTestDriver"], check=True)

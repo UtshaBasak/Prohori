@@ -5558,3 +5558,21 @@ them, but both also change with updates.
 **Consequences.** On the one PC tried, nine logs of about five starts within three days gave the same summary; no update happened
 in that time, so how the rules behave during one is known from tests on made-up states only. Malware with administrator rights can
 also change Windows' copies.
+
+## ADR-0136: Who vouches for the drivers (step 72, part B)
+
+**Context.** PRH-DRV-001 needs Sysmon and tells of a driver when it is loaded. The plan asked for an inventory and for drivers whose
+signer changes.
+
+**Decision.**
+
+- **Catalogues count.** On the PC tried, 174 of the 458 files in Windows' folder for drivers have no signature in the file; all of
+  these are listed in a catalogue with one. Without the catalogues every third driver would be a false alarm.
+- **The signer is compared, not the file.** Drivers change with every update; their makers rarely do.
+- **A signer that is already here is not new.** The same driver comes signed by its maker one time and by Microsoft the next.
+- **A list of drivers with known holes is not kept.** Windows has one, it is kept current by Microsoft, and the checkup looks whether
+  it is on.
+- **Alerts only.** A driver taken away wrongly can keep a PC from starting.
+
+**Consequences.** The first look took 4 seconds for 451 drivers, on a thread of its own, and later ones 0.03 seconds, because only files
+whose size or times changed are checked again.

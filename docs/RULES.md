@@ -123,6 +123,9 @@ verified ATT&CK tags.
 | PRH-PRIV-002 | high | Windows' administrator prompt was bypassed or prepared to be | a command written to the user's registry where auto-elevated Windows tools look, or a shell started by such a tool (experimental, from 1.6) |
 | PRH-INJ-001 | high | A program ran its code inside another program | a remote thread (Sysmon 8) in a browser, Explorer or a sign-in process, or one that loads a library (experimental, from 1.6) |
 | PRH-DRV-001 | high | Windows loaded a driver without a valid signature | `driver.loaded` (Sysmon 6) unsigned or with a withdrawn signature (experimental, from 1.6) |
+| PRH-DRV-002 | high | A driver nobody vouches for was added to this PC | `prohori.driver.unsigned` from the service: a new or replaced driver with no trusted signature in the file or in a catalogue (experimental, from 1.7) |
+| PRH-DRV-003 | medium | A driver you had is now signed by somebody new | `prohori.driver.signer_changed`: another signer than before, who vouches for no other driver here (experimental, from 1.7) |
+| PRH-DRV-004 | low | The first driver of a maker new to this PC | `prohori.driver.new_maker`: a new driver whose signer vouches for no other driver here; once for each (experimental, from 1.7) |
 | PRH-RANSOM-001 | critical | Windows' own backups or repair tools were being destroyed | a command or script that deletes Windows' copies of files or the list of backups, or switches start-up repair off (experimental, from 1.6) |
 | PRH-RANSOM-002 | critical | A program changed or deleted a decoy file | a file event on one of the hidden files that `prohori decoys place` puts among your own (experimental, from 1.6) |
 | PRH-RANSOM-003 | high | One program deleted many documents and pictures | >= 100 `file.deleted` of documents, pictures or films in users' folders by one process in 1 min, except Explorer (experimental, from 1.6) |
@@ -188,7 +191,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 112 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 115 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -425,7 +428,7 @@ uv run python scripts/verify_attack.py
 | --------- | ---- | ------- |
 | T1003 | OS Credential Dumping | PROC-004 |
 | T1003.001 | OS Credential Dumping: LSASS Memory | PROC-004 |
-| T1014 | Rootkit | DRV-001 |
+| T1014 | Rootkit | DRV-001, DRV-002 |
 | T1021 | Remote Services | SPREAD-001 |
 | T1027.010 | Command Obfuscation | EXEC-006, EXEC-007, EXEC-009, PROC-001 |
 | T1036.005 | Match Legitimate Resource Name or Location | WIN-020 |
@@ -482,7 +485,7 @@ uv run python scripts/verify_attack.py
 | T1542.001 | System Firmware | BOOT-003, BOOT-004 |
 | T1542.002 | Component Firmware | BOOT-004 |
 | T1542.003 | Bootkit | BOOT-001, BOOT-002 |
-| T1543.003 | Windows Service | DRV-001, PROC-003, WIN-021 |
+| T1543.003 | Windows Service | DRV-001, DRV-002, DRV-003, DRV-004, PROC-003, WIN-021 |
 | T1547.001 | Registry Run Keys / Startup Folder | WIN-014, WIN-021 |
 | T1548.002 | Bypass User Account Control | PRIV-002 |
 | T1550.001 | Application Access Token | SESS-001 |

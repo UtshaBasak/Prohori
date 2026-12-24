@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-DRV-003
+title: A driver you had is now signed by somebody new
+status: experimental
+severity: medium
+description: >-
+  The file of a driver this PC already had was replaced, and its new signer has vouched for no other
+  driver here. Updates mostly keep their maker, so this is worth a look.
+author: Prohori
+tags: [attack.persistence, attack.privilege_escalation, attack.t1543.003]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.driver.signer_changed
+  condition: seen
+falsepositives:
+  - The maker was bought or changed its name
+  - Another maker's driver for the same device
+response: runbooks/driver-signer-changed.md

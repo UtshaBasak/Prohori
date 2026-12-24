@@ -80,6 +80,9 @@ GENERATED_IDS = {
     "PRH-BOOT-002",
     "PRH-BOOT-003",
     "PRH-BOOT-004",
+    "PRH-DRV-002",
+    "PRH-DRV-003",
+    "PRH-DRV-004",
 }
 
 REPORTS = load_rules([builtin_rules_dir()])

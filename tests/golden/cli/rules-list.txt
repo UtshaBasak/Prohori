@@ -1,4 +1,4 @@
-                                            Rules (112)
+                                            Rules (115)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -130,6 +130,17 @@
 |                |          |              |                           | attack.t1543.003,        |
 |                |          |              |                           | attack.stealth,          |
 |                |          |              |                           | attack.t1014             |
+| PRH-DRV-002    | high     | experimental | A driver nobody vouches   | attack.persistence,      |
+|                |          |              | for was added to this PC  | attack.privilege_escalat |
+|                |          |              |                           | ion, attack.t1543.003,   |
+|                |          |              |                           | attack.stealth,          |
+|                |          |              |                           | attack.t1014             |
+| PRH-DRV-003    | medium   | experimental | A driver you had is now   | attack.persistence,      |
+|                |          |              | signed by somebody new    | attack.privilege_escalat |
+|                |          |              |                           | ion, attack.t1543.003    |
+| PRH-DRV-004    | low      | experimental | The first driver of a     | attack.persistence,      |
+|                |          |              | maker new to this PC      | attack.privilege_escalat |
+|                |          |              |                           | ion, attack.t1543.003    |
 | PRH-EXEC-001   | high     | experimental | A document reader, mail   | attack.execution,        |
 |                |          |              | or chat program started a | attack.t1204.002,        |
 |                |          |              | script                    | attack.t1059,            |

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-DRV-004
+title: The first driver of a maker new to this PC
+status: experimental
+severity: low
+description: >-
+  A driver was added whose signer has vouched for no driver here before. That is normal with new
+  hardware, games and tools that look deep into the PC. Attackers also bring signed drivers of
+  others that have known holes. Told once for each maker.
+author: Prohori
+tags: [attack.persistence, attack.privilege_escalation, attack.t1543.003]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.driver.new_maker
+  condition: seen
+falsepositives:
+  - 'New hardware, and programs with a driver of their own: games, virtual machines, disk tools'
+response: runbooks/driver-new-maker.md
