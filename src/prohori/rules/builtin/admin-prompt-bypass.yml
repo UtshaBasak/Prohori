@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-PRIV-002
+title: Windows' administrator prompt was bypassed or prepared to be
+status: experimental
+severity: high
+description: >-
+  Some of Windows' own tools get administrator rights without a prompt and look in the user's part
+  of the registry for what to start. Either a program wrote a command there, or such a tool started
+  a shell. Both are a known way to become administrator without anybody saying yes.
+author: Prohori
+tags: [attack.privilege_escalation, attack.t1548.002]
+names_process: true
+detection:
+  prepared:
+    event.action: registry.value_set
+    registry.path|re: '^(hku|hkcu|hkey_users|hkey_current_user)\\.*classes\\(ms-settings|mscfile|exefile|folder|launcher\.systemsettings)\\shell\\(open|runas)\\command'
+  shell:
+    event.action: process.created
+    process.name: [cmd.exe, powershell.exe, pwsh.exe, wscript.exe, cscript.exe, mshta.exe, rundll32.exe]
+  tool:
+    process.parent.name: [fodhelper.exe, computerdefaults.exe, eventvwr.exe, sdclt.exe, slui.exe, wsreset.exe]
+  condition: prepared or (shell and tool)
+falsepositives:
+  - Tools that change how settings or program files open for one user (rare)
+response: runbooks/admin-prompt-bypass.md

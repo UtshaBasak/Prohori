@@ -31,6 +31,7 @@
     "PRH-AWS-012",
     "PRH-AZ-001",
     "PRH-AZ-002",
+    "PRH-DRV-001",
     "PRH-EXEC-001",
     "PRH-EXEC-002",
     "PRH-EXEC-003",
@@ -48,9 +49,12 @@
     "PRH-IDS-001",
     "PRH-IDS-002",
     "PRH-IDS-003",
+    "PRH-INJ-001",
     "PRH-NET-001",
     "PRH-NET-002",
     "PRH-NET-003",
+    "PRH-PRIV-001",
+    "PRH-PRIV-002",
     "PRH-WIN-005",
     "PRH-WIN-006",
     "PRH-WIN-007",
@@ -348,6 +352,15 @@
           "precision": null,
           "recall": null
         },
+        "PRH-DRV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-EXEC-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -501,6 +514,15 @@
           "precision": null,
           "recall": null
         },
+        "PRH-INJ-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-NET-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -520,6 +542,24 @@
           "recall": null
         },
         "PRH-NET-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-PRIV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-PRIV-002": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -1178,6 +1218,15 @@
           "precision": null,
           "recall": null
         },
+        "PRH-DRV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-EXEC-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -1331,6 +1380,15 @@
           "precision": null,
           "recall": null
         },
+        "PRH-INJ-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-NET-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -1350,6 +1408,24 @@
           "recall": null
         },
         "PRH-NET-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-PRIV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-PRIV-002": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2027,6 +2103,15 @@
           "precision": null,
           "recall": null
         },
+        "PRH-DRV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-EXEC-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -2180,6 +2265,15 @@
           "precision": null,
           "recall": null
         },
+        "PRH-INJ-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
         "PRH-NET-001": {
           "alerts": 0,
           "true_positives": 0,
@@ -2199,6 +2293,24 @@
           "recall": null
         },
         "PRH-NET-003": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-PRIV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-PRIV-002": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,

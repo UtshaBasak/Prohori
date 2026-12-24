@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-INJ-001
+title: A program ran its code inside another program
+status: experimental
+severity: high
+description: >-
+  A program started a thread inside a browser, Explorer or a Windows sign-in process, or made
+  another program load a library (Sysmon event 8). The code then runs under that program's name and
+  with its access, such as a browser's saved sign-ins. Some security, accessibility and game
+  protection software does it too.
+author: Prohori
+tags: [attack.stealth, attack.privilege_escalation, attack.t1055, attack.t1055.001]
+logsource: {category: process}
+names_process: true
+detection:
+  thread:
+    event.action: process.remote_thread_created
+  valuable:
+    extra.target_name: [chrome.exe, msedge.exe, firefox.exe, brave.exe, opera.exe, explorer.exe,
+                        lsass.exe, winlogon.exe]
+  library:
+    extra.start_function|startswith: loadlibrary
+  itself:
+    process.name|fieldref: extra.target_name
+  windows:
+    process.executable|re: '^c:\\windows\\system32\\(csrss|wininit|winlogon|services|svchost|smss|dwm|werfault|wbem\\wmiprvse)\.exe$'
+  defender:
+    process.executable|re: '\\windows defender\\(platform\\[^\\]+\\)?msmpeng\.exe$'
+  condition: thread and (valuable or library) and not itself and not windows and not defender
+falsepositives:
+  - Security, accessibility and screen-recording software
+  - Debuggers, and the protection of some games
+response: runbooks/code-injected.md

@@ -12,6 +12,7 @@ Event  ``event.action``                   Category  Main fields
 =====  =================================  ========  ========================================
 1      ``process.created``                process   ``process.*``, ``process.parent.*``
 3      ``network.connection``             network   ``process.*``, ``destination.*``
+6      ``driver.loaded``                  process   ``file.path`` (the driver), signature in extra
 7      ``process.image_loaded``           process   ``process.*``, ``file.path`` (the DLL)
 8      ``process.remote_thread_created``  process   ``process.*`` (source), target in extra
 10     ``process.accessed``               process   ``process.*`` (source), target in extra
@@ -37,6 +38,7 @@ SYSMON_PROVIDER = "Microsoft-Windows-Sysmon"
 _ACTIONS: Mapping[int, tuple[str, str]] = {
     1: ("process.created", "process"),
     3: ("network.connection", "network"),
+    6: ("driver.loaded", "process"),
     7: ("process.image_loaded", "process"),
     8: ("process.remote_thread_created", "process"),
     10: ("process.accessed", "process"),
@@ -169,6 +171,7 @@ def sysmon_fields(event_id: int, data: Mapping[str, str]) -> dict[str, Any]:
                 "company": _value(data, "Company"),
                 "product": _value(data, "Product"),
                 "logon_id": _value(data, "LogonId"),
+                "parent_user": split_user(_value(data, "ParentUser"))[0],
                 "hashes": _value(data, "Hashes"),
             }
         )
@@ -188,7 +191,7 @@ def sysmon_fields(event_id: int, data: Mapping[str, str]) -> dict[str, Any]:
                 "initiated": _value(data, "Initiated"),
             }
         )
-    elif event_id == 7:
+    elif event_id in {6, 7}:
         loaded = _value(data, "ImageLoaded")
         fields["file"] = {
             "path": loaded,
