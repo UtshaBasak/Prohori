@@ -42,6 +42,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   protection) and PRH-LAN-003 (a certificate authority was added).
 - `prohori neighbours refuse` (ADR-0134): one undoable firewall rule that refuses connections from your local network to file sharing,
   Remote Desktop, SSH and remote administration of this PC.
+- What the PC starts from (ADR-0135): the service compares the firmware's own log of the last start and the programs on the EFI
+  partition. PRH-BOOT-001 (another boot program), PRH-BOOT-002 (a boot program nobody vouches for), PRH-BOOT-003 (the firmware
+  changed without an update) and PRH-BOOT-004 (firmware update or new card).
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a

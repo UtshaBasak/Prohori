@@ -5534,3 +5534,27 @@ switched on. That is how one infected device at home reaches the next.
 - **TCP only.** The finding of devices and names stays, so that printers and TVs are found.
 
 **Consequences.** Remote help from another PC of the home network stops until the rule is taken back.
+
+## ADR-0135: What the PC starts from (step 72, part A)
+
+**Context.** Bootkits and changed firmware run before Windows. The firmware's measurement log and the EFI partition show traces of
+them, but both also change with updates.
+
+**Decision.**
+
+- **Each part is compared by itself:** firmware, boot programs, programs of cards, Secure Boot's keys, files. One rule for "the start
+  changed" would alert with every update.
+- **Windows' own copies explain an update.** The hash the firmware measures is that of a signature (Authenticode). The same hash of the
+  files in `Windows\Boot\EFI` and `EFI_EX` names Windows' boot programs exactly, also the new ones after an update.
+- **A signed stranger on the EFI partition is recorded, not alerted.** Old signed boot programs with known holes are misused, so it is
+  alerted when it starts the PC.
+- **The version tells an update of the firmware from tampering.** Without a new version the alert is high.
+- **Key lists are recorded only.** Windows Update changes `db`, `dbx` and `KEK`. The master key belongs to the maker and never changes
+  by itself.
+- **The EFI partition gets no drive letter.** It is read under Windows' internal name, only by the service.
+- **What cannot be read is no change,** and a hash of another length is a new baseline.
+- **The log is believed.** A proof that nobody rewrote it would need the TPM's signature and somebody outside the PC to check it.
+
+**Consequences.** On the one PC tried, nine logs of about five starts within three days gave the same summary; no update happened
+in that time, so how the rules behave during one is known from tests on made-up states only. Malware with administrator rights can
+also change Windows' copies.

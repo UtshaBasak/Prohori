@@ -58,6 +58,7 @@ from prohori.endpoint.attribution import Attribution, FolderSnapshots
 from prohori.endpoint.attribution.firewall import AgentFirewall
 from prohori.endpoint.audit import AuditLog, read_records
 from prohori.endpoint.audit.verify import Report, verify
+from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Journal, Verify
 from prohori.endpoint.extensions.block import find_fix
@@ -83,6 +84,7 @@ from prohori.endpoint.senses import Use
 from prohori.endpoint.sensors.firewalllog import BlockedLog
 from prohori.endpoint.service import (
     agentwatch,
+    bootwatch,
     downloads,
     extensionwatch,
     netwatch,
@@ -94,6 +96,7 @@ from prohori.endpoint.service import (
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
 from prohori.endpoint.service.beacons import Beacons
+from prohori.endpoint.service.bootwatch import BootWatch
 from prohori.endpoint.service.checkups import Checkups
 from prohori.endpoint.service.contain import Contain, contain, parse_refs
 from prohori.endpoint.service.downloads import Downloads, Programs
@@ -195,6 +198,7 @@ AnyLooks = (
     | QuotaWatch
     | SenseWatch
     | NetWatch
+    | BootWatch
 )
 
 
@@ -226,6 +230,7 @@ class ServiceCore:
         blocked_log: BlockedLog | None = None,
         senses: Callable[[], list[Use]] | None = None,
         network: Callable[[], NetState | None] | None = None,
+        boot: Callable[[], BootState | None] | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -316,6 +321,13 @@ class ServiceCore:
             self.extension_watch.load(read_records(audit.directory))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
+        #: What the PC starts from (step 72a); ``None`` turns it off.
+        self.boot_watch: BootWatch | None = None
+        if boot is not None:
+            self.boot_watch = BootWatch(boot, self._record_boot, self.feed, self.lock, machine.now)
+            if startup_signature is not None:
+                self.boot_watch.signature = startup_signature
+            self.boot_watch.load(read_records(audit.directory))
         #: The local network (step 71); ``None`` turns it off.
         self.net_watch: NetWatch | None = None
         if network is not None:
@@ -413,6 +425,9 @@ class ServiceCore:
     def _record_startup(self, data: dict[str, Any]) -> str:
         return self.audit.append(startupwatch.RECORD_KIND, data).time
 
+    def _record_boot(self, data: dict[str, Any]) -> str:
+        return self.audit.append(bootwatch.RECORD_KIND, data).time
+
     def _record_network(self, data: dict[str, Any]) -> str:
         return self.audit.append(netwatch.RECORD_KIND, data).time
 
@@ -440,6 +455,7 @@ class ServiceCore:
             self.quota_watch,
             self.sense_watch,
             self.net_watch,
+            self.boot_watch,
         )
         return tuple(runs for runs in every if runs is not None)
 
@@ -543,6 +559,8 @@ class ServiceCore:
             self.sense_watch.tick(now)
         if self.net_watch is not None:
             self.net_watch.tick(now)
+        if self.boot_watch is not None:
+            self.boot_watch.tick(now)
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
         if self.vault_watch is not None:
@@ -603,6 +621,8 @@ class ServiceCore:
         self.audit.append("heartbeat", {"phase": state})
         if state == "wake":
             self._last_beat = self.machine.now()
+            if self.boot_watch is not None:
+                self.boot_watch.soon()
 
     @_serialized
     def feed(self, events: Iterable[Event]) -> None:

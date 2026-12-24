@@ -144,6 +144,10 @@ verified ATT&CK tags.
 | PRH-LAN-001 | high | Your router suddenly answers from other hardware | `prohori.network.router_changed` from the service: the router's address belongs to other hardware than 15 s before, in the same network (experimental, from 1.7) |
 | PRH-LAN-002 | high | A Wi-Fi you know is protected less than before | `prohori.network.wifi_weaker`: the Wi-Fi in use has a known name and weaker protection than ever seen (experimental, from 1.7) |
 | PRH-LAN-003 | medium | A certificate authority was added to those your PC trusts | `prohori.trust.authority_added`: a new entry in the trusted authorities of the PC or the user, except those Windows brings along (experimental, from 1.7) |
+| PRH-BOOT-001 | high | Another program than Windows' own started this PC | `prohori.boot.loader_unknown` from the service: the firmware's own log names a boot program that was not seen before and is none of Windows' copies (experimental, from 1.7) |
+| PRH-BOOT-002 | high | A program nobody vouches for lies where the PC starts from | `prohori.boot.file_unknown`: a new or changed `.efi` file on the EFI partition that is none of Windows' copies and has no trusted signature (experimental, from 1.7) |
+| PRH-BOOT-003 | high | The PC's firmware changed without an update | `prohori.boot.firmware_changed`: the measured firmware differs while its version is the same, or Secure Boot's master key (PK) differs (experimental, from 1.7) |
+| PRH-BOOT-004 | low | The firmware was updated, or a new card takes part in the start | `prohori.boot.updated`: another firmware version, or a program from a card not seen before (experimental, from 1.7) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -184,7 +188,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 108 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 112 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -475,6 +479,9 @@ uv run python scripts/verify_attack.py
 | T1528 | Steal Application Access Token | SESS-001 |
 | T1530 | Data from Cloud Storage | AWS-011 |
 | T1539 | Steal Web Session Cookie | SPY-001 |
+| T1542.001 | System Firmware | BOOT-003, BOOT-004 |
+| T1542.002 | Component Firmware | BOOT-004 |
+| T1542.003 | Bootkit | BOOT-001, BOOT-002 |
 | T1543.003 | Windows Service | DRV-001, PROC-003, WIN-021 |
 | T1547.001 | Registry Run Keys / Startup Folder | WIN-014, WIN-021 |
 | T1548.002 | Bypass User Account Control | PRIV-002 |

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-BOOT-001
+title: Another program than Windows' own started this PC
+status: experimental
+severity: high
+description: >-
+  The firmware wrote down that it started a program which is not one of Windows' own boot programs.
+  Malware that starts before Windows (a bootkit) sees everything and survives a new installation.
+  A second operating system, or a stick the PC was started from, does the same.
+author: Prohori
+tags: [attack.persistence, attack.stealth, attack.t1542.003]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.boot.loader_unknown
+  condition: seen
+falsepositives:
+  - You started the PC from a stick or a CD
+  - A second operating system such as Linux, after its installation or an update
+response: runbooks/boot-loader-unknown.md

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-BOOT-002
+title: A program nobody vouches for lies where the PC starts from
+status: experimental
+severity: high
+description: >-
+  A program for the start of the PC was added or changed on the EFI partition. It is not one of
+  Windows' own, and it has no signature that Windows trusts. It could run before Windows the next
+  time the PC starts.
+author: Prohori
+tags: [attack.persistence, attack.stealth, attack.t1542.003]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.boot.file_unknown
+  condition: seen
+falsepositives:
+  - A second operating system such as Linux, or a boot menu you installed
+  - Tools of the PC's maker that are not signed
+response: runbooks/boot-file-unknown.md

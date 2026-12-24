@@ -40,6 +40,7 @@ targets, the policy file and how to recover.
 - [Saved passwords and keys](#saved-passwords-and-keys)
 - [Camera and microphone](#camera-and-microphone)
 - [The network around you](#the-network-around-you)
+- [What the PC starts from](#what-the-pc-starts-from)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -2760,6 +2761,38 @@ Good to know about the alerts:
 - **A changed DNS server** is [PRH-WIN-022](#what-starts-by-itself).
 - **Not seen:** a false Wi-Fi with the right password, somebody who was between you and the router from the start, attacks on the router
   itself, and IPv6 routers.
+
+## What the PC starts from
+
+Malware that starts before Windows is not seen by programs inside Windows (S6.2, S6.3). It leaves traces all the same: the firmware
+writes down a hash of everything it starts, and the file has to lie on the EFI partition, a small hidden part of the disk. The
+service compares both 40 seconds after each start and each wake-up, and every 10 minutes (step 72a, ADR-0135). It only reads:
+
+- **PRH-BOOT-001 (high):** the PC was started by a program that is not Windows' own.
+- **PRH-BOOT-002 (high):** a program without a trusted signature was put on the EFI partition, mostly before it could run once.
+- **PRH-BOOT-003 (high):** the firmware changed though its version did not, or the master key of Secure Boot was replaced.
+- **PRH-BOOT-004 (low):** the firmware was updated, or a new card brought a program along.
+
+Updates of Windows' boot programs are recognised by the copies Windows keeps of them; they and new key lists of Secure Boot are
+recorded in the audit log without an alert. To be asked whether the PC should leave the network after the first two:
+
+```yaml
+version: 1
+mode: ask
+playbooks:
+  - id: boot-chain
+    when: {rule: [PRH-BOOT-001, PRH-BOOT-002]}
+    do: [isolate_host]
+    mode: ask
+    ttl: 1h
+```
+
+- **Secure Boot, the TPM, Kernel DMA protection and memory integrity** are checked by the [security checkup](#security-checkup), once
+  a day and at each start; PRH-WIN-008 and PRH-WIN-009 alert when one was switched off.
+- **Needs:** a PC that starts the UEFI way; for the firmware's log also a TPM. Without them the service has nothing to compare.
+- **Not seen:** what was there before Prohori, a firmware that lies about itself, the settings inside Windows' boot files (`BCD`), and
+  more than 200 programs on the EFI partition.
+- **With Linux beside Windows,** expect PRH-BOOT-001 or PRH-BOOT-002 after updates of its boot loader.
 
 ## Programs nobody vouches for
 

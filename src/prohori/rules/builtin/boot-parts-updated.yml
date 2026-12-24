@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-BOOT-004
+title: The firmware was updated, or a new card takes part in the start
+status: experimental
+severity: low
+description: >-
+  The firmware has another version than before, or a card or device brought a program along that runs
+  before Windows. Both are mostly wanted. Told once for each, so that you can say whether it was you.
+author: Prohori
+tags: [attack.persistence, attack.stealth, attack.t1542.001, attack.t1542.002]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.boot.updated
+  condition: seen
+falsepositives:
+  - An update of the firmware by you, Windows Update or a tool of the PC's maker
+  - A new graphics or network card, or a docking station
+response: runbooks/boot-parts-updated.md

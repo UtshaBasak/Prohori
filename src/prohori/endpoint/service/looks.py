@@ -80,6 +80,11 @@ class Looks(Generic[R]):
         if trigger is not None:
             self.start(trigger)
 
+    def soon(self) -> None:
+        """Look again after the first delay, as after a start: the PC just woke up."""
+        self.started = self.clock()
+        self.looked_since_start = False
+
     def request(self) -> dict[str, Any]:
         if self._running is not None:
             msg = f"a look at {self.what} is running; ask again when it has finished"
