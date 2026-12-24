@@ -248,7 +248,7 @@ quotas:
 | `mode` | The global ceiling, default `observe`. No playbook goes above it. |
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
-| `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules, PRH-SPY-001 to 003, PRH-STORY-001 and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
 | `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). See [Limits for programs](#limits-for-programs). |
@@ -3018,6 +3018,24 @@ it, the alerts in order, what was touched, and what Prohori did.
 - **An alert that names neither a process nor such a file** stays alone, for example one about the router.
 - **The latest 50 stories are kept,** with up to 100 alerts each and 40 things of a kind listed; more are counted. They stand in the
   audit log, on this PC only.
+
+**Several signs together** (step 74b, ADR-0140): when alerts of three different kinds belong to one story, PRH-STORY-001 (critical)
+says so once. Kinds are, for example: an unusual start, something that starts by itself, weakened protection, deeper rights, an attack
+on files, spying, taking orders. Low alerts do not count, and two rules that see the same act are one kind. So you can leave the single
+rules on "observe" and be asked only when it is serious:
+
+```yaml
+version: 1
+mode: ask
+playbooks:
+  - id: attack
+    when: {rule: PRH-STORY-001}
+    do: [suspend_process, isolate_host]
+    mode: ask
+    ttl: 1h
+```
+
+The program frozen is the one of the last alert, not all of the story.
 
 ## Recovery
 

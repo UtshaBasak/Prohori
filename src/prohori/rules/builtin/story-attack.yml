@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-STORY-001
+title: Several different signs of an attack belong together
+status: experimental
+severity: critical
+description: >-
+  Alerts of at least three different kinds lead back to the same program: for example an unusual
+  start, something that starts by itself from now on, and a connection that takes orders. One of
+  them can be a false alarm; three that belong together rarely are.
+author: Prohori
+tags: [attack.execution, attack.t1204.002]
+logsource: {category: process}
+names_process: true
+detection:
+  seen:
+    event.action: prohori.story.grown
+  condition: seen
+falsepositives:
+  - Installers and tools for developers or administrators that do many unusual things at once
+  - Tests of security programs
+response: runbooks/story-attack.md

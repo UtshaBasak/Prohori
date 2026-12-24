@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-STORY-001
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-story
+  event.category: process
+cases:
+  - name: the service's event alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: prohori.story.grown, process.pid: 4711}
+  - name: another event does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: process.created, process.pid: 4711}

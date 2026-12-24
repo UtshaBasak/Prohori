@@ -15,7 +15,7 @@ from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
 from prohori.endpoint.os import FakeOS
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.service import ServiceCore
-from prohori.endpoint.stories import Stories, Story, Touched, is_starter
+from prohori.endpoint.stories import Stories, Story, Touched, is_starter, sign_of
 from prohori.schema import Alert, Severity
 
 EXPLORER = r"C:\Windows\explorer.exe"
@@ -28,9 +28,21 @@ RUN_KEY = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run\helper"
 HIDDEN = "powershell.exe -WindowStyle Hidden -EncodedCommand VwByAGkAdABlAC0ATwB1AHQAcAB1AHQA"
 
 
+ASK = """\
+version: 1
+mode: ask
+playbooks:
+  - id: attack
+    when: {rule: PRH-STORY-001}
+    do: [suspend_process, isolate_host]
+    mode: ask
+"""
+
+
 class Rig:
     def __init__(self, folder: Path) -> None:
         self.machine = FakeOS()
+        (folder / "policy.yml").write_text(ASK, encoding="utf-8")
         self.folder = folder
         self.log: AuditLog | None = None
         self.core = self.start()
@@ -42,7 +54,9 @@ class Rig:
             self.log.close()
         keys = MemoryKeyStore(b"s" * 32)
         self.log = AuditLog(self.folder / "audit", clock=self.machine.now, keys=keys, fsync=False)
-        self.core = ServiceCore(self.machine, self.log, builtin())
+        self.core = ServiceCore(
+            self.machine, self.log, builtin(), policy_file=self.folder / "policy.yml"
+        )
         self.core.start()
         return self.core
 
@@ -56,12 +70,14 @@ class Rig:
         self.core.feed(self.machine.take_events())
         self.machine.advance(after)
 
-    def alert(self, rule: str = "PRH-TEST-001", **entities: str) -> Alert:
+    def alert(
+        self, rule: str = "PRH-TEST-001", severity: Severity = Severity.LOW, **entities: str
+    ) -> Alert:
         now = self.machine.now()
         return Alert(
             detector_id=rule,
             title="test",
-            severity=Severity.LOW,
+            severity=severity,
             event_ids=(f"evt-{rule}-{now.timestamp()}",),
             entities={k.replace("__", "."): v for k, v in entities.items()},
             first_seen=now,
@@ -243,6 +259,64 @@ def test_only_so_many_are_kept(monkeypatch: pytest.MonkeyPatch, rig: Rig) -> Non
         rig.run(SHELL, None, HIDDEN)
         rig.feed()
     assert [s.id for s in rig.told] == ["story-10", "story-11", "story-12"]
+
+
+def raised(rig: Rig) -> int:
+    records = read_records(rig.folder / "audit")
+    return sum(r["kind"] == "alert" and r["data"]["rule"] == "PRH-STORY-001" for r in records)
+
+
+def test_three_kinds_of_signs_are_one_attack_and_the_policy_asks(rig: Rig) -> None:
+    word, shell = attack(rig)
+    book = rig.core.stories
+    assert rig.told[0].signs == ("unusual start",)  # three alerts, one kind
+    book.alert(rig.alert("PRH-WIN-021", Severity.HIGH, extra__command=DROPPED))
+    book.alert(rig.alert("PRH-WIN-019", Severity.LOW, process__pid=str(shell)))
+    assert book.grown(rig.machine.now()) == []
+    helper = rig.run(DROPPED, shell)
+    rig.feed()
+    book.alert(rig.alert("PRH-C2-001", Severity.HIGH, process__pid=str(helper)))
+    rig.run(SHELL, word, HIDDEN)
+    rig.feed()
+    assert raised(rig) == 1
+    (story,) = rig.told
+    assert story.signs == ("starts by itself", "takes orders", "unusual start")
+    assert "STORY" in story.families
+    waiting = [p.action.value for p in rig.core.engine.proposals.values()]
+    assert waiting == ["suspend_process", "isolate_host"]
+    assert not any(p.suspended for p in rig.machine.processes())
+    rig.start()
+    rig.run(DROPPED)
+    rig.feed()
+    rig.core.stories.alert(rig.alert(extra__command=DROPPED))
+    assert rig.core.stories.grown(rig.machine.now()) == []  # told once, also after a restart
+
+
+def test_an_attack_without_a_known_process_is_told_too(rig: Rig) -> None:
+    attack(rig)
+    book = rig.core.stories
+    for rule in ("PRH-WIN-021", "PRH-RANSOM-004"):
+        book.alert(rig.alert(rule, Severity.HIGH, extra__command=DROPPED))
+    rig.told[0].last_process = None
+    (event,) = book.grown(rig.machine.now())
+    assert event.process is None
+    rig.core.feed([event])
+    assert raised(rig) == 1
+
+
+@pytest.mark.parametrize(
+    ("rule", "sign"),
+    [
+        ("PRH-EXEC-001", "unusual start"),
+        ("PRH-EXEC-011", "protection weakened"),
+        ("PRH-PROC-003", "starts by itself"),
+        ("PRH-WIN-001", None),
+        ("PRH-STORY-001", None),
+        ("mine", None),
+    ],
+)
+def test_what_a_rule_is_a_sign_of(rule: str, sign: str | None) -> None:
+    assert sign_of(rule) == sign
 
 
 def test_records_of_another_version_are_left_out() -> None:

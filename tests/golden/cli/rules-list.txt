@@ -1,4 +1,4 @@
-                                            Rules (118)
+                                            Rules (119)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -315,6 +315,9 @@
 |                |          |              | repeated                  | , attack.t1110,          |
 |                |          |              | authentication-limit      | attack.t1110.001         |
 |                |          |              | disconnects               |                          |
+| PRH-STORY-001  | critical | experimental | Several different signs   | attack.execution,        |
+|                |          |              | of an attack belong       | attack.t1204.002         |
+|                |          |              | together                  |                          |
 | PRH-WEB-001    | medium   | stable       | Web scanning from one IP  | attack.reconnaissance,   |
 |                |          |              |                           | attack.t1595.003         |
 | PRH-WEB-002    | medium   | stable       | Injection patterns in     | attack.initial_access,   |
