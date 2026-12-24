@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """Finds and closes Prohori's message windows on the machine the live tests run on."""
 
+import contextlib
 import ctypes
 import os
 import sys
@@ -58,6 +59,12 @@ def text_of(window: int) -> str:
 
     win32gui.EnumChildWindows(window, look, None)
     return "\n".join(parts)
+
+
+def close(window: int) -> None:
+    """Close this one window; the next one may open at once."""
+    with contextlib.suppress(pywintypes.error):  # its time was up meanwhile
+        win32gui.PostMessage(window, win32con.WM_CLOSE, 0, 0)
 
 
 def close_all(title: str = "Prohori") -> int:
