@@ -57,6 +57,11 @@ class Rig:
         finally:
             self.cleaned += 1
 
+    @contextlib.contextmanager
+    def same_number(self) -> Iterator[Trace]:
+        """Windows gave the number of an earlier program to this one."""
+        yield Trace("process.executable", SHELL)
+
     def broken(self) -> contextlib.AbstractContextManager[Trace]:
         msg = "no such program"
         raise OSError(msg)
@@ -106,8 +111,10 @@ def test_an_alert_about_another_program_does_not_count(
 ) -> None:
     with rig.shell():
         pass
-    monkeypatch.setattr(pcdrill, "DRILLS", drills(rig, "nothing"))
-    assert runner.invoke(app, ["drill", "pc"]).exit_code == ExitCode.ALERTS_FOUND
+    monkeypatch.setattr(pcdrill, "DRILLS", drills(rig, "nothing", "same_number"))
+    shown = runner.invoke(app, ["drill", "pc"])
+    assert shown.exit_code == ExitCode.ALERTS_FOUND
+    assert "0 of 2 were alerted" in shown.output
 
 
 def test_without_the_service_nothing_is_played(monkeypatch: pytest.MonkeyPatch) -> None:

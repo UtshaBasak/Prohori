@@ -171,11 +171,14 @@ def run(
     sleep: Callable[[float], None] = time.sleep,
 ) -> Result:
     """Play one drill and wait for its alert."""
+    # An older alert may name the same process number: Windows gives them out again.
+    old = {alert["id"] for alert in ask("alerts") or []}
+    began = clock()
     try:
         with drill.play() as trace:
-            began = clock()
             while clock() - began <= drill.seconds:
-                found = _own_alert(ask("alerts") or [], drill.rule, trace)
+                new = [alert for alert in ask("alerts") or [] if alert["id"] not in old]
+                found = _own_alert(new, drill.rule, trace)
                 if found is not None:
                     taken = clock() - began
                     return Result(drill, taken, _actions(ask, str(found["id"])))
