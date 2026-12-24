@@ -53,6 +53,7 @@ KINDS = frozenset(
         "agent",
         "agent_network",
         "breaker",
+        "proposal",
         "hardening",
         "checkup",
         "agent_files",

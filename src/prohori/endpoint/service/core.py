@@ -73,18 +73,19 @@ from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.netstate import NetState
 from prohori.endpoint.os import OperatingSystem, OSActionError
 from prohori.endpoint.os.provenance import Signature
-from prohori.endpoint.pathstyle import root
+from prohori.endpoint.pathstyle import join, root
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import (
     DEFAULT_POLICY,
+    Action,
     Policy,
     PolicyFileError,
     can_restore,
     load_policy,
 )
 from prohori.endpoint.policy.model import Quota
-from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
-from prohori.endpoint.response.engine import Handled
+from prohori.endpoint.response import ResponseEngine, Status, UndoReason, UndoResult
+from prohori.endpoint.response.engine import Handled, Proposal
 from prohori.endpoint.senses import Use
 from prohori.endpoint.sensors.firewalllog import BlockedLog
 from prohori.endpoint.service import (
@@ -565,7 +566,7 @@ class ServiceCore:
         if not can_restore(policy):
             self.attribution.snapshots = None
         elif self.attribution.snapshots is None:
-            directory = f"{self.engine.context.snapshot_dir}\\agents"
+            directory = join(self.engine.context.snapshot_dir, "agents")
             self.attribution.snapshots = FolderSnapshots(self.machine, directory)
 
     @_serialized
@@ -923,6 +924,44 @@ def _cmd_undo(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: 
     return _undo_results([result])
 
 
+def _cmd_proposals(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    """The questions that wait for an answer, the oldest first."""
+    core.engine.expire_proposals()
+    return [p.as_dict() for p in core.engine.proposals.values()]
+
+
+def _asked(core: ServiceCore, request: Request) -> Proposal:
+    core.engine.expire_proposals()
+    wanted = request.args.get("id")
+    found = core.engine.proposals.get(wanted) if isinstance(wanted, str) else None
+    if found is None:
+        raise CommandError(ErrorCode.NOT_FOUND, f"no question {wanted!r} waits for an answer")
+    return found
+
+
+def _cmd_approve(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    proposal = _asked(core, request)
+    result = core.engine.approve(proposal.id)
+    done = result.status in {Status.DONE, Status.SKIPPED}
+    if done and result.id:
+        for watch in (core.downloads, core.trust):
+            if watch is not None and result.action is Action.SUSPEND_PROCESS:
+                watch.approved(proposal.id, result.id)
+    row = {"id": result.id or proposal.id, "action": result.action.value}
+    return [{**row, "ok": done, "detail": result.detail}]
+
+
+def _cmd_decline(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    proposal = _asked(core, request)
+    core.engine.decline(proposal.id)
+    if proposal.action is Action.SUSPEND_PROCESS:
+        for watch in (core.downloads, core.trust):
+            if watch is not None:  # "let it run" is an answer too: it is not asked again
+                watch.released(proposal.id)
+    row = {"id": proposal.id, "action": proposal.action.value}
+    return [{**row, "ok": True, "detail": "declined; nothing was done"}]
+
+
 def _cmd_contain(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
     try:
         what = Contain(str(request.args.get("what")))
@@ -1086,11 +1125,7 @@ def _cmd_stories(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noq
         raise CommandError(ErrorCode.NOT_FOUND, f"no story {wanted!r}")
     alerts = {alert["id"] for alert in story.alerts}
     done = [a.as_dict() for a in core.engine.actions.values() if a.alert in alerts]
-    waiting = [
-        {"id": p.id, "action": p.action.value}
-        for p in core.engine.proposals.values()
-        if p.alert.id in alerts
-    ]
+    waiting = [p.as_dict() for p in core.engine.proposals.values() if p.alert.id in alerts]
     return {**story.as_dict(), "actions": done, "proposals": waiting}
 
 
@@ -1106,6 +1141,9 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "status": (_cmd_status, False),
     "actions": (_cmd_actions, False),
     "undo": (_cmd_undo, True),
+    "proposals": (_cmd_proposals, False),
+    "approve": (_cmd_approve, True),
+    "decline": (_cmd_decline, True),
     "contain": (_cmd_contain, True),
     "release_all": (_cmd_release_all, True),
     "reset_breaker": (_cmd_reset_breaker, True),

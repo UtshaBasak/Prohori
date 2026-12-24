@@ -87,9 +87,18 @@ def _allowed_by(alert: Alert, policy: Policy) -> AllowEntry | None:
     return None
 
 
+#: These act on one running process, which only its id names for certain.
+NEEDS_PID = frozenset({Action.SUSPEND_PROCESS, Action.KILL_PROCESS, Action.LOWER_PRIORITY})
+
+
+def _fields(action: Action) -> tuple[str, ...]:
+    """The fields of an alert of which one must name what ``action`` acts on."""
+    return ("process.pid",) if action in NEEDS_PID else TARGET_FIELDS[action.target]
+
+
 def _target_named(action: Action, entities: dict[str, str]) -> bool:
     return action.target is Target.NONE or any(
-        entities.get(field, "").strip() for field in TARGET_FIELDS[action.target]
+        entities.get(field, "").strip() for field in _fields(action)
     )
 
 
@@ -146,7 +155,7 @@ def decide(alert: Alert, policy: Policy) -> Decision:
         if _target_named(action, alert.entities):
             actions.append(action)
         else:
-            fields = " or ".join(TARGET_FIELDS[action.target])
+            fields = " or ".join(_fields(action))
             dropped.append((action, f"the alert names no {action.target.value} ({fields})"))
     mode = playbook.mode.cap(policy.mode)
     reasons = [f"playbook {playbook.id!r} matches ({playbook.condition})"]

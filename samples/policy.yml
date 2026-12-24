@@ -14,13 +14,13 @@ allow:
     owner: me
     expires: 2027-05-01
 playbooks:
-  - id: credential-theft
-    when: {rule: PRH-PROC-004, severity: critical}
+  - id: ransomware
+    when: {rule: 'PRH-RANSOM-*', severity: critical}
     do: [suspend_process, block_process_network]
     mode: ask                   # capped by the global mode
     ttl: 30m
-  - id: suspicious-processes
-    when: {rule: 'PRH-PROC-*', severity: '>=high'}   # quote: a leading > is YAML syntax
+  - id: suspicious-processes    # rules whose alerts name the process (docs/RULES.md)
+    when: {rule: ['PRH-EXEC-*', 'PRH-INJ-*', 'PRH-RANSOM-*'], severity: '>=high'}   # quote: a leading > is YAML syntax
     do: [suspend_process]
     mode: ask
 quotas:

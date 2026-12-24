@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from rich.console import Console
 from rich.text import Text
 
+from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.cli.suppressions import detector_ids
@@ -29,6 +30,7 @@ from prohori.endpoint.policy import (
     load_policy,
     policy_warnings,
 )
+from prohori.endpoint.service import admin
 from prohori.parsers import sanitize
 from prohori.rules import builtin_rules_dir, load_rules
 from prohori.schema import Alert
@@ -43,6 +45,17 @@ policy_app = typer.Typer(
 )
 
 FormatOption = Annotated[OutputFormat, typer.Option("--format", "-f", help="Output format.")]
+
+
+def _rules_naming_a_process() -> set[str]:
+    """The built-in rules whose alerts say which running process they are about."""
+    rules = [r.rule for r in load_rules([builtin_rules_dir()]) if r.rule is not None]
+    return {
+        rule.id
+        for rule in rules
+        if rule.meta.names_process
+        or (rule.aggregate is not None and "process.pid" in rule.aggregate.group_by)
+    }
 
 
 def _builtin_rule_ids() -> set[str]:
@@ -80,7 +93,8 @@ def validate_command(
         f"{len(policy.allow)} allow entr{'y' if len(policy.allow) == 1 else 'ies'}, "
         f"{len(policy.playbooks)} playbook(s), {len(policy.quotas)} quota(s)"
     )
-    for warning in policy_warnings(policy, _builtin_rule_ids()):
+    warnings = policy_warnings(policy, _builtin_rule_ids(), naming=_rules_naming_a_process())
+    for warning in warnings:
         typer.echo(f"warning: {sanitize(warning.item)}: {sanitize(warning.message)}", err=True)
 
 
@@ -209,3 +223,20 @@ def explain_command(
     for alert, decision in decisions:
         _print(console, alert, decision)
     console.print(Text("\nNothing was done: `prohori policy explain` never acts."))
+
+
+@policy_app.command("reload")
+def reload_command() -> None:
+    """Let the running service read its policy file again (needs administrator rights). A file with
+    an error changes nothing: the policy before it stays in force."""
+    if service_cli.connect_service() is None:
+        typer.echo(f"error: {service_cli.NOT_RUNNING}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    executable = service_cli.installed_executable()
+    code = service_cli.run_admin(executable, admin.admin_arguments("reload-policy"))
+    if code != admin.AdminExit.OK:
+        refused = "the policy was not loaded; `prohori service status` says why"
+        why = refused if code == admin.AdminExit.NOT_CONTAINED else admin.message(code)
+        typer.echo(f"error: {why}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    typer.echo("The service follows the policy file as it is now.")

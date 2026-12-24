@@ -101,6 +101,8 @@ def collect_command(
 def read_records(days: int) -> Records:
     """This PC's logs, as ``prohori check-pc`` reads them. Replaced in tests."""
     from prohori.endpoint.lookback.logs import look_back
+    from prohori.endpoint.lookback.places import judge
+    from prohori.endpoint.os.provenance import check_signature
     from prohori.endpoint.scenario import builtin
     from prohori.endpoint.sensors.hub import ChannelState
 
@@ -108,6 +110,9 @@ def read_records(days: int) -> Records:
     typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
     until = datetime.now(UTC)
     report = look_back(history, builtin(), until, days)
+    places = check_pc.read_places()
+    report.findings += judge(places, check_signature)
+    report.sort()
     findings: list[dict[str, Any]] = [
         {"verdict": f.verdict.value, "kind": f.kind, "what": f.what, "count": f.count}
         for f in report.findings
@@ -120,6 +125,10 @@ def read_records(days: int) -> Records:
             "records": c.records,
         }
         for c in report.coverage
+    ]
+    # Places that could not be read are told like logs: silence must not look like "nothing there".
+    logs += [
+        {"log": place, "read": False, "oldest": None, "records": 0} for place in places.not_read
     ]
     return Records(
         socket.gethostname(), until - timedelta(days=days), until, report.events, findings, logs

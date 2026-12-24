@@ -267,8 +267,8 @@ allow:
     owner: me
     expires: 2027-05-01
 playbooks:
-  - id: credential-theft
-    when: {rule: 'PRH-PROC-*', severity: '>=high'}
+  - id: ransomware
+    when: {rule: 'PRH-RANSOM-*', severity: '>=high'}
     do: [suspend_process, block_process_network]
     mode: ask                 # capped by the global mode
     ttl: 30m
@@ -349,12 +349,12 @@ prohori policy explain samples/alerts/endpoint-alerts.jsonl --policy samples/pol
 ```
 
 ```text
-alr-78df4ac58d1be40556fe9c54  PRH-PROC-004 (critical)  Credential store read by an unusual process
+alr-0bc6cf96c010efbabaaad6a3  PRH-RANSOM-002 (critical)  A program changed or deleted a decoy file
   outcome: ask: Prohori would propose these actions and wait for you
   actions: suspend_process, block_process_network for 30m
-  why: playbook 'credential-theft' matches (rule PRH-PROC-004, severity critical)
+  why: playbook 'ransomware' matches (rule PRH-RANSOM-*, severity critical)
   also matched, not used: suspicious-processes (first match wins)
-alr-56297990f8b080c0bb22723d  PRH-PROC-002 (high)  An Office application or browser started a shell
+alr-72acc483d3c26cec5b552294  PRH-EXEC-001 (high)  A document reader, mail or chat program started a script
   outcome: nothing would be done
   why: process.executable 'C:\Windows\explorer.exe' is on the built-in never-touch list; Prohori never acts on it, whatever the policy says
 alr-eac36bcf86ec6b2504597c15  PRH-PROC-003 (medium)  New Windows service
@@ -366,10 +366,13 @@ Nothing was done: `prohori policy explain` never acts.
 
 - `validate FILE` prints every problem with its line and field path and exits `2`. Warnings
   (an expired allow entry, a playbook mode above the global mode, `kill_process`, a rule
-  pattern that matches no built-in rule, `mode: enforce`) are printed with exit code `0`.
+  pattern that matches no built-in rule, an action on a process for rules whose alerts name none,
+  `mode: enforce`) are printed with exit code `0`.
 - `explain ALERTS [--policy FILE] [--alert ID] [-f table|json]` reads one alert, an array, or
   the JSON Lines of `prohori detect -f json` (`-` for standard input). Without `--policy` it
   uses the built-in policy, which only observes.
+- `prohori policy reload` lets the running service read its policy file again (administrator
+  rights needed). If the file has mistakes, the old policy stays in force and they are shown.
 
 The sample alerts name processes. Of the built-in rules, PRH-EXEC-*, PRH-PRIV-*, PRH-INJ-* and PRH-WIN-018 to 020 do so; alerts of the others name an
 account and a host, so actions on a process are left out.
@@ -409,9 +412,9 @@ the real backend fail in the unit tests, and the live tests are collected only w
 
 A scenario is a YAML script of timed activity on `FakeOS` and the alerts and decisions it should
 lead to. The harness (`prohori.endpoint.scenario`) replays it through the built-in rules and the
-policy on the low-latency path, and reports every difference; a replay is deterministic. Until
-the response engine exists, a scenario checks decisions, not actions taken; it also fails if the
-machine was acted on at all or an event was not evaluated.
+policy on the low-latency path, and reports every difference; a replay is deterministic. A
+scenario checks decisions, not actions taken; it also fails if the machine was acted on at all or
+an event was not evaluated.
 [samples/endpoint/office-macro.yml](../samples/endpoint/office-macro.yml) is a worked example (and
 [suspend-and-ask.yml](../samples/endpoint/suspend-and-ask.yml) shows a hold):
 
@@ -518,8 +521,26 @@ gone after `release --all` and after the recovery script; a quarantined file mus
 byte-identical; a `Run` value must be removed and restored. The job fails if any rule is left in
 the `Prohori` group.
 
-**Only `enforce` acts.** An `ask` decision becomes a proposal that acts only when you approve it;
+**Only `enforce` acts.** An `ask` decision becomes a question that acts only when you approve it;
 `observe` does nothing.
+
+### Answering a question
+
+```bash
+prohori respond waiting          # what Prohori wants to do, and why
+prohori respond approve prop-57  # do it; `respond undo` takes it back
+prohori respond decline prop-57  # leave it
+```
+
+- **Only an administrator answers,** through the administrator prompt or `sudo`. Otherwise the program that is being asked about
+  could answer for you. Reading the questions needs no such rights.
+- **It is checked again when you approve.** If the program has ended or its number belongs to another one, nothing is done and you are told so.
+- **The same question is asked once,** and nobody has to answer: after 12 hours it is closed and nothing is done. At most 100 wait; then
+  the oldest goes. A restart of the service drops them all.
+- **For a downloaded or untrusted program** the answer is remembered: declined means it may run from now on.
+- **The program runs on while the question waits.** Use `enforce` where that is too late.
+- Every question and answer is in the audit log (`prohori audit show --kind proposal`).
+- **Nothing pops up yet:** `prohori service status`, `prohori story show` and `respond waiting` show the questions.
 
 **Every action is checked again just before it runs**, against the machine as it is then:
 
@@ -561,7 +582,7 @@ path and SHA-256, so it can be restored by hand.
 
 **Prohori limits itself (R5).** More than 10 enforced actions in one minute trip a breaker: from
 then on Prohori proposes instead of acting, raises a `PRH-SELF-001` alert, and stays that way,
-across restarts, until you reset it. Actions you approve do not count.
+across restarts, until you reset it with `prohori respond reset-limit` (administrator rights needed). Actions you approve do not count.
 
 ## The service
 
@@ -3129,7 +3150,7 @@ policy and its log belong to the administrators. Malware with administrator righ
 
 ## Linux
 
-> New and being built in step 77: tried on GitHub's Ubuntu machines only. Needs systemd and, to block addresses, nftables.
+> New in v1.8.0 and tried on GitHub's Ubuntu machines only. Needs systemd and, to block addresses, nftables.
 
 **Install it.** The service runs as root, so its code has to belong to root. Make an environment for it alone:
 
@@ -3142,7 +3163,7 @@ sudo /opt/prohori/bin/prohori service install
 
 It only reports (observe mode) until you write a policy. Prohori refuses to install from an environment that a user can change.
 
-- **The policy** is `/var/lib/prohori/policy.yml`. After a change: `sudo systemctl restart prohori`.
+- **The policy** is `/var/lib/prohori/policy.yml`. After a change: `sudo /opt/prohori/bin/prohori policy reload`.
 - **Who may ask:** you, for the status and the actions; root, for everything. Commands that change something need `sudo` and the full path, such as
   `sudo /opt/prohori/bin/prohori respond undo act-42`.
 - **Update it:** `sudo /opt/prohori/bin/pip install --upgrade "prohori[endpoint]"`, then `sudo systemctl restart prohori`.
@@ -3313,7 +3334,7 @@ Before you install the service or turn on `enforce`, create a System Restore poi
   five seconds each; it slows other clients down but cannot make the service act.
 - `disable_persistence` handles `Run`/`RunOnce` values and Startup-folder items; scheduled tasks
   and services wait for sensors that name them.
-- Proposals (`ask`) are kept in memory; the service and its approval window come later.
+- Questions (`ask`) are kept in memory, so a restart of the service drops them, and no window shows them yet.
 - Prohori's containment reacts after an event, not before it; up-front blocking comes from the
   Windows features it turns on.
 - The never-touch list matches by name, so malware that copies a protected name is left alone

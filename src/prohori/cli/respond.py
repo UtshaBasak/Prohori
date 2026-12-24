@@ -154,7 +154,11 @@ def _echo_json(problems: list[str], limited: bool, actions: list[dict[str, Any]]
 
 def _show(actions: list[dict[str, Any]], *, show_all: bool, limited: bool) -> None:
     if limited:
-        typer.echo("Prohori limited itself (too many actions) and asks before acting.", err=True)
+        typer.echo(
+            "Prohori limited itself (too many actions) and asks before acting; "
+            "`prohori respond reset-limit` lets it act again.",
+            err=True,
+        )
     title = "Actions" if show_all else "Actions in effect"
     table = Table(title=f"{title} ({len(actions)})")
     for column in ("id", "action", "state", "target", "rule", "since (UTC)", "expires (UTC)"):
@@ -244,8 +248,8 @@ def _through_service(cmd: str, **args: object) -> bool:
     if client is None:
         return False
     answer = service_cli.send(client, cmd, **args)
-    if cmd == "undo" and answer.error is ErrorCode.NOT_PERMITTED:
-        _undo_behind_the_prompt(str(args["id"]))
+    if cmd in _DONE_WORDS and answer.error is ErrorCode.NOT_PERMITTED:
+        _behind_the_prompt(cmd, str(args["id"]))
         return True
     if not answer.ok:
         typer.echo(f"error: {sanitize(answer.message)}", err=True)
@@ -266,14 +270,18 @@ def _through_service(cmd: str, **args: object) -> bool:
     return True
 
 
-def _undo_behind_the_prompt(action_id: str) -> None:
-    """An ordinary prompt may not undo; ask Windows for administrator rights, for this alone."""
+#: What needs administrator rights for one id, and how it is told when it is done.
+_DONE_WORDS = {"undo": "was undone", "approve": "was done", "decline": "was declined"}
+
+
+def _behind_the_prompt(cmd: str, action_id: str) -> None:
+    """An ordinary prompt may not do this; ask for administrator rights, for this alone."""
     executable = service_cli.installed_executable()
-    code = service_cli.run_admin(executable, admin.admin_arguments("undo", action_id=action_id))
+    code = service_cli.run_admin(executable, admin.admin_arguments(cmd, action_id=action_id))
     if code != admin.AdminExit.OK:
         typer.echo(f"error: {admin.message(code)}", err=True)
         raise typer.Exit(ExitCode.UNDO_FAILED)
-    typer.echo(f"OK   {sanitize(action_id)} was undone")
+    typer.echo(f"OK   {sanitize(action_id)} {_DONE_WORDS[cmd]}")
 
 
 def _need_dir(directory: Path | None) -> Path:
@@ -298,6 +306,80 @@ def undo_command(
         if action_id not in engine.actions:
             raise typer.BadParameter(f"no action {action_id!r} in the journal")
         _report([engine.undo(action_id, UndoReason.USER)])
+
+
+def _running() -> Client:
+    client = service_cli.connect_service()
+    if client is None:
+        typer.echo(f"error: {service_cli.NOT_RUNNING}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    return client
+
+
+@respond_app.command("waiting")
+def waiting_command(
+    output: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TABLE,
+) -> None:
+    """What Prohori wants to do and asks you about (mode `ask`). Answer with `respond approve ID` or
+    `respond decline ID`; a question nobody answers is closed after 12 hours."""
+    answer = service_cli.send(_running(), "proposals")
+    if not answer.ok:
+        typer.echo(f"error: {sanitize(answer.message)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    rows = list(answer.result or [])
+    if output is OutputFormat.JSON:
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        typer.echo("Prohori asks nothing.")
+        return
+    table = Table(title=f"Prohori asks ({len(rows)})")
+    keys = ("id", "action", "target", "title", "rule", "asked", "until")
+    for column in ("id", "wants to", "about", "because", "rule", "asked (UTC)", "until (UTC)"):
+        table.add_column(column, overflow="fold")
+    for row in rows:
+        table.add_row(*(Text(sanitize(str(row.get(k) or ""))) for k in keys))
+    Console(highlight=False).print(table)
+    typer.echo("Yes: prohori respond approve ID    No: prohori respond decline ID")
+
+
+ProposalArgument = Annotated[
+    str, typer.Argument(metavar="ID", help="The id, as `respond waiting` shows it.")
+]
+
+
+@respond_app.command("approve")
+def approve_command(proposal_id: ProposalArgument) -> None:
+    """Say yes: Prohori does what it asked about. Needs administrator rights; `respond undo` takes
+    it back."""
+    _running()
+    _through_service("approve", id=proposal_id)
+
+
+@respond_app.command("decline")
+def decline_command(proposal_id: ProposalArgument) -> None:
+    """Say no: nothing is done. Needs administrator rights, so that no program answers for you."""
+    _running()
+    _through_service("decline", id=proposal_id)
+
+
+@respond_app.command("reset-limit")
+def reset_limit_command() -> None:
+    """Let Prohori act by itself again after it limited itself (more than 10 actions in a minute).
+    Look at `respond list --all` first: something made it act that often."""
+    _simple("reset-limit", "Prohori acts by itself again where your policy says so.")
+
+
+def _simple(action: str, done: str) -> None:
+    _running()
+    executable = service_cli.installed_executable()
+    code = service_cli.run_admin(executable, admin.admin_arguments(action))
+    if code != admin.AdminExit.OK:
+        typer.echo(f"error: {admin.message(code)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    typer.echo(done)
 
 
 @respond_app.command("release")

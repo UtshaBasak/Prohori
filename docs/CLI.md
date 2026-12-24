@@ -21,9 +21,9 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori simulate SCENARIO`](#prohori-simulate) | Write a labelled attack scenario |
 | [`prohori score FLOWS --model NAME`](#prohori-score) | Score a CSV of network flows with a saved model (`ml` extra) |
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
-| [`prohori policy validate` / `explain`](#prohori-policy) | Check an endpoint policy file and show what it would decide for alerts; nothing is acted on |
+| [`prohori policy validate` / `explain` / `reload`](#prohori-policy) | Check an endpoint policy file, show what it would decide for alerts, and let the service read it again |
 | [`prohori audit verify` / `show`](#prohori-audit) | Check the endpoint audit log and show its records |
-| [`prohori respond list` / `undo` / `release` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, undo it, or get the recovery script |
+| [`prohori respond list` / `waiting` / `approve` / `decline` / `undo` / `release` / `reset-limit` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, answer what it asks, undo it, or get the recovery script |
 | [`prohori service status`](#prohori-service) | Whether the Prohori service is running, in which mode, and what needs attention |
 | [`prohori service install` / `start` / `stop` / `uninstall`](#prohori-service) | Install, start, stop or remove the background service (asks for the administrator prompt) |
 | [`prohori checkup`](#prohori-checkup) | Which protections of this PC are on (Windows, Linux, macOS), what each is for and what to do about the rest; read-only |
@@ -227,6 +227,7 @@ each incident they build. Exit codes: `0` sent or skipped, `1` a delivery or red
 ```bash
 prohori policy validate FILE
 prohori policy explain ALERTS [--policy FILE] [--alert ID] [-f table|json]
+prohori policy reload
 ```
 
 `validate` checks an endpoint policy file and prints every problem with its line and
@@ -234,7 +235,11 @@ field path. `explain` reads one alert, an array or the JSON Lines of `prohori de
 json` (`-` for standard input) and shows, for each alert, which playbook would fire, at
 which mode, which actions, and why; without `--policy` it uses the built-in policy,
 which only observes. Neither acts on anything. Exit codes: `0` valid (warnings such as
-an expired allow entry are printed), `2` an invalid policy or input. See
+an expired allow entry are printed), `2` an invalid policy or input.
+
+`reload` lets the running service read its policy file again; it needs administrator rights. A
+file with mistakes is refused and the old policy stays in force. Exit codes: `0` loaded, `1`
+refused, `3` the service does not run. See
 [ENDPOINT.md](ENDPOINT.md#the-policy-file).
 
 ## `prohori audit`
@@ -251,7 +256,7 @@ extra), and
 with `--copy` the checkpoint copy in a second folder; it reports the first broken link
 with its file, line and the last record that checks out. It only reads the key, never
 creates one. `show` prints the last records (50 by default), optionally of some kinds
-(`open`, `alert`, `decision`, `action`, `undo`, `agent`, `breaker`, `hardening`, `note`,
+(`open`, `alert`, `decision`, `proposal`, `action`, `undo`, `agent`, `breaker`, `hardening`, `note`,
 `checkpoint`, `rotate`, `recovered`). Exit codes: `0` the log checks out (warnings are printed), `1` a
 broken link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
 
@@ -259,8 +264,12 @@ broken link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
 
 ```bash
 prohori respond list [--dir DIR] [--all] [--key/--no-key] [-f table|json]
+prohori respond waiting [-f table|json]
+prohori respond approve ID
+prohori respond decline ID
 prohori respond undo ID [--dir DIR]
 prohori respond release --all [--dir DIR]
+prohori respond reset-limit
 prohori respond recovery-script [-o FILE]
 ```
 
@@ -270,6 +279,10 @@ the audit folder. It lists the actions still in effect, or with `--all` every ac
 checks the log first: if the log is broken it warns that the list cannot be trusted
 (JSON: `journal_trusted: false`). It also says when Prohori limited itself (too many
 actions in a minute). It only reads.
+
+`waiting` lists what Prohori asks you about under `mode: ask`. `approve ID` does it, `decline ID`
+leaves it, and `reset-limit` lets Prohori act by itself again after it limited itself. The three need
+administrator rights (Windows shows its prompt; on Linux use `sudo`) and the running service.
 
 `undo` undoes one action and `release --all` every action still in effect, on this PC
 (Windows and Linux; run them in an administrator prompt or with `sudo`). When the Prohori service runs they go

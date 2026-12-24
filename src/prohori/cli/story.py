@@ -122,6 +122,8 @@ def show_command(
         _say(f"  {action['id']}  {action['action']}  {action['target']}: {action['state']}")
     for proposal in story["proposals"]:
         _say(f"  {proposal['id']}  {proposal['action']}: waits for your answer")
+    if story["proposals"]:
+        typer.echo("  Answer with: prohori respond approve ID, or respond decline ID")
     if not story["actions"] and not story["proposals"]:
         typer.echo("  Nothing: it only told you.")
     if written is not None:

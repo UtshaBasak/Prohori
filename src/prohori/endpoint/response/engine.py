@@ -57,6 +57,15 @@ BREAKER_RULE = "PRH-SELF-001"
 DEFAULT_TTL = timedelta(minutes=15)
 
 
+#: How long a question waits. Later the program has mostly ended, and cutting the PC off for
+#: something of yesterday helps nobody.
+PROPOSAL_LIFE = timedelta(hours=12)
+#: Most questions kept; the oldest go first.
+MAX_PROPOSALS = 100
+#: What a question is about, the first an alert names.
+_SHOWN = ("process.executable", "process.name", "file.path", "destination.ip", "source.ip")
+
+
 class Status(StrEnum):
     DONE = "done"
     FAILED = "failed"
@@ -85,6 +94,20 @@ class Proposal:
     alert: Alert
     action: Action
     ttl: timedelta
+    asked: datetime
+
+    def as_dict(self) -> dict[str, object]:
+        about = self.alert.entities.get
+        return {
+            "id": self.id,
+            "action": self.action.value,
+            "rule": self.alert.detector_id,
+            "title": self.alert.title,
+            "severity": self.alert.severity.value,
+            "target": next((v for f in _SHOWN if (v := about(f, "").strip())), ""),
+            "asked": format_time(self.asked),
+            "until": format_time(self.asked + PROPOSAL_LIFE),
+        }
 
 
 @dataclass(frozen=True)
@@ -146,7 +169,6 @@ class ResponseEngine:
         self.context = Context(machine, policy, quarantine_dir, snapshot_dir, own_pids, attribution)
         self.breaker = Breaker(breaker_limit, breaker_window)
         self.proposals: dict[str, Proposal] = {}
-        self._proposal_count = 0
         #: (action, agent tree) -> (journal id, files the tree had deleted then)
         self._agent_done: dict[tuple[Action, str], tuple[str, int]] = {}
         #: The alert each tree's files were put back for, to put back late deletes too.
@@ -258,14 +280,48 @@ class ResponseEngine:
         return results
 
     def _propose(self, alert: Alert, action: Action, ttl: timedelta) -> Result:
-        self._proposal_count += 1
-        proposal = Proposal(f"prop-{self._proposal_count}", alert, action, ttl)
+        self.expire_proposals()
+        same = next(
+            (
+                p
+                for p in self.proposals.values()
+                if (p.action, p.alert.detector_id, p.alert.entities)
+                == (action, alert.detector_id, alert.entities)
+            ),
+            None,
+        )
+        if same is not None:
+            return Result(action, Status.PROPOSED, same.id, "waiting for approval")
+        # The number of its record in the audit log, so that an id never means two questions.
+        proposal = Proposal(
+            f"prop-{self.audit.seq + 1}", alert, action, ttl, asked=self.machine.now()
+        )
+        while len(self.proposals) >= MAX_PROPOSALS:
+            self._close(next(iter(self.proposals)), "dropped")
         self.proposals[proposal.id] = proposal
+        self._record_proposal(proposal, "asked")
         return Result(action, Status.PROPOSED, proposal.id, "waiting for approval")
+
+    def _record_proposal(self, proposal: Proposal, phase: str) -> None:
+        data = {k: v for k, v in proposal.as_dict().items() if k in {"id", "action", "rule"}}
+        self.audit.append("proposal", {**data, "alert": proposal.alert.id, "phase": phase})
+
+    def _close(self, proposal_id: str, phase: str) -> Proposal:
+        proposal = self.proposals.pop(proposal_id)
+        self._record_proposal(proposal, phase)
+        return proposal
+
+    def expire_proposals(self) -> list[str]:
+        """Close the questions nobody answered in time; their ids."""
+        now = self.machine.now()
+        old = [p.id for p in self.proposals.values() if now - p.asked >= PROPOSAL_LIFE]
+        for proposal_id in old:
+            self._close(proposal_id, "expired")
+        return old
 
     def approve(self, proposal_id: str) -> Result:
         """Carry out a proposal the user approved. It does not count towards the breaker."""
-        proposal = self.proposals.pop(proposal_id)
+        proposal = self._close(proposal_id, "approved")
         result = self._execute(proposal.alert, proposal.action, proposal.ttl, approved=True)
         self._note_agent_action(proposal.alert, proposal.action, result)
         return result
@@ -276,7 +332,7 @@ class ResponseEngine:
         return self._execute(alert, action, ttl, approved=True)
 
     def decline(self, proposal_id: str) -> None:
-        del self.proposals[proposal_id]
+        self._close(proposal_id, "declined")
 
     # ------------------------------------------------------------------ acting
 
@@ -416,7 +472,8 @@ class ResponseEngine:
         return UndoResult(record, ok=True, detail=detail)
 
     def expire(self) -> list[UndoResult]:
-        """Undo every timed action whose time is up."""
+        """Undo every timed action whose time is up, and close questions nobody answered."""
+        self.expire_proposals()
         now = self.machine.now()
         due = [
             r

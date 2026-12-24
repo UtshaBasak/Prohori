@@ -105,6 +105,22 @@ def test_stop_and_start_through_the_prompt() -> None:
     assert installer.query().state == "running"
 
 
+def test_the_policy_is_reloaded_through_the_prompt() -> None:
+    LAYOUT.policy_file.write_text("version: 1\nmode: ask\n", encoding="utf-8")
+    try:
+        for command in (["policy", "reload"], ["respond", "waiting"], ["respond", "reset-limit"]):
+            done = runner.invoke(app, command)
+            print(done.output)
+            assert done.exit_code == 0, done.output
+        assert "ask" in _invoke("status")
+        LAYOUT.policy_file.write_text("version: nonsense\n", encoding="utf-8")
+        assert runner.invoke(app, ["policy", "reload"]).exit_code != 0
+        assert "ask" in _invoke("status")  # the old policy stays in force
+    finally:
+        LAYOUT.policy_file.unlink()
+        assert runner.invoke(app, ["policy", "reload"]).exit_code == 0
+
+
 OLD: dict[str, Path] = {}
 
 

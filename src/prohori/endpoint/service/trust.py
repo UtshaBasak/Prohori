@@ -189,10 +189,16 @@ class TrustWatch:
             if not holds:
                 self._settle(data)
             for result in holds:
-                if result.status is Status.DONE:
+                if result.status in {Status.DONE, Status.PROPOSED}:
                     self.held[result.id] = data
             while len(self.held) > MAX_HELD:
                 self.held.popitem(last=False)
+
+    def approved(self, proposal_id: str, action_id: str) -> None:
+        """The user said yes to the question whether to hold the program."""
+        data = self.held.pop(proposal_id, None)
+        if data is not None:
+            self.held[action_id] = data
 
     def released(self, action_id: str) -> None:
         """The user let a held program run on: it is not asked about again at this place."""

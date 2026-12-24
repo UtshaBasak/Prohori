@@ -110,6 +110,10 @@ class FakeControl:
         self._call(f"undo {action_id}")
         return self.release
 
+    def request(self, cmd: str, **args: object) -> list[dict[str, Any]]:
+        self._call(f"{cmd} {args}")
+        return self.release
+
 
 def _running() -> FakeControl:
     return FakeControl(state=ServiceState(installed=True, state="running", pid=10))
@@ -227,7 +231,28 @@ def test_every_code_has_a_message() -> None:
     assert "declined" in message(1223)
     assert "code 77" in message(77)
     changing = {"install", "start", "stop", "uninstall", "sysmon", "checkup-fix"}
-    assert set(ACTIONS) == changing | {"contain", "undo"}
+    answers = {"undo", "approve", "decline", "reset-limit", "reload-policy"}
+    assert set(ACTIONS) == changing | answers | {"contain"}
+
+
+@pytest.mark.parametrize(
+    ("argv", "asked"),
+    [
+        (["approve", "--id", "prop-12"], "approve {'id': 'prop-12'}"),
+        (["decline", "--id", "prop-12"], "decline {'id': 'prop-12'}"),
+        (["reset-limit"], "reset_breaker {}"),
+        (["reload-policy"], "reload_policy {}"),
+    ],
+)
+def test_answers_go_through_the_running_service(argv: list[str], asked: str) -> None:
+    control = _installed()
+    control.release = [{"ok": True}]
+    assert run(argv, control) == AdminExit.OK
+    assert control.calls[-1] == asked
+    control.release = [{"ok": False, "detail": "no"}]
+    assert run(argv, control) == AdminExit.NOT_CONTAINED
+    assert run(["approve", "--id", "act-1"], control) == AdminExit.USAGE
+    assert run(["decline"], control) == AdminExit.USAGE
 
 
 # ---------------------------------------------------------------------- Sysmon (step 46b)

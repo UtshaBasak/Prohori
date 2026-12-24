@@ -205,9 +205,14 @@ def status_command(
     typer.echo(_line("mode", status.get("mode")))
     typer.echo(_line("running since", status.get("started")))
     typer.echo(_line("actions in effect", status.get("in_effect")))
-    typer.echo(_line("waiting for you", status.get("proposals")))
+    waiting = status.get("proposals")
+    how = " (see: prohori respond waiting)" if waiting else ""
+    typer.echo(_line("waiting for you", f"{waiting}{how}"))
     if status.get("breaker_tripped"):
-        typer.echo("  Prohori limited itself (too many actions) and asks before acting.")
+        typer.echo(
+            "  Prohori limited itself (too many actions) and asks before acting; "
+            "`prohori respond reset-limit` lets it act again."
+        )
     gap = status.get("last_gap")
     if gap:
         typer.echo(

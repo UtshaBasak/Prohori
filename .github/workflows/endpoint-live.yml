@@ -14,6 +14,7 @@ on:
     tags: ["v*"]
     paths:
       - "src/prohori/endpoint/**"
+      - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/service.py"
       - "src/prohori/cli/checkup.py"
@@ -30,6 +31,7 @@ on:
   pull_request:
     paths:
       - "src/prohori/endpoint/**"
+      - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/service.py"
       - "src/prohori/cli/checkup.py"

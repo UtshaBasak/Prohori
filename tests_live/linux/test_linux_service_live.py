@@ -172,6 +172,40 @@ def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
     assert max(took) < P95_LIMIT
 
 
+def test_a_question_is_answered_by_root_only() -> None:
+    machine = LinuxOS()
+    LINUX_LAYOUT.policy_file.write_text(POLICY.replace("enforce", "ask"), encoding="utf-8")
+    _run(PROHORI, "policy", "reload")
+
+    def waiting() -> list[dict[str, Any]]:
+        said = _run("sudo", "-u", USER, PROHORI, "respond", "waiting", "-f", "json")
+        return list(json.loads(said[said.index("[") :]))
+
+    try:
+        with _harmless_match() as process:
+            _wait(lambda: len(waiting()) == 1, "nothing was asked")
+            question = waiting()[0]["id"]
+            entry = machine.process(process.pid)
+            assert entry is not None
+            assert not entry.suspended  # asked, not done
+            _run("sudo", "-u", USER, PROHORI, "respond", "approve", question, ok=False)
+            _run(PROHORI, "respond", "approve", question)
+            entry = machine.process(process.pid)
+            assert entry is not None
+            assert entry.suspended
+            _run(PROHORI, "respond", "undo", _actions()[0]["id"])
+        with _harmless_match() as process:
+            _wait(lambda: len(waiting()) == 1, "nothing was asked the second time")
+            _run(PROHORI, "respond", "decline", waiting()[0]["id"])
+            entry = machine.process(process.pid)
+            assert entry is not None
+            assert not entry.suspended
+            assert waiting() == []
+    finally:
+        LINUX_LAYOUT.policy_file.write_text(POLICY, encoding="utf-8")
+        _run(PROHORI, "policy", "reload")
+
+
 def test_it_comes_back_after_being_killed() -> None:
     before = str(query().pid)
     _run("kill", "-9", before)

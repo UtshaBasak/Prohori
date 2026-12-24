@@ -13,7 +13,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from prohori.endpoint.audit import CURRENT, AuditLog, MemoryKeyStore, verify
+from prohori.endpoint.audit import CURRENT, AuditLog, MemoryKeyStore, read_records, verify
 from prohori.endpoint.os import FIREWALL_GROUP, FakeOS, NotPermittedError, Priority, ProcessEntry
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import Action, Policy, decide, parse_policy
@@ -27,6 +27,8 @@ from prohori.endpoint.response import (
     Status,
     load_journal,
 )
+from prohori.endpoint.response import engine as engine_module
+from prohori.endpoint.response.engine import PROPOSAL_LIFE
 from prohori.schema import Alert, Severity
 
 KEY = MemoryKeyStore(b"r" * 32)
@@ -535,6 +537,35 @@ def test_ask_proposes_and_acts_only_when_approved(bench: Make) -> None:
     assert result.status is Status.DONE
     assert b.entry().suspended
     assert b.engine.actions[result.id].approved
+
+
+def test_a_question_is_asked_once_and_not_for_ever(bench: Make) -> None:
+    b = bench(["suspend_process"], mode="ask")
+    b.respond()
+    b.respond()
+    (proposal,) = b.engine.proposals.values()
+    assert proposal.id.startswith("prop-")
+    b.machine.advance(PROPOSAL_LIFE.total_seconds() - 1)
+    assert b.engine.expire() == []
+    assert b.engine.proposals
+    b.machine.advance(2)
+    b.engine.expire()
+    assert b.engine.proposals == {}
+    phases = [r["data"]["phase"] for r in read_records(b.log.directory) if r["kind"] == "proposal"]
+    assert phases == ["asked", "expired"]
+
+
+def test_the_oldest_question_goes_when_there_are_too_many(
+    bench: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engine_module, "MAX_PROPOSALS", 2)
+    b = bench(["block_address"], mode="ask")
+    for last in (1, 2, 3):
+        b.respond(b.alert({"destination.ip": f"203.0.113.{last}"}))
+    assert [p.alert.entities["destination.ip"] for p in b.engine.proposals.values()] == [
+        "203.0.113.2",
+        "203.0.113.3",
+    ]
 
 
 def test_observe_does_nothing(bench: Make) -> None:

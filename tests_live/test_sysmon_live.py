@@ -809,6 +809,55 @@ def test_a_downloaded_program_is_held_until_it_is_let_go(with_sysmon: Setup) -> 
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def test_a_question_about_a_program_is_answered(with_sysmon: Setup) -> None:
+    """Step 78: with `mode: ask` a downloaded program runs on until the question is answered."""
+    import psutil
+
+    folder = Path.home() / f"prohori-ask-{os.getpid()}"
+    folder.mkdir()
+    program = folder / "tool.exe"
+    shutil.copyfile(SYSTEM32 / "PING.EXE", program)
+    with program.open("ab") as handle:
+        handle.write(os.urandom(16))
+    mark = "[ZoneTransfer]\nZoneId=3\nHostUrl=https://files.example/tool.exe\n"
+    Path(f"{program}:Zone.Identifier").write_text(mark, encoding="utf-8")
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    client = pipe.PipeClient()
+
+    def questions() -> list[dict[str, Any]]:
+        answer = client.send("proposals")
+        assert answer.ok, answer.message
+        return [q for q in answer.result if str(q["target"]).lower() == str(program).lower()]
+
+    _reload(HOLD_POLICY.replace("enforce", "ask"))
+    helper = subprocess.Popen(
+        [str(program), "-n", "300", "127.0.0.1"],
+        cwd=folder,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        _wait_for(lambda: bool(questions()), seconds=60)
+        assert psutil.Process(helper.pid).status() != psutil.STATUS_STOPPED
+        answer = client.send("approve", id=questions()[0]["id"])
+        assert answer.ok, answer.message
+        assert answer.result[0]["ok"], answer.result
+        _wait_for(lambda: psutil.Process(helper.pid).status() == psutil.STATUS_STOPPED, seconds=30)
+        assert questions() == []
+        assert client.send("undo", id=answer.result[0]["id"]).ok
+        _wait_for(lambda: psutil.Process(helper.pid).status() != psutil.STATUS_STOPPED, seconds=30)
+    finally:
+        with contextlib.suppress(Exception):
+            helper.kill()
+        helper.wait(timeout=30)
+        _reload(old_policy)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 UNTRUSTED_POLICY = HOLD_POLICY.replace("PRH-WIN-018", "PRH-WIN-019")
 
 

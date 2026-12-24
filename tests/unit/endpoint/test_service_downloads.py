@@ -171,9 +171,40 @@ def test_a_program_that_ended_before_the_hold_is_asked_about_again(holding: Rig)
 def test_a_policy_that_asks_first_keeps_asking(tmp_path: Path) -> None:
     rig = Rig(tmp_path, HOLD.replace("enforce", "ask"))
     assert not rig.run().suspended
-    assert rig.programs()[0]["state"] == "missed"
+    assert rig.programs()[0]["state"] == "asked"
     rig.run()
     assert len(rig.alerts()) == 2
+    rig.close()
+
+
+def test_the_answer_to_a_question_is_remembered(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, HOLD.replace("enforce", "ask"))
+    first = rig.run()
+    client = LoopbackClient(rig.core.handle, ADMIN)
+    (question,) = client.send("proposals").result
+    assert (question["action"], question["target"]) == ("suspend_process", TOOL)
+    (done,) = client.send("approve", id=question["id"]).result
+    assert done["ok"]
+    held = rig.machine.process(first.pid)
+    assert held is not None
+    assert held.suspended
+    assert rig.programs()[0]["state"] == "held"
+    assert client.send("undo", id=done["id"]).ok
+    assert rig.programs()[0]["state"] == "allowed"
+    assert not rig.run().suspended
+    assert client.send("proposals").result == []  # answered once and for all
+    rig.close()
+
+
+def test_no_is_an_answer_too(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, HOLD.replace("enforce", "ask"))
+    rig.run()
+    client = LoopbackClient(rig.core.handle, ADMIN)
+    (question,) = client.send("proposals").result
+    assert client.send("decline", id=question["id"]).result[0]["ok"]
+    assert rig.programs()[0]["state"] == "allowed"
+    rig.run()
+    assert client.send("proposals").result == []
     rig.close()
 
 
