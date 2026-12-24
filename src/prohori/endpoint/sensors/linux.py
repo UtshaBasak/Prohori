@@ -276,7 +276,8 @@ def follow_journal(after: int | None) -> JournalEntries:  # pragma: no cover - l
         env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"},
     )
     assert process.stdout is not None  # noqa: S101 - asked for above
-    fd = process.stdout.fileno()
+    output = process.stdout
+    fd = output.fileno()
 
     def read(timeout: float) -> bytes | None:
         ready, _, _ = select.select([fd], [], [], timeout)
@@ -285,6 +286,7 @@ def follow_journal(after: int | None) -> JournalEntries:  # pragma: no cover - l
     def close() -> None:
         process.kill()
         process.wait(timeout=5)
+        output.close()
 
     return JournalEntries(read, close, after=after)
 
