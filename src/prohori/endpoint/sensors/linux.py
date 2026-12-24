@@ -23,7 +23,6 @@ import select
 import socket
 import struct
 import subprocess
-import time
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
@@ -74,6 +73,8 @@ NLMSG_DONE = 3
 SO_RCVBUFFORCE = 33
 #: Room for some 50,000 starts between two looks.
 RECEIVE_BUFFER = 8 * 1024 * 1024
+#: How long journalctl may take to deliver what was written while the service was away.
+CATCH_UP_SECONDS = 3.0
 _NLMSG = struct.Struct("=IHHII")  # length, type, flags, sequence, port
 _CN = struct.Struct("=IIIIHH")  # idx, val, sequence, ack, length, flags
 _EVENT = struct.Struct("=IIQ")  # what, processor, nanoseconds since the PC started
@@ -240,9 +241,13 @@ class JournalEntries:
         self.after = after or 0
         self._last = self.after
         self._rest = b""
+        self._patience = CATCH_UP_SECONDS if after is not None else 0.0
 
     def wait(self, timeout: float) -> list[RenderedEvent]:
-        data = self.read(timeout)
+        # What was missed since the last run has to come first, or newer events overtake it: an
+        # empty answer tells the hub that nothing is left.
+        data = self.read(max(timeout, self._patience))
+        self._patience = 0.0
         if data is None:
             msg = "journalctl has ended"
             raise OSError(msg)
@@ -301,8 +306,7 @@ class LinuxEventSource:
     def subscribe(self, channel: Channel, after: int | None) -> tuple[Subscription, str | None]:
         if channel.name == PROCESS_CHANNEL:
             return ProcessStarts(open_connector(), now=self.now), None
-        # One microsecond later than now would miss entries; the mark is a time already read.
-        return follow_journal(after or int(time.time() * 10**6)), None
+        return follow_journal(after), None
 
 
 class LinuxEventParser:

@@ -160,6 +160,20 @@ def test_reading_goes_on_after_the_mark() -> None:
     assert "--lines=0" in x.journal_command(None)
 
 
+def test_the_first_look_after_a_restart_waits_for_what_was_missed() -> None:
+    waited: list[float] = []
+
+    def read(timeout: float) -> bytes:
+        waited.append(timeout)
+        return b""
+
+    for after in (None, MICRO):
+        feed = x.JournalEntries(read, lambda: None, after=after)
+        feed.wait(0.1)
+        feed.wait(0.1)
+    assert waited == [0.1, 0.1, x.CATCH_UP_SECONDS, 0.1]
+
+
 def test_a_journal_that_ends_is_an_error() -> None:
     with pytest.raises(OSError, match="ended"):
         journal(None).wait(0.1)

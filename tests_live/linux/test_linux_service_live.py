@@ -18,7 +18,7 @@ import pytest
 
 from prohori.endpoint.os.linux import LinuxOS
 from prohori.endpoint.service.layout import LINUX_LAYOUT
-from prohori.endpoint.service.linux import SOCKET_FILE, UNIT, UNIT_FILE, SocketClient
+from prohori.endpoint.service.linux import SOCKET_FILE, UNIT, UNIT_FILE, SocketClient, query
 from tests_live.linux.conftest import LIVE
 
 if not LIVE:  # a second guard, should the collection rule ever change
@@ -147,18 +147,12 @@ def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
 
 
 def test_it_comes_back_after_being_killed() -> None:
-    before = _run("systemctl", "show", UNIT, "--property=MainPID", "--value").strip()
+    before = str(query().pid)
     _run("kill", "-9", before)
-    _wait(
-        lambda: (
-            _run("systemctl", "show", UNIT, "--property=MainPID", "--value").strip()
-            not in {"0", before}
-        ),
-        "systemd did not start it again",
-    )
+    _wait(lambda: query().pid not in {0, int(before)}, "systemd did not start it again")
     _wait(_answers, "the service did not come back")
-    said = _run(PROHORI, "service", "status")
-    assert "stopped without notice" in said
+    rules = [a["rule"] for a in SocketClient().send("alerts").result]
+    assert "PRH-SELF-001" in rules, rules  # ended while the PC ran on
 
 
 def test_uninstall_lets_go_of_what_it_holds_and_keeps_the_log() -> None:
