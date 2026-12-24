@@ -11,7 +11,7 @@ import typer
 
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
-from prohori.cli.parse import OutputFormat
+from prohori.cli.parse import ListFormatOption, OutputFormat
 from prohori.endpoint.service.layout import DEFAULT_LAYOUT
 from prohori.endpoint.vault import Vault, VaultError
 from prohori.parsers import sanitize
@@ -39,7 +39,7 @@ def _stop(message: str, code: ExitCode = ExitCode.USAGE) -> NoReturn:
 
 
 @vault_app.command("status")
-def status_command(output: OutputFormat = OutputFormat.TABLE) -> None:
+def status_command(output: ListFormatOption = OutputFormat.TABLE) -> None:
     """When the service last copied your folders, and what it could not copy."""
     client = service_cli.connect_service()
     answer = client.send("vault") if client is not None else None
@@ -74,7 +74,9 @@ def status_command(output: OutputFormat = OutputFormat.TABLE) -> None:
 
 
 @vault_app.command("list")
-def list_command(directory: DirOption = None, output: OutputFormat = OutputFormat.TABLE) -> None:
+def list_command(
+    directory: DirOption = None, output: ListFormatOption = OutputFormat.TABLE
+) -> None:
     """The runs that can be restored, the newest first (as administrator)."""
     try:
         runs = _vault(directory).runs()

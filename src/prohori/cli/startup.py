@@ -9,7 +9,7 @@ import typer
 
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
-from prohori.cli.parse import OutputFormat
+from prohori.cli.parse import ListFormatOption, OutputFormat
 from prohori.parsers import sanitize
 
 startup_app = typer.Typer(
@@ -26,7 +26,7 @@ def list_command(
         bool, typer.Option("--new", help="Only what came after the first look.")
     ] = False,
     odd: Annotated[bool, typer.Option("--odd", help="Only what looks odd.")] = False,
-    output: OutputFormat = OutputFormat.TABLE,
+    output: ListFormatOption = OutputFormat.TABLE,
 ) -> None:
     """The programs, scripts, tasks and services that start by themselves, as the Prohori service
     saw them last; the newest first."""

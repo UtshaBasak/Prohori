@@ -29,6 +29,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `prohori respond list` asks the running service. Until now it stopped with "Missing option --dir", although the documents said otherwise.
+- `prohori model scan` takes folders too, instead of "Permission denied".
+- `decoys list`, `startup list`, `vault` and `story list` take `-f json` like all other commands; `--output json` still works.
 - **Security:** taking back a quarantine followed links (since 1.3.0). A program of the user could swap a folder for a junction, and the
   undo, with administrator rights, then put the file where that program may not write. Nothing is moved through links now (ADR-0064).
 

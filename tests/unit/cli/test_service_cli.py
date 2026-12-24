@@ -246,6 +246,36 @@ def test_undo_goes_through_the_service(monkeypatch: pytest.MonkeyPatch, core: Se
     assert unknown.exit_code == ExitCode.USAGE
 
 
+def test_the_list_of_actions_comes_from_the_service(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore
+) -> None:
+    _connect(monkeypatch, core, USER)
+    shown = runner.invoke(app, ["respond", "list"])
+    assert shown.exit_code == 0, shown.output
+    assert "isolate_host" in shown.output
+    data = json.loads(runner.invoke(app, ["respond", "list", "-f", "json"]).stdout)
+    assert data["journal_trusted"]
+    (action,) = data["actions"]
+    core.engine.undo(action["id"])
+    assert json.loads(runner.invoke(app, ["respond", "list", "-f", "json"]).stdout)["actions"] == []
+    every = json.loads(runner.invoke(app, ["respond", "list", "--all", "-f", "json"]).stdout)
+    assert [a["state"] for a in every["actions"]] == ["undone"]
+
+
+def test_the_list_without_a_service_reads_the_installed_log(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    monkeypatch.setattr(service_cli, "data_dir", lambda: tmp_path)
+    shown = runner.invoke(app, ["respond", "list", "--no-key"])
+    assert shown.exit_code == 0, shown.output
+    assert "isolate_host" in shown.output
+    monkeypatch.setattr(service_cli, "data_dir", lambda: tmp_path / "none")
+    missing = runner.invoke(app, ["respond", "list"])
+    assert missing.exit_code == ExitCode.SERVICE_DOWN
+    assert "not running" in missing.output
+
+
 def test_release_goes_through_the_service(
     monkeypatch: pytest.MonkeyPatch, core: ServiceCore
 ) -> None:

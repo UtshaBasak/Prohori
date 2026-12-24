@@ -3,6 +3,7 @@
 """``prohori model scan``: is it safe to load this model file (step 56b)?"""
 
 import json
+import os
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
@@ -29,9 +30,60 @@ def _models() -> None:
     """Check AI model files before you load them."""
 
 
+#: What model files are called; in a folder only these are read.
+MODEL_NAMES = frozenset(
+    [
+        ".pkl",
+        ".pickle",
+        ".joblib",
+        ".pt",
+        ".pth",
+        ".ckpt",
+        ".bin",
+        ".npy",
+        ".npz",
+        ".keras",
+        ".h5",
+        ".hdf5",
+        ".safetensors",
+        ".skops",
+        ".onnx",
+        ".gguf",
+        ".pb",
+        ".tflite",
+    ]
+)
+MAX_FILES = 5000
+
+
+def _model_files(paths: list[Path]) -> list[Path]:
+    """The files named, and the model files below the folders named (links are not followed)."""
+    found: list[Path] = []
+    for path in paths:
+        if not path.is_dir():
+            found.append(path)
+            continue
+        inside = []
+        for folder, folders, names in os.walk(path):
+            folders.sort()
+            inside += [
+                Path(folder, n) for n in sorted(names) if Path(n).suffix.lower() in MODEL_NAMES
+            ]
+            if len(inside) > MAX_FILES:
+                typer.echo(f"error: more than {MAX_FILES:,} model files in {path}", err=True)
+                raise typer.Exit(ExitCode.USAGE)
+        if not inside:
+            typer.echo(f"No model files in {sanitize(str(path))}.", err=True)
+        found += inside
+    return found
+
+
 @model_app.command("scan")
 def scan_command(
-    files: Annotated[list[Path], typer.Argument(metavar="FILE...", help="Model files.")],
+    files: Annotated[
+        list[Path],
+        typer.Argument(metavar="FILE|FOLDER...", help="Model files, or folders to look for them."),
+    ],
     sha256: Annotated[
         str | None,
         typer.Option("--sha256", help="The hash the publisher states; for a single file."),
@@ -51,7 +103,7 @@ def scan_command(
     if sha256 is not None and len(files) != 1:
         raise typer.BadParameter("needs exactly one file", param_hint="--sha256")
     reports = []
-    for file in files:
+    for file in _model_files(files):
         try:
             report = scan_model(file)
         except ModelFileError as error:

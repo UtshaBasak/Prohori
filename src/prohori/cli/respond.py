@@ -12,7 +12,7 @@ import json
 import sys
 from importlib import resources
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.console import Console
@@ -31,7 +31,7 @@ from prohori.endpoint.audit import (
 )
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult, load_journal
-from prohori.endpoint.service import ErrorCode, admin
+from prohori.endpoint.service import Client, ErrorCode, admin
 from prohori.endpoint.service.layout import keys_for
 from prohori.parsers import sanitize
 
@@ -45,12 +45,12 @@ respond_app = typer.Typer(
 )
 
 
-DirOption = Annotated[
-    Path,
+OptionalDirOption = Annotated[
+    Path | None,
     typer.Option(
         "--dir",
         envvar="PROHORI_AUDIT_DIR",
-        help="The audit folder (default: PROHORI_AUDIT_DIR).",
+        help="The audit folder, when the service is not running (default: PROHORI_AUDIT_DIR).",
         show_default=False,
     ),
 ]
@@ -58,7 +58,7 @@ DirOption = Annotated[
 
 @respond_app.command("list")
 def list_command(
-    directory: DirOption,
+    directory: OptionalDirOption = None,
     show_all: Annotated[
         bool,
         typer.Option("--all", help="Also list actions that were undone, failed or refused."),
@@ -75,7 +75,14 @@ def list_command(
         OutputFormat, typer.Option("--format", "-f", help="Output format.")
     ] = OutputFormat.TABLE,
 ) -> None:
-    """List the actions still in effect (with --all, every action), from the undo journal."""
+    """List the actions still in effect (with --all, every action). Asks the running Prohori
+    service; without one, or with --dir, it reads the undo journal in the audit folder."""
+    if directory is None:
+        client = service_cli.connect_service()
+        if client is not None:
+            _list_from_service(client, show_all=show_all, output=output)
+            return
+        directory = _installed_folder()
     if not directory.is_dir():
         raise typer.BadParameter(f"not a folder: {directory}", param_hint="--dir")
     key = None
@@ -88,13 +95,8 @@ def list_command(
     journal = load_journal(directory)
     actions = [a for a in journal.actions.values() if show_all or a.in_effect]
     if output is OutputFormat.JSON:
-        data = {
-            "journal_trusted": report.ok,
-            "problems": [p.message for p in report.problems],
-            "breaker_tripped": journal.breaker_tripped,
-            "actions": [a.as_dict() for a in actions],
-        }
-        typer.echo(json.dumps(data, indent=2))
+        problems = [p.message for p in report.problems]
+        _echo_json(problems, journal.breaker_tripped, [a.as_dict() for a in actions])
         return
     if not report.ok:
         typer.echo(
@@ -102,17 +104,65 @@ def list_command(
             f"{sanitize(report.problems[0].message)} (run `prohori audit verify`)",
             err=True,
         )
-    if journal.breaker_tripped:
+    _show([a.as_dict() for a in actions], show_all=show_all, limited=journal.breaker_tripped)
+
+
+def _installed_folder() -> Path:
+    """The audit folder of the installed service, for when it does not run."""
+    folder = service_cli.data_dir() / "audit"
+    try:
+        found = folder.is_dir()
+    except OSError:
+        found = False
+    if not found:
+        typer.echo(
+            f"{service_cli.NOT_RUNNING} There is no audit folder of it that you may read either; "
+            "name another one with --dir.",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    return folder
+
+
+def _list_from_service(client: Client, *, show_all: bool, output: OutputFormat) -> None:
+    status = service_cli.send(client, "status")
+    answer = service_cli.send(client, "actions", all=show_all)
+    for each in (status, answer):
+        if not each.ok:
+            typer.echo(f"error: {sanitize(each.message)}", err=True)
+            raise typer.Exit(ExitCode.SERVICE_DOWN)
+    problems = [str(p) for p in status.result.get("journal_problems") or []]
+    limited = bool(status.result.get("breaker_tripped"))
+    rows = list(answer.result or [])
+    if output is OutputFormat.JSON:
+        _echo_json(problems, limited, rows)
+        return
+    for problem in problems:
+        typer.echo(f"warning: audit log problem: {sanitize(problem)}", err=True)
+    _show(rows, show_all=show_all, limited=limited)
+
+
+def _echo_json(problems: list[str], limited: bool, actions: list[dict[str, Any]]) -> None:
+    data = {
+        "journal_trusted": not problems,
+        "problems": problems,
+        "breaker_tripped": limited,
+        "actions": actions,
+    }
+    typer.echo(json.dumps(data, indent=2))
+
+
+def _show(actions: list[dict[str, Any]], *, show_all: bool, limited: bool) -> None:
+    if limited:
         typer.echo("Prohori limited itself (too many actions) and asks before acting.", err=True)
     title = "Actions" if show_all else "Actions in effect"
     table = Table(title=f"{title} ({len(actions)})")
     for column in ("id", "action", "state", "target", "rule", "since (UTC)", "expires (UTC)"):
         table.add_column(column, overflow="fold")
     for action in actions:
-        row = action.as_dict()
         table.add_row(
             *(
-                Text(sanitize(str(row[k] or "")))
+                Text(sanitize(str(action.get(k) or "")))
                 for k in ("id", "action", "state", "target", "rule", "time", "expires")
             )
         )
@@ -186,17 +236,6 @@ def _report(results: list[UndoResult]) -> None:
         )
     if any(not r.ok for r in results):
         raise typer.Exit(ExitCode.UNDO_FAILED)
-
-
-OptionalDirOption = Annotated[
-    Path | None,
-    typer.Option(
-        "--dir",
-        envvar="PROHORI_AUDIT_DIR",
-        help="The audit folder, when the service is not running (default: PROHORI_AUDIT_DIR).",
-        show_default=False,
-    ),
-]
 
 
 def _through_service(cmd: str, **args: object) -> bool:

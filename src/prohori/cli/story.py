@@ -12,7 +12,7 @@ import typer
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.export import ExportFormat, ask_model, check_export, write_export
-from prohori.cli.parse import OutputFormat
+from prohori.cli.parse import ListFormatOption, OutputFormat
 from prohori.parsers import sanitize
 
 story_app = typer.Typer(
@@ -51,7 +51,7 @@ def _time(text: str) -> str:
 
 
 @story_app.command("list")
-def list_command(output: OutputFormat = OutputFormat.TABLE) -> None:
+def list_command(output: ListFormatOption = OutputFormat.TABLE) -> None:
     """The stories the Prohori service knows, the latest first."""
     stories = _ask()
     if output is OutputFormat.JSON:

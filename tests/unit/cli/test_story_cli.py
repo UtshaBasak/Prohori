@@ -63,7 +63,7 @@ def test_the_story_is_told(machine: FakeOS) -> None:
 
 
 def test_the_story_as_json(machine: FakeOS) -> None:
-    listed = json.loads(runner.invoke(app, ["story", "list", "--output", "json"]).output)
+    listed = json.loads(runner.invoke(app, ["story", "list", "-f", "json"]).output)
     assert listed["stories"][0]["families"] == ["PROC"]
     shown = json.loads(runner.invoke(app, ["story", "show", "story-1", "-f", "json"]).output)
     assert shown["touched"]["files"]["count"] == 12

@@ -44,6 +44,12 @@ class OutputFormat(StrEnum):
     JSON = "json"
 
 
+#: ``--output`` is what some commands of 1.6 and 1.7 called it.
+ListFormatOption = Annotated[
+    OutputFormat, typer.Option("--format", "-f", "--output", help="Output format.")
+]
+
+
 @contextlib.contextmanager
 def open_input(path: str) -> Iterator[tuple[LineSource, str, datetime | None]]:
     """Open ``path`` (or standard input for ``-``) as lines.

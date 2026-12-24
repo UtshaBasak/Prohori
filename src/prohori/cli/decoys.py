@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 
 from prohori.cli.exit_codes import ExitCode
-from prohori.cli.parse import OutputFormat
+from prohori.cli.parse import ListFormatOption, OutputFormat
 from prohori.endpoint import decoys
 from prohori.endpoint.decoys import State
 from prohori.parsers import sanitize
@@ -63,7 +63,9 @@ def place_command(folder: FolderOption = None) -> None:
 
 
 @decoys_app.command("list")
-def list_command(folder: FolderOption = None, output: OutputFormat = OutputFormat.TABLE) -> None:
+def list_command(
+    folder: FolderOption = None, output: ListFormatOption = OutputFormat.TABLE
+) -> None:
     """The decoys and whether they are untouched. Exit code 3 when one was changed."""
     found = decoys.look(_folders(folder))
     if output is OutputFormat.JSON:
