@@ -22,7 +22,6 @@ import sys
 import time
 from collections.abc import Mapping
 from datetime import tzinfo
-from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
@@ -30,6 +29,7 @@ import typer
 
 from prohori.cli import guard as guard_cli
 from prohori.cli.exit_codes import ExitCode
+from prohori.cli.export import ExportFormat, ask_model, check_export, write_export
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.agents import fixes, inventory
 from prohori.endpoint.agents.credentials import KeyringCredentials
@@ -313,17 +313,6 @@ def fix_command(
 # ---------------------------------------------------------------- sessions (step 54a)
 
 
-class SessionFormat(StrEnum):
-    TABLE = "table"
-    JSON = "json"
-    HTML = "html"
-    PDF = "pdf"
-
-    @property
-    def export(self) -> bool:
-        return self in (SessionFormat.HTML, SessionFormat.PDF)
-
-
 #: Steps shown at a time by ``prohori agents session``.
 PAGE_STEPS = 50
 
@@ -398,13 +387,13 @@ def session_command(
     ] = False,
     audit: AuditOption = None,
     output_format: Annotated[
-        SessionFormat,
+        ExportFormat,
         typer.Option(
             "--format",
             "-f",
             help="table, json, html (one self-contained file) or pdf (the pdf extra).",
         ),
-    ] = SessionFormat.TABLE,
+    ] = ExportFormat.TABLE,
     output: Annotated[
         Path | None,
         typer.Option(
@@ -433,7 +422,7 @@ def session_command(
     if output_format.export:
         _export(session, output_format, output, written)
         return
-    if output_format is SessionFormat.JSON:
+    if output_format is ExportFormat.JSON:
         data = sessions_module.as_dict(session)
         if summary:
             data["model_summary"] = (
@@ -451,26 +440,16 @@ def session_command(
         typer.echo(sanitize(written.text))
 
 
-def _check_export(fmt: SessionFormat, output: Path | None, page: int) -> None:
+def _check_export(fmt: ExportFormat, output: Path | None, page: int) -> None:
     """Refuse options that cannot work, before anything is read."""
-    if not fmt.export:
-        if output is not None:
-            raise typer.BadParameter("needs --format html or pdf", param_hint="--output")
-        return
-    from prohori.cli import report
-    from prohori.reports import ReportFormat
-
-    if page != 1:
+    if fmt.export and page != 1:
         raise typer.BadParameter("an export has every step", param_hint="--page")
-    if output is not None:
-        report._check_output(output, "-")
-    report.check_format(ReportFormat(fmt.value))
-    report.refuse_binary_terminal(ReportFormat(fmt.value), output)
+    check_export(fmt, output)
 
 
 def _export(
     session: sessions_module.Session,
-    fmt: SessionFormat,
+    fmt: ExportFormat,
     output: Path | None,
     written: "Explanation | None",
 ) -> None:
@@ -478,54 +457,14 @@ def _export(
 
     model_summary = (written.text, str(written.model)) if written else None
     view = report.build_view(session, exported=time.time(), model_summary=model_summary)
-    data = report.render_pdf(view) if fmt is SessionFormat.PDF else report.render_html(view)
-    if output is None:
-        # Bytes, not text: the console code page could not encode every character.
-        sys.stdout.buffer.write(data)
-        sys.stdout.buffer.flush()
-        return
-    try:
-        with output.open("xb") as file:
-            file.write(data)
-    except FileExistsError:
-        msg = f"{output} exists; choose another name"
-        raise typer.BadParameter(msg, param_hint="--output") from None
-    except OSError as error:
-        msg = f"cannot write {output}: {error.strerror or error}"
-        raise typer.BadParameter(msg, param_hint="--output") from None
-    typer.echo(f"wrote {output}. It shows file names and commands: read it before you share it.")
+    data = report.render_pdf(view) if fmt is ExportFormat.PDF else report.render_html(view)
+    write_export(data, output)
 
 
 def _model_summary(session: sessions_module.Session) -> "Explanation | None":
-    """A paragraph from the model on this PC; ``None``, saying why, when there is none."""
-    from prohori.enrich.cache import EnrichmentCache
-    from prohori.enrich.config import ConfigError, EnrichSettings
-    from prohori.enrich.ratelimit import DailyBudget
-    from prohori.llm.provider import ProviderError
-    from prohori.llm.session import local_provider, summarise
-    from prohori.llm.settings import LLMSettings
+    from prohori.llm.session import summarise
 
-    try:
-        settings = LLMSettings.load()
-        cache = EnrichSettings.load().cache_path
-        provider = local_provider(settings)
-    except ConfigError as error:
-        raise typer.BadParameter(str(error)) from None
-    except ProviderError as error:
-        typer.echo(f"No summary by a model: {sanitize(str(error))}.", err=True)
-        return None
-    typer.echo(f"Asking {settings.model} on this PC; nothing leaves it.", err=True)
-    found = summarise(
-        session,
-        provider,
-        budget=DailyBudget(f"llm:{provider.name}", settings.daily_requests, EnrichmentCache(cache)),
-        max_input_tokens=settings.max_input_tokens,
-        max_output_tokens=settings.max_output_tokens,
-    )
-    if not found.text:
-        typer.echo(f"No summary by a model: {sanitize(str(found.reason))}.", err=True)
-        return None
-    return found
+    return ask_model(lambda provider, **limits: summarise(session, provider, **limits))
 
 
 def session_lines(

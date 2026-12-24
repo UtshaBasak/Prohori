@@ -1,0 +1,82 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="{{ generator }}">
+<title>Story {{ id }}</title>
+<style>
+{% include "style.html.j2" %}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>What happened on this PC</h1>
+<p>Began {{ began }} UTC with <code>{{ program }}</code>{% if starter %}, started by <code>{{ starter }}</code>{% endif %}.</p>
+<div class="meta">
+<span><code>{{ id }}</code></span>
+<span>{{ severity }}</span>
+{% if signs %}
+<span>Signs: {{ signs | join(", ") }}</span>
+{% endif %}
+</div>
+</header>
+{% if model_text %}
+
+<h2>Summary</h2>
+<div class="summary">
+<p>{{ model_text }}</p>
+<p class="muted">{{ model_note }}</p>
+</div>
+{% endif %}
+
+<h2>Alerts</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Time</th><th>Severity</th><th>What</th></tr></thead>
+<tbody>
+{% for alert in alerts %}
+<tr><td class="mono">{{ alert.time }}</td><td>{{ alert.severity }}</td><td>{{ alert.rule }}: {{ alert.title }}{% if alert.program %}<br><code>{{ alert.program }}</code>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if more_alerts %}
+<p class="muted">{{ more_alerts }} more alerts are counted, not listed.</p>
+{% endif %}
+{% for part in touched %}
+
+<h2>{{ part.title }} ({{ part.count }})</h2>
+<ul>
+{% for what in part.listed %}
+<li class="mono">{{ what }}</li>
+{% endfor %}
+</ul>
+{% if part.more %}
+<p class="muted">{{ part.more }} more are counted, not listed.</p>
+{% endif %}
+{% endfor %}
+
+<h2>What Prohori did</h2>
+<ul>
+{% for action in actions %}
+<li>{{ action }}</li>
+{% else %}
+<li>Nothing: it only told you.</li>
+{% endfor %}
+</ul>
+
+<h2>About this report</h2>
+<ul>
+{% for note in notes %}
+<li>{{ note }}</li>
+{% endfor %}
+</ul>
+</main>
+</body>
+</html>

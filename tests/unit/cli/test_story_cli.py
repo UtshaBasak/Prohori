@@ -65,9 +65,39 @@ def test_the_story_is_told(machine: FakeOS) -> None:
 def test_the_story_as_json(machine: FakeOS) -> None:
     listed = json.loads(runner.invoke(app, ["story", "list", "--output", "json"]).output)
     assert listed["stories"][0]["families"] == ["PROC"]
-    shown = json.loads(runner.invoke(app, ["story", "show", "story-1", "--output", "json"]).output)
+    shown = json.loads(runner.invoke(app, ["story", "show", "story-1", "-f", "json"]).output)
     assert shown["touched"]["files"]["count"] == 12
     assert shown["proposals"][0]["action"] == "isolate_host"
+
+
+def test_the_story_as_a_page_in_a_new_file(machine: FakeOS, tmp_path: Path) -> None:
+    file = tmp_path / "story.html"
+    show = ["story", "show", "story-1", "-f", "html", "-o", str(file)]
+    assert runner.invoke(app, show).exit_code == 0
+    page = file.read_text(encoding="utf-8")
+    assert "PRH-PROC-002" in page
+    assert "<script" not in page
+    again = runner.invoke(app, show)
+    assert again.exit_code != 0
+    assert "exists" in again.output
+    assert runner.invoke(app, ["story", "show", "story-1", "-o", str(file)]).exit_code != 0
+
+
+def test_a_summary_comes_only_from_a_model_on_this_pc(
+    machine: FakeOS, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from prohori.llm import session as local
+    from prohori.llm.provider import MockProvider
+
+    monkeypatch.setenv("PROHORI_CACHE_PATH", str(tmp_path / "cache.sqlite"))
+    answer = "An Office program started a command window, which wrote 12 files."
+    monkeypatch.setattr(local, "local_provider", lambda _s: MockProvider(script=[answer] * 2))
+    shown = runner.invoke(app, ["story", "show", "story-1", "--summary"])
+    assert answer in shown.output
+    assert "it can be wrong" in shown.output
+    data = runner.invoke(app, ["story", "show", "story-1", "--summary", "-f", "json"])
+    assert answer in data.output
+    monkeypatch.undo()
 
 
 def test_a_story_that_is_not_there(machine: FakeOS) -> None:

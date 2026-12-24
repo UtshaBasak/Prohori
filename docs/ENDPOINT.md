@@ -3016,6 +3016,11 @@ it, the alerts in order, what was touched, and what Prohori did.
 - **The latest 50 stories are kept,** with up to 100 alerts each and 40 things of a kind listed; more are counted. They stand in the
   audit log, on this PC only.
 
+**To keep or to show:** `prohori story show story-1 -f html -o story.html` writes the story as one page without scripts or outside
+content, `-f pdf` as a PDF (step 74c, ADR-0141). Account names and the passwords and keys Prohori recognises are replaced; the rest is as
+it was, so read it before you share it. `--summary` adds a paragraph by a language model on this PC. A story is never sent to a model
+elsewhere.
+
 **Several signs together** (step 74b, ADR-0140): when alerts of three different kinds belong to one story, PRH-STORY-001 (critical)
 says so once. Kinds are, for example: an unusual start, something that starts by itself, weakened protection, deeper rights, an attack
 on files, spying, taking orders. Low alerts do not count, and two rules that see the same act are one kind. So you can leave the single
