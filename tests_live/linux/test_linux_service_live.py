@@ -115,6 +115,25 @@ def _actions() -> list[dict[str, Any]]:
     return list(answer.result or [])
 
 
+def test_the_checkup_reads_this_machine() -> None:
+    answers = {}
+    for how, ids in (
+        ("the service", _run(PROHORI, "checkup", "-f", "json")),
+        ("a user", _run("sudo", "-u", USER, PROHORI, "checkup", "--local", "-f", "json")),
+    ):
+        data = json.loads(ids[ids.index("{") :])
+        answers[how] = {r["id"]: r["status"] for r in data["results"]}
+        assert data["system"]["kind"] == "linux"
+        assert "Ubuntu" in data["system"]["name"]
+    print(_run(PROHORI, "checkup"))
+    assert len(answers["the service"]) == 18
+    assert "needs_admin" not in answers["the service"].values()
+    assert answers["a user"]["linux-empty-passwords"] == "needs_admin"
+    assert answers["the service"]["linux-memory-layout"] == "ok"
+    unknown = [name for name, status in answers["the service"].items() if status == "unknown"]
+    assert len(unknown) <= 2, unknown
+
+
 def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
     LINUX_LAYOUT.policy_file.write_text(POLICY, encoding="utf-8")
     _run("systemctl", "restart", UNIT)

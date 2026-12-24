@@ -3137,6 +3137,58 @@ It only reports (observe mode) until you write a policy. Prohori refuses to inst
 - **Remove it:** `sudo /opt/prohori/bin/prohori service uninstall`. It first lets go of what it holds. The data stay unless you add `--remove-data`.
 - **Its messages:** `journalctl -u prohori`.
 
+### The checkup on Linux and macOS
+
+`prohori checkup` also reads a Linux PC and a Mac (ADR-0150): which protections are on, what each is for and what to do. It only reads, and
+makes no change on these systems. The service on Linux runs it every day and alerts when a protection was switched off. Prohori does not watch a
+Mac: live events need an entitlement from Apple.
+
+```bash
+prohori checkup              # on Linux, as you: some checks can be read by root only
+sudo /opt/prohori/bin/prohori checkup --local
+```
+
+On Linux it checks:
+
+| Check | ID | Risk when not right |
+| ----- | -- | ------------------- |
+| Firewall | `linux-firewall` | high |
+| Limits for programs (AppArmor or SELinux) | `linux-access-control` | medium |
+| Secure Boot | `linux-secure-boot` | medium |
+| Disk encryption | `linux-disk-encryption` | medium |
+| Random memory layout | `linux-memory-layout` | high |
+| Programs cannot read each other's memory | `linux-process-memory` | medium |
+| Protection against tricks with links | `linux-links` | medium |
+| Holes in the processor | `linux-processor` | low |
+| Automatic security updates | `linux-automatic-updates` | medium |
+| Last look for updates | `linux-updates` | high |
+| Updates that wait for a restart | `linux-restart` | medium |
+| Accounts without a password | `linux-empty-passwords` | high |
+| A second root account | `linux-second-root` | high |
+| sudo asks for the password | `linux-sudo` | medium |
+| Rights of the account files | `linux-account-files` | high |
+| Root over SSH | `linux-ssh-root` | high |
+| Passwords over SSH | `linux-ssh-password` | medium |
+| System log across restarts | `linux-journal` | low |
+
+On macOS it checks:
+
+| Check | ID | Risk when not right |
+| ----- | -- | ------------------- |
+| Gatekeeper | `mac-gatekeeper` | high |
+| Firewall | `mac-firewall` | medium |
+| System Integrity Protection | `mac-system-integrity` | high |
+| Disk encryption (FileVault) | `mac-filevault` | medium |
+| Password after sleep | `mac-screen-lock` | medium |
+| Automatic updates | `mac-updates` | high |
+| Sign-in at the start | `mac-auto-login` | high |
+| Guest account | `mac-guest` | low |
+| Remote login (SSH) | `mac-remote-login` | low |
+
+- **Known on Linux:** ufw, firewalld and own rules of nftables; apt and dnf; AppArmor and SELinux. On other distributions some checks say
+  "unknown", never "OK".
+- **Not looked at:** the screen lock of Linux desktops, programs from other sources (Snap, Flatpak), and antivirus programs.
+
 The response engine uses Linux' own tools (ADR-0147):
 
 | Action | On Linux |

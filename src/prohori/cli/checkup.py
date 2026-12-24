@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori checkup``: which Windows protections are on, what each means, and what to do.
+"""``prohori checkup``: which protections of the PC are on, what each means, and what to do.
 
 ``prohori checkup`` only reads. When the Prohori service runs, it asks the service for a fresh
 run (step 47d): the service reads as SYSTEM, so every check has an answer, and reads the
@@ -28,14 +28,15 @@ from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint.checkup import (
-    CHECK_IDS,
     STATUS_LABELS,
     Area,
     Facts,
     Result,
     Status,
+    System,
     WindowsVersion,
     attention_order,
+    checks_for,
     run_checks,
 )
 from prohori.endpoint.checkup.fixes import FIX_IDS, FIXES, Fix
@@ -45,7 +46,7 @@ from prohori.parsers import sanitize
 
 checkup_app = typer.Typer(
     name="checkup",
-    help="Check which Windows protections are on, and what to do about those that are not.",
+    help="Check which protections of this PC are on, and what to do about those that are not.",
     add_completion=False,
 )
 
@@ -73,10 +74,15 @@ def collect_facts() -> Facts:
 
         return windows.collect()
     else:
-        typer.echo(
-            "error: the security checkup reads Windows settings; it runs on Windows only", err=True
-        )
-        raise typer.Exit(ExitCode.USAGE)
+        from prohori.endpoint.checkup import posix
+
+        return posix.collect()
+
+
+def this_system() -> System:
+    """Which system's checks count here. Replaced in tests."""
+    known = {"win32": System.WINDOWS, "darwin": System.MACOS}
+    return known.get(sys.platform, System.LINUX)
 
 
 def _service_reading(client: Client) -> Reading | None:
@@ -107,13 +113,20 @@ def _reading_of(latest: dict[str, Any]) -> Reading | None:
     if latest.get("error") or not isinstance(latest.get("windows_info"), dict):
         return None
     try:
+        system = System(latest.get("system", System.WINDOWS))
         windows = WindowsVersion.from_dict(latest["windows_info"])
         results = [Result.from_dict(r) for r in latest.get("results") or []]
     except ValueError:
         return None
     if not results:
         return None
-    facts = Facts({}, windows, elevated=bool(latest.get("elevated")))
+    facts = Facts(
+        {},
+        windows,
+        elevated=bool(latest.get("elevated")),
+        system=system,
+        name=str(latest.get("windows") or ""),
+    )
     return Reading(facts, results, "service", str(latest.get("time")))
 
 
@@ -145,17 +158,18 @@ def _summary_line(results: list[Result]) -> str:
 
 def _echo_table(reading: Reading, results: list[Result], *, details: bool) -> None:
     facts = reading.facts
-    typer.echo(f"Security checkup: {sanitize(facts.windows.describe())}")
+    typer.echo(f"Security checkup: {sanitize(facts.describe())}")
+    windows = facts.system is System.WINDOWS
     if reading.source == "service":
-        typer.echo(
-            f"Read by the Prohori service (as SYSTEM, with your settings) at "
-            f"{sanitize(reading.checked_at)}."
-        )
+        who = "SYSTEM, with your settings" if windows else "root"
+        typer.echo(f"Read by the Prohori service (as {who}) at {sanitize(reading.checked_at)}.")
     admin_needed = sum(r.status is Status.NEEDS_ADMIN for r in results)
     if admin_needed:
         typer.echo(
             f"Not run as administrator: {admin_needed} check(s) need an administrator prompt "
             "to read."
+            if windows
+            else f"Not run as root: {admin_needed} check(s) can be read by root only (sudo)."
         )
     title_width = max(len(r.title) for r in results) + 2
     for area in Area:
@@ -205,16 +219,17 @@ def checkup_command(
         OutputFormat, typer.Option("--format", "-f", help="Output format.")
     ] = OutputFormat.TABLE,
 ) -> None:
-    """Check which Windows protections are on: antivirus, firewall, device security, updates,
+    """Check which protections of this PC are on: antivirus, firewall, device security, updates,
     remote access and logging. Read-only; nothing is changed. Asks the Prohori service when it
     runs (it reads everything, as SYSTEM)."""
     if ctx.invoked_subcommand is not None:
         return
+    known = [c.id for c in checks_for(this_system())]
     if list_checks:
-        for check_id in CHECK_IDS:
+        for check_id in known:
             typer.echo(check_id)
         return
-    unknown = sorted(set(check or ()) - set(CHECK_IDS))
+    unknown = sorted(set(check or ()) - set(known))
     if unknown:
         typer.echo(
             f"error: no check named {', '.join(unknown)}; see `prohori checkup --list`", err=True
@@ -230,6 +245,7 @@ def checkup_command(
                 {
                     "checked_at": reading.checked_at,
                     "source": reading.source,
+                    "system": {"kind": facts.system.value, "name": facts.describe()},
                     "windows": {
                         "product": facts.windows.product,
                         "edition": facts.windows.edition,
@@ -331,6 +347,12 @@ def fix_command(
 ) -> None:
     """Fix what the checkup found, or undo a fix. Each fix runs in the Prohori service behind
     the administrator prompt, records what it changes first, and can be undone."""
+    if this_system() is not System.WINDOWS:
+        typer.echo(
+            "error: Prohori makes these changes on Windows only; `prohori checkup` says what to do",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.USAGE)
     if list_fixes or fix_id is None:
         _list_fixes(service_cli.connect_service(), output)
         return

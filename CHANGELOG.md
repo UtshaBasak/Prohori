@@ -22,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Live events of Linux (ADR-0148): program starts from the kernel, sign-ins and `sudo` from the journal. Forged journal entries do not count.
 - The service on Linux (ADR-0149): `sudo prohori service install` from an environment that belongs to root; systemd runs it, and only root and you
   may ask it.
+- `prohori checkup` on Linux (18 checks) and macOS (9 checks), read-only (ADR-0150). The service on Linux runs it every day.
 
 ### Fixed
 

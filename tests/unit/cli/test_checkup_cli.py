@@ -3,7 +3,6 @@
 """``prohori checkup`` with scripted facts: the PC running the tests is never read (R8)."""
 
 import json
-import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -15,7 +14,7 @@ from prohori.cli import app
 from prohori.cli import checkup as checkup_cli
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
-from prohori.endpoint.checkup import CHECK_IDS, Facts
+from prohori.endpoint.checkup import CHECK_IDS, Facts, System, run_checks
 from prohori.endpoint.checkup import checks as c
 from prohori.endpoint.service import LoopbackClient
 from prohori.endpoint.service.layout import ServiceState
@@ -114,11 +113,38 @@ def test_state_text_from_the_pc_is_sanitized(scripted: list[Facts]) -> None:
     assert "protected by Evil" in done.output
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the checkup runs on Windows")
-def test_other_systems_are_told_it_is_for_windows() -> None:
+def test_linux_has_checks_of_its_own(
+    scripted: list[Facts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checkup_cli, "this_system", lambda: System.LINUX)
+    scripted[0] = Facts({"aslr": "0\n"}, system=System.LINUX, name="Ubuntu 24.04 LTS")
     done = runner.invoke(app, ["checkup"])
-    assert done.exit_code == ExitCode.USAGE
-    assert "runs on Windows only" in done.output
+    assert done.exit_code == 0, done.output
+    assert "Ubuntu 24.04 LTS" in done.output
+    assert "Random memory layout: off" in done.output
+    assert "prohori checkup fix" not in done.output
+    data = json.loads(runner.invoke(app, ["checkup", "-f", "json"]).output)
+    assert data["system"] == {"kind": "linux", "name": "Ubuntu 24.04 LTS"}
+    assert "linux-firewall" in runner.invoke(app, ["checkup", "--list"]).output
+    assert runner.invoke(app, ["checkup", "-c", "smb1"]).exit_code == ExitCode.USAGE
+    fix = runner.invoke(app, ["checkup", "fix", "linux-firewall"])
+    assert fix.exit_code == ExitCode.USAGE
+    assert "on Windows only" in fix.output
+
+
+def test_the_linux_services_answer_is_read_back() -> None:
+    latest = {
+        "windows_info": facts().windows.as_dict(),
+        "windows": "Ubuntu 24.04 LTS",
+        "system": "linux",
+        "elevated": True,
+        "time": "2026-12-24T09:00:00+00:00",
+        "results": [r.as_dict() for r in run_checks(Facts({}, system=System.LINUX))],
+    }
+    reading = checkup_cli._reading_of(latest)
+    assert reading is not None
+    assert reading.facts.describe() == "Ubuntu 24.04 LTS"
+    assert checkup_cli._reading_of({**latest, "system": "amiga"}) is None
 
 
 # ---------------------------------------------------------------- fixes (step 47b)
