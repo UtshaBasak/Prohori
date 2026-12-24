@@ -35,6 +35,7 @@ vault:                          # protected copies of folders; none are copied u
   keep_days: 14
   max_total_gb: 5
   max_file_mb: 100
+audit: {}                       # e.g. {copy_to: 'E:\Prohori-copy'}: a second place for the log's state
 messages:                       # windows on your screen (these are the defaults)
   screen: true
   alerts: critical              # lowest severity told when nothing was done, or none
@@ -51,6 +52,7 @@ guard:                          # the AI-agent guard's limits (these are the def
     keep_days: 14
   secrets:                      # keys in agent traffic: sending them is refused
     allow_paths: []             # where fake keys are expected, e.g. "*/tests/fixtures/*"
+  budget: {}                    # limits for one session, e.g. {changes: 500, tokens: 2000000}
   mcp: []                       # MCP tool allow-lists, e.g.
                                 # - {server: files, tool: read_file, paths: ["C:/work"]}
                                 # - {server: web, hosts: ["*.example.com"]}

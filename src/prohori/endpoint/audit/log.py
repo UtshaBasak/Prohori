@@ -25,6 +25,7 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -135,6 +136,19 @@ def fsync_directory(directory: Path) -> None:
             os.close(fd)
 
 
+def write_new(path: Path, data: bytes) -> None:
+    """Replace ``path`` in a folder others may write to: the file beside it is made new, so that a
+    link somebody left under its name is never followed."""
+    temporary = path.with_name(f"{path.name}.{secrets.token_hex(4)}.tmp")
+    with temporary.open("xb") as handle:
+        handle.write(data)
+    try:
+        moving.replace(temporary, path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def write_atomic(path: Path, data: bytes, *, fsync: bool = True) -> None:
     """Replace ``path`` with ``data`` so a reader sees the old file or the new one, never half.
 
@@ -243,6 +257,13 @@ class AuditLog:
         self.fsync = fsync
         #: Told of every record after it was written.
         self.listener: Callable[[AuditRecord], None] | None = None
+        #: One more folder for the signed state, on another disk or synced (step 81b). Unlike
+        #: ``copy_dir`` it may be missing: a stick is not always plugged in.
+        self.second_copy: Path | None = None
+        #: Whether ``second_copy`` may be written to now; the service refuses links on the way.
+        self.second_allowed: Callable[[Path], bool] = lambda _folder: True
+        #: What became of the last copy: "written", or why not.
+        self.second_state: str | None = None
         self.key = keys.get_or_create() if keys is not None else None
         directory.mkdir(parents=True, exist_ok=True)
         self._lock_handle = (directory / LOCK).open("a+b")
@@ -342,6 +363,23 @@ class AuditLog:
         self._write_head(when)
         return AuditRecord(seq, when, kind, data, fields["prev"], line)
 
+    def copy_second(self, time: str | None = None) -> None:
+        """Copy the signed state to :attr:`second_copy`; a failure is kept, never raised."""
+        folder = self.second_copy
+        if folder is None:
+            self.second_state = None
+            return
+        try:
+            if not folder.is_dir():
+                self.second_state = "the folder is not there"
+            elif not self.second_allowed(folder):
+                self.second_state = "a link leads to the folder"
+            else:
+                write_new(folder / HEAD, self._head(time or _time(self.clock())))
+                self.second_state = "written"
+        except OSError as error:
+            self.second_state = f"not written: {type(error).__name__}"
+
     def _head(self, time: str) -> bytes:
         head: dict[str, Any] = {
             "format": HEAD_FORMAT,
@@ -376,6 +414,7 @@ class AuditLog:
         if self.copy_dir is not None:
             self.copy_dir.mkdir(parents=True, exist_ok=True)
             write_atomic(self.copy_dir / HEAD, self._head(time), fsync=self.fsync)
+        self.copy_second(time)
         return record
 
     def rotate(self) -> None:

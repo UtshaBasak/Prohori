@@ -323,6 +323,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules, PRH-SPY-001 to 003, PRH-STORY-001 and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `audit` | `copy_to`: a [second folder](#a-second-folder-for-the-logs-state) for the signed state of the audit log. |
 | `messages` | [Windows on your screen](#messages-on-your-screen): `screen`, `alerts`, `per_hour`, `send`, `weekly`. |
 | `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
@@ -529,6 +530,18 @@ a copied log offline, not a program running as you. Someone with
 administrator rights can delete the whole log, its head and the key: the copy in a second folder
 and the service's heartbeat are what make that visible, not prevent it. Records written after
 the last copy can be removed along with the head without the copy noticing.
+
+### A second folder for the log's state
+
+```yaml
+audit:
+  copy_to: 'E:\Prohori-copy'     # on another disk, a stick or a synced folder; it must exist
+```
+
+Who becomes administrator can delete the log and the copy of its state on the same disk. With `copy_to`, the service also writes the signed state to a folder
+of yours, about every hour and whenever the policy is read. The daily check compares the log with it while the folder is there, and
+`prohori audit verify --copy E:\Prohori-copy` does so by hand, also on another PC. It holds one small file without names or events. `prohori service status` says
+whether the last copy was written; a stick that is not plugged in is no error. The service follows no links on the way to it.
 
 ## The response engine
 
@@ -973,6 +986,7 @@ Each check gives one status:
 | Kernel DMA protection | `kernel-dma` | Device security | low | no (advice only) |
 | Drive encryption | `device-encryption` | Device security | medium | no (advice only) |
 | Sign-in after sleep | `sign-in-after-sleep` | Device security | medium | no (advice only) |
+| Limits for containers (WSL, Docker Desktop) | `container-limits` | Device security | low | no (advice only) |
 | Windows Update | `windows-update` | Updates and accounts | high | no (advice only) |
 | User Account Control | `uac` | Updates and accounts | high | yes, after a restart |
 | Everyday account | `local-admin` | Updates and accounts | low | no (advice only) |
@@ -1023,6 +1037,9 @@ suggested only where Windows can turn it back on without a reset (24H2 and 25H2 
 Unit tests never read the PC running them; the live job reads a GitHub Windows runner.
 
 ### In the service
+
+`prohori service look-now` has the service take its regular looks at once: the checkup, your agents' files, browser extensions, what starts by itself, drivers, devices
+and the network.
 
 The service runs the checkup a few minutes after it starts and again whenever a day has passed
 since its last run, on a thread of its own so events go on being evaluated (ADR-0074). It reads
@@ -1341,6 +1358,23 @@ staged: 1 staging(s), 1.8 KiB
 - Wildcards are expanded the way the shell would (bash leaves out names starting with a dot,
   PowerShell does not), up to 500 paths; a longer list, a cmd `del /s *.tmp` or anything else
   is asked about without a rewrite.
+
+### Limits for a session
+
+```yaml
+guard:
+  budget:
+    changes: 500        # changing calls one session may make
+    tokens: 2000000     # tokens one session may use
+```
+
+Both are off until you set them. A session over its limit is paused, as by the [velocity breaker](#the-velocity-breaker): over `changes` its changing calls are
+refused, over `tokens` every call, since only that ends the spending. `prohori guard resume SESSION` at your own terminal gives it as much again.
+
+- **Tokens are read from the record Claude Code keeps** of the session: input, output and what is written to the cache. What is read from the cache costs a small
+  part of that and is not counted. Prohori takes only the numbers out of the record, on your PC.
+- **It is no bill.** Prices change and differ by model, so there is no limit in money; set one with your provider as well.
+- **Subagents** keep records of their own, which are not counted. Other agents than Claude Code name no record; for them only `changes` counts.
 
 ### The velocity breaker
 

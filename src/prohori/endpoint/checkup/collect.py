@@ -9,6 +9,7 @@ interprets those answers is here.
 
 import base64
 import json
+import re
 from collections.abc import Mapping
 from datetime import datetime
 from importlib import resources
@@ -150,3 +151,23 @@ def _update(section: object, now: datetime) -> dict[str, Any] | None:
     except ValueError:
         return {"days": None}
     return {"days": max(0, (now - when).days), "last": when.isoformat()}
+
+
+def parse_wslconfig(text: str) -> dict[str, str]:
+    """``memory`` and ``processors`` of the ``[wsl2]`` part; what is not a size or a number is left
+    out, since WSL then takes its own default as well."""
+    found: dict[str, str] = {}
+    section = ""
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].strip().casefold()
+            continue
+        name, _, value = (part.strip() for part in line.partition("="))
+        if section != "wsl2":
+            continue
+        good = {"memory": r"[1-9]\d{0,9}\s*[KMGT]?B?", "processors": r"[1-9]\d{0,3}"}
+        pattern = good.get(name.casefold())
+        if pattern is not None and re.fullmatch(pattern, value, re.IGNORECASE):
+            found[name.casefold()] = value
+    return found

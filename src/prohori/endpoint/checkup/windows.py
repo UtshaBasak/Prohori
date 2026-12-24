@@ -25,6 +25,7 @@ live test (``tests_live/test_checkup_live.py``) reads a GitHub Windows runner.
 import contextlib
 import ctypes
 import ctypes.wintypes
+import os
 import subprocess
 import sys
 import uuid
@@ -47,6 +48,7 @@ from prohori.endpoint.checkup.collect import (
     encoded_command,
     facts_from_probe,
     parse_probe_output,
+    parse_wslconfig,
     probe_script,
     split_registry_path,
     windows_version,
@@ -209,6 +211,29 @@ def sign_in_after_sleep() -> dict[str, bool] | Unreadable:
         free(plan)
 
 
+_PROFILES = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList"
+
+
+def wsl_limits(user_sid: str | None) -> dict[str, str] | Unreadable:
+    """``memory`` and ``processors`` from the user's ``.wslconfig``, as written there."""
+    _guard()
+    home = Path.home()
+    if user_sid is not None:
+        found = read_registry([f"HKLM\\{_PROFILES}\\{user_sid}\\ProfileImagePath"])
+        (value,) = found.values()
+        if not isinstance(value, str):
+            return Unreadable(Reason.FAILED, "the profile folder is not known")
+        home = Path(os.path.expandvars(value))
+    try:
+        with (home / ".wslconfig").open("rb") as file:
+            text = file.read(64 * 1024).decode("utf-8-sig", errors="replace")
+    except FileNotFoundError:
+        return {}
+    except OSError as error:
+        return Unreadable(Reason.FAILED, str(error.strerror)[:200])
+    return parse_wslconfig(text)
+
+
 def _administrators_sid() -> Any:  # noqa: ANN401 - a PySID
     return win32security.CreateWellKnownSid(win32security.WinBuiltinAdministratorsSid, None)
 
@@ -300,6 +325,7 @@ def collect(*, now: datetime | None = None, user_sid: str | None = None) -> Fact
     values.update(run_probe(now))
     values["dma"] = kernel_dma()
     values["sleep.sign_in"] = sign_in_after_sleep()
+    values["wsl.limits"] = wsl_limits(user_sid)
     values["user.is_admin"] = user_is_admin(user_sid)
     values["doh.interfaces"] = doh_servers()
     values["audit.process_creation"] = process_creation_audit(elevated)

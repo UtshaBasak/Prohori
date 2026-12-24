@@ -62,6 +62,7 @@ def hardened() -> dict[str, Any]:
         c.REG_CMDLINE: 1,
         c.REG_AUTORUN_TYPES[0]: 0xFF,
         c.REG_DOH_POLICY: 3,
+        c.REG_WSL: "{1}",
         c.REG_SECURITY_LOG_SIZE: 256 * 1024 * 1024,
     }
     values: dict[str, Any] = {f"reg:{k}": v for k, v in reg.items()}
@@ -96,6 +97,7 @@ def hardened() -> dict[str, Any]:
             "feature.MicrosoftWindowsPowerShellV2Root": "DisabledWithPayloadRemoved",
             "dma": True,
             "sleep.sign_in": {"plugged_in": True, "battery": True},
+            "wsl.limits": {"memory": "4GB", "processors": "2"},
             "user.is_admin": False,
             "doh.interfaces": 0,
             "audit.process_creation": True,
@@ -258,6 +260,16 @@ def test_check_ids_are_unique_and_registry_paths_are_valid() -> None:
         ("sign-in-after-sleep", {reg(c.REG_DELAY_LOCK): 0}, Status.OK, "asked for"),
         ("sign-in-after-sleep", {"sleep.sign_in": FAILED}, Status.UNKNOWN, ""),
         ("sign-in-after-sleep", {"sleep.sign_in": None}, Status.UNKNOWN, "not reported"),
+        ("container-limits", {reg(c.REG_WSL): None}, Status.NOT_APPLICABLE, "no containers"),
+        ("container-limits", {reg(c.REG_WSL): "{1}"}, Status.OK, "4GB of memory and 2"),
+        (
+            "container-limits",
+            {reg(c.REG_WSL): "{1}", "wsl.limits": {"processors": ""}},
+            Status.WEAK,
+            "for processors",
+        ),
+        ("container-limits", {"wsl.limits": {"memory": "", "processors": ""}}, Status.WEAK, "and"),
+        ("container-limits", {"wsl.limits": FAILED}, Status.UNKNOWN, ""),
         ("device-encryption", {"bitlocker": {"protection": "off"}}, Status.WEAK, "off"),
         ("device-encryption", {"bitlocker": {"protection": "suspended"}}, Status.WEAK, "suspended"),
         ("device-encryption", {"bitlocker": {"protection": "encrypting"}}, Status.OK, "encrypting"),

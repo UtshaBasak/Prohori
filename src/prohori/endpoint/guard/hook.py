@@ -83,7 +83,7 @@ from prohori.endpoint.guard.sessionlog import SessionLog
 from prohori.endpoint.guard.settings import DEFAULT_SETTINGS, GuardSettings
 from prohori.endpoint.guard.shell import Shell
 from prohori.endpoint.guard.snapshot import AfterContent, Limits, Snapshot, SnapshotStore
-from prohori.endpoint.guard.state import Breaker, BreakerBusyError, BreakerResetError
+from prohori.endpoint.guard.state import Breaker, BreakerBusyError, BreakerResetError, Budget
 
 if TYPE_CHECKING:
     from prohori.endpoint.policy import Policy
@@ -248,7 +248,7 @@ def judge(
     names = packages.check(tool_name, tool_input, ctx.settings)
     if names:
         decision = combine([*decision.findings, *names], decision.changes)
-    decision, paused = _breaker(ctx, session, decision)
+    decision, paused = _breaker(ctx, session, decision, _transcript(payload))
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
         _report(ctx, payload, refused, None, Verdict.DENY, hosts)
@@ -290,23 +290,35 @@ def judge(
     return Judged(verdict, f"{reason} [{checks}]", staged)
 
 
-def _breaker(ctx: Context, session: str, decision: Decision) -> tuple[Decision, str | None]:
+def _transcript(payload: Mapping[str, Any]) -> Path | None:
+    """The record Claude Code keeps of this session, if it names one."""
+    named = payload.get("transcript_path")
+    if not isinstance(named, str) or not named.endswith(".jsonl"):
+        return None
+    path = Path(named)
+    return path if path.is_absolute() else None
+
+
+def _breaker(
+    ctx: Context, session: str, decision: Decision, transcript: Path | None = None
+) -> tuple[Decision, str | None]:
     """Count a changing call; the refusal to give when the session is paused."""
     if ctx.breaker is None:
         return decision, None
     counts = decision.changes and decision.verdict is not Verdict.DENY
     try:
-        pause = ctx.breaker.check(session, counts)
+        pause = ctx.breaker.check(session, counts, transcript=transcript)
     except BreakerBusyError:
         extra = "the velocity breaker's record was busy, so this call could not be counted"
         return _add(decision, extra), None
     except BreakerResetError:
         extra = "the velocity breaker's record could not be read and was started again"
         return _add(decision, extra), None
-    if pause is None or not decision.changes:
+    if pause is None or not (decision.changes or pause.everything):
         return decision, None
+    what = "everything it does" if pause.everything else "its changes"
     reason = (
-        f"this agent session is paused ({pause.reason}), so Prohori refuses its changes. "
+        f"this agent session is paused ({pause.reason}), so Prohori refuses {what}. "
         f"Tell the user; they can check what happened and run "
         f"`prohori guard resume {session}` at their own terminal [{Check.PAUSED.value}]"
     )
@@ -706,6 +718,7 @@ def breaker_for(settings: GuardSettings) -> Breaker:
         staging.default_root() / "breaker.db",
         settings.velocity_actions,
         settings.velocity_window_seconds,
+        Budget(settings.budget_changes, settings.budget_tokens),
     )
 
 
@@ -747,6 +760,8 @@ def settings_from_policy(policy: "Policy") -> GuardSettings:
         packages_online=policy.guard_packages_online,
         links_mode=policy.guard_links_mode,
         links_allow=policy.guard_links_allow,
+        budget_changes=policy.guard_budget_changes,
+        budget_tokens=policy.guard_budget_tokens,
     )
 
 

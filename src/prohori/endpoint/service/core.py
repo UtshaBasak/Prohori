@@ -59,7 +59,7 @@ from prohori.endpoint import stories, tally
 from prohori.endpoint.attribution import Attribution, FolderSnapshots
 from prohori.endpoint.attribution.firewall import AgentFirewall
 from prohori.endpoint.audit import AuditLog, AuditRecord, read_records
-from prohori.endpoint.audit.log import write_atomic
+from prohori.endpoint.audit.log import HEAD, write_atomic
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
@@ -299,6 +299,10 @@ class ServiceCore:
                 lambda data: self.audit.append("agent_network", data),
             )
         self._set_snapshots(policy)
+        audit.second_allowed = lambda folder: (
+            not machine.crosses_link(root(str(folder)), str(folder))
+        )
+        self._set_copy(policy)
         self._last_refresh = machine.now()
         self._seed_due = False
         self._listing: threading.Thread | None = None
@@ -563,7 +567,21 @@ class ServiceCore:
         return tuple(runs for runs in every if runs is not None)
 
     def _verify_audit(self) -> Report:
-        return verify(self.audit.directory, key=self.audit.key, copy_dir=self.audit.copy_dir)
+        """Also against the second copy, when its folder is there: who can change the log and the
+        first copy may not reach the other disk."""
+        audit = self.audit
+        report = verify(audit.directory, key=audit.key, copy_dir=audit.copy_dir)
+        second = audit.second_copy
+        if not report.ok or second is None or not (second / HEAD).is_file():
+            return report
+        return verify(audit.directory, key=audit.key, copy_dir=second)
+
+    def _set_copy(self, policy: Policy) -> None:
+        wanted = Path(policy.audit_copy) if policy.audit_copy else None
+        if wanted == self.audit.second_copy:
+            return
+        self.audit.second_copy = wanted
+        self.audit.copy_second()
 
     def wait_for_fixes(self, timeout: float) -> None:
         """Let a running fix finish before the service stops (not under the core's lock: the
@@ -854,6 +872,7 @@ class ServiceCore:
         self._set_snapshots(policy)
         if self.remote is not None:
             self.remote.load()
+        self._set_copy(policy)
         self.audit.append("note", {"event": "policy reloaded", "mode": policy.mode.value})
         self.feed(self.self_watch.policy_read(policy))
         return {"reloaded": True, "mode": policy.mode.value, "problems": []}
@@ -933,6 +952,11 @@ class ServiceCore:
             "journal_problems": list(self.engine.journal_problems),
             "last_gap": self.gap.as_dict() if self.gap else None,
             "audit_seq": self.audit.seq,
+            "audit_copy": (
+                {"folder": str(self.audit.second_copy), "state": self.audit.second_state}
+                if self.audit.second_copy is not None
+                else None
+            ),
             "events": counts.events,
             "alerts": counts.alerts,
             "events_lost": counts.lost,
@@ -1201,6 +1225,22 @@ def _cmd_extensions_run(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # n
         raise CommandError(ErrorCode.FAILED, str(error)) from None
 
 
+def _cmd_look_now(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    """Take every look that is due by itself later. Each kind at most twice a minute."""
+    rows = []
+    for runs in core._looks:
+        if runs is core.quota_watch or runs is core.vault_watch:
+            continue  # the one looks every few seconds, the other copies whole folders
+        what = "the security checkup" if isinstance(runs, Checkups) else runs.what
+        try:
+            runs.request()
+        except (LookBusyError, checkup_runs.BusyError) as error:
+            rows.append({"what": what, "started": False, "detail": str(error)})
+        else:
+            rows.append({"what": what, "started": True, "detail": ""})
+    return rows
+
+
 def _cmd_startup(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     if core.startup_watch is None:
         raise CommandError(ErrorCode.FAILED, "this service does not look at what starts by itself")
@@ -1286,6 +1326,7 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "downloads": (_cmd_downloads, False),
     "vault": (_cmd_vault, False),
     "startup": (_cmd_startup, False),
+    "look_now": (_cmd_look_now, False),
     "stories": (_cmd_stories, False),
     "summary": (_cmd_summary, False),
     "alerts": (_cmd_alerts, False),

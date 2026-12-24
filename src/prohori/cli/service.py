@@ -224,6 +224,10 @@ def status_command(
         typer.echo(f"  policy problem (the previous policy stays in force): {sanitize(problem)}")
     for problem in status.get("journal_problems") or []:
         typer.echo(f"  audit log problem: {sanitize(problem)}")
+    copy = status.get("audit_copy")
+    if isinstance(copy, dict):
+        where = f"{copy.get('folder')}: {copy.get('state')}"
+        typer.echo(f"  Second copy of the audit log's state: {sanitize(where)}")
     _echo_checkup(status)
     _echo_agent_files(status)
     _echo_extensions(status)
@@ -492,6 +496,24 @@ def stop_command(yes: YesOption = False) -> None:
     typer.echo("While the service is stopped, nothing watches this PC.")
     _confirm("Stop the Prohori service?", yes)
     _admin(executable, ["--admin", "stop"], "The Prohori service is stopped.")
+
+
+@service_app.command("look-now")
+def look_now_command() -> None:
+    """Have the service look now instead of later: at the security settings, your agents' files, the
+    browser extensions, what starts by itself, drivers, devices and the network. What it finds
+    becomes an alert; `service status` and `story list` show it a moment later."""
+    client = connect_service()
+    if client is None:
+        typer.echo(f"error: {NOT_RUNNING}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    answer = send(client, "look_now")
+    if not answer.ok:
+        typer.echo(f"error: {sanitize(answer.message)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    for row in answer.result:
+        said = "looking" if row["started"] else sanitize(str(row["detail"]))
+        typer.echo(f"  {sanitize(str(row['what']))}: {said}")
 
 
 @service_app.command("test-message")
