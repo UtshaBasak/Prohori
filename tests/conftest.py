@@ -144,6 +144,9 @@ def no_real_camera_notes(monkeypatch: pytest.MonkeyPatch) -> None:
     from prohori.endpoint import senses
 
     monkeypatch.setattr(senses, "READ_BLOCKED", True)
+    from prohori.endpoint import netstate
+
+    monkeypatch.setattr(netstate, "READ_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

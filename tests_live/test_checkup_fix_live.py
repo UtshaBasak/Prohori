@@ -383,3 +383,62 @@ def test_an_unknown_program_at_the_microphone_is_alerted(service: dict[str, Any]
     finally:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, rf"{base}\{name}")
         shutil.rmtree(folder, ignore_errors=True)
+
+
+#: Makes an authority that nobody holds a key of afterwards, trusts it, and tells its thumbprint.
+TRUST = """
+$ErrorActionPreference = 'Stop'
+$where = 'Cert:\\LocalMachine\\My'
+$made = New-SelfSignedCertificate -Subject 'CN=Prohori live test' -CertStoreLocation $where
+$public = [Security.Cryptography.X509Certificates.X509Certificate2]::new($made.RawData)
+$store = [Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalMachine')
+$store.Open('ReadWrite'); $store.Add($public); $store.Close()
+Remove-Item -LiteralPath $made.PSPath -DeleteKey
+$made.Thumbprint
+"""
+DISTRUST = """
+$store = [Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalMachine')
+$store.Open('ReadWrite')
+$ours = @($store.Certificates | Where-Object Subject -eq 'CN=Prohori live test')
+foreach ($one in $ours) { $store.Remove($one) }
+$store.Close()
+"""
+
+
+def test_an_added_authority_is_alerted_and_the_network_is_read(service: dict[str, Any]) -> None:
+    """Step 71a: the reader finds the runner's router, and the installed service tells an authority
+    that was added to those the PC trusts. It is taken out again."""
+    from prohori.endpoint import netstate
+    from prohori.endpoint.audit import read_records
+
+    state = netstate.read()
+    print("router known:", bool(state.router), "hardware known:", bool(state.router_hardware))
+    assert state.router
+    assert state.authorities is not None
+
+    def found() -> list[dict[str, Any]]:
+        records = read_records(DEFAULT_LAYOUT.audit_dir)
+        alerts = [r["data"] for r in records if r["kind"] == "alert"]
+        return [a for a in alerts if a["rule"] == "PRH-LAN-003"]
+
+    def run(script: str) -> str:
+        done = subprocess.run(
+            ["pwsh", "-NoProfile", "-Command", script], capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, done.stderr[-800:]
+        return done.stdout.strip()
+
+    before = len(found())
+    time.sleep(45)  # the service's first look, 30 seconds after its start, is the baseline
+    try:
+        thumbprint = run(TRUST).splitlines()[-1].strip()
+        began = time.monotonic()
+        while len(found()) == before:
+            assert time.monotonic() - began < 90, "no alert"
+            time.sleep(0.5)
+        print(f"alerted {time.monotonic() - began:.0f} s after it was added")
+        now = netstate.read().authorities or {}
+        assert now.get(thumbprint) == "Prohori live test"
+    finally:
+        run(DISTRUST)
+    assert thumbprint not in (netstate.read().authorities or {})

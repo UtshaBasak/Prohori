@@ -167,6 +167,11 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1557": Technique(
         "Adversary-in-the-Middle", ("attack.credential_access", "attack.collection")
     ),
+    "attack.t1557.002": Technique(
+        "ARP Cache Poisoning", ("attack.credential_access", "attack.collection")
+    ),
+    "attack.t1557.004": Technique("Evil Twin", ("attack.credential_access", "attack.collection")),
+    "attack.t1553.004": Technique("Install Root Certificate", ("attack.defense_impairment",)),
     "attack.t1564.003": Technique("Hidden Window", ("attack.stealth",)),
     "attack.t1566.001": Technique("Spearphishing Attachment", ("attack.initial_access",)),
     "attack.t1568.002": Technique("Domain Generation Algorithms", ("attack.command_and_control",)),

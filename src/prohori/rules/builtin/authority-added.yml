@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LAN-003
+title: A certificate authority was added to those your PC trusts
+status: experimental
+severity: medium
+description: >-
+  Somebody added an authority whose certificates this PC trusts from now on. Whoever holds its key can
+  pretend to be any website without a warning. Security programs, companies and tools for
+  developers add one on purpose; so does malware that reads your encrypted connections.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1553.004]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.trust.authority_added
+  condition: seen
+falsepositives:
+  - Antivirus programs that look into encrypted connections
+  - Your company, and tools for developers such as mkcert or Fiddler
+response: runbooks/authority-added.md

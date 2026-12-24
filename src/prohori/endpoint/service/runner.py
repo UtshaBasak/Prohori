@@ -29,6 +29,7 @@ from prohori.endpoint.attribution import Attribution
 from prohori.endpoint.audit import AuditLog, FileKeyStore
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Verify
+from prohori.endpoint.netstate import NetState
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.senses import Use
@@ -218,6 +219,7 @@ def open_core(
     startup_signature: Callable[[str], Signature] | None = None,
     blocked_log: Path | None = None,
     senses: Callable[[], list[Use]] | None = None,
+    network: Callable[[], NetState | None] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -250,6 +252,7 @@ def open_core(
             startup=startup,
             startup_signature=startup_signature,
             senses=senses,
+            network=network,
             blocked_log=BlockedLog(blocked_log, machine.now) if blocked_log else None,
             attribution=Attribution(machine),
         )

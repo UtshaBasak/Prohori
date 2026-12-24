@@ -29,14 +29,14 @@ USED = "prohori.sense.used"
 EVERY = timedelta(seconds=5)
 FIRST_DELAY = timedelta(seconds=20)
 MAX_KNOWN = 2000
-_VERSION = re.compile(r"\d+(?:[._]\d+)+")
+_NUMBER = re.compile(r"\d+")
 _NOBODY = frozenset({Signature.NONE, Signature.BROKEN, Signature.UNTRUSTED})
 
 
 def _key(use: Use) -> str:
-    """Device and program. Version numbers do not count: many programs get a new folder with each
-    update, and would be new every time."""
-    program = _VERSION.sub("*", use.program[:400])
+    """Device and program. Numbers do not count: many programs get a new folder, named after the
+    version, with each update, and would be new every time."""
+    program = _NUMBER.sub("*", use.program[:400])
     return f"{use.sense.value}|{program}".casefold()
 
 

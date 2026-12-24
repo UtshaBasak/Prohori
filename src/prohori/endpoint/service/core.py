@@ -65,6 +65,7 @@ from prohori.endpoint.guard.hook import settings_from_policy
 from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
+from prohori.endpoint.netstate import NetState
 from prohori.endpoint.os import OperatingSystem, OSActionError
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.pipeline import EndpointPath
@@ -84,6 +85,7 @@ from prohori.endpoint.service import (
     agentwatch,
     downloads,
     extensionwatch,
+    netwatch,
     sensewatch,
     startupwatch,
     trust,
@@ -98,6 +100,7 @@ from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.looks import BusyError as LookBusyError
+from prohori.endpoint.service.netwatch import NetWatch
 from prohori.endpoint.service.protocol import (
     PROTOCOL_VERSION,
     Caller,
@@ -184,7 +187,14 @@ class CommandError(Exception):
 
 
 AnyLooks = (
-    Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch | QuotaWatch | SenseWatch
+    Checkups
+    | AgentWatch
+    | ExtensionWatch
+    | StartupWatch
+    | VaultWatch
+    | QuotaWatch
+    | SenseWatch
+    | NetWatch
 )
 
 
@@ -215,6 +225,7 @@ class ServiceCore:
         startup_signature: Callable[[str], Signature] | None = None,
         blocked_log: BlockedLog | None = None,
         senses: Callable[[], list[Use]] | None = None,
+        network: Callable[[], NetState | None] | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -305,6 +316,13 @@ class ServiceCore:
             self.extension_watch.load(read_records(audit.directory))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
+        #: The local network (step 71); ``None`` turns it off.
+        self.net_watch: NetWatch | None = None
+        if network is not None:
+            self.net_watch = NetWatch(
+                network, self._record_network, self.feed, self.lock, machine.now
+            )
+            self.net_watch.load(read_records(audit.directory))
         #: Who uses the camera and microphone (step 70); ``None`` turns it off.
         self.sense_watch: SenseWatch | None = None
         if senses is not None:
@@ -395,6 +413,9 @@ class ServiceCore:
     def _record_startup(self, data: dict[str, Any]) -> str:
         return self.audit.append(startupwatch.RECORD_KIND, data).time
 
+    def _record_network(self, data: dict[str, Any]) -> str:
+        return self.audit.append(netwatch.RECORD_KIND, data).time
+
     def _record_senses(self, data: dict[str, Any]) -> str:
         return self.audit.append(sensewatch.RECORD_KIND, data).time
 
@@ -418,6 +439,7 @@ class ServiceCore:
             self.vault_watch,
             self.quota_watch,
             self.sense_watch,
+            self.net_watch,
         )
         return tuple(runs for runs in every if runs is not None)
 
@@ -519,6 +541,8 @@ class ServiceCore:
         self.quota_watch.tick(now)
         if self.sense_watch is not None:
             self.sense_watch.tick(now)
+        if self.net_watch is not None:
+            self.net_watch.tick(now)
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
         if self.vault_watch is not None:

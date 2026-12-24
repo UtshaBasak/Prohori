@@ -35,7 +35,7 @@ import win32evtlogutil
 import win32service
 import win32serviceutil
 
-from prohori.endpoint import senses
+from prohori.endpoint import netstate, senses
 from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
@@ -178,6 +178,12 @@ def read_senses() -> list[senses.Use]:
     return senses.read(profile.sid) if profile is not None and profile.sid else []
 
 
+def read_network() -> netstate.NetState:
+    """The local network, and the authorities the PC and the installing user trust (read-only)."""
+    profile = installing_profile()
+    return netstate.read(profile.sid if profile is not None else None)
+
+
 def check_again(fix_id: str) -> Status | None:
     """Run one check of the checkup again, as the service sees it, after a fix."""
     try:
@@ -202,6 +208,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             programs=provenance.Files(),
             startup=read_startup,
             senses=read_senses,
+            network=read_network,
             startup_signature=provenance.check_signature,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
         )
