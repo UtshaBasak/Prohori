@@ -18,6 +18,7 @@ the caller must say so.
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from functools import cache
 
 from prohori.enrich.provider import BudgetExhaustedError
 from prohori.enrich.ratelimit import DailyBudget
@@ -81,15 +82,23 @@ def _incident_block(payload: Payload | None) -> str:
     return f"<incident>\n{payload.text}\n</incident>"
 
 
-def rule_runbooks(rule_ids: Sequence[str]) -> list[str]:
-    """Runbook names of the built-in rules among ``rule_ids``."""
+@cache
+def _runbooks() -> dict[str, str]:
+    """The runbook of each built-in rule. Read once: the rules do not change while Prohori runs,
+    and reading them again for every question took most of the time of an answer."""
     from prohori.rules import builtin_rules_dir, load_rules
 
-    names = {}
+    names: dict[str, str] = {}
     for loaded in load_rules([builtin_rules_dir()]):
         rule = loaded.rule
         if rule is not None and rule.meta.response:
             names[rule.meta.id] = rule.meta.response.rsplit("/", 1)[-1].removesuffix(".md")
+    return names
+
+
+def rule_runbooks(rule_ids: Sequence[str]) -> list[str]:
+    """Runbook names of the built-in rules among ``rule_ids``."""
+    names = _runbooks()
     return [names[r] for r in rule_ids if r in names]
 
 
