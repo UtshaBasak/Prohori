@@ -479,7 +479,17 @@ def test_a_declined_prompt_changes_nothing(monkeypatch: pytest.MonkeyPatch, buil
 def test_start_and_stop_run_the_installed_executable(monkeypatch: pytest.MonkeyPatch) -> None:
     admin = Admin(monkeypatch)
     _state(monkeypatch, installed=True, state="stopped")
-    assert runner.invoke(app, ["service", "start"]).exit_code == 0
+    answers = iter([None, None, object()])  # it needs a moment
+    monkeypatch.setattr(service_cli, "connect_service", lambda: next(answers))
+    monkeypatch.setattr("time.sleep", lambda _seconds: None)
+    started = runner.invoke(app, ["service", "start"])
+    assert started.exit_code == 0
+    assert "It is running" in started.stdout
+    monkeypatch.setattr(service_cli, "_wait_for_service", lambda: None)
+    silent = runner.invoke(app, ["service", "start"])
+    assert silent.exit_code == ExitCode.SERVICE_DOWN
+    assert "does not answer yet" in silent.stderr
+    admin.calls.pop()
     stopped = runner.invoke(app, ["service", "stop", "--yes"])
     assert "nothing watches this PC" in stopped.stdout
     assert admin.calls == [
@@ -627,6 +637,7 @@ def test_on_linux_the_environment_itself_is_installed(monkeypatch: pytest.Monkey
     refused = runner.invoke(app, ["service", "install"], input="n\n")
     assert "Nothing changed" in refused.output
     assert calls == []
+    monkeypatch.setattr(service_cli, "connect_service", object)
     done = runner.invoke(app, ["service", "install", "--yes"])
     assert done.exit_code == 0, done.output
     assert calls[0][:3] == ["--admin", "install", "--source"]
