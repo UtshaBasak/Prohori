@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: the commands ransomware really uses are put together in
+# tests/unit/rules/test_process_rules.py, so that no file holds one.
+rule: PRH-RANSOM-001
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  host: ws01.corp.example
+cases:
+  - name: switching Windows' start-up repair off alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: bcdedit.exe}]}
+    events:
+      - {process.name: bcdedit.exe, process.pid: 4242, process.command_line: 'bcdedit /set {current} recoveryenabled no'}
+
+  - name: looking at backups and settings, and making a copy, do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: vssadmin.exe, process.command_line: vssadmin list shadows}
+      - {process.name: wbadmin.exe, process.command_line: wbadmin get versions}
+      - {process.name: wbadmin.exe, process.command_line: 'wbadmin start backup -backupTarget:E: -include:C:'}
+      - {process.name: bcdedit.exe, process.command_line: bcdedit /enum}
+      - {process.name: bcdedit.exe, process.command_line: 'bcdedit /set {current} recoveryenabled yes'}
+      - {event.action: powershell.script_block, script.text: 'Get-CimInstance Win32_ShadowCopy | Format-List'}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-12-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-12-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\bcdedit.exe</Data><Data Name="CommandLine">bcdedit /set {current} recoveryenabled no</Data><Data Name="User">CORP\amina</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Users\amina\tool.exe</Data></EventData></Event>'

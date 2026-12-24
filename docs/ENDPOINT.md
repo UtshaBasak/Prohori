@@ -31,6 +31,7 @@ targets, the policy file and how to recover.
 - [AI-agent guard](#ai-agent-guard)
 - [Browser extensions](#browser-extensions)
 - [Suspicious programs and scripts](#suspicious-programs-and-scripts)
+- [Ransomware](#ransomware)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -2478,6 +2479,25 @@ prohori respond undo act-42     # let it run on (administrator prompt)
   script 1.0 second after the start of its PowerShell (one run each). Prohori adds to Microsoft Defender and does not replace it.
 - **Without Sysmon,** Windows logs command lines and full scripts only when that is switched on; `prohori checkup` says
   whether it is.
+
+## Ransomware
+
+Ransomware destroys the copies of files that Windows keeps before it encrypts anything. PRH-RANSOM-001 (critical) sees the
+commands for that (step 64a, ADR-0121). To freeze such a command:
+
+```yaml
+mode: enforce
+playbooks:
+  - id: ransomware
+    when: {rule: 'PRH-RANSOM-*'}
+    do: [suspend_process]
+    mode: enforce
+```
+
+- **What is frozen is the command,** such as `vssadmin`, a moment after its start. It is often quick enough to finish; the
+  alert then is the warning to act on. The program that started it is named in the alert and runs on.
+- **Backup software** may delete old copies too. Add an `allow` entry that names it (`process.parent.name`).
+- **Keep a backup that is not connected to the PC.** No program can promise to stop ransomware in time.
 
 ## Programs nobody vouches for
 

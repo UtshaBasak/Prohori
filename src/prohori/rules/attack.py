@@ -127,6 +127,7 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1218.010": Technique("Regsvr32", ("attack.stealth",)),
     "attack.t1218.011": Technique("Rundll32", ("attack.stealth",)),
     "attack.t1220": Technique("XSL Script Processing", ("attack.stealth",)),
+    "attack.t1490": Technique("Inhibit System Recovery", ("attack.impact",)),
     "attack.t1499.002": Technique("Service Exhaustion Flood", ("attack.impact",)),
     "attack.t1505.003": Technique("Web Shell", ("attack.persistence",)),
     "attack.t1528": Technique("Steal Application Access Token", ("attack.credential_access",)),

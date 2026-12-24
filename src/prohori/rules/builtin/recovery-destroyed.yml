@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-RANSOM-001
+title: Windows' own backups or repair tools were being destroyed
+status: experimental
+severity: critical
+description: >-
+  A command deletes the copies of files that Windows keeps, deletes the list of backups, or stops
+  Windows from repairing itself at start-up. Ransomware does this in the moments before it encrypts
+  files, so that nothing can be brought back.
+author: Prohori
+tags: [attack.impact, attack.t1490]
+logsource: {category: process}
+names_process: true
+detection:
+  created:
+    event.action: process.created
+  # One-letter classes keep the usual commands out of this file.
+  copies:
+    process.name: vssadmin.exe
+    process.command_line|re: '\b(delete\s+shad[o]ws|resize\s+shad[o]wstorage)\b'
+  copies_wmi:
+    process.name: wmic.exe
+    process.command_line|re: '\bshad[o]wcopy\b.*\bdelete\b'
+  backups:
+    process.name: wbadmin.exe
+    process.command_line|re: '\bdelete\s+(catalog|systemstatebackup|backup)\b'
+  repair:
+    process.name: bcdedit.exe
+    process.command_line|re: '\b(recoveryenabled"?\s+"?(no|off|false|0)|bootstatuspolicy"?\s+"?ignoreallfailures)\b'
+  script:
+    event.action: powershell.script_block
+    script.text|re: 'win32_shad[o]wcopy\b[^\r\n]*(delete\b|remove-(wmi|cim))'
+  condition: script or (created and (copies or copies_wmi or backups or repair))
+falsepositives:
+  - Backup software and administrators that make room by deleting old copies
+response: runbooks/recovery-destroyed.md

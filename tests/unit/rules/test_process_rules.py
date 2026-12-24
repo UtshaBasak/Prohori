@@ -16,6 +16,7 @@ import pytest
 from prohori.endpoint.policy import Action, Outcome, decide, parse_policy
 from prohori.rules import RuleEngine, builtin_rules_dir, compile_rule, load_rules
 from prohori.schema import Alert, Event
+from prohori.schema.event import ScriptInfo
 
 SITE = "https://www.example.com/"
 RULES = [r.rule for r in load_rules([builtin_rules_dir()]) if r.rule is not None]
@@ -163,6 +164,46 @@ def test_the_installer_itself_is_quiet() -> None:
     assert fired(started("powershell.exe", command)) == []
 
 
+RECOVERY = {
+    "copies": ("vssadmin.exe", join("vssadmin de", "lete sha", "dows /all /quiet")),
+    "less room for copies": (
+        "vssadmin.exe",
+        join("vssadmin re", "size sha", "dowstorage /for=c: /on=c: /maxsize=401MB"),
+    ),
+    "copies through WMI": ("WMIC.exe", join("wmic sha", "dowcopy de", "lete")),
+    "the list of backups": ("wbadmin.exe", join("wbadmin de", "lete catalog -quiet")),
+    "start-up errors": (
+        "bcdedit.exe",
+        join("bcdedit /set {default} bootstatus", "policy ignoreall", "failures"),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", RECOVERY)
+def test_destroying_windows_backups_is_seen(name: str) -> None:
+    program, command = RECOVERY[name]
+    raised = [a for a in alerts(started(program, command), RULES) if "RANSOM" in a.detector_id]
+    assert [a.entities["process.pid"] for a in raised] == ["4242"]
+
+
+def test_destroying_windows_backups_by_script_is_seen() -> None:
+    text = join("Get-WmiObject Win32_Sha", "dowcopy | ForEach-Object { $_.De", "lete() }")
+    event = started("powershell.exe", "powershell").model_copy(
+        update={
+            "event": Event.model_validate(
+                {
+                    "timestamp": datetime(2026, 12, 24, tzinfo=UTC),
+                    "log_source": "windows-powershell",
+                    "event": {"action": "powershell.script_block", "category": "process"},
+                    "raw": "x",
+                }
+            ).event,
+            "script": ScriptInfo(text=text),
+        }
+    )
+    assert "PRH-RANSOM-001" in [a.detector_id for a in alerts(event, RULES)]
+
+
 ORDINARY = [
     ("powershell.exe", "powershell -NoProfile -Command Get-Date", "Code.exe"),
     ("cmd.exe", 'cmd.exe /d /s /c "npx playwright"', "node.exe"),
@@ -269,4 +310,5 @@ def test_every_exec_rule_names_its_process() -> None:
         "PRH-PRIV-001",
         "PRH-PRIV-002",
         "PRH-INJ-001",
+        "PRH-RANSOM-001",
     }
