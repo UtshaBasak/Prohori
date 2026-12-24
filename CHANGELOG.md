@@ -47,6 +47,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed without an update) and PRH-BOOT-004 (firmware update or new card).
 - New drivers (ADR-0136): PRH-DRV-002 (nobody vouches for it), PRH-DRV-003 (a known driver has a new signer) and PRH-DRV-004 (the first
   driver of a maker new to the PC). Signatures in Windows' catalogues count.
+- New devices (ADR-0137): PRH-DEV-001 (a keyboard never seen before, for which a policy can lock the screen), PRH-DEV-002 (a card added
+  while the screen was locked) and PRH-DEV-003 (any other new disk, USB network card or card).
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a

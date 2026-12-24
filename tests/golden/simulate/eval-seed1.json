@@ -39,6 +39,9 @@
     "PRH-C2-002",
     "PRH-C2-003",
     "PRH-C2-004",
+    "PRH-DEV-001",
+    "PRH-DEV-002",
+    "PRH-DEV-003",
     "PRH-DRV-001",
     "PRH-DRV-002",
     "PRH-DRV-003",
@@ -448,6 +451,33 @@
           "recall": null
         },
         "PRH-C2-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-003": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -1602,6 +1632,33 @@
           "recall": null
         },
         "PRH-C2-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-003": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2775,6 +2832,33 @@
           "recall": null
         },
         "PRH-C2-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-001": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-002": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-DEV-003": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,

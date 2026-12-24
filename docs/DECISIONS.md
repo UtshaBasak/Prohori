@@ -5576,3 +5576,22 @@ signer changes.
 
 **Consequences.** The first look took 4 seconds for 451 drivers, on a thread of its own, and later ones 0.03 seconds, because only files
 whose size or times changed are checked again.
+
+## ADR-0137: What is plugged in (step 73, part A)
+
+**Context.** A device that pretends to be a keyboard has the rights of whoever is signed in. Windows trusts every keyboard at once, and
+has to: it may be the only one.
+
+**Decision.**
+
+- **Lock, never block.** Refusing a keyboard could lock the owner out. The lock screen stops the typing, and signing in is the
+  answer to "is this yours?".
+- **Only if the policy says so.** Whoever changes desks and docks every day would be annoyed.
+- **Known by maker and product,** not by serial number, which many devices do not have, and not by socket. A dock is learned once.
+- **Nothing in the first minute after the service starts counts as plugged in.** Devices come late when a PC starts, and whoever then
+  signs in with a new keyboard chose it.
+- **Known from the moment it is told,** so that a screen is never locked twice for one keyboard.
+- **Asked every second.** One reading takes 1 millisecond. Windows could also tell the service by itself; that was not needed.
+
+**Consequences.** Up to a second of typing gets through. A device can claim any maker and product; one that copies the keyboard in use
+is not noticed.

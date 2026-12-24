@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-DEV-001
+title: A keyboard this PC has never seen was plugged in
+status: experimental
+severity: medium
+description: >-
+  A device that says it is a keyboard was plugged in while the PC was running. Sticks sold for attacks
+  do this: they type commands within seconds. A real new keyboard, a receiver for one, or a dock
+  looks the same. Told once for each model.
+author: Prohori
+tags: [attack.initial_access, attack.t1200, attack.execution, attack.t1674]
+logsource: {category: device}
+detection:
+  seen:
+    event.action: prohori.device.keyboard
+  condition: seen
+falsepositives:
+  - A new keyboard, a receiver for a wireless one, a docking station
+  - Mice, scanners and security keys that also present themselves as a keyboard
+response: runbooks/keyboard-new.md

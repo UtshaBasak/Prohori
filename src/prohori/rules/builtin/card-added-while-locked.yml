@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-DEV-002
+title: A card was added while the screen was locked
+status: experimental
+severity: high
+description: >-
+  A new device on the PCI bus appeared while nobody was signed in at the screen. Such devices, also
+  through a Thunderbolt or USB4 socket, can read the PC's memory. Somebody may be at the PC.
+author: Prohori
+tags: [attack.initial_access, attack.t1200]
+logsource: {category: device}
+detection:
+  seen:
+    event.action: prohori.device.card_locked
+  condition: seen
+falsepositives:
+  - You plugged in a dock or an external graphics card while the screen was locked
+response: runbooks/card-added-while-locked.md

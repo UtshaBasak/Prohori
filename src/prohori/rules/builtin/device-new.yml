@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-DEV-003
+title: A device was used with this PC for the first time
+status: experimental
+severity: low
+description: >-
+  A disk, a USB network card or a card was plugged in that this PC has not seen before, or a keyboard
+  was added while the PC was off. Told once for each model, so that you can say whether it was you.
+author: Prohori
+tags: [attack.initial_access, attack.t1200, attack.t1091]
+logsource: {category: device}
+detection:
+  seen:
+    event.action: prohori.device.new
+  condition: seen
+falsepositives:
+  - Every new stick, disk, network adapter, dock or graphics card
+response: runbooks/device-new.md

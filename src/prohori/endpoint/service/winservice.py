@@ -35,7 +35,7 @@ import win32evtlogutil
 import win32service
 import win32serviceutil
 
-from prohori.endpoint import bootstate, drivers, netstate, senses
+from prohori.endpoint import bootstate, devices, drivers, netstate, senses
 from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
@@ -211,6 +211,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             network=read_network,
             boot=bootstate.read,
             drivers=drivers.read,
+            devices=devices.read,
             startup_signature=provenance.check_signature,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
         )
