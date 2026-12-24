@@ -6,11 +6,11 @@ keep its **blast radius** small. This page is the design every endpoint feature 
 threats it covers, what it adds to Windows Security, the safety rules for your PC, the speed
 targets, the policy file and how to recover.
 
-> **Status: v1.8.0.** The service watches live Windows
+> **Status: v1.9.0.** The service watches live Windows
 > events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
 > checkup; the response engine acts only under a policy you write. The
 > [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Later
-> defenses arrive in v1.9.0 to v1.12.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
+> defenses arrive in v1.10.0 to v1.12.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -183,11 +183,11 @@ of 50 ms at the 95th percentile; the rest is left for Windows and Sysmon to deli
 loaded:
 
 <!-- endpoint-latency:start -->
-Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-24 with Prohori 1.8.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 132 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
+Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-24 with Prohori 1.9.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 136 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
 
 | p50 | p95 | p99 | Slowest | Target (p95) |
 | ----: | ----: | ----: | --------: | -------------: |
-| 0.61 ms | 0.73 ms | 0.83 ms | 3.17 ms | under 50 ms (meets) |
+| 0.98 ms | 1.38 ms | 2.52 ms | 5.98 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
 ### Measured from start to finish: live drills
@@ -782,7 +782,7 @@ what Windows itself logs, which on a home PC is little ([Live Windows events](#l
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
 2. **Get the build.** Download `prohori-service-windows-x64.zip` from the newest
    [release](https://github.com/UtshaBasak/Prohori/releases) (from v1.3.0), and install the
-   same version of the command line (`pipx install "prohori[endpoint]==1.8.0"`). Unzip it, for example to
+   same version of the command line (`pipx install "prohori[endpoint]==1.9.0"`). Unzip it, for example to
    `Downloads\prohori-service`. A build of unreleased changes is the
    **prohori-service-windows-x64** artifact of the newest successful *Endpoint live (Windows)*
    run of `main`, under the repository's **Actions** tab (kept for 90 days).
