@@ -186,6 +186,19 @@ def test_destroying_windows_backups_is_seen(name: str) -> None:
     assert [a.entities["process.pid"] for a in raised] == ["4242"]
 
 
+MINERS = [
+    join("tool.exe -o strat", "um+tcp://pool.example:3333 -u x"),
+    join("tool.exe --don", "ate-level 1"),
+    join("tool.exe --algo rx", "/0 -o pool.example:443"),
+]
+
+
+@pytest.mark.parametrize("command", MINERS)
+def test_a_miner_is_seen_by_its_options(command: str) -> None:
+    raised = [a for a in alerts(started("tool.exe", command), RULES) if a.detector_id[4:6] == "C2"]
+    assert [a.detector_id for a in raised] == ["PRH-C2-002"]
+
+
 def test_destroying_windows_backups_by_script_is_seen() -> None:
     text = join("Get-WmiObject Win32_Sha", "dowcopy | ForEach-Object { $_.De", "lete() }")
     event = started("powershell.exe", "powershell").model_copy(
@@ -313,4 +326,6 @@ def test_every_exec_rule_names_its_process() -> None:
         "PRH-RANSOM-001",
         "PRH-RANSOM-002",
         "PRH-SPREAD-003",
+        "PRH-C2-001",
+        "PRH-C2-002",
     }

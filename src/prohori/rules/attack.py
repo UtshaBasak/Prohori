@@ -81,6 +81,7 @@ TECHNIQUES: dict[str, Technique] = {
         "Exploitation for Privilege Escalation", ("attack.privilege_escalation",)
     ),
     "attack.t1071": Technique("Application Layer Protocol", ("attack.command_and_control",)),
+    "attack.t1071.001": Technique("Web Protocols", ("attack.command_and_control",)),
     "attack.t1078": Technique(
         "Valid Accounts",
         (
@@ -140,6 +141,8 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1220": Technique("XSL Script Processing", ("attack.stealth",)),
     "attack.t1486": Technique("Data Encrypted for Impact", ("attack.impact",)),
     "attack.t1490": Technique("Inhibit System Recovery", ("attack.impact",)),
+    "attack.t1496.001": Technique("Compute Hijacking", ("attack.impact",)),
+    "attack.t1498.001": Technique("Direct Network Flood", ("attack.impact",)),
     "attack.t1499.002": Technique("Service Exhaustion Flood", ("attack.impact",)),
     "attack.t1505.003": Technique("Web Shell", ("attack.persistence",)),
     "attack.t1528": Technique("Steal Application Access Token", ("attack.credential_access",)),
@@ -160,6 +163,7 @@ TECHNIQUES: dict[str, Technique] = {
     ),
     "attack.t1564.003": Technique("Hidden Window", ("attack.stealth",)),
     "attack.t1566.001": Technique("Spearphishing Attachment", ("attack.initial_access",)),
+    "attack.t1568.002": Technique("Domain Generation Algorithms", ("attack.command_and_control",)),
     "attack.t1570": Technique("Lateral Tool Transfer", ("attack.lateral_movement",)),
     "attack.t1580": Technique("Cloud Infrastructure Discovery", ("attack.discovery",)),
     "attack.t1595": Technique("Active Scanning", ("attack.reconnaissance",)),

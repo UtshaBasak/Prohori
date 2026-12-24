@@ -87,6 +87,7 @@ from prohori.endpoint.service import (
 )
 from prohori.endpoint.service import checkups as checkup_runs
 from prohori.endpoint.service.agentwatch import AgentWatch, Reading
+from prohori.endpoint.service.beacons import Beacons
 from prohori.endpoint.service.checkups import Checkups
 from prohori.endpoint.service.contain import Contain, contain, parse_refs
 from prohori.endpoint.service.downloads import Downloads, Programs
@@ -323,6 +324,8 @@ class ServiceCore:
         #: Downloaded programs without a signature (step 59c); ``None`` turns it off.
         self.downloads: Downloads | None = None
         self.trust: TrustWatch | None = None
+        #: Programs that report at regular times (step 67).
+        self.beacons: Beacons | None = None
         if programs is not None:
             self.downloads = Downloads(
                 programs,
@@ -333,6 +336,7 @@ class ServiceCore:
             self.downloads.load(read_records(audit.directory))
             self.trust = TrustWatch(programs, self.downloads.plain, self._record_programs)
             self.trust.load(read_records(audit.directory))
+            self.beacons = Beacons(programs.signature, self.downloads.plain)
 
     def _record_hardening(self, data: dict[str, Any]) -> str:
         if self.checkups is not None and isinstance(data.get("fix"), str):
@@ -545,6 +549,8 @@ class ServiceCore:
             events = self.downloads.feed(events)
         if self.trust is not None:  # after the downloads, whose tag it reads
             events = self.trust.feed(events)
+        if self.beacons is not None:
+            events = self.beacons.feed(events)
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):
             handled = self.engine.handle(response)

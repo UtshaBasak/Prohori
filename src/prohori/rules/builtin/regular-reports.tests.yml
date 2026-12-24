@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-C2-001
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-beacons
+  event.category: network
+cases:
+  - name: the service's event alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {event.action: prohori.beacon.found, process.pid: 4242, process.name: h.exe}
+  - name: a single connection does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: network.connection, process.pid: 4242}
