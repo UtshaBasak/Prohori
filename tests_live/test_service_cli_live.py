@@ -9,6 +9,7 @@ uninstall runs from the installed executable, which removes its own folder, and 
 after must work. This module runs before ``test_service_live.py`` and leaves nothing behind.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -103,6 +104,24 @@ def test_stop_and_start_through_the_prompt() -> None:
     assert "It is installed (stopped)" in stopped.output
     _invoke("start")
     assert installer.query().state == "running"
+
+
+def test_the_policy_is_reloaded_through_the_prompt() -> None:
+    LAYOUT.policy_file.write_text("version: 1\nmode: ask\n", encoding="utf-8")
+    try:
+        for command in (["policy", "reload"], ["respond", "waiting"], ["respond", "reset-limit"]):
+            done = runner.invoke(app, command)
+            print(done.output)
+            assert done.exit_code == 0, done.output
+        assert json.loads(_invoke("status", "-f", "json"))["mode"] == "ask"
+        LAYOUT.policy_file.write_text("version: nonsense\n", encoding="utf-8")
+        assert runner.invoke(app, ["policy", "reload"]).exit_code != 0
+        assert (
+            json.loads(_invoke("status", "-f", "json"))["mode"] == "ask"
+        )  # the old policy stays in force
+    finally:
+        LAYOUT.policy_file.unlink()
+        assert runner.invoke(app, ["policy", "reload"]).exit_code == 0
 
 
 OLD: dict[str, Path] = {}

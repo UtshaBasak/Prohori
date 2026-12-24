@@ -65,6 +65,12 @@ Both modes share the same core library.
 | `prohori.ml` | Dataset registry, chunked loading, leakage-controlled cleaning, flow models, training, SOC metrics, the cross-dataset test, flow scoring and log anomaly detection |
 | `prohori.pipeline` | Topics and messages, transports (memory, file, Kafka), producers (replay, rotation-aware tailer), consumers (normalise, detect, incidents), DuckDB and PostgreSQL sinks, the warehouse tables and loaders (labels, model results), the lite-mode runner, `serve` for one stage per container and the Docker stack helpers ([PIPELINE.md](PIPELINE.md)); Grafana dashboards are provisioned from `pipeline/grafana/` ([DASHBOARD.md](DASHBOARD.md)); the scheduled jobs (`jobs`: digest, recall gate, enrichment refresh) run as Airflow DAGs from `pipeline/airflow/` ([ORCHESTRATION.md](ORCHESTRATION.md)) |
 | `prohori.llm` | The opt-in LLM analyst: providers (`none`, `mock`, `gemini`, `ollama`, `openai-compatible`), settings, the redacted, fenced allow-list payload, BM25 retrieval over ATT&CK and the runbooks, read-only tools with a call limit, answer validation, `explain` / `ask` with their local fallbacks, and the offline evaluation against recorded answers ([LLM_ANALYST.md](LLM_ANALYST.md)) |
+| `prohori.endpoint` | The defender of a PC: operating system backends, sensors, the low-latency path, policy, responses with their undo, the audit log, the service, the checkup, the AI-agent guard and the MCP proxy ([ENDPOINT.md](ENDPOINT.md)) |
+| `prohori.intel` | Threat-intel blocklists: downloading on request, and reading them offline ([ENRICHMENT.md](ENRICHMENT.md)) |
+| `prohori.supply` | Package names and lockfiles, and what a model file would run when loaded ([SUPPLY_CHAIN.md](SUPPLY_CHAIN.md)) |
+| `prohori.suppress` | Reviewed suppressions and allow-lists ([RULES.md](RULES.md)) |
+| `prohori.team` | Encrypted evidence files of several PCs and the merged report ([TEAM.md](TEAM.md)) |
+| `prohori.runbooks` | What to do about each rule's alert, shipped with the package |
 | `prohori.notify` | Incident notifications: settings, the redacted allow-listed message, the signed webhook, Slack and email channels with bounded retries, and the notifier with its sent-once record and hourly limit ([NOTIFY.md](NOTIFY.md)) |
 
 ## Principles

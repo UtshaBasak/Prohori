@@ -35,7 +35,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell
+from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_name
 
 
 @dataclass(frozen=True)
@@ -453,10 +453,15 @@ def _unique(found: list[Destination]) -> list[Destination]:
 
 
 def _program(name: str, args: list[str], command: Command, by: str) -> list[Destination]:
-    if name in _WEB and command.shell is not Shell.POWERSHELL:
-        return _web(args, by, _CURL_VALUES if name == "curl" else _WGET_VALUES)
-    if name in _PS_WEB or (name in _WEB and command.shell is Shell.POWERSHELL):
-        return _web(args, by, _PS_VALUES, via=frozenset({"-proxy"}))
+    if name in _WEB or name in _PS_WEB:
+        # In PowerShell curl and wget may be the real programs or Invoke-WebRequest: read as both.
+        raw = command_name(command.argv[0]) if command.argv else name
+        found = []
+        if raw in _WEB:
+            found += _web(args, by, _CURL_VALUES if raw == "curl" else _WGET_VALUES)
+        if raw not in _WEB or command.shell is Shell.POWERSHELL:
+            found += _web(args, by, _PS_VALUES, via=frozenset({"-proxy"}))
+        return found
     if name in _URL_ONLY:
         return _found(_urls(args), by)
     if name == "git":

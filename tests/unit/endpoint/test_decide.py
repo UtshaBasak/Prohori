@@ -151,6 +151,7 @@ ALLOW = {
     "expires": "2026-12-31",
 }
 ONEDRIVE = {
+    "process.pid": "6121",
     "process.executable": "C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe",
     "process.signer": "microsoft corporation",
 }
@@ -172,7 +173,7 @@ def test_allow_entry_with_signer_needs_that_signer() -> None:
         playbooks=[_book("p", "*")],
     )
     assert decide(_alert(entities=ONEDRIVE), policy).allow is not None
-    unsigned = {"process.executable": ONEDRIVE["process.executable"]}
+    unsigned = {k: v for k, v in ONEDRIVE.items() if k != "process.signer"}
     assert decide(_alert(entities=unsigned), policy).outcome is Outcome.ENFORCE
     other = {**ONEDRIVE, "process.signer": "Example Ltd"}
     assert decide(_alert(entities=other), policy).outcome is Outcome.ENFORCE
@@ -190,6 +191,15 @@ def test_suppressed_alert_gets_no_actions() -> None:
     decision = decide(_alert(suppression=mark), ENFORCING)
     assert decision.outcome is Outcome.NOTHING
     assert "suppressed by 'lab'" in decision.reasons[0]
+
+
+def test_freezing_needs_the_process_id() -> None:
+    """The program's file alone does not tell which running process is meant."""
+    named = {"process.executable": "C:\\Tools\\x.exe"}
+    book = _book("p", "*", do=["suspend_process", "lower_priority", "block_process_network"])
+    decision = decide(_alert(entities=named), _policy(mode="enforce", playbooks=[book]))
+    assert [a.value for a in decision.actions] == ["block_process_network"]
+    assert [a.value for a, _ in decision.dropped] == ["suspend_process", "lower_priority"]
 
 
 def test_actions_without_a_target_are_dropped() -> None:

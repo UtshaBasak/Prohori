@@ -58,3 +58,23 @@ def test_quarantine_renames_only_unsafe_files(
     assert "not renamed" in runner.invoke(app, args).output  # a file of that name is there
     aside.unlink()
     assert "not renamed" in runner.invoke(app, args).output  # and now there is none to rename
+
+
+def test_a_folder_is_searched_for_model_files(harmless: Path, tmp_path: Path) -> None:
+    inner = tmp_path / "a" / "b"
+    inner.mkdir(parents=True)
+    (inner / "Weights.PT").write_bytes(pickle.dumps({"a": 1}))
+    (inner / "readme.txt").write_text("no model")
+    result = runner.invoke(app, ["model", "scan", str(tmp_path), "-f", "json"])
+    assert result.exit_code == 0, result.output
+    assert len(json.loads(result.output)) == 2
+    (tmp_path / "empty").mkdir()
+    empty = runner.invoke(app, ["model", "scan", str(tmp_path / "empty")])
+    assert "No model files" in empty.output
+
+
+def test_too_many_files_in_a_folder(
+    harmless: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(model, "MAX_FILES", 0)
+    assert runner.invoke(app, ["model", "scan", str(tmp_path)]).exit_code == 2

@@ -32,6 +32,7 @@ SIGNATURE_WORDS = {
 }
 STATE_WORDS = {
     "held": "held",
+    "asked": "waits for your answer",
     "allowed": "you let it run",
     "seen": "alerted, ran on",
     "missed": "started, could not be held",

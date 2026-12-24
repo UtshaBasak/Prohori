@@ -179,6 +179,9 @@ class Control(Protocol):
     def undo(self, action_id: str) -> list[dict[str, Any]]:
         """Ask the running service to take one action back; its result, with ``ok``."""
 
+    def request(self, cmd: str, **args: object) -> list[dict[str, Any]]:
+        """Send the running service another request that needs these rights; its results."""
+
 
 @dataclass
 class Outcome:
@@ -302,6 +305,17 @@ def undo_action(control: Control, action_id: str | None) -> Outcome:
     return _through_service(control, lambda: control.undo(action_id))
 
 
+def answer(control: Control, cmd: str, proposal_id: str | None) -> Outcome:
+    """Say yes (``approve``) or no (``decline``) to a question of the service."""
+    if proposal_id is None or not re.fullmatch(r"prop-\d{1,12}", proposal_id):
+        return Outcome(AdminExit.USAGE, [f"no question {proposal_id!r}"])
+    return _through_service(control, lambda: control.request(cmd, id=proposal_id))
+
+
+#: What needs nothing but the right to ask: the action's name -> the service's request.
+SIMPLE = {"reset-limit": "reset_breaker", "reload-policy": "reload_policy"}
+
+
 def _process(text: str) -> ProcessRef:
     """``PID@TIME``, as :func:`admin_arguments` writes it."""
     pid, _, started = text.partition("@")
@@ -311,7 +325,19 @@ def _process(text: str) -> ProcessRef:
     return ProcessRef(int(pid), moment)
 
 
-ACTIONS = ("install", "start", "stop", "uninstall", "sysmon", "checkup-fix", "contain", "undo")
+ACTIONS = (
+    "install",
+    "start",
+    "stop",
+    "uninstall",
+    "sysmon",
+    "checkup-fix",
+    "contain",
+    "undo",
+    "approve",
+    "decline",
+    *SIMPLE,
+)
 
 
 def parse(argv: Sequence[str]) -> argparse.Namespace:
@@ -362,6 +388,11 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = contain(control, args.what, args.process)
         elif args.action == "undo":
             outcome = undo_action(control, args.id)
+        elif args.action in {"approve", "decline"}:
+            outcome = answer(control, args.action, args.id)
+        elif args.action in SIMPLE:
+            wanted = SIMPLE[args.action]
+            outcome = _through_service(control, lambda: control.request(wanted))
         else:
             outcome = uninstall(control, remove_data=args.remove_data)
     except Exception:

@@ -6,7 +6,7 @@ in :mod:`.checks`. What decides is what the system says, not which distribution 
 
 import re
 
-from prohori.endpoint.checkup.checks import Check, Outcome
+from prohori.endpoint.checkup.check import Check, Outcome
 from prohori.endpoint.checkup.model import Area, Facts, Reason, Risk, Status, Unreadable
 
 UPDATES_OK_DAYS = 14

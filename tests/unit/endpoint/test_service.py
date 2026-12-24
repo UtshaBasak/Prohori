@@ -168,6 +168,8 @@ def test_exactly_the_weakening_commands_need_elevation() -> None:
     elevated = {name for name, (_handler, needs) in COMMANDS.items() if needs}
     assert elevated == {
         "undo",
+        "approve",
+        "decline",
         "release_all",
         "reset_breaker",
         "reload_policy",
@@ -178,7 +180,17 @@ def test_exactly_the_weakening_commands_need_elevation() -> None:
 
 
 @pytest.mark.parametrize(
-    "cmd", ["undo", "contain", "release_all", "reset_breaker", "reload_policy", "stop"]
+    "cmd",
+    [
+        "undo",
+        "approve",
+        "decline",
+        "contain",
+        "release_all",
+        "reset_breaker",
+        "reload_policy",
+        "stop",
+    ],
 )
 def test_an_unelevated_caller_cannot_weaken_protection(rig: Rig, cmd: str) -> None:
     answer = rig.client(USER).send(cmd, id="act-1")

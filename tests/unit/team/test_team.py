@@ -309,10 +309,15 @@ def test_without_the_extra_nothing_is_read(
 
 def test_the_logs_are_read_as_check_pc_does(monkeypatch: pytest.MonkeyPatch) -> None:
     from prohori.cli import check_pc
+    from prohori.endpoint.lookback.places import Places
     from tests.unit.endpoint.test_lookback_logs import FakeHistory
 
     monkeypatch.setattr(check_pc, "open_history", FakeHistory)
+    places = Places(remote_desktop=True, not_read={"scheduled tasks": "access is denied"})
+    monkeypatch.setattr(check_pc, "read_places", lambda: places)
     found = team_cli.read_records(3)
+    assert [f["kind"] for f in found.findings] == ["remote-desktop"]
+    assert [log["log"] for log in found.logs if not log["read"]][-1] == "scheduled tasks"
     assert found.until - found.since == timedelta(days=3)
     assert found.host
     assert found.logs

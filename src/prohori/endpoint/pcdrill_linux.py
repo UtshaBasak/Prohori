@@ -11,7 +11,7 @@ import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
-from prohori.endpoint.pcdrill import Drill, Trace
+from prohori.endpoint.pcdrill_model import Drill, Trace
 
 SHELL = "/bin/sh"
 SLEEP = Path("/usr/bin/sleep")

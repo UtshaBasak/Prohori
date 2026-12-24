@@ -510,7 +510,9 @@ def sent_files(command: Command) -> list[str]:
     args = list(command.argv[1:])
     name = command.name
     found: list[str] = []
-    if name == "curl" and command.shell is not Shell.POWERSHELL:
+    # In PowerShell curl and wget may be the real programs or Invoke-WebRequest: read as both.
+    alias = command.shell is Shell.POWERSHELL and name in ("curl", "wget")
+    if name == "curl":
         for index, arg in enumerate(args):
             value = args[index + 1] if index + 1 < len(args) else ""
             if arg in ("-T", "--upload-file"):
@@ -531,10 +533,6 @@ def sent_files(command: Command) -> list[str]:
         post = _option(args, ("--post-file", "--body-file"))
         if post:
             found.append(post)
-    elif name in ("invoke-restmethod", "invoke-webrequest", "irm", "iwr", "curl"):
-        named, _positional = _ps(args, ("uri", "method", "body", "infile", "outfile", "form"))
-        if "infile" in named:
-            found.append(named["infile"])
     elif name == "gh":
         words = [a for a in args if not a.startswith("-")]
         if words[:2] == ["gist", "create"]:
@@ -544,6 +542,10 @@ def sent_files(command: Command) -> list[str]:
     elif name in ("scp", "rsync"):
         operands = [a for a in args if not a.startswith("-")]
         found.extend(o for o in operands[:-1] if not _remote(o))
+    if alias or name in ("invoke-restmethod", "invoke-webrequest", "irm", "iwr"):
+        named, _positional = _ps(args, ("uri", "method", "body", "infile", "outfile", "form"))
+        if "infile" in named:
+            found.append(named["infile"])
     return [f for f in found if f and f != "-"]
 
 

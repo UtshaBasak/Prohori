@@ -171,6 +171,13 @@ def test_a_fix_is_waited_for(
     assert detail is None or detail in result["detail"]
 
 
+def test_an_answer_about_the_service_itself(control: Control) -> None:
+    control.service.answers["reload_policy"] = [{"reloaded": False, "problems": ["line 3: x"]}]
+    assert control.request("reload_policy") == [{"ok": False, "detail": "line 3: x"}]
+    control.service.answers["reload_policy"] = [{"reloaded": True, "problems": []}]
+    assert control.request("reload_policy") == [{"ok": True, "detail": ""}]
+
+
 def test_a_fix_that_never_ends(control: Control, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(c, "FIX_TIMEOUT", 0)
     control.service.answers["checkup_fix"] = [{"job": 1}]

@@ -15,6 +15,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from prohori.endpoint.guard.settings import McpRule, NetworkRule
+from prohori.endpoint.policy.decide import NEEDS_PID
 from prohori.endpoint.policy.model import (
     Action,
     AllowDocument,
@@ -208,10 +209,15 @@ class PolicyWarning:
 
 
 def policy_warnings(
-    policy: Policy, rule_ids: Iterable[str], today: date | None = None
+    policy: Policy,
+    rule_ids: Iterable[str],
+    today: date | None = None,
+    *,
+    naming: Iterable[str] | None = None,
 ) -> list[PolicyWarning]:
     """Expired allow entries, modes capped by the global mode, kills, and rule names that match
-    no loaded rule (a typo would leave a playbook or an allow entry doing nothing)."""
+    no loaded rule (a typo would leave a playbook or an allow entry doing nothing). ``naming``: the
+    rules whose alerts name a process, without which none can be frozen, ended or slowed down."""
     day = today or utc_today()
     known = sorted(set(rule_ids))
     notes: list[PolicyWarning] = []
@@ -247,6 +253,16 @@ def policy_warnings(
             )
         if not any(book.covers_rule(rule) for rule in known):
             notes.append(PolicyWarning(book.id, f"{book.condition} matches no loaded rule yet"))
+        elif naming is not None and not any(book.covers_rule(rule) for rule in naming):
+            vain = [a.value for a in book.actions if a in NEEDS_PID]
+            if vain:
+                notes.append(
+                    PolicyWarning(
+                        book.id,
+                        f"{', '.join(vain)} cannot be done: no alert of {book.condition} names its "
+                        "process (docs/ENDPOINT.md, playbooks, lists the rules that do)",
+                    )
+                )
     if policy.mode is Mode.ENFORCE:
         notes.append(
             PolicyWarning(

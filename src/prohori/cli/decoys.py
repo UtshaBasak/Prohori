@@ -3,13 +3,14 @@
 """``prohori decoys``: hidden files that give ransomware away (step 64b)."""
 
 import json
+import sys
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from prohori.cli.exit_codes import ExitCode
-from prohori.cli.parse import OutputFormat
+from prohori.cli.parse import ListFormatOption, OutputFormat
 from prohori.endpoint import decoys
 from prohori.endpoint.decoys import State
 from prohori.parsers import sanitize
@@ -40,10 +41,21 @@ def _folders(chosen: list[Path] | None) -> list[Path]:
     return [f for f in folders if f.is_dir()]
 
 
+def on_windows() -> bool:
+    """Replaced in tests."""
+    return sys.platform == "win32"
+
+
 @decoys_app.command("place")
 def place_command(folder: FolderOption = None) -> None:
     """Put two small hidden files into your Desktop, Documents and Pictures. They hold nothing of
     yours. The Prohori service with Sysmon alerts when a program changes or deletes one."""
+    if not on_windows():
+        typer.echo(
+            "error: the service watches decoys on Windows only, so they would protect nothing here",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.USAGE)
     refused = False
     for target in _folders(folder):
         try:
@@ -63,7 +75,9 @@ def place_command(folder: FolderOption = None) -> None:
 
 
 @decoys_app.command("list")
-def list_command(folder: FolderOption = None, output: OutputFormat = OutputFormat.TABLE) -> None:
+def list_command(
+    folder: FolderOption = None, output: ListFormatOption = OutputFormat.TABLE
+) -> None:
     """The decoys and whether they are untouched. Exit code 3 when one was changed."""
     found = decoys.look(_folders(folder))
     if output is OutputFormat.JSON:

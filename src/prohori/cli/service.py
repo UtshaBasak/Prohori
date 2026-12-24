@@ -205,9 +205,14 @@ def status_command(
     typer.echo(_line("mode", status.get("mode")))
     typer.echo(_line("running since", status.get("started")))
     typer.echo(_line("actions in effect", status.get("in_effect")))
-    typer.echo(_line("waiting for you", status.get("proposals")))
+    waiting = status.get("proposals")
+    how = " (see: prohori respond waiting)" if waiting else ""
+    typer.echo(_line("waiting for you", f"{waiting}{how}"))
     if status.get("breaker_tripped"):
-        typer.echo("  Prohori limited itself (too many actions) and asks before acting.")
+        typer.echo(
+            "  Prohori limited itself (too many actions) and asks before acting; "
+            "`prohori respond reset-limit` lets it act again."
+        )
     gap = status.get("last_gap")
     if gap:
         typer.echo(
@@ -375,10 +380,15 @@ def install_command(
     )
     _admin(executable, args, "The Prohori service is installed.")
     if start:
-        if _wait_for_service() is None:
-            typer.echo("warning: the service was installed but does not answer yet", err=True)
-            raise typer.Exit(ExitCode.SERVICE_DOWN)
-        typer.echo("It is running. Check it any time with: prohori service status")
+        _until_it_answers()
+
+
+def _until_it_answers() -> None:
+    """Say that it runs only when it answers: the system calls it running a moment before."""
+    if _wait_for_service() is None:
+        typer.echo("warning: the service was started but does not answer yet", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    typer.echo("It is running. Check it any time with: prohori service status")
 
 
 def on_linux() -> bool:
@@ -401,7 +411,7 @@ def _install_linux(source: Path | None, start: bool, yes: bool) -> None:
     args = admin.admin_arguments("install", source=Path(sys.prefix), start=start)
     _admin(Path(sys.executable), args, "The Prohori service is installed.")
     if start:
-        typer.echo("It is running. Check it any time with: prohori service status")
+        _until_it_answers()
 
 
 def data_dir() -> Path:
@@ -432,7 +442,8 @@ def installed_executable() -> Path:
 def start_command() -> None:
     """Start the installed service (asks for the administrator prompt)."""
     executable = installed_executable()
-    _admin(executable, ["--admin", "start"], "The Prohori service is running.")
+    _admin(executable, ["--admin", "start"], "The Prohori service is started.")
+    _until_it_answers()
 
 
 @service_app.command("stop")

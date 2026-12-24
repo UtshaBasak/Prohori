@@ -115,15 +115,18 @@ class CommonControl(ABC):
 
     def contain(self, what: str, processes: Sequence[ProcessRef]) -> list[dict[str, Any]]:
         named = [{"pid": p.pid, "started": p.started.isoformat()} for p in processes]
-        return self._ask_service("contain", what=what, processes=named)
+        return self.request("contain", what=what, processes=named)
 
     def undo(self, action_id: str) -> list[dict[str, Any]]:
-        return self._ask_service("undo", id=action_id)
+        return self.request("undo", id=action_id)
 
-    def _ask_service(self, cmd: str, **args: object) -> list[dict[str, Any]]:
+    def request(self, cmd: str, **args: object) -> list[dict[str, Any]]:
         answer = self.client().send(cmd, **args)
         if not answer.ok:
             return [{"ok": False, "detail": answer.message}]
+        if isinstance(answer.result, dict):  # one answer about the service itself
+            problems = answer.result.get("problems") or []
+            return [{"ok": not problems, "detail": "; ".join(str(p) for p in problems)}]
         return list(answer.result or [])
 
 

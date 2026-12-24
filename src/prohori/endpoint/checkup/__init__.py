@@ -7,10 +7,10 @@
 read-only). See ADR-0071.
 """
 
+from prohori.endpoint.checkup.check import Check
 from prohori.endpoint.checkup.checks import (
     CHECK_IDS,
     CHECKS,
-    Check,
     checks_for,
     registry_values,
     run_checks,

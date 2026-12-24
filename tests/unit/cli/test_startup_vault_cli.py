@@ -78,5 +78,5 @@ def test_the_state_of_the_vault(result: dict[str, Any], words: str, answer: dict
     assert shown.exit_code == 0
     assert words in shown.output
     assert ("Most files changed" in shown.output) == bool(result.get("mass_change"))
-    found = runner.invoke(app, ["vault", "status", "--output", "json"])
+    found = runner.invoke(app, ["vault", "status", "-f", "json"])
     assert json.loads(found.stdout) == result

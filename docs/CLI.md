@@ -21,12 +21,12 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori simulate SCENARIO`](#prohori-simulate) | Write a labelled attack scenario |
 | [`prohori score FLOWS --model NAME`](#prohori-score) | Score a CSV of network flows with a saved model (`ml` extra) |
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
-| [`prohori policy validate` / `explain`](#prohori-policy) | Check an endpoint policy file and show what it would decide for alerts; nothing is acted on |
+| [`prohori policy validate` / `explain` / `reload`](#prohori-policy) | Check an endpoint policy file, show what it would decide for alerts, and let the service read it again |
 | [`prohori audit verify` / `show`](#prohori-audit) | Check the endpoint audit log and show its records |
-| [`prohori respond list` / `undo` / `release` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, undo it, or get the recovery script |
+| [`prohori respond list` / `waiting` / `approve` / `decline` / `undo` / `release` / `reset-limit` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, answer what it asks, undo it, or get the recovery script |
 | [`prohori service status`](#prohori-service) | Whether the Prohori service is running, in which mode, and what needs attention |
 | [`prohori service install` / `start` / `stop` / `uninstall`](#prohori-service) | Install, start, stop or remove the background service (asks for the administrator prompt) |
-| [`prohori checkup`](#prohori-checkup) | Which Windows protections are on, what each is for and what to do about the rest; read-only |
+| [`prohori checkup`](#prohori-checkup) | Which protections of this PC are on (Windows, Linux, macOS), what each is for and what to do about the rest; read-only |
 | [`prohori checkup fix ID` / `--undo ID`](#prohori-checkup) | Make one fix of the checkup through the service (administrator prompt), or undo it |
 | [`prohori scan FILE...`](#prohori-scan) | Look for hidden instructions aimed at an AI agent in saved pages and files; exit code 3 when found |
 | [`prohori mcp wrap` / `pins` / `approve`](#prohori-mcp) | Run MCP servers behind Prohori's proxy, list their pinned tools, approve a change |
@@ -61,7 +61,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori guard status` / `resume`](#prohori-guard) | The velocity breaker's counted and paused agent sessions; end a pause |
 | [`prohori guard integrity`](#prohori-guard) | The agent's instruction, memory and settings files against their approved copies; approve or restore one |
 | [`prohori guard snapshots` / `show` / `rollback`](#prohori-guard) | The copies taken before agent changes; compare one with now; put it back |
-| `prohori rules list` / `validate` / `test` / `import-sigma` | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
+| [`prohori rules list` / `validate` / `test` / `import-sigma`](#prohori-rules) | Show, check and test detection rules, and convert Sigma rules ([RULES.md](RULES.md#importing-sigma-rules)) |
 | `prohori version` | Version, ATT&CK release and built-in rule set |
 
 ## Formats
@@ -185,6 +185,19 @@ five-minute windows are unusual for the log get `low` alerts with `detector_kind
 robust z-score needs nothing extra; the Isolation Forest needs the `ml` extra and is skipped with a
 note without it. See [ANOMALY.md](ANOMALY.md).
 
+## `prohori rules`
+
+```bash
+prohori rules list [PATH...] [-f table|json]
+prohori rules validate [PATH...] [--suppressions FILE] [-f table|json]
+prohori rules test [PATH...] [-f table|json]
+prohori rules import-sigma PATH... --out DIR
+```
+
+`list` shows the built-in rules or those in PATH, `validate` checks rule files without running them, and `test` runs every rule against the
+positive and negative cases beside it (`<rule>.tests.yml`). Exit codes of `test`: `0` all passed, `1` a rule failed or has no cases, `2` invalid usage.
+How to write rules and cases: [RULES.md](RULES.md).
+
 ## `prohori incidents`
 
 Groups alerts into incidents and prints them, or writes JSON Lines with `-f json`. Options:
@@ -214,6 +227,7 @@ each incident they build. Exit codes: `0` sent or skipped, `1` a delivery or red
 ```bash
 prohori policy validate FILE
 prohori policy explain ALERTS [--policy FILE] [--alert ID] [-f table|json]
+prohori policy reload
 ```
 
 `validate` checks an endpoint policy file and prints every problem with its line and
@@ -221,7 +235,11 @@ field path. `explain` reads one alert, an array or the JSON Lines of `prohori de
 json` (`-` for standard input) and shows, for each alert, which playbook would fire, at
 which mode, which actions, and why; without `--policy` it uses the built-in policy,
 which only observes. Neither acts on anything. Exit codes: `0` valid (warnings such as
-an expired allow entry are printed), `2` an invalid policy or input. See
+an expired allow entry are printed), `2` an invalid policy or input.
+
+`reload` lets the running service read its policy file again; it needs administrator rights. A
+file with mistakes is refused and the old policy stays in force. Exit codes: `0` loaded, `1`
+refused, `3` the service does not run. See
 [ENDPOINT.md](ENDPOINT.md#the-policy-file).
 
 ## `prohori audit`
@@ -238,7 +256,7 @@ extra), and
 with `--copy` the checkpoint copy in a second folder; it reports the first broken link
 with its file, line and the last record that checks out. It only reads the key, never
 creates one. `show` prints the last records (50 by default), optionally of some kinds
-(`open`, `alert`, `decision`, `action`, `undo`, `agent`, `breaker`, `hardening`, `note`,
+(`open`, `alert`, `decision`, `proposal`, `action`, `undo`, `agent`, `breaker`, `hardening`, `note`,
 `checkpoint`, `rotate`, `recovered`). Exit codes: `0` the log checks out (warnings are printed), `1` a
 broken link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
 
@@ -246,20 +264,28 @@ broken link, `2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#the-audit-log).
 
 ```bash
 prohori respond list [--dir DIR] [--all] [--key/--no-key] [-f table|json]
+prohori respond waiting [-f table|json]
+prohori respond approve ID
+prohori respond decline ID
 prohori respond undo ID [--dir DIR]
 prohori respond release --all [--dir DIR]
+prohori respond reset-limit
 prohori respond recovery-script [-o FILE]
 ```
 
-Reads the undo journal in the audit log (`--dir` defaults to `PROHORI_AUDIT_DIR`) and
-lists the actions still in effect, or with `--all` every action, with its state
+Asks the running Prohori service; without one, or with `--dir` (or `PROHORI_AUDIT_DIR`), it reads the undo journal in
+the audit folder. It lists the actions still in effect, or with `--all` every action, with its state
 (`pending`, `active`, `permanent`, `undone`, `failed`, `refused`), target and expiry. It
 checks the log first: if the log is broken it warns that the list cannot be trusted
 (JSON: `journal_trusted: false`). It also says when Prohori limited itself (too many
 actions in a minute). It only reads.
 
+`waiting` lists what Prohori asks you about under `mode: ask`. `approve ID` does it. `decline ID`
+leaves it; a downloaded or untrusted program may then run without a question from now on. And `reset-limit` lets Prohori act by itself again after it limited itself. The three need
+administrator rights (Windows shows its prompt; on Linux use `sudo`) and the running service.
+
 `undo` undoes one action and `release --all` every action still in effect, on this PC
-(Windows only; run them in an administrator prompt). When the Prohori service runs they go
+(Windows and Linux; run them in an administrator prompt or with `sudo`). When the Prohori service runs they go
 through it (it holds the audit log) and `--dir` is not needed. Otherwise they need `--dir`,
 read the audit key (the service's key file or the credential store) without ever creating one,
 and refuse to act
@@ -276,7 +302,8 @@ overwritten). See [ENDPOINT.md](ENDPOINT.md#the-response-engine) and
 
 ```bash
 prohori service status [-f table|json]
-prohori service install --from FOLDER [--no-start] [--yes]
+prohori service install --from FOLDER [--no-start] [--yes]     # Windows
+sudo prohori service install [--no-start] [--yes]              # Linux, from an environment of root
 prohori service start
 prohori service stop [--yes]
 prohori service uninstall [--remove-data] [--yes]
@@ -312,6 +339,9 @@ configuration, or saves an installed Sysmon's configuration and replaces it; it 
 service installed, accepts Microsoft's licence terms for Sysmon when it installs, and says when
 Windows needs a restart first. See [ENDPOINT.md](ENDPOINT.md#sysmon).
 
+On Linux the service runs under systemd, `install`, `start`, `stop` and `uninstall` need `sudo`, `sysmon` does not apply, and a local socket takes the
+place of the pipe. See [ENDPOINT.md](ENDPOINT.md#linux).
+
 ## `prohori checkup`
 
 ```bash
@@ -322,8 +352,9 @@ prohori checkup fix --undo ID [--yes]
 prohori checkup fix --list [-f table|json]
 ```
 
-Reads 31 Windows protections (antivirus, apps and browsing, firewall and network, device
-security, updates and accounts, remote access, logging) and gives each a status (OK, weak, at
+Reads the protections of this PC: 31 on Windows (antivirus, apps and browsing, firewall and network, device
+security, updates and accounts, remote access, logging), 18 on Linux and 9 on macOS
+([the list](ENDPOINT.md#the-checkup-on-linux-and-macos)), and gives each a status (OK, weak, at
 risk, needs admin, unknown, N/A), a short state and, for those that need attention, why it
 matters and what to do, most important first. Nothing on the PC is changed. When the Prohori
 service runs, it asks the service for a fresh run (or shows one from the last 30 seconds): the
@@ -332,8 +363,8 @@ installed it; the output says so (`source: service` in the JSON). If the service
 running, cannot run it or takes over two minutes, or with `--local`, it reads from this prompt,
 where a few checks need an administrator prompt to read and say so. `--check` shows only the
 named checks (with their explanations); `--details` explains every check; `--list` prints the
-check IDs. Text read from the PC is sanitized before it is printed. Windows only. Exit codes:
-`0` whatever was found, `2` invalid usage or not Windows. A finding Prohori can fix says
+check IDs. Text read from the PC is sanitized before it is printed. Exit codes:
+`0` whatever was found, `2` invalid usage. A finding Prohori can fix says
 `Prohori can do it: prohori checkup fix ID` (and `fix` in the JSON).
 
 `fix ID` says what the fix changes and asks (`--yes` skips it), then has the running service
@@ -341,7 +372,8 @@ make it behind the administrator prompt; the previous values are recorded in the
 the check is run again. `--undo ID` puts them back; `--list` shows the fixes and which are in
 effect. Exit codes: `0` done (or already so), `1` the service is not running, the prompt was
 declined, or the change was refused, not taken by Windows or failed (the reason is printed),
-`2` invalid usage. See [ENDPOINT.md](ENDPOINT.md#fixes).
+`2` invalid usage or not Windows: on Linux and macOS the checkup says what to do and changes nothing. See
+[ENDPOINT.md](ENDPOINT.md#fixes).
 
 ## `prohori guard`
 
@@ -934,3 +966,16 @@ prohori pipeline down --volumes                              # stop and delete t
   `PROHORI_KAFKA_BOOTSTRAP`, and the warehouse from `--postgres` or `PROHORI_POSTGRES_DSN`
   (without one, the sink writes DuckDB). `--idle-close SECONDS` writes open incidents after that
   much quiet; `--heartbeat FILE` is touched after every round for a health check.
+
+The other commands are for the containers, the scheduled jobs and measuring:
+
+| Command | What it does |
+| ------- | ------------ |
+| `prohori pipeline run` | Runs one stage, or all, over Kafka until stopped; this is what each container runs |
+| `prohori pipeline load-labels LOG...` | Loads the simulator's ground truth for logs that were replayed, so that precision and time to detection can be measured |
+| `prohori pipeline load-results RESULTS...` | Loads evaluation results of the flow models, for their performance over time |
+| `prohori pipeline digest` | Sums up what was stored in the last hours: incidents, alerts by rule, unreadable lines |
+| `prohori pipeline check-recall RESULTS` | Exit code 1 when a flow model's mean recall is below a threshold; the nightly job runs it |
+| `prohori pipeline refresh-enrichment` | Looks up again the public addresses the pipeline saw lately (`--online`), and removes expired answers |
+
+See [PIPELINE.md](PIPELINE.md) and [ORCHESTRATION.md](ORCHESTRATION.md).

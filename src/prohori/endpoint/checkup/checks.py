@@ -13,10 +13,12 @@ updates). A protection that is off by default and could get in the way (Controll
 Access, network protection) is **weak** when off, and its advice says what it may break.
 """
 
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable
 from typing import Any
 
+from prohori.endpoint.checkup.check import Check, Outcome
+from prohori.endpoint.checkup.checks_linux import LINUX_CHECKS
+from prohori.endpoint.checkup.checks_macos import MACOS_CHECKS
 from prohori.endpoint.checkup.model import (
     Area,
     Facts,
@@ -28,9 +30,6 @@ from prohori.endpoint.checkup.model import (
     Unreadable,
     WindowsVersion,
 )
-
-#: (status, state, advice). An empty advice means the check's own ``fix`` text.
-Outcome = tuple[Status, str, str]
 
 HKLM = "HKLM\\"
 HKCU = "HKCU\\"
@@ -97,28 +96,6 @@ UPDATES_STALE_DAYS = 60
 SECURITY_LOG_MIN_BYTES = 128 * 1024 * 1024
 _SERVICE_DISABLED = 4
 _SERVICE_AUTOMATIC = 2
-
-
-@dataclass(frozen=True)
-class Check:
-    id: str
-    area: Area
-    title: str
-    risk: Risk
-    why: str
-    fix: str
-    evaluate: Callable[[Facts], Outcome]
-    #: Registry values the check reads (gathered by the collector).
-    registry: tuple[str, ...] = ()
-
-    def run(self, facts: Facts) -> Result:
-        try:
-            status, state, advice = self.evaluate(facts)
-        except (TypeError, ValueError, KeyError, AttributeError) as error:
-            status, state, advice = Status.UNKNOWN, f"not understood ({type(error).__name__})", ""
-        if status in {Status.WEAK, Status.AT_RISK} and not advice:
-            advice = self.fix
-        return Result(self.id, self.area, self.title, status, state, self.risk, self.why, advice)
 
 
 # ---------------------------------------------------------------- helpers
@@ -1093,16 +1070,8 @@ def registry_values() -> tuple[str, ...]:
 
 
 def checks_for(system: System) -> tuple[Check, ...]:
-    """The checks of one system. The others' modules use this one's, hence the late imports."""
-    if system is System.LINUX:
-        from prohori.endpoint.checkup.checks_linux import LINUX_CHECKS
-
-        return LINUX_CHECKS
-    if system is System.MACOS:
-        from prohori.endpoint.checkup.checks_macos import MACOS_CHECKS
-
-        return MACOS_CHECKS
-    return CHECKS
+    """The checks of one system."""
+    return {System.LINUX: LINUX_CHECKS, System.MACOS: MACOS_CHECKS}.get(system, CHECKS)
 
 
 def run_checks(facts: Facts, only: Iterable[str] | None = None) -> list[Result]:

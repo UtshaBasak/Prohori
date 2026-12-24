@@ -193,8 +193,10 @@ lateness. Then:
   lines; otherwise it is a false positive. **Precision** = true-positive alerts / all alerts.
 - An attack is **detected by a rule** if the rule raised a true-positive alert for it.
   **Recall** = attacks detected by the rule / attacks that expect the rule.
-- Rules that no scenario expects (PRH-ABUSE-001, PRH-AUTH-004, PRH-AUTHZ-001) have no recall:
-  they are **not evaluated**, not "0%" or "100%".
+- Rules that no scenario expects have no recall: they are **not evaluated**, not "0%" or "100%".
+  That is 97 of 132 rules, among them PRH-ABUSE-001, PRH-AUTH-004, PRH-AUTHZ-001 and nearly all that watch a PC;
+  `not_evaluated` in `results/rules_eval.json` names them. Their examples (`prohori rules test`) show that they
+  work, not how often they are wrong.
 - A scenario's expected rules are the same in every variant, so a rule meant for slower or
   spread-out attacks (PRH-AUTH-005 to 010) shows misses in the default variants, whose attacks
   are fast and come from one address. That is by design, not a regression.

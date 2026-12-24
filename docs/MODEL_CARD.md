@@ -25,6 +25,7 @@ and tested on, how well they work and where they fail. Design decisions:
 
 ## Summary
 
+- **Prohori ships no trained model.** You train one yourself with the scripts of a clone of the repository, which download the public datasets.
 - **Gradient boosting works well inside one lab dataset and badly at telling some attacks from
   benign traffic.** On UNSW-NB15 it reaches a PR-AUC of 0.95. At a threshold that alerts on 1 in
   100 benign flows it catches 69 % of the attacks; at 1 in 1,000, about a quarter, with a wide

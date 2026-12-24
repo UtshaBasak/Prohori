@@ -246,6 +246,120 @@ def test_undo_goes_through_the_service(monkeypatch: pytest.MonkeyPatch, core: Se
     assert unknown.exit_code == ExitCode.USAGE
 
 
+def test_the_list_of_actions_comes_from_the_service(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore
+) -> None:
+    _connect(monkeypatch, core, USER)
+    shown = runner.invoke(app, ["respond", "list"])
+    assert shown.exit_code == 0, shown.output
+    assert "isolate_host" in shown.output
+    data = json.loads(runner.invoke(app, ["respond", "list", "-f", "json"]).stdout)
+    assert data["journal_trusted"]
+    (action,) = data["actions"]
+    core.engine.undo(action["id"])
+    assert json.loads(runner.invoke(app, ["respond", "list", "-f", "json"]).stdout)["actions"] == []
+    every = json.loads(runner.invoke(app, ["respond", "list", "--all", "-f", "json"]).stdout)
+    assert [a["state"] for a in every["actions"]] == ["undone"]
+
+
+def test_the_list_without_a_service_reads_the_installed_log(
+    monkeypatch: pytest.MonkeyPatch, core: ServiceCore, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    monkeypatch.setattr(service_cli, "data_dir", lambda: tmp_path)
+    shown = runner.invoke(app, ["respond", "list", "--no-key"])
+    assert shown.exit_code == 0, shown.output
+    assert "isolate_host" in shown.output
+    monkeypatch.setattr(service_cli, "data_dir", lambda: tmp_path / "none")
+    missing = runner.invoke(app, ["respond", "list"])
+    assert missing.exit_code == ExitCode.SERVICE_DOWN
+    assert "not running" in missing.output
+
+
+@pytest.fixture
+def asking(core: ServiceCore, tmp_path: Path) -> ServiceCore:
+    """The same attack under a policy that asks first."""
+    core.engine.release_all()
+    text = POLICY.replace("mode: enforce", "mode: ask")
+    (tmp_path / "policy.yml").write_text(text, encoding="utf-8")
+    assert core.reload_policy()["reloaded"]
+    machine = core.machine
+    assert isinstance(machine, FakeOS)
+    word = machine.start_process("C:\\Program Files\\Microsoft Office\\root\\WINWORD.EXE")
+    machine.advance(4)
+    machine.start_process("C:\\Windows\\System32\\cmd.exe", parent=word.pid)
+    core.feed(machine.take_events())
+    return core
+
+
+def test_a_question_is_shown_and_answered(
+    monkeypatch: pytest.MonkeyPatch, asking: ServiceCore
+) -> None:
+    _connect(monkeypatch, asking, ADMIN)
+    assert "prohori respond waiting" in runner.invoke(app, ["service", "status"]).output
+    shown = runner.invoke(app, ["respond", "waiting"])
+    assert "isolate_host" in shown.output
+    (question,) = json.loads(runner.invoke(app, ["respond", "waiting", "-f", "json"]).stdout)
+    assert not asking.machine.firewall_rules()
+    done = runner.invoke(app, ["respond", "approve", question["id"]])
+    assert done.exit_code == 0, done.output
+    assert asking.machine.firewall_rules()
+    assert "asks nothing" in runner.invoke(app, ["respond", "waiting"]).output
+    again = runner.invoke(app, ["respond", "approve", question["id"]])
+    assert again.exit_code == ExitCode.USAGE
+
+
+def test_no_does_nothing(monkeypatch: pytest.MonkeyPatch, asking: ServiceCore) -> None:
+    _connect(monkeypatch, asking, ADMIN)
+    (question,) = json.loads(runner.invoke(app, ["respond", "waiting", "-f", "json"]).stdout)
+    assert "declined" in runner.invoke(app, ["respond", "decline", question["id"]]).output
+    assert not asking.machine.firewall_rules()
+
+
+def test_an_ordinary_prompt_answers_behind_the_administrator_prompt(
+    monkeypatch: pytest.MonkeyPatch, asking: ServiceCore
+) -> None:
+    calls: list[list[str]] = []
+
+    def run_admin(_executable: Path, args: list[str]) -> int:
+        calls.append(args)
+        return AdminExit.OK
+
+    _connect(monkeypatch, asking, USER)
+    monkeypatch.setattr(service_cli, "installed_executable", lambda: Path("x"))
+    monkeypatch.setattr(service_cli, "run_admin", run_admin)
+    (question,) = json.loads(runner.invoke(app, ["respond", "waiting", "-f", "json"]).stdout)
+    done = runner.invoke(app, ["respond", "approve", question["id"]])
+    assert "was done" in done.output
+    assert "acts by itself" in runner.invoke(app, ["respond", "reset-limit"]).output
+    assert "follows the policy" in runner.invoke(app, ["policy", "reload"]).output
+    assert calls == [
+        ["--admin", "approve", "--id", question["id"]],
+        ["--admin", "reset-limit"],
+        ["--admin", "reload-policy"],
+    ]
+    monkeypatch.setattr(service_cli, "run_admin", lambda *_: AdminExit.NOT_CONTAINED)
+    for command in (["respond", "reset-limit"], ["policy", "reload"]):
+        assert runner.invoke(app, command).exit_code == ExitCode.SERVICE_FAILED
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["respond", "waiting"],
+        ["respond", "approve", "prop-1"],
+        ["respond", "decline", "prop-1"],
+        ["respond", "reset-limit"],
+        ["policy", "reload"],
+    ],
+)
+def test_answers_need_the_service(monkeypatch: pytest.MonkeyPatch, command: list[str]) -> None:
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    done = runner.invoke(app, command)
+    assert done.exit_code == ExitCode.SERVICE_DOWN
+    assert "not running" in done.output
+
+
 def test_release_goes_through_the_service(
     monkeypatch: pytest.MonkeyPatch, core: ServiceCore
 ) -> None:
@@ -365,7 +479,17 @@ def test_a_declined_prompt_changes_nothing(monkeypatch: pytest.MonkeyPatch, buil
 def test_start_and_stop_run_the_installed_executable(monkeypatch: pytest.MonkeyPatch) -> None:
     admin = Admin(monkeypatch)
     _state(monkeypatch, installed=True, state="stopped")
-    assert runner.invoke(app, ["service", "start"]).exit_code == 0
+    answers = iter([None, None, object()])  # it needs a moment
+    monkeypatch.setattr(service_cli, "connect_service", lambda: next(answers))
+    monkeypatch.setattr("time.sleep", lambda _seconds: None)
+    started = runner.invoke(app, ["service", "start"])
+    assert started.exit_code == 0
+    assert "It is running" in started.stdout
+    monkeypatch.setattr(service_cli, "_wait_for_service", lambda: None)
+    silent = runner.invoke(app, ["service", "start"])
+    assert silent.exit_code == ExitCode.SERVICE_DOWN
+    assert "does not answer yet" in silent.stderr
+    admin.calls.pop()
     stopped = runner.invoke(app, ["service", "stop", "--yes"])
     assert "nothing watches this PC" in stopped.stdout
     assert admin.calls == [
@@ -513,6 +637,7 @@ def test_on_linux_the_environment_itself_is_installed(monkeypatch: pytest.Monkey
     refused = runner.invoke(app, ["service", "install"], input="n\n")
     assert "Nothing changed" in refused.output
     assert calls == []
+    monkeypatch.setattr(service_cli, "connect_service", object)
     done = runner.invoke(app, ["service", "install", "--yes"])
     assert done.exit_code == 0, done.output
     assert calls[0][:3] == ["--admin", "install", "--source"]

@@ -10,6 +10,7 @@ on:
     paths:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/service.py"
+      - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/checkup.py"
       - "tests_live/linux/**"
@@ -20,6 +21,7 @@ on:
     paths:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/service.py"
+      - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/checkup.py"
       - "tests_live/linux/**"

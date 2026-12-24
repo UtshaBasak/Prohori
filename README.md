@@ -76,7 +76,7 @@ Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
 > **Status: v1.7.0, stable.** The log toolkit is complete: one command from a log file to
-> incidents and reports, a labelled attack simulator that measures every rule, anomaly detection,
+> incidents and reports, a labelled attack simulator that measures the rules for logs, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
 > ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
 > AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.7: it notices who
@@ -146,7 +146,7 @@ flowchart LR
 | **Detect** | 132 readable YAML rules (Sigma-inspired) with field modifiers, thresholds, distinct counts, ratios, failures no success follows, sliding and tumbling windows and ordered sequences. Every rule ships with test fixtures and a runbook; regular expressions run on RE2, so no pattern can hang a run. Your own copy of [Sigma](https://sigmahq.io/) rules can be converted with `prohori rules import-sigma` (of SigmaHQ's 3,164 rules in November 2026, 2,344 convert; the rest are listed with the reason). With `--models`, anomaly detectors (robust z-score, Isolation Forest) also flag source IPs that behave unlike the rest of the log. SSH attacks are counted even when sshd logs host names instead of addresses (`UseDNS`), and a log with millions of alerts stays bounded in memory: the table shows the first 100, JSON streams every alert, and incidents keep a capped number. Known-benign activity is silenced with a reviewed **suppressions file** (reason, owner and expiry date per entry; allow-listed addresses): suppressed alerts are counted and listed, never dropped, and never hide another alert of an incident. |
 | **Enrich** | IP geolocation, network owner and reputation from local GeoLite2 files, threat-intel blocklists (abuse.ch Feodo Tracker, Spamhaus DROP, Phishing.Database) downloaded only with `prohori intel update` and read offline, AbuseIPDB and VirusTotal, all optional. A blocklist match is evidence, not proof, and earns fewer points when the list's data is old. SQLite cache, daily budgets, rate limiting and bounded retries. Private and documentation addresses never leave the machine. |
 | **Incidents** | Related alerts (same IP, account, request or session within a time gap) become one incident with a points-based score you can read line by line, severity, confidence, MITRE ATT&CK v20.0 mapping, a timeline, recommended actions and stated limitations. Detects sign-ins from an IP or app new to the account, and compares each sign-in with the account's own history: impossible travel (distance and speed, from local GeoLite2 data only), a new country or network, an unusual hour, each with the numbers in its reason. |
-| **Simulate** | Twelve labelled attack scenarios (SSH brute force, password spraying, credential stuffing, token reuse, account takeover, a phished password used from another continent, web scanning, injection, admin misuse, Windows remote-desktop sign-ins, a Windows workstation intrusion seen by Sysmon, an AWS account intrusion seen by CloudTrail) hidden in realistic background activity, byte-identical for a seed, documentation IP addresses only. Used to measure every rule's precision and recall. |
+| **Simulate** | Twelve labelled attack scenarios (SSH brute force, password spraying, credential stuffing, token reuse, account takeover, a phished password used from another continent, web scanning, injection, admin misuse, Windows remote-desktop sign-ins, a Windows workstation intrusion seen by Sysmon, an AWS account intrusion seen by CloudTrail) hidden in realistic background activity, byte-identical for a seed, documentation IP addresses only. Used to measure the precision and recall of the 35 rules these attacks should raise; the other rules are checked against their own examples only. |
 | **Report** | Markdown, a self-contained HTML page, JSON or a CSV timeline, with an appendix of input and rule-file SHA-256 hashes. `--redact` replaces account names, ids and emails (and optionally IPs) with keyed pseudonyms, and refuses to write a report that would still leak one. |
 | **Stream** | The same parsers, rules and incident builder, continuously: lite mode in one process with DuckDB (no Docker), or a Docker stack with Redpanda, one container per stage and a PostgreSQL warehouse. Follow live logs through rotation or replay files, with at-least-once delivery, dead letters and each row stored once. |
 
@@ -322,7 +322,7 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori simulate SCENARIO --out DIR` | Write a labelled attack scenario (`--list`, `--seed`, `--variant heldout`, `--set`) | [SIMULATOR.md](docs/SIMULATOR.md) |
 | `prohori score FLOWS --model NAME` | Score a CSV of network flows with a saved model; needs the `ml` extra (`--fpr`, `--top`, `-f json`) | [CLI.md](docs/CLI.md#prohori-score) |
 | `prohori pipeline replay FILE...` / `tail FILE...` | Stream log files through the lite pipeline into DuckDB, or with `--bootstrap` into the Docker stack; `tail` follows live logs until Ctrl+C; needs the `pipeline` extra | [PIPELINE.md](docs/PIPELINE.md) |
-| `prohori policy validate` / `explain` | Check an endpoint policy file and show which playbook would fire for an alert, at which mode and why; nothing is acted on yet | [ENDPOINT.md](docs/ENDPOINT.md#the-policy-file) |
+| `prohori policy validate` / `explain` / `reload` | Check an endpoint policy file, show which playbook would fire for an alert, at which mode and why, and let the service read the file again | [ENDPOINT.md](docs/ENDPOINT.md#the-policy-file) |
 | `prohori audit verify` / `show` | Check the endpoint defenses' tamper-evident audit log (every changed, removed, moved or cut-off record is reported where it happened) and show its records | [ENDPOINT.md](docs/ENDPOINT.md#the-audit-log) |
 | `prohori service status` | Whether the background service is running, in which mode, what needs attention, whether it was stopped without notice, which Windows event logs it reads and what it cannot see | [ENDPOINT.md](docs/ENDPOINT.md#the-service) |
 | `prohori service sysmon` | Show whether Sysmon is installed; `--install` turns on Windows' built-in Sysmon or reconfigures an installed one with Prohori's configuration | [ENDPOINT.md](docs/ENDPOINT.md#sysmon) |
@@ -365,7 +365,7 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori guard integrity` | The agent's instruction, memory and settings files against approved copies; `--restore PATH` puts one back | [ENDPOINT.md](docs/ENDPOINT.md#the-agents-own-files) |
 | `prohori guard snapshots` / `show ID` / `rollback ID` | The copies taken before agent changes; compare one with now (with the diff); put it back, without overwriting later edits | [ENDPOINT.md](docs/ENDPOINT.md#snapshots-and-rollback) |
 | `prohori service install` / `start` / `stop` / `uninstall` | Install, start, stop or remove the background service, behind the administrator prompt or with `sudo` on Linux; uninstall undoes containment first and keeps the audit log | [ENDPOINT.md](docs/ENDPOINT.md#installing-it-on-your-pc) |
-| `prohori respond list` / `undo` / `release` / `recovery-script` | Show what the endpoint response engine did and what is still in effect, undo one action or all of them, or get the recovery script (plain PowerShell, no Python) | [ENDPOINT.md](docs/ENDPOINT.md#the-response-engine) |
+| `prohori respond list` / `waiting` / `approve` / `decline` / `undo` / `release` / `reset-limit` / `recovery-script` | Show what the endpoint response engine did and what is still in effect, answer what it asks you, undo one action or all of them, or get the recovery script (plain PowerShell, no Python) | [ENDPOINT.md](docs/ENDPOINT.md#the-response-engine) |
 | `prohori pipeline up` / `status` / `down` | Start, check and stop the Docker stack (Redpanda, PostgreSQL, one container per stage); needs Docker and a clone | [PIPELINE.md](docs/PIPELINE.md#the-docker-stack) |
 | `prohori version` | The version, ATT&CK release and built-in rule set | |
 
@@ -678,6 +678,8 @@ improved CIC-IDS-2017:
   mean and standard deviation over three seeds. Never accuracy. Every run also measures how
   well each way of choosing thresholds holds on test (the
   [calibration study](docs/MODEL_CARD.md#calibration-study)).
+- **No trained model comes with Prohori.** `prohori score` needs one that you train from a clone of this repository
+  ([how](docs/MODEL_CARD.md#reproducing-the-results)).
 - **Model files without pickle.** Saved models are skops files, loaded only into the types a
   model needs, after checking their SHA-256 (optionally against `prohori score --sha256`) and
   the library versions they were made with. 1.0 pickle models still load, through an
@@ -1048,7 +1050,11 @@ Prohori is honest about what it does not do:
 | v1.5.0 | Before, during and after: checks of links, messages, downloads, browser extensions, packages and AI model files; `prohori check-pc`, a look back for signs of an attack; `prohori help-me`, a guided plan for "I think I've been hacked" from public guidance, in English and Bangla, that can cut the PC off or stop a program at your word | Released |
 | v1.6.0 | Malware and ransomware: rules on how programs are started, what PowerShell scripts do, injection, spreading and taking orders; [holding a program](docs/ENDPOINT.md#suspicious-programs-and-scripts) until you decide; decoy files and a vault against ransomware; what starts by itself; limits for programs; a fix for a hole in the service | Released |
 | v1.7.0 | Spyware, network, boot and devices: who reads [saved passwords and keys](docs/ENDPOINT.md#saved-passwords-and-keys) and uses the camera; a changed router, a false Wi-Fi, a new certificate authority; refusing other devices of the network; firmware, boot programs and drivers; new keyboards, disks and cards | Released |
-| v1.8.0 | Correlation, drills, evidence bundles for small teams, Linux | In progress |
+| v1.8.0 | Correlation, drills, evidence bundles for small teams, Linux, questions you can answer | In progress |
+| v1.9.0 | Protection without writing files: faster commands; messages on the screen and a weekly summary; ready-made policies; switching off what starts by itself, with undo; a stronger ransomware shield | Planned |
+| v1.10.0 | Seeing more: more of Windows' own logs; side-loaded libraries; blocklists against live connections; checks of archives and mail files; programs with holes attackers use now | Planned |
+| v1.11.0 | Agents, Linux and Mac: more for AI coding agents; start-up entries, accounts, files and network on Linux; a first look at live events on a Mac | Planned |
+| v1.12.0 | Proof: every rule and protection measured; everything tried once more as a user installs it | Planned |
 | v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 
 ## Development

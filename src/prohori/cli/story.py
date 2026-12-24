@@ -12,7 +12,7 @@ import typer
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.export import ExportFormat, ask_model, check_export, write_export
-from prohori.cli.parse import OutputFormat
+from prohori.cli.parse import ListFormatOption, OutputFormat
 from prohori.parsers import sanitize
 
 story_app = typer.Typer(
@@ -51,7 +51,7 @@ def _time(text: str) -> str:
 
 
 @story_app.command("list")
-def list_command(output: OutputFormat = OutputFormat.TABLE) -> None:
+def list_command(output: ListFormatOption = OutputFormat.TABLE) -> None:
     """The stories the Prohori service knows, the latest first."""
     stories = _ask()
     if output is OutputFormat.JSON:
@@ -122,6 +122,8 @@ def show_command(
         _say(f"  {action['id']}  {action['action']}  {action['target']}: {action['state']}")
     for proposal in story["proposals"]:
         _say(f"  {proposal['id']}  {proposal['action']}: waits for your answer")
+    if story["proposals"]:
+        typer.echo("  Answer with: prohori respond approve ID, or respond decline ID")
     if not story["actions"] and not story["proposals"]:
         typer.echo("  Nothing: it only told you.")
     if written is not None:

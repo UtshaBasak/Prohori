@@ -5845,3 +5845,21 @@ understood is "unknown".
 
 **Consequences.** How often the rules are wrong on real Linux PCs is not known; all are experimental. What a shell does by itself, without starting a program,
 is not seen, such as clearing its history from inside.
+
+## ADR-0152: Questions that can be answered (step 78)
+
+**Context.** The policy has a mode `ask` since v1.3.0, and the engine kept its proposals. But no command approved one, so `ask` was `observe` with
+other words. An audit of all steps found it, and that the self-limit could not be reset either.
+
+**Decision.**
+
+- **Three commands,** `respond waiting`, `approve` and `decline`, through the running service, which alone holds the proposals.
+- **Yes and no both need an administrator.** Malware that runs as the user could say "no" for them as easily as "yes".
+- **Nothing is assumed from silence.** After 12 hours a question is closed without acting. Acting later on an old alert would hit whatever runs by then.
+- **The process is checked again at the answer,** like every action, by its number, start time and program.
+- **The same question once.** One per alert would fill the list in a flood; more than 100 drop the oldest, with a record.
+- **Kept in memory only.** After a restart the process they speak of is mostly gone.
+- **Actions on a process need an alert that names one.** Such actions are left out with a reason, and `policy validate` warns.
+- **The rules PRH-PROC-001 to 004 still name no process.** Adding one would make old policies act where they never did (step 62).
+
+**Consequences.** The program runs on while the question waits. No window shows it yet; that comes with the desktop app.

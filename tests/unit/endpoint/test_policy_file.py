@@ -23,7 +23,8 @@ from prohori.endpoint.policy import (
 
 ROOT = Path(__file__).resolve().parents[3]
 SAMPLE = ROOT / "samples" / "policy.yml"
-RULES = ["PRH-PROC-001", "PRH-PROC-002", "PRH-PROC-003", "PRH-PROC-004", "PRH-AUTH-001"]
+NAMING = ["PRH-EXEC-001", "PRH-RANSOM-002"]
+RULES = [*NAMING, "PRH-PROC-001", "PRH-PROC-002", "PRH-PROC-003", "PRH-PROC-004", "PRH-AUTH-001"]
 
 PLAYBOOK = {"id": "p", "when": {"rule": "PRH-PROC-*"}, "do": ["suspend_process"]}
 
@@ -37,13 +38,22 @@ def _errors(document: object) -> list[tuple[str, str]]:
 def test_sample_policy_loads() -> None:
     policy = load_policy(SAMPLE)
     assert policy.mode is Mode.ASK
-    assert [p.id for p in policy.playbooks] == ["credential-theft", "suspicious-processes"]
+    assert [p.id for p in policy.playbooks] == ["ransomware", "suspicious-processes"]
     assert policy.playbooks[0].ttl == timedelta(minutes=30)
     assert policy.allow[0].signer == "Microsoft Corporation"
     assert policy.quotas[0].window == timedelta(minutes=10)
     assert policy.protected_paths[: len(BUILTIN_PROTECTED_PATHS)] == BUILTIN_PROTECTED_PATHS
     assert policy.protected_paths[-1] == "%USERPROFILE%\\Documents"
-    assert policy_warnings(policy, RULES, date(2026, 12, 1)) == []
+    assert policy_warnings(policy, RULES, date(2026, 12, 1), naming=NAMING) == []
+
+
+def test_a_playbook_that_can_freeze_nothing_is_told() -> None:
+    policy, errors = parse_policy(
+        {"version": 1, "playbooks": [PLAYBOOK, {**PLAYBOOK, "id": "q", "do": ["isolate_host"]}]}
+    )
+    assert policy is not None, errors
+    (note,) = policy_warnings(policy, RULES, naming=NAMING)
+    assert (note.item, "suspend_process cannot be done" in note.message) == ("p", True)
 
 
 def test_minimal_policy_only_observes() -> None:
