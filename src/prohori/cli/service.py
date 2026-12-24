@@ -122,13 +122,18 @@ NEEDS_ROOT = (
 
 
 def _to_stderr(text: str) -> None:
-    typer.echo(sanitize(text.strip().splitlines()[-1]), err=True)
+    """The last line of what went wrong, without the name of the exception's class."""
+    last = text.strip().splitlines()[-1]
+    head, colon, rest = last.partition(": ")
+    typer.echo(sanitize(rest if colon and " " not in head else last), err=True)
 
 
 def _admin(executable: Path, args: list[str], done: str) -> None:
     code = run_admin(executable, args)
     if code != admin.AdminExit.OK:
-        typer.echo(f"error: {admin.message(code)}", err=True)
+        # On Linux the reason was just written here; there is no Windows event log to point to.
+        failed = on_linux() and code == admin.AdminExit.FAILED
+        typer.echo(f"error: {'it failed' if failed else admin.message(code)}", err=True)
         raise typer.Exit(ExitCode.SERVICE_FAILED)
     typer.echo(done)
 

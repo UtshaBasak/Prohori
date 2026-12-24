@@ -39,7 +39,9 @@ playbooks:
 
 
 def _run(*args: str, ok: bool = True) -> str:
-    done = subprocess.run(args, capture_output=True, text=True, timeout=45, check=False)
+    # The installed command must not see this test's source folder: it belongs to a user.
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH" or args[0] == sys.executable}
+    done = subprocess.run(args, capture_output=True, text=True, timeout=45, check=False, env=env)
     print("$", " ".join(args), "->", done.returncode, done.stdout, done.stderr)
     assert (done.returncode == 0) is ok, done.stdout + done.stderr
     return done.stdout + done.stderr

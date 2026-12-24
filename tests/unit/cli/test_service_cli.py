@@ -533,3 +533,16 @@ def test_windows_needs_a_build() -> None:
     result = runner.invoke(app, ["service", "install", "--yes"])
     assert result.exit_code == ExitCode.USAGE
     assert "--from" in result.output
+
+
+def test_on_linux_the_reason_is_said_plainly(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _linux(monkeypatch, installed=False, code=AdminExit.FAILED)
+    failed = runner.invoke(app, ["service", "install", "--yes"])
+    assert failed.exit_code == ExitCode.SERVICE_FAILED
+    assert "it failed" in failed.output
+    assert "event log" not in failed.output
+    service_cli._to_stderr("Traceback\n  x\nprohori.x.InstallError: /srv/a: belongs to user 7\n")
+    service_cli._to_stderr("the step: FAILED []")
+    assert capsys.readouterr().err == "/srv/a: belongs to user 7\nthe step: FAILED []\n"
