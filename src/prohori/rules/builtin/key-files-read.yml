@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPY-002
+title: A program from an open folder read your key files
+status: experimental
+severity: medium
+description: >-
+  A program that lies in a folder where any program may put files opened your SSH or cloud keys.
+  Installed tools, which lie where only an administrator can write, are left out. Needs the audit
+  marks that `prohori credentials watch` sets (Security event 4663).
+author: Prohori
+tags: [attack.credential_access, attack.t1552.004, attack.t1552.001]
+logsource: {category: file}
+names_process: true
+detection:
+  read:
+    event.action: file.accessed
+    file.path|re: '\\(\.ssh|\.aws|\.azure|\.kube|\.config\\gcloud)\\|\\\.docker\\config\.json$'
+  open_folder:
+    process.executable|re: '^[a-z]:\\(users|programdata|temp|tmp|perflogs|windows\\temp)\\'
+  defender:
+    process.executable|re: '\\windows defender\\(platform\\[^\\]+\\)?(msmpeng|mpcmdrun|nissrv)\.exe$'
+  editor:
+    process.executable|re: '\\appdata\\local\\programs\\microsoft vs code\\code\.exe$'
+  condition: read and open_folder and not defender and not editor
+falsepositives:
+  - Developer tools and Python environments in your own folders that use these keys
+  - Programs you built yourself
+response: runbooks/key-files-read.md

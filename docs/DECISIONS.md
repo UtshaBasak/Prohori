@@ -5452,3 +5452,21 @@ restart of the service begins again.
   the same. The graphics card needs Windows' performance counters, whose names are translated.
 
 **Consequences.** A miner that uses only the graphics card is not seen here; PRH-C2-002 sees it by its options or its pool.
+
+## ADR-0130: Who reads saved passwords and keys (step 69, part A)
+
+**Context.** Sysmon does not tell who reads a file. Windows does, for files that carry an audit entry, once its audit policy for files
+is on.
+
+**Decision.**
+
+- **One more undoable fix,** made by the service behind the administrator prompt, with what was there recorded first. Other
+  programs' audit entries stay; only Prohori's own entry is added and taken away.
+- **Asked for, not offered by the checkup.** It fills the Security log faster, and a PC without it is not badly set up.
+- **Few files.** Narrow marks keep the number of events low. Folders of browsers as a whole would give thousands.
+- **Not through links.** The service marks only what lies in the user's profile and is reached through plain folders.
+- **Browsers are told by where they are installed,** not by their name, which a thief would borrow. For keys, installed programs are
+  left out altogether: there are too many honest tools to name.
+- **High for browsers, medium for keys.** Developer tools in a user's own folders use keys all day.
+
+**Consequences.** The first read is not prevented. New files are watched only after the command ran again.

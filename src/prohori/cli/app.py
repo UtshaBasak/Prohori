@@ -14,6 +14,7 @@ from prohori.cli.agents import agents_app
 from prohori.cli.audit import audit_app
 from prohori.cli.check_pc import check_pc_command
 from prohori.cli.checkup import checkup_app
+from prohori.cli.credentials import credentials_app
 from prohori.cli.decoys import decoys_app
 from prohori.cli.demo import demo_command
 from prohori.cli.detect import detect_command
@@ -131,6 +132,7 @@ app.add_typer(downloads_app)
 app.add_typer(decoys_app)
 app.add_typer(vault_app)
 app.add_typer(startup_app)
+app.add_typer(credentials_app)
 
 
 def main() -> None:

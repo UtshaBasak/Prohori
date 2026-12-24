@@ -13,6 +13,7 @@ not undo, so it is not offered.
 
 import re
 
+from prohori.endpoint import credentials
 from prohori.endpoint.checkup.fixes import FIXES, Fix, Kind, Setting
 
 PREFIX = "extension"
@@ -78,8 +79,11 @@ def _block(browser: str, extension_id: str) -> Fix:
 
 
 def find_fix(fix_id: str) -> Fix | None:
-    """The fix with this ID: one of the checkup's, or the block of a browser extension."""
+    """The fix with this ID: one of the checkup's, the block of a browser extension, or the
+    watch over saved passwords and keys."""
     if fix_id in FIXES:
         return FIXES[fix_id]
+    if fix_id == credentials.FIX_ID:
+        return credentials.watch_fix()
     block = parse_block_id(fix_id)
     return _block(*block) if block is not None else None

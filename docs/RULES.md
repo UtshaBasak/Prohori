@@ -137,6 +137,8 @@ verified ATT&CK tags.
 | PRH-C2-003 | high | One program looked up many names that do not exist | >= 20 distinct unknown names (`extra.query_status` 9003) by one process in 5 min, except names of the local network (experimental, from 1.6) |
 | PRH-C2-004 | medium | One program opened a flood of connections to one address | >= 200 `network.connection` of one process to one address outside the local network in 1 min (experimental, from 1.6) |
 | PRH-LIMIT-001 | medium | A program used more of the PC than your policy allows | `prohori.quota.exceeded`, which the service makes when a process stays over a quota of the policy for its whole time (experimental, from 1.6) |
+| PRH-SPY-001 | high | A program that is not the browser read its saved passwords or sign-ins | `file.accessed` (Security 4663) of a browser's password or cookie file, or of Windows' saved credentials, by a program that is not an installed browser, Windows or Defender (experimental, from 1.7) |
+| PRH-SPY-002 | medium | A program from an open folder read your key files | `file.accessed` (4663) in `.ssh`, `.aws`, `.azure`, `.kube`, `gcloud` or Docker's settings by a program in a folder where any program may put files (experimental, from 1.7) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -177,7 +179,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 101 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 103 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -465,10 +467,14 @@ uv run python scripts/verify_attack.py
 | T1505.003 | Web Shell | EXEC-004 |
 | T1528 | Steal Application Access Token | SESS-001 |
 | T1530 | Data from Cloud Storage | AWS-011 |
+| T1539 | Steal Web Session Cookie | SPY-001 |
 | T1543.003 | Windows Service | DRV-001, PROC-003, WIN-021 |
 | T1547.001 | Registry Run Keys / Startup Folder | WIN-014, WIN-021 |
 | T1548.002 | Bypass User Account Control | PRIV-002 |
 | T1550.001 | Application Access Token | SESS-001 |
+| T1552.001 | Credentials In Files | SPY-002 |
+| T1552.004 | Private Keys | SPY-002 |
+| T1555.003 | Credentials from Web Browsers | SPY-001 |
 | T1556.006 | Multi-Factor Authentication | ACCT-001, AWS-004 |
 | T1557 | Adversary-in-the-Middle | WIN-022 |
 | T1564.003 | Hidden Window | EXEC-006 |
