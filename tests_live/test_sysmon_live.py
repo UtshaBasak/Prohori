@@ -1018,3 +1018,47 @@ def test_a_port_sweep_is_frozen_and_released(with_sysmon: Setup, tmp_path: Path)
         _reload(old_policy)
         for server in servers:
             server.close()
+
+
+#: A runner has 4 processors, so one busy one is 25 percent.
+QUOTA_POLICY = """version: 1
+mode: enforce
+quotas:
+  - {id: slow-down, process: 'prohori-burner.exe', cpu_percent: 15, for: 15s, do: [lower_priority]}
+  - {id: stop, process: 'prohori-burner.exe', cpu_percent: 15, for: 40s, do: [suspend_process]}
+"""
+
+
+def test_a_burning_program_is_slowed_down_then_frozen(with_sysmon: Setup, tmp_path: Path) -> None:
+    """Step 68's definition of done: a helper that keeps one processor busy is lowered, then
+    suspended, by the installed service and the policy's quotas."""
+    import psutil
+
+    python = Path(getattr(sys, "_base_executable", sys.executable))
+    burner = python.with_name("prohori-burner.exe")  # beside its libraries, under its own name
+    shutil.copyfile(python, burner)
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(QUOTA_POLICY)
+    began = time.monotonic()
+    helper = subprocess.Popen([str(burner), "-c", "while True: pass"], cwd=tmp_path)
+    try:
+        process = psutil.Process(helper.pid)
+        _wait_for(lambda: process.nice() == psutil.IDLE_PRIORITY_CLASS, seconds=150)
+        print(f"slowed down after {time.monotonic() - began:.0f} s")
+        assert process.status() != psutil.STATUS_STOPPED
+        _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=150)
+        print(f"frozen after {time.monotonic() - began:.0f} s")
+        used = process.cpu_times().user
+        time.sleep(3)
+        assert process.cpu_times().user - used < 0.1
+        print(json.dumps(_status()["quotas"]))
+    finally:
+        with contextlib.suppress(Exception):
+            helper.kill()
+        helper.wait(timeout=30)
+        _reload(old_policy)
+        burner.unlink(missing_ok=True)

@@ -97,6 +97,18 @@ class ProcessEntry:
         return self.ref.pid
 
 
+@dataclass(frozen=True)
+class ResourceUse:
+    """What a process has used until now."""
+
+    ref: ProcessRef
+    name: str
+    executable: str | None
+    #: Processor time in seconds of the whole PC: one of eight processors for 8 s counts 1.
+    cpu_seconds: float
+    memory_bytes: int
+
+
 class Direction(StrEnum):
     INBOUND = "inbound"
     OUTBOUND = "outbound"
@@ -143,6 +155,9 @@ class OperatingSystem(Protocol):
 
     def process(self, pid: int) -> ProcessEntry | None:
         """The process holding ``pid`` now, if any."""
+
+    def resource_use(self) -> list[ResourceUse]:
+        """What every process has used, as far as it can be read."""
 
     def suspend_process(self, ref: ProcessRef) -> None:
         """Suspend every thread of the process; suspending a suspended process is a no-op."""

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LIMIT-001
+title: A program used more of the PC than your policy allows
+status: experimental
+severity: medium
+description: >-
+  A program stayed over a limit for processor time or memory for the whole time that a quota of your
+  policy names. A hidden miner or a program that hangs does that; so do games, builds and video
+  editing. Without quotas in the policy nothing is measured.
+author: Prohori
+tags: [attack.impact, attack.t1496.001]
+logsource: {category: process}
+names_process: true
+detection:
+  exceeded:
+    event.action: prohori.quota.exceeded
+  condition: exceeded
+falsepositives:
+  - Games, builds, video editing and AI models that run on this PC (add an allow entry)
+response: runbooks/quota-exceeded.md

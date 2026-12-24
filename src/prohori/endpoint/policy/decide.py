@@ -11,6 +11,7 @@ The order of the checks is the order of the safety rules:
 1. A suppressed alert, or one an allow entry covers, gets no actions.
 2. The first playbook in file order whose rule and severity match is chosen; the others that
    would also have matched are listed, never added.
+   A quota's alert that no playbook matches gets what the quota itself wants done.
 3. If the alert names a process on the built-in never-touch list, there are no actions at all
    (R2). Nothing in the policy can change this.
 4. Actions that need something the alert does not name (a process, a file, an address) are
@@ -19,6 +20,7 @@ The order of the checks is the order of the safety rules:
 """
 
 from dataclasses import dataclass
+from datetime import timedelta
 from enum import StrEnum
 
 from prohori.endpoint.policy.model import Action, AllowEntry, Mode, Playbook, Policy, Target
@@ -91,10 +93,27 @@ def _target_named(action: Action, entities: dict[str, str]) -> bool:
     )
 
 
+#: The rule about a quota, and the alert's entity that names which one.
+QUOTA_RULE = "PRH-LIMIT-001"
+QUOTA_FIELD = "extra.quota"
+
+
+def _quota_playbook(alert: Alert, policy: Policy) -> Playbook | None:
+    """What a quota wants done, as a playbook: its own ``do``, up to the global mode."""
+    if alert.detector_id != QUOTA_RULE:
+        return None
+    named = alert.entities.get(QUOTA_FIELD)
+    for quota in policy.quotas:
+        if quota.id == named:
+            rules, ttl = (QUOTA_RULE,), timedelta(minutes=15)
+            return Playbook(quota.id, rules, None, quota.actions, Mode.ENFORCE, ttl)
+    return None
+
+
 def decide(alert: Alert, policy: Policy) -> Decision:
     """What ``policy`` says to do about ``alert`` (nothing is done here)."""
     matching = [p for p in policy.playbooks if p.matches(alert.detector_id, alert.severity)]
-    playbook = matching[0] if matching else None
+    playbook = matching[0] if matching else _quota_playbook(alert, policy)
     also = tuple(p.id for p in matching[1:])
 
     def nothing(reason: str, allow: AllowEntry | None = None) -> Decision:

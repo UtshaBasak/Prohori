@@ -1,4 +1,4 @@
-                                            Rules (100)
+                                            Rules (101)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -192,6 +192,9 @@
 |                |          |              | inside another program    | attack.privilege_escalat |
 |                |          |              |                           | ion, attack.t1055,       |
 |                |          |              |                           | attack.t1055.001         |
+| PRH-LIMIT-001  | medium   | experimental | A program used more of    | attack.impact,           |
+|                |          |              | the PC than your policy   | attack.t1496.001         |
+|                |          |              | allows                    |                          |
 | PRH-NET-001    | medium   | experimental | Port scan from one        | attack.discovery,        |
 |                |          |              | address                   | attack.t1046,            |
 |                |          |              |                           | attack.reconnaissance,   |

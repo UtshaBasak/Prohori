@@ -38,6 +38,7 @@ from prohori.endpoint.os.base import (
     ProcessEntry,
     ProcessNotFoundError,
     ProcessRef,
+    ResourceUse,
 )
 from prohori.schema import Event, PowerState
 
@@ -122,6 +123,7 @@ class FakeOS:
         self.essentials: frozenset[str] = frozenset({"192.0.2.1"})
         self.calls: list[Call] = []
         self._processes: dict[int, ProcessEntry] = {}
+        self._use: dict[ProcessRef, tuple[float, int]] = {}
         self._protected: set[int] = set()
         self._free_pids: deque[int] = deque()
         self._next_pid = FIRST_PID
@@ -192,6 +194,18 @@ class FakeOS:
             msg = f"Windows protects {entry.name} ({ref.pid}); access is denied"
             raise NotPermittedError(msg)
         self._processes[ref.pid] = replace(entry, suspended=suspended)
+
+    def resource_use(self) -> list[ResourceUse]:
+        self._record("resource_use")
+        return [
+            ResourceUse(p.ref, p.name, p.executable, *self._use.get(p.ref, (0.0, 0)))
+            for p in self._processes.values()
+        ]
+
+    def use(self, pid: int, *, cpu_seconds: float, memory_bytes: int) -> None:
+        """A process uses more processor time, and this much memory now (a test's script)."""
+        ref = self._processes[pid].ref
+        self._use[ref] = (self._use.get(ref, (0.0, 0))[0] + cpu_seconds, memory_bytes)
 
     def suspend_process(self, ref: ProcessRef) -> None:
         self._record("suspend_process", ref)

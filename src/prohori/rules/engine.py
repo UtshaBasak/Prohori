@@ -71,6 +71,7 @@ ENTITY_FIELDS = (
     "extra.agent_destination",
     "extra.agent_outside",
     "extra.download_host",
+    "extra.quota",
 )
 #: Copied too for a rule with ``names_process`` (ADR-0116), so that a playbook can act on that very
 #: process. Other rules leave them out: a policy for them must not begin to act with an update.

@@ -51,6 +51,7 @@ from prohori.endpoint.os.base import (
     ProcessEntry,
     ProcessNotFoundError,
     ProcessRef,
+    ResourceUse,
 )
 
 #: Full paths, so a program planted earlier on ``PATH`` is never run with Prohori's rights.
@@ -592,6 +593,21 @@ class WindowsOS:
     def processes(self) -> list[ProcessEntry]:
         found = [self._entry(p) for p in self.ps.process_iter()]
         return sorted((e for e in found if e is not None), key=lambda e: e.pid)
+
+    def resource_use(self) -> list[ResourceUse]:
+        found = []
+        fields = ["pid", "create_time", "name", "exe", "cpu_times", "memory_info"]
+        for process in self.ps.process_iter(fields):
+            info = process.info
+            times, memory = info.get("cpu_times"), info.get("memory_info")
+            if not info.get("pid") or info.get("create_time") is None or not times or not memory:
+                continue
+            started = datetime.fromtimestamp(info["create_time"], UTC)
+            seconds = (times.user + times.system) / (os.cpu_count() or 1)
+            ref = ProcessRef(info["pid"], started)
+            name, path = info.get("name") or "", info.get("exe") or None
+            found.append(ResourceUse(ref, name, path, seconds, int(memory.rss)))
+        return found
 
     def process(self, pid: int) -> ProcessEntry | None:
         try:
