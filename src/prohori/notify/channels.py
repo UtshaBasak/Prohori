@@ -123,6 +123,12 @@ def _retry_after(response: httpx.Response) -> float | None:
     return min(float(value), MAX_WAIT) if value.isdigit() else None
 
 
+def _new_client(timeout: float, context: ssl.SSLContext | None) -> httpx.Client:
+    if context is None:  # the usual authorities
+        return httpx.Client(timeout=timeout, follow_redirects=False)
+    return httpx.Client(timeout=timeout, follow_redirects=False, verify=context)
+
+
 class _HTTPChannel:
     label: ClassVar[str]
 
@@ -137,9 +143,7 @@ class _HTTPChannel:
     ) -> None:
         self._url = url.strip()
         self.host = check_https(self._url, self.setting)
-        self._client = client or httpx.Client(
-            timeout=timeout, follow_redirects=False, verify=context if context is not None else True
-        )
+        self._client = client or _new_client(timeout, context)
         self._sleep = sleep
 
     setting: ClassVar[str]

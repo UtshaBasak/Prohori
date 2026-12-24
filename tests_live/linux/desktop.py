@@ -22,8 +22,8 @@ class Desktop(dbus.service.Object):  # type: ignore[misc,unused-ignore]
 
 if __name__ == "__main__":
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
-    bus = dbus.SessionBus()
-    name = dbus.service.BusName(NAME, bus)
-    Desktop(bus, "/org/freedesktop/Notifications")
+    name = dbus.service.BusName(NAME, dbus.SessionBus())
+    desktop = Desktop(name, "/org/freedesktop/Notifications")
+    assert desktop
     print("ready", flush=True)
     GLib.MainLoop().run()
