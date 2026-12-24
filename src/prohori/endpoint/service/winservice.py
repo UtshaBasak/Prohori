@@ -35,6 +35,7 @@ import win32evtlogutil
 import win32service
 import win32serviceutil
 
+from prohori.endpoint import senses
 from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
@@ -171,6 +172,12 @@ def read_startup() -> startupwatch.Look:
     return startupwatch.Look(places_windows.read(profile.sid, profile.home))
 
 
+def read_senses() -> list[senses.Use]:
+    """Who used the camera and microphone, for the installing user (read-only)."""
+    profile = installing_profile()
+    return senses.read(profile.sid) if profile is not None and profile.sid else []
+
+
 def check_again(fix_id: str) -> Status | None:
     """Run one check of the checkup again, as the service sees it, after a fix."""
     try:
@@ -194,6 +201,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             extensions=read_extensions,
             programs=provenance.Files(),
             startup=read_startup,
+            senses=read_senses,
             startup_signature=provenance.check_signature,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
         )

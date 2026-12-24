@@ -331,4 +331,5 @@ def test_every_exec_rule_names_its_process() -> None:
         "PRH-LIMIT-001",
         "PRH-SPY-001",
         "PRH-SPY-002",
+        "PRH-SPY-003",
     }

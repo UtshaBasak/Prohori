@@ -139,6 +139,14 @@ def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_real_camera_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may read who used this PC's camera (R8)."""
+    from prohori.endpoint import senses
+
+    monkeypatch.setattr(senses, "READ_BLOCKED", True)
+
+
+@pytest.fixture(autouse=True)
 def no_real_admin_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may raise a real administrator prompt or run the administrator step on the PC
     running the tests (R12): a test that forgets to fake ``run_admin`` fails instead."""

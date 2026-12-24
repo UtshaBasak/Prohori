@@ -78,11 +78,13 @@ from prohori.endpoint.policy import (
 from prohori.endpoint.policy.model import Quota
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled
+from prohori.endpoint.senses import Use
 from prohori.endpoint.sensors.firewalllog import BlockedLog
 from prohori.endpoint.service import (
     agentwatch,
     downloads,
     extensionwatch,
+    sensewatch,
     startupwatch,
     trust,
     vaultwatch,
@@ -105,6 +107,7 @@ from prohori.endpoint.service.protocol import (
 )
 from prohori.endpoint.service.quotawatch import QuotaWatch
 from prohori.endpoint.service.scripthosts import name_script_hosts
+from prohori.endpoint.service.sensewatch import SenseWatch
 from prohori.endpoint.service.startupwatch import StartupWatch
 from prohori.endpoint.service.trust import TrustWatch
 from prohori.endpoint.service.vaultwatch import VaultWatch
@@ -180,7 +183,9 @@ class CommandError(Exception):
         self.code = code
 
 
-AnyLooks = Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch | QuotaWatch
+AnyLooks = (
+    Checkups | AgentWatch | ExtensionWatch | StartupWatch | VaultWatch | QuotaWatch | SenseWatch
+)
 
 
 class ServiceCore:
@@ -209,6 +214,7 @@ class ServiceCore:
         startup: Callable[[], startupwatch.Look] | None = None,
         startup_signature: Callable[[str], Signature] | None = None,
         blocked_log: BlockedLog | None = None,
+        senses: Callable[[], list[Use]] | None = None,
         attribution: Attribution | None = None,
     ) -> None:
         self.lock = threading.RLock()
@@ -299,6 +305,20 @@ class ServiceCore:
             self.extension_watch.load(read_records(audit.directory))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
+        #: Who uses the camera and microphone (step 70); ``None`` turns it off.
+        self.sense_watch: SenseWatch | None = None
+        if senses is not None:
+            self.sense_watch = SenseWatch(
+                senses,
+                self._record_senses,
+                self.feed,
+                self.lock,
+                machine.now,
+                processes=machine.processes,
+            )
+            if startup_signature is not None:
+                self.sense_watch.signature = startup_signature
+            self.sense_watch.load(read_records(audit.directory))
         #: The policy's limits for processor time and memory (step 68).
         self.quota_watch = QuotaWatch(
             machine.resource_use,
@@ -375,6 +395,9 @@ class ServiceCore:
     def _record_startup(self, data: dict[str, Any]) -> str:
         return self.audit.append(startupwatch.RECORD_KIND, data).time
 
+    def _record_senses(self, data: dict[str, Any]) -> str:
+        return self.audit.append(sensewatch.RECORD_KIND, data).time
+
     def _record_vault(self, data: dict[str, Any]) -> str:
         return self.audit.append(vaultwatch.RECORD_KIND, data).time
 
@@ -394,6 +417,7 @@ class ServiceCore:
             self.startup_watch,
             self.vault_watch,
             self.quota_watch,
+            self.sense_watch,
         )
         return tuple(runs for runs in every if runs is not None)
 
@@ -493,6 +517,8 @@ class ServiceCore:
         if self.extension_watch is not None:
             self.extension_watch.tick(now)
         self.quota_watch.tick(now)
+        if self.sense_watch is not None:
+            self.sense_watch.tick(now)
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
         if self.vault_watch is not None:

@@ -5483,3 +5483,20 @@ is on.
   does it where Prohori knows how the key is read (ADR-0079).
 
 **Consequences.** Finds have to be judged by a person. A password in source code is missed. Files over 256 KB and folders that tools rebuild are not looked at.
+
+## ADR-0132: Camera and microphone (step 70)
+
+**Context.** People fear being watched. Windows notes the use of both devices for its privacy settings, but shows only a small dot.
+
+**Decision.**
+
+- **Windows' notes, and nothing else.** Prohori never opens a device to find out whether it is in use.
+- **Each time for a program nobody vouches for, once for the rest.** A message for every call would be switched off within a day.
+- **Version numbers in the path do not count.** On one developer's PC there were 62 notes of desktop programs about the microphone; many
+  programs get a new folder with each update.
+- **No heuristics for keyloggers,** which the plan had. The modules they load are loaded by most programs with a window, and there is
+  no list of who listens. A guess would frighten people without helping them. The docs say what does give them away.
+- **No switching off for a single program:** Windows has one switch for all desktop programs, and using it would end the user's calls.
+
+**Consequences.** A use shorter than the 5 seconds between two looks is still seen, since the note stays. The alert comes up to 5 seconds
+late.

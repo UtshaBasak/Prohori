@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPY-003
+title: A program nobody vouches for used your camera or microphone
+status: experimental
+severity: high
+description: >-
+  A program without a trusted signature, in a folder where any program may put files, used the
+  camera or microphone. Spyware does that; small honest tools rarely do. The Prohori service reads
+  Windows' own notes about it every few seconds and records no picture or sound.
+author: Prohori
+tags: [attack.collection, attack.t1125, attack.t1123]
+logsource: {category: process}
+names_process: true
+detection:
+  used:
+    event.action: prohori.sense.used
+    extra.trusted: 'false'
+  condition: used
+falsepositives:
+  - Small recording or video tools without a signature
+  - Programs you built yourself
+response: runbooks/camera-used-by-unknown.md

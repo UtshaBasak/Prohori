@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-SPY-003
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-senses
+  event.category: process
+  event.action: prohori.sense.used
+cases:
+  - name: an unknown program alerts and is named
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, extra.trusted: 'false', extra.device: camera}
+  - name: an installed one does not
+    expect: {alerts: 0}
+    events:
+      - {process.pid: 4242, extra.trusted: 'true', extra.device: camera}

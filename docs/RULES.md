@@ -139,6 +139,8 @@ verified ATT&CK tags.
 | PRH-LIMIT-001 | medium | A program used more of the PC than your policy allows | `prohori.quota.exceeded`, which the service makes when a process stays over a quota of the policy for its whole time (experimental, from 1.6) |
 | PRH-SPY-001 | high | A program that is not the browser read its saved passwords or sign-ins | `file.accessed` (Security 4663) of a browser's password or cookie file, or of Windows' saved credentials, by a program that is not an installed browser, Windows or Defender (experimental, from 1.7) |
 | PRH-SPY-002 | medium | A program from an open folder read your key files | `file.accessed` (4663) in `.ssh`, `.aws`, `.azure`, `.kube`, `gcloud` or Docker's settings by a program in a folder where any program may put files (experimental, from 1.7) |
+| PRH-SPY-003 | high | A program nobody vouches for used your camera or microphone | `prohori.sense.used` (from Windows' own notes, read by the service every 5 s) of a program without a trusted signature in an open folder (experimental, from 1.7) |
+| PRH-SPY-004 | low | A program used your camera or microphone for the first time | the same of any other program that was never seen with that device; once for each (experimental, from 1.7) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -179,7 +181,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 103 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 105 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -446,6 +448,8 @@ uv run python scripts/verify_attack.py
 | T1110.001 | Brute Force: Password Guessing | AUTH-001, AUTH-005, AUTH-006, AWS-001, SSH-001, WIN-001 |
 | T1110.003 | Brute Force: Password Spraying | AUTH-002, AUTH-007, AUTH-011, AUTH-012, WIN-002 |
 | T1110.004 | Brute Force: Credential Stuffing | AUTH-002, AUTH-008, AUTH-009 |
+| T1123 | Audio Capture | SPY-003, SPY-004 |
+| T1125 | Video Capture | SPY-003, SPY-004 |
 | T1134.002 | Create Process with Token | PRIV-001 |
 | T1176.001 | Browser Extensions | WIN-017, WIN-022 |
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |

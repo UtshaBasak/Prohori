@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPY-004
+title: A program used your camera or microphone for the first time
+status: experimental
+severity: low
+description: >-
+  An installed or signed program that was never seen with the camera or microphone used it. Told
+  once for each program and device, so that you know. Nothing is wrong when you just started a call.
+author: Prohori
+tags: [attack.collection, attack.t1125, attack.t1123]
+logsource: {category: process}
+detection:
+  used:
+    event.action: prohori.sense.used
+    extra.trusted: 'true'
+  condition: used
+falsepositives:
+  - Every new meeting, camera or recording program you use
+response: runbooks/camera-first-use.md
