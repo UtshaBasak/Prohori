@@ -173,6 +173,7 @@ def test_exactly_the_weakening_commands_need_elevation() -> None:
         "release_all",
         "reset_breaker",
         "reload_policy",
+        "policy_level",
         "test_message",
         "stop",
         "checkup_fix",

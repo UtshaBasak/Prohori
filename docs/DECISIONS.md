@@ -5936,3 +5936,22 @@ weekly summary (part C) helps with that.
 
 **Consequences.** Alerts that a program causes again and again make a large number; the line names the most frequent rule, so it can be looked at. What is older
 than 31 days is only in the audit log.
+
+## ADR-0157: Three policies nobody has to write (step 81, part A)
+
+**Context.** Without a policy Prohori only reports. The table of threats called more than twenty of them "contained", which was true only for somebody who
+wrote the right YAML. Nobody the project is made for does.
+
+**Decision.**
+
+- **Three levels that differ in their modes only:** `watch`, `ask`, `protect`. Whoever begins low sees in the alerts what a higher level would have done.
+- **`protect` acts where a rule is fairly sure and the action has an undo.** It asks where honest programs do the same. It never ends a program and never
+  moves a file away.
+- **The service writes the file itself.** Behind the administrator prompt only the name of the level is passed on, not a file of the user, which another program
+  could change between the question and the prompt.
+- **A policy written by hand is not overwritten** without `--replace`, and every one before is kept.
+- **Tests hold the promises.** The examples of each rule have to name what its playbook's actions need, and each row of the table that says "contained" needs a
+  rule the level acts on. That found two playbooks which could not have worked and one row that said too much (S5.2).
+
+**Consequences.** `protect` will freeze an honest program now and then: how often is not known, since nobody but the test machines ran it yet. What it freezes stands
+still until somebody lets it go.

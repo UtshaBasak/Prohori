@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The service sends messages** (ADR-0155) to a signed webhook, Slack or by mail, once an administrator [set it up](docs/NOTIFY.md#from-the-service-on-your-pc).
   `prohori service test-message` tries every way. New settings: `PROHORI_NOTIFY_CA_FILE` and `PROHORI_NOTIFY_LABEL`.
 - **Your week in five lines** (ADR-0156): `prohori summary`, and once a week as a message: alerts, what Prohori did, what waits for you, and your settings.
+- **Ready-made policies** (ADR-0157): `prohori policy init --level watch|ask|protect` puts one into force without writing anything, and `prohori policy show` tells a
+  policy in plain words. `prohori drill pc` and `prohori service status` say under which level Prohori runs.
 - `prohori help-me` names a place to report to in Australia, Canada, India, Pakistan, Singapore, the United Kingdom and the United States, besides Bangladesh.
 
 ### Changed

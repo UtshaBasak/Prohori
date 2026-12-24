@@ -231,7 +231,15 @@ def test_every_code_has_a_message() -> None:
     assert "declined" in message(1223)
     assert "code 77" in message(77)
     changing = {"install", "start", "stop", "uninstall", "sysmon", "checkup-fix"}
-    answers = {"undo", "approve", "decline", "reset-limit", "reload-policy", "test-message"}
+    answers = {
+        "undo",
+        "approve",
+        "decline",
+        "reset-limit",
+        "reload-policy",
+        "test-message",
+        "policy-level",
+    }
     assert set(ACTIONS) == changing | answers | {"contain"}
 
 
@@ -243,6 +251,10 @@ def test_every_code_has_a_message() -> None:
         (["reset-limit"], "reset_breaker {}"),
         (["reload-policy"], "reload_policy {}"),
         (["test-message"], "test_message {}"),
+        (
+            ["policy-level", "--level", "ask"],
+            "policy_level {'level': 'ask', 'replace': False}",
+        ),
     ],
 )
 def test_answers_go_through_the_running_service(argv: list[str], asked: str) -> None:

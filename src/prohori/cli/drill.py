@@ -9,7 +9,7 @@ things that look like steps of an attack and waits for the service's alerts.
 
 import json
 from dataclasses import asdict
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -107,6 +107,10 @@ def pc_command(
     if ask("alerts") is None:
         typer.echo("error: the service is older than this command; update it first", err=True)
         raise typer.Exit(ExitCode.SERVICE_DOWN)
+    status = ask("status")
+    level = _level(status if isinstance(status, dict) else {})
+    if output is OutputFormat.TABLE:
+        typer.echo(f"Under {level}:")
     results = []
     for one in pcdrill.drills():
         if output is OutputFormat.TABLE:
@@ -129,13 +133,22 @@ def pc_command(
             }
             for found in results
         ]
-        typer.echo(json.dumps({"ok": good == len(results), "results": rows}, indent=2))
+        typer.echo(
+            json.dumps({"ok": good == len(results), "level": level, "results": rows}, indent=2)
+        )
     else:
         typer.echo(f"\n{good} of {len(results)} were alerted in time.")
         if good < len(results):
             typer.echo("`prohori service status` shows which logs the service can read.")
     if good < len(results):
         raise typer.Exit(ExitCode.ALERTS_FOUND)
+
+
+def _level(status: dict[str, Any]) -> str:
+    """What the policy lets Prohori do: a drill under ``watch`` is alerted and not stopped."""
+    if status.get("level"):
+        return f"the level {sanitize(str(status['level']))}"
+    return f"a policy of your own, mode {sanitize(str(status.get('mode', 'unknown')))}"
 
 
 def _told(found: pcdrill.Result) -> str:

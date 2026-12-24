@@ -661,6 +661,35 @@ def test_the_drills_for_this_pc_are_alerted_in_time(with_sysmon: Setup) -> None:
         assert all(result.ok for result in found)
 
 
+def test_the_ready_made_policy_protects_as_written(with_sysmon: Setup) -> None:
+    """Step 81a: ``policy init --level protect`` and nothing else, then the same drills."""
+    from prohori.endpoint import pcdrill
+
+    client = pipe.PipeClient()
+
+    def ask(cmd: str, **args: object) -> object:
+        answer = client.send(cmd, **args)
+        return answer.result if answer.ok else None
+
+    answer = client.send("policy_level", level="protect")
+    assert answer.ok, answer.message
+    assert not answer.result["problems"], answer.result
+    try:
+        assert _status()["level"] == "protect"
+        found = {drill.id: pcdrill.run(drill, ask) for drill in pcdrill.DRILLS}
+        for result in found.values():
+            print(result.drill.id, result.alerted, result.actions, result.error)
+        assert all(result.ok for result in found.values())
+        assert any("suspend_process" in action for action in found["hidden"].actions)
+        answer = client.send("release_all")
+        assert answer.ok, answer.message
+        print(answer.result)
+    finally:
+        _reload(None)
+        for kept in DEFAULT_LAYOUT.data_dir.glob("policy.before-*.yml"):
+            kept.unlink()
+
+
 def _the_user_was_told(action: str) -> None:
     """Step 80a: the installed service opened a window about it, if somebody is at the screen."""
     from tests_live import screen

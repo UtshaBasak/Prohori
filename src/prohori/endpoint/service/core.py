@@ -59,6 +59,7 @@ from prohori.endpoint import stories, tally
 from prohori.endpoint.attribution import Attribution, FolderSnapshots
 from prohori.endpoint.attribution.firewall import AgentFirewall
 from prohori.endpoint.audit import AuditLog, AuditRecord, read_records
+from prohori.endpoint.audit.log import write_atomic
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
@@ -84,6 +85,7 @@ from prohori.endpoint.policy import (
     load_policy,
 )
 from prohori.endpoint.policy.model import Quota
+from prohori.endpoint.policy.templates import Level, describe, document, level_of
 from prohori.endpoint.response import ResponseEngine, Status, UndoReason, UndoResult
 from prohori.endpoint.response.engine import Handled, Proposal
 from prohori.endpoint.senses import Use
@@ -149,6 +151,8 @@ MCP_ALERTS_PER_HOUR = 20
 MAX_AGENT_RECORD_BYTES = 48 * 1024
 #: A gap longer than this many heartbeats, with no stop or sleep record before it, is reported.
 GAP_HEARTBEATS = 3
+#: Why a policy is not replaced.
+OWN_POLICY = "the policy in force was written by hand; say --replace to put it aside"
 
 
 @dataclass(frozen=True)
@@ -302,6 +306,7 @@ class ServiceCore:
         self.raised: list[Alert] = []
         #: The last alerts, for ``prohori drill pc`` (step 75a).
         self.recent: deque[dict[str, Any]] = deque(maxlen=RECENT_ALERTS)
+        self._known = {r.id: (r.meta.title, r.meta.severity) for r in rules}
         self.stop_requested = False
         #: What happened in the last weeks (step 80c), counted as it is written down.
         self.tally = tally.Tally()
@@ -821,6 +826,24 @@ class ServiceCore:
         return policy
 
     @_serialized
+    def set_level(self, level: Level, *, replace_own: bool) -> dict[str, Any]:
+        """Write the policy file of ``level`` and put it into force. The file before it is kept
+        beside it. A policy somebody wrote by hand is only replaced on request."""
+        file = self.policy_file
+        if file is None:
+            return {"problems": ["this service has no policy file"]}
+        kept = None
+        if file.exists():
+            before = self._read_policy()
+            if (before is None or level_of(before) is None) and not replace_own:
+                return {"problems": [OWN_POLICY]}
+            kept = file.with_name(f"policy.before-{self.machine.now():%Y%m%d-%H%M%S}.yml")
+            file.replace(kept)
+        write_atomic(file, document(level).encode("utf-8"), fsync=self.audit.fsync)
+        done = self.reload_policy()
+        return {**done, "kept": str(kept) if kept is not None else None}
+
+    @_serialized
     def reload_policy(self) -> dict[str, Any]:
         policy = self._read_policy()
         if policy is None and self.policy_problems:
@@ -902,6 +925,7 @@ class ServiceCore:
             "protocol": PROTOCOL_VERSION,
             "started": self.started.isoformat(),
             "mode": policy.mode.value,
+            "level": level.value if (level := level_of(policy)) is not None else None,
             "policy_problems": list(self.policy_problems),
             "breaker_tripped": self.engine.breaker.tripped,
             "in_effect": len(self.engine.in_effect()),
@@ -1060,6 +1084,26 @@ def _cmd_test_message(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noq
     for teller in core._tellers:
         teller.test()
     return {"ways": len(core._tellers)}
+
+
+def _cmd_policy(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    """The policy in force, in sentences."""
+    policy = core.path.policy
+    level = level_of(policy)
+    return {
+        "level": level.value if level is not None else None,
+        "mode": policy.mode.value,
+        "file": bool(core.policy_file is not None and core.policy_file.exists()),
+        "words": describe(policy, core._known),
+    }
+
+
+def _cmd_policy_level(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    try:
+        level = Level(str(request.args.get("level")))
+    except ValueError:
+        raise CommandError(ErrorCode.BAD_REQUEST, "no such level") from None
+    return core.set_level(level, replace_own=request.args.get("replace") is True)
 
 
 def _cmd_reload_policy(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
@@ -1224,6 +1268,8 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "contain": (_cmd_contain, True),
     "release_all": (_cmd_release_all, True),
     "reset_breaker": (_cmd_reset_breaker, True),
+    "policy": (_cmd_policy, False),
+    "policy_level": (_cmd_policy_level, True),
     "reload_policy": (_cmd_reload_policy, True),
     "test_message": (_cmd_test_message, True),
     "stop": (_cmd_stop, True),
