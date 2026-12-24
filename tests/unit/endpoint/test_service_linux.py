@@ -67,10 +67,10 @@ def test_one_file_of_a_user_is_enough_to_refuse(tmp_path: Path) -> None:
     def lstat(path: str) -> Any:
         real = os.lstat(path)
         mode = stat.S_IFMT(real.st_mode) | 0o755
-        return info(mode, uid=1000 if path.endswith("bad.py") else 0)
+        return info(mode, uid=1000 if path.endswith(("bad.py", ".lock")) else 0)
 
     assert "bad.py" in (x.code_problem([str(tmp_path / "env")], lstat=lstat) or "")
-    (code / "bad.py").unlink()
+    (code / "bad.py").rename(code / ".lock")
     assert x.code_problem([str(tmp_path / "env"), str(tmp_path / "gone")], lstat=lstat) is None
 
 

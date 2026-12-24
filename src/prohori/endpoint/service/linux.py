@@ -51,6 +51,8 @@ SOCKET_FILE = Path("/run/prohori/service.sock")
 SYSTEMCTL = "/usr/bin/systemctl"
 MODULE = "prohori.endpoint.service.linux"
 ROOT = 0
+#: Files that Python never loads: uv keeps a lock in each environment that everybody may write.
+NOT_CODE = frozenset({".lock"})
 #: Seconds one request may take to arrive, and the client waits for an answer.
 TIMEOUT = 5.0
 ANSWER_TIMEOUT = 60.0
@@ -124,7 +126,7 @@ def code_problem(
                 if problem is not None:
                     return problem
         for top, folders, files in os.walk(os.path.realpath(place)):
-            for name in (*folders, *files):
+            for name in (*folders, *(f for f in files if f not in NOT_CODE)):
                 inner = os.path.join(top, name)  # noqa: PTH118
                 if (problem := _changeable(inner, lstat(inner))) is not None:
                     return problem
