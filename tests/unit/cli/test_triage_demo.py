@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from prohori.cli import app
@@ -192,12 +193,10 @@ def test_version_shows_attack_and_rules() -> None:
 
 
 def _commands() -> list[list[str]]:
-    commands = [[c.name or ""] for c in app.registered_commands]
-    for group in app.registered_groups:
-        sub = group.typer_instance
-        assert sub is not None
-        name = group.name or str(sub.info.name)
-        commands += [[name, c.name or ""] for c in sub.registered_commands]
+    commands = []
+    for name, command in vars(typer.main.get_command(app))["commands"].items():
+        inner = getattr(command, "commands", None)
+        commands += [[name, sub] for sub in inner] if inner else [[name]]
     return commands
 
 
@@ -211,6 +210,7 @@ def test_every_command_has_help(command: list[str]) -> None:
 
 def test_all_planned_commands_exist() -> None:
     names = {" ".join(c) for c in _commands()}
+    assert len(names) > 100  # the tests above are made from this list
     expected = {"parse", "detect", "enrich", "incidents", "report", "simulate", "triage", "demo"}
     assert expected <= names
     assert {"rules list", "rules validate", "rules test", "version"} <= names
