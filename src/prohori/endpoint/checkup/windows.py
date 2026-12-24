@@ -11,8 +11,9 @@ Three kinds of reading, none of which changes anything:
 - **The PowerShell probe** (``probe.ps1``), run once with ``-EncodedCommand`` from System32, for
   Defender, firewall profiles, Device Guard, the TPM, drive encryption, Windows Update history
   and, as administrator, two optional features.
-- **Windows calls**: Kernel DMA protection (``NtQuerySystemInformation``), whether the user is
-  an administrator (the token's groups, or the Administrators group's members for a given SID),
+- **Windows calls**: Kernel DMA protection (``NtQuerySystemInformation``), whether the power
+  plan asks for the sign-in after sleep, whether the user is an administrator (the
+  token's groups, or the Administrators group's members for a given SID),
   DNS over HTTPS servers set per adapter, and the process creation audit policy
   (:func:`prohori.endpoint.sensors.winevent.audit_success`, which needs SYSTEM or an
   administrator's security privilege).
@@ -26,6 +27,7 @@ import ctypes
 import ctypes.wintypes
 import subprocess
 import sys
+import uuid
 import winreg
 from collections.abc import Iterable
 from datetime import UTC, datetime
@@ -177,6 +179,36 @@ def kernel_dma() -> bool | Unreadable:
     return bool(info.enabled)
 
 
+#: "Require a password on wake-up" among the settings of a power plan that belong to no group.
+_NO_GROUP = uuid.UUID("fea3413e-7e05-4911-9a71-700331f1c294")
+_CONSOLE_LOCK = uuid.UUID("0e796bdb-100d-47d6-a2d5-f7d2daa51f51")
+
+
+def sign_in_after_sleep() -> dict[str, bool] | Unreadable:
+    """Whether the power plan in use asks for the sign-in, plugged in and on battery."""
+    _guard()
+    api = ctypes.WinDLL("powrprof")
+    free = ctypes.WinDLL("kernel32").LocalFree
+    free.argtypes = [ctypes.c_void_p]
+    plan = ctypes.c_void_p()
+    if api.PowerGetActiveScheme(None, ctypes.byref(plan)) != 0:
+        return Unreadable(Reason.FAILED, "the power plan could not be read")
+    try:
+        found: dict[str, bool] = {}
+        for name, read in (
+            ("plugged_in", api.PowerReadACValueIndex),
+            ("battery", api.PowerReadDCValueIndex),
+        ):
+            value = ctypes.c_ulong()
+            code = read(None, plan, _NO_GROUP.bytes_le, _CONSOLE_LOCK.bytes_le, ctypes.byref(value))
+            if code != 0:
+                return Unreadable(Reason.MISSING, f"not in the power plan (error {code})")
+            found[name] = value.value != 0
+        return found
+    finally:
+        free(plan)
+
+
 def _administrators_sid() -> Any:  # noqa: ANN401 - a PySID
     return win32security.CreateWellKnownSid(win32security.WinBuiltinAdministratorsSid, None)
 
@@ -267,6 +299,7 @@ def collect(*, now: datetime | None = None, user_sid: str | None = None) -> Fact
     values: dict[str, Any] = {f"reg:{path}": value for path, value in registry.items()}
     values.update(run_probe(now))
     values["dma"] = kernel_dma()
+    values["sleep.sign_in"] = sign_in_after_sleep()
     values["user.is_admin"] = user_is_admin(user_sid)
     values["doh.interfaces"] = doh_servers()
     values["audit.process_creation"] = process_creation_audit(elevated)

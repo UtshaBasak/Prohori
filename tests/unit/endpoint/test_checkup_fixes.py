@@ -143,6 +143,7 @@ def test_fixes_cover_only_undoable_hklm_changes() -> None:
         "kernel-dma",
         "encrypted-dns",
         "device-encryption",
+        "sign-in-after-sleep",
         "local-admin",
         "windows-update",
     ):

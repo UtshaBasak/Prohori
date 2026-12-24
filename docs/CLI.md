@@ -319,7 +319,7 @@ prohori checkup fix --undo ID [--yes]
 prohori checkup fix --list [-f table|json]
 ```
 
-Reads about 30 Windows protections (antivirus, apps and browsing, firewall and network, device
+Reads 31 Windows protections (antivirus, apps and browsing, firewall and network, device
 security, updates and accounts, remote access, logging) and gives each a status (OK, weak, at
 risk, needs admin, unknown, N/A), a short state and, for those that need attention, why it
 matters and what to do, most important first. Nothing on the PC is changed. When the Prohori

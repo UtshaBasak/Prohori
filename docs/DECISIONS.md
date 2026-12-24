@@ -5595,3 +5595,20 @@ has to: it may be the only one.
 
 **Consequences.** Up to a second of typing gets through. A device can claim any maker and product; one that copies the keyboard in use
 is not noticed.
+
+## ADR-0138: Sleep and waking up (step 73, part B)
+
+**Context.** The plan wanted Prohori to lock the screen, clear the clipboard and drop its own secrets when the PC goes to sleep.
+
+**Decision.**
+
+- **Windows locks, Prohori checks that it does.** Windows asks for the sign-in after sleep by default, before anything is shown. A
+  service that locks after waking up would come later and could lock out somebody who just signed in. So the checkup looks at the
+  setting, and the daily run alerts when it is switched off.
+- **The clipboard stays.** Behind the lock screen nobody reaches it, and reading the memory chips finds the open documents as well.
+  Losing what was copied each time the lid closes would only annoy.
+- **Prohori's key stays in memory.** The service needs it to write the audit log right after waking up. It proves that the log was not
+  changed; it opens nothing else.
+- **Advice instead:** hibernate or shut down on a journey, with drive encryption on.
+
+**Consequences.** A PC taken while it sleeps, by somebody able to read its memory chips, is not protected by Prohori.
