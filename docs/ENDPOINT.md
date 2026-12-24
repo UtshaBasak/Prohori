@@ -3129,6 +3129,14 @@ The response engine uses Linux' own tools (ADR-0147):
 | Switch off what starts by itself | files in `~/.config/autostart` and `~/.config/systemd/user` |
 | Lock the screen | `loginctl lock-sessions` |
 
+What is read (ADR-0148), as root and without changing a setting:
+
+- **Program starts,** from the kernel itself, with command line and parent. Programs that end within a moment are missed.
+- **Sign-ins and `sudo`,** from the systemd journal. Entries that anybody could have written under a false name do not count.
+- **Not yet:** network connections, DNS lookups and file changes.
+
+Good to know:
+
 - **Cannot be done:** blocking the network for a single program. Linux' firewall does not know programs; freeze it instead.
 - **Never touched:** `systemd`, `sshd`, the desktop and others a PC needs, if their file lies in a system folder; the kernel's own threads; files in
   system folders, keys and Git folders.

@@ -164,6 +164,11 @@ class EventSource(Protocol):
         """
 
 
+class EventParser(Protocol):
+    def parse_rendered(self, text: str, source: str) -> Event | None:
+        """One event from the text its channel delivers; ``None`` when it means nothing here."""
+
+
 class Probe(Protocol):
     """Read-only checks of the settings that decide what Windows logs at all."""
 
@@ -331,6 +336,8 @@ class SensorHub:
         start_wait: float = START_WAIT_SECONDS,
         poller: ProcessPoller | None = None,
         poll_every: timedelta = POLL_EVERY,
+        parser: EventParser | None = None,
+        process_channel: str = SYSMON_CHANNEL,
     ) -> None:
         self.source = source
         self.channels = tuple(channels)
@@ -342,7 +349,9 @@ class SensorHub:
         self.max_queue = max_queue
         self.retry = retry
         self.start_wait = start_wait
-        self.parser = WindowsSecurityParser()
+        self.parser: EventParser = parser or WindowsSecurityParser()
+        #: The channel that tells of every process start; while it is read, nothing is polled.
+        self.process_channel = process_channel
         self.stats = {c.name: ChannelStats() for c in self.channels}
         self.poller = poller
         self.poll_every = poll_every
@@ -433,6 +442,7 @@ class SensorHub:
                 subscription = None
                 self._stop.wait(self.retry.total_seconds())
                 continue
+            self._count_lost(stats, subscription)
             if not batch:
                 stats.caught_up = True
                 continue
@@ -440,6 +450,14 @@ class SensorHub:
         if subscription is not None:
             with contextlib.suppress(Exception):
                 subscription.close()
+
+    def _count_lost(self, stats: ChannelStats, subscription: Subscription) -> None:
+        """Events the system itself dropped before they could be read, where it tells."""
+        take = getattr(subscription, "take_lost", None)
+        lost = take() if take is not None else 0
+        if lost:
+            with self._lock:
+                stats.dropped += lost
 
     def _subscribe(self, channel: Channel, stats: ChannelStats) -> Subscription | None:
         with self._lock:
@@ -547,16 +565,16 @@ class SensorHub:
                 ),
             )
 
-    def _sysmon_reading(self) -> bool:
-        sysmon = self.stats.get(SYSMON_CHANNEL)
-        return sysmon is not None and sysmon.state is ChannelState.READING
+    def _starts_told(self) -> bool:
+        told = self.stats.get(self.process_channel)
+        return told is not None and told.state is ChannelState.READING
 
     def _duplicate(self, channel: str, event: Event) -> bool:
         """A Security 4688 process start while Sysmon reports the same start."""
         return (
             channel == SECURITY_CHANNEL
             and event.event.action == "process.created"
-            and self._sysmon_reading()
+            and self._starts_told()
         )
 
     def poll_once(self) -> None:
@@ -566,7 +584,7 @@ class SensorHub:
             return
         with self._lock:
             audited = self._settings.get("process_creation_audit") is True
-        active = not self._sysmon_reading() and not audited
+        active = not self._starts_told() and not audited
         stats = self.stats[POLLER]
         if not active:
             if self._polling:
