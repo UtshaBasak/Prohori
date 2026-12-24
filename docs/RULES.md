@@ -533,7 +533,7 @@ uv run python scripts/verify_attack.py
 | T1620 | Reflective Code Loading | EXEC-010, LNX-004 |
 | T1648 | Serverless Execution | AWS-012 |
 | T1674 | Input Injection | DEV-001 |
-| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, LNX-005, SELF-001, SELF-002, SELF-004, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
+| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, LNX-005, SELF-002, SELF-004, SELF-005, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
 | T1685.001 | Disable or Modify Tools: Disable or Modify Windows Event Log | SELF-003 |
 | T1685.002 | Disable or Modify Tools: Disable or Modify Cloud Log | AWS-006, AWS-009, AZ-002, GCP-003 |
 | T1685.004 | Disable or Modify Tools: Disable or Modify Linux Audit System Log | LNX-005 |

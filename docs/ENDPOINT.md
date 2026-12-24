@@ -181,11 +181,11 @@ of 50 ms at the 95th percentile; the rest is left for Windows and Sysmon to deli
 loaded:
 
 <!-- endpoint-latency:start -->
-Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-24 with Prohori 1.7.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 132 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
+Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-24 with Prohori 1.8.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 132 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
 
 | p50 | p95 | p99 | Slowest | Target (p95) |
 | ----: | ----: | ----: | --------: | -------------: |
-| 0.64 ms | 0.81 ms | 1.09 ms | 2.11 ms | under 50 ms (meets) |
+| 0.61 ms | 0.73 ms | 0.83 ms | 3.17 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
 ### Measured from start to finish: live drills

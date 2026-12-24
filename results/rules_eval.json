@@ -90,10 +90,10 @@
     "PRH-RANSOM-002",
     "PRH-RANSOM-003",
     "PRH-RANSOM-004",
-    "PRH-SELF-005",
     "PRH-SELF-002",
     "PRH-SELF-003",
     "PRH-SELF-004",
+    "PRH-SELF-005",
     "PRH-SPREAD-001",
     "PRH-SPREAD-002",
     "PRH-SPREAD-003",
@@ -936,15 +936,6 @@
           "precision": null,
           "recall": null
         },
-        "PRH-SELF-005": {
-          "alerts": 0,
-          "true_positives": 0,
-          "false_positives": 0,
-          "attacks_expected": 0,
-          "attacks_detected": 0,
-          "precision": null,
-          "recall": null
-        },
         "PRH-SELF-002": {
           "alerts": 0,
           "true_positives": 0,
@@ -964,6 +955,15 @@
           "recall": null
         },
         "PRH-SELF-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SELF-005": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2243,15 +2243,6 @@
           "precision": null,
           "recall": null
         },
-        "PRH-SELF-005": {
-          "alerts": 0,
-          "true_positives": 0,
-          "false_positives": 0,
-          "attacks_expected": 0,
-          "attacks_detected": 0,
-          "precision": null,
-          "recall": null
-        },
         "PRH-SELF-002": {
           "alerts": 0,
           "true_positives": 0,
@@ -2271,6 +2262,15 @@
           "recall": null
         },
         "PRH-SELF-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SELF-005": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -3569,15 +3569,6 @@
           "precision": null,
           "recall": null
         },
-        "PRH-SELF-005": {
-          "alerts": 0,
-          "true_positives": 0,
-          "false_positives": 0,
-          "attacks_expected": 0,
-          "attacks_detected": 0,
-          "precision": null,
-          "recall": null
-        },
         "PRH-SELF-002": {
           "alerts": 0,
           "true_positives": 0,
@@ -3597,6 +3588,15 @@
           "recall": null
         },
         "PRH-SELF-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SELF-005": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
