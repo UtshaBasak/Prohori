@@ -53,6 +53,7 @@ def sysmon_process(
     parent: int,
     image: str = "C:\\Windows\\System32\\cmd.exe",
     command_line: str = "cmd.exe /c echo hi",
+    parent_image: str = "C:\\Windows\\explorer.exe",
 ) -> RenderedEvent:
     data = {
         "UtcTime": time.strftime("%Y-%m-%d %H:%M:%S.000"),
@@ -61,7 +62,7 @@ def sysmon_process(
         "CommandLine": command_line,
         "User": "PC01\\alice",
         "ParentProcessId": str(parent),
-        "ParentImage": "C:\\Windows\\explorer.exe",
+        "ParentImage": parent_image,
     }
     xml = event_xml(
         provider=SYSMON,

@@ -4,7 +4,7 @@
 
 import time
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -38,6 +38,8 @@ from tests.unit.endpoint.sensor_fakes import (
 )
 
 SERVICE_PID = 500
+CMD = "C:\\Windows\\System32\\cmd.exe"
+TOOL = "C:\\Users\\me\\Downloads\\tool.exe"
 SYSMON = Channel(SYSMON_CHANNEL, "*", "process starts", always_present=False)
 SECURITY = Channel(SECURITY_CHANNEL, event_query([4688]), "process starts (4688)")
 POWERSHELL = Channel("Microsoft-Windows-PowerShell/Operational", "*", "script blocks")
@@ -205,7 +207,7 @@ def test_prohoris_own_processes_and_theirs_are_not_evaluated() -> None:
     hub.put(
         [
             sysmon_process(1, T0, pid=600, parent=SERVICE_PID),  # started by the service
-            sysmon_process(2, T0, pid=700, parent=600),  # started by that one
+            sysmon_process(2, T0, pid=700, parent=600, parent_image=CMD),  # started by that one
             sysmon_process(3, T0, pid=800, parent=1234),  # someone else's
         ]
     )
@@ -216,6 +218,52 @@ def test_prohoris_own_processes_and_theirs_are_not_evaluated() -> None:
     assert stats(hub, SYSMON_CHANNEL)["own"] == 2
     assert stats(hub, SECURITY_CHANNEL)["own"] == 1
     assert stats(hub, POWERSHELL.name)["own"] == 1
+
+
+def file_event(record_id: int, time: datetime, *, pid: int, image: str) -> RenderedEvent:
+    data = {"ProcessId": str(pid), "Image": image, "TargetFilename": "C:\\Users\\me\\a.txt"}
+    xml = event_xml(
+        provider="Microsoft-Windows-Sysmon",
+        event_id=11,
+        channel=SYSMON_CHANNEL,
+        record_id=record_id,
+        time=time,
+        data=data,
+    )
+    return RenderedEvent(SYSMON_CHANNEL, record_id, xml)
+
+
+@pytest.mark.parametrize("image", [TOOL, CMD])
+def test_a_program_that_gets_the_number_of_an_ended_child_is_seen(image: str) -> None:
+    """Windows gives process numbers out again within seconds. For ten minutes, whatever got the
+    number of a program Prohori had started was taken for Prohori's own, with all it started."""
+    clock = Clock(T0 + timedelta(seconds=30))
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0, pid=600, parent=SERVICE_PID)])
+    later = T0 + timedelta(seconds=9)
+    hub.put(
+        [
+            sysmon_process(2, later, pid=600, parent=1234, image=image),
+            file_event(3, later, pid=600, image=image),
+            sysmon_process(4, later, pid=700, parent=600, parent_image=image),
+            file_event(5, later, pid=700, image=CMD),
+        ]
+    )
+    hub.drain(fed, 0)
+    assert fed.pids == [600, 600, 700, 700]
+
+
+def test_it_is_seen_also_when_its_start_was_not() -> None:
+    clock = Clock(T0 + timedelta(seconds=30))
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0, pid=600, parent=SERVICE_PID)])
+    hub.put([sysmon_process(2, T0, pid=700, parent=600, parent_image=TOOL)])
+    hub.put([file_event(3, T0, pid=600, image=TOOL)])
+    hub.put([file_event(4, T0, pid=600, image=CMD)])  # the child itself
+    hub.drain(fed, 0)
+    assert sorted(p or 0 for p in fed.pids) == [600, 700]
 
 
 def test_a_child_pid_is_forgotten_after_a_while() -> None:
