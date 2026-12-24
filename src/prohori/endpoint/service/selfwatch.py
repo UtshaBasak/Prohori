@@ -5,7 +5,7 @@
 Only an administrator can touch the service, so none of this can be prevented for sure. It is told:
 
 - **the service was ended without a stop** while the PC ran on (``prohori.self.killed``,
-  PRH-SELF-001). After a power cut the PC itself started later, which tells the two apart;
+  PRH-SELF-005). After a power cut the PC itself started later, which tells the two apart;
 - **so many events came at once that some were dropped** (``prohori.self.flooded``, PRH-SELF-002);
 - **a log the service read fell silent**, such as Sysmon's (``prohori.self.blinded``,
   PRH-SELF-003);

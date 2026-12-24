@@ -155,10 +155,10 @@ verified ATT&CK tags.
 | PRH-DEV-002 | high | A card was added while the screen was locked | `prohori.device.card_locked`: a new device on the PCI bus, Thunderbolt included, while the screen is locked (experimental, from 1.7) |
 | PRH-DEV-003 | low | A device was used with this PC for the first time | `prohori.device.new`: a new model of disk, USB network card or card, or a keyboard added while the PC was off (experimental, from 1.7) |
 | PRH-STORY-001 | critical | Several different signs of an attack belong together | `prohori.story.grown` from the service: medium or higher alerts of 3 different kinds in one [story](ENDPOINT.md#one-story); once for each (experimental, from 1.8) |
-| PRH-SELF-001 | high | Prohori was ended while the PC ran on | `prohori.self.killed` at the next start of the service: no stop, shutdown or sleep was recorded, and Windows has run since before the last sign of life (experimental, from 1.8) |
 | PRH-SELF-002 | high | So many events came at once that Prohori missed some | `prohori.self.flooded`: a sensor's queue ran over; at most once an hour (experimental, from 1.8) |
 | PRH-SELF-003 | high | A log that Prohori reads fell silent | `prohori.self.blinded`: a log that was read before cannot be read for 30 seconds (experimental, from 1.8) |
 | PRH-SELF-004 | medium | Prohori's policy lets more through than before | `prohori.self.policy_weaker` when the policy is read: a lower mode, a playbook or limit less, or a new exception (experimental, from 1.8) |
+| PRH-SELF-005 | high | Prohori was ended while the PC ran on | `prohori.self.killed` at the next start of the service: no stop, shutdown or sleep was recorded, and Windows has run since before the last sign of life (experimental, from 1.8) |
 | PRH-LNX-001 | high | A server program of Linux started a shell | a shell whose parent is a web server, PHP, a database or a similar program; Linux (experimental, from 1.8) |
 | PRH-LNX-002 | medium | A script from the internet went straight into a Linux shell | `curl` or `wget` handed to a shell by a pipe or as an argument; Linux (experimental, from 1.8) |
 | PRH-LNX-003 | high | A Linux shell was connected to another computer | a shell tied to a network device, `nc`, `socat` or a socket of an interpreter; Linux (experimental, from 1.8) |
@@ -533,7 +533,7 @@ uv run python scripts/verify_attack.py
 | T1620 | Reflective Code Loading | EXEC-010, LNX-004 |
 | T1648 | Serverless Execution | AWS-012 |
 | T1674 | Input Injection | DEV-001 |
-| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, LNX-005, SELF-001, SELF-002, SELF-004, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
+| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, LNX-005, SELF-002, SELF-004, SELF-005, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
 | T1685.001 | Disable or Modify Tools: Disable or Modify Windows Event Log | SELF-003 |
 | T1685.002 | Disable or Modify Tools: Disable or Modify Cloud Log | AWS-006, AWS-009, AZ-002, GCP-003 |
 | T1685.004 | Disable or Modify Tools: Disable or Modify Linux Audit System Log | LNX-005 |

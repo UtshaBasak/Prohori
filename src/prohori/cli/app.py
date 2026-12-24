@@ -21,6 +21,7 @@ from prohori.cli.detect import detect_command
 from prohori.cli.downloads import downloads_app
 from prohori.cli.drill import drill_app
 from prohori.cli.enrich import enrich_command
+from prohori.cli.exit_codes import ExitCode
 from prohori.cli.explain import ask_command, explain_command
 from prohori.cli.extensions import extensions_app
 from prohori.cli.guard import guard_app
@@ -143,10 +144,36 @@ app.add_typer(credentials_app)
 app.add_typer(neighbours_app)
 
 
+#: The optional part of Prohori (its extra) that brings a package.
+EXTRAS = {
+    "pywintypes": "endpoint",
+    "win32api": "endpoint",
+    "win32con": "endpoint",
+    "win32pipe": "endpoint",
+    "win32security": "endpoint",
+    "win32ts": "endpoint",
+    "psutil": "endpoint",
+    "keyring": "endpoint",
+    "cryptography": "team",
+    "duckdb": "pipeline",
+}
+
+
 def main() -> None:
     """Console-script entry point."""
     # Log content can contain characters the console encoding cannot show; never crash on them.
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="backslashreplace")
-    app()
+    try:
+        app()
+    except ModuleNotFoundError as error:
+        extra = EXTRAS.get((error.name or "").partition(".")[0])
+        if extra is None:
+            raise
+        typer.echo(
+            f"error: this command needs a part of Prohori that is not installed. Install it with:\n"
+            f'  pipx install --force "prohori[{extra}]"     (or: pip install "prohori[{extra}]")',
+            err=True,
+        )
+        raise SystemExit(ExitCode.USAGE) from None

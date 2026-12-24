@@ -7,6 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
+Together, tested, and on Linux. Prohori tells alerts that belong together as one story, shows with harmless drills that it works, can look at
+several PCs without a server, and protects a Linux PC. When it asks before it acts, you can now answer. Two security holes are closed.
+
+### Highlights
+
+- **One story** (ADR-0139 to ADR-0141): `prohori story` says what happened, in order, with the programs, files and addresses behind it, as text or as a page
+  to keep. Three different signs of an attack that belong together are one critical alert.
+- **Drills** (ADR-0142, ADR-0143, ADR-0151): `prohori drill pc` plays harmless steps of an attack and shows how soon your PC alerts. How long 14 attacks
+  took on GitHub's Windows machines is [measured](docs/ENDPOINT.md#measured-from-start-to-finish-live-drills).
+- **Attacks on Prohori itself** are told (ADR-0144): the service ended, a log gone silent, events missed in a flood, a policy that lets more through.
+- **Several PCs without a server** (ADR-0146): `prohori team` makes encrypted files that one laptop reads together.
+- **Linux** (ADR-0147 to ADR-0151): the service with systemd, nine rules, freezing programs, blocking addresses, a checkup with 18 checks. **macOS** gets a
+  checkup with 9 checks.
+- **You can answer** (ADR-0152): under `mode: ask`, `prohori respond waiting`, `approve` and `decline`.
+
+14 new detection rules, 132 in all; the new ones are experimental. Linux was tried on GitHub's Ubuntu machines only, and `prohori team` with made-up PCs.
+
 ### Added
 
 - `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
@@ -14,7 +33,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `prohori story show ID -f html|pdf` (ADR-0141): a story as a page to keep; `--summary` adds a paragraph by a model on this PC.
 - `prohori drill pc` (ADR-0142): three harmless steps of an attack show whether, and how soon, the service on this PC alerts.
 - A table of how soon Prohori alerts or stops harmless versions of 14 attacks, measured on GitHub's Windows runners (ADR-0143).
-- Attacks on Prohori itself are alerted (ADR-0144): PRH-SELF-001 (ended while the PC ran on), PRH-SELF-002 (events missed in a flood),
+- Attacks on Prohori itself are alerted (ADR-0144): PRH-SELF-005 (ended while the PC ran on), PRH-SELF-002 (events missed in a flood),
   PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
 - `prohori team` (ADR-0146): several PCs without a server. Each writes an encrypted, signed file with code words instead of names; one laptop
   finds incidents across them. The new `team` extra brings the encryption.
@@ -32,6 +51,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`mode: ask` can be answered** (ADR-0152): `prohori respond waiting`, `approve ID` and `decline ID`. Until now Prohori asked and nobody could reply.
   The AI-agent guard refuses these commands to an agent.
 - `prohori respond reset-limit` lets Prohori act by itself again after it limited itself; before, there was no way back.
+- Without the `endpoint` part, `prohori checkup` and the commands that ask the service crashed. They say now what to install, and the README installs it
+  from the start.
 - `prohori service start` says that the service runs only when it answers.
 - `prohori policy reload` lets the service read its policy again without a restart.
 - `prohori policy validate` warns when a playbook acts on processes but its rules never name one, and such an action is left out. The sample
@@ -1699,7 +1720,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/UtshaBasak/Prohori/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/UtshaBasak/Prohori/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/UtshaBasak/Prohori/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/UtshaBasak/Prohori/compare/v1.4.0...v1.5.0
