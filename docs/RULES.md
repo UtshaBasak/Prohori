@@ -151,6 +151,9 @@ verified ATT&CK tags.
 | PRH-BOOT-002 | high | A program nobody vouches for lies where the PC starts from | `prohori.boot.file_unknown`: a new or changed `.efi` file on the EFI partition that is none of Windows' copies and has no trusted signature (experimental, from 1.7) |
 | PRH-BOOT-003 | high | The PC's firmware changed without an update | `prohori.boot.firmware_changed`: the measured firmware differs while its version is the same, or Secure Boot's master key (PK) differs (experimental, from 1.7) |
 | PRH-BOOT-004 | low | The firmware was updated, or a new card takes part in the start | `prohori.boot.updated`: another firmware version, or a program from a card not seen before (experimental, from 1.7) |
+| PRH-DEV-001 | medium | A keyboard this PC has never seen was plugged in | `prohori.device.keyboard` from the service: a new model of keyboard while the PC runs, a minute or more after its start; once for each (experimental, from 1.7) |
+| PRH-DEV-002 | high | A card was added while the screen was locked | `prohori.device.card_locked`: a new device on the PCI bus, Thunderbolt included, while the screen is locked (experimental, from 1.7) |
+| PRH-DEV-003 | low | A device was used with this PC for the first time | `prohori.device.new`: a new model of disk, USB network card or card, or a keyboard added while the PC was off (experimental, from 1.7) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -191,7 +194,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 115 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 118 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -447,7 +450,7 @@ uv run python scripts/verify_attack.py
 | T1078.004 | Valid Accounts: Cloud Accounts | AWS-002, AWS-003 |
 | T1080 | Taint Shared Content | SPREAD-003 |
 | T1087.004 | Cloud Account | AWS-007 |
-| T1091 | Replication Through Removable Media | SPREAD-003 |
+| T1091 | Replication Through Removable Media | DEV-003, SPREAD-003 |
 | T1098 | Account Manipulation | ACCT-001, ADMIN-001, AWS-005, AZ-001, GCP-001, GCP-002, WIN-004 |
 | T1098.001 | Account Manipulation: Additional Cloud Credentials | AWS-005, GCP-002 |
 | T1098.003 | Account Manipulation: Additional Cloud Roles | AZ-001, GCP-001 |
@@ -464,6 +467,7 @@ uv run python scripts/verify_attack.py
 | T1176.001 | Browser Extensions | WIN-017, WIN-022 |
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
 | T1197 | BITS Jobs | EXEC-002 |
+| T1200 | Hardware Additions | DEV-001, DEV-002, DEV-003 |
 | T1204.002 | Malicious File | EXEC-001, PROC-002, WIN-018, WIN-019 |
 | T1210 | Exploitation of Remote Services | SPREAD-001 |
 | T1218 | System Binary Proxy Execution | EXEC-003 |
@@ -507,6 +511,7 @@ uv run python scripts/verify_attack.py
 | T1595.003 | Active Scanning: Wordlist Scanning | AUTHZ-001, WEB-001, WEB-004 |
 | T1620 | Reflective Code Loading | EXEC-010 |
 | T1648 | Serverless Execution | AWS-012 |
+| T1674 | Input Injection | DEV-001 |
 | T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
 | T1685.002 | Disable or Modify Tools: Disable or Modify Cloud Log | AWS-006, AWS-009, AZ-002, GCP-003 |
 | T1685.005 | Disable or Modify Tools: Clear Windows Event Logs | WIN-005 |

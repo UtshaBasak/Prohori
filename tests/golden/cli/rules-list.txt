@@ -1,4 +1,4 @@
-                                            Rules (115)
+                                            Rules (118)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -125,6 +125,15 @@
 | PRH-C2-004     | medium   | experimental | One program opened a      | attack.impact,           |
 |                |          |              | flood of connections to   | attack.t1498.001         |
 |                |          |              | one address               |                          |
+| PRH-DEV-001    | medium   | experimental | A keyboard this PC has    | attack.initial_access,   |
+|                |          |              | never seen was plugged in | attack.t1200,            |
+|                |          |              |                           | attack.execution,        |
+|                |          |              |                           | attack.t1674             |
+| PRH-DEV-002    | high     | experimental | A card was added while    | attack.initial_access,   |
+|                |          |              | the screen was locked     | attack.t1200             |
+| PRH-DEV-003    | low      | experimental | A device was used with    | attack.initial_access,   |
+|                |          |              | this PC for the first     | attack.t1200,            |
+|                |          |              | time                      | attack.t1091             |
 | PRH-DRV-001    | high     | experimental | Windows loaded a driver   | attack.privilege_escalat |
 |                |          |              | without a valid signature | ion, attack.persistence, |
 |                |          |              |                           | attack.t1543.003,        |

@@ -592,3 +592,17 @@ def test_an_unsigned_driver_is_alerted_and_the_others_have_a_signer(
         assert len(found()) == 1
     finally:
         subprocess.run([sc, "delete", "ProhoriTestDriver"], check=True)
+
+
+def test_the_devices_are_read_and_remembered(service: dict[str, Any]) -> None:
+    """Step 73a. A runner cannot be given a real keyboard, so only the reading is tried."""
+    from prohori.endpoint import devices
+
+    state = devices.read()
+    assert state is not None
+    print("devices:", [(d.kind.value, d.model, d.name) for d in state.devices])
+    print("screen locked:", state.locked)
+    records = [r["data"] for r in read_records(DEFAULT_LAYOUT.audit_dir) if r["kind"] == "devices"]
+    assert records
+    known = {key for record in records for key in record["devices"]}
+    assert {f"{d.kind.value}|{d.model}" for d in state.devices} <= known

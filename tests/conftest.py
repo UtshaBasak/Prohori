@@ -153,6 +153,9 @@ def no_real_camera_notes(monkeypatch: pytest.MonkeyPatch) -> None:
     from prohori.endpoint import drivers
 
     monkeypatch.setattr(drivers, "READ_BLOCKED", True)
+    from prohori.endpoint import devices
+
+    monkeypatch.setattr(devices, "READ_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

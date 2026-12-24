@@ -148,6 +148,8 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1499.002": Technique("Service Exhaustion Flood", ("attack.impact",)),
     "attack.t1505.003": Technique("Web Shell", ("attack.persistence",)),
     "attack.t1528": Technique("Steal Application Access Token", ("attack.credential_access",)),
+    "attack.t1200": Technique("Hardware Additions", ("attack.initial_access",)),
+    "attack.t1674": Technique("Input Injection", ("attack.execution",)),
     "attack.t1542.001": Technique("System Firmware", ("attack.stealth", "attack.persistence")),
     "attack.t1542.002": Technique("Component Firmware", ("attack.stealth", "attack.persistence")),
     "attack.t1542.003": Technique("Bootkit", ("attack.stealth", "attack.persistence")),

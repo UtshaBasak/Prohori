@@ -42,6 +42,7 @@ targets, the policy file and how to recover.
 - [The network around you](#the-network-around-you)
 - [What the PC starts from](#what-the-pc-starts-from)
 - [New drivers](#new-drivers)
+- [What is plugged in](#what-is-plugged-in)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -2815,6 +2816,36 @@ PRH-DRV-001 tells when a driver without a signature was loaded; these rules need
 - **Missed:** a driver that was there before Prohori, one that hides itself from Windows' list, and, until the service starts again, a
   file replaced with the same size and times.
 - **Prohori removes no driver.** Taking away the wrong one can keep the PC from starting.
+
+## What is plugged in
+
+A stick can pretend to be a keyboard and type commands (S6.1), and a card in a Thunderbolt socket can read the memory (S6.3). The
+service looks about every second at what is plugged in (step 73a, ADR-0137):
+
+- **PRH-DEV-001 (medium):** a keyboard this PC has never seen was plugged in while it was running.
+- **PRH-DEV-002 (high):** a card was added while the screen was locked.
+- **PRH-DEV-003 (low):** any other new disk, USB network card or card, and a keyboard that was added while the PC was off.
+
+A device is known by its maker and product. It is told once and then belongs to the PC, in every socket. All that is there when the
+service looks for the first time is known, so the keyboard you sign in with is never told. To lock the screen for a new keyboard:
+
+```yaml
+version: 1
+mode: enforce
+playbooks:
+  - id: new-keyboard
+    when: {rule: PRH-DEV-001}
+    do: [lock_screen]
+    mode: enforce
+```
+
+What the stick types then lands in the lock screen. You sign in as usual, with the new keyboard too: from then on it is known.
+Prohori blocks no keyboard.
+
+- **The first second is not covered:** what is typed before the lock reaches your programs.
+- **Missed:** a stick that claims to be the same model as a keyboard you already use, and devices whose maker and product Windows does
+  not name.
+- **Not told:** virtual keyboards of remote sessions, mice, cameras, printers and phones.
 
 ## Programs nobody vouches for
 
