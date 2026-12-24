@@ -477,3 +477,73 @@ exit 0
         undone = subprocess.run([*change, "--undo"], check=False, timeout=900).returncode
     assert undone == AdminExit.OK
     assert rule() == ""
+
+
+def test_the_boot_programs_are_read_unchanged_and_a_stranger_is_alerted(
+    service: dict[str, Any], tmp_path: Path
+) -> None:
+    """Step 72a. Reading leaves the programs on the runner's EFI partition as they were. A file that
+    no PC can start (text, named like a boot program) is put there, told by the installed service
+    after its next start, and taken away again. Without such a partition only the reader runs."""
+    import hashlib
+
+    from prohori.endpoint import bootstate, bootstate_windows
+    from prohori.endpoint.os.provenance import Signature, check_signature
+
+    folder = bootstate_windows.efi_folder()
+    state = bootstate.read()
+    print("EFI partition:", folder, "programs:", state.files and len(state.files))
+    print("measured:", state.log and (len(state.log.loaders), sorted(state.log.variables)))
+    if state.log is not None:
+        print("started by Windows' own copy:", [x in state.copies for x in state.log.loaders])
+    assert state.copies
+    if folder is None or state.files is None:
+        copy = tmp_path / "EFI"
+        shutil.copytree(Path(os.environ["WINDIR"]) / "Boot" / "EFI", copy)
+        seen = bootstate_windows.read(copy).files
+        assert seen
+        assert set(seen.values()) <= state.copies
+        return
+
+    def content() -> dict[str, str]:
+        return {
+            str(p): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(folder.rglob("*.efi"))
+        }
+
+    before = content()
+    assert before
+    assert bootstate.read().files == state.files
+    assert content() == before
+    signed = {name: check_signature(f"{folder}\\{name}") for name in state.files}
+    print({name: (s.value, state.files[name] in state.copies) for name, s in signed.items()})
+    assert Signature.VALID in signed.values()
+
+    def found() -> list[dict[str, Any]]:
+        records = read_records(DEFAULT_LAYOUT.audit_dir)
+        alerts = [r["data"] for r in records if r["kind"] == "alert"]
+        return [a for a in alerts if str(a["rule"]).startswith("PRH-BOOT-")]
+
+    def baseline() -> bool:
+        return any(r["kind"] == "boot" for r in read_records(DEFAULT_LAYOUT.audit_dir))
+
+    began = time.monotonic()
+    while not baseline():
+        assert time.monotonic() - began < 90, "no first look"
+        time.sleep(1)
+    assert found() == []
+    ours = folder / "ProhoriTest"
+    ours.mkdir()
+    try:
+        (ours / "test.efi").write_text("Prohori live test, no program", encoding="utf-8")
+        installer.stop()
+        installer.start()
+        began = time.monotonic()
+        while not found():
+            assert time.monotonic() - began < 120, "no alert"
+            time.sleep(0.5)
+        print(f"alerted {time.monotonic() - began:.0f} s after the start of the service")
+        assert [a["rule"] for a in found()] == ["PRH-BOOT-002"]
+    finally:
+        shutil.rmtree(ours)
+    assert content() == before

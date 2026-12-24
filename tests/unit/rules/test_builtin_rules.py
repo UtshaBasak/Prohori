@@ -76,6 +76,10 @@ GENERATED_IDS = {
     "PRH-LAN-001",
     "PRH-LAN-002",
     "PRH-LAN-003",
+    "PRH-BOOT-001",
+    "PRH-BOOT-002",
+    "PRH-BOOT-003",
+    "PRH-BOOT-004",
 }
 
 REPORTS = load_rules([builtin_rules_dir()])

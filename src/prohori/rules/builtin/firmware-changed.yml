@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-BOOT-003
+title: The PC's firmware changed without an update
+status: experimental
+severity: high
+description: >-
+  The firmware measured itself differently than before although its version stayed the same, or the
+  master key of Secure Boot was replaced. Firmware that was tampered with survives a new disk.
+  This is rare; most often somebody reset or changed the firmware's settings.
+author: Prohori
+tags: [attack.persistence, attack.stealth, attack.t1542.001]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.boot.firmware_changed
+  condition: seen
+falsepositives:
+  - The firmware's settings or the keys of Secure Boot were reset
+  - An update of a part of the firmware that keeps the version number
+  - The PC came back from a repair with another mainboard
+response: runbooks/firmware-changed.md

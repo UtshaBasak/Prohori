@@ -1,4 +1,4 @@
-                                            Rules (108)
+                                            Rules (112)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -99,6 +99,19 @@
 | PRH-AZ-002     | high     | experimental | Azure diagnostic setting  | attack.defense_impairmen |
 |                |          |              | or activity log alert     | t, attack.t1685,         |
 |                |          |              | deleted                   | attack.t1685.002         |
+| PRH-BOOT-001   | high     | experimental | Another program than      | attack.persistence,      |
+|                |          |              | Windows' own started this | attack.stealth,          |
+|                |          |              | PC                        | attack.t1542.003         |
+| PRH-BOOT-002   | high     | experimental | A program nobody vouches  | attack.persistence,      |
+|                |          |              | for lies where the PC     | attack.stealth,          |
+|                |          |              | starts from               | attack.t1542.003         |
+| PRH-BOOT-003   | high     | experimental | The PC's firmware changed | attack.persistence,      |
+|                |          |              | without an update         | attack.stealth,          |
+|                |          |              |                           | attack.t1542.001         |
+| PRH-BOOT-004   | low      | experimental | The firmware was updated, | attack.persistence,      |
+|                |          |              | or a new card takes part  | attack.stealth,          |
+|                |          |              | in the start              | attack.t1542.001,        |
+|                |          |              |                           | attack.t1542.002         |
 | PRH-C2-001     | high     | experimental | A program nobody vouches  | attack.command_and_contr |
 |                |          |              | for reports to the same   | ol, attack.t1071,        |
 |                |          |              | address at regular times  | attack.t1071.001         |
