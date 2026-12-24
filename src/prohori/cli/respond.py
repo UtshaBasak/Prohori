@@ -343,6 +343,7 @@ def waiting_command(
         table.add_row(*(Text(sanitize(str(row.get(k) or ""))) for k in keys))
     Console(highlight=False).print(table)
     typer.echo("Yes: prohori respond approve ID    No: prohori respond decline ID")
+    typer.echo("After a no, a downloaded or untrusted program may run without a question.")
 
 
 ProposalArgument = Annotated[
@@ -360,7 +361,8 @@ def approve_command(proposal_id: ProposalArgument) -> None:
 
 @respond_app.command("decline")
 def decline_command(proposal_id: ProposalArgument) -> None:
-    """Say no: nothing is done. Needs administrator rights, so that no program answers for you."""
+    """Say no: nothing is done, and a downloaded or untrusted program may run from now on without
+    a question. Needs administrator rights, so that no program answers for you."""
     _running()
     _through_service("decline", id=proposal_id)
 

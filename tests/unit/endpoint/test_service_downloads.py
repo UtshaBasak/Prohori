@@ -20,6 +20,7 @@ from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
 from prohori.endpoint.os import FakeOS, ProcessEntry
 from prohori.endpoint.os import provenance as p
 from prohori.endpoint.os.provenance import Mark, Origin, Signature
+from prohori.endpoint.response.engine import PROPOSAL_LIFE
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.service import Caller, LoopbackClient, ServiceCore
 
@@ -196,12 +197,33 @@ def test_the_answer_to_a_question_is_remembered(tmp_path: Path) -> None:
     rig.close()
 
 
+def test_a_question_that_ended_is_not_shown_as_open(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, HOLD.replace("enforce", "ask"))
+    rig.run()
+    client = LoopbackClient(rig.core.handle, ADMIN)
+    (first,) = client.send("proposals").result
+    rig.run()  # another start of the same program, while the first runs: a question of its own
+    assert len(client.send("proposals").result) == 2
+    rig.machine.advance(PROPOSAL_LIFE.total_seconds())
+    assert client.send("downloads").result["programs"][0]["state"] == "missed"
+    assert not client.send("approve", id=first["id"]).ok
+    rig.run()
+    (again,) = client.send("proposals").result
+    assert again["id"] != first["id"]
+    assert client.send("downloads").result["programs"][0]["state"] == "asked"
+    rig.core.engine.proposals.clear()  # as after a restart
+    assert client.send("downloads").result["programs"][0]["state"] == "missed"
+    rig.close()
+
+
 def test_no_is_an_answer_too(tmp_path: Path) -> None:
     rig = Rig(tmp_path, HOLD.replace("enforce", "ask"))
     rig.run()
     client = LoopbackClient(rig.core.handle, ADMIN)
     (question,) = client.send("proposals").result
-    assert client.send("decline", id=question["id"]).result[0]["ok"]
+    (said,) = client.send("decline", id=question["id"]).result
+    assert said["ok"]
+    assert "may run from now on" in said["detail"]
     assert rig.programs()[0]["state"] == "allowed"
     rig.run()
     assert client.send("proposals").result == []

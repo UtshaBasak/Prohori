@@ -30,11 +30,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - **`mode: ask` can be answered** (ADR-0152): `prohori respond waiting`, `approve ID` and `decline ID`. Until now Prohori asked and nobody could reply.
+  The AI-agent guard refuses these commands to an agent.
 - `prohori respond reset-limit` lets Prohori act by itself again after it limited itself; before, there was no way back.
 - `prohori policy reload` lets the service read its policy again without a restart.
 - `prohori policy validate` warns when a playbook acts on processes but its rules never name one, and such an action is left out. The sample
   policy had this mistake.
 - `prohori team` also shares the addresses, files and programs that `check-pc` finds, and `decoys` says plainly that it is for Windows only.
+- What the documents claim is what exists: which rules are measured, which threats are only reported, which containers run.
 - `prohori respond list` asks the running service. Until now it stopped with "Missing option --dir", although the documents said otherwise.
 - **Security:** in PowerShell the guard let `curl` and `wget` send data and files without asking, since it took them for Windows' own command. PowerShell 7
   starts the real programs, so they are judged as both now.

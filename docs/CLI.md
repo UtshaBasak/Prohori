@@ -280,8 +280,8 @@ checks the log first: if the log is broken it warns that the list cannot be trus
 (JSON: `journal_trusted: false`). It also says when Prohori limited itself (too many
 actions in a minute). It only reads.
 
-`waiting` lists what Prohori asks you about under `mode: ask`. `approve ID` does it, `decline ID`
-leaves it, and `reset-limit` lets Prohori act by itself again after it limited itself. The three need
+`waiting` lists what Prohori asks you about under `mode: ask`. `approve ID` does it. `decline ID`
+leaves it; a downloaded or untrusted program may then run without a question from now on. And `reset-limit` lets Prohori act by itself again after it limited itself. The three need
 administrator rights (Windows shows its prompt; on Linux use `sudo`) and the running service.
 
 `undo` undoes one action and `release --all` every action still in effect, on this PC

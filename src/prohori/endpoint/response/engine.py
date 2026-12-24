@@ -18,7 +18,7 @@
   :attr:`ResponseEngine.journal_problems` says why.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -291,6 +291,8 @@ class ResponseEngine:
             None,
         )
         if same is not None:
+            # The newer alert counts: its process may be another one with the same number.
+            self.proposals[same.id] = replace(same, alert=alert)
             return Result(action, Status.PROPOSED, same.id, "waiting for approval")
         # The number of its record in the audit log, so that an id never means two questions.
         proposal = Proposal(

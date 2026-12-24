@@ -555,6 +555,16 @@ def test_a_question_is_asked_once_and_not_for_ever(bench: Make) -> None:
     assert phases == ["asked", "expired"]
 
 
+def test_a_question_is_about_the_newest_process_with_that_number(bench: Make) -> None:
+    b = bench(["suspend_process"], mode="ask")
+    b.respond()
+    b.machine.advance(60)
+    newer = b.alert()
+    b.respond(newer)
+    (proposal,) = b.engine.proposals.values()
+    assert proposal.alert is newer
+
+
 def test_the_oldest_question_goes_when_there_are_too_many(
     bench: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -956,6 +956,13 @@ def _prohori(call: Call, out: Result) -> None:
         out.deny(Check.PROTECTION_OFF, f"prohori {' '.join(pair)} turns Prohori off")
     elif pair in (("respond", "release"), ("respond", "undo")):
         out.ask(Check.PROTECTION_OFF, f"prohori {' '.join(pair)} undoes Prohori's containment")
+    elif pair in (("respond", "approve"), ("respond", "decline"), ("respond", "reset-limit")):
+        out.deny(
+            Check.PROTECTION_OFF,
+            f"prohori {' '.join(pair)} is an answer only the user gives",
+        )
+    elif pair == ("policy", "reload"):
+        out.ask(Check.PROTECTION_OFF, "prohori policy reload puts a changed policy into force")
     elif pair[:1] == ("checkup",) and "--undo" in call.args:
         out.ask(Check.PROTECTION_OFF, "prohori checkup fix --undo turns a protection back off")
     elif pair == ("extensions", "unblock"):

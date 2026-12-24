@@ -954,12 +954,14 @@ def _cmd_approve(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noq
 def _cmd_decline(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
     proposal = _asked(core, request)
     core.engine.decline(proposal.id)
+    detail = "declined; nothing was done"
     if proposal.action is Action.SUSPEND_PROCESS:
         for watch in (core.downloads, core.trust):
-            if watch is not None:  # "let it run" is an answer too: it is not asked again
-                watch.released(proposal.id)
+            if watch is not None and proposal.id in watch.held:
+                watch.released(proposal.id)  # "let it run" is an answer too: it is not asked again
+                detail = "declined; this program may run from now on without a question"
     row = {"id": proposal.id, "action": proposal.action.value}
-    return [{**row, "ok": True, "detail": "declined; nothing was done"}]
+    return [{**row, "ok": True, "detail": detail}]
 
 
 def _cmd_contain(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
@@ -1132,7 +1134,8 @@ def _cmd_stories(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noq
 def _cmd_downloads(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     if core.downloads is None:
         raise CommandError(ErrorCode.FAILED, "this service does not look at downloads")
-    return core.downloads.status()
+    core.engine.expire_proposals()
+    return core.downloads.status(core.engine.proposals)
 
 
 #: Every command, and whether it needs an elevated caller.

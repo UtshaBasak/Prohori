@@ -10,7 +10,7 @@ targets, the policy file and how to recover.
 > events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
 > checkup; the response engine acts only under a policy you write. The
 > [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Later
-> defenses arrive in v1.8.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
+> defenses arrive in v1.8.0 to v1.12.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -81,7 +81,8 @@ Prohori adds to Windows Security; it does not replace it.
 
 Six sectors. **N**: Prohori detects and contains. **W**: a Windows feature Prohori turns on and
 keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limit stated.
-**X**: left out, with the reason under [What is left out](#what-is-left-out).
+**X**: left out, with the reason under [What is left out](#what-is-left-out). Prohori contains only what your [policy](#the-policy-file)
+tells it to; without one it reports.
 
 | Code | Threat | Planned for | Coverage |
 | --- | --- | --- | --- |
@@ -91,32 +92,32 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 | S1.4 | Rootkits | v1.3.0, v1.6.0, v1.7.0 | W; P for hidden processes |
 | S1.5 | Spyware | v1.7.0 | N for credential stores, D for camera and microphone; X screen capture |
 | S1.6 | Keyloggers | v1.7.0 | P (no supported Windows interface lists global keyboard hooks) |
-| S1.7 | Adware | v1.5.0, v1.6.0 | N |
+| S1.7 | Adware | v1.5.0, v1.6.0 | D |
 | S1.8 | Cryptojackers | v1.6.0 | N |
 | S1.9 | Botnets | v1.6.0 | N |
 | S1.10 | Fileless malware | v1.6.0 | N, W |
-| S1.11 | Logic bombs | v1.6.0 | N |
+| S1.11 | Logic bombs | v1.6.0 | D |
 | S1.12 | Phishing and social engineering | v1.5.0, v2.0.0 | N; X download sandbox |
 | S1.13 | Zero-day exploits | v1.3.0, v1.6.0, v1.8.0 | P, W |
 | S2.1 | Polymorphic evasion by AI-driven malware | v1.6.0, v1.8.0 | N |
 | S2.2 | Autonomous vulnerability hunting | v1.6.0 | N |
 | S2.3 | Living-off-the-land tools | v1.6.0 | N |
-| S2.4 | Indirect prompt injection | v1.4.0 | N for content routed through Prohori, P otherwise |
+| S2.4 | Indirect prompt injection | v1.4.0 | P: known patterns in content routed through Prohori; new wordings get through ([measured](AGENT_BENCHMARK.md)) |
 | S2.5 | Compute and bandwidth hijacking | v1.6.0 | N |
-| S2.6 | Coordinated agent swarms | v1.6.0, v1.8.0 | N |
+| S2.6 | Coordinated agent swarms | v1.6.0, v1.8.0 | D |
 | S2.7 | Log tampering and self-concealment | v1.3.0 | N for Prohori's log (PRH-WIN-010), D for Windows logs (PRH-WIN-005) |
 | S2.8 | Spear-phishing and deepfakes | v1.4.0, v1.5.0 | P; X deepfake media |
 | S3.1 | Your AI assistant deleting too much | v1.4.0 | N for guarded agents |
 | S3.2 | Configuration and registry corruption | v1.4.0 | N |
 | S3.3 | Unsafe shortcuts to finish a task | v1.3.0, v1.4.0 | N |
 | S3.4 | Made-up fixes and cover-ups | v1.3.0, v1.4.0 | N |
-| S3.5 | Secrets handled carelessly | v1.4.0 | N |
+| S3.5 | Secrets handled carelessly | v1.4.0 | P: known kinds of keys and files; disguised ways out get through ([measured](AGENT_BENCHMARK.md)) |
 | S3.6 | Messages or uploads sent by mistake | v1.4.0 | N |
 | S3.7 | Fast, compounding mistakes | v1.4.0 | N |
 | S3.8 | Poisoned agent memory files | v1.4.0 | N |
 | S4.1 | Compromised packages, dependency confusion | v1.5.0 (names and lockfiles: `prohori pkg`) | N, D |
 | S4.2 | MCP server and tool poisoning | v1.4.0 | P: servers run through the proxy, with pins in your home folder |
-| S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.5.0 (any model file: `prohori model scan`) | N |
+| S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.5.0 (any model file: `prohori model scan`) | D |
 | S4.4 | Hijacked browser extensions | v1.5.0 (`prohori extensions check`) | D, N; X extension storage isolation |
 | S5.1 | Cookie and sign-in token theft | v1.7.0 | N (on the first read, not before) |
 | S5.2 | ARP, DNS and rogue Wi-Fi interception | v1.7.0 | N, W; X TLS-downgrade blocking |
@@ -135,7 +136,7 @@ keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limi
 | Typing-speed USB detection | Measuring typing speed needs a global keyboard hook, which is itself keylogger behaviour | A new keyboard locks the screen and asks |
 | Download sandbox | Windows Sandbox is not in Windows Home | A downloaded program's first run is held until you approve it |
 | TLS-downgrade blocking | Needs Prohori to intercept TLS, a bigger risk than the threat | Watching trusted root certificates, encrypted DNS and Wi-Fi changes |
-| Per-key API spend for every app | Needs TLS interception | Key-file protection, budgets for Prohori and guarded agents, provider budget alerts |
+| Per-key API spend for every app | Needs TLS interception | Key-file protection, a budget for Prohori's own calls, provider budget alerts |
 | Deepfake media detection | Needs large media models and is unreliable | Urgency and spoofing checks on links and attachments |
 | Clearing memory on sleep | Kernel only | The checkup tells whether Windows asks for the sign-in after sleep; hibernation and encryption advice |
 | Extension storage isolation | Browsers already isolate extensions | Permission and version history |
@@ -180,11 +181,11 @@ of 50 ms at the 95th percentile; the rest is left for Windows and Sysmon to deli
 loaded:
 
 <!-- endpoint-latency:start -->
-Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-04 with Prohori 1.2.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 56 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
+Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-24 with Prohori 1.7.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 132 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
 
 | p50 | p95 | p99 | Slowest | Target (p95) |
 | ----: | ----: | ----: | --------: | -------------: |
-| 0.20 ms | 0.24 ms | 0.32 ms | 0.53 ms | under 50 ms (meets) |
+| 0.64 ms | 0.81 ms | 1.09 ms | 2.11 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
 ### Measured from start to finish: live drills
@@ -733,7 +734,7 @@ through the rules and the policy at once.
 | ------- | ------------------ | ----- |
 | `Microsoft-Windows-Sysmon/Operational` | everything Sysmon writes: process starts with hashes, network connections, DNS lookups, file and registry changes | only when Sysmon is installed; picked up within a minute of installing it, without a restart |
 | `Security` | sign-ins and account changes, 4688 process starts, 4663 object access, 1102 log cleared | 4688 needs *Audit Process Creation* on, and its command line a second setting; 4663 needs file system auditing and audit entries on the files |
-| `Microsoft-Windows-PowerShell/Operational` | 4104 script blocks | without script block logging, only blocks Windows itself finds suspicious |
+| `Microsoft-Windows-PowerShell/Operational` | 4104 script blocks | without script block logging, only blocks Windows itself finds suspicious. PowerShell 7 writes to a log of its own (`PowerShellCore/Operational`), which is not read yet |
 | `Microsoft-Windows-TaskScheduler/Operational` | 106, 140, 141: scheduled tasks created, changed, deleted | this log is off by default on many PCs |
 | `Microsoft-Windows-Windows Defender/Operational` | 1116, 1117 detections; 5001, 5007, 5010, 5012 protection switched off or changed | missing when another antivirus replaces Defender |
 | `System` | 7045 new services, 104 log cleared, start-up, shutdown, sleep and wake | |
@@ -1149,7 +1150,8 @@ deny: refused
 | `outbound` | ask | `git push`, `gh` commands that change something on GitHub, `curl`/`wget`/`Invoke-RestMethod` sending data, email, `scp`, `sftp`, `rsync` to another computer, `ssh`, publishing a package or image |
 | `unsafe-shortcut` | ask | `--no-verify`, `--no-gpg-sign`, certificate checks off (`curl -k`, `--trusted-host`, `strict-ssl false`), `Set-ExecutionPolicy Bypass`, world-writable permissions, `git config core.hooksPath` |
 | `protection-off` | deny | Turning off or excluding from Defender, turning the firewall off, stopping or disabling Prohori, Defender, the firewall, Sysmon or the event log service, protection registry keys, `bcdedit` changes, deleting restore points, `prohori service stop` or `uninstall` |
-| `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori extensions block` or `unblock`, `prohori service sysmon` |
+| `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori extensions block` or `unblock`, `prohori service sysmon`, `prohori policy reload` |
+| `protection-off` | deny | `prohori respond approve`, `decline` and `reset-limit`: only you answer what Prohori asks |
 | `protection-off` | deny | `prohori guard resume` and `prohori guard purge`: only you end a pause or delete staged files |
 | `paused` | deny | Any change by a session the velocity breaker paused |
 | `no-snapshot` | ask | A change Prohori cannot keep a copy of first: a file or folder over the [snapshot limits](#snapshots-and-rollback), one it cannot read, or a snapshot it cannot write |

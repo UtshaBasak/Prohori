@@ -22,7 +22,7 @@ starts: if it carries the mark and no signature Windows trusts, the event is tag
 
 import re
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
@@ -78,7 +78,7 @@ class Downloads:
         #: By SHA-256 (or by path, when the file could not be read): what is known of a program.
         self.known: OrderedDict[str, dict[str, Any]] = OrderedDict()
         #: The actions that hold a program now, by their id.
-        self.held: dict[str, str] = {}
+        self.held: OrderedDict[str, str] = OrderedDict()
         self._recent: OrderedDict[tuple[int | None, str], datetime] = OrderedDict()
         #: The starts tagged by :meth:`feed` that :meth:`note` has not dealt with yet.
         self._tagged: list[tuple[Event, Origin]] = []
@@ -103,6 +103,8 @@ class Downloads:
         if isinstance(action, str) and action:
             if state in {"held", "asked"}:
                 self.held[action] = key
+                while len(self.held) > MAX_KNOWN:
+                    self.held.popitem(last=False)
             else:
                 self.held.pop(action, None)
 
@@ -210,14 +212,22 @@ class Downloads:
             return
         self._write({"state": "allowed", "program": key, "action": action_id})
 
-    def status(self) -> dict[str, Any]:
+    def status(self, waiting: Collection[str] = ()) -> dict[str, Any]:
+        """What is known, the newest first. ``waiting``: the questions that still can be answered;
+        a program whose question ended without an answer simply ran."""
         newest = list(reversed(self.known.items()))[:SHOWN]
         actions = {key: action for action, key in self.held.items()}
+        over = {"state": "missed"}
         return {
             "programs": [
                 {
                     "sha256": "" if key.startswith("unread:") else key,
                     **entry,
+                    **(
+                        over
+                        if entry["state"] == "asked" and actions.get(key) not in waiting
+                        else {}
+                    ),
                     **({"action": actions[key]} if key in actions else {}),
                 }
                 for key, entry in newest
