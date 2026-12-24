@@ -54,7 +54,10 @@ def text_of(window: int) -> str:
     parts: list[str] = []
 
     def look(child: int, _extra: object) -> bool:
-        parts.append(win32gui.GetWindowText(child))
+        # GetWindowText stops at 512 characters; a window with several messages has more.
+        room = ctypes.create_unicode_buffer(8192)
+        ctypes.WinDLL("user32").SendMessageW(child, win32con.WM_GETTEXT, len(room), room)
+        parts.append(room.value)
         return True
 
     win32gui.EnumChildWindows(window, look, None)
