@@ -3122,6 +3122,11 @@ Windows runner.
 same-user process that can read the audit key (until step 45) could forge a consistent journal;
 the service account closes that.
 
+**Corrected in 1.8.0:** files were moved to and from the quarantine without a look at the folders on the way. A user's program could
+replace a folder of its own with a junction to a system folder, and the undo, which runs with administrator rights, followed it. Now
+every folder on the way is checked right before each move, and the recovery script does the same. A swap within the moment between the
+check and the move is still possible.
+
 ## ADR-0065: The Windows backend, undo commands and recovery script (step 44, part B)
 
 - **Date:** 2026-12-05

@@ -364,6 +364,45 @@ def test_restore_never_overwrites(bench: Make) -> None:
     assert restarted.error is not None
 
 
+def test_a_file_is_not_put_back_through_a_link(bench: Make) -> None:
+    b = bench(["quarantine_file"])
+    path = _file(b)
+    b.respond(b.alert({"file.path": path}))
+    record = b.engine.in_effect()[0]
+    b.machine.make_link(path.rsplit("\\", 1)[0])
+    result = b.engine.undo(record.id)
+    assert not result.ok
+    assert "is a link now" in result.detail
+    assert not b.machine.file_exists(path)
+    stored = b.machine.file(record.undo["quarantined"])  # type: ignore[index]
+    assert stored is not None
+    assert stored.execute_denied  # it still cannot be run
+    assert b.engine.actions[record.id].state is State.ACTIVE
+
+
+def test_a_file_behind_a_link_is_not_quarantined(bench: Make) -> None:
+    b = bench(["quarantine_file"])
+    path = _file(b)
+    b.machine.make_link(path.rsplit("\\", 2)[0])  # a folder further up counts too
+    assert b.respond(b.alert({"file.path": path})) == [Status.REFUSED]
+    assert b.machine.file_exists(path)
+
+
+def test_a_link_made_at_the_last_moment_stops_the_move(bench: Make) -> None:
+    b = bench(["quarantine_file"])
+    path = _file(b)
+    folder = path.rsplit("\\", 1)[0]
+    write = b.machine.write_text
+
+    def swap(path: str, text: str) -> None:
+        write(path, text)
+        b.machine.make_link(folder)
+
+    b.machine.write_text = swap  # type: ignore[method-assign]
+    assert b.respond(b.alert({"file.path": path})) == [Status.FAILED]
+    assert not [c for c in b.machine.calls if c.name == "move_file"]
+
+
 def test_a_file_changed_in_quarantine_stays_there(bench: Make) -> None:
     b = bench(["quarantine_file"])
     path = _file(b)

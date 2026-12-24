@@ -550,7 +550,8 @@ does not act on the actions it lists, and `respond list` says so.
 
 **Undo never overwrites.** A file is restored only if its original path is still free and its
 content is unchanged in the quarantine; a registry value only if nothing else was written there
-since. Otherwise the undo is refused and recorded, and the action stays in effect.
+since. Otherwise the undo is refused and recorded, and the action stays in effect. Files are not moved through links either: when a folder
+on the way was replaced by a link or junction, the file stays where it is, since it would land somewhere else.
 
 **Quarantine** is a folder per action under `C:\ProgramData\Prohori\quarantine\<id>\`: the file
 with `.quarantine` added to its name and running it denied, and `record.json` with its original
