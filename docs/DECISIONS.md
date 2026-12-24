@@ -5784,3 +5784,24 @@ connector, and the logs.
 **Consequences.** On GitHub's Ubuntu a start reached the rules after 0.30 s (median of 20, p95 0.31 s), nearly all of it the hold that puts events
 in order. Needs root. In a container the kernel does not tell of processes. Network connections, DNS and file changes are not seen on
 Linux yet, so the rules about them stay silent.
+
+## ADR-0149: The service on Linux (step 77, part C)
+
+**Context.** The service must run as root to read every process and to act. On Windows it is a build of its own with its own Python.
+
+**Decision.**
+
+- **No build for Linux: the environment that belongs to root.** A Python environment in a folder of root is what administrators know, and the
+  distribution keeps Python itself up to date. A build would have to be made for each distribution.
+- **`install` and every start check who owns the code.** If one file or folder on the way can be changed by a user, a program of that user could
+  become root through the service. So Prohori then refuses, and names the file.
+- **A socket, and the kernel says who asks.** Root may do everything, the user who installed the service may read, all others get no answer. The
+  client checks that root serves the socket before it sends anything.
+- **All data are closed to users,** the audit log too. On Windows the user may read it, since the PC mostly has one; a Linux PC may have
+  many, and the log names programs and files of all.
+- **systemd starts it again when it was killed,** and takes away what it does not need: new rights, kernel settings, the internet. It may talk to
+  local sockets and the kernel only.
+- **`sudo` instead of a prompt of our own.** Commands that change something say so when they lack the rights.
+
+**Consequences.** Needs systemd. The watchers of Windows' own places (start-up entries, drivers, firmware, camera, downloads) do not run on
+Linux. Whoever is root can switch Prohori off.

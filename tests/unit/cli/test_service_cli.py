@@ -42,6 +42,12 @@ playbooks:
 """
 
 
+@pytest.fixture(autouse=True)
+def windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The commands as on Windows, wherever the tests run; the Linux tests say otherwise."""
+    monkeypatch.setattr(service_cli, "on_linux", lambda: False)
+
+
 @pytest.fixture
 def core(tmp_path: Path) -> Iterator[ServiceCore]:
     machine = FakeOS()
@@ -482,3 +488,48 @@ def test_sysmon_install_needs_the_service(monkeypatch: pytest.MonkeyPatch) -> No
     result = runner.invoke(app, ["service", "sysmon", "--install", "--yes"])
     assert result.exit_code == ExitCode.SERVICE_FAILED
     assert "not installed" in result.output
+
+
+# ---------------------------------------------------------------------- Linux
+
+
+def _linux(monkeypatch: pytest.MonkeyPatch, *, installed: bool, code: int = 0) -> list[list[str]]:
+    calls: list[list[str]] = []
+
+    def run_admin(_executable: Path, args: list[str]) -> int:
+        calls.append(args)
+        return code
+
+    monkeypatch.setattr(service_cli, "on_linux", lambda: True)
+    monkeypatch.setattr(service_cli, "connect_service", lambda: None)
+    state = ServiceState(installed, "running" if installed else "not installed")
+    monkeypatch.setattr(service_cli, "query_service", lambda: state)
+    monkeypatch.setattr(service_cli, "run_admin", run_admin)
+    return calls
+
+
+def test_on_linux_the_environment_itself_is_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _linux(monkeypatch, installed=False)
+    refused = runner.invoke(app, ["service", "install"], input="n\n")
+    assert "Nothing changed" in refused.output
+    assert calls == []
+    done = runner.invoke(app, ["service", "install", "--yes"])
+    assert done.exit_code == 0, done.output
+    assert calls[0][:3] == ["--admin", "install", "--source"]
+    assert "/var/lib/prohori" in done.output.replace("\\", "/")
+    assert runner.invoke(app, ["service", "install", "--from", "x"]).exit_code == ExitCode.USAGE
+
+
+def test_on_linux_it_is_installed_once_and_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _linux(monkeypatch, installed=True)
+    assert runner.invoke(app, ["service", "install", "--yes"]).exit_code == ExitCode.SERVICE_FAILED
+    done = runner.invoke(app, ["service", "uninstall", "--yes"])
+    assert done.exit_code == 0, done.output
+    assert calls == [["--admin", "uninstall"]]
+    assert "prohori" in done.output
+
+
+def test_windows_needs_a_build() -> None:
+    result = runner.invoke(app, ["service", "install", "--yes"])
+    assert result.exit_code == ExitCode.USAGE
+    assert "--from" in result.output

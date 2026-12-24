@@ -73,6 +73,7 @@ from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.netstate import NetState
 from prohori.endpoint.os import OperatingSystem, OSActionError
 from prohori.endpoint.os.provenance import Signature
+from prohori.endpoint.pathstyle import root
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import (
     DEFAULT_POLICY,
@@ -431,7 +432,7 @@ class ServiceCore:
         if programs is not None:
             self.downloads = Downloads(
                 programs,
-                lambda path: not machine.crosses_link(path[:3], path),
+                lambda path: not machine.crosses_link(root(path), path),
                 self._record_downloads,
                 machine.now,
             )

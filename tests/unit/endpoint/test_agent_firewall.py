@@ -409,7 +409,7 @@ def test_left_rules_are_removed_without_the_service() -> None:
     assert remove_left_rules(machine) == 2
     assert [r.name for r in machine.firewall_rules()] == ["Prohori act-1 out"]
     if sys.platform == "win32":
-        from prohori.endpoint.service.installer import _agent_rules_removed
+        from prohori.endpoint.service.control import _agent_rules_removed
 
         assert _agent_rules_removed(machine) == []
         machine.add_firewall_rule(

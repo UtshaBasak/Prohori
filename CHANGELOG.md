@@ -18,9 +18,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
 - `prohori team` (ADR-0146): several PCs without a server. Each writes an encrypted, signed file with code words instead of names; one laptop
   finds incidents across them. The new `team` extra brings the encryption.
-- Actions on Linux (ADR-0147): freezing programs, blocking addresses with nftables and putting files aside, each with its undo. The service that
-  watches a Linux PC follows.
+- Actions on Linux (ADR-0147): freezing programs, blocking addresses with nftables and putting files aside, each with its undo.
 - Live events of Linux (ADR-0148): program starts from the kernel, sign-ins and `sudo` from the journal. Forged journal entries do not count.
+- The service on Linux (ADR-0149): `sudo prohori service install` from an environment that belongs to root; systemd runs it, and only root and you
+  may ask it.
 
 ### Fixed
 

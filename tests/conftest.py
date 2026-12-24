@@ -109,7 +109,10 @@ def no_real_service(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def no_real_service_manager(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No test may create, start, stop or delete a real Windows service (R8, R12)."""
+    """No test may create, start, stop or delete a real service (R8, R12)."""
+    from prohori.endpoint.service import linux
+
+    monkeypatch.setattr(linux, "REAL_SERVICE_BLOCKED", True)
     if sys.platform == "win32":
         from prohori.endpoint.service import installer
 
