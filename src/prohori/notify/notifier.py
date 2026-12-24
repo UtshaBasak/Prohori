@@ -91,6 +91,11 @@ class NotifyStore:
         self._db.close()
 
 
+def _own_client(authority: str, timeout: float) -> httpx.Client:
+    """A client that trusts the authority in this file besides the usual ones."""
+    return httpx.Client(timeout=timeout, follow_redirects=False, verify=own_authority(authority))
+
+
 def build_channels(
     settings: NotifySettings, names: Sequence[str] | None = None, *, sleep: Sleep = time.sleep
 ) -> list[Channel]:
@@ -101,19 +106,14 @@ def build_channels(
             nothing is configured at all.
     """
     configured: dict[str, Callable[[], Channel]] = {}
-    context = own_authority(settings.ca_file) if settings.ca_file else None
-    client = (
-        httpx.Client(timeout=settings.timeout, follow_redirects=False, verify=context)
-        if context is not None
-        else None
-    )
+    own = settings.ca_file
     if settings.webhook_url or settings.webhook_secret:
         configured["webhook"] = lambda: WebhookChannel(
             settings.webhook_url,
             settings.webhook_secret,
             timeout=settings.timeout,
             sleep=sleep,
-            client=client,
+            client=_own_client(own, settings.timeout) if own else None,
         )
     if settings.slack_url:
         configured["slack"] = lambda: SlackChannel(
@@ -130,7 +130,7 @@ def build_channels(
             password=settings.smtp_password,
             timeout=settings.timeout,
             sleep=sleep,
-            context=context,
+            context=own_authority(own) if own else None,
         )
     wanted = list(names) if names else list(configured)
     if not wanted:
