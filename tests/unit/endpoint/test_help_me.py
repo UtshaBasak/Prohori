@@ -22,6 +22,7 @@ from prohori.endpoint.checkup.model import Area, Result, Risk, Status
 from prohori.endpoint.guard import Shell, Verdict, check_command
 from prohori.endpoint.helpme import words
 from prohori.endpoint.helpme.plans import (
+    ABROAD,
     CONTACTS,
     PLANS,
     REVIEWED,
@@ -53,6 +54,7 @@ def test_nothing_is_missing_in_either_language() -> None:
         assert set(words.SITUATIONS[language]) == set(Situation) == set(PLANS)
         assert set(words.QUESTIONS[language]) == set(Question)
         assert set(words.CONTACTS[language]) == {c.id for c in CONTACTS}
+        assert set(words.ABROAD[language]) == {c.id for c in ABROAD}
         assert all(what and how for what, how in words.STEPS[language].values())
     english, bangla = words.UI[Language.EN], words.UI[Language.BN]
     assert set(english) == set(bangla)
@@ -102,7 +104,9 @@ def test_each_plan_as_text_and_page(situation: Situation, language: Language) ->
     page = plan_page(situation, {}, language)
     for step in PLANS[situation].steps:
         assert words.STEPS[language][step.id][0] in text
-    for contact in CONTACTS:
+    for contact in (*CONTACTS, *ABROAD):
+        assert contact.url in text
+        assert contact.url in page
         assert contact.number in text
         assert contact.number in page
     assert words.UI[language]["doubt"] in text

@@ -101,6 +101,7 @@ def test_what_leaves_the_pc(tmp_path: Path) -> None:
             "severity": "high",
             "time": "2026-12-25T09:00:00Z",
             "ids": ["act-1"],
+            "lines": [],
         }
     ]
     assert "jane" not in sent.text + sent.subject + json.dumps(document)

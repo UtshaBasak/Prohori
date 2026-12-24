@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   raised a critical alert. One window at a time, at most six an hour, and none that asks for anything. `messages` in the policy changes or ends it.
 - **The service sends messages** (ADR-0155) to a signed webhook, Slack or by mail, once an administrator [set it up](docs/NOTIFY.md#from-the-service-on-your-pc).
   `prohori service test-message` tries every way. New settings: `PROHORI_NOTIFY_CA_FILE` and `PROHORI_NOTIFY_LABEL`.
+- **Your week in five lines** (ADR-0156): `prohori summary`, and once a week as a message: alerts, what Prohori did, what waits for you, and your settings.
+- `prohori help-me` names a place to report to in Australia, Canada, India, Pakistan, Singapore, the United Kingdom and the United States, besides Bangladesh.
 
 ### Changed
 

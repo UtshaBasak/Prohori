@@ -45,6 +45,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
+| [`prohori summary`](#prohori-summary) | The last days on this PC in five lines |
 | [`prohori story`](#prohori-story) | Alerts that belong together, and what was touched |
 | [`prohori team`](#prohori-team) | Several PCs together, without a server |
 | [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
@@ -657,6 +658,16 @@ itself, which only administrators may do: open the terminal with "Run as adminis
 each file below its drive letter, and replaces nothing; `--under` takes only one folder or file. Exit codes: 0; 2 when the run or
 folder is wrong, the vault may not be opened, or a file could not be written; 1 without the service (`status`).
 See [ENDPOINT.md](ENDPOINT.md#the-vault).
+
+## `prohori summary`
+
+```text
+prohori summary [--days N] [--dir DIR] [-f table|json]
+```
+
+What happened in the last `--days` days (1 to 31, default 7): days watched, alerts, what Prohori did, what waits for you, and what the checkup says. Asks the
+service; `--dir` counts an audit folder instead. Exit codes: `0` told, `1` the service is not running, `2` invalid usage.
+See [ENDPOINT.md](ENDPOINT.md#your-week-in-five-lines).
 
 ## `prohori story`
 

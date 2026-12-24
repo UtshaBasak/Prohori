@@ -23,8 +23,8 @@ UI: dict[Language, dict[str, str]] = {
         "later": "After that",
         "contacts": "Whom to call or write to in Bangladesh",
         "elsewhere": (
-            "In another country, call your bank and the police there, and look up your national "
-            "cyber security centre."
+            "In another country, call your bank and the police there first. Some places to report "
+            "to (elsewhere, look up your national cyber security centre):"
         ),
         "doubt": (
             "If you are in doubt, stop and ask a professional or somebody you know and trust. Do "
@@ -72,8 +72,8 @@ UI: dict[Language, dict[str, str]] = {
         "later": "এরপর",
         "contacts": "বাংলাদেশে কাকে জানাবেন",
         "elsewhere": (
-            "অন্য দেশে থাকলে সেখানকার পুলিশ ও আপনার ব্যাংককে জানান, আর সে দেশের জাতীয় সাইবার নিরাপত্তা "
-            "কেন্দ্র খুঁজে নিন।"
+            "অন্য দেশে থাকলে আগে আপনার ব্যাংক ও সেখানকার পুলিশকে জানান। কয়েকটি দেশে অভিযোগ জানানোর জায়গা "
+            "(অন্য কোথাও থাকলে সে দেশের জাতীয় সাইবার নিরাপত্তা কেন্দ্র খুঁজে নিন):"
         ),
         "doubt": (
             "সন্দেহ থাকলে থামুন, আর একজন পেশাদার বা চেনা বিশ্বস্ত কারও সাহায্য নিন। অপরিচিত কেউ নিজে থেকে "
@@ -541,5 +541,27 @@ CONTACTS: dict[Language, dict[str, str]] = {
         "cirt": "BGD e-GOV CIRT, জাতীয় সাইবার ইনসিডেন্ট টিম (অনলাইন ফরম)",
         "bkash": "বিকাশ; অন্য ওয়ালেট ও ব্যাংকের নম্বর তাদের নিজস্ব অ্যাপে বা আপনার কার্ডে আছে",
         "bank": "বাংলাদেশ ব্যাংক, আপনার ব্যাংক বা ওয়ালেট সাহায্য না করলে",
+    },
+}
+
+#: The same for :data:`~prohori.endpoint.helpme.plans.ABROAD`.
+ABROAD: dict[Language, dict[str, str]] = {
+    Language.EN: {
+        "au": "Australia: Australian Cyber Security Hotline",
+        "ca": "Canada: Canadian Anti-Fraud Centre",
+        "gb": "United Kingdom: Report Fraud (in Scotland: police, 101)",
+        "in": "India: cyber crime helpline, for money lost; report the rest on the page",
+        "pk": "Pakistan: National Cyber Crime Investigation Agency",
+        "sg": "Singapore: ScamShield helpline",
+        "us": "United States: Federal Trade Commission; the FBI takes reports at www.ic3.gov",
+    },
+    Language.BN: {
+        "au": "অস্ট্রেলিয়া: সাইবার সিকিউরিটি হটলাইন",
+        "ca": "কানাডা: কানাডিয়ান অ্যান্টি-ফ্রড সেন্টার",
+        "gb": "যুক্তরাজ্য: রিপোর্ট ফ্রড (স্কটল্যান্ডে পুলিশ, ১০১)",
+        "in": "ভারত: সাইবার অপরাধ হেল্পলাইন, টাকা হারালে; অন্য অভিযোগ ওয়েবসাইটে",
+        "pk": "পাকিস্তান: ন্যাশনাল সাইবার ক্রাইম ইনভেস্টিগেশন এজেন্সি",
+        "sg": "সিঙ্গাপুর: স্ক্যামশিল্ড হেল্পলাইন",
+        "us": "যুক্তরাষ্ট্র: ফেডারেল ট্রেড কমিশন; এফবিআই অভিযোগ নেয় www.ic3.gov ঠিকানায়",
     },
 }

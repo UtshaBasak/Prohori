@@ -29,6 +29,7 @@ PLACES = {
     "demo": "prohori.cli.demo:demo_command",
     "notify": "prohori.cli.notify:notify_command",
     "scan": "prohori.cli.scan:scan_command",
+    "summary": "prohori.cli.summary:summary_command",
     "senses": "prohori.cli.senses:senses_command",
     "check-pc": "prohori.cli.check_pc:check_pc_command",
     "help-me": "prohori.cli.help_me:help_me_command",

@@ -458,6 +458,8 @@ class MessagesDocument(BaseModel):
     per_hour: Annotated[int, Field(ge=1, le=60)] = 6
     #: Through the channels an administrator wrote into the service's ``notify.env``.
     send: bool = True
+    #: Five lines about the last seven days, once a week.
+    weekly: bool = True
 
 
 @dataclass(frozen=True)
@@ -468,6 +470,7 @@ class MessageSettings:
     alerts: Severity | None = Severity.CRITICAL
     per_hour: int = 6
     send: bool = True
+    weekly: bool = True
 
 
 class AllowDocument(EntryDocument):
