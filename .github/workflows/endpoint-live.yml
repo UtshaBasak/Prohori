@@ -123,9 +123,9 @@ jobs:
 
   service-attest:
     # A signed record of which workflow and commit built the service (gh attestation verify).
-    # Only for builds of main, not for every pull request.
+    # Only for builds of main and of releases: not for pull requests, nor for a run by hand on a branch.
     name: Attest the service build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: service-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
