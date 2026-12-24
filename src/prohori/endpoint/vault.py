@@ -256,7 +256,7 @@ class Vault:
 
     # ------------------------------------------------------------------ making room
 
-    def prune(self, keep_days: int) -> list[str]:
+    def prune(self, keep_days: int) -> None:
         """Remove runs older than ``keep_days``, and contents no run names. The newest run always
         stays, and so do each mass change and the run before it."""
         runs = self.runs()
@@ -271,12 +271,11 @@ class Vault:
         listed = len(list(self._runs.glob("*.json")))
         left = self.runs()
         if len(left) != listed:
-            return gone  # an unreadable list may name contents: nothing is thrown away
+            return  # an unreadable list may name contents: nothing is thrown away
         named = {entry[0] for run in left for entry in run.files.values()}
         for blob in (self.root / "blobs").glob("*/*"):
             if blob.name not in named:
                 blob.unlink(missing_ok=True)
-        return gone
 
     # ------------------------------------------------------------------ putting back
 

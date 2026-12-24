@@ -38,12 +38,13 @@ from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
 from prohori.endpoint.extensions.read import Inventory
+from prohori.endpoint.lookback import places_windows
 from prohori.endpoint.os import provenance
 from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.endpoint.sensors.winevent import WinEventSource, WinProbe
-from prohori.endpoint.service import acl, extensionwatch
+from prohori.endpoint.service import acl, extensionwatch, startupwatch
 from prohori.endpoint.service.agentwatch import Profile, Reading, read_profile
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import (
@@ -161,6 +162,14 @@ def read_extensions() -> extensionwatch.Look:
     return extensionwatch.read_profile(profile)
 
 
+def read_startup() -> startupwatch.Look:
+    """What starts by itself, for the PC and the installing user (read-only)."""
+    profile = installing_profile()
+    if profile is None:
+        return startupwatch.Look(error="no installing user's profile to look at")
+    return startupwatch.Look(places_windows.read(profile.sid, profile.home))
+
+
 def check_again(fix_id: str) -> Status | None:
     """Run one check of the checkup again, as the service sees it, after a fix."""
     try:
@@ -183,6 +192,8 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             agent_files=read_agent_files,
             extensions=read_extensions,
             programs=provenance.Files(),
+            startup=read_startup,
+            startup_signature=provenance.check_signature,
         )
 
     def open_server(core: ServiceCore) -> PipeServer:

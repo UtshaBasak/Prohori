@@ -4,6 +4,7 @@
 ``conftest.py``). Every test acts only on helper processes and files it created itself, and
 checks that the ``Prohori`` firewall group is empty afterwards."""
 
+import importlib
 import json
 import os
 import secrets
@@ -375,3 +376,58 @@ def test_the_places_are_read() -> None:
     assert found.not_read == {}
     unsigned = next(f for f in findings if f.kind == "unsigned-autostart")
     assert any(name in text for text in unsigned.examples)
+
+
+def test_a_new_start_up_entry_is_found_disabled_and_put_back(tmp_path: Path) -> None:
+    """Step 65a: the service's reader finds a Run entry in the user's own hive by its SID, and the
+    response engine takes it out and puts it back as it was."""
+    import win32api
+    import win32con
+    import win32security
+
+    from prohori.endpoint.lookback.places import oddity
+    from prohori.endpoint.os.provenance import check_signature
+
+    # Loaded by name: the type checker on Linux knows nothing of this Windows-only module.
+    places_windows: Any = importlib.import_module("prohori.endpoint.lookback.places_windows")
+    token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+    sid = win32security.ConvertSidToStringSid(
+        win32security.GetTokenInformation(token, win32security.TokenUser)[0]
+    )
+    machine = WindowsOS()
+    name = f"ProhoriLive{secrets.token_hex(4)}"
+    command = f'"{tmp_path}\\helper.exe" /quiet'
+    machine.registry_set(f"{RUN_KEY}\\{name}", command)
+    try:
+        places = places_windows.read(sid, str(Path.home()))
+        print(len(places.autostarts), "entries; not read:", places.not_read)
+        (entry,) = [a for a in places.autostarts if a.name == name]
+        assert entry.command == command
+        assert oddity(entry, check_signature) is not None
+        audit = AuditLog(tmp_path / "audit", clock=machine.now, keys=KeyringKeyStore(), fsync=False)
+        with audit:
+            engine = ResponseEngine(
+                machine,
+                audit,
+                _policy(["disable_persistence"]),
+                quarantine_dir=str(tmp_path / "q"),
+                snapshot_dir=str(tmp_path / "s"),
+            )
+            now = machine.now()
+            alert = Alert(
+                detector_id="PRH-WIN-021",
+                title="live",
+                severity=Severity.HIGH,
+                event_ids=("evt-live",),
+                entities={"registry.path": entry.item},
+                first_seen=now,
+                last_seen=now,
+            )
+            handled = engine.handle(Response(alert, decide(alert, engine.context.policy)))
+            (result,) = handled.results
+            assert result.status is Status.DONE, result
+            assert machine.registry_read(f"{RUN_KEY}\\{name}") is None
+            engine.undo(result.id)
+            assert machine.registry_read(f"{RUN_KEY}\\{name}") == command
+    finally:
+        machine.registry_delete(f"{RUN_KEY}\\{name}")

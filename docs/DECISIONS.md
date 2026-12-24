@@ -5332,3 +5332,22 @@ nothing on Windows Home keeps older versions where the user's own programs canno
 
 **Consequences.** The folder grows up to its limit. File names stay in the vault and are not written to the audit log. An attacker
 with administrator rights can delete the vault; an unplugged backup is still needed.
+
+## ADR-0124: What starts by itself, compared (step 65, part A)
+
+**Context.** `check-pc` judges once what starts by itself (ADR-0112). An entry that appears later is the better sign, but updaters
+add ordinary ones every week, and an alert for each would soon be ignored.
+
+**Decision.**
+
+- **The same reader and the same judgement** as `check-pc`, for the PC and the user who installed the service, with two more
+  places: the sign-in programs of Windows and programs put in front of others.
+- **Alert only what is new and odd;** list the rest with the time it came. The plan's "approve" is not needed then: a known entry
+  is not told again.
+- **Comparing, not listening.** Every half hour catches all places, also without Sysmon. It costs one reading of the registry
+  and the task list.
+- **The alert names the registry value or file** (`names_item`), so the existing `disable_persistence` with its undo works.
+- **A place that could not be read is left as it was,** or everything in it would look new the next time.
+
+**Consequences.** Something that starts itself and removes the entry within half an hour is missed. Tasks and services cannot be
+switched off by a playbook yet.

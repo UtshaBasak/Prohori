@@ -24,11 +24,12 @@ from prohori.endpoint.lookback.places import Autostart, Place, Places
 READ_BLOCKED = False
 _RUN = r"SOFTWARE\Microsoft\Windows\CurrentVersion"
 _RUN_KEYS = tuple(
-    (hive, rf"{root}\{name}")
-    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE)
+    rf"{root}\{name}"
     for root in (_RUN, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion")
     for name in ("Run", "RunOnce")
 )
+_LOGON = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
+_IN_FRONT = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
 _SERVICES = r"SYSTEM\CurrentControlSet\Services"
 _TERMINAL = r"SYSTEM\CurrentControlSet\Control\Terminal Server"
 _EXCLUSIONS = r"SOFTWARE\Microsoft\Windows Defender\Exclusions"
@@ -40,17 +41,20 @@ _READ = winreg.KEY_READ | winreg.KEY_WOW64_64KEY
 MAX_HOSTS = 16 * 1024 * 1024
 
 
-def read() -> Places:
-    """Everything :func:`.places.judge` looks at."""
+def read(sid: str | None = None, home: str = "") -> Places:
+    """Everything :func:`.places.judge` looks at: for whoever runs this, or, when the service asks,
+    for the user with this SID and profile folder."""
     if READ_BLOCKED:
         msg = "tests must not read this PC; pass made-up Places"
         raise AssertionError(msg)
     places = Places()
     readers: tuple[tuple[str, Callable[[], Iterator[Autostart]]], ...] = (
-        ("Run keys", _run_keys),
-        ("Startup folders", _startup),
+        ("Run keys", lambda: _run_keys(sid, home)),
+        ("Startup folders", lambda: _startup(home)),
         ("Scheduled tasks", _tasks),
         ("Services", _services),
+        ("Sign-in programs", _logon),
+        ("Programs put in front of others", _in_front),
     )
     for name, reader in readers:
         try:
@@ -99,18 +103,59 @@ def _values(hive: int, path: str) -> list[tuple[str, object]]:
         return []
 
 
-def _run_keys() -> Iterator[Autostart]:
-    for hive, path in _RUN_KEYS:
-        for name, data in _values(hive, path):
-            if isinstance(data, str) and data.strip():
-                yield Autostart(Place.RUN_KEY, name, os.path.expandvars(data))
+def _expand(text: str, home: str) -> str:
+    """Replace ``%VARIABLES%``; the service has other values for the user's own."""
+    if home:
+        for name, value in (
+            ("USERPROFILE", home),
+            ("APPDATA", rf"{home}\AppData\Roaming"),
+            ("LOCALAPPDATA", rf"{home}\AppData\Local"),
+            ("TEMP", rf"{home}\AppData\Local\Temp"),
+            ("TMP", rf"{home}\AppData\Local\Temp"),
+        ):
+            text = re.sub(f"%{name}%", lambda _m, v=value: v, text, flags=re.IGNORECASE)  # type: ignore[misc]
+    return os.path.expandvars(text)
 
 
-def _startup() -> Iterator[Autostart]:
+def _run_keys(sid: str | None = None, home: str = "") -> Iterator[Autostart]:
+    user = (winreg.HKEY_USERS, "HKU", f"{sid}\\") if sid else (winreg.HKEY_CURRENT_USER, "HKCU", "")
+    for hive, short, before in (user, (winreg.HKEY_LOCAL_MACHINE, "HKLM", "")):
+        for path in _RUN_KEYS:
+            for name, data in _values(hive, before + path):
+                if isinstance(data, str) and data.strip():
+                    item = rf"{short}\{before}{path}\{name}"
+                    yield Autostart(Place.RUN_KEY, name, _expand(data, home), item)
+
+
+def _logon() -> Iterator[Autostart]:
+    """The programs of Windows' sign-in, when they are not the usual ones."""
+    values = {n.lower(): d for n, d in _values(winreg.HKEY_LOCAL_MACHINE, _LOGON)}
+    shell, init = str(values.get("shell") or ""), str(values.get("userinit") or "")
+    if shell and shell.strip().lower() not in {"explorer.exe", r"c:\windows\explorer.exe"}:
+        yield Autostart(Place.WINLOGON, "Shell", os.path.expandvars(shell))
+    started = [part.strip().lower() for part in os.path.expandvars(init).split(",") if part.strip()]
+    if any(part.rsplit("\\", 1)[-1] != "userinit.exe" for part in started):
+        yield Autostart(Place.WINLOGON, "Userinit", os.path.expandvars(init))
+
+
+def _in_front() -> Iterator[Autostart]:
+    """Programs that start in place of another one (``Debugger``)."""
+    root = winreg.HKEY_LOCAL_MACHINE
+    with winreg.OpenKey(root, _IN_FRONT, 0, _READ) as key:
+        names = [winreg.EnumKey(key, i) for i in range(winreg.QueryInfoKey(key)[0])]
+    for name in names:
+        with contextlib.suppress(OSError):
+            values = {n.lower(): d for n, d in _values(root, rf"{_IN_FRONT}\{name}")}
+            if isinstance(instead := values.get("debugger"), str) and instead.strip():
+                yield Autostart(Place.DEBUGGER, name, os.path.expandvars(instead))
+
+
+def _startup(home: str = "") -> Iterator[Autostart]:
+    roots = [rf"{home}\AppData\Roaming" if home else os.environ.get("APPDATA")]
     folders = [
         Path(root) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
-        for name in ("APPDATA", "PROGRAMDATA")
-        if (root := os.environ.get(name))
+        for root in (*roots, os.environ.get("PROGRAMDATA"))
+        if root
     ]
     for folder in folders:
         if not folder.is_dir():
@@ -118,7 +163,7 @@ def _startup() -> Iterator[Autostart]:
         for file in sorted(folder.iterdir()):
             # What a shortcut starts is not read; a program or script put here directly is.
             if file.is_file() and file.suffix.lower() not in {".ini", ".lnk", ".url"}:
-                yield Autostart(Place.STARTUP, file.name, f'"{file}"')
+                yield Autostart(Place.STARTUP, file.name, f'"{file}"', str(file))
 
 
 _EXEC = re.compile(r"<Exec>(.*?)</Exec>", re.DOTALL)

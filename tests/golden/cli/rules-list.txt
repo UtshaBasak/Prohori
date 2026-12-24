@@ -1,4 +1,4 @@
-                                            Rules (89)
+                                            Rules (90)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -291,4 +291,9 @@
 |                |          |              | first time                |                          |
 | PRH-WIN-020    | high     | experimental | A program pretends to be  | attack.stealth,          |
 |                |          |              | a part of Windows         | attack.t1036.005         |
+| PRH-WIN-021    | high     | experimental | Something odd was set to  | attack.persistence,      |
+|                |          |              | start by itself           | attack.privilege_escalat |
+|                |          |              |                           | ion, attack.t1547.001,   |
+|                |          |              |                           | attack.t1053.005,        |
+|                |          |              |                           | attack.t1543.003         |
 +----------------+----------+--------------+---------------------------+--------------------------+

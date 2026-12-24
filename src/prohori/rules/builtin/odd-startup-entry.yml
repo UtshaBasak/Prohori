@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-021
+title: Something odd was set to start by itself
+status: experimental
+severity: high
+description: >-
+  A new or changed entry starts a script, a hidden command or a program nobody vouches for at
+  sign-in, as a scheduled task or as a service, or takes the place of a program of Windows. Malware
+  settles this way so that a restart does not remove it. The Prohori service compares what starts by
+  itself every half hour; ordinary new entries are only listed.
+author: Prohori
+tags: [attack.persistence, attack.privilege_escalation, attack.t1547.001, attack.t1053.005,
+       attack.t1543.003]
+logsource: {category: process}
+names_item: true
+detection:
+  added:
+    event.action: prohori.startup.added
+  condition: added
+falsepositives:
+  - Small tools without a signature that you set to start by themselves
+  - Scripts of your own or of your company
+response: runbooks/odd-startup-entry.md
