@@ -38,7 +38,7 @@
 [![Property tests: Hypothesis](https://img.shields.io/badge/property%20tests-Hypothesis-blue)](https://hypothesis.readthedocs.io/)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
 [![Conventional Commits](https://img.shields.io/badge/conventional%20commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org/)
-[![Keep a Changelog](https://img.shields.io/badge/changelog-Keep%20a%20Changelog-E05735?logo=keepachangelog&logoColor=white)](CHANGELOG.md)
+[![Changelog: what's new](https://img.shields.io/badge/changelog-what's%20new-E05735?logo=keepachangelog&logoColor=white)](CHANGELOG.md)
 [![MITRE ATT&CK v20.0](https://img.shields.io/badge/MITRE%20ATT%26CK-v20.0-red)](docs/RULES.md)
 [![Contributor Covenant](https://img.shields.io/badge/contributor%20covenant-2.1-4baaaa)](CODE_OF_CONDUCT.md)
 
