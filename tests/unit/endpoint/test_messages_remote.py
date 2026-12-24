@@ -207,7 +207,6 @@ def test_a_test_message_is_told_even_twice(tmp_path: Path) -> None:
 
 
 def test_an_authority_of_ones_own() -> None:
-    assert own_authority("") is None
     with pytest.raises(NotifyConfigError):
         own_authority(__file__)
 

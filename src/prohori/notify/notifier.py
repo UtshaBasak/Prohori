@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+import httpx
+
 from prohori.notify.channels import (
     Channel,
     EmailChannel,
@@ -99,14 +101,19 @@ def build_channels(
             nothing is configured at all.
     """
     configured: dict[str, Callable[[], Channel]] = {}
-    context = own_authority(settings.ca_file)
+    context = own_authority(settings.ca_file) if settings.ca_file else None
+    client = (
+        httpx.Client(timeout=settings.timeout, follow_redirects=False, verify=context)
+        if context is not None
+        else None
+    )
     if settings.webhook_url or settings.webhook_secret:
         configured["webhook"] = lambda: WebhookChannel(
             settings.webhook_url,
             settings.webhook_secret,
             timeout=settings.timeout,
             sleep=sleep,
-            context=context,
+            client=client,
         )
     if settings.slack_url:
         configured["slack"] = lambda: SlackChannel(
