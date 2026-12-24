@@ -106,6 +106,11 @@ verified ATT&CK tags.
 | PRH-WIN-021 | high | Something odd was set to start by itself | `prohori.startup.added` from the service's half-hourly comparison: a new or changed entry that starts a script, a hidden command or a program nobody vouches for, or replaces one of Windows (experimental, from 1.6) |
 | PRH-WIN-022 | medium | A setting that decides where your browser goes was changed | `prohori.browsing.changed` from the same comparison: a proxy, a set DNS server, a hosts entry for a known site, or a browser policy (start page, search, forced extension) is new or different (experimental, from 1.6) |
 | PRH-WIN-023 | high | An account became an administrator of this PC | `prohori.administrator.added` from the same comparison of the Administrators group (experimental, from 1.9) |
+| PRH-WIN-024 | high | Microsoft Defender found malware on this PC | `defender.malware.detected`, event 1116 (experimental, from 1.10) |
+| PRH-WIN-025 | medium | Remote Desktop was switched on | `prohori.remote_desktop.on` from the service's half-hourly comparison (experimental, from 1.10) |
+| PRH-WIN-026 | medium | A new account was made on this PC | `windows.account.created`, Security 4720 (experimental, from 1.10) |
+| PRH-WIN-027 | medium | A program for remote access runs here for the first time | `prohori.remote_access.first`: a process start whose program is a known remote-access tool never seen here before (experimental, from 1.10) |
+| PRH-WIN-028 | high | A command that hides or fetches something was put into the Run window | `prohori.run.pasted` from Windows' list of what was typed into the Run window and the Explorer's address bar (experimental, from 1.10) |
 | PRH-PROC-001 | high | PowerShell started with an encoded command | `process.created` of PowerShell with `-EncodedCommand` (or an abbreviation) and a Base64 argument |
 | PRH-PROC-002 | high | An Office application or browser started a shell | `process.created` of a shell or script host whose `process.parent.name` is Word, Excel, PowerPoint, Outlook, OneNote, Access, Publisher or a browser |
 | PRH-PROC-003 | medium | New Windows service | a service `ImagePath` written (Sysmon 13), or `sc.exe create` |
@@ -212,7 +217,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 136 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 141 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -367,7 +372,7 @@ free Event history record; data events (S3 objects, Lambda invocations) are not 
 The `windows_security` parser ([PARSERS.md](PARSERS.md#windows_security)) turns Windows Security
 events into `windows.*` actions, and six rules use them. PRH-WIN-001 to PRH-WIN-004 are scored
 on the simulator's `windows-signin` scenario (default and held-out); PRH-WIN-005 and PRH-WIN-006
-are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-023 watch
+are `experimental`, because the scenario does not exercise them. PRH-WIN-007 to PRH-WIN-028 watch
 the PC itself; PRH-WIN-008 to PRH-WIN-012 and PRH-WIN-017 read events the Prohori service makes (its daily
 checkup, [ENDPOINT.md](ENDPOINT.md#in-the-service); its looks at the AI agent's files and the browser extensions; the MCP
 proxy's suspensions), so their fixtures give events, not log lines. PRH-WIN-013 to PRH-WIN-016
@@ -375,7 +380,8 @@ read events the service has tagged with the AI agent whose process tree made the
 016) with what the tree did outside its project or which new host it reached
 ([ENDPOINT.md](ENDPOINT.md#agents-process-trees)). PRH-WIN-018 reads program starts that the service
 tagged as the first run of a downloaded program, and PRH-WIN-019 and PRH-WIN-020 those it judged by where the program came from.
-PRH-WIN-021 to PRH-WIN-023 read the service's own events about a new start-up entry, a changed browsing setting and a new administrator.
+PRH-WIN-021 to PRH-WIN-023 read the service's own events about a new start-up entry, a changed browsing setting and a new administrator,
+and PRH-WIN-025, PRH-WIN-027 and PRH-WIN-028 those about Remote Desktop, the first start of a program for remote access and the Run window.
 
 - **Thresholds** follow the sign-in rules of the web app and SSH (10 failures in 5 minutes,
   5 accounts in 10 minutes, 5 failures then a success in 15 minutes). The source is the client
@@ -452,6 +458,7 @@ uv run python scripts/verify_attack.py
 | T1003.008 | OS Credential Dumping: /etc/passwd and /etc/shadow | LNX-009 |
 | T1014 | Rootkit | DRV-001, DRV-002 |
 | T1021 | Remote Services | SPREAD-001 |
+| T1021.001 | Remote Services: Remote Desktop Protocol | WIN-025 |
 | T1027.010 | Command Obfuscation | EXEC-006, EXEC-007, EXEC-009, PROC-001 |
 | T1036.005 | Match Legitimate Resource Name or Location | WIN-020 |
 | T1046 | Network Service Discovery | NET-001, SPREAD-001, SPREAD-002, SPREAD-004 |
@@ -486,18 +493,20 @@ uv run python scripts/verify_attack.py
 | T1123 | Audio Capture | SPY-003, SPY-004 |
 | T1125 | Video Capture | SPY-003, SPY-004 |
 | T1134.002 | Create Process with Token | PRIV-001 |
-| T1136.001 | Local Account | LNX-008, WIN-023 |
+| T1136.001 | Local Account | LNX-008, WIN-023, WIN-026 |
 | T1176.001 | Browser Extensions | WIN-017, WIN-022 |
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
 | T1197 | BITS Jobs | EXEC-002 |
 | T1200 | Hardware Additions | DEV-001, DEV-002, DEV-003 |
-| T1204.002 | Malicious File | EXEC-001, PROC-002, STORY-001, WIN-018, WIN-019 |
+| T1204.002 | Malicious File | EXEC-001, PROC-002, STORY-001, WIN-018, WIN-019, WIN-024 |
+| T1204.004 | Malicious Copy and Paste | WIN-028 |
 | T1210 | Exploitation of Remote Services | SPREAD-001 |
 | T1218 | System Binary Proxy Execution | EXEC-003 |
 | T1218.005 | System Binary Proxy Execution: Mshta | EXEC-003 |
 | T1218.007 | System Binary Proxy Execution: Msiexec | EXEC-003 |
 | T1218.010 | System Binary Proxy Execution: Regsvr32 | EXEC-003 |
 | T1218.011 | System Binary Proxy Execution: Rundll32 | EXEC-003 |
+| T1219.002 | Remote Desktop Software | WIN-027 |
 | T1220 | XSL Script Processing | EXEC-003 |
 | T1485 | Data Destruction | AWS-010, RANSOM-003, WIN-013, WIN-015 |
 | T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004, RANSOM-005 |

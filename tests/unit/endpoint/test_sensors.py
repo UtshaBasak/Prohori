@@ -52,11 +52,12 @@ def make_hub(
     *,
     bookmarks: BookmarkStore | None = None,
     start_wait: float = 0.0,
+    channels: tuple[Channel, ...] = TEST_CHANNELS,
     **options: object,
 ) -> SensorHub:
     return SensorHub(
         source or FakeSource(),
-        channels=TEST_CHANNELS,
+        channels=channels,
         bookmarks=bookmarks,
         own_pids={SERVICE_PID},
         now=clock.now,
@@ -424,6 +425,17 @@ def test_a_long_escaped_script_block_is_read_and_cut() -> None:
 
 
 # ---------------------------------------------------------------------- readers and gaps
+
+
+def test_a_pc_without_powershell_7_misses_nothing() -> None:
+    name = "PowerShellCore/Operational"
+    hub = make_hub(Clock(), FakeSource(missing={name}), channels=CHANNELS)
+    hub.start()
+    try:
+        _until(lambda: stats(hub, name)["state"] == "missing")
+        assert not any("PowerShellCore" in gap for gap in hub.status()["gaps"])
+    finally:
+        hub.stop()
 
 
 def test_a_missing_channel_is_a_gap_and_is_picked_up_once_it_exists() -> None:

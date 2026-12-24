@@ -508,7 +508,7 @@ From 1.3 the `windows_security` parser (and its Winlogbeat, NXLog, PowerShell JS
 
 | Source | Events | `event.action` | Log source | Fields |
 | ------ | ------ | -------------- | ---------- | ------ |
-| PowerShell (`Microsoft-Windows-PowerShell/Operational`) | 4104 script block logging | `powershell.script_block` | `windows-powershell` | `script.text` (at most 8,192 characters; `extra.script_cut` when cut), `script.block_id`, `script.part` / `script.parts`, `script.path` |
+| PowerShell (`Microsoft-Windows-PowerShell/Operational`), PowerShell 7 (`PowerShellCore/Operational`, from 1.10) | 4104 script block logging | `powershell.script_block` | `windows-powershell` | `script.text` (at most 8,192 characters; `extra.script_cut` when cut), `script.block_id`, `script.part` / `script.parts`, `script.path` |
 | | 4103 module logging | `powershell.module` | `windows-powershell` | the payload in `script.text`, `extra.context_info`, the `User` of the context in `user.name` |
 | System log, Service Control Manager | 7045 a service was installed | `windows.service.installed` | `windows-system` | `extra.service_name`, `extra.service_image` (`ImagePath`), `extra.service_type`, `extra.start_type`, `extra.service_account` |
 | System log, `Microsoft-Windows-Eventlog` | 104 a log was cleared | `windows.log.cleared` (category `admin`) | `windows-system` | `user.name`, `extra.cleared_log` |

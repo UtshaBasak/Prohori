@@ -37,6 +37,7 @@ From 1.3, two more sources, each with a log source of its own:
 * **PowerShell** (provider ``Microsoft-Windows-PowerShell``, log source ``windows-powershell``):
   4104 script block logging (``powershell.script_block``, the text in ``script.text``) and 4103
   module logging (``powershell.module``, the payload in ``script.text``), category ``process``.
+  PowerShell 7 writes the same events under the provider ``PowerShellCore`` (from 1.10).
 * **The System log** (log source ``windows-system``): 7045 from the Service Control Manager, a
   service was installed (``windows.service.installed``, category ``process``), and 104 from
   ``Microsoft-Windows-Eventlog``, a log other than Security was cleared (``windows.log.cleared``,
@@ -79,6 +80,8 @@ from prohori.schema import Event, event_id
 SECURITY_PROVIDER = "Microsoft-Windows-Security-Auditing"
 EVENTLOG_PROVIDER = "Microsoft-Windows-Eventlog"
 POWERSHELL_PROVIDER = "Microsoft-Windows-PowerShell"
+#: PowerShell 7 keeps a log of its own, with the same events.
+POWERSHELL7_PROVIDER = "PowerShellCore"
 SERVICE_PROVIDER = "Service Control Manager"
 TASK_PROVIDER = "Microsoft-Windows-TaskScheduler"
 DEFENDER_PROVIDER = "Microsoft-Windows-Windows Defender"
@@ -89,11 +92,14 @@ SYSTEM_CHANNEL = "System"
 TASK_CHANNEL = "Microsoft-Windows-TaskScheduler/Operational"
 DEFENDER_CHANNEL = "Microsoft-Windows-Windows Defender/Operational"
 POWERSHELL_CHANNEL = "Microsoft-Windows-PowerShell/Operational"
+POWERSHELL7_CHANNEL = "PowerShellCore/Operational"
 
 #: Events of other logs than Security (from 1.3): (provider, event id) -> (action, category).
 OTHER_EVENTS: Mapping[tuple[str, int], tuple[str, str]] = {
     (POWERSHELL_PROVIDER, 4104): ("powershell.script_block", "process"),
     (POWERSHELL_PROVIDER, 4103): ("powershell.module", "process"),
+    (POWERSHELL7_PROVIDER, 4104): ("powershell.script_block", "process"),
+    (POWERSHELL7_PROVIDER, 4103): ("powershell.module", "process"),
     (SERVICE_PROVIDER, 7045): ("windows.service.installed", "process"),
     (EVENTLOG_PROVIDER, 104): ("windows.log.cleared", "admin"),
     (TASK_PROVIDER, 106): ("windows.task.created", "process"),
@@ -116,6 +122,7 @@ OTHER_EVENT_IDS = frozenset(number for _provider, number in OTHER_EVENTS)
 #: the channel (lower case).
 PROVIDER_CHANNELS: Mapping[str, str] = {
     POWERSHELL_PROVIDER: POWERSHELL_CHANNEL.lower(),
+    POWERSHELL7_PROVIDER: POWERSHELL7_CHANNEL.lower(),
     SERVICE_PROVIDER: SYSTEM_CHANNEL.lower(),
     EVENTLOG_PROVIDER: SYSTEM_CHANNEL.lower(),
     TASK_PROVIDER: TASK_CHANNEL.lower(),
@@ -126,6 +133,7 @@ PROVIDER_CHANNELS: Mapping[str, str] = {
 #: The log source of each provider's events.
 PROVIDER_LOG_SOURCES: Mapping[str, str] = {
     POWERSHELL_PROVIDER: "windows-powershell",
+    POWERSHELL7_PROVIDER: "windows-powershell",
     SERVICE_PROVIDER: "windows-system",
     EVENTLOG_PROVIDER: "windows-system",
     TASK_PROVIDER: "windows-taskscheduler",
@@ -441,7 +449,7 @@ def to_event(
     other = _other_source(record)
     if other is not None:
         source = PROVIDER_LOG_SOURCES[other[0]]
-        if other[0] == POWERSHELL_PROVIDER:
+        if other[0] in {POWERSHELL_PROVIDER, POWERSHELL7_PROVIDER}:
             source = powershell_log_source
         elif source == "windows-system":
             source = system_log_source

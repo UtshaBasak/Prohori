@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-028
+title: A command that hides or fetches something was put into the Run window
+status: experimental
+severity: high
+description: >-
+  The Run window (Windows+R) or the address bar of Explorer got a command that starts an
+  interpreter of Windows and fetches or hides something. Web pages with a false "I am not a robot"
+  tell people to paste such a command. The Prohori service looks at both lists every two seconds and
+  records only commands like this one.
+author: Prohori
+tags: [attack.execution, attack.t1204.004]
+logsource: {category: process}
+detection:
+  pasted:
+    event.action: prohori.run.pasted
+  condition: pasted
+falsepositives:
+  - Administrators and developers who type such commands into the Run window themselves
+response: runbooks/command-pasted-to-run.md

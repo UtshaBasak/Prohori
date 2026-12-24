@@ -178,7 +178,8 @@ jobs:
           PROHORI_MEASURED: ${{ runner.temp }}\live-drills.jsonl
         run: >-
           uv run pytest tests_live/test_service_cli_live.py tests_live/test_service_live.py
-          tests_live/test_sensors_live.py tests_live/test_sysmon_live.py
+          tests_live/test_sensors_live.py tests_live/test_windows_logs_live.py
+          tests_live/test_sysmon_live.py
           tests_live/test_checkup_fix_live.py tests_live/test_checkup_service_live.py -v -s
           -p no:cacheprovider
       # How soon Prohori alerted or acted: scripts/live_drills.py makes the table of it.

@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **More of Windows' own logs** (ADR-0162), with five new rules, 141 in all: Microsoft Defender found malware (PRH-WIN-024), Remote Desktop was switched on
+  (PRH-WIN-025), a new account (PRH-WIN-026), the first start of a program for remote access (PRH-WIN-027), and a command that a false "I am not a robot"
+  page had you put into the Run window (PRH-WIN-028).
+- PowerShell 7's own log is read like that of Windows PowerShell, so all rules for scripts see both.
+
 ## [1.9.0] - 2026-12-25
 
 Protection you do not have to write. Prohori tells you by itself what happened, three ready-made policies let it act without a line of YAML, and what it finds

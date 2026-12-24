@@ -1,4 +1,4 @@
-                                            Rules (136)
+                                            Rules (141)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -442,4 +442,16 @@
 |                |          |              | administrator of this PC  | attack.privilege_escalat |
 |                |          |              |                           | ion, attack.t1098.007,   |
 |                |          |              |                           | attack.t1136.001         |
+| PRH-WIN-024    | high     | experimental | Microsoft Defender found  | attack.execution,        |
+|                |          |              | malware on this PC        | attack.t1204.002         |
+| PRH-WIN-025    | medium   | experimental | Remote Desktop was        | attack.lateral_movement, |
+|                |          |              | switched on               | attack.t1021.001         |
+| PRH-WIN-026    | medium   | experimental | A new account was made on | attack.persistence,      |
+|                |          |              | this PC                   | attack.t1136.001         |
+| PRH-WIN-027    | medium   | experimental | A program for remote      | attack.command_and_contr |
+|                |          |              | access runs here for the  | ol, attack.t1219.002     |
+|                |          |              | first time                |                          |
+| PRH-WIN-028    | high     | experimental | A command that hides or   | attack.execution,        |
+|                |          |              | fetches something was put | attack.t1204.004         |
+|                |          |              | into the Run window       |                          |
 +----------------+----------+--------------+---------------------------+--------------------------+

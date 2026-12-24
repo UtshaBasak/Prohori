@@ -224,6 +224,7 @@ select = [
 "tests/unit/endpoint/test_sensors_windows.py" = ["S101", "ANN", "E402"]
 "tests/unit/endpoint/test_checkup_windows.py" = ["S101", "ANN", "E402"]
 "tests_live/test_sensors_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
+"tests_live/test_windows_logs_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 "tests_live/test_sysmon_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 "tests_live/test_checkup_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 "tests_live/test_checkup_fix_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]

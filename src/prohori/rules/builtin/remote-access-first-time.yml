@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-027
+title: A program for remote access runs here for the first time
+status: experimental
+severity: medium
+description: >-
+  A program that lets somebody else see and use this PC over the internet started, and none of its
+  kind was seen here before. Support staff use such programs, and scammers talk people into
+  installing the same ones. If somebody on the telephone asked you to, hang up.
+author: Prohori
+tags: [attack.command_and_control, attack.t1219.002]
+logsource: {category: process}
+names_process: true
+detection:
+  first:
+    event.action: prohori.remote_access.first
+  condition: first
+falsepositives:
+  - You use the program yourself, or your support asked you to and you called them
+response: runbooks/remote-access-first-time.md

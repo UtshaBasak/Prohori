@@ -125,7 +125,12 @@
     "PRH-WIN-020",
     "PRH-WIN-021",
     "PRH-WIN-022",
-    "PRH-WIN-023"
+    "PRH-WIN-023",
+    "PRH-WIN-024",
+    "PRH-WIN-025",
+    "PRH-WIN-026",
+    "PRH-WIN-027",
+    "PRH-WIN-028"
   ],
   "variants": {
     "default": {
@@ -1346,6 +1351,51 @@
           "recall": null
         },
         "PRH-WIN-023": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-024": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-025": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-026": {
+          "alerts": 5,
+          "true_positives": 5,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 1.0,
+          "recall": null
+        },
+        "PRH-WIN-027": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-028": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2689,6 +2739,51 @@
           "recall": null
         },
         "PRH-WIN-023": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-024": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-025": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-026": {
+          "alerts": 5,
+          "true_positives": 5,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 1.0,
+          "recall": null
+        },
+        "PRH-WIN-027": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-028": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -4058,6 +4153,51 @@
           "attacks_detected": 0,
           "precision": null,
           "recall": null
+        },
+        "PRH-WIN-024": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-025": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-026": {
+          "alerts": 5,
+          "true_positives": 5,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": 1.0,
+          "recall": null
+        },
+        "PRH-WIN-027": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-WIN-028": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
         }
       },
       "scenarios": {
@@ -4206,18 +4346,18 @@
     "variants": {
       "default": {
         "without_suppressions": {
-          "alerts": 1026,
-          "true_positives": 636,
+          "alerts": 1031,
+          "true_positives": 641,
           "false_positives": 390,
-          "precision": 0.62,
+          "precision": 0.622,
           "attacks": 60,
           "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 1021,
-          "true_positives": 636,
+          "alerts": 1026,
+          "true_positives": 641,
           "false_positives": 385,
-          "precision": 0.623,
+          "precision": 0.625,
           "attacks": 60,
           "attacks_detected": 60
         },
@@ -4235,18 +4375,18 @@
       },
       "heldout": {
         "without_suppressions": {
-          "alerts": 685,
-          "true_positives": 320,
+          "alerts": 690,
+          "true_positives": 325,
           "false_positives": 365,
-          "precision": 0.467,
+          "precision": 0.471,
           "attacks": 60,
           "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 680,
-          "true_positives": 320,
+          "alerts": 685,
+          "true_positives": 325,
           "false_positives": 360,
-          "precision": 0.471,
+          "precision": 0.474,
           "attacks": 60,
           "attacks_detected": 60
         },
@@ -4264,18 +4404,18 @@
       },
       "heldout2": {
         "without_suppressions": {
-          "alerts": 720,
-          "true_positives": 361,
+          "alerts": 725,
+          "true_positives": 366,
           "false_positives": 359,
-          "precision": 0.501,
+          "precision": 0.505,
           "attacks": 60,
           "attacks_detected": 60
         },
         "with_suppressions": {
-          "alerts": 715,
-          "true_positives": 361,
+          "alerts": 720,
+          "true_positives": 366,
           "false_positives": 354,
-          "precision": 0.505,
+          "precision": 0.508,
           "attacks": 60,
           "attacks_detected": 60
         },

@@ -28,6 +28,7 @@ LOG_SOURCE = "prohori-startup"
 ADDED = "prohori.startup.added"
 SETTING = "prohori.browsing.changed"
 ADMIN = "prohori.administrator.added"
+REMOTE_DESKTOP = "prohori.remote_desktop.on"
 EVERY = timedelta(minutes=30)
 FIRST_DELAY = timedelta(minutes=3)
 MAX_ENTRIES = 5000
@@ -125,10 +126,31 @@ def admin_event(entry: Autostart, at: datetime) -> Event:
 def entities_of(entry: dict[str, Any]) -> dict[str, str] | None:
     """What the response engine needs to switch ``entry`` off; ``None`` when it cannot be."""
     place, item = Place(entry["place"]), str(entry.get("item") or "")
-    if not item or place in {Place.WMI, Place.ADMIN, Place.BROWSING}:
+    if not item or place in {Place.WMI, Place.ADMIN, Place.BROWSING, Place.REMOTE_DESKTOP}:
         return None
     field = "file.path" if place in {Place.STARTUP, Place.TASK} else "registry.path"
     return {field: item, "extra.startup_command": str(entry["command"])}
+
+
+ON, OFF = "on", "off"
+
+
+def _remote_desktop(places: Places) -> list[Autostart]:
+    if places.remote_desktop is None:
+        return []
+    return [Autostart(Place.REMOTE_DESKTOP, "Remote Desktop", ON if places.remote_desktop else OFF)]
+
+
+def remote_desktop_event(at: datetime) -> Event:
+    """The event PRH-WIN-025 reads."""
+    return Event.model_validate(
+        {
+            "timestamp": at,
+            "log_source": LOG_SOURCE,
+            "event": {"action": REMOTE_DESKTOP, "category": "admin", "outcome": "success"},
+            "raw": f"{at.isoformat()} {REMOTE_DESKTOP}",
+        }
+    )
 
 
 def id_of(key: str) -> str:
@@ -181,6 +203,8 @@ class StartupWatch(Looks[Look]):
         baseline = self.known is None
         known = dict(self.known or {})
         unread = {p.value for name, p in READERS.items() if name in reading.places.not_read}
+        if reading.places.remote_desktop is None:
+            unread.add(Place.REMOTE_DESKTOP.value)
         changes: list[dict[str, Any]] = []
         events: list[Event] = []
         found: set[str] = set()
@@ -192,6 +216,7 @@ class StartupWatch(Looks[Look]):
             *reading.places.autostarts[:MAX_ENTRIES],
             *reading.places.admins[:200],
             *reading.places.settings[:500],
+            *_remote_desktop(reading.places),
         ]
         for entry in entries:
             key, command = key_of(entry), entry.command[:MAX_COMMAND]
@@ -201,7 +226,8 @@ class StartupWatch(Looks[Look]):
                 continue
             setting = entry.place is Place.BROWSING
             admin = entry.place is Place.ADMIN
-            reason = None if setting or admin else oddity(entry, self.signature)
+            switch = entry.place is Place.REMOTE_DESKTOP
+            reason = None if setting or admin or switch else oddity(entry, self.signature)
             now = {
                 "name": entry.name[:200],
                 "place": entry.place.value,
@@ -214,6 +240,8 @@ class StartupWatch(Looks[Look]):
             known[key] = now
             if setting and not baseline and not first_settings:
                 events.append(setting_event(entry, str((before or {}).get("command", "")), at))
+            if switch and before is not None and command == ON:
+                events.append(remote_desktop_event(at))
             if admin and not baseline and not first_admins:
                 events.append(admin_event(entry, at))
             if entry.item.casefold() in self._put_back:

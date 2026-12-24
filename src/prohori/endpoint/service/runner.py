@@ -234,6 +234,7 @@ def open_core(
     screen: Show | None = None,
     decoys: Callable[[], Mapping[str, DecoyKind]] | None = None,
     shadows: ShadowReader | None = None,
+    pasted: Callable[[], Mapping[str, str]] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -276,6 +277,7 @@ def open_core(
             screen=screen,
             decoys=decoys,
             shadows=shadows,
+            pasted=pasted,
             notify_file=layout.notify_file,
         )
     except BaseException:
