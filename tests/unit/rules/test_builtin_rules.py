@@ -71,6 +71,8 @@ GENERATED_IDS = {
     "PRH-SPREAD-005",
     "PRH-C2-001",
     "PRH-LIMIT-001",
+    "PRH-SPY-003",
+    "PRH-SPY-004",
 }
 
 REPORTS = load_rules([builtin_rules_dir()])

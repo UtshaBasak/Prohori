@@ -38,6 +38,7 @@ targets, the policy file and how to recover.
 - [Programs that take orders](#programs-that-take-orders)
 - [Limits for programs](#limits-for-programs)
 - [Saved passwords and keys](#saved-passwords-and-keys)
+- [Camera and microphone](#camera-and-microphone)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -2707,6 +2708,32 @@ key or password, what kind it is, and whether Git keeps the file. It never shows
 that Git keeps has to be replaced, since it stays in the history. It knows the shapes of common keys
 (GitHub, AWS, Google, OpenAI, Anthropic, Slack, private keys, ...) everywhere, and values beside a word such as `password` only in settings
 files (`.env`, `.ini`, `.json`, ...). A password written into source code is missed.
+
+## Camera and microphone
+
+Windows writes down which program used the camera or microphone, and when. The service reads these notes every 5 seconds (step 70,
+ADR-0132); `prohori senses` shows them. **Prohori opens neither device and records no picture, sound or key.**
+
+- **PRH-SPY-003 (high):** a program without a trusted signature, in a folder where any program may put files, used one. Told each time.
+- **PRH-SPY-004 (low):** any other program used one for the first time. Told once for each program and device; an update does not
+  count as new.
+
+```yaml
+mode: enforce
+playbooks:
+  - id: spy
+    when: {rule: PRH-SPY-003}
+    do: [suspend_process]
+    mode: enforce
+```
+
+- **To take the camera away from a program,** use Settings > Privacy & security. Apps from the Store have a switch each; all other
+  programs share one, so Prohori cannot switch off a single one.
+- **Keyloggers are not recognised as such.** Windows has no list of the programs that listen to the keyboard. What gives them away is
+  the rest: a program nobody vouches for ([PRH-WIN-019](#programs-nobody-vouches-for)), that
+  [starts by itself](#what-starts-by-itself) and [reports somewhere](#programs-that-take-orders).
+- **Missed:** spyware with administrator rights that goes around Windows' notes, spyware inside a program you trust, and pictures of the
+  screen, for which Windows keeps no such notes.
 
 ## Programs nobody vouches for
 

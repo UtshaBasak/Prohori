@@ -113,6 +113,8 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1098.007": Technique(
         "Additional Local or Domain Groups", ("attack.persistence", "attack.privilege_escalation")
     ),
+    "attack.t1123": Technique("Audio Capture", ("attack.collection",)),
+    "attack.t1125": Technique("Video Capture", ("attack.collection",)),
     "attack.t1134.002": Technique(
         "Create Process with Token", ("attack.stealth", "attack.privilege_escalation")
     ),

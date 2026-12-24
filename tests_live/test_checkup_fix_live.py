@@ -344,3 +344,42 @@ def test_a_reader_of_saved_passwords_is_frozen(service: dict[str, Any]) -> None:
         shutil.rmtree(top, ignore_errors=True)
     assert undone == AdminExit.OK
     assert left == ""
+
+
+def test_an_unknown_program_at_the_microphone_is_alerted(service: dict[str, Any]) -> None:
+    """Step 70: the runner has no microphone, so the note Windows would write is written here, in
+    the user's part of the registry; the installed service finds it by the user's SID."""
+    from prohori.endpoint import senses
+    from prohori.endpoint.audit import read_records
+
+    folder = Path.home() / f"prohori-senses-{os.getpid()}"
+    folder.mkdir()
+    program = folder / "listener.exe"
+    program.write_bytes(b"MZ not a program")
+    base = rf"{senses.STORE}\microphone\NonPackaged"
+    name = str(program).replace("\\", "#")
+
+    def alerts() -> list[dict[str, Any]]:
+        records = read_records(DEFAULT_LAYOUT.audit_dir)
+        found = [r["data"] for r in records if r["kind"] == "alert"]
+        return [a for a in found if a["rule"] == "PRH-SPY-003"]
+
+    before = len(alerts())
+    time.sleep(30)  # the service's first look, 20 seconds after its start, is the baseline
+    ticks = int((time.time() + 11_644_473_600) * 10_000_000)
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, rf"{base}\{name}") as key:
+        winreg.SetValueEx(key, "LastUsedTimeStart", 0, winreg.REG_QWORD, ticks)
+        winreg.SetValueEx(key, "LastUsedTimeStop", 0, winreg.REG_QWORD, 0)
+    began = time.monotonic()
+    try:
+        while len(alerts()) == before:
+            assert time.monotonic() - began < 60, "no alert"
+            time.sleep(0.25)
+        print(f"alerted {time.monotonic() - began:.1f} s after the note was written")
+        assert alerts()[-1]["entities"]["process.executable"].casefold() == str(program).casefold()
+        shown = runner.invoke(app, ["senses"])
+        assert "listener.exe" in shown.output
+        assert "in use NOW" in shown.output
+    finally:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, rf"{base}\{name}")
+        shutil.rmtree(folder, ignore_errors=True)

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-SPY-004
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-senses
+  event.category: process
+  event.action: prohori.sense.used
+cases:
+  - name: the first use by an installed program is told
+    expect: {alerts: 1}
+    events:
+      - {extra.trusted: 'true', extra.device: microphone}
+  - name: an unknown program is another rule's
+    expect: {alerts: 0}
+    events:
+      - {extra.trusted: 'false', extra.device: microphone}

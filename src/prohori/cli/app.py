@@ -39,6 +39,7 @@ from prohori.cli.respond import respond_app
 from prohori.cli.rules import rules_app
 from prohori.cli.scan import scan_command
 from prohori.cli.score import score_command
+from prohori.cli.senses import senses_command
 from prohori.cli.service import service_app
 from prohori.cli.simulate import simulate_command
 from prohori.cli.startup import startup_app
@@ -110,6 +111,7 @@ app.command("triage")(triage_command)
 app.command("demo")(demo_command)
 app.command("notify")(notify_command)
 app.command("scan")(scan_command)
+app.command("senses")(senses_command)
 app.command("check-pc")(check_pc_command)
 app.command("help-me")(help_me_command)
 app.add_typer(rules_app)

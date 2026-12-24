@@ -41,6 +41,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori decoys place` / `list` / `remove`](#prohori-decoys) | Hidden decoy files that give ransomware away |
+| [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
 | [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
@@ -154,7 +155,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 103 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 105 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -643,6 +644,16 @@ the files is read. The exit codes are those of `prohori checkup fix`; `status` g
 `find` looks for keys and passwords in ordinary files below a folder and tells where they are, their kind, and whether Git keeps the
 file, never the key. It needs no service. Exit codes: 0 for none, 3 when there are any, 2 for a wrong folder.
 See [ENDPOINT.md](ENDPOINT.md#saved-passwords-and-keys).
+
+## `prohori senses`
+
+```text
+prohori senses [-f table|json]
+```
+
+Which programs used your camera and microphone last, those that use one right now first. It reads the notes that Windows keeps for its
+privacy settings, needs no service and no administrator rights, opens neither device and records nothing. Exit code 0.
+See [ENDPOINT.md](ENDPOINT.md#camera-and-microphone).
 
 ## `prohori downloads`
 
