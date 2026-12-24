@@ -5518,3 +5518,19 @@ protection, the trusted authorities.
 - **The hardware addresses stay in the alert,** on this PC. They are needed to find the device.
 
 **Consequences.** How often these alerts come on real PCs was not measured. An attacker who was there before the PC joined is missed.
+
+## ADR-0134: Refusing neighbours (step 71, part B)
+
+**Context.** Windows Firewall lets the local network reach file sharing on a "private" network, and Remote Desktop or SSH once they are
+switched on. That is how one infected device at home reaches the next.
+
+**Decision.**
+
+- **One rule that refuses,** for seven ports and the local network. A rule that refuses wins over every rule that allows, so nothing of
+  the user's own rules has to be changed, and taking it back leaves no trace.
+- **Asked for by the user.** Whoever shares folders at home would be surprised.
+- **The same rule in every network.** The plan had one for each; a setting that depends on the place is hard to foresee.
+- **In a group of its own.** The recovery script and the emergency release undo what Prohori did by itself, not what the user chose.
+- **TCP only.** The finding of devices and names stays, so that printers and TVs are found.
+
+**Consequences.** Remote help from another PC of the home network stops until the rule is taken back.

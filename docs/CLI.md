@@ -41,6 +41,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori decoys place` / `list` / `remove`](#prohori-decoys) | Hidden decoy files that give ransomware away |
+| [`prohori neighbours refuse` / `allow` / `status`](#prohori-neighbours) | Refuse unasked connections from your local network |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
@@ -654,6 +655,19 @@ prohori senses [-f table|json]
 Which programs used your camera and microphone last, those that use one right now first. It reads the notes that Windows keeps for its
 privacy settings, needs no service and no administrator rights, opens neither device and records nothing. Exit code 0.
 See [ENDPOINT.md](ENDPOINT.md#camera-and-microphone).
+
+## `prohori neighbours`
+
+```text
+prohori neighbours refuse [--yes] [-f table|json]
+prohori neighbours allow [--yes] [-f table|json]
+prohori neighbours status [-f table|json]
+```
+
+`refuse` adds one Windows Firewall rule that refuses connections from the local network to this PC's file sharing, Remote Desktop, SSH
+and remote administration (TCP 22, 135, 139, 445, 3389, 5985, 5986). `allow` takes it back. The Prohori service makes the change behind
+the administrator prompt. The exit codes are those of `prohori checkup fix`; `status` gives 1 without the service.
+See [ENDPOINT.md](ENDPOINT.md#the-network-around-you).
 
 ## `prohori downloads`
 
