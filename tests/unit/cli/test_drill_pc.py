@@ -5,6 +5,7 @@
 import contextlib
 import json
 import re
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from prohori.endpoint import pcdrill
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore
 from prohori.endpoint.os import FakeOS
 from prohori.endpoint.pcdrill import Drill, Trace
+from prohori.endpoint.pcdrill_linux import LINUX_DRILLS
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.service import Caller, LoopbackClient, ServiceCore
 
@@ -91,7 +93,7 @@ def drills(rig: Rig, *names: str) -> tuple[Drill, ...]:
 def test_an_alert_in_time_is_told_with_what_was_done(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(pcdrill, "DRILLS", drills(rig, "shell"))
+    monkeypatch.setattr(pcdrill, "drills", lambda: drills(rig, "shell"))
     shown = runner.invoke(app, ["drill", "pc"])
     assert shown.exit_code == 0, shown.output
     assert re.search(
@@ -102,7 +104,7 @@ def test_an_alert_in_time_is_told_with_what_was_done(
 
 
 def test_a_missing_alert_and_a_drill_that_fails(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(pcdrill, "DRILLS", drills(rig, "nothing", "broken"))
+    monkeypatch.setattr(pcdrill, "drills", lambda: drills(rig, "nothing", "broken"))
     shown = runner.invoke(app, ["drill", "pc"])
     assert shown.exit_code == ExitCode.ALERTS_FOUND
     assert "FAIL  no alert of PRH-PROC-002" in shown.output
@@ -118,7 +120,7 @@ def test_an_alert_about_another_program_does_not_count(
 ) -> None:
     with rig.shell():
         pass
-    monkeypatch.setattr(pcdrill, "DRILLS", drills(rig, "nothing", "same_number"))
+    monkeypatch.setattr(pcdrill, "drills", lambda: drills(rig, "nothing", "same_number"))
     shown = runner.invoke(app, ["drill", "pc"])
     assert shown.exit_code == ExitCode.ALERTS_FOUND
     assert "0 of 2 were alerted" in shown.output
@@ -132,5 +134,39 @@ def test_without_the_service_nothing_is_played(monkeypatch: pytest.MonkeyPatch) 
 
 def test_the_real_drills_are_harmless_and_have_rules() -> None:
     known = {rule.id for rule in builtin()}
-    assert {drill.rule for drill in pcdrill.DRILLS} <= known
+    assert {drill.rule for drill in (*pcdrill.DRILLS, *LINUX_DRILLS)} <= known
     assert pcdrill.LINE.startswith("Write-Output 'Prohori drill: harmless'")
+
+
+def test_linux_drills_raise_their_own_rule_only() -> None:
+    """The command lines are judged by the real rules, without starting anything."""
+    from datetime import UTC, datetime
+
+    from prohori.endpoint import pcdrill_linux as x
+    from prohori.endpoint.sensors.poller import ProcessInfo, created_event
+    from prohori.endpoint.service.runner import builtin_rules
+    from prohori.rules import RuleEngine
+
+    now = datetime(2026, 12, 24, tzinfo=UTC)
+    seen = {
+        "PRH-LNX-002": ("sh", "/usr/bin/dash", f"{x.SHELL} -c {x.FETCHED}"),
+        "PRH-LNX-003": ("sh", "/usr/bin/dash", f"{x.SHELL} -c {x.CONNECTED}"),
+        "PRH-LNX-004": ("waiting", "/dev/shm/prohori-drill-x/waiting", "waiting 5"),  # noqa: S108
+    }
+    assert set(seen) == {drill.rule for drill in LINUX_DRILLS}
+    for rule, (name, executable, command) in seen.items():
+        info = ProcessInfo(7, now.timestamp(), name, executable, command, 1)
+        event = created_event(info, now, "pc01", "linux-proc")
+        alerts = list(RuleEngine(builtin_rules()).run([event]))
+        assert [a.detector_id for a in alerts] == [rule]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a Linux or macOS shell")
+def test_a_linux_drill_leaves_nothing_behind(tmp_path: Path) -> None:
+    from prohori.endpoint import pcdrill_linux as x
+
+    program = Path("/bin/sleep")
+    with x._from_memory(tmp_path, program) as trace:
+        assert trace.field == "process.pid"
+        assert len(list(tmp_path.iterdir())) == 1
+    assert list(tmp_path.iterdir()) == []

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-001
+title: A server program of Linux started a shell
+status: experimental
+severity: high
+description: >-
+  A web server, a database or a similar program started a command shell. These programs answer
+  requests from others and rarely need a shell, so this is how it looks when somebody found a hole in
+  one of them or left a page behind that runs commands.
+author: Prohori
+tags: [attack.persistence, attack.execution, attack.t1505.003, attack.t1059.004]
+logsource: {category: process}
+names_process: true
+detection:
+  started:
+    event.action: process.created
+  shell:
+    process.name: [sh, bash, dash, zsh, ksh, ash, busybox]
+  server:
+    process.parent.name: [nginx, apache2, httpd, lighttpd, caddy, mysqld, mariadbd, postgres,
+                          redis-server, mongod, memcached, vsftpd, proftpd, exim4, named]
+  php:
+    process.parent.name|re: '^php(-fpm|-cgi)[\d.]*$'
+  condition: started and shell and (server or php)
+falsepositives:
+  - A web application that calls a tool on purpose, such as one for pictures or backups
+  - PostgreSQL's archive command and log rotation of a web server
+response: runbooks/linux-server-spawns-shell.md

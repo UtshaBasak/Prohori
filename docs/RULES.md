@@ -159,6 +159,15 @@ verified ATT&CK tags.
 | PRH-SELF-002 | high | So many events came at once that Prohori missed some | `prohori.self.flooded`: a sensor's queue ran over; at most once an hour (experimental, from 1.8) |
 | PRH-SELF-003 | high | A log that Prohori reads fell silent | `prohori.self.blinded`: a log that was read before cannot be read for 30 seconds (experimental, from 1.8) |
 | PRH-SELF-004 | medium | Prohori's policy lets more through than before | `prohori.self.policy_weaker` when the policy is read: a lower mode, a playbook or limit less, or a new exception (experimental, from 1.8) |
+| PRH-LNX-001 | high | A server program of Linux started a shell | a shell whose parent is a web server, PHP, a database or a similar program; Linux (experimental, from 1.8) |
+| PRH-LNX-002 | medium | A script from the internet went straight into a Linux shell | `curl` or `wget` handed to a shell by a pipe or as an argument; Linux (experimental, from 1.8) |
+| PRH-LNX-003 | high | A Linux shell was connected to another computer | a shell tied to a network device, `nc`, `socat` or a socket of an interpreter; Linux (experimental, from 1.8) |
+| PRH-LNX-004 | high | A program started from memory or a hidden folder on Linux | a program in shared memory, without a file, or in a hidden folder below `/tmp` or `/var/tmp`; not AppImage; Linux (experimental, from 1.8) |
+| PRH-LNX-005 | high | A protection of Linux was switched off | the firewall, AppArmor, SELinux, the audit log or Prohori stopped, or all firewall rules thrown away; Linux (experimental, from 1.8) |
+| PRH-LNX-006 | high | Logs or the command history of Linux were removed | `rm`, `shred` or `truncate` on system logs or a command history; the journal cut to nothing; Linux (experimental, from 1.8) |
+| PRH-LNX-007 | medium | A Linux program was made to run as its owner | `chmod` with the setuid mark, not started by a package manager; Linux (experimental, from 1.8) |
+| PRH-LNX-008 | medium | A Linux account was made an administrator | an account put into `sudo`, `wheel`, `docker` and the like, or made with the number 0; Linux (experimental, from 1.8) |
+| PRH-LNX-009 | high | The file with the passwords of Linux was read or copied | a tool that shows or copies files with `/etc/shadow` on its command line; Linux (experimental, from 1.8) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -199,7 +208,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 123 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 132 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -436,6 +445,7 @@ uv run python scripts/verify_attack.py
 | --------- | ---- | ------- |
 | T1003 | OS Credential Dumping | PROC-004 |
 | T1003.001 | OS Credential Dumping: LSASS Memory | PROC-004 |
+| T1003.008 | OS Credential Dumping: /etc/passwd and /etc/shadow | LNX-009 |
 | T1014 | Rootkit | DRV-001, DRV-002 |
 | T1021 | Remote Services | SPREAD-001 |
 | T1027.010 | Command Obfuscation | EXEC-006, EXEC-007, EXEC-009, PROC-001 |
@@ -448,7 +458,9 @@ uv run python scripts/verify_attack.py
 | T1055.001 | Process Injection: Dynamic-link Library Injection | INJ-001 |
 | T1059 | Command and Scripting Interpreter | EXEC-001, EXEC-004, PROC-002 |
 | T1059.001 | Command and Scripting Interpreter: PowerShell | EXEC-006, EXEC-007, EXEC-008, EXEC-009, EXEC-010, PROC-001 |
+| T1059.004 | Command and Scripting Interpreter: Unix Shell | LNX-001, LNX-002, LNX-003 |
 | T1068 | Exploitation for Privilege Escalation | PRIV-001 |
+| T1070.003 | Clear Command History | LNX-006 |
 | T1071 | Application Layer Protocol | C2-001, NET-003, WIN-016 |
 | T1071.001 | Application Layer Protocol: Web Protocols | C2-001 |
 | T1078 | Valid Accounts | ADMIN-002, AUTH-003, AUTH-010, AWS-003, WIN-003 |
@@ -456,12 +468,13 @@ uv run python scripts/verify_attack.py
 | T1080 | Taint Shared Content | SPREAD-003 |
 | T1087.004 | Cloud Account | AWS-007 |
 | T1091 | Replication Through Removable Media | DEV-003, SPREAD-003 |
+| T1095 | Non-Application Layer Protocol | LNX-003 |
 | T1098 | Account Manipulation | ACCT-001, ADMIN-001, AWS-005, AZ-001, GCP-001, GCP-002, WIN-004 |
 | T1098.001 | Account Manipulation: Additional Cloud Credentials | AWS-005, GCP-002 |
 | T1098.003 | Account Manipulation: Additional Cloud Roles | AZ-001, GCP-001 |
 | T1098.004 | Account Manipulation: SSH Authorized Keys | WIN-014 |
-| T1098.007 | Account Manipulation: Additional Local or Domain Groups | WIN-004 |
-| T1105 | Ingress Tool Transfer | EXEC-002, EXEC-005, EXEC-006, EXEC-008 |
+| T1098.007 | Account Manipulation: Additional Local or Domain Groups | LNX-008, WIN-004 |
+| T1105 | Ingress Tool Transfer | EXEC-002, EXEC-005, EXEC-006, EXEC-008, LNX-002 |
 | T1110 | Brute Force | AUTH-001, AUTH-003, AUTH-004, AUTH-005, AUTH-006, AUTH-010, AWS-001, AWS-002, SSH-001, WIN-001, WIN-003, WIN-006 |
 | T1110.001 | Brute Force: Password Guessing | AUTH-001, AUTH-005, AUTH-006, AWS-001, SSH-001, WIN-001 |
 | T1110.003 | Brute Force: Password Spraying | AUTH-002, AUTH-007, AUTH-011, AUTH-012, WIN-002 |
@@ -469,6 +482,7 @@ uv run python scripts/verify_attack.py
 | T1123 | Audio Capture | SPY-003, SPY-004 |
 | T1125 | Video Capture | SPY-003, SPY-004 |
 | T1134.002 | Create Process with Token | PRIV-001 |
+| T1136.001 | Local Account | LNX-008 |
 | T1176.001 | Browser Extensions | WIN-017, WIN-022 |
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
 | T1197 | BITS Jobs | EXEC-002 |
@@ -487,7 +501,7 @@ uv run python scripts/verify_attack.py
 | T1496.001 | Compute Hijacking | C2-002, LIMIT-001 |
 | T1498.001 | Direct Network Flood | C2-004 |
 | T1499.002 | Service Exhaustion Flood | ABUSE-001 |
-| T1505.003 | Web Shell | EXEC-004 |
+| T1505.003 | Web Shell | EXEC-004, LNX-001 |
 | T1528 | Steal Application Access Token | SESS-001 |
 | T1530 | Data from Cloud Storage | AWS-011 |
 | T1539 | Steal Web Session Cookie | SPY-001 |
@@ -496,6 +510,7 @@ uv run python scripts/verify_attack.py
 | T1542.003 | Bootkit | BOOT-001, BOOT-002 |
 | T1543.003 | Windows Service | DRV-001, DRV-002, DRV-003, DRV-004, PROC-003, WIN-021 |
 | T1547.001 | Registry Run Keys / Startup Folder | WIN-014, WIN-021 |
+| T1548.001 | Setuid and Setgid | LNX-007 |
 | T1548.002 | Bypass User Account Control | PRIV-002 |
 | T1550.001 | Application Access Token | SESS-001 |
 | T1552.001 | Credentials In Files | SPY-002 |
@@ -506,6 +521,7 @@ uv run python scripts/verify_attack.py
 | T1557 | Adversary-in-the-Middle | LAN-001, LAN-002, WIN-022 |
 | T1557.002 | Adversary-in-the-Middle: ARP Cache Poisoning | LAN-001 |
 | T1557.004 | Adversary-in-the-Middle: Evil Twin | LAN-002 |
+| T1564.001 | Hidden Files and Directories | LNX-004 |
 | T1564.003 | Hidden Window | EXEC-006 |
 | T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
 | T1568.002 | Domain Generation Algorithms | C2-003 |
@@ -514,13 +530,15 @@ uv run python scripts/verify_attack.py
 | T1595 | Active Scanning | NET-001, SPREAD-005 |
 | T1595.002 | Active Scanning: Vulnerability Scanning | WEB-003 |
 | T1595.003 | Active Scanning: Wordlist Scanning | AUTHZ-001, WEB-001, WEB-004 |
-| T1620 | Reflective Code Loading | EXEC-010 |
+| T1620 | Reflective Code Loading | EXEC-010, LNX-004 |
 | T1648 | Serverless Execution | AWS-012 |
 | T1674 | Input Injection | DEV-001 |
-| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, SELF-001, SELF-002, SELF-004, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
+| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, LNX-005, SELF-001, SELF-002, SELF-004, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
 | T1685.001 | Disable or Modify Tools: Disable or Modify Windows Event Log | SELF-003 |
 | T1685.002 | Disable or Modify Tools: Disable or Modify Cloud Log | AWS-006, AWS-009, AZ-002, GCP-003 |
+| T1685.004 | Disable or Modify Tools: Disable or Modify Linux Audit System Log | LNX-005 |
 | T1685.005 | Disable or Modify Tools: Clear Windows Event Logs | WIN-005 |
+| T1685.006 | Disable or Modify Tools: Clear Linux or Mac System Logs | LNX-006 |
 | T1686 | Disable or Modify System Firewall | AWS-008 |
 | T1686.001 | Disable or Modify System Firewall: Cloud Firewall | AWS-008 |
 <!-- rules-attack:end -->

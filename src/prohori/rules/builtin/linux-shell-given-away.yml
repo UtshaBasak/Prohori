@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-003
+title: A Linux shell was connected to another computer
+status: experimental
+severity: high
+description: >-
+  A command line ties a shell to a network connection, so that somebody at the other end can type
+  commands on this PC. Firewalls rarely stop it, since the connection goes out. Ordinary software
+  does not do this.
+author: Prohori
+tags: [attack.execution, attack.command_and_control, attack.t1059.004, attack.t1095]
+logsource: {category: process}
+names_process: true
+detection:
+  started:
+    event.action: process.created
+  # The names are written with one-letter classes, so that this file does not hold them.
+  device:
+    process.command_line|re: '(ba|z|k|da|a)?sh\b.*/de[v]/(tc[p]|ud[p])/[^/\s]+/\d+'
+  netcat:
+    process.command_line|re: '\b(nc|ncat|netcat|nc\.\w+)\b[^|;&]*\s(-\w*[ec]|--exec|--sh-exec)[\s=]+["'']?(/\w+)*/?(ba|z|k|da|a)?sh\b'
+  socat:
+    process.command_line|re: '\bsoc[a]t\b.*\b(exec|system):["'']?(/\w+)*/?(ba|z|k|da|a)?sh\b'
+  interpreter:
+    process.command_line|re: '\b(python[\d.]*|perl|ruby|php)\b.*\bsock(et)?\w*\b.*(\bdu[p]2\b|pty\.sp[a]wn|/bin/(ba|z|k|da|a)?sh\b)'
+  condition: started and (device or netcat or socat or interpreter)
+falsepositives:
+  - Exercises of a security course on this PC
+response: runbooks/linux-shell-given-away.md

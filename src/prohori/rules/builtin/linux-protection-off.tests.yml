@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LNX-005
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: linux-proc
+  event.category: process
+  event.action: process.created
+  host: pc01
+cases:
+  - name: the firewall switched off alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: ufw}]}
+    events:
+      - {process.name: sudo, process.pid: 4241, process.command_line: 'sudo ufw disable'}
+      - {process.name: ufw, process.pid: 4242, process.command_line: '/usr/bin/python3 /usr/sbin/ufw disable'}
+
+  - name: the other protections alert too
+    expect: {alerts: 7}
+    events:
+      - {process.name: systemctl, process.command_line: 'systemctl stop auditd'}
+      - {process.name: systemctl, process.command_line: 'systemctl disable --now prohori.service'}
+      - {process.name: service, process.command_line: '/bin/sh /usr/sbin/service apparmor stop'}
+      - {process.name: setenforce, process.command_line: 'setenforce 0'}
+      - {process.name: auditctl, process.command_line: 'auditctl -e 0'}
+      - {process.name: nft, process.command_line: 'nft flush ruleset'}
+      - {process.name: iptables, process.command_line: 'iptables -F'}
+
+  - name: looking and switching on do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: ufw, process.command_line: 'ufw status'}
+      - {process.name: ufw, process.command_line: 'ufw enable'}
+      - {process.name: systemctl, process.command_line: 'systemctl status auditd'}
+      - {process.name: systemctl, process.command_line: 'systemctl stop nginx'}
+      - {process.name: systemctl, process.command_line: 'systemctl restart prohori'}
+      - {process.name: setenforce, process.command_line: 'setenforce 1'}
+      - {process.name: iptables, process.command_line: 'iptables -w -F DOCKER'}
+      - {process.name: nft, process.command_line: 'nft -j list table inet prohori'}
+
+  - name: lines of the audit log
+    expect: {alerts: 1}
+    log:
+      parser: auditd
+      lines:
+        - 'type=SYSCALL msg=audit(1798102800.123:421): arch=c000003e syscall=59 success=yes exit=0 a0=55 a1=55 a2=55 a3=8 items=2 ppid=4100 pid=4242 auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="systemctl" exe="/usr/bin/systemctl" key=(null)'
+        - 'type=EXECVE msg=audit(1798102800.123:421): argc=3 a0="systemctl" a1="stop" a2="auditd"'

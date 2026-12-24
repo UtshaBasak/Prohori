@@ -63,13 +63,14 @@ detection engineering, small teams, and anyone who wants to know what their logs
 are telling them. It has two halves that share one rule engine:
 
 - **Investigate logs.** Point it at a log file (Linux, web servers, Windows, Sysmon, network
-  sensors, AWS, Azure, Google Cloud, Entra ID) and get alerts from 123 tested detection rules,
+  sensors, AWS, Azure, Google Cloud, Entra ID) and get alerts from 132 tested detection rules,
   grouped into incidents with a score you can read line by line, enrichment, MITRE ATT&CK
   techniques and a Markdown, HTML or PDF report. Offline by default; free tools only.
 - **Guard your Windows PC.** A background service reads Windows and Sysmon events as they
   happen, raises an alert within about a second, checks 31 Windows protections every day and
   tells you when one is switched off. It starts in observe mode: it acts only when your policy
-  says so, and what it does can be undone.
+  says so, and what it does can be undone. From v1.8.0 it also [watches a Linux PC](#linux-and-macos),
+  and the checkup reads Macs too.
 
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
@@ -99,9 +100,9 @@ sends nothing over the network. Sample reports: [Markdown](docs/examples/account
 [HTML](docs/examples/account-takeover.html) (download and open it) and
 [redacted](docs/examples/account-takeover-redacted.md).
 
-On Windows, see what your PC's protections look like (read-only, nothing is changed):
+See what your PC's protections look like (read-only, nothing is changed; Linux and macOS from v1.8.0):
 
-```powershell
+```bash
 prohori checkup
 ```
 
@@ -133,7 +134,7 @@ with a restore point, are in [Endpoint defense](#endpoint-defense-for-your-windo
 ```mermaid
 flowchart LR
     A[Log files<br>auth.log, nginx, app JSON,<br>Windows, network, CloudTrail] --> B[parse<br>common event schema]
-    B --> C[detect<br>123 YAML rules<br>+ anomaly detectors]
+    B --> C[detect<br>132 YAML rules<br>+ anomaly detectors]
     C --> D[incidents<br>group, score, ATT&CK]
     E[enrich<br>GeoLite2, AbuseIPDB, VirusTotal] --> D
     D --> F[report<br>Markdown, HTML, JSON, CSV]
@@ -142,7 +143,7 @@ flowchart LR
 | Stage | Today |
 | ------- | ------- |
 | **Parse** | Linux `auth.log` (sshd, sudo, PAM), nginx/Apache access logs, application security events (JSON Lines), and since 1.2 Suricata `eve.json`, Zeek `conn.log`, Windows Security and Sysmon events (Winlogbeat, NXLog or PowerShell JSON, event XML, native `.evtx` with the `evtx` extra), the systemd journal (`journalctl -o json`) and AWS CloudTrail (trail files as CloudTrail writes them to S3, Event history from `aws cloudtrail lookup-events`, CloudWatch Logs or EventBridge, including S3 and Lambda data events), from 1.3 Azure Activity Logs, Google Cloud audit logs, Microsoft Entra ID sign-in, audit and risk logs and the Linux audit log (`audit.log`), and any JSON Lines layout through a YAML field mapping, into one typed event schema. Gzip-compressed files are read as they are. Format detection, streaming with bounded memory, hostile input handled (oversized lines, bad encodings, control characters). Daylight-saving changes handled: the hour repeated when the clocks go back keeps moving forward instead of being dropped as late. |
-| **Detect** | 123 readable YAML rules (Sigma-inspired) with field modifiers, thresholds, distinct counts, ratios, failures no success follows, sliding and tumbling windows and ordered sequences. Every rule ships with test fixtures and a runbook; regular expressions run on RE2, so no pattern can hang a run. Your own copy of [Sigma](https://sigmahq.io/) rules can be converted with `prohori rules import-sigma` (of SigmaHQ's 3,164 rules in November 2026, 2,344 convert; the rest are listed with the reason). With `--models`, anomaly detectors (robust z-score, Isolation Forest) also flag source IPs that behave unlike the rest of the log. SSH attacks are counted even when sshd logs host names instead of addresses (`UseDNS`), and a log with millions of alerts stays bounded in memory: the table shows the first 100, JSON streams every alert, and incidents keep a capped number. Known-benign activity is silenced with a reviewed **suppressions file** (reason, owner and expiry date per entry; allow-listed addresses): suppressed alerts are counted and listed, never dropped, and never hide another alert of an incident. |
+| **Detect** | 132 readable YAML rules (Sigma-inspired) with field modifiers, thresholds, distinct counts, ratios, failures no success follows, sliding and tumbling windows and ordered sequences. Every rule ships with test fixtures and a runbook; regular expressions run on RE2, so no pattern can hang a run. Your own copy of [Sigma](https://sigmahq.io/) rules can be converted with `prohori rules import-sigma` (of SigmaHQ's 3,164 rules in November 2026, 2,344 convert; the rest are listed with the reason). With `--models`, anomaly detectors (robust z-score, Isolation Forest) also flag source IPs that behave unlike the rest of the log. SSH attacks are counted even when sshd logs host names instead of addresses (`UseDNS`), and a log with millions of alerts stays bounded in memory: the table shows the first 100, JSON streams every alert, and incidents keep a capped number. Known-benign activity is silenced with a reviewed **suppressions file** (reason, owner and expiry date per entry; allow-listed addresses): suppressed alerts are counted and listed, never dropped, and never hide another alert of an incident. |
 | **Enrich** | IP geolocation, network owner and reputation from local GeoLite2 files, threat-intel blocklists (abuse.ch Feodo Tracker, Spamhaus DROP, Phishing.Database) downloaded only with `prohori intel update` and read offline, AbuseIPDB and VirusTotal, all optional. A blocklist match is evidence, not proof, and earns fewer points when the list's data is old. SQLite cache, daily budgets, rate limiting and bounded retries. Private and documentation addresses never leave the machine. |
 | **Incidents** | Related alerts (same IP, account, request or session within a time gap) become one incident with a points-based score you can read line by line, severity, confidence, MITRE ATT&CK v20.0 mapping, a timeline, recommended actions and stated limitations. Detects sign-ins from an IP or app new to the account, and compares each sign-in with the account's own history: impossible travel (distance and speed, from local GeoLite2 data only), a new country or network, an unusual hour, each with the numbers in its reason. |
 | **Simulate** | Twelve labelled attack scenarios (SSH brute force, password spraying, credential stuffing, token reuse, account takeover, a phished password used from another continent, web scanning, injection, admin misuse, Windows remote-desktop sign-ins, a Windows workstation intrusion seen by Sysmon, an AWS account intrusion seen by CloudTrail) hidden in realistic background activity, byte-identical for a seed, documentation IP addresses only. Used to measure every rule's precision and recall. |
@@ -187,7 +188,7 @@ Everything below runs offline on the synthetic samples in the repository (run fr
 ```bash
 uv run prohori triage samples/logs/account-takeover.jsonl -o triage/   # the whole pipeline
 uv run prohori parse samples/logs/auth.log                      # normalise a log
-uv run prohori detect samples/logs/auth.log                     # run the 123 rules
+uv run prohori detect samples/logs/auth.log                     # run the 132 rules
 uv run prohori enrich 203.0.113.7 --offline                     # look up an IP (demo data)
 uv run prohori incidents samples/logs/account-takeover.jsonl    # group alerts into incidents
 uv run prohori report samples/incidents/INC-50346218c2074354.json -f html -o report.html
@@ -281,6 +282,26 @@ run. "Held-out" attacks were not used to improve the guard:
 A stopped attack was refused or put to you as a question. Every miss, with its reason, is listed in
 [docs/AGENT_BENCHMARK.md](docs/AGENT_BENCHMARK.md).
 
+### Linux and macOS
+
+New on `main`, part of v1.8.0. On a Linux PC with systemd the same service watches program starts, sign-ins and `sudo`, and follows the same policy:
+
+```bash
+sudo python3 -m venv /opt/prohori
+sudo /opt/prohori/bin/pip install "prohori[endpoint]"
+sudo /opt/prohori/bin/prohori service install
+```
+
+| What | On Linux | On macOS |
+| ---- | -------- | -------- |
+| Watch live events | program starts, sign-ins, `sudo` | no: needs an entitlement from Apple |
+| Rules of its own | 9 (PRH-LNX-001 to PRH-LNX-009) | none |
+| Act, with an undo | freeze a program, block an address, put a file aside | no |
+| `prohori checkup` | 18 checks, read-only, every day by the service | 9 checks, read-only |
+| Try it | `prohori drill pc` | no |
+
+What it cannot do yet, and how to take everything back without Prohori: [ENDPOINT.md](docs/ENDPOINT.md#linux).
+
 ## Commands
 
 | Command | What it does | Docs |
@@ -288,7 +309,7 @@ A stopped attack was refused or put to you as a question. Every miss, with its r
 | `prohori demo` | Simulate attacks, triage them and show the results; no configuration, offline | [CLI.md](docs/CLI.md#prohori-demo) |
 | `prohori triage FILE` | Log in, incidents and a report per incident out (`--format`, `--redact`, `--online`) | [CLI.md](docs/CLI.md#prohori-triage) |
 | `prohori parse FILE` | Parse and normalise a log; table or JSON Lines | [PARSERS.md](docs/PARSERS.md) |
-| `prohori detect FILE` | Run the 123 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
+| `prohori detect FILE` | Run the 132 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |
 | `prohori rules import-sigma PATH --out DIR` | Convert your copy of Sigma rules for the subset Prohori supports; every rule not converted is listed with the reason | [RULES.md](docs/RULES.md#importing-sigma-rules) |
 | `prohori enrich IP...` | Geolocation and reputation; `--offline` never uses the network | [ENRICHMENT.md](docs/ENRICHMENT.md) |
@@ -305,7 +326,7 @@ A stopped attack was refused or put to you as a question. Every miss, with its r
 | `prohori audit verify` / `show` | Check the endpoint defenses' tamper-evident audit log (every changed, removed, moved or cut-off record is reported where it happened) and show its records | [ENDPOINT.md](docs/ENDPOINT.md#the-audit-log) |
 | `prohori service status` | Whether the background service is running, in which mode, what needs attention, whether it was stopped without notice, which Windows event logs it reads and what it cannot see | [ENDPOINT.md](docs/ENDPOINT.md#the-service) |
 | `prohori service sysmon` | Show whether Sysmon is installed; `--install` turns on Windows' built-in Sysmon or reconfigures an installed one with Prohori's configuration | [ENDPOINT.md](docs/ENDPOINT.md#sysmon) |
-| `prohori checkup` | Show which Windows protections are on (antivirus, firewall, device security, updates, remote access, logging), what each is for and what to do about those that are not; read-only. Asks the Prohori service when it runs (it reads every check, as SYSTEM); `--local` reads from your prompt | [ENDPOINT.md](docs/ENDPOINT.md#security-checkup) |
+| `prohori checkup` | Show which protections of this PC are on, on Windows, Linux and macOS (antivirus, firewall, device security, updates, remote access, logging), what each is for and what to do about those that are not; read-only. Asks the Prohori service when it runs (it reads every check, as SYSTEM); `--local` reads from your prompt | [ENDPOINT.md](docs/ENDPOINT.md#security-checkup) |
 | `prohori checkup fix ID` | Have the service fix one finding (21 fixes) behind the administrator prompt, after saying what changes; the previous values are recorded and `--undo ID` puts them back | [ENDPOINT.md](docs/ENDPOINT.md#fixes) |
 | `prohori guard check COMMAND` | Show whether the AI-agent guard would allow a command line, ask you first or refuse it, and why, with the hosts it connects to; `--shell bash`, `powershell` or `cmd`; `--agent NAME` for that agent's network mode; `--project DIR` for the project-folder boundary | [ENDPOINT.md](docs/ENDPOINT.md#ai-agent-guard) |
 | `prohori guard destinations` | The hosts agents' commands connected to, once per session, from the audit log, and whether each is on the agent's network allow-list | [ENDPOINT.md](docs/ENDPOINT.md#network-destinations) |
@@ -335,7 +356,7 @@ A stopped attack was refused or put to you as a question. Every miss, with its r
 | `prohori check-pc [--days N]` | Has my PC been hacked? Look back over what Windows itself recorded and at the places where attackers hide, and say in plain words, in English or Bangla (`-l bn`), what is suspicious and what to do; `--bundle` saves a file for somebody who helps; read-only | [ENDPOINT.md](docs/ENDPOINT.md#has-my-pc-been-hacked) |
 | `prohori help-me` | I think I've been hacked: a few questions, then what to do, in order and in plain words, in English or Bangla (`-l bn`), whom to call, and where the advice comes from; works without internet, can look at the PC and save a file for the bank or the police, and with the service running offers to cut the PC off for an hour or to stop a program | [ENDPOINT.md](docs/ENDPOINT.md#i-think-ive-been-hacked) |
 | `prohori drill agents` | Test the guard on your own PC: harmless descriptions of agent attacks go to the hook in your Claude Code settings, and you see what it answers; nothing is carried out or left behind | [ENDPOINT.md](docs/ENDPOINT.md#testing-your-own-set-up) |
-| `prohori drill pc` | Do three harmless things that look like steps of an attack, and show how soon the service alerts | [ENDPOINT.md](docs/ENDPOINT.md#try-it-yourself) |
+| `prohori drill pc` | Do three harmless things that look like steps of an attack, and show how soon the service alerts (Windows and Linux) | [ENDPOINT.md](docs/ENDPOINT.md#try-it-yourself) |
 | `prohori guard hook-config` | Print the Claude Code settings that run the guard before every tool call and read results after outside tools; `--agent cursor`, `gemini`, `codex` or `cline` for those agents' hooks (writes nothing) | [ENDPOINT.md](docs/ENDPOINT.md#adding-it-to-claude-code) |
 | `prohori guard shell` | Show where the guarded shell `prohori-shell` is and how to point an agent at it (`COMSPEC`, `SHELL`); each command it is given is checked before the real shell runs it | [ENDPOINT.md](docs/ENDPOINT.md#agents-without-hooks) |
 | `prohori guard exec -- COMMAND` | Run a command for an agent without hooks: refused, asked at your terminal, or run; a delete it asks about is staged | [ENDPOINT.md](docs/ENDPOINT.md#agents-without-hooks) |
@@ -343,7 +364,7 @@ A stopped attack was refused or put to you as a question. Every miss, with its r
 | `prohori guard status` / `resume` | Agent sessions the velocity breaker counted or paused; end a pause | [ENDPOINT.md](docs/ENDPOINT.md#the-velocity-breaker) |
 | `prohori guard integrity` | The agent's instruction, memory and settings files against approved copies; `--restore PATH` puts one back | [ENDPOINT.md](docs/ENDPOINT.md#the-agents-own-files) |
 | `prohori guard snapshots` / `show ID` / `rollback ID` | The copies taken before agent changes; compare one with now (with the diff); put it back, without overwriting later edits | [ENDPOINT.md](docs/ENDPOINT.md#snapshots-and-rollback) |
-| `prohori service install` / `start` / `stop` / `uninstall` | Install, start, stop or remove the background service behind the administrator prompt; uninstall undoes containment first and keeps the audit log | [ENDPOINT.md](docs/ENDPOINT.md#installing-it-on-your-pc) |
+| `prohori service install` / `start` / `stop` / `uninstall` | Install, start, stop or remove the background service, behind the administrator prompt or with `sudo` on Linux; uninstall undoes containment first and keeps the audit log | [ENDPOINT.md](docs/ENDPOINT.md#installing-it-on-your-pc) |
 | `prohori respond list` / `undo` / `release` / `recovery-script` | Show what the endpoint response engine did and what is still in effect, undo one action or all of them, or get the recovery script (plain PowerShell, no Python) | [ENDPOINT.md](docs/ENDPOINT.md#the-response-engine) |
 | `prohori pipeline up` / `status` / `down` | Start, check and stop the Docker stack (Redpanda, PostgreSQL, one container per stage); needs Docker and a clone | [PIPELINE.md](docs/PIPELINE.md#the-docker-stack) |
 | `prohori version` | The version, ATT&CK release and built-in rule set | |
@@ -463,6 +484,15 @@ usage. The full reference is [docs/CLI.md](docs/CLI.md).
 | PRH-SELF-002 | So many events came at once that Prohori missed some (experimental) | high | T1685 |
 | PRH-SELF-003 | A log that Prohori reads fell silent (experimental) | high | T1685.001 |
 | PRH-SELF-004 | Prohori's policy lets more through than before (experimental) | medium | T1685 |
+| PRH-LNX-001 | A server program of Linux started a shell (experimental) | high | T1505.003, T1059.004 |
+| PRH-LNX-002 | A script from the internet went straight into a Linux shell (experimental) | medium | T1105, T1059.004 |
+| PRH-LNX-003 | A Linux shell was connected to another computer (experimental) | high | T1059.004, T1095 |
+| PRH-LNX-004 | A program started from memory or a hidden folder on Linux (experimental) | high | T1564.001, T1620 |
+| PRH-LNX-005 | A protection of Linux was switched off (experimental) | high | T1685, T1685.004 |
+| PRH-LNX-006 | Logs or the command history of Linux were removed (experimental) | high | T1685.006, T1070.003 |
+| PRH-LNX-007 | A Linux program was made to run as its owner (experimental) | medium | T1548.001 |
+| PRH-LNX-008 | A Linux account was made an administrator (experimental) | medium | T1098.007, T1136.001 |
+| PRH-LNX-009 | The file with the passwords of Linux was read or copied (experimental) | high | T1003.008 |
 | PRH-AWS-001 | AWS console sign-in failures from one address (5 in 10 minutes) | high | T1110, T1110.001 |
 | PRH-AWS-002 | AWS console sign-in after 3+ failures from the same address | critical | T1110, T1078.004 |
 | PRH-AWS-003 | AWS root user signed in or used an access key | high | T1078, T1078.004 |
@@ -521,7 +551,7 @@ no false alert (ADR-0055). The method and its limits are in the
 rules) and after, on address model 2:
 
 <!-- results:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 123 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 132 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -940,7 +970,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Incidents](docs/INCIDENTS.md) | Grouping, the scoring table, confidence and limitations |
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
-| [Endpoint defense](docs/ENDPOINT.md) | The Windows defender: installing the service, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
+| [Endpoint defense](docs/ENDPOINT.md) | The defender of your PC: installing the service on Windows and Linux, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
 | [Several PCs](docs/TEAM.md) | Small teams without a server: sealed files from each PC, one report, how to keep the key and the files safe |
 | [Packages, lockfiles and model files](docs/SUPPLY_CHAIN.md) | `prohori pkg` and `prohori model scan`: names that imitate popular packages, registry checks, lockfiles, model files that run code |
 | [Agent guard benchmark](docs/AGENT_BENCHMARK.md) | The AI-agent guard measured: attacks stopped and missed, questions on ordinary work |
@@ -967,10 +997,11 @@ Prohori is honest about what it does not do:
 - **The streaming stack runs on one machine.** It is a single-node broker built from a clone,
   with logins (Grafana, Airflow, SASL/SCRAM on Kafka) but no TLS, on 127.0.0.1 only. The log
   toolkit and the pipeline never block, disable or change anything.
-- **The endpoint defender is Windows only and young.** It runs in user mode and reacts after an
+- **The endpoint defender is young, and on Linux it does less.** It runs in user mode and reacts after an
   event, so it cannot stop what happens in the first second; it sees little on a home PC
-  without Sysmon; its response rules are tested on simulated scenarios and GitHub's Windows
-  machines, not yet across many real PCs. Keep Microsoft Defender on.
+  without Sysmon; its response rules are tested on simulated scenarios and GitHub's Windows and Ubuntu
+  machines, not yet across many real PCs. Keep Microsoft Defender on. Linux has no network, DNS or file
+  events yet, and a Mac gets the checkup only.
 - **Rules see only what the logs say.** Request bodies, headers and encrypted traffic are not
   inspected; the web rules use the request line only.
 - **Thresholds can be evaded.** Since 1.1 slow and distributed credential stuffing and SSH

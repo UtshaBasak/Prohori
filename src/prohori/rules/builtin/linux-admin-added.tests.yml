@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LNX-008
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: linux-proc
+  event.category: process
+  event.action: process.created
+  process.name: usermod
+  host: pc01
+cases:
+  - name: an account put into sudo alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: usermod}]}
+    events:
+      - {process.name: sudo, process.pid: 4241, process.command_line: 'sudo usermod -aG sudo amina'}
+      - {process.pid: 4242, process.command_line: 'usermod -aG sudo amina'}
+
+  - name: other ways alert
+    expect: {alerts: 3}
+    events:
+      - {process.name: gpasswd, process.command_line: 'gpasswd -a amina wheel'}
+      - {process.name: useradd, process.command_line: 'useradd -o -u 0 helper'}
+      - {process.command_line: 'usermod -G users,docker amina'}
+
+  - name: ordinary changes do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.command_line: 'usermod -s /bin/zsh amina'}
+      - {process.name: useradd, process.command_line: 'useradd -m -u 1001 amina'}
+      - {process.command_line: 'usermod -aG audio amina'}
+      - {process.name: adduser, process.command_line: 'adduser amina'}
+
+  - name: lines of the audit log
+    expect: {alerts: 1}
+    log:
+      parser: auditd
+      lines:
+        - 'type=SYSCALL msg=audit(1798102800.123:421): arch=c000003e syscall=59 success=yes exit=0 a0=55 a1=55 a2=55 a3=8 items=2 ppid=4100 pid=4242 auid=1000 uid=1000 gid=1000 euid=1000 tty=pts0 ses=3 comm="usermod" exe="/usr/sbin/usermod" key=(null)'
+        - 'type=EXECVE msg=audit(1798102800.123:421): argc=4 a0="usermod" a1="-aG" a2="sudo" a3="amina"'

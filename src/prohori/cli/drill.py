@@ -93,7 +93,8 @@ def pc_command(
 ) -> None:
     """Do three harmless things that look like steps of an attack, and show how soon the Prohori
     service alerts. No administrator, no network, none of your files; all of it is taken away again.
-    Your antivirus may react to the first two. Exit code 0: each was alerted in time; 3: not."""
+    On Windows your antivirus may react to the first two. Exit code 0: each was alerted in time;
+    3: not."""
     client = service_cli.connect_service()
     if client is None:
         typer.echo(f"error: {service_cli.NOT_RUNNING}", err=True)
@@ -107,7 +108,7 @@ def pc_command(
         typer.echo("error: the service is older than this command; update it first", err=True)
         raise typer.Exit(ExitCode.SERVICE_DOWN)
     results = []
-    for one in pcdrill.DRILLS:
+    for one in pcdrill.drills():
         if output is OutputFormat.TABLE:
             typer.echo(f"  {one.words} ...")
         found = pcdrill.run(one, ask)

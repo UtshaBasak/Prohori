@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-007
+title: A Linux program was made to run as its owner
+status: experimental
+severity: medium
+description: >-
+  A command set the mark with which a program runs with the rights of its owner, mostly root,
+  whoever starts it. Attackers who were root once mark a shell like that to be root again later.
+author: Prohori
+tags: [attack.privilege_escalation, attack.t1548.001]
+logsource: {category: process}
+names_process: true
+detection:
+  started:
+    event.action: process.created
+  chmod:
+    process.name: chmod
+  mark:
+    process.command_line|re: '\s(-\w+\s+)*([ugoa]*u[ugoa]*[+=][rwxt]*s|0?[4-7][0-7]{3})[\w,+=-]*\s'
+  package:
+    process.parent.name: [dpkg, rpm, dnf, dnf5, pacman, apt, apt-get]
+  condition: started and chmod and mark and not package
+falsepositives:
+  - Installing a program from its source
+  - Installation scripts of packages, which run in a shell of their own
+response: runbooks/linux-setuid.md

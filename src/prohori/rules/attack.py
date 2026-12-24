@@ -186,6 +186,17 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1595.002": Technique("Vulnerability Scanning", ("attack.reconnaissance",)),
     "attack.t1595.003": Technique("Wordlist Scanning", ("attack.reconnaissance",)),
     "attack.t1620": Technique("Reflective Code Loading", ("attack.stealth",)),
+    "attack.t1059.004": Technique("Unix Shell", ("attack.execution",)),
+    "attack.t1095": Technique("Non-Application Layer Protocol", ("attack.command_and_control",)),
+    "attack.t1564.001": Technique("Hidden Files and Directories", ("attack.stealth",)),
+    "attack.t1685.004": Technique(
+        "Disable or Modify Linux Audit System Log", ("attack.defense_impairment",)
+    ),
+    "attack.t1685.006": Technique("Clear Linux or Mac System Logs", ("attack.defense_impairment",)),
+    "attack.t1070.003": Technique("Clear Command History", ("attack.stealth",)),
+    "attack.t1548.001": Technique("Setuid and Setgid", ("attack.privilege_escalation",)),
+    "attack.t1136.001": Technique("Local Account", ("attack.persistence",)),
+    "attack.t1003.008": Technique("/etc/passwd and /etc/shadow", ("attack.credential_access",)),
     "attack.t1685": Technique("Disable or Modify Tools", ("attack.defense_impairment",)),
     "attack.t1685.001": Technique(
         "Disable or Modify Windows Event Log", ("attack.defense_impairment",)

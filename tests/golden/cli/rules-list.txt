@@ -1,4 +1,4 @@
-                                            Rules (123)
+                                            Rules (132)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -237,6 +237,37 @@
 | PRH-LIMIT-001  | medium   | experimental | A program used more of    | attack.impact,           |
 |                |          |              | the PC than your policy   | attack.t1496.001         |
 |                |          |              | allows                    |                          |
+| PRH-LNX-001    | high     | experimental | A server program of Linux | attack.persistence,      |
+|                |          |              | started a shell           | attack.execution,        |
+|                |          |              |                           | attack.t1505.003,        |
+|                |          |              |                           | attack.t1059.004         |
+| PRH-LNX-002    | medium   | experimental | A script from the         | attack.command_and_contr |
+|                |          |              | internet went straight    | ol, attack.execution,    |
+|                |          |              | into a Linux shell        | attack.t1105,            |
+|                |          |              |                           | attack.t1059.004         |
+| PRH-LNX-003    | high     | experimental | A Linux shell was         | attack.execution,        |
+|                |          |              | connected to another      | attack.command_and_contr |
+|                |          |              | computer                  | ol, attack.t1059.004,    |
+|                |          |              |                           | attack.t1095             |
+| PRH-LNX-004    | high     | experimental | A program started from    | attack.stealth,          |
+|                |          |              | memory or a hidden folder | attack.t1564.001,        |
+|                |          |              | on Linux                  | attack.t1620             |
+| PRH-LNX-005    | high     | experimental | A protection of Linux was | attack.defense_impairmen |
+|                |          |              | switched off              | t, attack.t1685,         |
+|                |          |              |                           | attack.t1685.004         |
+| PRH-LNX-006    | high     | experimental | Logs or the command       | attack.defense_impairmen |
+|                |          |              | history of Linux were     | t, attack.stealth,       |
+|                |          |              | removed                   | attack.t1685.006,        |
+|                |          |              |                           | attack.t1070.003         |
+| PRH-LNX-007    | medium   | experimental | A Linux program was made  | attack.privilege_escalat |
+|                |          |              | to run as its owner       | ion, attack.t1548.001    |
+| PRH-LNX-008    | medium   | experimental | A Linux account was made  | attack.persistence,      |
+|                |          |              | an administrator          | attack.privilege_escalat |
+|                |          |              |                           | ion, attack.t1098.007,   |
+|                |          |              |                           | attack.t1136.001         |
+| PRH-LNX-009    | high     | experimental | The file with the         | attack.credential_access |
+|                |          |              | passwords of Linux was    | , attack.t1003.008       |
+|                |          |              | read or copied            |                          |
 | PRH-NET-001    | medium   | experimental | Port scan from one        | attack.discovery,        |
 |                |          |              | address                   | attack.t1046,            |
 |                |          |              |                           | attack.reconnaissance,   |

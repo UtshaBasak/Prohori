@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LNX-001
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: linux-proc
+  event.category: process
+  event.action: process.created
+  process.name: sh
+  host: pc01
+cases:
+  - name: a shell from a web server alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: sh}]}
+    events:
+      - {process.pid: 4242, process.parent.name: nginx, process.command_line: 'sh -c id'}
+
+  - name: PHP and databases alert too
+    expect: {alerts: 3}
+    events:
+      - {process.parent.name: php-fpm8.3}
+      - {process.name: bash, process.parent.name: mysqld}
+      - {process.name: dash, process.parent.name: redis-server}
+
+  - name: other parents and children do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.parent.name: systemd}
+      - {process.parent.name: sshd, process.name: bash}
+      - {process.name: nginx, process.parent.name: nginx}
+      - {process.name: php, process.parent.name: bash}
+
+  - name: a line of Sysmon for Linux
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Linux-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-12-24T09:00:00.0000000Z"/><Channel>Linux-Sysmon/Operational</Channel><Computer>pc01</Computer></System><EventData><Data Name="UtcTime">2026-12-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">/usr/bin/sh</Data><Data Name="CommandLine">sh -c id</Data><Data Name="User">www-data</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">/usr/sbin/nginx</Data></EventData></Event>'

@@ -10,6 +10,8 @@ file of the user's or changes a setting:
 - a note that a program used the microphone is written where Windows writes such notes, for a file
   that is no program, and removed.
 
+Linux has drills of its own (:mod:`prohori.endpoint.pcdrill_linux`).
+
 A drill proves that the way from the sensor to the alert works. It does not prove that a real
 attack is caught.
 """
@@ -158,6 +160,16 @@ DRILLS = (
         _microphone,
     ),
 )
+
+
+def drills() -> tuple[Drill, ...]:
+    """The drills of the system Prohori runs on."""
+    if sys.platform == "linux":
+        from prohori.endpoint.pcdrill_linux import LINUX_DRILLS
+
+        return LINUX_DRILLS
+    else:  # both branches written out, so mypy checks each platform
+        return DRILLS
 
 
 # ---------------------------------------------------------------- playing them
