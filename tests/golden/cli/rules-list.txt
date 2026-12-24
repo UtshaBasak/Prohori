@@ -1,4 +1,4 @@
-                                            Rules (75)
+                                            Rules (79)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -138,6 +138,21 @@
 |               |          |              | written to hide what it   | attack.t1027.010,         |
 |               |          |              | does                      | attack.execution,         |
 |               |          |              |                           | attack.t1059.001          |
+| PRH-EXEC-008  | high     | experimental | A PowerShell script ran   | attack.execution,         |
+|               |          |              | code straight from the    | attack.t1059.001,         |
+|               |          |              | internet                  | attack.command_and_contro |
+|               |          |              |                           | l, attack.t1105           |
+| PRH-EXEC-009  | medium   | experimental | A PowerShell script was   | attack.stealth,           |
+|               |          |              | written to hide what it   | attack.t1027.010,         |
+|               |          |              | does                      | attack.execution,         |
+|               |          |              |                           | attack.t1059.001          |
+| PRH-EXEC-010  | high     | experimental | A PowerShell script       | attack.stealth,           |
+|               |          |              | loaded a program into     | attack.t1620,             |
+|               |          |              | memory                    | attack.execution,         |
+|               |          |              |                           | attack.t1059.001          |
+| PRH-EXEC-011  | high     | experimental | A PowerShell script       | attack.defense_impairment |
+|               |          |              | tampered with Windows'    | , attack.t1685            |
+|               |          |              | protection                |                           |
 | PRH-GCP-001   | medium   | experimental | Google Cloud IAM policy   | attack.persistence,       |
 |               |          |              | changed                   | attack.privilege_escalati |
 |               |          |              |                           | on, attack.t1098,         |

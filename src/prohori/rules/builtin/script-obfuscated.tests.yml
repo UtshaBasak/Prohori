@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: everything hidden here is Write-Output of a fixed text. More forms are put together in
+# tests/unit/rules/test_script_rules.py.
+rule: PRH-EXEC-009
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: windows-powershell
+  event.category: process
+  event.action: powershell.script_block
+  host: ws01.corp.example
+cases:
+  - name: backticks inside words alert and name the process
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, script.text: 'Wr`ite-Out`put te`st a`xy'}
+
+  - name: ordinary scripts do not alert
+    expect: {alerts: 0}
+    events:
+      - {script.text: 'Write-Output "one`ntwo`nthree`nfour`nfive`tsix`rseven"'}
+      - {script.text: "Get-ChildItem `\n  -Path C:\\src `\n  -Filter *.py `\n  -Recurse `\n  -File"}
+      - {script.text: "$line = 'a' + 'b' + $name + 'c'"}
+      - {script.text: "'{0} {1} {2}' -f $a, $b, $c"}
+      - {script.text: "$bytes = [Convert]::FromBase64String($text)\n[IO.File]::WriteAllBytes($path, $bytes)"}
+
+  - name: Winlogbeat record of the PowerShell log
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '{"@timestamp":"2026-10-24T09:00:00.000Z","winlog":{"channel":"Microsoft-Windows-PowerShell/Operational","computer_name":"WS01.corp.example","event_id":"4104","provider_name":"Microsoft-Windows-PowerShell","record_id":"1","event_data":{"MessageNumber":"1","MessageTotal":"1","ScriptBlockText":"Wr`ite-Out`put te`st a`xy","ScriptBlockId":"00000000-0000-4000-8000-000000000001","Path":""}}}'

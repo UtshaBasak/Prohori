@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-011
+title: A PowerShell script tampered with Windows' protection
+status: experimental
+severity: high
+description: >-
+  A script that PowerShell ran switches a part of Microsoft Defender off, tells it to ignore a
+  folder or program, or reaches into the interface through which Windows has scripts scanned.
+  Malware does this first, so that what follows is not seen.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: process}
+names_process: true
+detection:
+  script:
+    event.action: powershell.script_block
+  defender_off:
+    script.text|re: 'set-mp[p]reference\b[^\r\n]*-disable\w+[\s:]+(\$true|1)\b'
+  defender_ignores:
+    script.text|re: '(add|set)-mp[p]reference\b[^\r\n]*-exclusion\w+'
+  # The names are written with one-letter classes, so that this file does not hold them.
+  script_scanning:
+    script.text|re: '(am[s]i(ut[i]ls|sc[a]n(buffer|string)|in[i]tfailed|context|session)|am[s]i\.dll)'
+  event_tracing:
+    script.text|re: '(etwevent[w]rite|psetw[l]ogprovider)'
+  condition: script and (defender_off or defender_ignores or script_scanning or event_tracing)
+falsepositives:
+  - A developer or a program's installer that adds an exclusion on purpose
+  - Security tools and tests
+response: runbooks/script-disables-protection.md

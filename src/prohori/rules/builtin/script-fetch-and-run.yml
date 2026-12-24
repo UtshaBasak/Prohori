@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-008
+title: A PowerShell script ran code straight from the internet
+status: experimental
+severity: high
+description: >-
+  A script that PowerShell ran fetches text from the internet and runs it in the same line, so
+  nothing is saved that could be looked at or scanned as a file. It is seen however PowerShell was
+  started, also for a line that somebody was told to paste. The official one-line installers of a
+  few developer tools are left out, but only when the whole script is that one line.
+author: Prohori
+tags: [attack.execution, attack.t1059.001, attack.command_and_control, attack.t1105]
+logsource: {category: process}
+names_process: true
+detection:
+  script:
+    event.action: powershell.script_block
+  piped:
+    script.text|re: '\b(irm|iwr|curl|wget|invoke-restmethod|invoke-webrequest)\b[^|\r\n]*\|\s*(iex|invoke-expression)\b'
+  nested:
+    script.text|re: '\b(iex|invoke-expression)\b[^\r\n;|]*(\b(irm|iwr|invoke-restmethod|invoke-webrequest)\b|download(string|data))'
+  known_installer:
+    script.text|re: '^\s*(irm|invoke-restmethod)\s+https://(astral\.sh|claude\.ai|bun\.sh|get\.pnpm\.io)/([\w-]+/)*install\.ps1\s*\|\s*iex\s*$'
+  condition: script and (piped or nested) and not known_installer
+falsepositives:
+  - One-line installers of tools that are not in the rule's short list
+response: runbooks/script-fetch-and-run.md

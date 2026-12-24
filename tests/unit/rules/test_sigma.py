@@ -163,9 +163,40 @@ def test_fixtures_convert_validate_and_fire(
     assert all("(Sigma, by Prohori tests)" in a["title"] for a in found)
 
 
+def test_a_script_rule_converts_and_fires(tmp_path: Path) -> None:
+    out = tmp_path / "rules"
+    (result,) = import_rules([FIXTURES / "ps-script-clipboard.yml"], out)
+    assert result.converted, result.reason
+
+    def block(number: int, text: str, path: str) -> str:
+        channel = "Microsoft-Windows-PowerShell/Operational"
+        data = {"MessageNumber": "1", "MessageTotal": "1", "ScriptBlockText": text, "Path": path}
+        winlog = {
+            "channel": channel,
+            "computer_name": "WS01",
+            "event_id": "4104",
+            "provider_name": "Microsoft-Windows-PowerShell",
+            "record_id": str(number),
+            "event_data": data,
+        }
+        return json.dumps({"@timestamp": f"2026-12-23T09:00:0{number}.000Z", "winlog": winlog})
+
+    log = tmp_path / "powershell.jsonl"
+    lines = [
+        block(1, "$x = Get-Clipboard", ""),
+        block(2, "$x = Get-Clipboard", "C:\\Admin\\paste.ps1"),
+        block(3, "Get-Date", ""),
+    ]
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    args = ["detect", str(log), "--rules", str(out), "--no-builtin", "-f", "json"]
+    outcome = runner.invoke(app, args)
+    (alert,) = [json.loads(line) for line in outcome.stdout.splitlines() if line.strip()]
+    assert alert["detector_id"] == result.rule_id
+
+
 def test_every_fixture_converts() -> None:
     results = [convert_file(file) for file in sorted(FIXTURES.glob("*.yml"))]
-    assert len(results) == 10
+    assert len(results) == 11
     assert all(r.converted for r in results), [(r.source, r.reason) for r in results]
 
 
@@ -636,9 +667,9 @@ def test_command(tmp_path: Path) -> None:
     out = tmp_path / "out"
     result = runner.invoke(app, ["rules", "import-sigma", str(FIXTURES), "--out", str(out)])
     assert result.exit_code == ExitCode.OK, result.output
-    assert "10 converted, 0 skipped" in result.stdout
+    assert "11 converted, 0 skipped" in result.stdout
     assert "note: Prohori keeps the query string" in result.stdout
-    assert len(list(out.glob("*.yml"))) == 10
+    assert len(list(out.glob("*.yml"))) == 11
     validated = runner.invoke(app, ["rules", "validate", str(out)])
     assert validated.exit_code == 0, validated.stdout
     # A second run does not overwrite without --force.

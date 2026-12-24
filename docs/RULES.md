@@ -111,6 +111,10 @@ verified ATT&CK tags.
 | PRH-EXEC-005 | medium | A command line saved a program from the internet in a temporary folder | `curl` or `wget` writing a program or script to Temp, AppData, ProgramData or the Public user (experimental, from 1.6) |
 | PRH-EXEC-006 | high | PowerShell started hidden with an encoded command, or to run code from the internet | PowerShell with a hidden window and an encoded command, or fetching text and running it at once; four official installers are left out when they are the whole command (experimental, from 1.6) |
 | PRH-EXEC-007 | high | PowerShell command line written to hide what it does | backticks inside words, text from tiny pieces or character numbers, shuffled format strings, reversed text, or Base64 decoded and run (experimental, from 1.6) |
+| PRH-EXEC-008 | high | A PowerShell script ran code straight from the internet | a script block (4104) that fetches text and runs it in the same line; four official installers are left out when they are the whole script (experimental, from 1.6) |
+| PRH-EXEC-009 | medium | A PowerShell script was written to hide what it does | a script block with backticks inside words, text from tiny pieces or character numbers, shuffled format strings, or Base64 decoded and run in one line (experimental, from 1.6) |
+| PRH-EXEC-010 | high | A PowerShell script loaded a program into memory | a script block that loads an assembly from bytes, or asks for memory that can be run and starts it (experimental, from 1.6) |
+| PRH-EXEC-011 | high | A PowerShell script tampered with Windows' protection | a script block that switches a part of Defender off, adds an exclusion, or touches the script-scanning or event-tracing interface (experimental, from 1.6) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -151,7 +155,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 75 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 79 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -236,8 +240,8 @@ defanged: no command line runs anything, and the encoded commands decode to `Wri
 
 ### Process-behaviour rules (from 1.6)
 
-PRH-EXEC-001 to PRH-EXEC-007 look at how a program is started, not at its file, so a new file does not get past
-them. They read `process.created` from Sysmon (event 1) or Windows itself (4688 with command lines). They are
+PRH-EXEC-001 to PRH-EXEC-011 look at how a program is started and at what PowerShell scripts do, not at its file, so a new file does not get past
+them. The first seven read `process.created` from Sysmon (event 1) or Windows itself (4688 with command lines). They are
 `experimental`: only PRH-EXEC-006 is met by a simulated attack (`windows-intrusion`), and none of them alerts on the
 simulated working day.
 
@@ -249,8 +253,13 @@ simulated working day.
   build tools and AI agents, so a general rule would alert all day.
 - **PRH-EXEC-006 leaves out the official one-line installers** of uv, Claude Code, Bun and pnpm, and only when the whole
   command is that line. Other installers of this kind do alert.
-- **What they miss:** a tool under another name when only 4688 is logged; a command read from a file or typed into an open
-  shell; a program that downloads by itself; PowerShell that saves a file first and starts it with a second command.
+- **PRH-EXEC-008 to PRH-EXEC-011 read the scripts themselves** (PowerShell's event 4104), however PowerShell was started, so
+  they also see a line that somebody pasted into an open window. Without script block logging Windows records only
+  scripts it finds suspicious itself; `prohori checkup` says whether it is on. The service adds the process that ran the
+  script (ADR-0117); in a log file read with `prohori detect` that is not known.
+- **Measured on one developer's PC:** 315 different scripts that Windows had recorded there as suspicious raised no alert.
+- **What they miss:** a tool under another name when only 4688 is logged; a script past the first 8,192 characters
+  of a part; a program that downloads by itself; PowerShell that saves a file first and starts it with a second command.
 
 ### AWS rules (since 1.2)
 

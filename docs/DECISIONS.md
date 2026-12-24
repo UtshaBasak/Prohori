@@ -5201,3 +5201,23 @@ every alert would make policies that exist already begin to freeze programs with
 
 **Consequences.** The simulated working day raises none of these alerts; how often real PCs do was not measured, so the rules
 are experimental. An alert that names a process id is one of its kind, so repeated ones are not counted together.
+
+## ADR-0117: Rules on what PowerShell scripts do (step 62, part B)
+
+**Context.** A command line shows how PowerShell was started, not what it then ran. Windows records the script itself
+(event 4104), but that event names no program: only its header has the id of the process that wrote it.
+
+**Decision.**
+
+- **The writer is the process.** PowerShell writes its own log, so the live sensor puts that id into the event, and the service
+  looks up the program behind it. A process that started after the event got the id later and is not taken. The checks of
+  the response engine come on top.
+- **Only in the live path.** A log file is read later, often on another PC, where the id means nothing.
+- **Same line, not same script.** Fetching and running somewhere in a long module is ordinary; in one line it is not.
+- **An exclusion for Defender alerts,** although developers add some on purpose: it is rare, and what is ignored is not seen
+  again.
+- **The rule files do not hold the words they look for** where an antivirus searches for them; a test checks that.
+
+**Consequences.** On one developer's PC, 315 different scripts recorded by Windows raised no alert; other PCs were not
+measured. PowerShell 7 writes to a log of its own, which Prohori does not read yet. Suspending the process of a script stops
+the whole window it ran in.
