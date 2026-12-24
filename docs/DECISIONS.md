@@ -5803,5 +5803,25 @@ Linux yet, so the rules about them stay silent.
   local sockets and the kernel only.
 - **`sudo` instead of a prompt of our own.** Commands that change something say so when they lack the rights.
 
-**Consequences.** Needs systemd. The watchers of Windows' own places (start-up entries, drivers, firmware, camera, downloads) do not run on
+**Consequences.** On GitHub's Ubuntu a program was frozen 0.35 s after its start (median of 5). Needs systemd. The watchers of Windows' own places (start-up entries, drivers, firmware, camera, downloads) do not run on
 Linux. Whoever is root can switch Prohori off.
+
+## ADR-0150: The checkup on Linux and macOS (step 77, part D)
+
+**Context.** The checkup knew Windows only. Half of what makes a PC safe is the same everywhere, but it is set and read in other places.
+
+**Decision.**
+
+- **The same shape:** facts are read once, checks are pure functions, and what cannot be read is said. Each system has a list of its own, with ids of its
+  own, so that a check never means two things.
+- **Facts are the text of a file or the answer of a fixed command,** unchanged. All understanding is in the checks, which are tested on made-up
+  systems on every OS.
+- **Checks ask what the system does, not which distribution it is.** Any one of ufw, firewalld or a rule that drops is a firewall. An unknown
+  package manager is "unknown", since a wrong "OK" is worse than none.
+- **"At risk" for what is dangerous in itself,** "weak" for what many leave off with a reason, such as disk encryption or passwords over SSH.
+- **No fixes.** The advice names the command. A firewall switched on over SSH can lock the owner out, and distributions differ too much for an
+  undo that always holds.
+- **macOS without a prompt only:** what a user can read. A Mac is not watched, since that needs an entitlement Apple gives to few.
+
+**Consequences.** Nine checks on macOS, eighteen on Linux. Commands of macOS change their words with its versions; an answer that is not
+understood is "unknown".

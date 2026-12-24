@@ -24,6 +24,7 @@ from prohori.endpoint.checkup.model import (
     Result,
     Risk,
     Status,
+    System,
     Unreadable,
     WindowsVersion,
 )
@@ -1091,7 +1092,20 @@ def registry_values() -> tuple[str, ...]:
     return tuple(dict.fromkeys(p for c in CHECKS for p in c.registry))
 
 
+def checks_for(system: System) -> tuple[Check, ...]:
+    """The checks of one system. The others' modules use this one's, hence the late imports."""
+    if system is System.LINUX:
+        from prohori.endpoint.checkup.checks_linux import LINUX_CHECKS
+
+        return LINUX_CHECKS
+    if system is System.MACOS:
+        from prohori.endpoint.checkup.checks_macos import MACOS_CHECKS
+
+        return MACOS_CHECKS
+    return CHECKS
+
+
 def run_checks(facts: Facts, only: Iterable[str] | None = None) -> list[Result]:
-    """Run every check (or those named in ``only``) in a fixed order."""
+    """Run every check of the system read (or those named in ``only``) in a fixed order."""
     wanted = set(only) if only is not None else None
-    return [c.run(facts) for c in CHECKS if wanted is None or c.id in wanted]
+    return [c.run(facts) for c in checks_for(facts.system) if wanted is None or c.id in wanted]

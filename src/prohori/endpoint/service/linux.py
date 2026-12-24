@@ -494,6 +494,7 @@ class LinuxControl(CommonControl):  # pragma: no cover - acts as root; the live 
 def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma: no cover - live tests
     import psutil
 
+    from prohori.endpoint.checkup.posix import collect
     from prohori.endpoint.os.linux import LinuxOS
     from prohori.endpoint.sensors.hub import BookmarkStore, SensorHub
     from prohori.endpoint.sensors.linux import (
@@ -511,7 +512,7 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
 
     def start_core() -> ServiceCore:
         secure_data(layout)
-        return open_core(LinuxOS(), layout, booted=booted)
+        return open_core(LinuxOS(), layout, booted=booted, checkup=collect)
 
     def open_server(core: ServiceCore) -> SocketServer:
         return SocketServer(core.handle, user=installing_user(layout))

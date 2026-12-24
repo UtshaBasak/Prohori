@@ -113,6 +113,14 @@ def no_real_service_manager(monkeypatch: pytest.MonkeyPatch) -> None:
     from prohori.endpoint.service import linux
 
     monkeypatch.setattr(linux, "REAL_SERVICE_BLOCKED", True)
+    from prohori.endpoint.checkup import posix
+
+    monkeypatch.setattr(posix, "READ_BLOCKED", True)
+    from prohori.cli import checkup as checkup_cli
+    from prohori.endpoint.checkup import System
+
+    # The tests of the commands describe Windows, wherever they run, unless they say otherwise.
+    monkeypatch.setattr(checkup_cli, "this_system", lambda: System.WINDOWS)
     if sys.platform == "win32":
         from prohori.endpoint.service import installer
 

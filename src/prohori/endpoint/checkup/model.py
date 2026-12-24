@@ -135,6 +135,14 @@ class WindowsVersion:
             raise ValueError(msg) from None
 
 
+class System(StrEnum):
+    """Which system was read, and so which checks count."""
+
+    WINDOWS = "windows"
+    LINUX = "linux"
+    MACOS = "macos"
+
+
 @dataclass(frozen=True)
 class Facts:
     """Everything the checks read. ``values`` maps a fact's name to its value, ``None`` when
@@ -143,6 +151,12 @@ class Facts:
     values: Mapping[str, Any] = field(default_factory=dict)
     windows: WindowsVersion = field(default_factory=WindowsVersion)
     elevated: bool = False
+    system: System = System.WINDOWS
+    #: The name of a system other than Windows, such as "Ubuntu 24.04.3 LTS".
+    name: str = ""
+
+    def describe(self) -> str:
+        return self.windows.describe() if self.system is System.WINDOWS else self.name
 
     def get(self, name: str) -> Any:  # noqa: ANN401 - facts are JSON-like values
         return self.values.get(name)

@@ -11,6 +11,7 @@ on:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/service.py"
       - "src/prohori/cli/respond.py"
+      - "src/prohori/cli/checkup.py"
       - "tests_live/linux/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -20,6 +21,7 @@ on:
       - "src/prohori/endpoint/**"
       - "src/prohori/cli/service.py"
       - "src/prohori/cli/respond.py"
+      - "src/prohori/cli/checkup.py"
       - "tests_live/linux/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -78,3 +80,30 @@ jobs:
           if [ -e /etc/systemd/system/prohori.service ]; then echo "::error::the unit is still there"; exit 1; fi
           if sudo test -e /var/lib/prohori; then echo "::error::the data are still there"; exit 1; fi
           if ip netns list | grep -w prohori-test; then echo "::error::the namespace is still there"; exit 1; fi
+
+  macos:
+    name: Checkup (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --no-build --no-install-project --extra endpoint
+      - name: The checkup reads this Mac
+        env:
+          PYTHONPATH: src
+        run: |
+          .venv/bin/python -m prohori checkup --local
+          .venv/bin/python -m prohori checkup --local -f json > checkup.json
+          .venv/bin/python - <<'EOF'
+          import json
+          found = {r["id"]: r["status"] for r in json.load(open("checkup.json"))["results"]}
+          assert len(found) == 9, found
+          unknown = [name for name, status in found.items() if status == "unknown"]
+          assert len(unknown) <= 2, unknown
+          EOF
