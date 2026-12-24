@@ -150,10 +150,24 @@ jobs:
           subject-path: prohori-service-windows-x64.zip
 
   service-live:
-    name: Install, query and remove the service (windows-latest)
+    name: ${{ matrix.name }} (windows-latest)
     needs: service-build
     runs-on: windows-latest
     timeout-minutes: 30
+    # Two machines at once: together the tests take longer than half an hour.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: service
+            name: Install, query and remove the service
+            tests: >-
+              tests_live/test_service_cli_live.py tests_live/test_service_live.py
+              tests_live/test_sensors_live.py tests_live/test_windows_logs_live.py
+              tests_live/test_checkup_fix_live.py tests_live/test_checkup_service_live.py
+          - part: sysmon
+            name: The service with Sysmon
+            tests: tests_live/test_sysmon_live.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,16 +190,11 @@ jobs:
           PROHORI_LIVE_OS_TESTS: "1"
           PROHORI_SERVICE_BUILD: ${{ runner.temp }}\build\prohori-service
           PROHORI_MEASURED: ${{ runner.temp }}\live-drills.jsonl
-        run: >-
-          uv run pytest tests_live/test_service_cli_live.py tests_live/test_service_live.py
-          tests_live/test_sensors_live.py tests_live/test_windows_logs_live.py
-          tests_live/test_sysmon_live.py
-          tests_live/test_checkup_fix_live.py tests_live/test_checkup_service_live.py -v -s
-          -p no:cacheprovider
+        run: uv run pytest ${{ matrix.tests }} -v -s -p no:cacheprovider
       # How soon Prohori alerted or acted: scripts/live_drills.py makes the table of it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: live-drills
+          name: live-drills-${{ matrix.part }}
           path: ${{ runner.temp }}\live-drills.jsonl
           retention-days: 90
           if-no-files-found: error
