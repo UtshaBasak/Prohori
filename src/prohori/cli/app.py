@@ -10,6 +10,7 @@ from typing import Annotated
 
 import typer
 
+from prohori.cli.exit_codes import ExitCode
 from prohori.cli.lazy import lazy_group
 from prohori.version import COPYRIGHT, LICENCE_SUMMARY, __version__
 
@@ -109,10 +110,36 @@ def version_command() -> None:
     typer.echo(COPYRIGHT)
 
 
+#: The optional part of Prohori (its extra) that brings a package.
+EXTRAS = {
+    "pywintypes": "endpoint",
+    "win32api": "endpoint",
+    "win32con": "endpoint",
+    "win32pipe": "endpoint",
+    "win32security": "endpoint",
+    "win32ts": "endpoint",
+    "psutil": "endpoint",
+    "keyring": "endpoint",
+    "cryptography": "team",
+    "duckdb": "pipeline",
+}
+
+
 def main() -> None:
     """Console-script entry point."""
     # Log content can contain characters the console encoding cannot show; never crash on them.
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="backslashreplace")
-    app()
+    try:
+        app()
+    except ModuleNotFoundError as error:
+        extra = EXTRAS.get((error.name or "").partition(".")[0])
+        if extra is None:
+            raise
+        typer.echo(
+            f"error: this command needs a part of Prohori that is not installed. Install it with:\n"
+            f'  pipx install --force "prohori[{extra}]"     (or: pip install "prohori[{extra}]")',
+            err=True,
+        )
+        raise SystemExit(ExitCode.USAGE) from None

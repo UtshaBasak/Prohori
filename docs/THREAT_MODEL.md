@@ -4,7 +4,7 @@ What Prohori protects, who might attack it, how, and what stops them. Every cont
 exists in the code, with the file it lives in. The residual risks are the ones the other
 documents already admit. To report a problem, see [SECURITY.md](../SECURITY.md).
 
-Reviewed for v1.7.0 on 2026-12-24.
+Reviewed for v1.8.0 on 2026-12-24.
 
 ## Contents
 
@@ -166,6 +166,9 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | A device types or reads the memory | A new keyboard, disk or card is told; a policy can lock the screen, and no keyboard is ever blocked, so that nobody is locked out (`endpoint/service/devicewatch.py`) |
 | The service on Linux is used to become root | It runs only code that nobody but root can change, checked at the install and at each start; the kernel tells who asks at its socket; files are moved without following links (`endpoint/service/linux.py`, `endpoint/os/linux.py`) |
 | Somebody writes false sign-ins into Linux' journal to have an address blocked | Only entries that root or the system's `sudo` and `su` wrote count (`endpoint/sensors/linux.py`) |
+| A program says yes in the user's place when Prohori asks | Questions are answered through the service by an administrator only, yes and no alike; an AI agent is refused; silence never acts (`endpoint/service/core.py`, `endpoint/guard/classify.py`) |
+| Prohori itself is ended, blinded or loosened | The next start tells that the service was ended, a silent log is told after 30 seconds, and a policy that lets more through is told when it is read (`endpoint/service/selfwatch.py`) |
+| A file with the records of a PC gets into wrong hands | Files for `prohori team` are encrypted and signed, and hold code words instead of names (`team/`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |
 
 ### AI coding agents (boundary 9)
@@ -183,7 +186,7 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 - **An administrator can defeat the service.** Whoever has administrator rights can stop it, change its policy or delete its
   log and key. It reacts within about a second of an event, not before it.
 - **The vault is not encrypted.** It protects against a user's programs, not against somebody who takes the disk or is administrator.
-- **The rules about malware, spyware, the network, the start and devices are new.** They were tried on GitHub's machines and on one PC; how
+- **The rules about malware, spyware, the network, the start, devices and Linux are new.** They were tried on GitHub's machines and on one PC; how
   often they are wrong elsewhere is not known. A new keyboard, a false Wi-Fi and a firmware update were never tried for real.
 - **What was there first counts as known.** A driver, boot program, device or router that was already bad when the service looked for the
   first time is not told.

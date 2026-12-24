@@ -61,7 +61,7 @@ def test_the_pages_name_this_version() -> None:
     assert f"Today (v{__version__})" in text("README.md")
     assert f"| v{__version__} |" in text("README.md")
     assert f"**Status: v{__version__}" in text("docs/ENDPOINT.md")
-    assert f"prohori=={__version__}" in text("docs/ENDPOINT.md")
+    assert f'"prohori[endpoint]=={__version__}"' in text("docs/ENDPOINT.md")
     assert f"verify-tag v{__version__}" in text("docs/RELEASING.md")
     assert f"Reviewed for v{__version__} on" in text("docs/THREAT_MODEL.md")
 
