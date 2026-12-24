@@ -6,7 +6,9 @@ Models are nested, but rules and features refer to fields by dotted name as in t
 documentation. This module is the single mapping between the two.
 """
 
+from collections.abc import Callable
 from enum import Enum
+from functools import lru_cache
 from ipaddress import IPv4Address, IPv6Address, ip_network
 from typing import get_args
 
@@ -75,19 +77,30 @@ def get_field(event: Event, path: str) -> JsonScalar:
     Raises:
         KeyError: if ``path`` is not a known field path.
     """
+    return _reader(path)(event)
+
+
+@lru_cache(maxsize=4096)
+def _reader(path: str) -> Callable[[Event], JsonScalar]:
+    """How ``path`` is read. Rules read the same few hundred paths for every event."""
     if not is_valid_path(path):
         raise KeyError(path)
     if path == "source.ip_prefix":
-        return ip_prefix(event.source.ip) if event.source.ip is not None else None
+        return lambda event: ip_prefix(event.source.ip) if event.source.ip is not None else None
     head, _, tail = path.partition(".")
     if head == "extra":
-        return event.extra.get(tail)
-    value: object = event
-    for part in path.split("."):
-        value = getattr(value, part)
-        if value is None:  # an unset group such as ``process`` (or ``process.parent``)
-            return None
-    return _to_scalar(value)
+        return lambda event: event.extra.get(tail)
+    parts = tuple(path.split("."))
+
+    def read(event: Event) -> JsonScalar:
+        value: object = event
+        for part in parts:
+            value = getattr(value, part)
+            if value is None:  # an unset group such as ``process`` (or ``process.parent``)
+                return None
+        return value if type(value) is str else _to_scalar(value)
+
+    return read
 
 
 def _to_scalar(value: object) -> JsonScalar:
