@@ -35,7 +35,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.13"
+          # Coverage of branches is measured by Python itself from 3.14 on: 7 minutes instead of 30.
+          python-version: "3.14"
           enable-cache: true
       # Wheels only, and Prohori itself from the checkout instead of a build: nothing runs a
       # package's build or setup code in a job that holds the SonarQube Cloud token.
