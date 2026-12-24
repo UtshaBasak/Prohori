@@ -4,6 +4,7 @@
 installed from an environment of root that the workflow made, asked, killed and removed again. The
 tests build on each other and run in order."""
 
+import contextlib
 import json
 import os
 import statistics
@@ -94,9 +95,16 @@ def test_the_folders_are_closed_to_users() -> None:
     _run("sudo", "-u", USER, "cat", str(LINUX_LAYOUT.key_file), ok=False)
 
 
-def _harmless_match() -> "subprocess.Popen[bytes]":
-    """A sleeping shell whose command line looks to PRH-C2-002 like a miner's."""
-    return subprocess.Popen(["/bin/sh", "-c", "sleep 60; : miner --algo=kawpow"])
+@contextlib.contextmanager
+def _harmless_match() -> "Iterator[subprocess.Popen[bytes]]":
+    """A sleeping shell whose command line looks to PRH-C2-002 like a miner's. It is killed in any
+    case: nobody could wait for a frozen program to end."""
+    process = subprocess.Popen(["/bin/sh", "-c", "sleep 60; : miner --algo=kawpow"])
+    try:
+        yield process
+    finally:
+        process.kill()
+        process.wait(timeout=10)
 
 
 def _actions() -> list[dict[str, Any]]:
@@ -132,7 +140,6 @@ def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
             assert frozen()
             _run(PROHORI, "respond", "undo", action)
             assert not frozen()
-            process.kill()
     print(f"start to frozen: median {statistics.median(took):.3f} s, max {max(took):.3f} s, n 5")
     assert max(took) < P95_LIMIT
 
@@ -161,7 +168,6 @@ def test_uninstall_lets_go_of_what_it_holds_and_keeps_the_log() -> None:
         entry = machine.process(process.pid)
         assert entry is not None
         assert not entry.suspended
-        process.kill()
     assert not UNIT_FILE.exists()
     assert not SOCKET_FILE.exists()
     assert LINUX_LAYOUT.audit_dir.is_dir()
