@@ -58,7 +58,9 @@ POWERSHELL = SYSTEM32 / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 PROCESS_CREATION = "{0CCE922B-69AE-11D9-BED3-505054503030}"
 AUDIT_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit"
 COMMAND_LINES = "ProcessCreationIncludeCmdLine_Enabled"
-STARTS = 20
+#: Of 20 starts two slow ones decide the 95th percentile, and single ones of a second have always
+#: happened on the runner; 60 measure the service rather than the runner.
+STARTS = 60
 
 
 def _run(*args: str | Path) -> None:
