@@ -21,6 +21,7 @@ import os
 import threading
 import time
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
@@ -225,6 +226,7 @@ def open_core(
     network: Callable[[], NetState | None] | None = None,
     boot: Callable[[], BootState | None] | None = None,
     drivers: Callable[[], list[Driver] | None] | None = None,
+    booted: Callable[[], datetime] | None = None,
     devices: Callable[[], DeviceState | None] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
@@ -261,6 +263,7 @@ def open_core(
             network=network,
             boot=boot,
             drivers=drivers,
+            booted=booted,
             devices=devices,
             blocked_log=BlockedLog(blocked_log, machine.now) if blocked_log else None,
             attribution=Attribution(machine),

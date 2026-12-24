@@ -187,6 +187,9 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1595.003": Technique("Wordlist Scanning", ("attack.reconnaissance",)),
     "attack.t1620": Technique("Reflective Code Loading", ("attack.stealth",)),
     "attack.t1685": Technique("Disable or Modify Tools", ("attack.defense_impairment",)),
+    "attack.t1685.001": Technique(
+        "Disable or Modify Windows Event Log", ("attack.defense_impairment",)
+    ),
     "attack.t1685.002": Technique("Disable or Modify Cloud Log", ("attack.defense_impairment",)),
     "attack.t1685.005": Technique("Clear Windows Event Logs", ("attack.defense_impairment",)),
     "attack.t1686": Technique("Disable or Modify System Firewall", ("attack.defense_impairment",)),

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-SELF-001
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori-self
+  event.category: admin
+cases:
+  - name: the service's event alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: prohori.self.killed}
+  - name: another event does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: prohori.self.other}

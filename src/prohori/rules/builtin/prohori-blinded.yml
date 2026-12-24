@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SELF-003
+title: A log that Prohori reads fell silent
+status: experimental
+severity: high
+description: >-
+  A log the service was reading cannot be read any more: Sysmon was removed or stopped, or the log was
+  switched off. Prohori sees less from then on.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685.001]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.self.blinded
+  condition: seen
+falsepositives:
+  - You removed Sysmon, or a cleaning tool switched a log off
+response: runbooks/prohori-blinded.md

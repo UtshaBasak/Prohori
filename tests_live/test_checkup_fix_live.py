@@ -607,3 +607,28 @@ def test_the_devices_are_read_and_remembered(service: dict[str, Any]) -> None:
     assert records
     known = {key for record in records for key in record["devices"]}
     assert {f"{d.kind.value}|{d.model}" for d in state.devices} <= known
+
+
+def test_an_ended_service_comes_back_and_tells(service: dict[str, Any]) -> None:
+    """Step 75c: the service's process is ended, as malware with administrator rights would. Windows
+    starts it again, and it alerts because the PC ran on."""
+    import psutil
+
+    def pid() -> int:
+        found: int | None = psutil.win_service_get("Prohori").pid()
+        return found or 0
+
+    def told() -> bool:
+        records = read_records(DEFAULT_LAYOUT.audit_dir)
+        return any(r["kind"] == "alert" and r["data"]["rule"] == "PRH-SELF-001" for r in records)
+
+    before = pid()
+    assert before
+    assert not told()
+    began = time.monotonic()
+    psutil.Process(before).kill()
+    while not told():
+        assert time.monotonic() - began < 180, "no alert"
+        time.sleep(1)
+    print(f"back and told {time.monotonic() - began:.0f} s after it was ended")
+    assert pid() not in {0, before}

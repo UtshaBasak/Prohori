@@ -94,6 +94,7 @@ from prohori.endpoint.service import (
     driverwatch,
     extensionwatch,
     netwatch,
+    selfwatch,
     sensewatch,
     startupwatch,
     trust,
@@ -243,6 +244,7 @@ class ServiceCore:
         network: Callable[[], NetState | None] | None = None,
         boot: Callable[[], BootState | None] | None = None,
         drivers: Callable[[], list[Driver] | None] | None = None,
+        booted: Callable[[], datetime] | None = None,
         devices: Callable[[], DeviceState | None] | None = None,
         attribution: Attribution | None = None,
     ) -> None:
@@ -277,7 +279,12 @@ class ServiceCore:
         #: The last alerts, for ``prohori drill pc`` (step 75a).
         self.recent: deque[dict[str, Any]] = deque(maxlen=RECENT_ALERTS)
         self.stop_requested = False
+        #: The last heartbeat before this start, if no stop, shutdown or sleep followed it.
+        self.unclean: datetime | None = None
         self.gap = self._find_gap()
+        #: Attacks on Prohori itself (step 75c).
+        self.self_watch = selfwatch.SelfWatch(self._record_self, machine.now, booted)
+        self.self_watch.load(read_records(audit.directory))
         self._last_beat = self.started
         self._last_expire = self.started
         #: Agent records accepted in the current minute and hour, and those dropped over a limit.
@@ -457,6 +464,9 @@ class ServiceCore:
     def _record_startup(self, data: dict[str, Any]) -> str:
         return self.audit.append(startupwatch.RECORD_KIND, data).time
 
+    def _record_self(self, data: dict[str, Any]) -> str:
+        return self.audit.append(selfwatch.RECORD_KIND, data).time
+
     def _record_devices(self, data: dict[str, Any]) -> str:
         return self.audit.append(devicewatch.RECORD_KIND, data).time
 
@@ -532,6 +542,7 @@ class ServiceCore:
         phase = last["data"].get("phase")
         if when is None or phase in {"stop", "sleep"}:
             return None
+        self.unclean = when
         if self.started - when > self.heartbeat_interval * GAP_HEARTBEATS:
             return Gap(when, self.started)
         return None
@@ -568,7 +579,10 @@ class ServiceCore:
         # The running agents are found from the first tick, on a thread: listing every process
         # with its command line takes seconds, and neither the pipe nor events may wait.
         self._seed_due = self.attribution is not None
-        return self.engine.recover() + self.engine.expire()
+        settled = self.engine.recover() + self.engine.expire()
+        policy = self.engine.context.policy
+        self.feed([*self.self_watch.started(self.unclean), *self.self_watch.policy_read(policy)])
+        return settled
 
     @_serialized
     def tick(self) -> None:
@@ -608,6 +622,8 @@ class ServiceCore:
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
         self.save_stories()
+        if self.sensor_status is not None and self.self_watch.due(now):
+            self.feed(self.self_watch.look(self.sensor_status()))
         if self.vault_watch is not None:
             self.vault_watch.every = self.vault_settings().every
             self.vault_watch.tick(now)
@@ -755,6 +771,7 @@ class ServiceCore:
         self.path.policy = policy
         self._set_snapshots(policy)
         self.audit.append("note", {"event": "policy reloaded", "mode": policy.mode.value})
+        self.feed(self.self_watch.policy_read(policy))
         return {"reloaded": True, "mode": policy.mode.value, "problems": []}
 
     # ------------------------------------------------------------------ agent records

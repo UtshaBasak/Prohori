@@ -46,6 +46,7 @@ targets, the policy file and how to recover.
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [One story](#one-story)
 - [Try it yourself](#try-it-yourself)
+- [Attacks on Prohori itself](#attacks-on-prohori-itself)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -3069,6 +3070,24 @@ drill is ended by the command itself. Your antivirus may react to the first two,
 
 - **It proves the way from the sensor to the alert,** not that a real attack is caught.
 - **What you see besides:** the alerts and one or more [stories](#one-story) stay in the audit log.
+
+## Attacks on Prohori itself
+
+Whoever wants to work in peace switches the security program off first (S2.7). Normal programs cannot: the service, its files, its
+policy and its log belong to the administrators. Malware with administrator rights can, and Prohori cannot prevent that. It tells
+(step 75c, ADR-0144):
+
+| What somebody does | What you see |
+| ------------------ | ------------ |
+| Ends the service's process | Windows starts it again; PRH-SELF-001 (high) at that start. After a power cut there is no alert |
+| Floods the PC with events to hide one | PRH-SELF-002 (high) when events were missed |
+| Stops Sysmon or switches a log off | PRH-SELF-003 (high) after 30 seconds |
+| Lets more through in the policy | PRH-SELF-004 (medium) with the changes, when the service reads the policy |
+| Changes the audit log | PRH-WIN-010 (high) in the daily check; `prohori audit verify` at any time |
+
+- **Not told:** stopping or uninstalling the service in the ordinary way, as you would yourself. `prohori service status` shows that it
+  does not run, and the audit log holds the stop.
+- **Not covered:** somebody who changes the service's program as an administrator, or who controls Windows' core.
 
 ## Recovery
 

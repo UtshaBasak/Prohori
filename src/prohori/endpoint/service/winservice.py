@@ -23,11 +23,13 @@ import json
 import os
 import sys
 import winreg
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
+import psutil
 import servicemanager
 import win32api
 import win32evtlog
@@ -184,6 +186,11 @@ def read_network() -> netstate.NetState:
     return netstate.read(profile.sid if profile is not None else None)
 
 
+def pc_started() -> datetime:
+    """When Windows was started."""
+    return datetime.fromtimestamp(psutil.boot_time(), UTC)
+
+
 def check_again(fix_id: str) -> Status | None:
     """Run one check of the checkup again, as the service sees it, after a fix."""
     try:
@@ -211,6 +218,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             network=read_network,
             boot=bootstate.read,
             drivers=drivers.read,
+            booted=pc_started,
             devices=devices.read,
             startup_signature=provenance.check_signature,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
