@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-C2-004
+title: One program opened a flood of connections to one address
+status: experimental
+severity: medium
+description: >-
+  One program on this PC opened at least 200 connections to the same address within a minute.
+  Infected PCs are used like that to push a site off the internet. Connections within the PC and the
+  local network are left out.
+author: Prohori
+tags: [attack.impact, attack.t1498.001]
+logsource: {category: network}
+detection:
+  outbound:
+    event.action: network.connection
+  inbound:
+    extra.initiated: 'false'
+  near:
+    destination.ip|cidr: [127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, '::1/128', 'fc00::/7', 'fe80::/10']
+  aggregate:
+    group_by: [process.pid, process.executable, destination.ip]
+    window: 1m
+    count_gte: 200
+  condition: outbound and not inbound and not near and aggregate
+falsepositives:
+  - A load test you started
+  - Download tools that open very many connections
+response: runbooks/outbound-flood.md

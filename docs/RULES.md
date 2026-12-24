@@ -132,6 +132,10 @@ verified ATT&CK tags.
 | PRH-SPREAD-003 | medium | A program or script was written to another computer or as an automatic start of a drive | `file.created` of a program or script on a network path, or an `autorun.inf` at the top of a drive, except by Explorer (experimental, from 1.6) |
 | PRH-SPREAD-004 | medium | Another computer tried many ports of this PC | `network.blocked` (Windows Firewall's log, read by the service) from one `source.ip` to >= 15 distinct ports in 5 min (experimental, from 1.6) |
 | PRH-SPREAD-005 | medium | Many computers tried to reach this PC at once | `network.blocked` from >= 20 distinct `source.ip` in 1 min (experimental, from 1.6) |
+| PRH-C2-001 | high | A program nobody vouches for reports to the same address at regular times | `prohori.beacon.found`, which the service makes from `network.connection` events: >= 9 visits of an unsigned program in an open folder at nearly equal distances of 5 s to 4 h (experimental, from 1.6) |
+| PRH-C2-002 | high | A program that mines cryptocurrency was started or looked up its pool | options of a mining program on the command line, or a `dns.query` for a known pool, except by a browser (experimental, from 1.6) |
+| PRH-C2-003 | high | One program looked up many names that do not exist | >= 20 distinct unknown names (`extra.query_status` 9003) by one process in 5 min, except names of the local network (experimental, from 1.6) |
+| PRH-C2-004 | medium | One program opened a flood of connections to one address | >= 200 `network.connection` of one process to one address outside the local network in 1 min (experimental, from 1.6) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -172,7 +176,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 96 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 100 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -422,7 +426,8 @@ uv run python scripts/verify_attack.py
 | T1059 | Command and Scripting Interpreter | EXEC-001, EXEC-004, PROC-002 |
 | T1059.001 | Command and Scripting Interpreter: PowerShell | EXEC-006, EXEC-007, EXEC-008, EXEC-009, EXEC-010, PROC-001 |
 | T1068 | Exploitation for Privilege Escalation | PRIV-001 |
-| T1071 | Application Layer Protocol | NET-003, WIN-016 |
+| T1071 | Application Layer Protocol | C2-001, NET-003, WIN-016 |
+| T1071.001 | Application Layer Protocol: Web Protocols | C2-001 |
 | T1078 | Valid Accounts | ADMIN-002, AUTH-003, AUTH-010, AWS-003, WIN-003 |
 | T1078.004 | Valid Accounts: Cloud Accounts | AWS-002, AWS-003 |
 | T1080 | Taint Shared Content | SPREAD-003 |
@@ -453,6 +458,8 @@ uv run python scripts/verify_attack.py
 | T1485 | Data Destruction | AWS-010, RANSOM-003, WIN-013, WIN-015 |
 | T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004 |
 | T1490 | Inhibit System Recovery | RANSOM-001 |
+| T1496.001 | Compute Hijacking | C2-002 |
+| T1498.001 | Direct Network Flood | C2-004 |
 | T1499.002 | Service Exhaustion Flood | ABUSE-001 |
 | T1505.003 | Web Shell | EXEC-004 |
 | T1528 | Steal Application Access Token | SESS-001 |
@@ -465,6 +472,7 @@ uv run python scripts/verify_attack.py
 | T1557 | Adversary-in-the-Middle | WIN-022 |
 | T1564.003 | Hidden Window | EXEC-006 |
 | T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
+| T1568.002 | Domain Generation Algorithms | C2-003 |
 | T1570 | Lateral Tool Transfer | SPREAD-003 |
 | T1580 | Cloud Infrastructure Discovery | AWS-007 |
 | T1595 | Active Scanning | NET-001, SPREAD-005 |

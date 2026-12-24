@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-C2-001
+title: A program nobody vouches for reports to the same address at regular times
+status: experimental
+severity: high
+description: >-
+  A program without a trusted signature, in a folder where any program may put files, connected to
+  the same address again and again at nearly equal distances. Malware that waits for orders asks its
+  controller like that. The Prohori service finds the rhythm in Sysmon's connection events; signed
+  programs, which do the same for updates and chat, are left out.
+author: Prohori
+tags: [attack.command_and_control, attack.t1071, attack.t1071.001]
+logsource: {category: network}
+names_process: true
+detection:
+  found:
+    event.action: prohori.beacon.found
+  condition: found
+falsepositives:
+  - Small tools without a signature that look for updates or keep a connection
+  - Programs you built yourself
+response: runbooks/regular-reports.md

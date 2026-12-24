@@ -35,6 +35,7 @@ targets, the policy file and how to recover.
 - [Ransomware](#ransomware)
 - [The vault](#the-vault)
 - [Spreading to other computers](#spreading-to-other-computers)
+- [Programs that take orders](#programs-that-take-orders)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
@@ -239,7 +240,7 @@ quotas:
 | `mode` | The global ceiling, default `observe`. No playbook goes above it. |
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
-| `playbooks` | An action on a process needs an alert that names one: those of the PRH-EXEC-*, PRH-PRIV-*, PRH-INJ-*, PRH-RANSOM-* and PRH-SPREAD-* rules and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
 | `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
@@ -2612,6 +2613,32 @@ playbooks:
   blocks nothing.
 - **Behind a router** strangers of the internet do not reach the PC, so an alert usually means a device of your own network.
 - **Not seen:** connections to a port that is open, since the firewall lets them through.
+
+## Programs that take orders
+
+Trojans and bots ask a controller for orders, and miners work for a pool (S1.2, S1.8, S1.9). With Sysmon, which names the program behind
+connections and lookups, four rules see that (step 67, ADR-0128):
+
+- **A rhythm** (PRH-C2-001, high): a program nobody vouches for, in a folder where any program may put files, that visits the same
+  address at nearly equal distances. Nine visits are needed, so one that reports every minute is found after about eight minutes.
+- **A miner** (PRH-C2-002, high): started with a miner's options, or a program looks up a known pool.
+- **Made-up names** (PRH-C2-003, high): 20 different names within 5 minutes that do not exist, as malware tries them when it has
+  lost its controller.
+- **A flood** (PRH-C2-004, medium): 200 connections to one address on the internet within a minute.
+
+```yaml
+mode: enforce
+playbooks:
+  - id: orders
+    when: {rule: 'PRH-C2-*', severity: '>=high'}
+    do: [suspend_process, block_process_network]
+    mode: enforce
+```
+
+- **Signed programs are left out of the rhythm,** since nearly every honest program that reports regularly is signed. Malware
+  with a stolen signature, or inside a program of Windows, is missed.
+- **A connection that stays open has no rhythm,** and only answered connections are seen.
+- **The list of pools is short and will age.** `prohori intel` keeps longer lists for log files.
 
 ## Programs nobody vouches for
 

@@ -1,4 +1,4 @@
-                                            Rules (96)
+                                            Rules (100)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -99,6 +99,19 @@
 | PRH-AZ-002     | high     | experimental | Azure diagnostic setting  | attack.defense_impairmen |
 |                |          |              | or activity log alert     | t, attack.t1685,         |
 |                |          |              | deleted                   | attack.t1685.002         |
+| PRH-C2-001     | high     | experimental | A program nobody vouches  | attack.command_and_contr |
+|                |          |              | for reports to the same   | ol, attack.t1071,        |
+|                |          |              | address at regular times  | attack.t1071.001         |
+| PRH-C2-002     | high     | experimental | A program that mines      | attack.impact,           |
+|                |          |              | cryptocurrency was        | attack.t1496.001         |
+|                |          |              | started or looked up its  |                          |
+|                |          |              | pool                      |                          |
+| PRH-C2-003     | high     | experimental | One program looked up     | attack.command_and_contr |
+|                |          |              | many names that do not    | ol, attack.t1568.002     |
+|                |          |              | exist                     |                          |
+| PRH-C2-004     | medium   | experimental | One program opened a      | attack.impact,           |
+|                |          |              | flood of connections to   | attack.t1498.001         |
+|                |          |              | one address               |                          |
 | PRH-DRV-001    | high     | experimental | Windows loaded a driver   | attack.privilege_escalat |
 |                |          |              | without a valid signature | ion, attack.persistence, |
 |                |          |              |                           | attack.t1543.003,        |

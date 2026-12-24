@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: command lines of miners are put together in tests/unit/rules/test_process_rules.py.
+rule: PRH-C2-002
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: dns
+  event.action: dns.query
+  process.name: tool.exe
+cases:
+  - name: a program that looks up a mining pool alerts
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {process.pid: 4242, dns.question: xmr.nanopool.org}
+  - name: other names, and a person reading about a pool, do not
+    expect: {alerts: 0}
+    events:
+      - {dns.question: pool.ntp.org}
+      - {dns.question: www.example.com}
+      - {dns.question: www.nicehash.com, process.name: firefox.exe}
+      - {event.action: process.created, event.category: process, process.command_line: 'tool.exe --algorithm sha256'}
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>22</EventID><EventRecordID>1</EventRecordID><TimeCreated SystemTime="2026-12-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01</Computer></System><EventData><Data Name="ProcessId">4242</Data><Data Name="QueryName">pool.supportxmr.com</Data><Data Name="QueryStatus">0</Data><Data Name="Image">C:\Users\me\tool.exe</Data></EventData></Event>'

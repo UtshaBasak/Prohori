@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-C2-002
+title: A program that mines cryptocurrency was started or looked up its pool
+status: experimental
+severity: high
+description: >-
+  A program was started with the options of a mining program, or a program looked up the address of a
+  known mining pool. Miners use the PC's power for somebody else; malware brings them along.
+author: Prohori
+tags: [attack.impact, attack.t1496.001]
+names_process: true
+detection:
+  started:
+    event.action: process.created
+    process.command_line|re: '(strat[u]m\+(tcp|ssl|udp)://|--don[a]te-level|--rand[o]mx|--c[o]in[= ]+(monero|xmr)|\s--algo[= ]+(rx/|kawpow|ethash|cryptonight))'
+  pool:
+    event.action: dns.query
+    dns.question|re: '(^|\.)(minexmr|supportxmr|nanopool|2miners|f2pool|hashvault|moneroocean|nicehash|unmineable|herominers|c3pool|p2pool)\.(com|org|io|pro|stream|net)$'
+  browser:
+    process.name: [chrome.exe, msedge.exe, firefox.exe, brave.exe, opera.exe]
+  condition: started or (pool and not browser)
+falsepositives:
+  - You mine cryptocurrency on purpose on this PC
+response: runbooks/cryptominer.md

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-C2-003
+title: One program looked up many names that do not exist
+status: experimental
+severity: high
+description: >-
+  One program asked for at least 20 different names within 5 minutes that no server knows. Malware
+  that loses its controller tries a long list of made-up names until one answers. Sysmon tells the
+  program and that the name does not exist (status 9003).
+author: Prohori
+tags: [attack.command_and_control, attack.t1568.002]
+logsource: {category: dns}
+detection:
+  unknown:
+    event.action: dns.query
+    extra.query_status: '9003'
+    dns.question|contains: '.'
+  local:
+    dns.question|endswith: [.local, .lan, .home, .arpa, .internal, .localdomain]
+  aggregate:
+    group_by: [process.pid, process.executable]
+    window: 5m
+    distinct: {field: dns.question, gte: 20}
+  condition: unknown and not local and aggregate
+falsepositives:
+  - A program that checks a long list of addresses, such as a link checker or a mail server
+response: runbooks/made-up-domains.md

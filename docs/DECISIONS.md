@@ -5410,3 +5410,22 @@ Windows Firewall can write refused packets into a file.
 
 **Consequences.** Without the firewall's logging nothing is seen; the checkup says so. Blocking an address adds little to a firewall that
 refuses it already, except for the ports that are open.
+
+## ADR-0128: Programs that take orders (step 67)
+
+**Context.** The plan had a detector for regular connections and a trained model for made-up domain names. Chat, updates and sync
+programs connect regularly too, and names of content networks look made up.
+
+**Decision.**
+
+- **Rhythm only for programs nobody vouches for,** in folders any program may write to. That leaves out nearly every honest
+  program without a list of names. In a test with random visits, as a person makes them, fewer than 10 of 2,000 were taken for a
+  rhythm.
+- **Medians instead of averages,** so that a night in which the PC slept, or two connections at one visit, do not hide a rhythm.
+- **No model for domain names.** What gives such malware away is that its names do not exist, and Sysmon says so. Counting them for each
+  program is simple, explains itself and needs no training list with a licence.
+- **Mining by its options and pools.** The load on the processor is the subject of step 68.
+- **Ordinary rules decide.** The detector only adds an event, so that policies, allow entries and suppressions work as everywhere.
+
+**Consequences.** The thresholds are estimates and were not measured on real PCs. What is known of a rhythm is kept in memory only: a
+restart of the service begins again.
