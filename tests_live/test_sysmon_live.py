@@ -914,7 +914,18 @@ def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Se
             tree[1:] = tree[0].children(recursive=True)
             return any(p.status() == psutil.STATUS_STOPPED for p in tree)
 
-        _wait_for(frozen, seconds=60)
+        try:
+            _wait_for(frozen, seconds=60)
+        except (Exception, pytest.fail.Exception):  # seen once in a dozen runs, cause unknown
+            print(
+                f"not frozen; files rewritten: {len(list(files.glob('file-*.rewritten')))} of 300"
+            )
+            for kind in ("alert", "decision", "action", "breaker"):
+                print(
+                    kind, json.dumps([r["data"] for r in _records(kind)][-4:], default=str)[:3000]
+                )
+            print(json.dumps(_status()["sensors"]["channels"])[:3000])
+            raise
         measured("decoy", time.monotonic() - began)
         time.sleep(3)
         lost = len(list(files.glob("file-*.rewritten")))

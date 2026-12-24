@@ -141,7 +141,7 @@ DRILLS = (
         "start PowerShell with an encoded command that prints one line",
         "PRH-PROC-001",
         5.0,
-        lambda: _powershell(),
+        _powershell,
     ),
     Drill(
         "hidden",
