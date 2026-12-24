@@ -21,7 +21,8 @@ from prohori.endpoint.agents.model import Finding, Kind, Risk
 from prohori.endpoint.audit import read_records
 from prohori.endpoint.guard.registry import REG_EXPAND_SZ, FakeRegistry, Value
 from prohori.endpoint.os.fake import FakeOS
-from prohori.endpoint.os.windows import Completed, WindowsOS
+from prohori.endpoint.os.local import Completed
+from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.response.journal import State
 from tests.unit.endpoint.test_agents_inventory import places, put
 from tests.unit.endpoint.test_guard_dlp import GITHUB

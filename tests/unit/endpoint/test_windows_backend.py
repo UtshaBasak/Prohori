@@ -38,12 +38,12 @@ LATER = datetime.now(UTC) + timedelta(hours=1)
 
 @dataclass
 class FakeRunner:
-    outputs: list[w.Completed] = field(default_factory=list)
+    outputs: list[local.Completed] = field(default_factory=list)
     calls: list[tuple[list[str], dict[str, str]]] = field(default_factory=list)
 
-    def __call__(self, args: list[str], *, env: Mapping[str, str] | None = None) -> w.Completed:
+    def __call__(self, args: list[str], *, env: Mapping[str, str] | None = None) -> local.Completed:
         self.calls.append((args, dict(env or {})))
-        return self.outputs.pop(0) if self.outputs else w.Completed(0, '"ok"', "")
+        return self.outputs.pop(0) if self.outputs else local.Completed(0, '"ok"', "")
 
     def script(self, index: int = -1) -> str:
         return base64.b64decode(self.calls[index][0][-1]).decode("utf-16-le")
@@ -257,7 +257,7 @@ def test_listing_rules_reads_windows_output() -> None:
             "remote": "203.0.113.9",
         },
     ]
-    runner = FakeRunner([w.Completed(0, json.dumps(listing), "")])
+    runner = FakeRunner([local.Completed(0, json.dumps(listing), "")])
     rules = _machine(runner=runner).firewall_rules()
     assert runner.data() == {"group": "Prohori"}
     assert rules[0].program == "C:\\Tools\\helper.exe"
@@ -270,7 +270,7 @@ def test_listing_rules_reads_windows_output() -> None:
 
 def test_one_rule_comes_back_as_an_object_and_none_as_nothing() -> None:
     one = {"name": "n", "group": "Prohori", "direction": "Inbound", "remote": "203.0.113.1"}
-    runner = FakeRunner([w.Completed(0, json.dumps(one), ""), w.Completed(0, "", "")])
+    runner = FakeRunner([local.Completed(0, json.dumps(one), ""), local.Completed(0, "", "")])
     machine = _machine(runner=runner)
     assert [r.name for r in machine.firewall_rules()] == ["n"]
     assert machine.firewall_rules() == []
@@ -292,7 +292,7 @@ def test_removing_names_the_group() -> None:
     ],
 )
 def test_powershell_errors_are_mapped(stderr: str, error: type[Exception]) -> None:
-    runner = FakeRunner([w.Completed(1, "", stderr)])
+    runner = FakeRunner([local.Completed(1, "", stderr)])
     with pytest.raises(error):
         _machine(runner=runner).remove_firewall_rule("x")
 
@@ -302,7 +302,7 @@ def test_devices_are_read_with_their_ids() -> None:
         {"id": "USB\\VID_046D&PID_C52B\\5&1", "type": "HIDClass", "name": "Receiver"},
         {"id": "ROOT\\NET\\0000", "type": "Net", "name": None},
     ]
-    runner = FakeRunner([w.Completed(0, json.dumps(items), "")])
+    runner = FakeRunner([local.Completed(0, json.dumps(items), "")])
     devices = _machine(runner=runner).devices()
     assert (devices[1].vendor_id, devices[1].product_id, devices[1].bus) == ("046d", "c52b", "usb")
     assert devices[0].vendor_id is None
@@ -345,7 +345,7 @@ def test_files(tmp_path: Path) -> None:
 def test_icacls_failure_is_reported(tmp_path: Path) -> None:
     target = tmp_path / "f"
     target.write_bytes(b"x")
-    runner = FakeRunner([w.Completed(5, "Access is denied.", "")])
+    runner = FakeRunner([local.Completed(5, "Access is denied.", "")])
     with pytest.raises(NotPermittedError):
         _machine(runner=runner).set_execute_denied(str(target), denied=True)
 
