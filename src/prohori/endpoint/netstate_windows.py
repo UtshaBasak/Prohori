@@ -4,16 +4,17 @@
 no program is started and nothing is sent, so it can be done every few seconds."""
 
 import contextlib
-import ctypes
+import ctypes.wintypes
 import socket
 import struct
 import sys
 import winreg
-from ctypes import wintypes
 
 from prohori.endpoint.netstate import PROTECTION, NetState, Wifi, authority_name
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
+
+wintypes = ctypes.wintypes
 
 _ROOTS = r"SOFTWARE\Microsoft\SystemCertificates\{store}\Certificates"
 _MAX_TABLE = 4 * 1024 * 1024

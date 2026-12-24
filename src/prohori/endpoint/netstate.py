@@ -7,7 +7,6 @@
 - **the authorities** whose certificates this PC trusts: added ones, not those Windows brings along.
 """
 
-import hashlib
 import re
 import sys
 from dataclasses import dataclass, field
@@ -47,7 +46,7 @@ class NetState:
     #: Other addresses that the same hardware answers for.
     shared_with: tuple[str, ...] = ()
     wifi: Wifi | None = None
-    #: SHA-1 of a certificate, as Windows names it -> the authority's name.
+    #: The thumbprint of a certificate, as Windows names it -> the authority's name.
     authorities: dict[str, str] | None = field(default=None)
 
     @property
@@ -72,10 +71,6 @@ def authority_name(certificate: bytes) -> str:
             text = raw.decode("utf-16-be" if kind == 0x1E else "utf-8", "replace")
             return re.sub(r"[^\w .,&()'/-]", "?", text)[:120]
     return "no name"
-
-
-def thumbprint(certificate: bytes) -> str:
-    return hashlib.sha1(certificate, usedforsecurity=False).hexdigest().upper()
 
 
 def read(sid: str | None = None) -> NetState:
