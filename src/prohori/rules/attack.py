@@ -58,6 +58,9 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1003.001": Technique("LSASS Memory", ("attack.credential_access",)),
     "attack.t1014": Technique("Rootkit", ("attack.stealth",)),
     "attack.t1027.010": Technique("Command Obfuscation", ("attack.stealth",)),
+    "attack.t1036.005": Technique(
+        "Match Legitimate Resource Name or Location", ("attack.stealth",)
+    ),
     "attack.t1046": Technique("Network Service Discovery", ("attack.discovery",)),
     "attack.t1047": Technique("Windows Management Instrumentation", ("attack.execution",)),
     "attack.t1048": Technique("Exfiltration Over Alternative Protocol", ("attack.exfiltration",)),

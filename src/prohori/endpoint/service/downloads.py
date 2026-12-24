@@ -53,6 +53,9 @@ class Programs(Protocol):
     def origin(self, path: str) -> Origin | None:
         """Where a downloaded program came from; ``None`` for one that was not downloaded."""
 
+    def signature(self, path: str) -> Signature:
+        """Whether its file carries a signature Windows trusts."""
+
     def digest(self, path: str) -> str:
         """The SHA-256 of its content; empty when it cannot be read."""
 

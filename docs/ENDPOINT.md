@@ -31,6 +31,7 @@ targets, the policy file and how to recover.
 - [AI-agent guard](#ai-agent-guard)
 - [Browser extensions](#browser-extensions)
 - [Suspicious programs and scripts](#suspicious-programs-and-scripts)
+- [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -234,7 +235,7 @@ quotas:
 | `mode` | The global ceiling, default `observe`. No playbook goes above it. |
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
-| `playbooks` | An action on a process needs an alert that names one: those of the PRH-EXEC-* rules and PRH-WIN-018 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `playbooks` | An action on a process needs an alert that names one: those of the PRH-EXEC-*, PRH-PRIV-* and PRH-INJ-* rules and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). Checked now, applied from v1.6.0. |
 
@@ -318,7 +319,7 @@ Nothing was done: `prohori policy explain` never acts.
   the JSON Lines of `prohori detect -f json` (`-` for standard input). Without `--policy` it
   uses the built-in policy, which only observes.
 
-The sample alerts name processes. Of the built-in rules, PRH-EXEC-* and PRH-WIN-018 do so; alerts of the others name an
+The sample alerts name processes. Of the built-in rules, PRH-EXEC-*, PRH-PRIV-*, PRH-INJ-* and PRH-WIN-018 to 020 do so; alerts of the others name an
 account and a host, so actions on a process are left out.
 
 ## Testing without a real PC
@@ -2477,6 +2478,40 @@ prohori respond undo act-42     # let it run on (administrator prompt)
   script 1.0 second after the start of its PowerShell (one run each). Prohori adds to Microsoft Defender and does not replace it.
 - **Without Sysmon,** Windows logs command lines and full scripts only when that is switched on; `prohori checkup` says
   whether it is.
+
+## Programs nobody vouches for
+
+The service judges each program the first time it starts from a place (step 63b, ADR-0120), without asking anybody over the
+network. Points are added up; five or more make it untrusted:
+
+| What speaks against it | Points |
+| ---------------------- | -----: |
+| No signature that Windows trusts | 3 |
+| It lies where any program may put files (`AppData`, `Temp`, `ProgramData`, ...) | 2 |
+| Windows marked it as downloaded | 2 |
+| It has the name of one of Windows' own programs, but lies elsewhere | 4 |
+
+An untrusted program is PRH-WIN-019 (low), one alert for each program and place; a downloaded one stays
+[PRH-WIN-018](#downloaded-programs). One that pretends to be a part of Windows is PRH-WIN-020 (high).
+
+**Freeze it, then decide** (`quarantine_untrusted`):
+
+```yaml
+mode: enforce
+playbooks:
+  - id: quarantine-untrusted
+    when: {rule: [PRH-WIN-019, PRH-WIN-020]}
+    do: [suspend_process]
+    mode: enforce
+```
+
+- **To let it run:** `prohori respond undo ID`. It is not asked about again at that place.
+- **To set it aside:** `prohori help-me`, the unknown program. After your yes the file goes to the quarantine;
+  `prohori respond undo ID` puts it back.
+- **If you develop software,** leave PRH-WIN-019 out of the playbook: everything you build is unsigned.
+- **Limits:** a program that replaces a known one at the same place is not judged again. Programs in `C:\Windows` and
+  `C:\Program Files` are not looked at, since only an administrator can put them there. Names on the
+  [never-touch list](#the-never-touch-list), such as `svchost.exe`, are alerted and not frozen.
 
 ## Has my PC been hacked?
 

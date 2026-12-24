@@ -5257,3 +5257,22 @@ program, become SYSTEM, or load a driver.
 
 **Consequences.** Without Sysmon only a part of PRH-PRIV-002 works. An installed Sysmon keeps its old configuration until the
 owner applies the new one.
+
+## ADR-0120: Judging a program by where it came from (step 63, part B)
+
+**Context.** PRH-WIN-018 asks only about programs that carry the mark of the web. Many ways of bringing a program onto a PC set
+no such mark. Later steps also need one answer to "how far can this program be trusted?".
+
+**Decision.**
+
+- **Points for facts, each with its reason in words.** No reputation service and no model; the same facts give the same answer.
+  Being new on the PC is what makes the service look, and gives no points.
+- **Known by its place, not by its content.** A developer's program changes with every build and would be asked about each
+  time. The price: a program swapped at a known place is not judged again.
+- **Low severity** for "nobody vouches for it", since most such programs are honest. The name of a Windows program in another
+  folder is high: honest programs do not do that.
+- **Held until let go.** A program that a playbook froze is asked about again at each start; only the user's undo settles it.
+- **Quarantine through `help-me`,** which already freezes and moves a program after a yes, with an undo. No second way was built.
+
+**Consequences.** On a PC with unsigned tools the first days bring some low alerts, one for each. A program whose signature
+could not be checked is looked at again at its next start.

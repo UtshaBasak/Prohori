@@ -18,6 +18,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Four rules about programs that take more rights than they were given (ADR-0119): PRH-PRIV-001 (SYSTEM from a user's
   program), PRH-PRIV-002 (the administrator prompt bypassed), PRH-INJ-001 (code run inside another program) and PRH-DRV-001
   (a driver without a valid signature). They need Sysmon; apply its new configuration with `prohori service sysmon --install`.
+- The service judges each program at its first start from a place (ADR-0120): PRH-WIN-019 for one that nobody vouches for,
+  PRH-WIN-020 for one that pretends to be a part of Windows. A playbook can freeze it until you let it run or set it aside.
 - Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
   older rules are unchanged.
 

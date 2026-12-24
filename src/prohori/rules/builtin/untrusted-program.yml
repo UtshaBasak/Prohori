@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-019
+title: A program nobody vouches for was started for the first time
+status: experimental
+severity: low
+description: >-
+  A program without a signature Windows trusts was started from a folder where any program may put
+  files. The Prohori service judges each program at its first start from a place and sets
+  `extra.trust` and `extra.trust_reasons`. One alert for each program and place; a downloaded one
+  is PRH-WIN-018 instead. Low, because small honest tools and your own programs look the same.
+author: Prohori
+tags: [attack.execution, attack.t1204.002]
+logsource: {category: process}
+names_process: true
+detection:
+  untrusted:
+    event.action: process.created
+    extra.trust: untrusted
+  condition: untrusted
+falsepositives:
+  - Tools of small projects, which often have no signature
+  - Programs you built yourself
+response: runbooks/untrusted-program.md

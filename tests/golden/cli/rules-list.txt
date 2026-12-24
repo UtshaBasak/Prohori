@@ -1,4 +1,4 @@
-                                            Rules (83)
+                                            Rules (85)
 +---------------+----------+--------------+---------------------------+---------------------------+
 | id            | severity | status       | title                     | ATT&CK                    |
 +---------------+----------+--------------+---------------------------+---------------------------+
@@ -274,4 +274,9 @@
 | PRH-WIN-018   | medium   | experimental | A downloaded program      | attack.execution,         |
 |               |          |              | without a trusted         | attack.t1204.002          |
 |               |          |              | signature was started     |                           |
+| PRH-WIN-019   | low      | experimental | A program nobody vouches  | attack.execution,         |
+|               |          |              | for was started for the   | attack.t1204.002          |
+|               |          |              | first time                |                           |
+| PRH-WIN-020   | high     | experimental | A program pretends to be  | attack.stealth,           |
+|               |          |              | a part of Windows         | attack.t1036.005          |
 +---------------+----------+--------------+---------------------------+---------------------------+

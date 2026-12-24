@@ -262,4 +262,11 @@ def test_every_exec_rule_names_its_process() -> None:
     assert len(EXEC) == 11
     assert all(r.meta.names_process for r in EXEC)
     others = {r.id for r in RULES if r.meta.names_process} - {r.id for r in EXEC}
-    assert others == {"PRH-WIN-018", "PRH-PRIV-001", "PRH-PRIV-002", "PRH-INJ-001"}
+    assert others == {
+        "PRH-WIN-018",
+        "PRH-WIN-019",
+        "PRH-WIN-020",
+        "PRH-PRIV-001",
+        "PRH-PRIV-002",
+        "PRH-INJ-001",
+    }

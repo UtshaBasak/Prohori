@@ -65,6 +65,9 @@ class Rig:
         signature = self.signatures.get(path, Signature.NONE)
         return None if content is None else origin(content, signature)
 
+    def signature(self, path: str) -> Signature:
+        return Signature.VALID  # judged in test_service_trust.py
+
     def digest(self, path: str) -> str:
         self.hashed.append(path)
         content = self.contents[path]

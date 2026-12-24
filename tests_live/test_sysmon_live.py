@@ -37,7 +37,7 @@ import winreg
 import zipfile
 from collections import Counter
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -781,5 +781,63 @@ def test_a_downloaded_program_is_held_until_it_is_let_go(with_sysmon: Setup) -> 
             with contextlib.suppress(Exception):
                 process.kill()
             process.wait(timeout=30)
+        _reload(old_policy)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+UNTRUSTED_POLICY = HOLD_POLICY.replace("PRH-WIN-018", "PRH-WIN-019")
+
+
+def test_an_unsigned_program_is_held_set_aside_and_put_back(with_sysmon: Setup) -> None:
+    """Step 63's definition of done: an unsigned helper copied to a user folder (a changed copy of
+    ping.exe, without a mark of the web) is judged untrusted, suspended and quarantined, then
+    restored."""
+    import psutil
+
+    folder = Path.home() / f"prohori-untrusted-{os.getpid()}"
+    folder.mkdir()
+    program = folder / "helper.exe"
+    shutil.copyfile(SYSTEM32 / "PING.EXE", program)
+    with program.open("ab") as handle:
+        handle.write(os.urandom(16))
+    content = program.read_bytes()
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(UNTRUSTED_POLICY)
+    began = time.monotonic()
+    helper = subprocess.Popen(
+        [str(program), "-n", "300", "127.0.0.1"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        process = psutil.Process(helper.pid)
+        _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=60)
+        print(f"held {time.monotonic() - began:.2f} s after its start")
+        started = datetime.fromtimestamp(process.create_time(), UTC).isoformat()
+        answer = pipe.PipeClient().send(
+            "contain", what="set-aside", processes=[{"pid": helper.pid, "started": started}]
+        )
+        assert answer.ok, answer.message
+        moved = [
+            r["data"]["id"]
+            for r in _records("action")
+            if r["data"].get("action") == "quarantine_file"
+            and str(r["data"].get("target", "")).casefold() == str(program).casefold()
+        ]
+        assert moved, answer.result
+        assert not program.exists()
+        helper.kill()
+        helper.wait(timeout=30)
+        answer = pipe.PipeClient().send("undo", id=moved[-1])
+        assert answer.ok, answer.message
+        assert program.read_bytes() == content
+    finally:
+        with contextlib.suppress(Exception):
+            helper.kill()
+        helper.wait(timeout=30)
         _reload(old_policy)
         shutil.rmtree(folder, ignore_errors=True)

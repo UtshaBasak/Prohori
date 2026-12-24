@@ -108,6 +108,9 @@ class Files:
     def origin(self, path: str) -> Origin | None:
         return origin(path)
 
+    def signature(self, path: str) -> Signature:
+        return check_signature(path)
+
     def digest(self, path: str) -> str:
         try:
             return sha256_of(path)
