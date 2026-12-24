@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SELF-002
+title: So many events came at once that Prohori missed some
+status: experimental
+severity: high
+description: >-
+  More events arrived than Prohori can judge, so some were dropped. That can hide an attack in the
+  crowd. Much more often a build, a backup or an update writes a great many files at once.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.self.flooded
+  condition: seen
+falsepositives:
+  - Builds, backups, updates and games that install
+response: runbooks/prohori-flooded.md

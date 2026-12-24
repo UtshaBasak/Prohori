@@ -5694,3 +5694,21 @@ works without being harmed by the proof.
 - **Median and slowest, no 95th percentile.** That needs far more runs than there are.
 
 **Consequences.** The numbers are those of a clean runner. They are refreshed by hand when something changes the path of the events.
+
+## ADR-0144: Attacks on Prohori itself (step 75, part C)
+
+**Context.** The review asked what happens when somebody ends the service, floods it, silences its logs, or changes its policy or audit
+log. All but the last were written down somewhere, but nobody was alerted.
+
+**Decision.**
+
+- **Told, not prevented.** An administrator can always switch a program off. Locking the service against them would lock out the owner
+  as well.
+- **The start of Windows tells an attack from a power cut.** If Windows has run since before the last sign of life, only the service
+  went down.
+- **The policy is compared by what it lets through.** A new playbook or a stricter mode is no alert. A short summary of the last policy is
+  in the audit log, which shows a change made while the service was stopped.
+- **A log counts as silent only if it was read before.** What was never there is a gap in the status, not an attack.
+- **An ordinary stop is not alerted.** The service cannot tell its owner from somebody with the same rights, and it is gone by then.
+
+**Consequences.** A crash of Prohori is told like an attack, which also brings such crashes to light.

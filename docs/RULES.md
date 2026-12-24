@@ -155,6 +155,10 @@ verified ATT&CK tags.
 | PRH-DEV-002 | high | A card was added while the screen was locked | `prohori.device.card_locked`: a new device on the PCI bus, Thunderbolt included, while the screen is locked (experimental, from 1.7) |
 | PRH-DEV-003 | low | A device was used with this PC for the first time | `prohori.device.new`: a new model of disk, USB network card or card, or a keyboard added while the PC was off (experimental, from 1.7) |
 | PRH-STORY-001 | critical | Several different signs of an attack belong together | `prohori.story.grown` from the service: medium or higher alerts of 3 different kinds in one [story](ENDPOINT.md#one-story); once for each (experimental, from 1.8) |
+| PRH-SELF-001 | high | Prohori was ended while the PC ran on | `prohori.self.killed` at the next start of the service: no stop, shutdown or sleep was recorded, and Windows has run since before the last sign of life (experimental, from 1.8) |
+| PRH-SELF-002 | high | So many events came at once that Prohori missed some | `prohori.self.flooded`: a sensor's queue ran over; at most once an hour (experimental, from 1.8) |
+| PRH-SELF-003 | high | A log that Prohori reads fell silent | `prohori.self.blinded`: a log that was read before cannot be read for 30 seconds (experimental, from 1.8) |
+| PRH-SELF-004 | medium | Prohori's policy lets more through than before | `prohori.self.policy_weaker` when the policy is read: a lower mode, a playbook or limit less, or a new exception (experimental, from 1.8) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -195,7 +199,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 119 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 123 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -513,7 +517,8 @@ uv run python scripts/verify_attack.py
 | T1620 | Reflective Code Loading | EXEC-010 |
 | T1648 | Serverless Execution | AWS-012 |
 | T1674 | Input Injection | DEV-001 |
-| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
+| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, SELF-001, SELF-002, SELF-004, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
+| T1685.001 | Disable or Modify Tools: Disable or Modify Windows Event Log | SELF-003 |
 | T1685.002 | Disable or Modify Tools: Disable or Modify Cloud Log | AWS-006, AWS-009, AZ-002, GCP-003 |
 | T1685.005 | Disable or Modify Tools: Clear Windows Event Logs | WIN-005 |
 | T1686 | Disable or Modify System Firewall | AWS-008 |

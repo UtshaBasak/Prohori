@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `prohori story show ID -f html|pdf` (ADR-0141): a story as a page to keep; `--summary` adds a paragraph by a model on this PC.
 - `prohori drill pc` (ADR-0142): three harmless steps of an attack show whether, and how soon, the service on this PC alerts.
 - A table of how soon Prohori alerts or stops harmless versions of 14 attacks, measured on GitHub's Windows runners (ADR-0143).
+- Attacks on Prohori itself are alerted (ADR-0144): PRH-SELF-001 (ended while the PC ran on), PRH-SELF-002 (events missed in a flood),
+  PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
 
 ## [1.7.0] - 2026-12-24
 

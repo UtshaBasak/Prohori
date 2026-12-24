@@ -1,4 +1,4 @@
-                                            Rules (119)
+                                            Rules (123)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -277,6 +277,15 @@
 | PRH-RANSOM-004 | high     | experimental | Most of your protected    | attack.impact,           |
 |                |          |              | files changed or vanished | attack.t1486             |
 |                |          |              | at once                   |                          |
+| PRH-SELF-001   | high     | experimental | Prohori was ended while   | attack.defense_impairmen |
+|                |          |              | the PC ran on             | t, attack.t1685          |
+| PRH-SELF-002   | high     | experimental | So many events came at    | attack.defense_impairmen |
+|                |          |              | once that Prohori missed  | t, attack.t1685          |
+|                |          |              | some                      |                          |
+| PRH-SELF-003   | high     | experimental | A log that Prohori reads  | attack.defense_impairmen |
+|                |          |              | fell silent               | t, attack.t1685.001      |
+| PRH-SELF-004   | medium   | experimental | Prohori's policy lets     | attack.defense_impairmen |
+|                |          |              | more through than before  | t, attack.t1685          |
 | PRH-SESS-001   | high     | stable       | Refresh-token reuse       | attack.credential_access |
 |                |          |              | detected                  | ,                        |
 |                |          |              |                           | attack.lateral_movement, |

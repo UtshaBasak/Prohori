@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SELF-001
+title: Prohori was ended while the PC ran on
+status: experimental
+severity: high
+description: >-
+  The service ended without having been stopped, and Windows did not go down with it. Malware with
+  administrator rights ends security programs first. A crash of Prohori itself looks the same.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.self.killed
+  condition: seen
+falsepositives:
+  - You or a tool ended the process in the Task Manager
+  - 'Prohori crashed: please report it'
+response: runbooks/prohori-killed.md

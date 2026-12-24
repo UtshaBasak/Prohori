@@ -118,27 +118,6 @@ def is_starter(executable: str | None) -> bool:
     return any(folder in path and name in names for folder, names in STARTERS.items())
 
 
-@dataclass
-class _Process:
-    pid: int
-    started: datetime
-    name: str
-    executable: str
-    command_line: str
-    parent: "_Process | None" = None
-    #: Who started it, when that is one of :data:`STARTERS` or was not seen.
-    starter: str = ""
-    touched: "Touched" = field(default_factory=lambda: Touched())
-
-    def root(self) -> "_Process":
-        process = self
-        for _ in range(MAX_DEPTH):
-            if process.parent is None:
-                break
-            process = process.parent
-        return process
-
-
 class Touched:
     """What was touched, by kind, in the order it was seen; each thing once."""
 
@@ -182,6 +161,27 @@ class Touched:
                 made.add(kind, what)
             made.more[kind] = max(0, int(part.get("count") or 0) - len(made.seen[kind]))
         return made
+
+
+@dataclass
+class _Process:
+    pid: int
+    started: datetime
+    name: str
+    executable: str
+    command_line: str
+    parent: "_Process | None" = None
+    #: Who started it, when that is one of :data:`STARTERS` or was not seen.
+    starter: str = ""
+    touched: Touched = field(default_factory=Touched)
+
+    def root(self) -> "_Process":
+        process = self
+        for _ in range(MAX_DEPTH):
+            if process.parent is None:
+                break
+            process = process.parent
+        return process
 
 
 @dataclass

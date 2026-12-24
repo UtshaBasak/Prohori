@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SELF-004
+title: Prohori's policy lets more through than before
+status: experimental
+severity: medium
+description: >-
+  The policy was changed so that less is stopped: a lower mode, a playbook or limit that is gone, or a
+  new exception. Only an administrator can do that.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {category: admin}
+detection:
+  seen:
+    event.action: prohori.self.policy_weaker
+  condition: seen
+falsepositives:
+  - You changed the policy yourself
+response: runbooks/prohori-policy-weaker.md
