@@ -161,7 +161,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 134 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 136 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -358,11 +358,12 @@ place of the pipe. See [ENDPOINT.md](ENDPOINT.md#linux).
 prohori checkup [--check ID]... [--details] [--local] [-f table|json]
 prohori checkup --list
 prohori checkup fix ID [--yes] [--allow-remote-session] [-f table|json]
+prohori checkup protect FOLDER [--undo] [--yes] [-f table|json]
 prohori checkup fix --undo ID [--yes]
 prohori checkup fix --list [-f table|json]
 ```
 
-Reads the protections of this PC: 32 on Windows (antivirus, apps and browsing, firewall and network, device
+Reads the protections of this PC: 33 on Windows (antivirus, apps and browsing, firewall and network, device
 security, updates and accounts, remote access, logging), 18 on Linux and 9 on macOS
 ([the list](ENDPOINT.md#the-checkup-on-linux-and-macos)), and gives each a status (OK, weak, at
 risk, needs admin, unknown, N/A), a short state and, for those that need attention, why it
@@ -384,6 +385,9 @@ effect. Exit codes: `0` done (or already so), `1` the service is not running, th
 declined, or the change was refused, not taken by Windows or failed (the reason is printed),
 `2` invalid usage or not Windows: on Linux and macOS the checkup says what to do and changes nothing. See
 [ENDPOINT.md](ENDPOINT.md#fixes).
+
+`protect` has Windows let only programs it knows write into one more folder (Controlled folder access); `--undo` opens it again. Windows' own folders and whole drives
+are refused. Exit codes as for `fix`.
 
 ## `prohori guard`
 
@@ -660,12 +664,13 @@ See [ENDPOINT.md](ENDPOINT.md#ransomware).
 ```text
 prohori vault status [--output table|json]
 prohori vault list [--dir DIR] [--output table|json]
+prohori vault test [RUN] [--dir DIR]
 prohori vault restore RUN --to DIR [--under PATH] [--dir DIR]
 ```
 
 `status` asks the service when it last copied the folders named under `vault` in the policy. `list` and `restore` read the vault
 itself, which only administrators may do: open the terminal with "Run as administrator". `restore` writes into a new folder,
-each file below its drive letter, and replaces nothing; `--under` takes only one folder or file. Exit codes: 0; 2 when the run or
+each file below its drive letter, and replaces nothing; `--under` takes only one folder or file. `test` reads up to 200 files of a run back, compares them and writes nothing; exit code 3 when one is damaged. Exit codes: 0; 2 when the run or
 folder is wrong, the vault may not be opened, or a file could not be written; 1 without the service (`status`).
 See [ENDPOINT.md](ENDPOINT.md#the-vault).
 

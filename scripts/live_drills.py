@@ -45,6 +45,8 @@ DRILLS = {
     "decoy": Drill("S1.3", "Program that rewrites a folder", "frozen", 10),
     "in-place": Drill("S1.3", "Program that changes files in place", "whole tree frozen", 10),
     "renamed": Drill("S1.3", "Program that renames and changes files", "whole tree frozen", 10),
+    "slow": Drill("S1.3", "The same, one file a second", "whole tree frozen", 10),
+    "replaced": Drill("S1.3", "Program that leaves random files", "whole tree frozen", 10),
     "false-passwords": Drill("S5.1", "Program that opens false passwords", "alerted", 5),
     "port-sweep": Drill("S1.1", "Program that tries many ports", "frozen", 10),
     "cpu-slowed": Drill("S1.8", "Program that takes the processor", "slowed down", 60),

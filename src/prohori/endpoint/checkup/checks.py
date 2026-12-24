@@ -30,6 +30,7 @@ from prohori.endpoint.checkup.model import (
     Unreadable,
     WindowsVersion,
 )
+from prohori.endpoint.lookback.places import OPEN_PLACE
 
 HKLM = "HKLM\\"
 HKCU = "HKCU\\"
@@ -74,6 +75,8 @@ REG_DOH_POLICY = _SERVICES + "\\Dnscache\\Parameters\\DoHPolicy"
 REG_DELAY_LOCK = HKCU + "Control Panel\\Desktop\\DelayLockInterval"
 #: Set while this user has a Linux of WSL, which Docker Desktop runs in too.
 REG_WSL = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\DefaultDistribution"
+#: A copy older than this does not help much.
+BACKUP_DAYS = 14
 REG_SECURITY_LOG_SIZE = _SERVICES + "\\EventLog\\Security\\MaxSize"
 
 #: The attack surface reduction rules Microsoft calls "standard protection": they rarely get in
@@ -294,7 +297,44 @@ def _cfa(facts: Facts) -> Outcome:
     found = states.get(level) if level is not None else None
     if found is None:
         return Status.UNKNOWN, "not reported", ""
-    return found[0], found[1], ""
+    status, words = found
+    folders = facts.get("defender.folders")
+    if status is not Status.OK or not isinstance(folders, Mapping):
+        return status, words, ""
+    # Whoever may write to a program's folder may replace it, and is then allowed as well.
+    foreign = [str(app) for app in folders.get("allowed") or [] if OPEN_PLACE.match(str(app))]
+    if foreign:
+        shown = ", ".join(foreign[:3]) + (f" and {len(foreign) - 3} more" if foreign[3:] else "")
+        return (
+            Status.WEAK,
+            f"on, but programs in folders anybody may write to are let through: {shown}",
+            "Take what you do not know off the list: Windows Security > Virus & threat protection "
+            "> Ransomware protection > Allow an app through Controlled folder access.",
+        )
+    more = len(folders.get("folders") or [])
+    return status, f"on, with {more} folder(s) of your own" if more else words, ""
+
+
+def _backup(facts: Facts) -> Outcome:
+    """Whether Windows knows of a copy that ransomware on this PC cannot reach at once."""
+    found = facts.get("backup")
+    blocked = unreadable(found)
+    if blocked is not None:
+        return blocked
+    if not isinstance(found, Mapping):
+        return Status.UNKNOWN, "not reported", ""
+    days = found.get("file_history_days")
+    if isinstance(days, int) and days <= BACKUP_DAYS:
+        return Status.OK, f"File History copied your files {days} day(s) ago", ""
+    if found.get("onedrive"):
+        return (
+            Status.OK,
+            "OneDrive keeps your Desktop, Documents or Pictures, with older versions",
+            "",
+        )
+    if isinstance(days, int):
+        return Status.WEAK, f"File History last copied your files {days} days ago", ""
+    return Status.WEAK, "none that Windows knows of (another program's backup is not seen)", ""
 
 
 def _network_protection(facts: Facts) -> Outcome:
@@ -1065,6 +1105,17 @@ CHECKS: tuple[Check, ...] = (
         "Set Turn off Autoplay to All drives in Group Policy, or its registry value.",
         _autorun,
         (*REG_AUTORUN_TYPES, *REG_AUTORUN_OFF),
+    ),
+    Check(
+        "backup",
+        Area.DEVICE,
+        "A copy of your files elsewhere",
+        Risk.MEDIUM,
+        "Only a copy that is not on this PC brings everything back after ransomware, a broken "
+        "drive or a stolen PC. Prohori's vault is on the same drive and does not replace one.",
+        "Turn on File History with a USB drive (Control Panel > File History), or OneDrive's "
+        "folder backup, or copy your files to a drive that you unplug afterwards.",
+        _backup,
     ),
     Check(
         "container-limits",

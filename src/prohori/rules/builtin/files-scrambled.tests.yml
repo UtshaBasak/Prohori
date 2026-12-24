@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-RANSOM-005
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: prohori
+  event.category: file
+cases:
+  - name: the service's event alerts and names the program
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {event.action: prohori.files.scrambled, process.pid: 4242, process.executable: 'C:\Users\me\tool.exe', extra.random: 9}
+  - name: deleted files alone do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: file.deleted, process.pid: 4242, file.path: 'C:\Users\me\a.docx', repeat: 20}

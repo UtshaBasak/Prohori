@@ -37,6 +37,7 @@ HIVES = ("HKLM", "HKCU")
 SECTIONS = (
     "defender.status",
     "defender.prefs",
+    "defender.folders",
     "av.products",
     "firewall",
     "deviceguard",
@@ -171,3 +172,11 @@ def parse_wslconfig(text: str) -> dict[str, str]:
         if pattern is not None and re.fullmatch(pattern, value, re.IGNORECASE):
             found[name.casefold()] = value
     return found
+
+
+def days_since(ticks: int, now: datetime) -> int | None:
+    """Whole days since a time Windows wrote as 100-nanosecond steps from 1601."""
+    seconds = ticks / 10_000_000 - 11_644_473_600
+    if seconds <= 0:
+        return None
+    return max(0, int((now.timestamp() - seconds) // 86400))

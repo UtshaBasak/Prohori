@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-RANSOM-005
+title: A program replaces documents by unreadable files
+status: experimental
+severity: critical
+description: >-
+  One program deleted a dozen documents or pictures within a minute, and most of the new files in
+  their folders are as random as encrypted ones and begin like no known kind of file. The Prohori
+  service looks at the first 64 KB of a few of them. The alert names the program, so a playbook can
+  freeze it.
+author: Prohori
+tags: [attack.impact, attack.t1486]
+logsource: {category: file}
+names_process: true
+detection:
+  scrambled:
+    event.action: prohori.files.scrambled
+  condition: scrambled
+falsepositives:
+  - You encrypt files yourself with a program that removes the originals
+response: runbooks/files-scrambled.md

@@ -25,6 +25,9 @@ FIRST_DELAY = timedelta(minutes=10)
 class Reading:
     run: Run | None = None
     error: str = ""
+    #: How many files of the run were read back and found good, and how many were not.
+    tested: int = 0
+    damaged: int = 0
 
 
 @dataclass
@@ -50,6 +53,7 @@ class VaultWatch(Looks[Reading]):
             return
         self.last_look = self.clock()
         data = {"trigger": trigger, **reading.run.summary()}
+        data |= {"tested": reading.tested, "damaged": reading.damaged}
         self.latest = {"time": self.record(data), **data}
         if reading.run.mass_change:
             self.feed([_event(reading.run, self.last_look)])
@@ -61,7 +65,11 @@ class VaultWatch(Looks[Reading]):
 def reader(vault: Vault, settings: Callable[[], Settings]) -> Callable[[], Reading]:
     def read() -> Reading:
         chosen = settings()
-        return Reading(vault.back_up(chosen)) if chosen.folders else Reading()
+        if not chosen.folders:
+            return Reading()
+        run = vault.back_up(chosen)
+        good, damaged = vault.test(run.id)
+        return Reading(run, tested=good, damaged=len(damaged))
 
     return read
 

@@ -131,6 +131,8 @@ verified ATT&CK tags.
 | PRH-RANSOM-001 | critical | Windows' own backups or repair tools were being destroyed | a command or script that deletes Windows' copies of files or the list of backups, or switches start-up repair off (experimental, from 1.6) |
 | PRH-RANSOM-002 | critical | A program changed or deleted a decoy file | a file event on one of the hidden files that `prohori decoys place` puts among your own (experimental, from 1.6) |
 | PRH-RANSOM-003 | high | One program deleted many documents and pictures | >= 100 `file.deleted` of documents, pictures or films in users' folders by one process in 1 min, except Explorer (experimental, from 1.6) |
+| PRH-RANSOM-005 | critical | A program replaces documents by unreadable files | `prohori.files.scrambled`: one program deleted 12 documents within a minute, and most new files beside them are random (experimental, from 1.9) |
+| PRH-RANSOM-006 | high | All of Windows' shadow copies vanished at once | `prohori.shadows.gone` from the service's look every 15 minutes (experimental, from 1.9) |
 | PRH-RANSOM-004 | high | Most of your protected files changed or vanished at once | `prohori.vault.mass_change`, which the service makes when over half of at least 50 known files of the vault's folders are gone or different (experimental, from 1.6) |
 | PRH-SPREAD-001 | high | One program connected to several computers of your network | `network.connection` of one process to >= 5 distinct local addresses that answered, on ports of file sharing, remote control or administration in 5 min (experimental, from 1.6) |
 | PRH-SPREAD-002 | medium | One program connected to many ports of one computer | `network.connection` of one process to >= 10 distinct ports of one other address that answered, in 1 min (experimental, from 1.6) |
@@ -210,7 +212,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 134 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 136 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -498,8 +500,8 @@ uv run python scripts/verify_attack.py
 | T1218.011 | System Binary Proxy Execution: Rundll32 | EXEC-003 |
 | T1220 | XSL Script Processing | EXEC-003 |
 | T1485 | Data Destruction | AWS-010, RANSOM-003, WIN-013, WIN-015 |
-| T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004 |
-| T1490 | Inhibit System Recovery | RANSOM-001 |
+| T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004, RANSOM-005 |
+| T1490 | Inhibit System Recovery | RANSOM-001, RANSOM-006 |
 | T1496.001 | Compute Hijacking | C2-002, LIMIT-001 |
 | T1498.001 | Direct Network Flood | C2-004 |
 | T1499.002 | Service Exhaustion Flood | ABUSE-001 |

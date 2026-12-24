@@ -42,6 +42,7 @@ import win32security
 from prohori.endpoint.checkup.collect import VERSION_VALUES, encoded_command, split_registry_path
 from prohori.endpoint.checkup.collect import windows_version as version_from
 from prohori.endpoint.checkup.fixes import CHANGE_MARK, READ_MARKS, Kind, Setting
+from prohori.endpoint.checkup.folders import valid_folder
 from prohori.endpoint.checkup.model import WindowsVersion
 
 #: Set by the tests' autouse fixture: no unit test may change this PC's settings (R8).
@@ -306,6 +307,26 @@ class WindowsHardener:
             raise HardenError(msg)
         _powershell(f"Set-MpPreference -{_name(name)} {_ps_value(value)}")
 
+    def _folder_read(self, folder: str) -> bool | None:
+        out = _powershell(
+            "$p = Get-MpPreference; "
+            '@{ folders = @($p.ControlledFolderAccessProtectedFolders | ForEach-Object { "$_" }) } '
+            "| ConvertTo-Json -Compress"
+        )
+        names = {
+            str(name).rstrip("\\").casefold()
+            for name in json.loads(out or "{}").get("folders") or []
+        }
+        return True if folder.casefold() in names else None
+
+    def _folder_write(self, folder: str, value: object) -> None:
+        if not valid_folder(folder):
+            msg = f"not a folder Prohori protects: {folder!r}"
+            raise HardenError(msg)
+        verb = "Add" if value is True else "Remove"
+        quoted = "'" + folder.replace("'", "''") + "'"
+        _powershell(f"{verb}-MpPreference -ControlledFolderAccessProtectedFolders {quoted}")
+
     def _asr_read(self, rule: str) -> int | None:
         out = _powershell(
             "$p = Get-MpPreference; "
@@ -519,6 +540,7 @@ class WindowsHardener:
             Kind.KEY: self._key_read,
             Kind.WATCHED: self._watched_read,
             Kind.DECOYS: self._decoys_read,
+            Kind.PROTECTED_FOLDER: self._folder_read,
             Kind.NEIGHBOURS: self._neighbours_read,
         }
         return readers[setting.kind](setting.target)
@@ -537,6 +559,7 @@ class WindowsHardener:
             Kind.KEY: self._key_write,
             Kind.WATCHED: self._watched_write,
             Kind.DECOYS: self._decoys_write,
+            Kind.PROTECTED_FOLDER: self._folder_write,
             Kind.NEIGHBOURS: self._neighbours_write,
         }
         writers[setting.kind](setting.target, value)

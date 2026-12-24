@@ -277,6 +277,25 @@ class Vault:
             if blob.name not in named:
                 blob.unlink(missing_ok=True)
 
+    def test(self, run_id: str, count: int = 20) -> tuple[int, list[str]]:
+        """Whether files of a run could be restored: some are read from the vault and compared with
+        what was copied. Returns how many were good, and the paths of the damaged ones."""
+        files = list(self.get(run_id).files.items())
+        chosen = secrets.SystemRandom().sample(files, min(count, len(files)))
+        damaged = [path for path, (sha, size, _) in chosen if not self._good(sha, size)]
+        return len(chosen) - len(damaged), damaged
+
+    def _good(self, sha: str, size: int) -> bool:
+        digest, length = hashlib.sha256(), 0
+        try:
+            with self._blob(sha).open("rb") as file:
+                while block := file.read(1 << 20):
+                    digest.update(block)
+                    length += len(block)
+        except OSError:
+            return False
+        return digest.hexdigest() == sha and length == size
+
     # ------------------------------------------------------------------ putting back
 
     def restore(self, run_id: str, to: Path, under: str = "") -> tuple[int, list[str]]:

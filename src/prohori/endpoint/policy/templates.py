@@ -72,7 +72,7 @@ BOOKS: tuple[Book, ...] = (
     Book(
         "ransomware",
         "a program that destroys files or backups",
-        ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-003"),
+        ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-003", "PRH-RANSOM-005"),
         (_FREEZE_ALL, _OFFLINE),
         ttl="1h",
     ),

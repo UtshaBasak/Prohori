@@ -14,6 +14,7 @@ not undo, so it is not offered.
 import re
 
 from prohori.endpoint import credentials, decoys, neighbours
+from prohori.endpoint.checkup import folders
 from prohori.endpoint.checkup.fixes import FIXES, Fix, Kind, Setting
 
 PREFIX = "extension"
@@ -89,5 +90,7 @@ def find_fix(fix_id: str) -> Fix | None:
         return credentials.watch_fix()
     if fix_id == decoys.FIX_ID:
         return decoys.watch_fix()
+    if (folder := folders.parse(fix_id)) is not None:
+        return folder
     block = parse_block_id(fix_id)
     return _block(*block) if block is not None else None

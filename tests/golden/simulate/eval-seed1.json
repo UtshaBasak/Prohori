@@ -86,6 +86,8 @@
     "PRH-RANSOM-002",
     "PRH-RANSOM-003",
     "PRH-RANSOM-004",
+    "PRH-RANSOM-005",
+    "PRH-RANSOM-006",
     "PRH-SELF-002",
     "PRH-SELF-003",
     "PRH-SELF-004",
@@ -926,6 +928,24 @@
           "recall": null
         },
         "PRH-RANSOM-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-RANSOM-005": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-RANSOM-006": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2251,6 +2271,24 @@
           "recall": null
         },
         "PRH-RANSOM-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-RANSOM-005": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-RANSOM-006": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -3595,6 +3633,24 @@
           "recall": null
         },
         "PRH-RANSOM-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-RANSOM-005": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-RANSOM-006": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,

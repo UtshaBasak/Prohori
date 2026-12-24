@@ -22,6 +22,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Ransomware shield, second part** (ADR-0160): decoys with ordinary names, and Windows' own file auditing on them, so that a program that changes files in place is
   noticed too. The new action `suspend_process_tree` freezes the program with everything that belongs to it; the level `protect` uses it.
 - **False passwords and keys** (`prohori decoys place`) where thieves look. Opening one is PRH-SPY-005 (high). `prohori decoys refresh` renews all decoys.
+- **Unreadable files are noticed** (ADR-0161): PRH-RANSOM-005 (critical) when a program replaces documents by files as random as encrypted ones, and PRH-RANSOM-006
+  (high) when all of Windows' shadow copies vanish, in whatever way.
+- `prohori checkup protect FOLDER` adds a folder to those Windows itself keeps closed. The checkup says whether there is a backup, and which programs from open
+  folders are let into the closed ones: 33 checks on Windows.
+- The vault is tried after every run, and `prohori vault test` does it on request.
 - **Limits for a guarded agent** (ADR-0158): `guard.budget` in the policy pauses a session after so many changing calls or tokens.
 - **A second folder for the audit log's signed state** (`audit: {copy_to: ...}`), on another disk or synced; the daily check compares with it.
 - `prohori service look-now` has the service take its regular looks at once.

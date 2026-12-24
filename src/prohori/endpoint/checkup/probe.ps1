@@ -63,6 +63,16 @@ Read-Section 'defender.prefs' {
     }
 }
 
+Read-Section 'defender.folders' {
+    $p = Get-MpPreference
+    $apps = @($p.ControlledFolderAccessAllowedApplications | Where-Object { $_ } | ForEach-Object { "$_" })
+    if ($apps -match 'administrator') { throw [UnauthorizedAccessException]::new('needs administrator') }
+    @{
+        allowed = @($apps | Select-Object -First 200)
+        folders = @($p.ControlledFolderAccessProtectedFolders | Where-Object { $_ } | ForEach-Object { "$_" })
+    }
+}
+
 Read-Section 'av.products' {
     @{ names = @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName AntiVirusProduct |
         ForEach-Object { "$($_.displayName)" }) }

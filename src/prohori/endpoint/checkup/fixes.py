@@ -66,6 +66,8 @@ class Kind(StrEnum):
     #: a file or folder: its own audit entries as text (``""`` for none), ``None`` when it does not
     #: exist. Prohori adds one entry and takes back exactly that.
     WATCHED = "watched"
+    #: a folder on Controlled folder access' own list of protected ones; ``True`` or ``None``.
+    PROTECTED_FOLDER = "protected_folder"
     #: every decoy file of the user: ``True`` when each has the mark, ``False`` when one lacks it,
     #: ``None`` when there are none.
     DECOYS = "decoys"

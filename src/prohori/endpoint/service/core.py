@@ -103,6 +103,7 @@ from prohori.endpoint.service import (
     netwatch,
     selfwatch,
     sensewatch,
+    shadowwatch,
     startupwatch,
     trust,
     vaultwatch,
@@ -131,8 +132,11 @@ from prohori.endpoint.service.protocol import (
 )
 from prohori.endpoint.service.quotawatch import QuotaWatch
 from prohori.endpoint.service.remote import Remote
+from prohori.endpoint.service.scramblewatch import ScrambleWatch
 from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.endpoint.service.sensewatch import SenseWatch
+from prohori.endpoint.service.shadowwatch import Reader as ShadowReader
+from prohori.endpoint.service.shadowwatch import ShadowWatch
 from prohori.endpoint.service.startupwatch import StartupWatch
 from prohori.endpoint.service.trust import TrustWatch
 from prohori.endpoint.service.vaultwatch import VaultWatch
@@ -223,6 +227,7 @@ AnyLooks = (
     | BootWatch
     | DriverWatch
     | DeviceWatch
+    | ShadowWatch
 )
 
 
@@ -262,6 +267,7 @@ class ServiceCore:
         screen: Show | None = None,
         notify_file: Path | None = None,
         decoys: Callable[[], Mapping[str, DecoyKind]] | None = None,
+        shadows: ShadowReader | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -387,6 +393,14 @@ class ServiceCore:
         self.decoy_watch: DecoyWatch | None = None
         if decoys is not None:
             self.decoy_watch = DecoyWatch(decoys, machine.now, frozenset({os.getpid()}))
+        #: Documents replaced by random files, and Windows' shadow copies (step 83b).
+        self.scramble_watch = ScrambleWatch(self.feed, self.lock, machine.now)
+        self.shadow_watch: ShadowWatch | None = None
+        if shadows is not None:
+            self.shadow_watch = ShadowWatch(
+                shadows, self._record_shadows, self.feed, self.lock, machine.now
+            )
+            self.shadow_watch.load(read_records(audit.directory))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
         #: Alerts that belong together (step 74a).
@@ -535,6 +549,9 @@ class ServiceCore:
     def _record_self(self, data: dict[str, Any]) -> str:
         return self.audit.append(selfwatch.RECORD_KIND, data).time
 
+    def _record_shadows(self, data: dict[str, Any]) -> str:
+        return self.audit.append(shadowwatch.RECORD_KIND, data).time
+
     def _record_devices(self, data: dict[str, Any]) -> str:
         return self.audit.append(devicewatch.RECORD_KIND, data).time
 
@@ -574,6 +591,7 @@ class ServiceCore:
             self.boot_watch,
             self.driver_watch,
             self.device_watch,
+            self.shadow_watch,
         )
         return tuple(runs for runs in every if runs is not None)
 
@@ -704,6 +722,8 @@ class ServiceCore:
             self.driver_watch.tick(now)
         if self.device_watch is not None:
             self.device_watch.tick(now)
+        if self.shadow_watch is not None:
+            self.shadow_watch.tick(now)
         if self.startup_watch is not None:
             self.startup_watch.tick(now)
         self.save_stories()
@@ -790,6 +810,7 @@ class ServiceCore:
         if self.beacons is not None:
             events = self.beacons.feed(events)
         self.stories.observe(events)
+        self.scramble_watch.observe(events)
         alerted = False
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):

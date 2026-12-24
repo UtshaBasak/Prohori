@@ -45,6 +45,7 @@ import win32security
 from prohori.endpoint.checkup.checks import registry_values
 from prohori.endpoint.checkup.collect import (
     VERSION_VALUES,
+    days_since,
     encoded_command,
     facts_from_probe,
     parse_probe_output,
@@ -234,6 +235,21 @@ def wsl_limits(user_sid: str | None) -> dict[str, str] | Unreadable:
     return parse_wslconfig(text)
 
 
+_HISTORY = r"HKCU\Software\Microsoft\Windows\CurrentVersion\FileHistory\ProtectedUpToTime"
+_ONEDRIVE = r"HKCU\Software\Microsoft\OneDrive\Accounts"
+
+
+def backups(user_sid: str | None, now: datetime) -> dict[str, Any]:
+    """What Windows' File History and OneDrive's folder backup say about this user's files."""
+    accounts = [rf"{_ONEDRIVE}\{name}\KfmFoldersProtectedNow" for name in ("Personal", "Business1")]
+    found = read_registry([_HISTORY, *accounts], user_sid=user_sid)
+    ticks = found.get(_HISTORY)
+    return {
+        "file_history_days": days_since(ticks, now) if isinstance(ticks, int) else None,
+        "onedrive": any(isinstance(v, int) and v > 0 for v in (found.get(a) for a in accounts)),
+    }
+
+
 def _administrators_sid() -> Any:  # noqa: ANN401 - a PySID
     return win32security.CreateWellKnownSid(win32security.WinBuiltinAdministratorsSid, None)
 
@@ -326,6 +342,7 @@ def collect(*, now: datetime | None = None, user_sid: str | None = None) -> Fact
     values["dma"] = kernel_dma()
     values["sleep.sign_in"] = sign_in_after_sleep()
     values["wsl.limits"] = wsl_limits(user_sid)
+    values["backup"] = backups(user_sid, now)
     values["user.is_admin"] = user_is_admin(user_sid)
     values["doh.interfaces"] = doh_servers()
     values["audit.process_creation"] = process_creation_audit(elevated)

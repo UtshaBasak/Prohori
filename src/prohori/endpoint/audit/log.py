@@ -62,6 +62,7 @@ KINDS = frozenset(
         "downloads",
         "programs",
         "vault",
+        "shadows",
         "startup",
         "senses",
         "network",
