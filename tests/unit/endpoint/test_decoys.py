@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from prohori.cli import decoys as decoys_cli
 from prohori.cli.app import app
 from prohori.endpoint import decoys
 from prohori.endpoint.decoys import NAMES, State
@@ -58,8 +59,13 @@ def test_a_failed_placing_leaves_no_draft(tmp_path: Path, monkeypatch: pytest.Mo
     assert list(tmp_path.iterdir()) == []
 
 
-def test_the_commands(tmp_path: Path) -> None:
+def test_the_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     option = ["--folder", str(tmp_path)]
+    monkeypatch.setattr(decoys_cli, "on_windows", lambda: False)
+    refused = runner.invoke(app, ["decoys", "place", *option])
+    assert refused.exit_code == 2
+    assert list(tmp_path.iterdir()) == []  # nobody would watch them there
+    monkeypatch.setattr(decoys_cli, "on_windows", lambda: True)
     assert runner.invoke(app, ["decoys", "place", *option]).exit_code == 0
     listed = runner.invoke(app, ["decoys", "list", *option, "--output", "json"])
     assert listed.exit_code == 0, listed.output
