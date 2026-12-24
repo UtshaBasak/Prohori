@@ -10,6 +10,7 @@ happened on this PC is not for whoever is signed in just then.
 
 import ctypes
 import sys
+import time
 from ctypes import wintypes
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
@@ -74,11 +75,15 @@ def send(session: int, title: str, text: str, seconds: int) -> Shown:
     def size(value: str) -> int:
         return len(value.encode("utf-16-le"))
 
+    began = time.monotonic()
     # ctypes gives other threads the interpreter while Windows waits for the user.
     sent = call(None, session, title, size(title), text, size(text), STYLE, seconds, answer, True)
     if not sent:
         return Shown.FAILED
-    return Shown.UNREAD if answer.value == IDTIMEOUT else Shown.READ
+    # With OK as the only button Windows answers "OK" when the time is up, so the clock decides
+    # (measured on GitHub's Windows, 2026-12-25).
+    in_time = time.monotonic() - began < seconds - 0.1
+    return Shown.READ if in_time and answer.value != IDTIMEOUT else Shown.UNREAD
 
 
 def for_user(sid: str | None) -> Show:

@@ -206,6 +206,8 @@ def test_the_user_is_told_on_the_desktop(tmp_path: Path) -> None:
     finally:
         desktop.terminate()
         desktop.wait(timeout=10)
+        if desktop.stdout is not None:
+            desktop.stdout.close()
         told.unlink(missing_ok=True)
         _run("loginctl", "disable-linger", USER)
 
