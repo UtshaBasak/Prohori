@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-RANSOM-002
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: file
+  event.action: file.deleted
+  process.name: tool.exe
+cases:
+  - name: a deleted decoy alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: tool.exe}]}
+    events:
+      - {process.pid: 4242, file.path: 'C:\Users\me\Documents\!prohori-decoy.docx', file.name: '!prohori-decoy.docx'}
+
+  - name: a rewritten decoy and an encrypted copy beside it alert
+    expect: {alerts: 2}
+    events:
+      - {event.action: file.created, file.name: zz-prohori-decoy.jpg}
+      - {event.action: file.created, file.name: '!prohori-decoy.docx.locked'}
+
+  - name: other files do not alert
+    expect: {alerts: 0}
+    events:
+      - {file.name: holiday.jpg}
+      - {event.action: file.created, file.name: report.docx}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>26</EventID><TimeCreated SystemTime="2026-12-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-12-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Users\me\tool.exe</Data><Data Name="TargetFilename">C:\Users\me\Desktop\zz-prohori-decoy.jpg</Data><Data Name="User">CORP\amina</Data></EventData></Event>'

@@ -1,4 +1,4 @@
-                                            Rules (86)
+                                            Rules (88)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -211,6 +211,11 @@
 | PRH-RANSOM-001 | critical | experimental | Windows' own backups or   | attack.impact,           |
 |                |          |              | repair tools were being   | attack.t1490             |
 |                |          |              | destroyed                 |                          |
+| PRH-RANSOM-002 | critical | experimental | A program changed or      | attack.impact,           |
+|                |          |              | deleted a decoy file      | attack.t1486             |
+| PRH-RANSOM-003 | high     | experimental | One program deleted many  | attack.impact,           |
+|                |          |              | documents and pictures    | attack.t1485,            |
+|                |          |              |                           | attack.t1486             |
 | PRH-SESS-001   | high     | stable       | Refresh-token reuse       | attack.credential_access |
 |                |          |              | detected                  | ,                        |
 |                |          |              |                           | attack.lateral_movement, |

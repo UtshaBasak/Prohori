@@ -841,3 +841,71 @@ def test_an_unsigned_program_is_held_set_aside_and_put_back(with_sysmon: Setup) 
         helper.wait(timeout=30)
         _reload(old_policy)
         shutil.rmtree(folder, ignore_errors=True)
+
+
+RANSOM_POLICY = HOLD_POLICY.replace("PRH-WIN-018", "PRH-RANSOM-002")
+#: A harmless stand-in: it writes reversed copies of dummy files it finds in its own test folder and
+#: deletes the originals, slowly, in the order of their names.
+REWRITER = """
+import pathlib, time
+for path in sorted(pathlib.Path("files").iterdir()):
+    path.with_name(path.name + ".rewritten").write_bytes(path.read_bytes()[::-1])
+    path.unlink()
+    time.sleep(0.05)
+pathlib.Path("done.txt").write_text("all", encoding="utf-8")
+"""
+
+
+def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Setup) -> None:
+    """Step 64b: a helper that rewrites dummy files is suspended soon after it touched a decoy."""
+    import psutil
+
+    from prohori.endpoint import decoys
+
+    # The name must not hold the decoys' marker, or creating the folder is an alert itself.
+    folder = Path.home() / f"prohori-rewrite-live-{os.getpid()}"
+    files = folder / "files"
+    files.mkdir(parents=True)
+    (folder / "rewrite.py").write_text(REWRITER, encoding="utf-8")
+    for number in range(300):
+        (files / f"file-{number:03d}.txt").write_text("dummy", encoding="utf-8")
+
+    def alerts() -> list[dict[str, Any]]:
+        return [r["data"] for r in _records("alert") if r["data"]["rule"] == "PRH-RANSOM-002"]
+
+    before = len(alerts())
+    decoys.place(files)
+    decoys.remove(files)
+    decoys.place(files)
+    time.sleep(5)
+    assert len(alerts()) == before, "placing or removing the decoys raised an alert"
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(RANSOM_POLICY)
+    began = time.monotonic()
+    helper = subprocess.Popen([sys.executable, "rewrite.py"], cwd=folder)
+    tree = [psutil.Process(helper.pid)]
+    try:
+
+        def frozen() -> bool:
+            tree[1:] = tree[0].children(recursive=True)
+            return any(p.status() == psutil.STATUS_STOPPED for p in tree)
+
+        _wait_for(frozen, seconds=60)
+        print(f"frozen {time.monotonic() - began:.2f} s after the helper's start")
+        time.sleep(3)
+        lost = len(list(files.glob("file-*.rewritten")))
+        print(f"rewritten before the freeze: {lost} of 300")
+        assert not (folder / "done.txt").exists()
+        assert lost < 300
+        assert decoys.state(files / decoys.NAMES[0]) is decoys.State.MISSING
+    finally:
+        for process in reversed(tree):
+            with contextlib.suppress(psutil.Error):
+                process.kill()
+        helper.wait(timeout=30)
+        _reload(old_policy)
+        shutil.rmtree(folder, ignore_errors=True)

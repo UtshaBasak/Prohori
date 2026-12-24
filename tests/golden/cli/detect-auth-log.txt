@@ -15,6 +15,6 @@
 | parser       | auth_log |
 | events       |       32 |
 | parse errors |        0 |
-| rules        |       86 |
+| rules        |       88 |
 | alerts       |        1 |
 +--------------+----------+

@@ -40,6 +40,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url check URL...`](#prohori-url) | Is this link what it seems? Offline, without opening it |
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
+| [`prohori decoys place` / `list` / `remove`](#prohori-decoys) | Hidden decoy files that give ransomware away |
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
 | [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
@@ -150,7 +151,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 86 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 88 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -584,6 +585,19 @@ needs a closer look, `3` something does, `2` an address that cannot be read.
 
 `message` reads a saved e-mail (`.eml`), page or text, `-` for standard input, and looks at its sender, links,
 attachments' names and words. The exit codes are the same. See [ENDPOINT.md](ENDPOINT.md#links).
+
+## `prohori decoys`
+
+```text
+prohori decoys place [--folder DIR]...
+prohori decoys list [--folder DIR]... [--output table|json]
+prohori decoys remove [--folder DIR]...
+```
+
+Puts two small hidden files into your Desktop, Documents and Pictures, or into the folders you name, tells whether they are
+untouched, and takes them away again. No administrator rights are needed. An existing file is never replaced, and `remove`
+keeps a decoy that was changed. Exit codes: 0; 2 when a folder does not exist or Windows refused; 3 when `list` finds a changed
+one. What notices a touch is the Prohori service with Sysmon ([ENDPOINT.md](ENDPOINT.md#ransomware)).
 
 ## `prohori downloads`
 

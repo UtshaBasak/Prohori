@@ -122,6 +122,8 @@ verified ATT&CK tags.
 | PRH-INJ-001 | high | A program ran its code inside another program | a remote thread (Sysmon 8) in a browser, Explorer or a sign-in process, or one that loads a library (experimental, from 1.6) |
 | PRH-DRV-001 | high | Windows loaded a driver without a valid signature | `driver.loaded` (Sysmon 6) unsigned or with a withdrawn signature (experimental, from 1.6) |
 | PRH-RANSOM-001 | critical | Windows' own backups or repair tools were being destroyed | a command or script that deletes Windows' copies of files or the list of backups, or switches start-up repair off (experimental, from 1.6) |
+| PRH-RANSOM-002 | critical | A program changed or deleted a decoy file | a file event on one of the hidden files that `prohori decoys place` puts among your own (experimental, from 1.6) |
+| PRH-RANSOM-003 | high | One program deleted many documents and pictures | >= 100 `file.deleted` of documents, pictures or films in users' folders by one process in 1 min, except Explorer (experimental, from 1.6) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -162,7 +164,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 86 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 88 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -283,7 +285,8 @@ but the driver rule name their process. They are `experimental`: their false ala
 ### Ransomware rules (from 1.6)
 
 PRH-RANSOM-001 sees the step before the encryption (ADR-0121). It is `critical`, since the files are next. A program that
-deletes the copies through Windows' own interface, without a command, is not seen.
+deletes the copies through Windows' own interface, without a command, is not seen. PRH-RANSOM-002 and PRH-RANSOM-003 see the
+encryption itself, by a touched decoy or many deleted originals (ADR-0122); both need Sysmon with Prohori's configuration.
 
 ### AWS rules (since 1.2)
 

@@ -20,6 +20,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (a driver without a valid signature). They need Sysmon; apply its new configuration with `prohori service sysmon --install`.
 - The service judges each program at its first start from a place (ADR-0120): PRH-WIN-019 for one that nobody vouches for,
   PRH-WIN-020 for one that pretends to be a part of Windows. A playbook can freeze it until you let it run or set it aside.
+- `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a
+  program touches one, PRH-RANSOM-003 when one program deletes many documents or pictures. Both need Sysmon with the new
+  configuration.
 - PRH-RANSOM-001 (ADR-0121): Windows' own backups or repair tools being destroyed, which ransomware does before it
   encrypts files.
 - Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
