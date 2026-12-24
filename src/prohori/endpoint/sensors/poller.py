@@ -42,6 +42,8 @@ class ProcessInfo:
     command_line: str | None = None
     parent: int | None = None
     user: str | None = None
+    parent_name: str | None = None
+    parent_executable: str | None = None
 
 
 Snapshot = Callable[[], Iterable[ProcessInfo]]
@@ -72,6 +74,53 @@ def psutil_snapshot() -> list[ProcessInfo]:
     return found
 
 
+def created_event(process: ProcessInfo, now: datetime, host: str, log_source: str) -> Event:
+    """The ``process.created`` event of a process seen at ``now``."""
+    started = datetime.fromtimestamp(process.started, tz=UTC)
+    user, domain = split_user(process.user)
+    parent = {
+        k: v
+        for k, v in {
+            "pid": process.parent,
+            "name": process.parent_name,
+            "executable": process.parent_executable,
+        }.items()
+        if v is not None
+    }
+    raw = json.dumps(
+        {
+            "pid": process.pid,
+            "started": started.isoformat(),
+            "executable": process.executable,
+            "command_line": process.command_line,
+            "parent": process.parent,
+        }
+    )
+    return Event.model_validate(
+        {
+            "id": event_id(log_source, now, raw, f"poll:{process.pid}:{process.started}"),
+            "timestamp": now,
+            "log_source": log_source,
+            "event": {"action": "process.created", "category": "process", "outcome": "success"},
+            "user": {"name": user},
+            "host": host,
+            "process": {
+                "pid": process.pid,
+                "name": process.name or base_name(process.executable),
+                "executable": process.executable,
+                "command_line": process.command_line,
+                "parent": parent or None,
+            },
+            "raw": raw,
+            "extra": {
+                k: v
+                for k, v in {"started": started.isoformat(), "user_domain": domain}.items()
+                if v is not None
+            },
+        }
+    )
+
+
 class ProcessPoller:
     """Turns successive process lists into ``process.created`` events for new processes."""
 
@@ -94,40 +143,4 @@ class ProcessPoller:
         if len(new) > MAX_NEW:
             self.cut += len(new) - MAX_NEW
             new = new[:MAX_NEW]
-        return [self._event(p, now) for p in new]
-
-    def _event(self, process: ProcessInfo, now: datetime) -> Event:
-        started = datetime.fromtimestamp(process.started, tz=UTC)
-        user, domain = split_user(process.user)
-        raw = json.dumps(
-            {
-                "pid": process.pid,
-                "started": started.isoformat(),
-                "executable": process.executable,
-                "command_line": process.command_line,
-                "parent": process.parent,
-            }
-        )
-        return Event.model_validate(
-            {
-                "id": event_id(LOG_SOURCE, now, raw, f"poll:{process.pid}:{process.started}"),
-                "timestamp": now,
-                "log_source": LOG_SOURCE,
-                "event": {"action": "process.created", "category": "process", "outcome": "success"},
-                "user": {"name": user},
-                "host": self.host,
-                "process": {
-                    "pid": process.pid,
-                    "name": process.name or base_name(process.executable),
-                    "executable": process.executable,
-                    "command_line": process.command_line,
-                    "parent": {"pid": process.parent} if process.parent is not None else None,
-                },
-                "raw": raw,
-                "extra": {
-                    k: v
-                    for k, v in {"started": started.isoformat(), "user_domain": domain}.items()
-                    if v is not None
-                },
-            }
-        )
+        return [created_event(p, now, self.host, LOG_SOURCE) for p in new]

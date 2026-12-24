@@ -5761,3 +5761,26 @@ users.
 
 **Consequences.** Tried on GitHub's Ubuntu only. A file with a second name (hard link) is not quarantined. After the quarantine a file has a new
 inode, and extended attributes other than the note are lost.
+
+## ADR-0148: What happens on a Linux PC, live (step 77, part B)
+
+**Context.** The rules need program starts and sign-ins as they happen. Linux has several ways: the audit system, eBPF, fanotify, the process
+connector, and the logs.
+
+**Decision.**
+
+- **Program starts from the process connector.** The kernel tells every `exec` on a socket, on every distribution, without a rule to set, a package
+  to install or a log that grows. The audit system would need rules of ours beside those of others and writes much more; eBPF would need a
+  compiler or a build for each kernel.
+- **Name, command line and parent are read from `/proc` at once.** That is the price: a program that ends within a moment is missed. On GitHub's
+  machine 96 of 100 programs that end at once were seen (one run).
+- **Sign-ins from the journal through `journalctl --follow`.** It has the same format everywhere and can go on after a restart from the last time
+  read. The mapping is the one for exported journals.
+- **Only entries root wrote, or the system's `sudo` and `su`.** Any user can log a "failed password" under the name of sshd. With a playbook that
+  blocks addresses, that would cut off whoever they like. The journal itself notes who wrote an entry.
+- **The hub stays the same.** It gets the parser and the channel that tells of starts as parameters. If the connector cannot be used, listing the
+  processes once a second takes over, as on Windows.
+
+**Consequences.** On GitHub's Ubuntu a start reached the rules after 0.30 s (median of 20, p95 0.31 s), nearly all of it the hold that puts events
+in order. Needs root. In a container the kernel does not tell of processes. Network connections, DNS and file changes are not seen on
+Linux yet, so the rules about them stay silent.
