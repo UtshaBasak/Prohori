@@ -7,7 +7,6 @@ removed when it ends, released, never for runtime-hosted agents.
 Addresses are documentation ranges; nothing here resolves a real name.
 """
 
-import sys
 import threading
 from collections.abc import Iterator
 from datetime import timedelta
@@ -408,16 +407,13 @@ def test_left_rules_are_removed_without_the_service() -> None:
         )
     assert remove_left_rules(machine) == 2
     assert [r.name for r in machine.firewall_rules()] == ["Prohori act-1 out"]
-    if sys.platform == "win32":
-        from prohori.endpoint.service.installer import _agent_rules_removed
+    from prohori.endpoint.service.control import _agent_rules_removed
 
-        assert _agent_rules_removed(machine) == []
-        machine.add_firewall_rule(
-            FirewallRule(
-                f"{RULE_PREFIX}x", Direction.OUTBOUND, expires, remote_address="198.51.100.1"
-            )
-        )
-        assert _agent_rules_removed(machine)[0]["detail"] == "removed 1 agent rules"
+    assert _agent_rules_removed(machine) == []
+    machine.add_firewall_rule(
+        FirewallRule(f"{RULE_PREFIX}x", Direction.OUTBOUND, expires, remote_address="198.51.100.1")
+    )
+    assert _agent_rules_removed(machine)[0]["detail"] == "removed 1 agent rules"
 
 
 def test_the_built_in_wildcards_stand_for_known_names() -> None:

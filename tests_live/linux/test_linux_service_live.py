@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The Prohori service under a real systemd (a disposable GitHub machine only; see ``conftest.py``):
+installed from an environment of root that the workflow made, asked, killed and removed again. The
+tests build on each other and run in order."""
+
+import contextlib
+import json
+import os
+import statistics
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import pytest
+
+from prohori.endpoint.os.linux import LinuxOS
+from prohori.endpoint.service.layout import LINUX_LAYOUT
+from prohori.endpoint.service.linux import SOCKET_FILE, UNIT, UNIT_FILE, SocketClient, query
+from tests_live.linux.conftest import LIVE
+
+if not LIVE:  # a second guard, should the collection rule ever change
+    pytest.skip("live Linux tests run only on GitHub machines", allow_module_level=True)
+
+#: The command in the environment that belongs to root.
+PROHORI = os.environ.get("PROHORI_ROOT_COMMAND", "")
+USER = os.environ.get("SUDO_USER", "")
+P95_LIMIT = 1.5
+POLICY = """version: 1
+mode: enforce
+playbooks:
+  - id: freeze-miners
+    when: {rule: PRH-C2-002}
+    do: [suspend_process]
+    mode: enforce
+"""
+
+
+def _run(*args: str, ok: bool = True) -> str:
+    # The installed command must not see this test's source folder: it belongs to a user.
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH" or args[0] == sys.executable}
+    done = subprocess.run(args, capture_output=True, text=True, timeout=45, check=False, env=env)
+    print("$", " ".join(args), "->", done.returncode, done.stdout, done.stderr)
+    assert (done.returncode == 0) is ok, done.stdout + done.stderr
+    return done.stdout + done.stderr
+
+
+def _wait(done: Callable[[], bool], what: str, within: float = 30) -> None:
+    deadline = time.monotonic() + within
+    while not done():
+        assert time.monotonic() < deadline, what
+        time.sleep(0.05)
+
+
+def _answers() -> bool:
+    try:
+        return SocketClient().send("ping").ok
+    except Exception:
+        return False
+
+
+@pytest.fixture(scope="module", autouse=True)
+def service() -> Iterator[None]:
+    assert PROHORI, "the workflow names the command"
+    assert not UNIT_FILE.exists()
+    yield
+    journal = subprocess.run(
+        ["journalctl", "-u", UNIT, "--no-pager", "-n", "40"], capture_output=True, text=True
+    )
+    print(journal.stdout)
+    if UNIT_FILE.exists():  # a test failed on the way
+        subprocess.run([PROHORI, "service", "uninstall", "--yes", "--remove-data"])
+
+
+def test_code_a_user_can_change_is_refused() -> None:
+    said = _run(sys.executable, "-m", "prohori", "service", "install", "--yes", ok=False)
+    assert "its code must be root's" in said
+    assert not UNIT_FILE.exists()
+
+
+def test_it_is_installed_and_answers_root_and_the_user_only() -> None:
+    _run(PROHORI, "service", "install", "--yes")
+    assert "installed" in _run(PROHORI, "service", "install", "--yes", ok=False)
+    status = json.loads(_run(PROHORI, "service", "status", "-f", "json"))
+    assert status["mode"] == "observe"
+    states = {c["name"]: c["state"] for c in status["sensors"]["channels"]}
+    assert states["process starts"] in {"reading", "starting"}
+    assert "running" in _run("sudo", "-u", USER, PROHORI, "service", "status")
+    assert "answers root" in _run("sudo", "-u", "nobody", PROHORI, "service", "status", ok=False)
+    assert "needs root" in _run("sudo", "-u", USER, PROHORI, "service", "stop", "--yes", ok=False)
+
+
+def test_the_folders_are_closed_to_users() -> None:
+    _run("sudo", "-u", USER, "ls", str(LINUX_LAYOUT.audit_dir), ok=False)
+    _run("sudo", "-u", USER, "cat", str(LINUX_LAYOUT.key_file), ok=False)
+
+
+@contextlib.contextmanager
+def _harmless_match() -> "Iterator[subprocess.Popen[bytes]]":
+    """A sleeping shell whose command line looks to PRH-C2-002 like a miner's. It is killed in any
+    case: nobody could wait for a frozen program to end."""
+    process = subprocess.Popen(["/bin/sh", "-c", "sleep 60; : miner --algo=kawpow"])
+    try:
+        yield process
+    finally:
+        process.kill()
+        process.wait(timeout=10)
+
+
+def _actions() -> list[dict[str, Any]]:
+    answer = SocketClient().send("actions")
+    assert answer.ok, answer.message
+    return list(answer.result or [])
+
+
+def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
+    LINUX_LAYOUT.policy_file.write_text(POLICY, encoding="utf-8")
+    _run("systemctl", "restart", UNIT)
+    _wait(_answers, "the service did not come back")
+    _wait(
+        lambda: "reading" in str(SocketClient().send("status").result["sensors"]["channels"][0]),
+        "program starts are not read",
+    )
+    time.sleep(1)
+    machine, took = LinuxOS(), []
+    for _ in range(5):
+        begun = time.monotonic()
+        with _harmless_match() as process:
+            pid = process.pid
+
+            def frozen(pid: int = pid) -> bool:
+                entry = machine.process(pid)
+                return entry is not None and entry.suspended
+
+            _wait(frozen, "the program was not frozen", within=10)
+            took.append(time.monotonic() - begun)
+            _wait(lambda: len(_actions()) == 1, "the action is not listed")
+            action = _actions()[0]["id"]
+            _run("sudo", "-u", USER, PROHORI, "respond", "undo", action, ok=False)
+            assert frozen()
+            _run(PROHORI, "respond", "undo", action)
+            assert not frozen()
+    print(f"start to frozen: median {statistics.median(took):.3f} s, max {max(took):.3f} s, n 5")
+    assert max(took) < P95_LIMIT
+
+
+def test_it_comes_back_after_being_killed() -> None:
+    before = str(query().pid)
+    _run("kill", "-9", before)
+    _wait(lambda: query().pid not in {0, int(before)}, "systemd did not start it again")
+    _wait(_answers, "the service did not come back")
+    rules = [a["rule"] for a in SocketClient().send("alerts").result]
+    assert "PRH-SELF-001" in rules, rules  # ended while the PC ran on
+
+
+def test_uninstall_lets_go_of_what_it_holds_and_keeps_the_log() -> None:
+    machine = LinuxOS()
+    time.sleep(1)
+    with _harmless_match() as process:
+        _wait(lambda: len(_actions()) == 1, "the program was not frozen")
+        _run(PROHORI, "service", "uninstall", "--yes")
+        entry = machine.process(process.pid)
+        assert entry is not None
+        assert not entry.suspended
+    assert not UNIT_FILE.exists()
+    assert not SOCKET_FILE.exists()
+    assert LINUX_LAYOUT.audit_dir.is_dir()
+    _run(PROHORI, "audit", "verify", "--dir", str(LINUX_LAYOUT.audit_dir))
+
+
+def test_uninstall_with_the_data() -> None:
+    _run(PROHORI, "service", "install", "--yes", "--no-start")
+    _run(PROHORI, "service", "uninstall", "--yes", "--remove-data")
+    assert not LINUX_LAYOUT.data_dir.exists()

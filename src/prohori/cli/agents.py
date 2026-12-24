@@ -44,7 +44,7 @@ from prohori.endpoint.guard.registry import Registry
 from prohori.endpoint.guard.sessionlog import SessionLog
 from prohori.endpoint.guard.snapshot import Outcome, SnapshotStore
 from prohori.endpoint.guard.staging import Store
-from prohori.endpoint.os.windows import Completed
+from prohori.endpoint.os.local import Completed
 from prohori.parsers import sanitize
 
 if TYPE_CHECKING:

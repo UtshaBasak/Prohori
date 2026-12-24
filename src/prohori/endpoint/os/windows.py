@@ -43,7 +43,6 @@ from prohori.endpoint.os.base import (
     PathError,
     Priority,
 )
-from prohori.endpoint.os.local import Completed as Completed
 from prohori.endpoint.os.local import LocalOS, Runner, run_command
 from prohori.endpoint.os.local import RealMachineBlockedError as RealMachineBlockedError
 

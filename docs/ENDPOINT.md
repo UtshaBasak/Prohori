@@ -3117,7 +3117,25 @@ policy and its log belong to the administrators. Malware with administrator righ
 
 ## Linux
 
-> Being built in step 77. Today the parts that act work on Linux; the service that watches does not yet, so nothing happens by itself.
+> New and being built in step 77: tried on GitHub's Ubuntu machines only. Needs systemd and, to block addresses, nftables.
+
+**Install it.** The service runs as root, so its code has to belong to root. Make an environment for it alone:
+
+```bash
+sudo python3 -m venv /opt/prohori
+sudo /opt/prohori/bin/pip install "prohori[endpoint]"
+sudo /opt/prohori/bin/prohori service install
+/opt/prohori/bin/prohori service status
+```
+
+It only reports (observe mode) until you write a policy. Prohori refuses to install from an environment that a user can change.
+
+- **The policy** is `/var/lib/prohori/policy.yml`. After a change: `sudo systemctl restart prohori`.
+- **Who may ask:** you, for the status and the actions; root, for everything. Commands that change something need `sudo` and the full path, such as
+  `sudo /opt/prohori/bin/prohori respond undo act-42`.
+- **Update it:** `sudo /opt/prohori/bin/pip install --upgrade "prohori[endpoint]"`, then `sudo systemctl restart prohori`.
+- **Remove it:** `sudo /opt/prohori/bin/prohori service uninstall`. It first lets go of what it holds. The data stay unless you add `--remove-data`.
+- **Its messages:** `journalctl -u prohori`.
 
 The response engine uses Linux' own tools (ADR-0147):
 

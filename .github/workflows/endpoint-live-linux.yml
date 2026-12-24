@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - "src/prohori/endpoint/**"
+      - "src/prohori/cli/service.py"
+      - "src/prohori/cli/respond.py"
       - "tests_live/linux/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -16,6 +18,8 @@ on:
   pull_request:
     paths:
       - "src/prohori/endpoint/**"
+      - "src/prohori/cli/service.py"
+      - "src/prohori/cli/respond.py"
       - "tests_live/linux/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -53,12 +57,24 @@ jobs:
           uname -r
           sudo nft --version
           sudo nft list tables
+      # The service runs as root, so its code has to belong to root: a wheel in an environment of root.
+      - name: An environment that belongs to root
+        run: |
+          uv build --quiet --wheel --out-dir "$RUNNER_TEMP/wheel"
+          sudo env UV_CACHE_DIR=/root/uv-cache "$(command -v uv)" venv --quiet --python /usr/bin/python3 /srv/prohori
+          sudo env UV_CACHE_DIR=/root/uv-cache "$(command -v uv)" pip install --quiet --only-binary :all: \
+            --python /srv/prohori/bin/python "$(ls "$RUNNER_TEMP"/wheel/*.whl)[endpoint]"
+      # GitHub cannot end a process of root, so the tests end themselves.
       - name: Live tests
         run: >
-          sudo env PYTHONPATH=src PROHORI_LIVE_OS_TESTS=1 GITHUB_ACTIONS=true RUNNER_OS=Linux PYTHONUTF8=1
-          .venv/bin/python -m pytest tests_live/linux -v -s -p no:cacheprovider
+          sudo env PROHORI_ROOT_COMMAND=/srv/prohori/bin/prohori PYTHONPATH=src PROHORI_LIVE_OS_TESTS=1 GITHUB_ACTIONS=true RUNNER_OS=Linux PYTHONUTF8=1
+          timeout --kill-after=10 240
+          .venv/bin/python -X faulthandler -m pytest tests_live/linux -v -s -x -p no:cacheprovider
+          -o faulthandler_timeout=60
       - name: Nothing of Prohori is left behind
         if: always()
         run: |
           if sudo nft list tables | grep -w prohori; then echo "::error::the table is still there"; exit 1; fi
+          if [ -e /etc/systemd/system/prohori.service ]; then echo "::error::the unit is still there"; exit 1; fi
+          if sudo test -e /var/lib/prohori; then echo "::error::the data are still there"; exit 1; fi
           if ip netns list | grep -w prohori-test; then echo "::error::the namespace is still there"; exit 1; fi

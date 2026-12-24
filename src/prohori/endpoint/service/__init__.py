@@ -52,7 +52,11 @@ def connect() -> Client | None:
         from prohori.endpoint.service import pipe
 
         return pipe.PipeClient() if pipe.service_available() else None
-    else:  # both branches written out, so mypy checks each platform
+    elif sys.platform == "linux":
+        from prohori.endpoint.service import linux
+
+        return linux.SocketClient() if linux.service_available() else None
+    else:  # every branch written out, so mypy checks each platform
         return None
 
 

@@ -31,7 +31,7 @@ from prohori.endpoint.service import (
     admin,
     connect,
 )
-from prohori.endpoint.service.layout import DEFAULT_LAYOUT, EXE_NAME, ServiceState
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT, EXE_NAME, LINUX_LAYOUT, ServiceState
 from prohori.parsers import sanitize
 
 service_app = typer.Typer(
@@ -63,7 +63,11 @@ def query_service() -> ServiceState:
         from prohori.endpoint.service import installer
 
         return installer.query()
-    else:  # both branches written out, so mypy checks each platform
+    elif sys.platform == "linux":
+        from prohori.endpoint.service import linux
+
+        return linux.query()
+    else:  # every branch written out, so mypy checks each platform
         return ServiceState(installed=False)
 
 
@@ -98,15 +102,38 @@ def run_admin(executable: Path, args: list[str]) -> int:
 
             return admin.run(args[1:], installer.SystemControl())
         return elevate.relaunch(executable, args)
+    elif sys.platform == "linux":
+        from prohori.endpoint.service import linux
+
+        if not linux.is_root():
+            typer.echo(f"error: {NEEDS_ROOT}", err=True)
+            raise typer.Exit(ExitCode.USAGE)
+        return admin.run(args[1:], linux.LinuxControl(), report=_to_stderr)
     else:
-        typer.echo("error: the Prohori service runs on Windows only", err=True)
+        typer.echo("error: the Prohori service runs on Windows and Linux only", err=True)
         raise typer.Exit(ExitCode.USAGE)
+
+
+#: Sudo's own path does not hold the folder of the environment, hence the full path.
+NEEDS_ROOT = (
+    "this needs root. Run it again with sudo and the full path of the command, for example "
+    "sudo /opt/prohori/bin/prohori service status"
+)
+
+
+def _to_stderr(text: str) -> None:
+    """The last line of what went wrong, without the name of the exception's class."""
+    last = text.strip().splitlines()[-1]
+    head, colon, rest = last.partition(": ")
+    typer.echo(sanitize(rest if colon and " " not in head else last), err=True)
 
 
 def _admin(executable: Path, args: list[str], done: str) -> None:
     code = run_admin(executable, args)
     if code != admin.AdminExit.OK:
-        typer.echo(f"error: {admin.message(code)}", err=True)
+        # On Linux the reason was just written here; there is no Windows event log to point to.
+        failed = on_linux() and code == admin.AdminExit.FAILED
+        typer.echo(f"error: {'it failed' if failed else admin.message(code)}", err=True)
         raise typer.Exit(ExitCode.SERVICE_FAILED)
     typer.echo(done)
 
@@ -305,24 +332,30 @@ def _echo_sensors(status: dict[str, Any]) -> None:
 @service_app.command("install")
 def install_command(
     source: Annotated[
-        Path,
+        Path | None,
         typer.Option(
             "--from",
-            help="The unpacked service build: the folder with prohori-service.exe.",
+            help="Windows: the unpacked service build, the folder with prohori-service.exe.",
             show_default=False,
         ),
-    ],
+    ] = None,
     start: Annotated[
         bool, typer.Option("--start/--no-start", help="Start the service once installed.")
     ] = True,
     yes: YesOption = False,
 ) -> None:
-    """Install the service from a build (asks for the administrator prompt).
+    """Install the service: on Windows from a build (asks for the administrator prompt), on Linux
+    from the environment of root this command runs in (with sudo).
 
-    It is copied to a new folder in C:\\Program Files\\Prohori, starts with Windows in observe
-    mode (it only reports), and lets you, SYSTEM and administrators talk to it. Create a System
-    Restore point first.
+    Windows: it is copied to a new folder in C:\\Program Files\\Prohori, starts with Windows in
+    observe mode (it only reports), and lets you, SYSTEM and administrators talk to it. Create a
+    System Restore point first.
     """
+    if on_linux():
+        _install_linux(source, start, yes)
+        return
+    if source is None:
+        raise typer.BadParameter("name the folder of the service build", param_hint="--from")
     executable = source / EXE_NAME
     if not executable.is_file():
         raise typer.BadParameter(f"no {EXE_NAME} in {source}", param_hint="--from")
@@ -348,13 +381,42 @@ def install_command(
         typer.echo("It is running. Check it any time with: prohori service status")
 
 
+def on_linux() -> bool:
+    """Replaced in tests."""
+    return sys.platform == "linux"
+
+
+def _install_linux(source: Path | None, start: bool, yes: bool) -> None:
+    if source is not None:
+        raise typer.BadParameter("Linux needs no build; leave it out", param_hint="--from")
+    if query_service().installed:
+        typer.echo(f"error: {admin.message(admin.AdminExit.ALREADY_INSTALLED)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    typer.echo(
+        f"This lets systemd run Prohori from {sys.prefix} as root, now and at every start, with "
+        f"its data in {LINUX_LAYOUT.data_dir}.\n"
+        "It only reports (observe mode) until you change the policy."
+    )
+    _confirm("Install the Prohori service?", yes)
+    args = admin.admin_arguments("install", source=Path(sys.prefix), start=start)
+    _admin(Path(sys.executable), args, "The Prohori service is installed.")
+    if start:
+        typer.echo("It is running. Check it any time with: prohori service status")
+
+
+def data_dir() -> Path:
+    return (LINUX_LAYOUT if on_linux() else DEFAULT_LAYOUT).data_dir
+
+
 def installed_executable() -> Path:
     """The installed service's own executable, from the service control manager; refused if it
-    is not a Prohori executable in the install folder."""
+    is not a Prohori executable in the install folder. On Linux the steps run in this command."""
     state = query_service()
     if not state.installed:
         typer.echo(f"error: {admin.message(admin.AdminExit.NOT_INSTALLED)}", err=True)
         raise typer.Exit(ExitCode.SERVICE_FAILED)
+    if on_linux():
+        return Path(sys.executable)
     executable = DEFAULT_LAYOUT.installed(state.command_line)
     if executable is None:
         typer.echo(
@@ -399,7 +461,7 @@ def uninstall_command(
         bool,
         typer.Option(
             "--remove-data",
-            help="Also delete C:\\ProgramData\\Prohori: the audit log, the quarantine and "
+            help="Also delete the data folder: the audit log, the quarantine and "
             "the policy (refused while quarantined files or disabled entries are recorded).",
         ),
     ] = False,
@@ -424,9 +486,9 @@ def uninstall_command(
     if kept:
         typer.echo(f"Kept as they are: {len(kept)} quarantined file(s) or disabled entries.")
     if remove_data:
-        typer.echo(f"The data folder {DEFAULT_LAYOUT.data_dir} will be deleted, audit log too.")
+        typer.echo(f"The data folder {data_dir()} will be deleted, audit log too.")
     else:
-        typer.echo(f"The data folder {DEFAULT_LAYOUT.data_dir} (audit log, quarantine) is kept.")
+        typer.echo(f"The data folder {data_dir()} (audit log, quarantine) is kept.")
     _confirm("Remove the Prohori service?", yes)
     args = admin.admin_arguments("uninstall", remove_data=remove_data)
     _admin(executable, args, "The Prohori service is removed.")
