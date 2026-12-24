@@ -5712,3 +5712,24 @@ log. All but the last were written down somewhere, but nobody was alerted.
 - **An ordinary stop is not alerted.** The service cannot tell its owner from somebody with the same rights, and it is gone by then.
 
 **Consequences.** A crash of Prohori is told like an attack, which also brings such crashes to light.
+
+## ADR-0146: Several PCs without a server (step 76)
+
+**Context.** A small team has no server that collects logs. What shows only across PCs, such as one password tried on all of them,
+stays unseen.
+
+**Decision.**
+
+- **Files, no network.** Each PC writes one file, one laptop reads them. There is nothing to run, to open or to attack.
+- **Names become code words on the PC itself,** made with the team's key (HMAC-SHA-256). The same account keeps its word on every PC, so
+  the rules still see that five accounts were tried. A random word for each file would hide that; a plain hash could be guessed.
+- **Internet addresses stay.** Without them nothing can be joined.
+- **One random key in a file** instead of a passphrase. People choose passphrases that can be guessed, and both the code words and the
+  signature would hang on it. Parts for signing, naming and encrypting are derived from it.
+- **Encrypted unless the user says otherwise,** with AES-256-GCM from `cryptography`. Python has no encryption of its own, and writing one
+  would be wrong. It is an extra, so the core stays small.
+- **One bad file stops the report.** Leaving it out silently would look like a clean PC.
+- **`prohori team`** instead of the `prohori collect` and `prohori triage BUNDLE` of the plan: all four commands stand together.
+
+**Consequences.** Whoever is administrator of a PC can change its logs before they are collected. A signature shows who sealed them, not
+that they are true.

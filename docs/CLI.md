@@ -46,6 +46,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list`](#prohori-startup) | What starts by itself, and what is new |
 | [`prohori story`](#prohori-story) | Alerts that belong together, and what was touched |
+| [`prohori team`](#prohori-team) | Several PCs together, without a server |
 | [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
 | [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
@@ -636,6 +637,20 @@ settings and connections its processes touched, and what Prohori did or waits to
 keep or to show to somebody who helps, with account names and recognised passwords replaced; an existing file is never overwritten.
 `--summary` adds a paragraph by a model on this PC (`PROHORI_LLM_PROVIDER=ollama`) and is refused for any other. Needs the running service; without it, or for
 an unknown ID, the exit code is 1. See [ENDPOINT.md](ENDPOINT.md#one-story).
+
+## `prohori team`
+
+```text
+prohori team new-key FILE
+prohori team collect --key FILE -o BUNDLE [--days N] [--name TEXT] [--no-encrypt]
+prohori team report BUNDLE... --key FILE [-o DIR] [--format md|html|json|csv|pdf] [--exit-zero]
+prohori team word NAME --key FILE
+```
+
+`new-key` makes the key a team shares by hand. `collect` reads this PC's Windows logs into a sealed file, with code words instead of
+names. `report` checks the files, puts their events together and writes `team.md` and a report for each incident. `word` tells the code
+word of an account or PC. Nothing is sent. Exit codes: `0` done, `2` a file, the key or an option cannot be used, `3` incidents were
+found. Encryption needs the `team` extra. See [TEAM.md](TEAM.md).
 
 ## `prohori startup`
 

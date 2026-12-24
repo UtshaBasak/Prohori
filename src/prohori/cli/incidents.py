@@ -3,8 +3,8 @@
 """``prohori incidents``: parse a log file, run the rules and group the alerts into incidents."""
 
 import json
-from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
@@ -35,7 +35,7 @@ from prohori.incidents.cap import AlertCap
 from prohori.incidents.provenance import with_provenance
 from prohori.rules import CompiledRule, RuleEngine
 from prohori.rules.model import parse_duration
-from prohori.schema import Alert, Incident, InputFile
+from prohori.schema import Alert, Event, Incident, InputFile
 from prohori.suppress import NO_SUPPRESSIONS, Suppressions, Suppressor
 
 
@@ -198,10 +198,6 @@ def run_incidents(
     rule alerts. Suppressed alerts are counted by the run's suppressor and kept out of the alert
     cap and the incidents. Closes ``enricher`` when done.
     """
-    context = EventContext()
-    alert_cap = AlertCap()
-    suppressor = Suppressor(suppressions)
-    engine = RuleEngine(rules, lateness=lateness, reference_time=datetime.now(UTC))
     try:
         with parsed_events(
             file,
@@ -212,36 +208,58 @@ def run_incidents(
             pattern=parse.pattern,
             keep_query=parse.keep_query,
         ) as parsed:
-            model_run = ModelRun(models)
-            events = context.observe(model_run.observe(suppressor.observe(parsed.events)))
-            alert_cap.extend(_active(suppressor.apply_all(engine.run(events))))
-            alert_cap.extend(_active(suppressor.apply_all(model_run.alerts())))
-            source = _input_file(parsed)  # the whole input has been read (and hashed) by now
-        builder = IncidentBuilder(
-            rules,
-            context=context,
-            enricher=enricher,
-            settings=settings,
-            suppressions=suppressions,
-        )
-        incidents = with_provenance(
-            alert_cap.apply(builder.build(alert_cap.alerts)),
-            inputs=[source] if source is not None else [],
-            rules=rules,
-            enrichment=enrichment,
-        )
+            run = incidents_from(
+                parsed.events,
+                name=parsed.name,
+                # Asked at the end: the whole input has been read (and hashed) by then.
+                inputs=lambda: [f for f in (_input_file(parsed),) if f is not None],
+                rules=rules,
+                enricher=enricher,
+                enrichment=enrichment,
+                settings=settings,
+                lateness=lateness,
+                models=models,
+                suppressions=suppressions,
+            )
     finally:
         if enricher is not None:
             enricher.close()
-    return IncidentRun(
-        incidents,
-        parsed.name,
-        parsed.stats.events,
-        parsed.stats.errors,
-        alert_cap.seen,
-        alert_cap.dropped_total,
-        suppressor,
+    return replace(run, events=parsed.stats.events, parse_errors=parsed.stats.errors)
+
+
+def incidents_from(
+    events: Iterable[Event],
+    *,
+    name: str,
+    inputs: Callable[[], list[InputFile]],
+    rules: list[CompiledRule],
+    enricher: Enricher | None,
+    enrichment: str,
+    settings: IncidentSettings,
+    lateness: timedelta,
+    models: bool = False,
+    suppressions: Suppressions = NO_SUPPRESSIONS,
+) -> IncidentRun:
+    """Run ``rules`` over events from anywhere and build incidents with provenance. The numbers of
+    events and errors are the caller's to fill in."""
+    context = EventContext()
+    alert_cap = AlertCap()
+    suppressor = Suppressor(suppressions)
+    engine = RuleEngine(rules, lateness=lateness, reference_time=datetime.now(UTC))
+    model_run = ModelRun(models)
+    seen = context.observe(model_run.observe(suppressor.observe(events)))
+    alert_cap.extend(_active(suppressor.apply_all(engine.run(seen))))
+    alert_cap.extend(_active(suppressor.apply_all(model_run.alerts())))
+    builder = IncidentBuilder(
+        rules, context=context, enricher=enricher, settings=settings, suppressions=suppressions
     )
+    incidents = with_provenance(
+        alert_cap.apply(builder.build(alert_cap.alerts)),
+        inputs=inputs(),
+        rules=rules,
+        enrichment=enrichment,
+    )
+    return IncidentRun(incidents, name, 0, 0, alert_cap.seen, alert_cap.dropped_total, suppressor)
 
 
 def _active(alerts: Iterable[Alert]) -> Iterator[Alert]:

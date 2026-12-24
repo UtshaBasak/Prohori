@@ -350,6 +350,36 @@ def test_the_look_back_reads_windows_logs() -> None:
     assert states["System"] is ChannelState.READING
 
 
+def test_a_team_bundle_of_this_pc_opens_and_names_nobody(tmp_path: Path) -> None:
+    """Step 76: the runner's own logs, sealed and opened again."""
+    import getpass
+    import socket
+
+    from typer.testing import CliRunner
+
+    from prohori.cli import app
+    from prohori.team.bundle import open_bundle, read_key
+
+    key, bundle = tmp_path / "team.key", tmp_path / "runner.prohori"
+    runner = CliRunner()
+    assert runner.invoke(app, ["team", "new-key", str(key)]).exit_code == 0
+    collect = ["team", "collect", "--key", str(key), "-o", str(bundle), "--days", "2"]
+    done = runner.invoke(app, collect)
+    print(done.output)
+    assert done.exit_code == 0
+    opened = open_bundle(bundle, read_key(key))
+    print(f"{len(opened.events)} events, {opened.manifest['names_replaced']} names replaced")
+    assert opened.events
+    assert opened.encrypted
+    text = "".join(event.model_dump_json() for event in opened.events).casefold()
+    for name in (getpass.getuser(), socket.gethostname()):
+        assert name.casefold() not in text
+    out = tmp_path / "team"
+    shown = runner.invoke(app, ["team", "report", str(bundle), "--key", str(key), "-o", str(out)])
+    assert shown.exit_code in {0, 3}, shown.output
+    assert (out / "team.md").exists()
+
+
 def test_the_places_are_read() -> None:
     """Step 60b: every place can be read by an administrator, and a harmless entry planted in the
     user's Run key is found. It names a file that does not exist, and is removed again."""

@@ -329,6 +329,7 @@ A stopped attack was refused or put to you as a question. Every miss, with its r
 | `prohori senses` | Which programs used your camera and microphone last, and which do right now, from Windows' own notes; nothing is recorded | [ENDPOINT.md](docs/ENDPOINT.md#camera-and-microphone) |
 | `prohori credentials find DIR` | Find keys and passwords in ordinary files below a folder: where, what kind, and whether Git keeps the file; never the key itself | [ENDPOINT.md](docs/ENDPOINT.md#saved-passwords-and-keys) |
 | `prohori startup list` | What starts by itself on this PC, since when, and what looks odd, as the service saw it last; `--new`, `--odd` | [ENDPOINT.md](docs/ENDPOINT.md#what-starts-by-itself) |
+| `prohori team new-key` / `collect` / `report` / `word` | Look at several PCs together without a server: each writes a sealed file with code words instead of names, one laptop finds what belongs together | [TEAM.md](docs/TEAM.md) |
 | `prohori story list` / `show ID` | Alerts of the service that belong together, told as one story: what started it, what was touched, what Prohori did; `-f html` or `pdf` writes a page to keep | [ENDPOINT.md](docs/ENDPOINT.md#one-story) |
 | `prohori vault status` / `list` / `restore RUN --to DIR` | Older versions of the folders your policy names, kept by the service where your programs cannot change them, and how to get them back | [ENDPOINT.md](docs/ENDPOINT.md#the-vault) |
 | `prohori check-pc [--days N]` | Has my PC been hacked? Look back over what Windows itself recorded and at the places where attackers hide, and say in plain words, in English or Bangla (`-l bn`), what is suspicious and what to do; `--bundle` saves a file for somebody who helps; read-only | [ENDPOINT.md](docs/ENDPOINT.md#has-my-pc-been-hacked) |
@@ -940,6 +941,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
 | [Endpoint defense](docs/ENDPOINT.md) | The Windows defender: installing the service, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
+| [Several PCs](docs/TEAM.md) | Small teams without a server: sealed files from each PC, one report, how to keep the key and the files safe |
 | [Packages, lockfiles and model files](docs/SUPPLY_CHAIN.md) | `prohori pkg` and `prohori model scan`: names that imitate popular packages, registry checks, lockfiles, model files that run code |
 | [Agent guard benchmark](docs/AGENT_BENCHMARK.md) | The AI-agent guard measured: attacks stopped and missed, questions on ordinary work |
 | [Simulator](docs/SIMULATOR.md) | Attack scenarios, labels, and rule precision and recall |

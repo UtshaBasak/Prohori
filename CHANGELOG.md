@@ -51,6 +51,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   while the screen was locked) and PRH-DEV-003 (any other new disk, USB network card or card).
 - `prohori checkup` tells whether Windows asks for the sign-in after sleep (ADR-0138); the service alerts when that is switched off.
 - `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
+- `prohori team` (ADR-0146): several PCs without a server. Each writes an encrypted, signed file with code words instead of names; one laptop
+  finds incidents across them. The new `team` extra brings the encryption.
 - Attacks on Prohori itself are alerted (ADR-0144): PRH-SELF-001 (ended while the PC ran on), PRH-SELF-002 (events missed in a flood),
   PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
 - A table of how soon Prohori alerts or stops harmless versions of 14 attacks, measured on GitHub's Windows runners (ADR-0143).

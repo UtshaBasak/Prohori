@@ -94,6 +94,8 @@ class Report:
     not_read: dict[str, str] = field(default_factory=dict)
     #: The records behind each finding from a log, by its kind, as Windows renders them.
     records: dict[str, list[str]] = field(default_factory=dict)
+    #: Everything that was read, in its order (step 76).
+    events: list[Event] = field(default_factory=list)
 
     def sort(self) -> None:
         """The most serious first, then the most recent."""
@@ -224,6 +226,7 @@ def look_back(
         behind.setdefault(alert.detector_id, []).extend(alert.event_ids)
     for kind, ids in behind.items():
         report.records[kind] = [rendered[i] for i in dict.fromkeys(ids)][-MAX_RECORDS:]
+    report.events = events
     report.sort()
     return report
 

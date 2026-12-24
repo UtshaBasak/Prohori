@@ -81,7 +81,9 @@ pdf = ["reportlab[shaping]>=5.1.3"]
 # endpoint defenses: the audit key in the OS credential store (step 43), processes (step 44b),
 # the service's named pipe on Windows (step 45)
 endpoint = ["keyring>=25", "psutil>=7", "pywin32>=311; sys_platform == 'win32'"]
-all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint]"]
+# sealed bundles of several PCs (step 76): AES-256-GCM
+team = ["cryptography>=50"]
+all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint,team]"]
 
 [project.urls]
 Homepage = "https://github.com/UtshaBasak/Prohori"
@@ -131,6 +133,7 @@ dev = [
     "types-reportlab>=5.1.0.20261204",
     "keyring>=25",
     "psutil>=7",
+    "cryptography>=50",
     "types-psutil>=7.2.2.20261216",
     "pywin32>=311; sys_platform == 'win32'",
     "types-pywin32>=312.0.0.20261215",
