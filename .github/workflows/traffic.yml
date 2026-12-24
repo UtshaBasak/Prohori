@@ -70,4 +70,6 @@ jobs:
           disable_nojekyll: true
           user_name: github-actions[bot]
           user_email: 41898282+github-actions[bot]@users.noreply.github.com
-          full_commit_message: Clone count for ${{ steps.record.outputs.date }}
+          # CircleCI builds every branch, and this one has nothing to build: without the mark each
+          # commit gets a red cross ("No configuration was found").
+          full_commit_message: "Clone count for ${{ steps.record.outputs.date }} [skip ci]"
