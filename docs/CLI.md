@@ -41,6 +41,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori decoys place` / `list` / `remove`](#prohori-decoys) | Hidden decoy files that give ransomware away |
+| [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
 | [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
 | [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
@@ -151,7 +152,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 88 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 89 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -598,6 +599,20 @@ Puts two small hidden files into your Desktop, Documents and Pictures, or into t
 untouched, and takes them away again. No administrator rights are needed. An existing file is never replaced, and `remove`
 keeps a decoy that was changed. Exit codes: 0; 2 when a folder does not exist or Windows refused; 3 when `list` finds a changed
 one. What notices a touch is the Prohori service with Sysmon ([ENDPOINT.md](ENDPOINT.md#ransomware)).
+
+## `prohori vault`
+
+```text
+prohori vault status [--output table|json]
+prohori vault list [--dir DIR] [--output table|json]
+prohori vault restore RUN --to DIR [--under PATH] [--dir DIR]
+```
+
+`status` asks the service when it last copied the folders named under `vault` in the policy. `list` and `restore` read the vault
+itself, which only administrators may do: open the terminal with "Run as administrator". `restore` writes into a new folder,
+each file below its drive letter, and replaces nothing; `--under` takes only one folder or file. Exit codes: 0; 2 when the run or
+folder is wrong, the vault may not be opened, or a file could not be written; 1 without the service (`status`).
+See [ENDPOINT.md](ENDPOINT.md#the-vault).
 
 ## `prohori downloads`
 

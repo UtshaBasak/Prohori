@@ -59,6 +59,7 @@ KINDS = frozenset(
         "extensions",
         "downloads",
         "programs",
+        "vault",
         "mcp",
         "heartbeat",
         "note",

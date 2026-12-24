@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-RANSOM-004
+start: 2026-12-24T09:00:00Z
+defaults:
+  log_source: prohori
+  event.category: file
+cases:
+  - name: the service's event alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: prohori.vault.mass_change}
+  - name: other file events do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: file.deleted, file.path: 'C:\Users\me\a.txt'}

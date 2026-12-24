@@ -5312,3 +5312,23 @@ program behind a created or deleted file, and is silent about files changed in p
 
 **Consequences.** Ransomware that rewrites in place and renames is not caught by these two rules. Windows can log every write to
 the decoys with the program's name when their auditing is switched on; that is left for later.
+
+## ADR-0123: The vault (step 64, part C)
+
+**Context.** Freezing ransomware comes a moment too late for some files. Windows' own copies are what it deletes first, and
+nothing on Windows Home keeps older versions where the user's own programs cannot reach them.
+
+**Decision.**
+
+- **The service copies, into a folder only SYSTEM and administrators may open.** That one property is the protection.
+- **Off until the policy names folders.** Copying people's files unasked, on a drive that may be nearly full, is not Prohori's to
+  decide. Paths are written out, since the service does not have the user's `%USERPROFILE%`.
+- **A marked run and the one before it stay.** Otherwise the encrypted files would age the good ones out. Whether files were
+  encrypted is not judged: that most of them changed at once is enough to keep the copies.
+- **Full means stop, not make room.** Pushing out old versions for new ones is what an attacker would want.
+- **Restoring needs an administrator and a new folder.** The service reads as SYSTEM, so a restore for anybody could hand out
+  another user's files.
+- **No shadow copies.** They depend on Windows' settings and are the first thing ransomware deletes.
+
+**Consequences.** The folder grows up to its limit. File names stay in the vault and are not written to the audit log. An attacker
+with administrator rights can delete the vault; an unplugged backup is still needed.

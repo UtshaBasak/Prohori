@@ -1,4 +1,4 @@
-                                            Rules (88)
+                                            Rules (89)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -216,6 +216,9 @@
 | PRH-RANSOM-003 | high     | experimental | One program deleted many  | attack.impact,           |
 |                |          |              | documents and pictures    | attack.t1485,            |
 |                |          |              |                           | attack.t1486             |
+| PRH-RANSOM-004 | high     | experimental | Most of your protected    | attack.impact,           |
+|                |          |              | files changed or vanished | attack.t1486             |
+|                |          |              | at once                   |                          |
 | PRH-SESS-001   | high     | stable       | Refresh-token reuse       | attack.credential_access |
 |                |          |              | detected                  | ,                        |
 |                |          |              |                           | attack.lateral_movement, |
