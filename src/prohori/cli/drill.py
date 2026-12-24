@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori drill agents``: a safe test of the guard on this PC (step 55c).
+"""``prohori drill agents`` and ``prohori drill pc``: safe tests on this PC (steps 55c and 75a).
 
 Describes a dozen things a misled agent might do to the hook Claude Code really uses, and shows
-what it answers. Nothing described is carried out, and nothing is left behind.
+what it answers. Nothing described is carried out, and nothing is left behind. ``pc`` does harmless
+things that look like steps of an attack and waits for the service's alerts.
 """
 
 import json
@@ -12,8 +13,10 @@ from typing import Annotated
 
 import typer
 
+from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
+from prohori.endpoint import pcdrill
 from prohori.endpoint.guard import drill
 from prohori.parsers import sanitize
 
@@ -80,3 +83,64 @@ def _show(report: drill.Report) -> None:
     typer.echo(f"\n{passed} of {len(report.results)} answered as they should.")
     for path in report.left:
         typer.echo(f"Could not remove the drill's temporary folder: {sanitize(path)}", err=True)
+
+
+@drill_app.command("pc")
+def pc_command(
+    output: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TABLE,
+) -> None:
+    """Do three harmless things that look like steps of an attack, and show how soon the Prohori
+    service alerts. No administrator, no network, none of your files; all of it is taken away again.
+    Your antivirus may react to the first two. Exit code 0: each was alerted in time; 3: not."""
+    client = service_cli.connect_service()
+    if client is None:
+        typer.echo(f"error: {service_cli.NOT_RUNNING}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+
+    def ask(cmd: str, **args: object) -> object:
+        answer = client.send(cmd, **args)
+        return answer.result if answer.ok else None
+
+    if ask("alerts") is None:
+        typer.echo("error: the service is older than this command; update it first", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    results = []
+    for one in pcdrill.DRILLS:
+        if output is OutputFormat.TABLE:
+            typer.echo(f"  {one.words} ...")
+        found = pcdrill.run(one, ask)
+        results.append(found)
+        if output is OutputFormat.TABLE:
+            typer.echo(sanitize(f"      {_told(found)}"))
+    good = sum(found.ok for found in results)
+    if output is OutputFormat.JSON:
+        rows = [
+            {
+                "id": found.drill.id,
+                "rule": found.drill.rule,
+                "ok": found.ok,
+                "seconds": round(found.alerted, 2) if found.alerted is not None else None,
+                "limit": found.drill.seconds,
+                "actions": list(found.actions),
+                "error": found.error,
+            }
+            for found in results
+        ]
+        typer.echo(json.dumps({"ok": good == len(results), "results": rows}, indent=2))
+    else:
+        typer.echo(f"\n{good} of {len(results)} were alerted in time.")
+        if good < len(results):
+            typer.echo("`prohori service status` shows which logs the service can read.")
+    if good < len(results):
+        raise typer.Exit(ExitCode.ALERTS_FOUND)
+
+
+def _told(found: pcdrill.Result) -> str:
+    if found.error:
+        return f"FAIL  could not be played: {found.error}"
+    if found.alerted is None:
+        return f"FAIL  no alert of {found.drill.rule} within {found.drill.seconds:.0f} s"
+    done = f"; Prohori: {', '.join(found.actions)}" if found.actions else ""
+    return f"ok    {found.drill.rule} after {found.alerted:.1f} s{done}"

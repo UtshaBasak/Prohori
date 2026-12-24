@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
 - PRH-STORY-001 (ADR-0140): alerts of three different kinds that belong together are one critical alert, which a policy can answer.
 - `prohori story show ID -f html|pdf` (ADR-0141): a story as a page to keep; `--summary` adds a paragraph by a model on this PC.
+- `prohori drill pc` (ADR-0142): three harmless steps of an attack show whether, and how soon, the service on this PC alerts.
 
 ## [1.7.0] - 2026-12-24
 

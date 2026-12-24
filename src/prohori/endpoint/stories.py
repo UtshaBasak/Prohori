@@ -393,10 +393,7 @@ class Stories:
         """Put an alert into its story. ``None`` for one that belongs to none: it names neither a
         process nor a file a story wrote."""
         now = alert.last_seen
-        process = next((self._events[i] for i in alert.event_ids if i in self._events), None)
-        if process is None:
-            pid = alert.entities.get("process.pid", "")
-            process = self._processes.get(int(pid)) if pid.isdecimal() else None
+        process = self._alerted(alert)
         if process is None:
             story = self._writer(alert.entities.values(), now)
             if story is None:
@@ -431,6 +428,23 @@ class Stories:
             story.raised = story.changed = True
             found.append(_grown_event(story, now))
         return found
+
+    def _alerted(self, alert: Alert) -> _Process | None:
+        for event in alert.event_ids:
+            if event in self._events:
+                return self._events[event]
+        pid = alert.entities.get("process.pid", "")
+        return self._processes.get(int(pid)) if pid.isdecimal() else None
+
+    def who(self, alert: Alert) -> dict[str, str]:
+        """The process an alert is about, also when its rule does not name one."""
+        process = self._alerted(alert)
+        if process is None:
+            return {}
+        return {
+            "process.pid": str(process.pid),
+            "process.executable": process.executable[:MAX_TEXT],
+        }
 
     def _writer(self, texts: Iterable[str], now: datetime) -> Story | None:
         """The latest story that wrote a file named in ``texts``."""

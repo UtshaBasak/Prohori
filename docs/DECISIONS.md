@@ -5665,3 +5665,18 @@ model with the same redaction.
   The answer is checked in the same way and stands next to the record, never instead of it.
 
 **Consequences.** Without a model on the PC there is no paragraph; the page is complete without it.
+
+## ADR-0142: Drills on the user's own PC (step 75, part A)
+
+**Context.** The plan wanted `prohori drill all` with a trigger for every kind of attack. A user should be able to see that the service
+works without being harmed by the proof.
+
+**Decision.**
+
+- **Only what a normal user may do and what can be taken away completely.** A port sweep, a burning processor, a planted boot program or
+  driver are played by the live tests on GitHub's disposable Windows runners instead.
+- **Its own alert counts, not any.** The process or file of the drill has to be in it. The service therefore tells which process an
+  alert is about, also for rules that do not name one.
+- **No special treatment.** The service does not know that it is a drill; a drill it would recognise proves nothing.
+
+**Consequences.** Antivirus programs may block two of the drills. That is told as a failure of the drill, not of the service.

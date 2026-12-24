@@ -45,6 +45,7 @@ targets, the policy file and how to recover.
 - [What is plugged in](#what-is-plugged-in)
 - [Programs nobody vouches for](#programs-nobody-vouches-for)
 - [One story](#one-story)
+- [Try it yourself](#try-it-yourself)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -3041,6 +3042,23 @@ playbooks:
 ```
 
 The program frozen is the one of the last alert, not all of the story.
+
+## Try it yourself
+
+`prohori drill pc` shows whether the service on your PC really sees something, and how soon (step 75a, ADR-0142). It does three harmless
+things, waits for the alert of each, and takes everything away again:
+
+| Drill | What it does | Rule | Limit |
+| ----- | ------------ | ---- | ----: |
+| `encoded` | PowerShell gets an encoded command that prints one line | PRH-PROC-001 | 5 s |
+| `hidden` | The same without a window | PRH-EXEC-006 | 5 s |
+| `microphone` | A note that an unknown program used the microphone, for a file that is no program | PRH-SPY-003 | 20 s |
+
+It needs no administrator and no network, and touches none of your files. What your policy says is done as for a real alert; a frozen
+drill is ended by the command itself. Your antivirus may react to the first two, since malware starts PowerShell in the same way.
+
+- **It proves the way from the sensor to the alert,** not that a real attack is caught.
+- **What you see besides:** the alerts and one or more [stories](#one-story) stay in the audit log.
 
 ## Recovery
 
