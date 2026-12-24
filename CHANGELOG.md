@@ -10,7 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - **Faster** (ADR-0153): a command loads only its own code, so `prohori --version` takes a fifth of the time and most others about half. The rules
-  are asked only about events of a kind they can match, so reading a log with all rules is about twice as fast. The alerts are the same.
+  are asked only about events of a kind they can match, so `prohori incidents` reads logs about twice as fast as 1.8.0. The alerts are the same.
 
 ## [1.8.0] - 2026-12-24
 
