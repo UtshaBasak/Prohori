@@ -678,7 +678,7 @@ what Windows itself logs, which on a home PC is little ([Live Windows events](#l
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
 2. **Get the build.** Download `prohori-service-windows-x64.zip` from the newest
    [release](https://github.com/UtshaBasak/Prohori/releases) (from v1.3.0), and install the
-   same version of the command line (`pipx install prohori==1.8.0`). Unzip it, for example to
+   same version of the command line (`pipx install "prohori[endpoint]==1.8.0"`). Unzip it, for example to
    `Downloads\prohori-service`. A build of unreleased changes is the
    **prohori-service-windows-x64** artifact of the newest successful *Endpoint live (Windows)*
    run of `main`, under the repository's **Actions** tab (kept for 90 days).

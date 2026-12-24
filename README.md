@@ -88,7 +88,7 @@ Prohori is source-available and free for personal and other non-commercial use
 ## 60-second demo
 
 ```bash
-pipx install prohori        # or: pip install prohori
+pipx install "prohori[endpoint]"        # or: pip install "prohori[endpoint]"
 prohori demo
 ```
 
@@ -159,15 +159,16 @@ as its policy file allows ([below](#endpoint-defense-for-your-windows-pc)).
 Prohori needs Python 3.11 or newer. CI tests it on Linux and Windows (Python 3.11 to 3.14) and
 on macOS (Python 3.13), and every release is installed and its demo run on all three.
 
-- **From PyPI:** `pipx install prohori` puts the `prohori` command in its own environment;
-  `pip install prohori` works in any virtual environment. Optional parts are extras:
+- **From PyPI:** `pipx install "prohori[endpoint]"` puts the `prohori` command in its own environment;
+  `pip install` works in any virtual environment. Plain `prohori` has the tools for logs only;
+  `[endpoint]` adds what protects a PC: the checkup, the service's commands and the responses. More parts are extras:
   `pip install "prohori[geoip]"` for local GeoLite2 files, `pip install "prohori[ml]"` for the
   machine-learning code (scikit-learn, pandas, pyarrow), `pip install "prohori[pipeline]"` for
   the streaming pipeline (DuckDB, confluent-kafka, psycopg), `pip install "prohori[llm]"` for the
   Gemini provider of the LLM analyst (google-genai), `pip install "prohori[evtx]"` for native
   Windows `.evtx` files (evtx), `pip install "prohori[pdf]"` for PDF reports (ReportLab with
-  HarfBuzz shaping), `pip install "prohori[endpoint]"` for the audit log's key in the
-  operating system's credential store (keyring), and `pip install "prohori[all]"` for all
+  HarfBuzz shaping), `pip install "prohori[team]"` for encrypted files of several PCs (cryptography), and
+  `pip install "prohori[all]"` for all
   of them. The base install never needs them.
 - **As a Docker image:** `docker run --rm ghcr.io/utshabasak/prohori:latest demo` runs the same
   command line with the pipeline extra, for linux/amd64 and linux/arm64. Mount a folder to read
