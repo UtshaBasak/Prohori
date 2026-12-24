@@ -72,6 +72,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Security:** programs that Prohori should have judged could go unseen for ten minutes (since 1.3.0). When Windows gave a program the
+  process number of an ended helper of Prohori, all it did was taken for Prohori's own work, and so was what it started (ADR-0069).
 - A program that two alerts concern is frozen once, so that one undo lets it run again.
 
 ### Changed

@@ -15,8 +15,9 @@ OS; :mod:`~prohori.endpoint.sensors.winevent` only subscribes to real Windows ch
 - **Prohori's own activity is not evaluated.** The response backend starts PowerShell,
   ``icacls`` and ``netsh``, and PowerShell is started with ``-EncodedCommand``, which a rule looks
   for. Events from the service's own process, from the processes it starts, and from theirs, are
-  dropped and counted (``own``). A child's pid is forgotten after :data:`OWN_CHILD_TTL`, so a
-  reused pid is not hidden for long.
+  dropped and counted (``own``). Windows gives pids out again within seconds: a child's pid is
+  forgotten when another program starts with it, does not count for a program of another name, and
+  is forgotten after :data:`OWN_CHILD_TTL` in any case.
 - **A short reorder hold.** Each channel delivers in order, but channels race each other; the
   rules evaluate each event on arrival and treat an older event as late. So events wait
   :data:`HOLD` (by their own time) and are released oldest first. An event that still arrives
@@ -59,7 +60,7 @@ from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.parsers.base import ParseError
 from prohori.parsers.windows_security import WindowsSecurityParser
 from prohori.schema import Event
-from prohori.schema.event import ProcessInfo
+from prohori.schema.event import ParentProcessInfo, ProcessInfo
 
 #: How long events wait, by their own time, so events of other channels can sort before them.
 HOLD = timedelta(milliseconds=300)
@@ -102,6 +103,10 @@ class RenderedEvent:
     channel: str
     record_id: int
     xml: str
+
+
+def _program(path: str | None) -> str:
+    return (path or "").replace("/", "\\").rpartition("\\")[2].casefold()
 
 
 def record_id_of(xml: str) -> int | None:
@@ -348,7 +353,8 @@ class SensorHub:
         if poller is not None:
             self.stats[POLLER] = ChannelStats(state=ChannelState.IDLE, caught_up=True)
         self._own = frozenset(own_pids)
-        self._children: dict[int, float] = {}
+        #: Pid -> since when, and which program: Windows gives numbers out again.
+        self._children: dict[int, tuple[float, str]] = {}
         self._lock = threading.Lock()
         self._arrived = threading.Condition(self._lock)
         self._queue: deque[RenderedEvent] = deque()
@@ -614,17 +620,29 @@ class SensorHub:
         parent = process.parent.pid if process and process.parent else None
         now = self.monotonic()
         ttl = OWN_CHILD_TTL.total_seconds()
-        for expired in [p for p, since in self._children.items() if now - since > ttl]:
+        for expired in [p for p, (since, _) in self._children.items() if now - since > ttl]:
             del self._children[expired]
-        ours = self._own | self._children.keys()
-        if event.event.action == "process.created" and parent in ours and pid is not None:
+        by_parent = self._ours(parent, process.parent if process else None)
+        if event.event.action == "process.created" and by_parent and pid is not None:
             if len(self._children) >= MAX_OWN_CHILDREN:
                 del self._children[next(iter(self._children))]
-            self._children[pid] = now
+            self._children[pid] = (now, _program(process.executable if process else None))
             return True
+        if event.event.action == "process.created" and pid is not None:
+            self._children.pop(pid, None)  # somebody else's program got the number
         # The writer of a Security or System event is the logging service, never the cause.
-        by_writer = writer in ours and channel not in {"Security", "System"}
-        return by_writer or pid in ours or parent in ours
+        by_writer = self._ours(writer, None) and channel not in {"Security", "System"}
+        return by_writer or self._ours(pid, process) or by_parent
+
+    def _ours(self, pid: int | None, info: ProcessInfo | ParentProcessInfo | None) -> bool:
+        """Whether this is Prohori or a program it started, and not another that got its number."""
+        if pid in self._own:
+            return True
+        child = self._children.get(pid) if pid is not None else None
+        if child is None:
+            return False
+        name = _program(info.executable if info is not None else None)
+        return not name or not child[1] or name == child[1]
 
     def _due(self) -> list[_Held]:
         with self._lock:
