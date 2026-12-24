@@ -105,6 +105,18 @@ function Read-Journal([string]$Folder) {
     return $inEffect
 }
 
+function Test-BehindLink([string]$Path) {
+    # Whether a folder on the way to $Path is a junction or link: a file moved there with
+    # administrator rights would land somewhere else.
+    $folder = Split-Path -Parent $Path
+    while ($folder) {
+        $item = Get-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $true }
+        $folder = Split-Path -Parent $folder
+    }
+    return $false
+}
+
 function Get-SameProcess($Undo) {
     # The process the journal names, if it is still the same one (same start time).
     $process = Get-Process -Id ([int]$Undo.pid) -ErrorAction SilentlyContinue
@@ -269,6 +281,10 @@ foreach ($file in $records) {
     }
     if (-not $RestoreFiles -or $DryRun) {
         Write-Done "would restore $original   (add -RestoreFiles to do it)"
+        continue
+    }
+    if (Test-BehindLink $original) {
+        Write-Fail "$original : a folder on the way there is a link now; left in quarantine"
         continue
     }
     try {

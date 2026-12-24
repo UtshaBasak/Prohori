@@ -35,6 +35,7 @@ from prohori.endpoint.os import (
 from prohori.endpoint.policy import Action, Policy, never_touch_reason
 from prohori.endpoint.response.targets import (
     RefusedError,
+    behind_link,
     check_process,
     path_key,
     protected_by,
@@ -242,6 +243,9 @@ def _quarantine_plan(ctx: Context, alert: Alert, id_: str, path: str) -> Plan:
     if not ctx.machine.file_exists(path):
         msg = f"{path} does not exist"
         raise RefusedError(msg)
+    if behind_link(ctx.machine, path):
+        msg = f"a folder on the way to {path} is a link; Prohori does not move files through links"
+        raise RefusedError(msg)
     sha256 = ctx.machine.file_sha256(path)
     folder_path = f"{ctx.quarantine_dir}\\{id_}"
     quarantined = f"{folder_path}\\{ntpath.basename(path)}.quarantine"
@@ -261,6 +265,9 @@ def _quarantine_plan(ctx: Context, alert: Alert, id_: str, path: str) -> Plan:
         # The record goes first, so a person (or the recovery script) can always tell where a
         # file in the quarantine came from.
         ctx.machine.write_text(record_file, _json(record))
+        if behind_link(ctx.machine, path):
+            msg = f"a folder on the way to {path} became a link"
+            raise NotPermittedError(msg)
         ctx.machine.move_file(path, quarantined)
         ctx.machine.set_execute_denied(quarantined, denied=True)
 
@@ -296,6 +303,12 @@ def undo_restore(ctx: Context, undo: dict[str, Any]) -> str:
     if machine.file_sha256(quarantined) != undo["sha256"]:
         msg = f"{quarantined} changed while in quarantine; it is left there"
         raise PathError(msg)
+    if behind_link(machine, original):
+        msg = (
+            f"a folder on the way to {original} is a link now, so the file would land somewhere "
+            f"else; it stays in {quarantined}"
+        )
+        raise NotPermittedError(msg)
     machine.set_execute_denied(quarantined, denied=False)
     machine.move_file(quarantined, original)
     record = {k: undo[k] for k in ("original", "quarantined", "sha256")}

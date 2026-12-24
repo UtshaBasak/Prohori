@@ -19,6 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `prohori team` (ADR-0146): several PCs without a server. Each writes an encrypted, signed file with code words instead of names; one laptop
   finds incidents across them. The new `team` extra brings the encryption.
 
+### Fixed
+
+- **Security:** taking back a quarantine followed links (since 1.3.0). A program of the user could swap a folder for a junction, and the
+  undo, with administrator rights, then put the file where that program may not write. Nothing is moved through links now (ADR-0064).
+
 ## [1.7.0] - 2026-12-24
 
 Spyware, the network, the start of the PC and what is plugged in. The Windows service now notices who reads your saved passwords, who uses

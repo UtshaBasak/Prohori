@@ -258,6 +258,41 @@ def test_a_quarantined_file_comes_back_byte_identical(machine: WindowsOS, tmp_pa
     assert original.read_bytes() == content
 
 
+def test_a_file_is_not_put_back_through_a_junction(machine: WindowsOS, tmp_path: Path) -> None:
+    folder, elsewhere = tmp_path / "docs", tmp_path / "elsewhere"
+    folder.mkdir()
+    elsewhere.mkdir()
+    original = folder / "dummy.bin"
+    original.write_bytes(b"live test")
+    policy = _policy(["quarantine_file"])
+    alert = Alert(
+        detector_id="PRH-LIVE-002",
+        title="live test",
+        severity=Severity.HIGH,
+        event_ids=("evt-live",),
+        entities={"file.path": str(original)},
+        first_seen=machine.now(),
+        last_seen=machine.now(),
+    )
+    with AuditLog(tmp_path / "audit", clock=machine.now, keys=KeyringKeyStore()) as log:
+        engine = ResponseEngine(machine, log, policy, quarantine_dir=str(tmp_path / "q"))
+        result = engine.handle(Response(alert, decide(alert, policy))).results[0]
+        assert result.status is Status.DONE, result
+        folder.rmdir()
+        subprocess.run(  # noqa: S603
+            ["cmd.exe", "/c", "mklink", "/J", str(folder), str(elsewhere)],
+            check=True,
+            capture_output=True,
+        )
+        undone = engine.undo(result.id)
+        print(undone.detail)
+        assert not undone.ok
+        assert list(elsewhere.iterdir()) == []
+        folder.rmdir()  # removes the junction, not what it leads to
+        assert engine.undo(result.id).ok
+    assert original.read_bytes() == b"live test"
+
+
 def test_a_run_value_is_disabled_and_restored(machine: WindowsOS, tmp_path: Path) -> None:
     name = f"ProhoriLiveTest{secrets.token_hex(4)}"
     path = f"{RUN_KEY}\\{name}"

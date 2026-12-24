@@ -235,6 +235,7 @@ def test_recovery_script_does_the_safe_steps_and_gates_the_rest() -> None:
         "[switch]$RestoreFiles",
         "[switch]$DryRun",
         "Get-FileHash",
+        "if (Test-BehindLink $original)",
         "IsInRole",
     ):
         assert needed in script
