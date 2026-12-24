@@ -27,6 +27,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, and the password file read.
 - `prohori drill pc` on Linux: three programs that only wait and look like steps of an attack (ADR-0151).
 
+### Changed
+
+- **Faster** (ADR-0153): a command loads only its own code, so `prohori --version` takes a fifth of the time and most others about half. The rules
+  are asked only about events of a kind they can match, so reading a log with all rules is about twice as fast. The alerts are the same.
+
 ### Fixed
 
 - **`mode: ask` can be answered** (ADR-0152): `prohori respond waiting`, `approve ID` and `decline ID`. Until now Prohori asked and nobody could reply.
