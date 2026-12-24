@@ -52,11 +52,11 @@ def test_five_lines_about_a_busy_week() -> None:
         _record("proposal", {"id": "prop-9", "phase": "expired"}),
     )
     found = made.summary(NOW, 7) | {"in_effect": 1, "waiting": 2, "attention": 3}
+    effect = "Still in effect: 1 (prohori respond list)."
     assert tally.lines(found) == [
         "Watched on 2 of 7 days. 1 time Prohori was ended without notice.",
         "4 alerts: 1 critical, 3 high. Most often: About PRH-EXEC-006 (3).",
-        "Prohori acted: 1 program frozen. 1 action failed. Still in effect: 1 "
-        "(prohori respond list).",
+        f"Prohori acted: 1 program frozen. 1 action failed. {effect}",
         "2 questions wait for you (prohori respond waiting). 1 closed without an answer.",
         "3 settings need attention (prohori checkup).",
     ]
