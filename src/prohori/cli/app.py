@@ -29,6 +29,7 @@ from prohori.cli.incidents import incidents_command
 from prohori.cli.intel import intel_app
 from prohori.cli.mcp import mcp_app
 from prohori.cli.model import model_app
+from prohori.cli.neighbours import neighbours_app
 from prohori.cli.notify import notify_command
 from prohori.cli.parse import parse_command
 from prohori.cli.pipeline import pipeline_app
@@ -135,6 +136,7 @@ app.add_typer(decoys_app)
 app.add_typer(vault_app)
 app.add_typer(startup_app)
 app.add_typer(credentials_app)
+app.add_typer(neighbours_app)
 
 
 def main() -> None:

@@ -13,7 +13,7 @@ not undo, so it is not offered.
 
 import re
 
-from prohori.endpoint import credentials
+from prohori.endpoint import credentials, neighbours
 from prohori.endpoint.checkup.fixes import FIXES, Fix, Kind, Setting
 
 PREFIX = "extension"
@@ -83,6 +83,8 @@ def find_fix(fix_id: str) -> Fix | None:
     watch over saved passwords and keys."""
     if fix_id in FIXES:
         return FIXES[fix_id]
+    if fix_id == neighbours.FIX_ID:
+        return neighbours.refuse_fix()
     if fix_id == credentials.FIX_ID:
         return credentials.watch_fix()
     block = parse_block_id(fix_id)

@@ -66,6 +66,8 @@ class Kind(StrEnum):
     #: a file or folder: its own audit entries as text (``""`` for none), ``None`` when it does not
     #: exist. Prohori adds one entry and takes back exactly that.
     WATCHED = "watched"
+    #: the ports the rule against neighbours closes; ``True`` when it is there, else ``None``.
+    NEIGHBOURS = "neighbours"
 
 
 #: "Record it when anybody reads this", for a file and for everything in a folder.

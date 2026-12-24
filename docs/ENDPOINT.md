@@ -2748,6 +2748,18 @@ knows about the network (step 71a, ADR-0133). It sends nothing and asks nobody:
 
 Prohori alerts and does not cut the connection: at home a replaced router would then leave you without internet.
 
+**Refusing neighbours** (step 71b, ADR-0134). An infected device at home or a stranger in a cafe tries the doors Windows keeps for file
+sharing, Remote Desktop, SSH and remote administration. `prohori neighbours refuse` closes them to the local network with one firewall
+rule, and `prohori neighbours allow` takes it back.
+
+- **What still works:** everything this PC asks of others: the internet, printing, opening shared folders elsewhere, casting to a TV.
+- **What stops:** others opening shared folders of this PC, and controlling it from another device of the network.
+- **Only the local network is refused.** Strangers of the internet are kept out by your router and by Windows Firewall itself.
+- **Without Prohori** the rule goes with `Remove-NetFirewallRule -Name Prohori-neighbours` in PowerShell, as administrator. The
+  recovery script leaves it, like every setting you asked for.
+
+Good to know about the alerts:
+
 - **A changed DNS server** is [PRH-WIN-022](#what-starts-by-itself).
 - **Not seen:** a false Wi-Fi with the right password, somebody who was between you and the router from the start, attacks on the router
   itself, and IPv6 routers.

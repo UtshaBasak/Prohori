@@ -58,6 +58,7 @@ _LIST = re.compile(
     r"\\ExtensionInstall(?:Block|Allow|Force)list"
 )
 _EXTENSION = re.compile(r"[a-p]{32}")
+NEIGHBOURS_RULE = "Prohori-neighbours"
 _SUCCESS = 0x1
 _FAILURE = 0x2
 
@@ -92,12 +93,24 @@ def _run(args: list[str], timeout: float = _TIMEOUT) -> str:
     return done.stdout
 
 
+#: PowerShell ends with 1 when the last thing it looked for is not there, even if it was told not to
+#: mind. Real errors still stop the script before this ("Stop").
+_NOT_THERE_IS_FINE = "; exit 0"
+
+
 def _powershell(script: str) -> str:
     full = "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; " + script
     powershell = _system32() / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     return _run(
         [str(powershell), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded_command(full)]
     )
+
+
+def _ports(text: str) -> str:
+    if not re.fullmatch(r"\d{1,5}(,\d{1,5})*", text):
+        msg = f"not a list of ports: {text!r}"
+        raise HardenError(msg)
+    return text
 
 
 def _name(text: str) -> str:
@@ -347,6 +360,32 @@ class WindowsHardener:
             ]
         )
 
+    # ------------------------------------------------------------------ the rule against neighbours
+
+    def _neighbours_read(self, ports: str) -> bool | None:
+        found = _powershell(
+            f"$r = Get-NetFirewallRule -Name '{NEIGHBOURS_RULE}' -ErrorAction SilentlyContinue; "
+            "if ($r -and $r.Enabled -eq 'True' -and $r.Action -eq 'Block') "
+            "{ @(($r | Get-NetFirewallPortFilter).LocalPort) -join ',' }" + _NOT_THERE_IS_FINE
+        )
+        return True if found.strip() == _ports(ports) else None
+
+    def _neighbours_write(self, ports: str, value: object) -> None:
+        listed = _ports(ports)
+        # Removed first either way, so that a rule somebody changed does not stay beside it.
+        script = (
+            f"Get-NetFirewallRule -Name '{NEIGHBOURS_RULE}' -ErrorAction SilentlyContinue | "
+            "Remove-NetFirewallRule; "
+        )
+        if value is True:
+            script += (
+                f"New-NetFirewallRule -Name '{NEIGHBOURS_RULE}' "
+                "-DisplayName 'Prohori: refuse neighbours' -Group 'Prohori settings' "
+                "-Direction Inbound -Action Block -Protocol TCP -Profile Any "
+                f"-LocalPort {listed} -RemoteAddress LocalSubnet | Out-Null"
+            )
+        _powershell(script + _NOT_THERE_IS_FINE)
+
     # ------------------------------------------------------------------ who reads a file
 
     def _watched_path(self, target: str) -> Path | None:
@@ -454,6 +493,7 @@ class WindowsHardener:
             Kind.LISTED: self._listed_read,
             Kind.KEY: self._key_read,
             Kind.WATCHED: self._watched_read,
+            Kind.NEIGHBOURS: self._neighbours_read,
         }
         return readers[setting.kind](setting.target)
 
@@ -470,5 +510,6 @@ class WindowsHardener:
             Kind.LISTED: self._listed_write,
             Kind.KEY: self._key_write,
             Kind.WATCHED: self._watched_write,
+            Kind.NEIGHBOURS: self._neighbours_write,
         }
         writers[setting.kind](setting.target, value)

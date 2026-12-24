@@ -442,3 +442,38 @@ def test_an_added_authority_is_alerted_and_the_network_is_read(service: dict[str
     finally:
         run(DISTRUST)
     assert thumbprint not in (netstate.read().authorities or {})
+
+
+def test_neighbours_are_refused_and_allowed_again(service: dict[str, Any]) -> None:
+    """Step 71b: the rule is there, enabled and for the local network only, and the undo removes it.
+    Windows is asked directly, not through Prohori's reader."""
+    from prohori.endpoint.neighbours import DOORS, FIX_ID
+
+    script = """
+$r = Get-NetFirewallRule -Name 'Prohori-neighbours' -ErrorAction SilentlyContinue
+if ($r) {
+  $ports = ($r | Get-NetFirewallPortFilter).LocalPort -join ','
+  $from = ($r | Get-NetFirewallAddressFilter).RemoteAddress -join ','
+  "$($r.Enabled) $($r.Direction) $($r.Action) $from $ports"
+}
+exit 0
+"""
+
+    def rule() -> str:
+        done = subprocess.run(
+            ["pwsh", "-NoProfile", "-Command", script], capture_output=True, text=True, check=True
+        )
+        return done.stdout.strip()
+
+    assert rule() == ""
+    change = [str(_executable()), "--admin", "checkup-fix", "--fix", FIX_ID]
+    assert subprocess.run(change, check=False, timeout=900).returncode == AdminExit.OK
+    try:
+        print(rule())
+        ports = ",".join(str(port) for port in DOORS)
+        assert rule() == f"True Inbound Block LocalSubnet {ports}"
+        assert "Remote Desktop" in runner.invoke(app, ["neighbours", "status"]).output
+    finally:
+        undone = subprocess.run([*change, "--undo"], check=False, timeout=900).returncode
+    assert undone == AdminExit.OK
+    assert rule() == ""
