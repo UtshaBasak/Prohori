@@ -532,7 +532,7 @@ def test_on_linux_it_is_installed_once_and_removed(monkeypatch: pytest.MonkeyPat
 def test_windows_needs_a_build() -> None:
     result = runner.invoke(app, ["service", "install", "--yes"])
     assert result.exit_code == ExitCode.USAGE
-    assert "--from" in result.output
+    assert "folder of the service build" in result.output  # GitHub colours option names
 
 
 def test_on_linux_the_reason_is_said_plainly(
