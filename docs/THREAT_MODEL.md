@@ -4,7 +4,7 @@ What Prohori protects, who might attack it, how, and what stops them. Every cont
 exists in the code, with the file it lives in. The residual risks are the ones the other
 documents already admit. To report a problem, see [SECURITY.md](../SECURITY.md).
 
-Reviewed for v1.5.0 on 2026-12-23.
+Reviewed for v1.6.0 on 2026-12-24.
 
 ## Contents
 
@@ -155,6 +155,9 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | A program pretends to be the service | The client checks that the process behind the pipe is the installed service before it sends anything (`endpoint/service/pipe.py`) |
 | A user's files run as administrator | The administrator prompt starts only Prohori's own executable, never the user's Python; it reports back by exit code alone (`endpoint/service/admin.py`). Installed files can only be changed by administrators |
 | Prohori is turned against the PC | Observe mode by default; Windows' own programs, Defender and Prohori are never touched; more than 10 actions in a minute stop acting; blocks on the network end by themselves; the undo is written before the action (`endpoint/response/`) |
+| A program hides behind Prohori's own work | The service ignores what it does itself. A program counts as its helper only while no other started with the same process number, and only under the same name (until 1.5.0 the number alone was enough, `endpoint/sensors/hub.py`) |
+| Files are encrypted or destroyed | Older versions of the folders the policy names lie in a vault that only SYSTEM and administrators can open (`endpoint/vault.py`); decoy files give away a program that changes one file after the other (`endpoint/decoys.py`) |
+| A freeze or a block is misused to harm the PC | Playbooks are off until the policy turns them on; routers and DNS servers are never blocked, whatever the policy says; a program is frozen once, so one undo lets it run (`endpoint/response/`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |
 
 ### AI coding agents (boundary 9)
@@ -171,6 +174,8 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 
 - **An administrator can defeat the service.** Whoever has administrator rights can stop it, change its policy or delete its
   log and key. It reacts within about a second of an event, not before it.
+- **The vault is not encrypted.** It protects against a user's programs, not against somebody who takes the disk or is administrator.
+- **The rules about malware are new.** They were tried on GitHub's machines and on one PC; how often they are wrong elsewhere is not known.
 - **The agent guard is not a sandbox.** It reads what an agent proposes. A script the agent runs can still do what the user
   may do, and about half of the held-out attacks of the benchmark still get through.
 

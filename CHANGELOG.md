@@ -7,6 +7,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-24
+
+Malware and ransomware. The Windows service now recognises what malicious programs do, from the document that starts a script to the
+program that encrypts your files, and can freeze a program until you decide. **Everybody who runs the service should update:** this
+version also closes a hole through which a program could go unseen.
+
+### Highlights
+
+- **A security fix** (ADR-0069): since 1.3.0, a program that got the process number of an ended helper of Prohori was ignored for ten
+  minutes, with all it started. See "Fixed".
+- **Suspicious programs are frozen until you decide** (ADR-0116 to ADR-0120): scripts opened from a document, hidden or disguised
+  PowerShell, code run inside another program, programs that pretend to be a part of Windows. Only if your policy says so, and one command
+  lets them run again.
+- **Ransomware** (ADR-0121 to ADR-0123): decoy files that give it away, an alert when Windows' own backups are destroyed, and a vault that
+  keeps older versions of the folders you name where your programs cannot change them.
+- **What starts by itself** (ADR-0124, ADR-0125): `prohori startup list`, an alert when something odd is added, and one when your proxy, DNS
+  server or browser policy is changed.
+- **Programs that spread or take orders** (ADR-0126 to ADR-0128): sweeps through your network, reports at regular times, miners, and
+  other computers that probe yours.
+- **Limits for programs** (ADR-0129): the policy's quotas for processor time and memory are applied.
+
+33 new detection rules, 101 in all. The new ones are experimental: they were tried on GitHub's Windows machines and on one PC, not on many.
+
+**To update the service:** update the command line, run `prohori service uninstall` (your policy, audit log and quarantine are kept), then
+install the new build as [described](docs/ENDPOINT.md#installing-it-on-your-pc). If you use Sysmon, run `prohori service sysmon --install`
+again for its new configuration; without it the rules about files, connections and other programs stay silent.
+
 ### Added
 
 - Seven rules about how programs are started, PRH-EXEC-001 to PRH-EXEC-007 (ADR-0116): scripts opened from a document, chat
@@ -42,7 +69,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   encrypts files.
 - Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
   older rules are unchanged.
-
 - Suspend and ask (ADR-0118): a documented playbook freezes what the PRH-EXEC-* rules notice until you decide. Endpoint
   scenarios can run a PowerShell script (`run_script`).
 
@@ -1591,7 +1617,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/UtshaBasak/Prohori/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/UtshaBasak/Prohori/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/UtshaBasak/Prohori/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/UtshaBasak/Prohori/compare/v1.2.0...v1.3.0
