@@ -633,6 +633,7 @@ def test_an_agent_in_allowlist_mode_gets_firewall_rules_while_it_runs(
 
 
 ASK_POLICY = """version: 1
+messages: {per_hour: 60}
 mode: enforce
 playbooks:
   - id: suspend-and-ask
@@ -665,17 +666,28 @@ def _the_user_was_told(action: str) -> None:
     """Step 80a: the installed service opened a window about it, if somebody is at the screen."""
     from tests_live import screen
 
-    messages = _status()["messages"]
-    texts = [screen.text_of(window) for window in screen.windows()]
-    print(f"{screen.sessions()}\n{messages}\n{texts}")
-    if messages["last"] == "nobody":
-        assert messages["waiting"] >= 1  # kept until the user signs in
+    print(screen.sessions())
+    if _status()["messages"]["last"] == "nobody":
+        assert _status()["messages"]["waiting"] >= 1  # kept until the user signs in
         return
-    assert texts, "no window is on the screen"
-    assert "froze a program" in texts[0]
-    if f"respond undo {action}" not in texts[0]:  # a window of before is still open
-        assert messages["waiting"] >= 1
-    screen.close_all()
+    # One window at a time: those of the tests before are closed, and the next one opens.
+    seen: list[str] = []
+
+    def told() -> bool:
+        for window in screen.windows():
+            text = screen.text_of(window)
+            seen.append(text)
+            if f"respond undo {action}" in text:
+                return True
+            screen.close_all()
+        return False
+
+    try:
+        _wait_for(told, seconds=30)
+    finally:
+        print(_status()["messages"], seen)
+        screen.close_all()
+    assert "froze a program" in seen[-1]
 
 
 @pytest.mark.parametrize("way", ["hidden command", "script"])
