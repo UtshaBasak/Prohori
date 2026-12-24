@@ -64,10 +64,13 @@ jobs:
           sudo env UV_CACHE_DIR=/root/uv-cache "$(command -v uv)" venv --quiet --python /usr/bin/python3 /srv/prohori
           sudo env UV_CACHE_DIR=/root/uv-cache "$(command -v uv)" pip install --quiet --only-binary :all: \
             --python /srv/prohori/bin/python "$(ls "$RUNNER_TEMP"/wheel/*.whl)[endpoint]"
+      # GitHub cannot end a process of root, so the tests end themselves.
       - name: Live tests
         run: >
           sudo env PROHORI_ROOT_COMMAND=/srv/prohori/bin/prohori PYTHONPATH=src PROHORI_LIVE_OS_TESTS=1 GITHUB_ACTIONS=true RUNNER_OS=Linux PYTHONUTF8=1
-          .venv/bin/python -m pytest tests_live/linux -v -s -p no:cacheprovider
+          timeout --kill-after=10 240
+          .venv/bin/python -X faulthandler -m pytest tests_live/linux -v -s -x -p no:cacheprovider
+          -o faulthandler_timeout=60
       - name: Nothing of Prohori is left behind
         if: always()
         run: |

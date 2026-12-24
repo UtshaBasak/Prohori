@@ -39,7 +39,7 @@ playbooks:
 
 
 def _run(*args: str, ok: bool = True) -> str:
-    done = subprocess.run(args, capture_output=True, text=True, timeout=120, check=False)
+    done = subprocess.run(args, capture_output=True, text=True, timeout=45, check=False)
     print("$", " ".join(args), "->", done.returncode, done.stdout, done.stderr)
     assert (done.returncode == 0) is ok, done.stdout + done.stderr
     return done.stdout + done.stderr
