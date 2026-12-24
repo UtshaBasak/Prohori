@@ -138,7 +138,7 @@ def test_the_checkup_reads_this_machine() -> None:
 def test_the_drills_of_a_user_are_alerted_in_time() -> None:
     said = _run("sudo", "-u", USER, PROHORI, "drill", "pc")
     assert "3 of 3 were alerted in time" in said
-    assert not list(Path("/dev/shm").glob("prohori-drill-*"))  # noqa: S108
+    assert not list(Path("/dev/shm").glob("prohori-drill-*"))  # noqa: S108  # NOSONAR - only looked at
 
 
 def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
