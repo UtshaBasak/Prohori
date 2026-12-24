@@ -9,9 +9,9 @@ happened on this PC is not for whoever is signed in just then.
 """
 
 import ctypes
+import ctypes.wintypes
 import sys
 import time
-from ctypes import wintypes
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
 
@@ -21,6 +21,7 @@ import win32ts
 
 from prohori.endpoint.service.messages import Show, Shown
 
+wintypes = ctypes.wintypes
 MB_ICONWARNING = 0x30
 MB_SETFOREGROUND = 0x10000
 MB_TOPMOST = 0x40000
