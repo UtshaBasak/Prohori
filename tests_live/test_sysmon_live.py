@@ -681,7 +681,16 @@ def test_the_ready_made_policy_protects_as_written(with_sysmon: Setup) -> None:
         for result in found.values():
             print(result.drill.id, result.alerted, result.actions, result.error)
         assert all(result.ok for result in found.values())
-        assert any("suspend_process" in action for action in found["hidden"].actions)
+        # Another rule may have frozen the same program a moment earlier; then this one need not.
+        shown = [r["data"] for r in _records("alert")][-12:]
+        print("alerts:", [(a["rule"], a["entities"].get("process.pid"), a["id"]) for a in shown])
+        done = [r["data"] for r in _records("action")][-12:]
+        print("actions:", [(a.get("rule"), a.get("phase"), a.get("target")) for a in done])
+        if any(a["rule"] == "PRH-EXEC-008" for a in shown):
+            print(_script_blocks())  # nothing here fetches and runs a script: whose was it?
+        held = [a["entities"].get("process.pid") for a in shown if a["rule"] == "PRH-EXEC-006"][-1]
+        frozen = [a for a in done if a.get("action") == "suspend_process"]
+        assert any(f"(pid {held})" in str(a.get("target")) for a in frozen), _script_blocks()
         answer = client.send("release_all")
         assert answer.ok, answer.message
         print(answer.result)
@@ -689,6 +698,15 @@ def test_the_ready_made_policy_protects_as_written(with_sysmon: Setup) -> None:
         _reload(None)
         for kept in DEFAULT_LAYOUT.data_dir.glob("policy.before-*.yml"):
             kept.unlink()
+
+
+def _script_blocks() -> str:
+    """What PowerShell wrote down lately on this runner, to explain a failure."""
+    show = "$_.TimeCreated.ToString('o') + ' pid ' + $_.ProcessId + ' ' + $_.Properties[2].Value"
+    log = "Microsoft-Windows-PowerShell/Operational"
+    command = f"Get-WinEvent -LogName {log} -MaxEvents 200 | Where-Object Id -eq 4104 | "
+    done = _run(POWERSHELL, "-NoProfile", "-Command", command + f"ForEach-Object {{ {show} }}")
+    return "\n".join(line[:300] for line in done.stdout.splitlines() if " pid " in line)[:6000]
 
 
 def _the_user_was_told(action: str) -> None:
