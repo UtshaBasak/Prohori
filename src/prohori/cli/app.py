@@ -44,6 +44,7 @@ from prohori.cli.senses import senses_command
 from prohori.cli.service import service_app
 from prohori.cli.simulate import simulate_command
 from prohori.cli.startup import startup_app
+from prohori.cli.story import story_app
 from prohori.cli.triage import triage_command
 from prohori.cli.url import url_app
 from prohori.cli.vault import vault_app
@@ -135,6 +136,7 @@ app.add_typer(downloads_app)
 app.add_typer(decoys_app)
 app.add_typer(vault_app)
 app.add_typer(startup_app)
+app.add_typer(story_app)
 app.add_typer(credentials_app)
 app.add_typer(neighbours_app)
 
