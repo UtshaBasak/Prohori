@@ -19,6 +19,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Switching off what starts by itself** (ADR-0159): `prohori startup disable ID` for sign-in entries, scheduled tasks, services, sign-in programs, programs put in front of
   others and libraries in every program, and `prohori startup restore ID` puts it back exactly. A policy can do the same. What belongs to Windows is refused.
 - The service also compares `AppInit_DLLs`, WMI subscriptions and the administrators of the PC. PRH-WIN-023 (high): an account became an administrator.
+- **Ransomware shield, second part** (ADR-0160): decoys with ordinary names, and Windows' own file auditing on them, so that a program that changes files in place is
+  noticed too. The new action `suspend_process_tree` freezes the program with everything that belongs to it; the level `protect` uses it.
+- **False passwords and keys** (`prohori decoys place`) where thieves look. Opening one is PRH-SPY-005 (high). `prohori decoys refresh` renews all decoys.
 - **Limits for a guarded agent** (ADR-0158): `guard.budget` in the policy pauses a session after so many changing calls or tokens.
 - **A second folder for the audit log's signed state** (`audit: {copy_to: ...}`), on another disk or synced; the daily check compares with it.
 - `prohori service look-now` has the service take its regular looks at once.

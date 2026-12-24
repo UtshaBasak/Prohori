@@ -1054,6 +1054,122 @@ def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Se
         shutil.rmtree(folder, ignore_errors=True)
 
 
+#: Two more stand-ins: one changes the dummy files in place and never deletes, one renames first.
+#: Each runs through a second process, as real ones do.
+IN_PLACE = """
+import pathlib, sys, time
+for path in sorted(p for p in pathlib.Path(sys.argv[1]).iterdir() if p.is_file()):
+    with open(path, "r+b") as file:
+        data = file.read()
+        file.seek(0)
+        file.write(data[::-1])
+    time.sleep(0.05)
+"""
+RENAME = """
+import pathlib, sys, time
+for path in sorted(p for p in pathlib.Path(sys.argv[1]).iterdir() if p.is_file()):
+    new = path.rename(path.with_name(path.name + ".renamed"))
+    with open(new, "r+b") as file:
+        file.write(b"changed")
+    time.sleep(0.05)
+"""
+STARTER = "import subprocess, sys; subprocess.run([sys.executable, *sys.argv[1:]])"
+
+
+@pytest.mark.parametrize("way", ["in place", "renames"])
+def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
+    with_sysmon: Setup, tmp_path: Path, way: str
+) -> None:
+    """Step 83a: decoys in the user's own folder, marked for Windows' file auditing by the service.
+    Sysmon sees nothing of a change in place."""
+    import psutil
+
+    from prohori.endpoint import decoys
+
+    (documents,) = [f for f in decoys.user_folders() if f.name == "Documents"]
+    documents.mkdir(exist_ok=True)
+    mine = [documents / f"live-{number:03d}.txt" for number in range(200)]
+    for path in mine:
+        path.write_text("dummy" * 20, encoding="utf-8")
+    decoys.place(documents)
+    lures = decoys.place_lures(decoys.lures(Path.home(), documents))
+    script, starter = tmp_path / "work.py", tmp_path / "start.py"
+    script.write_text(IN_PLACE if way == "in place" else RENAME, encoding="utf-8")
+    starter.write_text(STARTER, encoding="utf-8")
+    _fix(decoys.FIX_ID)
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    _reload(RANSOM_POLICY.replace("[suspend_process]", "[suspend_process_tree]"))
+    tree: list[psutil.Process] = []
+    try:
+        _wait_for(lambda: (_status()["decoys"] or {}).get("decoy", 0) >= 3, seconds=60)
+        began = time.monotonic()
+        helper = subprocess.Popen([sys.executable, str(starter), str(script), str(documents)])
+        tree = [psutil.Process(helper.pid)]
+
+        def still() -> bool:
+            tree[1:] = tree[0].children(recursive=True)
+            return len(tree) > 1 and all(p.status() == psutil.STATUS_STOPPED for p in tree)
+
+        _wait_for(still, seconds=60)
+        took = time.monotonic() - began
+        measured("in-place" if way == "in place" else "renamed", took)
+        time.sleep(2)
+        changed = [p for p in mine if not p.exists() or p.read_text()[:5] != "dummy"]
+        print(f"{way}: {took:.1f} s, {len(tree)} processes, {len(changed)} of 200 files changed")
+        assert len(changed) < 200
+    finally:
+        for process in reversed(tree):
+            with contextlib.suppress(psutil.Error):
+                process.kill()
+        _reload(old_policy)
+        _fix(decoys.FIX_ID, undo=True)
+        decoys.remove(documents)
+        for path in [*lures, *documents.glob("*.renamed"), *documents.glob("*prohori*"), *mine]:
+            path.unlink(missing_ok=True)
+
+
+def test_whoever_opens_the_false_passwords_is_told(with_sysmon: Setup) -> None:
+    from prohori.endpoint import decoys
+
+    (documents,) = [f for f in decoys.user_folders() if f.name == "Documents"]
+    documents.mkdir(exist_ok=True)
+    (lure, *_rest) = decoys.place_lures(decoys.lures(Path.home(), documents))
+    _fix(decoys.FIX_ID)
+    try:
+        _wait_for(lambda: (_status()["decoys"] or {}).get("lure", 0) >= 1, seconds=60)
+        reader = f"print(len(open(r'{lure}', 'rb').read()))"
+        began = time.monotonic()
+        done = subprocess.run([sys.executable, "-c", reader], capture_output=True, text=True)
+        assert int(done.stdout) > 0
+
+        def told() -> bool:
+            return "PRH-SPY-005" in [r["data"]["rule"] for r in _records("alert")]
+
+        _wait_for(told, seconds=30)
+        measured("false-passwords", time.monotonic() - began)
+    finally:
+        _fix(decoys.FIX_ID, undo=True)
+        decoys.remove_lures(decoys.lures(Path.home(), documents))
+
+
+def _fix(name: str, *, undo: bool = False) -> None:
+    """Have the service make a fix (or take it back) and wait for it."""
+    client = pipe.PipeClient()
+    answer = client.send("checkup_fix", id=name, undo=undo)
+    assert answer.ok, answer.message
+
+    def last() -> dict[str, Any]:
+        return dict(client.send("checkup_fixes").result["jobs"][-1])
+
+    _wait_for(lambda: last().get("result") is not None, seconds=60)
+    print(json.dumps(last(), default=str)[:600])
+    assert last()["result"]["outcome"] in {"done", "already", "undone"}, last()
+
+
 def test_the_vault_keeps_what_a_user_program_cannot_reach(with_sysmon: Setup) -> None:
     """Step 64c: the installed service's vault folder is closed to users, and dummy files that were
     rewritten come back from it byte for byte. The copying is done here with the service's own

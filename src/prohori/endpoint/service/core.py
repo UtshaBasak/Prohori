@@ -49,7 +49,7 @@ import json
 import os
 import threading
 from collections import deque
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -64,6 +64,8 @@ from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Journal, Verify
+from prohori.endpoint.decoys import FIX_ID as DECOY_FIX
+from prohori.endpoint.decoys import Kind as DecoyKind
 from prohori.endpoint.devices import DeviceState
 from prohori.endpoint.drivers import Driver
 from prohori.endpoint.extensions.block import find_fix
@@ -111,6 +113,7 @@ from prohori.endpoint.service.beacons import Beacons
 from prohori.endpoint.service.bootwatch import BootWatch
 from prohori.endpoint.service.checkups import Checkups
 from prohori.endpoint.service.contain import Contain, contain, parse_refs, user_alert
+from prohori.endpoint.service.decoywatch import DecoyWatch
 from prohori.endpoint.service.devicewatch import DeviceWatch
 from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.driverwatch import DriverWatch
@@ -258,6 +261,7 @@ class ServiceCore:
         attribution: Attribution | None = None,
         screen: Show | None = None,
         notify_file: Path | None = None,
+        decoys: Callable[[], Mapping[str, DecoyKind]] | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -379,6 +383,10 @@ class ServiceCore:
                 **(extensions_options or {}),
             )
             self.extension_watch.load(read_records(audit.directory))
+        #: Which file events are about a decoy (step 83a); ``None`` turns it off.
+        self.decoy_watch: DecoyWatch | None = None
+        if decoys is not None:
+            self.decoy_watch = DecoyWatch(decoys, machine.now, frozenset({os.getpid()}))
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
         #: Alerts that belong together (step 74a).
@@ -499,6 +507,8 @@ class ServiceCore:
             teller.week(lines)
 
     def _record_hardening(self, data: dict[str, Any]) -> str:
+        if self.decoy_watch is not None and data.get("fix") == DECOY_FIX:
+            self.decoy_watch.soon()
         if self.checkups is not None and isinstance(data.get("fix"), str):
             self.checkups.note_fix(data["fix"])
         return self.audit.append("hardening", data).time
@@ -675,6 +685,8 @@ class ServiceCore:
             self._last_refresh = now
         if self.blocked_log is not None and (blocked := self.blocked_log.poll()):
             self.feed(blocked)
+        if self.decoy_watch is not None:
+            self.decoy_watch.tick(now)
         if self.checkups is not None:
             self.checkups.tick(now)
         if self.agent_watch is not None:
@@ -769,6 +781,8 @@ class ServiceCore:
         if self.checkups is not None:
             self.checkups.note_events(events)
         events = name_script_hosts(self.machine, events)
+        if self.decoy_watch is not None:
+            events = self.decoy_watch.feed(events)
         if self.downloads is not None:
             events = self.downloads.feed(events)
         if self.trust is not None:  # after the downloads, whose tag it reads
@@ -969,6 +983,7 @@ class ServiceCore:
                 self.extension_watch.status() if self.extension_watch is not None else None
             ),
             "agents": self._agents_status(),
+            "decoys": self.decoy_watch.status() if self.decoy_watch is not None else None,
             "messages": self.messages.status() if self.messages is not None else None,
             "notify": self.remote.status() if self.remote is not None else None,
             "quotas": self.quota_watch.status(),

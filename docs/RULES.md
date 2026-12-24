@@ -102,6 +102,7 @@ verified ATT&CK tags.
 | PRH-WIN-018 | medium | A downloaded program without a trusted signature was started | `process.created` that the service tagged `extra.download_first_run`: the program carries the mark of the web and no signature Windows trusts (experimental) |
 | PRH-WIN-019 | low | A program nobody vouches for was started for the first time | `process.created` that the service tagged `extra.trust: untrusted`: no trusted signature, in a folder where any program may put files (experimental, from 1.6) |
 | PRH-WIN-020 | high | A program pretends to be a part of Windows | `process.created` that the service tagged `extra.trust: imitation`: the name of one of Windows' own programs, elsewhere and without a trusted signature (experimental, from 1.6) |
+| PRH-SPY-005 | high | A program opened a file with false passwords or keys | `file.accessed` that the service tagged `extra.decoy: read`: one of the files of `prohori decoys place` (experimental, from 1.9) |
 | PRH-WIN-021 | high | Something odd was set to start by itself | `prohori.startup.added` from the service's half-hourly comparison: a new or changed entry that starts a script, a hidden command or a program nobody vouches for, or replaces one of Windows (experimental, from 1.6) |
 | PRH-WIN-022 | medium | A setting that decides where your browser goes was changed | `prohori.browsing.changed` from the same comparison: a proxy, a set DNS server, a hosts entry for a known site, or a browser policy (start page, search, forced extension) is new or different (experimental, from 1.6) |
 | PRH-WIN-023 | high | An account became an administrator of this PC | `prohori.administrator.added` from the same comparison of the Administrators group (experimental, from 1.9) |
@@ -209,7 +210,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 133 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 134 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -514,8 +515,8 @@ uv run python scripts/verify_attack.py
 | T1548.001 | Setuid and Setgid | LNX-007 |
 | T1548.002 | Bypass User Account Control | PRIV-002 |
 | T1550.001 | Application Access Token | SESS-001 |
-| T1552.001 | Credentials In Files | SPY-002 |
-| T1552.004 | Private Keys | SPY-002 |
+| T1552.001 | Credentials In Files | SPY-002, SPY-005 |
+| T1552.004 | Private Keys | SPY-002, SPY-005 |
 | T1553.004 | Install Root Certificate | LAN-003 |
 | T1555.003 | Credentials from Web Browsers | SPY-001 |
 | T1556.006 | Multi-Factor Authentication | ACCT-001, AWS-004 |

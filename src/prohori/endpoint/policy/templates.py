@@ -58,6 +58,7 @@ class Book:
 
 
 _FREEZE = Action.SUSPEND_PROCESS
+_FREEZE_ALL = Action.SUSPEND_PROCESS_TREE
 _OFFLINE = Action.BLOCK_PROCESS_NETWORK
 
 BOOKS: tuple[Book, ...] = (
@@ -65,14 +66,14 @@ BOOKS: tuple[Book, ...] = (
         "several-signs",
         "several different signs of one attack",
         ("PRH-STORY-001",),
-        (_FREEZE, _OFFLINE),
+        (_FREEZE_ALL, _OFFLINE),
         ttl="1h",
     ),
     Book(
         "ransomware",
         "a program that destroys files or backups",
         ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-003"),
-        (_FREEZE, _OFFLINE),
+        (_FREEZE_ALL, _OFFLINE),
         ttl="1h",
     ),
     Book(
@@ -92,8 +93,8 @@ BOOKS: tuple[Book, ...] = (
     ),
     Book(
         "spies",
-        "programs that read saved passwords, or listen",
-        ("PRH-SPY-001", "PRH-SPY-003"),
+        "programs that read saved or false passwords, or listen",
+        ("PRH-SPY-001", "PRH-SPY-003", "PRH-SPY-005"),
         (_FREEZE, _OFFLINE),
         ttl="1h",
     ),
@@ -209,6 +210,7 @@ def level_of(policy: Policy) -> Level | None:
 ACTION_WORDS = {
     Action.ALERT: "tell you",
     Action.SUSPEND_PROCESS: "freeze the program",
+    Action.SUSPEND_PROCESS_TREE: "freeze the program and what belongs to it",
     Action.KILL_PROCESS: "end the program (this cannot be undone)",
     Action.LOWER_PRIORITY: "let the program wait for all others",
     Action.BLOCK_PROCESS_NETWORK: "cut the program off the network",

@@ -5993,3 +5993,24 @@ own tools, where nothing remembers how it was before.
 
 **Consequences.** A task that was never disabled before has a line `<Enabled>true</Enabled>` in its definition after it was put back, which means the same. On one
 developer's PC, of 64 services looked at 57 count as Windows' own, and of 87 tasks 43.
+
+## ADR-0160: Decoys that see changes in place, and the whole tree frozen (step 83, part A)
+
+**Context.** The decoys of step 64 had one weak spot each way. Their names all held the same word, so a program could leave them out. And Sysmon tells of files that are
+deleted or created, not of a file that is opened and written over, which many encryptors do. What was frozen was the one program that wrote, while the one that started
+it could start another.
+
+**Decision.**
+
+- **Windows' file auditing, on the decoys only.** Security event 4663 names the program for every write, rename and deletion. Marks on whole folders would flood the
+  Security log; on a dozen files that nobody touches they cost nothing. It is one more undoable fix behind the administrator prompt.
+- **A third decoy with an ordinary name,** picked from a list. The two with the known word stay: Sysmon's configuration recognises them everywhere, also without the
+  audit marks and in folders the service does not know.
+- **No list of decoys.** The service finds them by name and content, as the commands do. A list would be the first thing to read for a program made against Prohori.
+- **False passwords and keys** beside them. Real files of passwords are read by honest programs; nobody has a reason to open these. They are recognised by
+  name and size, since opening them would be an alert.
+- **The writer first, then its tree.** Listing all processes can take seconds, so the one that writes stands still before the others are looked for. Upwards only script
+  hosts and programs of the same folder count, so that the user's editor is not frozen with a script it ran.
+- **Folders are not copied at the alert.** That was planned; but once the tree stands still nothing changes them any more, and a copy made earlier is the vault's work.
+
+**Consequences.** Placing and removing now ask for administrator rights once each. A backup program that opens the false passwords is told until an `allow` entry names it.

@@ -16,7 +16,9 @@ detection:
   touched:
     event.action: [file.created, file.modified, file.deleted]
     file.name|contains: prohori-decoy
-  condition: touched
+  tagged:
+    extra.decoy: changed
+  condition: touched or tagged
 falsepositives:
   - A person deleting the hidden files by hand (use `prohori decoys remove`)
   - Synchronisation and backup programs that restore a folder
