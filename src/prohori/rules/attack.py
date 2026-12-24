@@ -58,6 +58,7 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1003.001": Technique("LSASS Memory", ("attack.credential_access",)),
     "attack.t1027.010": Technique("Command Obfuscation", ("attack.stealth",)),
     "attack.t1046": Technique("Network Service Discovery", ("attack.discovery",)),
+    "attack.t1047": Technique("Windows Management Instrumentation", ("attack.execution",)),
     "attack.t1048": Technique("Exfiltration Over Alternative Protocol", ("attack.exfiltration",)),
     "attack.t1059": Technique("Command and Scripting Interpreter", ("attack.execution",)),
     "attack.t1059.001": Technique("PowerShell", ("attack.execution",)),
@@ -94,13 +95,24 @@ TECHNIQUES: dict[str, Technique] = {
         "Additional Local or Domain Groups", ("attack.persistence", "attack.privilege_escalation")
     ),
     "attack.t1176.001": Technique("Browser Extensions", ("attack.persistence",)),
+    "attack.t1105": Technique("Ingress Tool Transfer", ("attack.command_and_control",)),
     "attack.t1110": Technique("Brute Force", ("attack.credential_access",)),
     "attack.t1110.001": Technique("Password Guessing", ("attack.credential_access",)),
     "attack.t1110.003": Technique("Password Spraying", ("attack.credential_access",)),
     "attack.t1110.004": Technique("Credential Stuffing", ("attack.credential_access",)),
     "attack.t1190": Technique("Exploit Public-Facing Application", ("attack.initial_access",)),
+    "attack.t1197": Technique(
+        "BITS Jobs", ("attack.stealth", "attack.persistence", "attack.execution")
+    ),
     "attack.t1204.002": Technique("Malicious File", ("attack.execution",)),
+    "attack.t1218": Technique("System Binary Proxy Execution", ("attack.stealth",)),
+    "attack.t1218.005": Technique("Mshta", ("attack.stealth",)),
+    "attack.t1218.007": Technique("Msiexec", ("attack.stealth",)),
+    "attack.t1218.010": Technique("Regsvr32", ("attack.stealth",)),
+    "attack.t1218.011": Technique("Rundll32", ("attack.stealth",)),
+    "attack.t1220": Technique("XSL Script Processing", ("attack.stealth",)),
     "attack.t1499.002": Technique("Service Exhaustion Flood", ("attack.impact",)),
+    "attack.t1505.003": Technique("Web Shell", ("attack.persistence",)),
     "attack.t1528": Technique("Steal Application Access Token", ("attack.credential_access",)),
     "attack.t1543.003": Technique(
         "Windows Service", ("attack.persistence", "attack.privilege_escalation")
@@ -113,6 +125,7 @@ TECHNIQUES: dict[str, Technique] = {
         "Multi-Factor Authentication",
         ("attack.defense_impairment", "attack.persistence", "attack.credential_access"),
     ),
+    "attack.t1564.003": Technique("Hidden Window", ("attack.stealth",)),
     "attack.t1566.001": Technique("Spearphishing Attachment", ("attack.initial_access",)),
     "attack.t1580": Technique("Cloud Infrastructure Discovery", ("attack.discovery",)),
     "attack.t1595": Technique("Active Scanning", ("attack.reconnaissance",)),

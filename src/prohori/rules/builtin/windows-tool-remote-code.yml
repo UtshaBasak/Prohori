@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-003
+title: A Windows tool ran code from the internet or from its command line
+status: experimental
+severity: high
+description: >-
+  A program that comes with Windows (mshta, regsvr32, rundll32, wmic, msiexec) was told to run
+  code from a web address or another computer, or a script written on its own command line. The
+  code then runs under the name of a Microsoft program, which hides it.
+author: Prohori
+tags: [attack.stealth, attack.t1218, attack.t1218.005, attack.t1218.007, attack.t1218.010,
+       attack.t1218.011, attack.t1220, attack.execution, attack.t1047]
+logsource: {category: process}
+names_process: true
+detection:
+  created:
+    event.action: process.created
+  html_app:
+    process.name: mshta.exe
+    process.command_line|re: '(https?:|ftp:|javascript:|vbscript:|\s"?\\\\)'
+  html_app_renamed:
+    extra.original_file_name: mshta.exe
+    process.command_line|re: '(https?:|ftp:|javascript:|vbscript:|\s"?\\\\)'
+  register:
+    process.name: regsvr32.exe
+    process.command_line|re: '([-/]i:\s*"?(https?:|ftp:|\\\\)|scrobj)'
+  register_renamed:
+    extra.original_file_name: regsvr32.exe
+    process.command_line|re: '([-/]i:\s*"?(https?:|ftp:|\\\\)|scrobj)'
+  library:
+    process.name: rundll32.exe
+    process.command_line|re: '(javascript:|vbscript:)'
+  management:
+    process.name: wmic.exe
+    process.command_line|re: '(\bprocess\b.*\bcall\s+"?create\b|[-/]format:\s*"?(https?:|\\\\))'
+  installer:
+    process.name: msiexec.exe
+    process.command_line|re: '[-/](i|package)\s*"?https?:'
+  quiet:
+    process.command_line|re: '\s[-/](q|quiet|passive)'
+  condition: created and (1 of html_app* or 1 of register* or library or management or (installer and quiet))
+falsepositives:
+  - Software deployment that installs packages from a company web server
+  - Old administration scripts that start programs through wmic
+response: runbooks/windows-tool-remote-code.md

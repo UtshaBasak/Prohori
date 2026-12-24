@@ -72,10 +72,17 @@ ENTITY_FIELDS = (
     "extra.agent_outside",
     "extra.download_host",
 )
-#: Copied too when the endpoint service tagged the first run of a downloaded program (step 59c), so
-#: that a playbook can hold that very process.
-FIRST_RUN_FIELD = "extra.download_first_run"
-FIRST_RUN_ENTITIES = ("process.pid", "process.executable", "process.name")
+#: Copied too for a rule with ``names_process`` (ADR-0116), so that a playbook can act on that very
+#: process. Other rules leave them out: a policy for them must not begin to act with an update.
+PROCESS_ENTITIES = (
+    "process.pid",
+    "process.executable",
+    "process.name",
+    # For allow entries: who signed the program, and what started it.
+    "process.signer",
+    "process.parent.executable",
+    "process.parent.name",
+)
 
 _SCORES = {Severity.LOW: 25.0, Severity.MEDIUM: 50.0, Severity.HIGH: 75.0, Severity.CRITICAL: 100.0}
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -195,10 +202,7 @@ class _StatelessEvaluator(_Evaluator):
         if not self.rule.matches_filter(event):
             return []
         entities = {}
-        # Only for the rule about first runs: a policy for another rule must not begin to act
-        # on processes because the event was tagged.
-        first_run = FIRST_RUN_FIELD in str(self.rule.meta.detection)
-        for path in ENTITY_FIELDS + (FIRST_RUN_ENTITIES if first_run else ()):
+        for path in ENTITY_FIELDS + (PROCESS_ENTITIES if self.rule.meta.names_process else ()):
             value = get_field(event, path)
             if value is not None:
                 entities[path] = str(value)

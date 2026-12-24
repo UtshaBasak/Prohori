@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-004
+title: A server program or Windows management started a shell
+status: experimental
+severity: high
+description: >-
+  A web server, a database server or Windows Management Instrumentation (WMI) started a command
+  shell or script host. Nobody sits in front of these programs, so a shell under them usually
+  means that somebody controls them from elsewhere: a web shell, an exploited server, or a
+  command sent through WMI. Only a fixed list of parents is watched; editors, terminals, Git and
+  AI agents start shells all day.
+author: Prohori
+tags: [attack.persistence, attack.t1505.003, attack.initial_access, attack.t1190,
+       attack.execution, attack.t1047, attack.t1059]
+logsource: {category: process}
+names_process: true
+detection:
+  shell:
+    event.action: process.created
+    process.name: [cmd.exe, powershell.exe, pwsh.exe, powershell_ise.exe, wscript.exe,
+                   cscript.exe, mshta.exe, bash.exe, wsl.exe]
+  server:
+    process.parent.name: [w3wp.exe, httpd.exe, nginx.exe, php-cgi.exe, sqlservr.exe, mysqld.exe,
+                          mariadbd.exe, postgres.exe]
+  tomcat:
+    process.parent.name|re: '^tomcat\d*w?\.exe$'
+  management:
+    process.parent.name: [wmiprvse.exe, scrcons.exe]
+  condition: shell and (server or tomcat or management)
+falsepositives:
+  - Company management software that runs its scripts through WMI
+  - A web application or database job that runs a command on purpose
+response: runbooks/server-spawns-shell.md

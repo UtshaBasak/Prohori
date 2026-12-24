@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-005
+title: A command line saved a program from the internet in a temporary folder
+status: experimental
+severity: medium
+description: >-
+  curl or wget saved a program or script in a folder that any program may write to and few people
+  look into (Temp, AppData, ProgramData, the Public user). Files fetched this way carry no mark of
+  the web, so neither SmartScreen nor PRH-WIN-018 asks about them when they start.
+author: Prohori
+tags: [attack.command_and_control, attack.t1105]
+logsource: {category: process}
+names_process: true
+detection:
+  fetched:
+    event.action: process.created
+    process.name: [curl.exe, wget.exe]
+    process.command_line|re: '(\s-[a-z#]*o|--output|--output-document)[\s=]*"?([^"\s]*|[^"]*)([\\/](appdata|temp|tmp|public|programdata)[\\/]|%(temp|tmp|appdata|localappdata|public|programdata)%)[^"]*\.(exe|dll|scr|com|ps1|bat|cmd|vbs|vbe|jse|wsf|hta|msi|lnk)(["\s]|$)'
+  condition: fetched
+falsepositives:
+  - Installation scripts of developer tools, which download to a temporary folder
+  - Build jobs and AI agents that fetch a tool
+response: runbooks/curl-saves-program.md

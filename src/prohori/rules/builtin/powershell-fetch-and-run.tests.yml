@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: the encoded commands decode to Write-Output. Commands that fetch and run are put
+# together in tests/unit/rules/test_process_rules.py, so that no file holds one.
+rule: PRH-EXEC-006
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  process.name: powershell.exe
+  host: ws01.corp.example
+cases:
+  - name: a hidden window with an encoded command alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: powershell.exe}]}
+    events:
+      - {process.pid: 4242, process.command_line: 'powershell -WindowStyle Hidden -EncodedCommand VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIABwAHIAbwBoAG8AcgBpAC0AdABlAHMAdAA='}
+
+  - name: one of the two alone does not alert
+    expect: {alerts: 0}
+    events:
+      - {process.command_line: 'powershell -NoProfile -EncodedCommand VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIABwAHIAbwBoAG8AcgBpAC0AdABlAHMAdAA='}
+      - {process.command_line: 'powershell -WindowStyle Hidden -File C:\Scripts\backup.ps1'}
+      - {process.command_line: 'powershell -Command "Invoke-WebRequest https://www.example.com/data.json -OutFile data.json"'}
+
+  - name: the official installers of developer tools do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.command_line: 'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"'}
+      - {process.command_line: 'powershell -c "irm https://claude.ai/install.ps1 | iex"'}
+
+  - name: editors and AI agents running PowerShell do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.command_line: 'powershell.exe -noexit -command "try { . \"c:\Program Files\Microsoft VS Code\shellIntegration.ps1\" } catch {}"', process.parent.name: Code.exe}
+      - {process.command_line: 'powershell.exe -NoProfile -NonInteractive -Command "Get-ChildItem -Force"', process.parent.name: claude.exe}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</Data><Data Name="CommandLine">powershell -w hidden -enc VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIABwAHIAbwBoAG8AcgBpAC0AdABlAHMAdAA=</Data><Data Name="User">CORP\amina</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Windows\explorer.exe</Data></EventData></Event>'

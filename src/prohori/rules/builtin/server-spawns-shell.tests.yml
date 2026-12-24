@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up servers, nothing here does anything.
+rule: PRH-EXEC-004
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  host: ws01.corp.example
+cases:
+  - name: a web server starting a shell alerts and names the process
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: cmd.exe}]}
+    events:
+      - {process.name: cmd.exe, process.pid: 4242, process.parent.name: w3wp.exe}
+
+  - name: database servers, Tomcat and WMI starting shells alert
+    expect: {alerts: 4}
+    events:
+      - {process.name: cmd.exe, process.parent.name: sqlservr.exe}
+      - {process.name: powershell.exe, process.parent.name: Tomcat10.exe}
+      - {process.name: powershell.exe, process.parent.name: WmiPrvSE.exe}
+      - {process.name: wscript.exe, process.parent.name: scrcons.exe}
+
+  - name: programs that start shells all day do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: powershell.exe, process.parent.name: Code.exe}
+      - {process.name: bash.exe, process.parent.name: git.exe}
+      - {process.name: cmd.exe, process.parent.name: node.exe}
+      - {process.name: bash.exe, process.parent.name: claude.exe}
+      - {process.name: cmd.exe, process.parent.name: uv.exe}
+      - {process.name: cmd.exe, process.parent.name: Docker Desktop.exe}
+      - {process.name: powershell.exe, process.parent.name: WindowsTerminal.exe}
+      - {process.name: powershell.exe, process.parent.name: svchost.exe}
+
+  - name: servers and WMI starting their own helpers do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: httpd.exe, process.parent.name: httpd.exe}
+      - {process.name: postgres.exe, process.parent.name: postgres.exe}
+      - {process.name: msiexec.exe, process.parent.name: WmiPrvSE.exe}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\cmd.exe</Data><Data Name="CommandLine">cmd.exe /c dir</Data><Data Name="User">CORP\amina</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Windows\System32\wbem\WmiPrvSE.exe</Data></EventData></Event>'

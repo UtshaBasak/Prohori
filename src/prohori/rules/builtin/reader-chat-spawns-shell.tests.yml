@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up files, nothing here does anything.
+rule: PRH-EXEC-001
+start: 2026-10-24T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  host: ws01.corp.example
+cases:
+  - name: a PDF reader starting PowerShell alerts and names the process
+    expect: {alerts: 1, entities: [{host: ws01.corp.example, process.pid: '4242', process.name: powershell.exe}]}
+    events:
+      - {process.name: powershell.exe, process.pid: 4242, process.parent.name: Acrobat.exe}
+
+  - name: mail programs starting shells and script hosts alert
+    expect: {alerts: 3}
+    events:
+      - {process.name: cmd.exe, process.parent.name: thunderbird.exe}
+      - {process.name: wscript.exe, process.parent.name: olk.exe}
+      - {process.name: mshta.exe, process.parent.name: AcroRd32.exe}
+
+  - name: a script opened from a chat or an archive alerts
+    expect: {alerts: 3}
+    events:
+      - {process.name: wscript.exe, process.parent.name: WinRAR.exe}
+      - {process.name: cscript.exe, process.parent.name: Telegram.exe}
+      - {process.name: cmd.exe, process.parent.name: 7zFM.exe, process.command_line: 'C:\Windows\system32\cmd.exe /c ""C:\Users\me\AppData\Local\Temp\7zO1\invoice.bat" "'}
+
+  - name: what these programs start on an ordinary day does not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: cmd.exe, process.parent.name: Discord.exe, process.command_line: 'C:\Windows\system32\cmd.exe /d /s /c "chcp"'}
+      - {process.name: AcroCEF.exe, process.parent.name: Acrobat.exe}
+      - {process.name: msedge.exe, process.parent.name: thunderbird.exe}
+      - {process.name: slack.exe, process.parent.name: slack.exe}
+      - {process.name: notepad.exe, process.parent.name: 7zFM.exe}
+
+  - name: developer tools starting shells do not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: powershell.exe, process.parent.name: Code.exe}
+      - {process.name: cmd.exe, process.parent.name: node.exe}
+      - {process.name: bash.exe, process.parent.name: claude.exe}
+      - {process.name: cmd.exe, process.parent.name: explorer.exe, process.command_line: 'cmd.exe /c build.bat'}
+
+  - name: Sysmon event XML
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Sysmon"/><EventID>1</EventID><TimeCreated SystemTime="2026-10-24T09:00:00.0000000Z"/><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="UtcTime">2026-10-24 09:00:00.000</Data><Data Name="ProcessId">4242</Data><Data Name="Image">C:\Windows\System32\cmd.exe</Data><Data Name="CommandLine">cmd.exe /c dir</Data><Data Name="User">CORP\amina</Data><Data Name="ParentProcessId">4100</Data><Data Name="ParentImage">C:\Program Files\Adobe\Acrobat DC\Acrobat\Acrobat.exe</Data></EventData></Event>'

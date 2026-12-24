@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-EXEC-002
+title: A Windows tool was used to download a file
+status: experimental
+severity: high
+description: >-
+  A program that comes with Windows and has another purpose (certificates, background transfers,
+  Defender's own command line) was given a web address to fetch a file from. Attackers use such
+  tools because they are signed by Microsoft and already on every PC.
+author: Prohori
+tags: [attack.command_and_control, attack.t1105, attack.stealth, attack.t1197]
+logsource: {category: process}
+names_process: true
+detection:
+  created:
+    event.action: process.created
+    process.command_line|contains: '://'
+  certificates_by_name:
+    process.name: certutil.exe
+    process.command_line|re: '[-/](urlcache|verifyctl|url)\b'
+  certificates_renamed:
+    extra.original_file_name: certutil.exe
+    process.command_line|re: '[-/](urlcache|verifyctl|url)\b'
+  transfers_by_name:
+    process.name: bitsadmin.exe
+    process.command_line|re: '[-/](transfer|addfile)\b'
+  transfers_renamed:
+    extra.original_file_name: bitsadmin.exe
+    process.command_line|re: '[-/](transfer|addfile)\b'
+  others:
+    process.name: [mpcmdrun.exe, certreq.exe, desktopimgdownldr.exe]
+    process.command_line|re: '[-/](downloadfile|post|lockscreenurl)\b'
+  condition: created and (1 of certificates_* or 1 of transfers_* or others)
+falsepositives:
+  - Old installers and update scripts that use bitsadmin
+  - An administrator testing a certificate's address with certutil
+response: runbooks/windows-tool-download.md

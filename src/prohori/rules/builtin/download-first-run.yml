@@ -13,6 +13,7 @@ description: >-
 author: Prohori
 tags: [attack.execution, attack.t1204.002]
 logsource: {category: process}
+names_process: true
 detection:
   first_run:
     event.action: process.created
