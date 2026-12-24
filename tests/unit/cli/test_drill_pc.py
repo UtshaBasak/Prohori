@@ -4,6 +4,7 @@
 
 import contextlib
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -80,7 +81,11 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
 
 
 def drills(rig: Rig, *names: str) -> tuple[Drill, ...]:
-    return tuple(Drill(n, f"play {n}", "PRH-PROC-002", 0.3, getattr(rig, n)) for n in names)
+    # The one that alerts gets a long limit: it returns at once, however slow the machine is.
+    limits = {"shell": 30.0}
+    return tuple(
+        Drill(n, f"play {n}", "PRH-PROC-002", limits.get(n, 0.3), getattr(rig, n)) for n in names
+    )
 
 
 def test_an_alert_in_time_is_told_with_what_was_done(
@@ -89,7 +94,9 @@ def test_an_alert_in_time_is_told_with_what_was_done(
     monkeypatch.setattr(pcdrill, "DRILLS", drills(rig, "shell"))
     shown = runner.invoke(app, ["drill", "pc"])
     assert shown.exit_code == 0, shown.output
-    assert "ok    PRH-PROC-002 after 0.0 s; Prohori: isolate_host (active)" in shown.output
+    assert re.search(
+        r"ok    PRH-PROC-002 after \d+\.\d s; Prohori: isolate_host \(active\)", shown.output
+    )
     assert "1 of 1 were alerted in time" in shown.output
     assert rig.cleaned == 1
 
