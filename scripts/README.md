@@ -19,6 +19,7 @@ Scripts are run explicitly; nothing is downloaded at import time.
 | `agent_benchmark.py` | Measure the AI-agent guard on `tests/agent_corpus` and write `results/agent_guard.json` |
 | `popular_packages.py` | Renew the popular npm names for `prohori pkg`, or check Prohori's own PyPI list (`--check-pypi`); needs the network |
 | `endpoint_latency.py` | Measure event-to-decision time on the low-latency endpoint path and write `results/endpoint_latency.json` |
+| `live_drills.py` | Put the measurements of several runs of the live tests together in `results/live_drills.json` |
 | `build_attack_corpus.py` | Build `src/prohori/llm/data/attack.jsonl` from the pinned ATT&CK STIX bundle (network access, about 50 MB) |
 | `build_llm_eval_set.py` | Rebuild the LLM evaluation cases in `evaluation/llm/cases/` from the simulator |
 | `verify_attack.py` | Check `prohori.rules.attack` against the pinned official ATT&CK STIX bundle (network access, about 50 MB) |

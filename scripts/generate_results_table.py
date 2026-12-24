@@ -16,6 +16,8 @@
   ``README.md``, between ``<!-- performance:start -->`` and ``<!-- performance:end -->``.
 * ``results/endpoint_latency.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- endpoint-latency:start -->`` and ``<!-- endpoint-latency:end -->``.
+* ``results/live_drills.json`` into ``docs/ENDPOINT.md``, between
+  ``<!-- live-drills:start -->`` and ``<!-- live-drills:end -->``.
 * ``results/injection_eval.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- injection-eval:start -->`` and ``<!-- injection-eval:end -->``.
 * ``results/agent_guard.json`` (and the first measurement, ``agent_guard_first.json``): full
@@ -74,6 +76,8 @@ LLM_DOCUMENT = ROOT / "docs" / "LLM_ANALYST.md"
 ENDPOINT_DOCUMENT = ROOT / "docs" / "ENDPOINT.md"
 LATENCY_START = "<!-- endpoint-latency:start -->"
 LATENCY_END = "<!-- endpoint-latency:end -->"
+DRILLS_START = "<!-- live-drills:start -->"
+DRILLS_END = "<!-- live-drills:end -->"
 INJECTION_START = "<!-- injection-eval:start -->"
 INJECTION_END = "<!-- injection-eval:end -->"
 AGENT_DOCUMENT = ROOT / "docs" / "AGENT_BENCHMARK.md"
@@ -1261,6 +1265,26 @@ def render_latency(results: dict[str, Any] | None) -> str:
     )
 
 
+def render_drills(results: dict[str, Any] | None) -> str:
+    """How soon the live drills were alerted or stopped, for docs/ENDPOINT.md."""
+    if results is None:
+        return "No results of live drills yet."
+    lines = [
+        f"Generated from `results/live_drills.json` by `scripts/live_drills.py`: "
+        f"{len(results['runs'])} runs of the live tests on GitHub's Windows runners. Do not edit "
+        "by hand.",
+        "",
+        "| Covers | What happens | Prohori | Median | Slowest | Limit | Times |",
+        "|---|---|---|---:|---:|---:|---:|",
+    ]
+    lines += [
+        f"| {drill['sector']} | {drill['words']} | {drill['until']} | {drill['median']:.1f} s | "
+        f"{drill['slowest']:.1f} s | {drill['limit']:g} s | {drill['times']} |"
+        for drill in results["drills"].values()
+    ]
+    return "\n".join(lines)
+
+
 def render_performance(results: dict[str, Any]) -> str:
     """The tables for docs/PERFORMANCE.md."""
     machine = results["machine"]
@@ -1497,6 +1521,8 @@ def main(argv: list[str] | None = None) -> int:
     latency = (
         json.loads(latency_path.read_text(encoding="utf-8")) if latency_path.is_file() else None
     )
+    drills_path = RESULTS.parent / "live_drills.json"
+    drills = json.loads(drills_path.read_text(encoding="utf-8")) if drills_path.is_file() else None
     injection_path = RESULTS.parent / "injection_eval.json"
     injection = (
         json.loads(injection_path.read_text(encoding="utf-8")) if injection_path.is_file() else None
@@ -1547,6 +1573,7 @@ def main(argv: list[str] | None = None) -> int:
         (AGENT_DOCUMENT, render_agent_guard(agent, agent_first), AGENT_START, AGENT_END),
         (README, render_agent_guard_summary(agent, agent_first), AGENT_START, AGENT_END),
         (ENDPOINT_DOCUMENT, render_latency(latency), LATENCY_START, LATENCY_END),
+        (ENDPOINT_DOCUMENT, render_drills(drills), DRILLS_START, DRILLS_END),
         (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
     )
     stale: list[str] = []

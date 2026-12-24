@@ -5680,3 +5680,17 @@ works without being harmed by the proof.
 - **No special treatment.** The service does not know that it is a drill; a drill it would recognise proves nothing.
 
 **Consequences.** Antivirus programs may block two of the drills. That is told as a failure of the drill, not of the service.
+
+## ADR-0143: Numbers from the live drills (step 75, part B)
+
+**Context.** The live tests printed how long each alert or freeze took, and nobody could look it up.
+
+**Decision.**
+
+- **The live tests measure, a script puts runs together, the table is generated.** No number is typed by hand.
+- **From the start of the act to Prohori's answer,** as a user would feel it, with the delay of Windows and Sysmon in it.
+- **Each drill has a limit that fails the test.** The limits are well above what was seen, since runners are uneven; they catch a
+  change that makes Prohori slow, not a slow day.
+- **Median and slowest, no 95th percentile.** That needs far more runs than there are.
+
+**Consequences.** The numbers are those of a clean runner. They are refreshed by hand when something changes the path of the events.

@@ -21,6 +21,7 @@ on:
       - "tests_live/**"
       - "packaging/**"
       - "scripts/build_service.py"
+      - "scripts/live_drills.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/endpoint-live.yml"
@@ -34,6 +35,7 @@ on:
       - "tests_live/**"
       - "packaging/**"
       - "scripts/build_service.py"
+      - "scripts/live_drills.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/endpoint-live.yml"
@@ -121,9 +123,9 @@ jobs:
 
   service-attest:
     # A signed record of which workflow and commit built the service (gh attestation verify).
-    # Only for builds of main, not for every pull request.
+    # Only for builds of main and of releases: not for pull requests, nor for a run by hand on a branch.
     name: Attest the service build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: service-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -165,11 +167,19 @@ jobs:
         env:
           PROHORI_LIVE_OS_TESTS: "1"
           PROHORI_SERVICE_BUILD: ${{ runner.temp }}\build\prohori-service
+          PROHORI_MEASURED: ${{ runner.temp }}\live-drills.jsonl
         run: >-
           uv run pytest tests_live/test_service_cli_live.py tests_live/test_service_live.py
           tests_live/test_sensors_live.py tests_live/test_sysmon_live.py
           tests_live/test_checkup_fix_live.py tests_live/test_checkup_service_live.py -v -s
           -p no:cacheprovider
+      # How soon Prohori alerted or acted: scripts/live_drills.py makes the table of it.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-drills
+          path: ${{ runner.temp }}\live-drills.jsonl
+          retention-days: 90
+          if-no-files-found: error
       - name: Prohori's errors in the Windows event log
         if: failure()
         shell: powershell

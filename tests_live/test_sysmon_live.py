@@ -43,6 +43,7 @@ from typing import Any
 
 import pytest
 
+from scripts.live_drills import measured
 from tests_live.conftest import LIVE
 
 if not LIVE:  # a second guard, should the collection rule ever change
@@ -356,17 +357,21 @@ def test_an_agent_tree_deleting_files_is_frozen_and_the_files_come_back(
     )
     _reload(AGENT_POLICY)
     before = len([r for r in _records("alert") if r["data"]["rule"] == "PRH-WIN-013"])
-    started = time.monotonic()
     agent = subprocess.Popen([sys.executable, "-m", "aider"], cwd=shop)
     tree: list[psutil.Process] = []
     try:
+        deadline = time.monotonic() + 60
+        while all(path.exists() for path in contents):  # the agent waits before it deletes
+            assert time.monotonic() < deadline, "the agent deleted nothing"
+            time.sleep(0.05)
+        started = time.monotonic()
         _wait_for(
             lambda: (
                 len([r for r in _records("alert") if r["data"]["rule"] == "PRH-WIN-013"]) > before
             ),
             seconds=90,
         )
-        print(f"alerted {time.monotonic() - started:.1f} s after the agent started")
+        measured("agent-deletes", time.monotonic() - started)
         _wait_for(lambda: _done("suspend_agent_tree") and _done("restore_agent_files"), 60)
         for record in _records("action"):
             if record["data"].get("action") in {"suspend_agent_tree", "restore_agent_files"}:
@@ -703,7 +708,8 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
 
     try:
         _wait_for(frozen, seconds=60)
-        print(f"{way}: frozen {time.monotonic() - began:.2f} s after its start")
+        drill = "disguised-script" if way == "script" else "hidden-powershell"
+        measured(drill, time.monotonic() - began)
         _wait_for(lambda: bool(holds()), seconds=30)
         print(json.dumps(holds(), default=str)[:800])
         time.sleep(25)
@@ -783,7 +789,7 @@ def test_a_downloaded_program_is_held_until_it_is_let_go(with_sysmon: Setup) -> 
         began = time.monotonic()
         first = start()
         _wait_for(lambda: frozen(first), seconds=60)
-        print(f"held {time.monotonic() - began:.2f} s after its start")
+        measured("downloaded-program", time.monotonic() - began)
         _wait_for(lambda: _program(digest).get("state") == "held", seconds=30)
         held = _program(digest)
         assert held["host"] == "files.example"
@@ -834,7 +840,7 @@ def test_an_unsigned_program_is_held_set_aside_and_put_back(with_sysmon: Setup) 
     try:
         process = psutil.Process(helper.pid)
         _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=60)
-        print(f"held {time.monotonic() - began:.2f} s after its start")
+        measured("unsigned-program", time.monotonic() - began)
         started = datetime.fromtimestamp(process.create_time(), UTC).isoformat()
         answer = pipe.PipeClient().send(
             "contain", what="set-aside", processes=[{"pid": helper.pid, "started": started}]
@@ -913,7 +919,7 @@ def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Se
             return any(p.status() == psutil.STATUS_STOPPED for p in tree)
 
         _wait_for(frozen, seconds=60)
-        print(f"frozen {time.monotonic() - began:.2f} s after the helper's start")
+        measured("decoy", time.monotonic() - began)
         time.sleep(3)
         lost = len(list(files.glob("file-*.rewritten")))
         print(f"rewritten before the freeze: {lost} of 300")
@@ -1020,7 +1026,7 @@ def test_a_port_sweep_is_frozen_and_released(with_sysmon: Setup, tmp_path: Path)
     try:
         process = psutil.Process(helper.pid)
         _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=60)
-        print(f"frozen {time.monotonic() - began:.2f} s after the sweep began")
+        measured("port-sweep", time.monotonic() - began)
         held = [
             r["data"]["id"]
             for r in _records("action")
@@ -1066,10 +1072,10 @@ def test_a_burning_program_is_slowed_down_then_frozen(with_sysmon: Setup, tmp_pa
     try:
         process = psutil.Process(helper.pid)
         _wait_for(lambda: process.nice() == psutil.IDLE_PRIORITY_CLASS, seconds=150)
-        print(f"slowed down after {time.monotonic() - began:.0f} s")
+        measured("cpu-slowed", time.monotonic() - began)
         assert process.status() != psutil.STATUS_STOPPED
         _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=150)
-        print(f"frozen after {time.monotonic() - began:.0f} s")
+        measured("cpu-frozen", time.monotonic() - began)
         used = process.cpu_times().user
         time.sleep(3)
         assert process.cpu_times().user - used < 0.1

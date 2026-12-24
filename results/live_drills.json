@@ -1,0 +1,137 @@
+{
+  "runner": "windows-latest",
+  "runs": [
+    "51528501523",
+    "51528506451",
+    "51528516305",
+    "51528520806"
+  ],
+  "drills": {
+    "hidden-powershell": {
+      "sector": "S1.10",
+      "words": "Hidden PowerShell with an encoded command",
+      "until": "frozen",
+      "limit": 5,
+      "times": 4,
+      "median": 1.01,
+      "slowest": 1.01
+    },
+    "disguised-script": {
+      "sector": "S2.3",
+      "words": "PowerShell script written to hide itself",
+      "until": "frozen",
+      "limit": 5,
+      "times": 4,
+      "median": 1.01,
+      "slowest": 1.01
+    },
+    "downloaded-program": {
+      "sector": "S1.2",
+      "words": "Downloaded program without a signature",
+      "until": "held",
+      "limit": 5,
+      "times": 4,
+      "median": 1.52,
+      "slowest": 1.52
+    },
+    "unsigned-program": {
+      "sector": "S1.2",
+      "words": "Unsigned program started the first time",
+      "until": "held",
+      "limit": 5,
+      "times": 4,
+      "median": 1.52,
+      "slowest": 1.52
+    },
+    "decoy": {
+      "sector": "S1.3",
+      "words": "Program that rewrites a folder",
+      "until": "frozen",
+      "limit": 10,
+      "times": 4,
+      "median": 1.52,
+      "slowest": 1.52
+    },
+    "port-sweep": {
+      "sector": "S1.1",
+      "words": "Program that tries many ports",
+      "until": "frozen",
+      "limit": 10,
+      "times": 4,
+      "median": 2.77,
+      "slowest": 3.52
+    },
+    "cpu-slowed": {
+      "sector": "S1.8",
+      "words": "Program that takes the processor",
+      "until": "slowed down",
+      "limit": 60,
+      "times": 4,
+      "median": 16.03,
+      "slowest": 16.53
+    },
+    "cpu-frozen": {
+      "sector": "S1.8",
+      "words": "The same, when it goes on",
+      "until": "frozen",
+      "limit": 120,
+      "times": 4,
+      "median": 43.12,
+      "slowest": 43.63
+    },
+    "password-reader": {
+      "sector": "S5.1",
+      "words": "Program that reads saved passwords",
+      "until": "frozen",
+      "limit": 5,
+      "times": 4,
+      "median": 1.17,
+      "slowest": 1.3
+    },
+    "microphone": {
+      "sector": "S1.5",
+      "words": "Unknown program at the microphone",
+      "until": "alerted",
+      "limit": 15,
+      "times": 4,
+      "median": 3.16,
+      "slowest": 6.55
+    },
+    "agent-deletes": {
+      "sector": "S3.1",
+      "words": "AI agent's program that deletes files",
+      "until": "alerted",
+      "limit": 10,
+      "times": 4,
+      "median": 2.76,
+      "slowest": 3.03
+    },
+    "authority": {
+      "sector": "S5.2",
+      "words": "Added certificate authority",
+      "until": "alerted",
+      "limit": 45,
+      "times": 4,
+      "median": 6.27,
+      "slowest": 15.56
+    },
+    "boot-file": {
+      "sector": "S6.2",
+      "words": "Unsigned file where the PC starts from",
+      "until": "alerted",
+      "limit": 90,
+      "times": 4,
+      "median": 41.18,
+      "slowest": 41.66
+    },
+    "driver": {
+      "sector": "S1.4",
+      "words": "Unsigned driver registered",
+      "until": "alerted",
+      "limit": 120,
+      "times": 4,
+      "median": 63.27,
+      "slowest": 63.29
+    }
+  }
+}
