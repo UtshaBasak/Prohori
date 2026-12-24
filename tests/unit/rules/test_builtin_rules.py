@@ -82,7 +82,7 @@ GENERATED_IDS = {
     "PRH-BOOT-004",
     "PRH-DEV-001",
     "PRH-STORY-001",
-    "PRH-SELF-001",
+    "PRH-SELF-005",
     "PRH-SELF-002",
     "PRH-SELF-003",
     "PRH-SELF-004",
@@ -187,3 +187,11 @@ def test_fixture_runs_real_log_lines_through_a_parser(report: RuleReport) -> Non
         assert not any("log" in case for case in cases)
         return
     assert any("log" in case and case["expect"]["alerts"] > 0 for case in cases)
+
+
+def test_alerts_made_in_code_have_ids_of_their_own() -> None:
+    """The engine and the service raise alerts and records under ids that no rule may take."""
+    from prohori.endpoint.response import BREAKER_RULE
+    from prohori.endpoint.service.contain import USER_RULE
+
+    assert not {BREAKER_RULE, USER_RULE} & {r.rule.id for r in REPORTS if r.rule is not None}

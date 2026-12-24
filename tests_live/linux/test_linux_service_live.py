@@ -212,7 +212,7 @@ def test_it_comes_back_after_being_killed() -> None:
     _wait(lambda: query().pid not in {0, int(before)}, "systemd did not start it again")
     _wait(_answers, "the service did not come back")
     rules = [a["rule"] for a in SocketClient().send("alerts").result]
-    assert "PRH-SELF-001" in rules, rules  # ended while the PC ran on
+    assert "PRH-SELF-005" in rules, rules  # ended while the PC ran on
 
 
 def test_uninstall_lets_go_of_what_it_holds_and_keeps_the_log() -> None:

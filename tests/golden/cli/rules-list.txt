@@ -308,7 +308,7 @@
 | PRH-RANSOM-004 | high     | experimental | Most of your protected    | attack.impact,           |
 |                |          |              | files changed or vanished | attack.t1486             |
 |                |          |              | at once                   |                          |
-| PRH-SELF-001   | high     | experimental | Prohori was ended while   | attack.defense_impairmen |
+| PRH-SELF-005   | high     | experimental | Prohori was ended while   | attack.defense_impairmen |
 |                |          |              | the PC ran on             | t, attack.t1685          |
 | PRH-SELF-002   | high     | experimental | So many events came at    | attack.defense_impairmen |
 |                |          |              | once that Prohori missed  | t, attack.t1685          |

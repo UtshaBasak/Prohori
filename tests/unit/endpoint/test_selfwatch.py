@@ -108,7 +108,7 @@ def rig(tmp_path: Path) -> Iterator[Rig]:
 def test_an_ended_service_is_told_at_its_next_start(rig: Rig) -> None:
     rig.machine.advance(5)
     rig.start()
-    assert rig.alerts() == ["PRH-SELF-001"]
+    assert rig.alerts() == ["PRH-SELF-005"]
 
 
 @pytest.mark.parametrize("last", ["stop", "sleep"])

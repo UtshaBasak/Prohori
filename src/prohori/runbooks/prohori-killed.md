@@ -1,6 +1,6 @@
 # Prohori was ended while the PC ran on
 
-**Rules:** PRH-SELF-001
+**Rules:** PRH-SELF-005
 
 ## What it means
 

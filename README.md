@@ -15,7 +15,7 @@
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot)](https://github.com/UtshaBasak/Prohori/blob/main/.github/dependabot.yml)
 
 <!-- Package -->
-[![PyPI](https://img.shields.io/pypi/v/prohori?logo=pypi&logoColor=white&label=pypi)](https://pypi.org/project/prohori/)
+[![PyPI](https://img.shields.io/pypi/v/prohori?logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/prohori/)
 [![Python versions](https://img.shields.io/pypi/pyversions/prohori?logo=python&logoColor=white)](https://pypi.org/project/prohori/)
 [![Wheel](https://img.shields.io/pypi/wheel/prohori)](https://pypi.org/project/prohori/#files)
 [![Downloads](https://img.shields.io/pypi/dm/prohori)](https://pypistats.org/packages/prohori)
@@ -69,20 +69,20 @@ are telling them. It has two halves that share one rule engine:
 - **Guard your Windows PC.** A background service reads Windows and Sysmon events as they
   happen, raises an alert within about a second, checks 31 Windows protections every day and
   tells you when one is switched off. It starts in observe mode: it acts only when your policy
-  says so, and what it does can be undone. From v1.8.0 it also [watches a Linux PC](#linux-and-macos),
+  says so, and what it does can be undone. It also [watches a Linux PC](#linux-and-macos),
   and the checkup reads Macs too.
 
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
-> **Status: v1.7.0, stable.** The log toolkit is complete: one command from a log file to
+> **Status: v1.8.0, stable.** The log toolkit is complete: one command from a log file to
 > incidents and reports, a labelled attack simulator that measures the rules for logs, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
 > ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
-> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.7: it notices who
-> reads your saved passwords or uses your camera, who stands between you and the internet, and what
-> changes in the firmware, the drivers and the devices of your PC. These rules are new and marked
-> experimental. If you still run the service of 1.5 or older, please update: 1.6 closed a hole. See the [CHANGELOG](CHANGELOG.md), the
+> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.8: alerts that belong
+> together are told as [one story](docs/ENDPOINT.md#one-story), harmless [drills](docs/ENDPOINT.md#try-it-yourself) show that it works on your PC,
+> [several PCs](docs/TEAM.md) can be looked at together without a server, and it runs [on Linux](#linux-and-macos). When it asks
+> before it acts, you can now answer. The new rules are experimental. 1.8 also closes two security holes. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -100,7 +100,7 @@ sends nothing over the network. Sample reports: [Markdown](docs/examples/account
 [HTML](docs/examples/account-takeover.html) (download and open it) and
 [redacted](docs/examples/account-takeover-redacted.md).
 
-See what your PC's protections look like (read-only, nothing is changed; Linux and macOS from v1.8.0):
+See what your PC's protections look like (read-only, nothing is changed; also on Linux and macOS):
 
 ```bash
 prohori checkup
@@ -251,7 +251,7 @@ flowchart LR
     E --> G
 ```
 
-| Part | Today (v1.7.0) |
+| Part | Today (v1.8.0) |
 | ---- | -------------- |
 | **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
@@ -284,7 +284,7 @@ A stopped attack was refused or put to you as a question. Every miss, with its r
 
 ### Linux and macOS
 
-New on `main`, part of v1.8.0. On a Linux PC with systemd the same service watches program starts, sign-ins and `sudo`, and follows the same policy:
+New in 1.8. On a Linux PC with systemd the same service watches program starts, sign-ins and `sudo`, and follows the same policy:
 
 ```bash
 sudo python3 -m venv /opt/prohori
@@ -480,10 +480,10 @@ usage. The full reference is [docs/CLI.md](docs/CLI.md).
 | PRH-DEV-002 | A card was added while the screen was locked (experimental) | high | T1200 |
 | PRH-DEV-003 | A device was used with this PC for the first time (experimental) | low | T1200, T1091 |
 | PRH-STORY-001 | Several different signs of an attack belong together (experimental) | critical | T1204.002 |
-| PRH-SELF-001 | Prohori was ended while the PC ran on (experimental) | high | T1685 |
 | PRH-SELF-002 | So many events came at once that Prohori missed some (experimental) | high | T1685 |
 | PRH-SELF-003 | A log that Prohori reads fell silent (experimental) | high | T1685.001 |
 | PRH-SELF-004 | Prohori's policy lets more through than before (experimental) | medium | T1685 |
+| PRH-SELF-005 | Prohori was ended while the PC ran on (experimental) | high | T1685 |
 | PRH-LNX-001 | A server program of Linux started a shell (experimental) | high | T1505.003, T1059.004 |
 | PRH-LNX-002 | A script from the internet went straight into a Linux shell (experimental) | medium | T1105, T1059.004 |
 | PRH-LNX-003 | A Linux shell was connected to another computer (experimental) | high | T1059.004, T1095 |
@@ -1050,7 +1050,7 @@ Prohori is honest about what it does not do:
 | v1.5.0 | Before, during and after: checks of links, messages, downloads, browser extensions, packages and AI model files; `prohori check-pc`, a look back for signs of an attack; `prohori help-me`, a guided plan for "I think I've been hacked" from public guidance, in English and Bangla, that can cut the PC off or stop a program at your word | Released |
 | v1.6.0 | Malware and ransomware: rules on how programs are started, what PowerShell scripts do, injection, spreading and taking orders; [holding a program](docs/ENDPOINT.md#suspicious-programs-and-scripts) until you decide; decoy files and a vault against ransomware; what starts by itself; limits for programs; a fix for a hole in the service | Released |
 | v1.7.0 | Spyware, network, boot and devices: who reads [saved passwords and keys](docs/ENDPOINT.md#saved-passwords-and-keys) and uses the camera; a changed router, a false Wi-Fi, a new certificate authority; refusing other devices of the network; firmware, boot programs and drivers; new keyboards, disks and cards | Released |
-| v1.8.0 | Correlation, drills, evidence bundles for small teams, Linux, questions you can answer | In progress |
+| v1.8.0 | Together, tested and on Linux: alerts that belong together as one [story](docs/ENDPOINT.md#one-story); harmless drills with measured times; alerts for attacks on Prohori itself; [several PCs](docs/TEAM.md) without a server; the service, nine rules and the checkup on Linux, the checkup on macOS; questions you can answer; two security fixes | Released |
 | v1.9.0 | Protection without writing files: faster commands; messages on the screen and a weekly summary; ready-made policies; switching off what starts by itself, with undo; a stronger ransomware shield | Planned |
 | v1.10.0 | Seeing more: more of Windows' own logs; side-loaded libraries; blocklists against live connections; checks of archives and mail files; programs with holes attackers use now | Planned |
 | v1.11.0 | Agents, Linux and Mac: more for AI coding agents; start-up entries, accounts, files and network on Linux; a first look at live events on a Mac | Planned |

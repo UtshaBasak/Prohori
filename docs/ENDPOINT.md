@@ -6,11 +6,11 @@ keep its **blast radius** small. This page is the design every endpoint feature 
 threats it covers, what it adds to Windows Security, the safety rules for your PC, the speed
 targets, the policy file and how to recover.
 
-> **Status: v1.7.0.** The service watches live Windows
+> **Status: v1.8.0.** The service watches live Windows
 > events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
 > checkup; the response engine acts only under a policy you write. The
 > [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Later
-> defenses arrive in v1.8.0 to v1.12.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
+> defenses arrive in v1.9.0 to v1.12.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -162,7 +162,7 @@ Every endpoint feature follows these rules. A feature that cannot follow one is 
 
 ## Speed targets
 
-Checked by the drills in v1.8.0:
+Checked by drills on GitHub's Windows machines ([measured](#measured-from-start-to-finish-live-drills)):
 
 | From | To | 95th percentile |
 | --- | --- | --- |
@@ -222,7 +222,7 @@ Generated from `results/live_drills.json` by `scripts/live_drills.py`: 4 runs of
   altogether. The runs above are the first four with the fix.
 - **What has no row** was not measured: network changes such as another router, a weaker Wi-Fi, a real new keyboard, firmware.
 
-This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills in v1.8.0
+This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills above
 measure the whole chain on a real machine.
 
 ## How it fits together
@@ -678,7 +678,7 @@ what Windows itself logs, which on a home PC is little ([Live Windows events](#l
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
 2. **Get the build.** Download `prohori-service-windows-x64.zip` from the newest
    [release](https://github.com/UtshaBasak/Prohori/releases) (from v1.3.0), and install the
-   same version of the command line (`pipx install prohori==1.7.0`). Unzip it, for example to
+   same version of the command line (`pipx install prohori==1.8.0`). Unzip it, for example to
    `Downloads\prohori-service`. A build of unreleased changes is the
    **prohori-service-windows-x64** artifact of the newest successful *Endpoint live (Windows)*
    run of `main`, under the repository's **Actions** tab (kept for 90 days).
@@ -3140,7 +3140,7 @@ policy and its log belong to the administrators. Malware with administrator righ
 
 | What somebody does | What you see |
 | ------------------ | ------------ |
-| Ends the service's process | Windows starts it again; PRH-SELF-001 (high) at that start. After a power cut there is no alert |
+| Ends the service's process | Windows starts it again; PRH-SELF-005 (high) at that start. After a power cut there is no alert |
 | Floods the PC with events to hide one | PRH-SELF-002 (high) when events were missed |
 | Stops Sysmon or switches a log off | PRH-SELF-003 (high) after 30 seconds |
 | Lets more through in the policy | PRH-SELF-004 (medium) with the changes, when the service reads the policy |

@@ -620,7 +620,7 @@ def test_an_ended_service_comes_back_and_tells(service: dict[str, Any]) -> None:
 
     def told() -> bool:
         records = read_records(DEFAULT_LAYOUT.audit_dir)
-        return any(r["kind"] == "alert" and r["data"]["rule"] == "PRH-SELF-001" for r in records)
+        return any(r["kind"] == "alert" and r["data"]["rule"] == "PRH-SELF-005" for r in records)
 
     before = pid()
     assert before
