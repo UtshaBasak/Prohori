@@ -74,14 +74,14 @@ are telling them. It has two halves that share one rule engine:
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
-> **Status: v1.6.0, stable.** The log toolkit is complete: one command from a log file to
+> **Status: v1.7.0, stable.** The log toolkit is complete: one command from a log file to
 > incidents and reports, a labelled attack simulator that measures every rule, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
 > ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
-> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.6: it recognises what
-> malicious programs do, can freeze one until you decide, gives ransomware away with decoy files and
-> keeps older versions of your folders in a vault. These rules are new and marked experimental. 1.6
-> also closes a hole in the service: please update. See the [CHANGELOG](CHANGELOG.md), the
+> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.7: it notices who
+> reads your saved passwords or uses your camera, who stands between you and the internet, and what
+> changes in the firmware, the drivers and the devices of your PC. These rules are new and marked
+> experimental. If you still run the service of 1.5 or older, please update: 1.6 closed a hole. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -250,7 +250,7 @@ flowchart LR
     E --> G
 ```
 
-| Part | Today (v1.6.0) |
+| Part | Today (v1.7.0) |
 | ---- | -------------- |
 | **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
@@ -1007,7 +1007,8 @@ Prohori is honest about what it does not do:
 | v1.4.0 | The AI agent guard: every command and file change checked before it runs in Claude Code, Cursor, Gemini CLI, Codex CLI and Cline, and in a guarded shell for other agents; staged deletes, snapshots and rollback of a whole session; secret checks, a scanner for hidden instructions and an MCP proxy; network allow-lists, a project-folder boundary, process-tree alerts and firewall rules; the AI setup checkup with undoable fixes; a plain-language story of each session; a published benchmark and a safe drill | Released |
 | v1.5.0 | Before, during and after: checks of links, messages, downloads, browser extensions, packages and AI model files; `prohori check-pc`, a look back for signs of an attack; `prohori help-me`, a guided plan for "I think I've been hacked" from public guidance, in English and Bangla, that can cut the PC off or stop a program at your word | Released |
 | v1.6.0 | Malware and ransomware: rules on how programs are started, what PowerShell scripts do, injection, spreading and taking orders; [holding a program](docs/ENDPOINT.md#suspicious-programs-and-scripts) until you decide; decoy files and a vault against ransomware; what starts by itself; limits for programs; a fix for a hole in the service | Released |
-| v1.7.0, v1.8.0 | Spyware, network, boot and device defenses (v1.7.0); correlation, drills, evidence bundles for small teams, Linux (v1.8.0) | In progress |
+| v1.7.0 | Spyware, network, boot and devices: who reads [saved passwords and keys](docs/ENDPOINT.md#saved-passwords-and-keys) and uses the camera; a changed router, a false Wi-Fi, a new certificate authority; refusing other devices of the network; firmware, boot programs and drivers; new keyboards, disks and cards | Released |
+| v1.8.0 | Correlation, drills, evidence bundles for small teams, Linux | In progress |
 | v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 
 ## Development
