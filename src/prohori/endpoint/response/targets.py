@@ -3,7 +3,7 @@
 """What an action acts on, checked again at the moment of acting.
 
 The decision function (:func:`prohori.endpoint.policy.decide`) only reads the alert. Between the
-alert and the action the process can end and Windows can hand its id to another program, and an
+alert and the action the process can end and the system can hand its id to another program, and an
 alert's fields can be missing or wrong, so every check that protects the machine is repeated
 here against the machine as it is now:
 
@@ -16,13 +16,14 @@ here against the machine as it is now:
 """
 
 import ipaddress
-import ntpath
 import re
 from collections.abc import Iterable
 from datetime import timedelta
 
 from prohori.endpoint.os import OperatingSystem, ProcessEntry
+from prohori.endpoint.pathstyle import is_posix, is_under, path_key, root, separator
 from prohori.endpoint.policy import never_touch_reason, process_key
+from prohori.endpoint.protected import POSIX_PROTECTED_PATHS
 from prohori.schema import Alert
 
 #: How much later than the alert's first event a process may appear to have started. Sources
@@ -34,14 +35,6 @@ START_TOLERANCE = timedelta(seconds=1)
 
 class RefusedError(Exception):
     """A safety check stopped the action before anything changed."""
-
-
-def path_key(path: str) -> str:
-    """A Windows path in the form paths are compared in: lower case, backslashes, no prefix."""
-    text = path.strip().replace("/", "\\").casefold()
-    for prefix in ("\\\\?\\", "\\??\\", "\\\\.\\"):
-        text = text.removeprefix(prefix)
-    return text.rstrip("\\")
 
 
 def check_process(entry: ProcessEntry, own_pids: frozenset[int]) -> None:
@@ -77,7 +70,7 @@ def resolve_process(
     if entry.ref.started > alert.first_seen + START_TOLERANCE:
         msg = (
             f"pid {pid} now belongs to {entry.name}, which started after the alert; "
-            "Windows reused the id"
+            "the system reused the id"
         )
         raise RefusedError(msg)
     executable = entities.get("process.executable", "").strip()
@@ -91,7 +84,7 @@ def resolve_process(
             msg = f"pid {pid} is now {entry.name}, not {name}"
             raise RefusedError(msg)
     else:
-        msg = "the alert names the process only by its id, which Windows reuses"
+        msg = "the alert names the process only by its id, which is reused"
         raise RefusedError(msg)
     check_process(entry, own_pids)
     return entry
@@ -141,23 +134,24 @@ def behind_link(machine: OperatingSystem, path: str) -> bool:
     A program may replace a folder of its user with a junction to a system folder. Moving a file
     with administrator rights would follow it, into or out of a folder that program may not touch.
     """
-    drive, _rest = ntpath.splitdrive(path)
-    return machine.crosses_link(f"{drive}\\", path)
+    return machine.crosses_link(root(path), path)
 
 
 def protected_by(machine: OperatingSystem, path: str, patterns: Iterable[str]) -> str | None:
     """The protected folder ``path`` is in, or ``None``.
 
     Patterns are folders such as ``%SystemRoot%``; ``*`` stands for any run of characters, so
-    ``*\\.git`` protects every Git folder.
+    ``*\\.git`` protects every Git folder. For a path in the style of Linux and macOS their own
+    protected folders are added.
     """
-    key = path_key(path)
-    for pattern in patterns:
-        folder = path_key(machine.expand_path(pattern))
+    key, posix = path_key(path), is_posix(path)
+    for pattern in (*(POSIX_PROTECTED_PATHS if posix else ()), *patterns):
+        expanded = machine.expand_path(pattern)
+        folder = expanded.rstrip("/") if posix else path_key(expanded)
         if "*" in folder:
             regex = ".*".join(re.escape(part) for part in folder.split("*"))
-            if re.fullmatch(regex + r"(?:\\.*)?", key):
+            if re.fullmatch(regex + f"(?:{re.escape(separator(key))}.*)?", key, re.DOTALL):
                 return pattern
-        elif key == folder or key.startswith(folder + "\\"):
+        elif is_under(key, folder):
             return pattern
     return None

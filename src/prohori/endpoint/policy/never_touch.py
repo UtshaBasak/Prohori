@@ -14,6 +14,8 @@ mistake, suspending the real ``lsass.exe`` because its path looked odd, could br
 
 from collections.abc import Mapping
 
+from prohori.endpoint.pathstyle import is_posix, is_under, path_key
+
 #: Windows' critical processes and Microsoft Defender, compared after :func:`process_key`.
 #: Checked on Windows 11 build 26300 with ``Get-Process`` (2026-12-05).
 NEVER_TOUCH_NAMES: frozenset[str] = frozenset(
@@ -47,6 +49,25 @@ NEVER_TOUCH_NAMES: frozenset[str] = frozenset(
     }
 )
 
+#: What a Linux PC needs to keep running, to show its desktop and to let its user in. On Linux a
+#: program can give itself any name, so these count only for a file in :data:`LINUX_SYSTEM_DIRS`,
+#: where only an administrator can put one.
+LINUX_NEVER_TOUCH: frozenset[str] = frozenset(
+    {
+        "systemd", "init", "systemd-journald", "systemd-logind", "systemd-udevd", "udevadm",
+        "systemd-networkd", "systemd-resolved", "systemd-timesyncd", "systemd-executor",
+        "dbus-daemon", "dbus-broker", "dbus-broker-launch", "polkitd", "auditd", "rsyslogd",
+        "networkmanager", "wpa_supplicant", "dhclient", "accounts-daemon", "udisksd", "upowerd",
+        "sshd", "sshd-session", "login", "agetty", "sudo", "su", "nft", "loginctl",
+        "xorg", "xwayland", "gdm3", "gdm", "gdm-session-worker", "gdm-wayland-session", "lightdm",
+        "sddm", "gnome-shell", "gnome-session-binary", "kwin_wayland", "kwin_x11", "plasmashell",
+        "cinnamon", "mutter", "sway", "pipewire", "clamd",
+    }
+)  # fmt: skip
+LINUX_SYSTEM_DIRS = ("/bin", "/sbin", "/lib", "/lib64", "/usr")
+#: Where Prohori lies on Linux.
+PROHORI_LINUX_DIR = "/opt/prohori"
+
 #: The System Idle Process and System.
 NEVER_TOUCH_PIDS: frozenset[int] = frozenset({0, 4})
 
@@ -77,6 +98,9 @@ def process_key(value: str) -> str:
 
 def never_touch_reason(entities: Mapping[str, str]) -> str | None:
     """Why the process named in ``entities`` must not be touched, or ``None`` if it may be."""
+    executable = entities.get("process.executable", "")
+    if is_posix(executable):
+        return _linux_reason(executable)
     for field in ("process.name", "process.executable"):
         value = entities.get(field)
         if not value:
@@ -88,4 +112,14 @@ def never_touch_reason(entities: Mapping[str, str]) -> str | None:
     pid = entities.get("process.pid", "").strip()
     if pid.isdigit() and int(pid) in NEVER_TOUCH_PIDS:
         return f"process.pid {pid} is a Windows system process"
+    return None
+
+
+def _linux_reason(executable: str) -> str | None:
+    key = path_key(executable)
+    if is_under(key, PROHORI_LINUX_DIR):
+        return f"process.executable '{executable}' is Prohori itself"
+    name = key.rsplit("/", 1)[-1].casefold()
+    if name in LINUX_NEVER_TOUCH and any(is_under(key, d) for d in LINUX_SYSTEM_DIRS):
+        return f"process.executable '{executable}' is on the built-in never-touch list"
     return None

@@ -28,4 +28,35 @@ KEY_PROTECTED_PATHS = (
 #: Any folder named ``.git``, wherever it is.
 GIT_PROTECTED_PATH = "*\\.git"
 
+#: The same for Linux and macOS: the system, installed programs, keys in every home folder, Git.
+#: They count for paths that start with ``/`` only.
+POSIX_PROTECTED_PATHS = (
+    "/bin",
+    "/boot",
+    "/dev",
+    "/etc",
+    "/lib",
+    "/lib32",
+    "/lib64",
+    "/opt",
+    "/proc",
+    "/run",
+    "/sbin",
+    "/snap",
+    "/sys",
+    "/usr",
+    "/var/lib",
+    "/Applications",
+    "/Library",
+    "/System",
+    "*/.ssh",
+    "*/.aws",
+    "*/.azure",
+    "*/.config/gcloud",
+    "*/.kube",
+    "*/.gnupg",
+    "*/.docker",
+    "*/.git",
+)
+
 BUILTIN_PROTECTED_PATHS = (*SYSTEM_PROTECTED_PATHS, *KEY_PROTECTED_PATHS, GIT_PROTECTED_PATH)

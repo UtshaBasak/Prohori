@@ -200,7 +200,7 @@ def test_undo_never_creates_a_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_the_real_machine_is_never_reached_from_tests(tmp_path: Path) -> None:
     _journal(tmp_path)
-    if sys.platform == "win32":
+    if sys.platform in {"win32", "linux"}:
         with pytest.raises(windows_backend.RealMachineBlockedError):
             respond_cli.make_machine()
     else:

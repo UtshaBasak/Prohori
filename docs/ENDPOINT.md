@@ -47,6 +47,7 @@ targets, the policy file and how to recover.
 - [One story](#one-story)
 - [Try it yourself](#try-it-yourself)
 - [Attacks on Prohori itself](#attacks-on-prohori-itself)
+- [Linux](#linux)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -3113,6 +3114,26 @@ policy and its log belong to the administrators. Malware with administrator righ
 - **Not told:** stopping or uninstalling the service in the ordinary way, as you would yourself. `prohori service status` shows that it
   does not run, and the audit log holds the stop.
 - **Not covered:** somebody who changes the service's program as an administrator, or who controls Windows' core.
+
+## Linux
+
+> Being built in step 77. Today the parts that act work on Linux; the service that watches does not yet, so nothing happens by itself.
+
+The response engine uses Linux' own tools (ADR-0147):
+
+| Action | On Linux |
+| ------ | -------- |
+| Freeze a program, and let it go on | `SIGSTOP` and `SIGCONT` |
+| Block an address, cut the PC off | a table of its own in nftables, `inet prohori` |
+| Put a file aside, and back | moved without following links; the right to run is taken away and given back |
+| Switch off what starts by itself | files in `~/.config/autostart` and `~/.config/systemd/user` |
+| Lock the screen | `loginctl lock-sessions` |
+
+- **Cannot be done:** blocking the network for a single program. Linux' firewall does not know programs; freeze it instead.
+- **Never touched:** `systemd`, `sshd`, the desktop and others a PC needs, if their file lies in a system folder; the kernel's own threads; files in
+  system folders, keys and Git folders.
+- **To take back without Prohori,** as root: `nft delete table inet prohori` removes all blocks, `kill -CONT <pid>` lets a frozen
+  program go on, and `record.json` beside a quarantined file says where it came from.
 
 ## Recovery
 

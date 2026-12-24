@@ -5738,3 +5738,26 @@ stays unseen.
 
 **Consequences.** Whoever is administrator of a PC can change its logs before they are collected. A signature shows who sealed them, not
 that they are true.
+
+## ADR-0147: Acting on Linux (step 77, part A)
+
+**Context.** The response engine knew Windows only. Linux has the same needs, but other tools, and Prohori runs as root in folders that belong to
+users.
+
+**Decision.**
+
+- **The same interface.** Playbooks, journal and undo stay as they are; only the backend differs. What Windows and Linux do alike lies in
+  `endpoint/os/local.py`.
+- **One table of its own in nftables,** given as JSON. One command takes everything back, and nobody else's rules are touched. The table is
+  gone after a restart, which is on the safe side for blocks that end by themselves anyway.
+- **No block for a single program.** nftables cannot name one. A group of processes (cgroup) could be blocked instead, but moving a program out
+  of the group systemd put it in changes more than the network. Freezing the program does what is needed.
+- **Files are moved relative to opened folders,** each opened without following a link, and copied into a new file. A user can swap a folder
+  or a file at any moment; there is no moment in which that would lead somewhere else.
+- **The right to run is noted at the file itself** and only the three rights to run are given back. Whoever forges the note gains nothing.
+- **A name protects nothing.** On Linux a program chooses its name itself. `systemd` or `sshd` is left alone only when its file lies where
+  an administrator put it. On Windows the names stay as they are.
+- **A path tells its own style.** A journal from a Linux PC can be read on Windows, so paths that start with `/` are compared as Linux does.
+
+**Consequences.** Tried on GitHub's Ubuntu only. A file with a second name (hard link) is not quarantined. After the quarantine a file has a new
+inode, and extended attributes other than the note are lost.

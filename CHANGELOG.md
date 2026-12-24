@@ -18,6 +18,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
 - `prohori team` (ADR-0146): several PCs without a server. Each writes an encrypted, signed file with code words instead of names; one laptop
   finds incidents across them. The new `team` extra brings the encryption.
+- Actions on Linux (ADR-0147): freezing programs, blocking addresses with nftables and putting files aside, each with its undo. The service that
+  watches a Linux PC follows.
 
 ### Fixed
 
