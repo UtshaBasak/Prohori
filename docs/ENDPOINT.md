@@ -2976,13 +2976,16 @@ helps you: the report in both languages, the same as JSON, and only the Windows 
 | Place | Worth a look |
 | ----- | ------------ |
 | Run keys, Startup folders, scheduled tasks, services | A script or hidden command that starts by itself; a program without a trusted signature in a folder where any program may write |
+| Sign-in programs (`Winlogon`), programs put in front of others (`Debugger`) | Anything but what Windows sets |
 | Remote Desktop | It is on |
 | Hosts file | A well-known site is sent to another address, or Windows' and Defender's updates are sent nowhere |
 | Microsoft Defender | Folders, programs or file types it was told to ignore (needs an administrator prompt) |
 
 None of these is called a sign of an attack, since each has honest causes. On a development PC with 435 programs that start by
-themselves, none was worth a look. What a shortcut in the Startup folder starts, browser start pages, drivers, and rarer places
-(`Winlogon`, `AppInit_DLLs`, WMI subscriptions) are not looked at, and administrators are not listed.
+themselves, none was worth a look. What a shortcut in the Startup folder starts, drivers, and rarer places
+(`AppInit_DLLs`, WMI subscriptions) are not looked at, and administrators are not listed. Browser start pages and proxies are watched for changes by the
+service ([what starts by itself](#what-starts-by-itself)), and not judged here. The logs of PowerShell, the Task Scheduler,
+WMI and Remote Desktop are not read yet.
 
 ## I think I've been hacked
 

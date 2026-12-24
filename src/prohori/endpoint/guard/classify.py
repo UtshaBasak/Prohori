@@ -593,8 +593,9 @@ _CURL_SENDS = (
 
 def _curl(call: Call, out: Result) -> None:
     if call.shell is Shell.POWERSHELL and call.command.argv[0].lower() == "curl":
-        _web_request(call, out)  # Windows PowerShell 5.1: curl is Invoke-WebRequest
-        return
+        # Windows PowerShell 5.1 takes it for Invoke-WebRequest, PowerShell 7 starts the real curl.
+        # Which one runs is not known here, so it is judged as both.
+        _web_request(call, out)
     method = (_option(call.args, ("-X", "--request")) or "").upper()
     sends = any(
         a.split("=")[0] in _CURL_SENDS or (a[:2] in ("-d", "-F", "-T") and len(a) > 2)
@@ -618,6 +619,8 @@ def _wget(call: Call, out: Result) -> None:
 
 
 def _web_request(call: Call, out: Result) -> None:
+    if call.command.argv[0].lower() == "wget":
+        _wget(call, out)  # an alias in Windows PowerShell 5.1 only, as with curl
     named, _positional = _ps(
         call.args,
         (

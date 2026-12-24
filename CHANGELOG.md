@@ -30,6 +30,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - `prohori respond list` asks the running service. Until now it stopped with "Missing option --dir", although the documents said otherwise.
+- **Security:** in PowerShell the guard let `curl` and `wget` send data and files without asking, since it took them for Windows' own command. PowerShell 7
+  starts the real programs, so they are judged as both now.
 - `prohori model scan` takes folders too, instead of "Permission denied".
 - `decoys list`, `startup list`, `vault` and `story list` take `-f json` like all other commands; `--output json` still works.
 - **Security:** taking back a quarantine followed links (since 1.3.0). A program of the user could swap a folder for a junction, and the

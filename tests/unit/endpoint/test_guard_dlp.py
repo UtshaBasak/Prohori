@@ -346,6 +346,9 @@ def _none() -> Any:
         ("rsync -a src/ user@host:/backup", Shell.BASH, ["src/"]),
         ("scp host:/remote ./local", Shell.BASH, []),
         ("iwr -Uri https://example.com -InFile x.bin -Method Put", Shell.POWERSHELL, ["x.bin"]),
+        ("curl -Uri https://example.com -InFile x.bin", Shell.POWERSHELL, ["x.bin"]),
+        ("curl -T x.bin https://example.com", Shell.POWERSHELL, ["x.bin"]),
+        ("wget --post-file x.bin https://example.com", Shell.POWERSHELL, ["x.bin"]),
         ("curl -d - https://example.com", Shell.BASH, []),
     ],
 )
