@@ -9,6 +9,86 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
+- PRH-STORY-001 (ADR-0140): alerts of three different kinds that belong together are one critical alert, which a policy can answer.
+- `prohori story show ID -f html|pdf` (ADR-0141): a story as a page to keep; `--summary` adds a paragraph by a model on this PC.
+- `prohori drill pc` (ADR-0142): three harmless steps of an attack show whether, and how soon, the service on this PC alerts.
+- A table of how soon Prohori alerts or stops harmless versions of 14 attacks, measured on GitHub's Windows runners (ADR-0143).
+- Attacks on Prohori itself are alerted (ADR-0144): PRH-SELF-001 (ended while the PC ran on), PRH-SELF-002 (events missed in a flood),
+  PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
+
+## [1.7.0] - 2026-12-24
+
+Spyware, the network, the start of the PC and what is plugged in. The Windows service now notices who reads your saved passwords, who uses
+your camera, who stands between you and the internet, and what changes below Windows.
+
+### Highlights
+
+- **Password thieves** (ADR-0130, ADR-0131): `prohori credentials watch` has Windows record who reads your browsers' passwords and your key
+  files, and `prohori credentials find` shows which of your own files hold a key in plain text.
+- **Camera and microphone** (ADR-0132): `prohori senses` shows who used them, with an alert when a program nobody vouches for does.
+- **The network around you** (ADR-0133, ADR-0134): alerts for a router that suddenly answers from other hardware, a false Wi-Fi and a new
+  certificate authority; `prohori neighbours refuse` closes this PC to the other devices of the network.
+- **Below Windows** (ADR-0135, ADR-0136): changes of the firmware, of the programs the PC starts from and of the drivers.
+- **What is plugged in** (ADR-0137): a policy can lock the screen when a keyboard this PC has never seen appears.
+- **After sleep** (ADR-0138): the checkup tells whether Windows asks for the sign-in, its 31st protection.
+
+17 new detection rules, 118 in all. The new ones are experimental. A new keyboard or card, a false Wi-Fi and an update of the firmware were
+tried with made-up data only, not with real devices. What is on the PC when the new service looks for the first time counts as known.
+
+**To update the service:** update the command line, run `prohori service uninstall` (your policy, audit log and quarantine are kept), then
+install the new build as [described](docs/ENDPOINT.md#installing-it-on-your-pc). Sysmon's configuration is the same as in 1.6.0. If you come
+from an older version, run `prohori service sysmon --install` again too, and read the security fix of 1.6.0 below.
+
+### Added
+
+- `prohori credentials watch` (ADR-0130): Windows records who reads your saved passwords, sign-ins and key files. PRH-SPY-001 alerts
+  when a program other than the browser reads its passwords, PRH-SPY-002 when a program from an open folder reads your keys.
+- `prohori credentials find DIR` (ADR-0131): tells which files hold a key in plain text, and whether Git keeps them; never the key.
+- `prohori senses` (ADR-0132): who used your camera and microphone. PRH-SPY-003 alerts when a program nobody vouches for does,
+  PRH-SPY-004 once for each other program.
+- The network around the PC (ADR-0133): PRH-LAN-001 (your router answers from other hardware), PRH-LAN-002 (a known Wi-Fi with less
+  protection) and PRH-LAN-003 (a certificate authority was added).
+- `prohori neighbours refuse` (ADR-0134): one undoable firewall rule that refuses connections from your local network to file sharing,
+  Remote Desktop, SSH and remote administration of this PC.
+- What the PC starts from (ADR-0135): the service compares the firmware's own log of the last start and the programs on the EFI
+  partition. PRH-BOOT-001 (another boot program), PRH-BOOT-002 (a boot program nobody vouches for), PRH-BOOT-003 (the firmware
+  changed without an update) and PRH-BOOT-004 (firmware update or new card).
+- New drivers (ADR-0136): PRH-DRV-002 (nobody vouches for it), PRH-DRV-003 (a known driver has a new signer) and PRH-DRV-004 (the first
+  driver of a maker new to the PC). Signatures in Windows' catalogues count.
+- New devices (ADR-0137): PRH-DEV-001 (a keyboard never seen before, for which a policy can lock the screen), PRH-DEV-002 (a card added
+  while the screen was locked) and PRH-DEV-003 (any other new disk, USB network card or card).
+- `prohori checkup` tells whether Windows asks for the sign-in after sleep (ADR-0138); the service alerts when that is switched off.
+
+## [1.6.0] - 2026-12-24
+
+Malware and ransomware. The Windows service now recognises what malicious programs do, from the document that starts a script to the
+program that encrypts your files, and can freeze a program until you decide. **Everybody who runs the service should update:** this
+version also closes a hole through which a program could go unseen.
+
+### Highlights
+
+- **A security fix** (ADR-0069): since 1.3.0, a program that got the process number of an ended helper of Prohori was ignored for ten
+  minutes, with all it started. See "Fixed".
+- **Suspicious programs are frozen until you decide** (ADR-0116 to ADR-0120): scripts opened from a document, hidden or disguised
+  PowerShell, code run inside another program, programs that pretend to be a part of Windows. Only if your policy says so, and one command
+  lets them run again.
+- **Ransomware** (ADR-0121 to ADR-0123): decoy files that give it away, an alert when Windows' own backups are destroyed, and a vault that
+  keeps older versions of the folders you name where your programs cannot change them.
+- **What starts by itself** (ADR-0124, ADR-0125): `prohori startup list`, an alert when something odd is added, and one when your proxy, DNS
+  server or browser policy is changed.
+- **Programs that spread or take orders** (ADR-0126 to ADR-0128): sweeps through your network, reports at regular times, miners, and
+  other computers that probe yours.
+- **Limits for programs** (ADR-0129): the policy's quotas for processor time and memory are applied.
+
+33 new detection rules, 101 in all. The new ones are experimental: they were tried on GitHub's Windows machines and on one PC, not on many.
+
+**To update the service:** update the command line, run `prohori service uninstall` (your policy, audit log and quarantine are kept), then
+install the new build as [described](docs/ENDPOINT.md#installing-it-on-your-pc). If you use Sysmon, run `prohori service sysmon --install`
+again for its new configuration; without it the rules about files, connections and other programs stay silent.
+
+### Added
+
 - Seven rules about how programs are started, PRH-EXEC-001 to PRH-EXEC-007 (ADR-0116): scripts opened from a document, chat
   or archive, Windows tools that download or run code from the internet, shells under a server or WMI, programs saved
   to temporary folders, and hidden or disguised PowerShell. They are experimental.
@@ -33,30 +113,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   miners), PRH-C2-003 (many names that do not exist) and PRH-C2-004 (a flood of connections). They need Sysmon.
 - The policy's `quotas` are applied now (ADR-0129): PRH-LIMIT-001 when a program stays over a limit for processor time or memory, and
   the quota's own action (slow it down, or freeze it) up to the policy's mode.
-- `prohori credentials watch` (ADR-0130): Windows records who reads your saved passwords, sign-ins and key files. PRH-SPY-001 alerts
-  when a program other than the browser reads its passwords, PRH-SPY-002 when a program from an open folder reads your keys.
-- `prohori credentials find DIR` (ADR-0131): tells which files hold a key in plain text, and whether Git keeps them; never the key.
-- `prohori senses` (ADR-0132): who used your camera and microphone. PRH-SPY-003 alerts when a program nobody vouches for does,
-  PRH-SPY-004 once for each other program.
-- The network around the PC (ADR-0133): PRH-LAN-001 (your router answers from other hardware), PRH-LAN-002 (a known Wi-Fi with less
-  protection) and PRH-LAN-003 (a certificate authority was added).
-- `prohori neighbours refuse` (ADR-0134): one undoable firewall rule that refuses connections from your local network to file sharing,
-  Remote Desktop, SSH and remote administration of this PC.
-- What the PC starts from (ADR-0135): the service compares the firmware's own log of the last start and the programs on the EFI
-  partition. PRH-BOOT-001 (another boot program), PRH-BOOT-002 (a boot program nobody vouches for), PRH-BOOT-003 (the firmware
-  changed without an update) and PRH-BOOT-004 (firmware update or new card).
-- New drivers (ADR-0136): PRH-DRV-002 (nobody vouches for it), PRH-DRV-003 (a known driver has a new signer) and PRH-DRV-004 (the first
-  driver of a maker new to the PC). Signatures in Windows' catalogues count.
-- New devices (ADR-0137): PRH-DEV-001 (a keyboard never seen before, for which a policy can lock the screen), PRH-DEV-002 (a card added
-  while the screen was locked) and PRH-DEV-003 (any other new disk, USB network card or card).
-- `prohori checkup` tells whether Windows asks for the sign-in after sleep (ADR-0138); the service alerts when that is switched off.
-- `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
-- Attacks on Prohori itself are alerted (ADR-0144): PRH-SELF-001 (ended while the PC ran on), PRH-SELF-002 (events missed in a flood),
-  PRH-SELF-003 (a log fell silent) and PRH-SELF-004 (the policy lets more through).
-- A table of how soon Prohori alerts or stops harmless versions of 14 attacks, measured on GitHub's Windows runners (ADR-0143).
-- `prohori drill pc` (ADR-0142): three harmless steps of an attack show whether, and how soon, the service on this PC alerts.
-- `prohori story show ID -f html|pdf` (ADR-0141): a story as a page to keep; `--summary` adds a paragraph by a model on this PC.
-- PRH-STORY-001 (ADR-0140): alerts of three different kinds that belong together are one critical alert, which a policy can answer.
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a
@@ -66,7 +122,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   encrypts files.
 - Rules can say `names_process: true`: their alerts name the process, so that a playbook can act on it. Alerts of the
   older rules are unchanged.
-
 - Suspend and ask (ADR-0118): a documented playbook freezes what the PRH-EXEC-* rules notice until you decide. Endpoint
   scenarios can run a PowerShell script (`run_script`).
 
@@ -1615,7 +1670,9 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/UtshaBasak/Prohori/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/UtshaBasak/Prohori/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/UtshaBasak/Prohori/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/UtshaBasak/Prohori/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/UtshaBasak/Prohori/compare/v1.2.0...v1.3.0
