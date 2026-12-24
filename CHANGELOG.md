@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Prohori tells you** (ADR-0154): a window on your screen, or a desktop notification on Linux, when it froze or blocked something, asks you, or
   raised a critical alert. One window at a time, at most six an hour, and none that asks for anything. `messages` in the policy changes or ends it.
+- **The service sends messages** (ADR-0155) to a signed webhook, Slack or by mail, once an administrator [set it up](docs/NOTIFY.md#from-the-service-on-your-pc).
+  `prohori service test-message` tries every way. New settings: `PROHORI_NOTIFY_CA_FILE` and `PROHORI_NOTIFY_LABEL`.
 
 ### Changed
 

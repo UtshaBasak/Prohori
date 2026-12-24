@@ -228,6 +228,7 @@ def status_command(
     _echo_extensions(status)
     _echo_agents(status)
     _echo_messages(status)
+    _echo_notify(status)
     _echo_sensors(status)
 
 
@@ -246,6 +247,22 @@ def _echo_messages(status: dict[str, Any]) -> None:
         if reason := why.get(str(messages.get("last"))):
             notes.append(reason)
     typer.echo(f"  Messages on the screen: {', '.join(notes)}")
+
+
+def _echo_notify(status: dict[str, Any]) -> None:
+    """Webhook, Slack and mail."""
+    notify = status.get("notify")
+    if not isinstance(notify, dict):
+        return
+    if notify.get("problem"):
+        typer.echo(f"  Messages elsewhere: notify.env: {sanitize(str(notify['problem']))}")
+    for name, channel in dict(notify.get("channels") or {}).items():
+        if not channel.get("screen"):
+            typer.echo(f"  Messages by {sanitize(name)}: off (policy)")
+            continue
+        failed = ", the last try failed" if channel.get("last") == "failed" else ""
+        waiting = f", {channel['waiting']} waiting" if channel.get("waiting") else ""
+        typer.echo(f"  Messages by {sanitize(name)}: {channel.get('shown')} sent{waiting}{failed}")
 
 
 def _echo_checkup(status: dict[str, Any]) -> None:
@@ -474,6 +491,15 @@ def stop_command(yes: YesOption = False) -> None:
     typer.echo("While the service is stopped, nothing watches this PC.")
     _confirm("Stop the Prohori service?", yes)
     _admin(executable, ["--admin", "stop"], "The Prohori service is stopped.")
+
+
+@service_app.command("test-message")
+def test_message_command() -> None:
+    """Have the service show and send one test message, to see that it arrives (asks for the
+    administrator prompt). `service status` says afterwards what became of it."""
+    executable = installed_executable()
+    told = "One message goes to your screen and to every channel of notify.env."
+    _admin(executable, ["--admin", "test-message"], told)
 
 
 def _actions_in_effect() -> list[dict[str, Any]]:

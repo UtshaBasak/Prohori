@@ -18,15 +18,16 @@ never asks for a password: malware can draw a window too, and a window that coul
 be worth clicking for it. Names of programs and files come from the attacker, so they are one line,
 short, and without control characters.
 
-:meth:`ScreenMessages.alert` only puts a note into a list: it is called with the core's lock
+:meth:`Teller.alert` only puts a note into a list: it is called with the core's lock
 held. Showing happens on a thread of its own.
 """
 
+import ipaddress
 import re
 import threading
 from collections import deque
 from collections.abc import Callable, Container, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -54,6 +55,8 @@ WRITTEN_OUT = 3
 MAX_NAME = 60
 HOUR = timedelta(hours=1)
 FOOTER = "This window only informs you. Prohori never asks for a password."
+REMOTE_FOOTER = "This message only informs you. Prohori never asks for a password."
+HIDDEN = "(address left out)"
 
 #: What Prohori did, as ``{} name``. An action that is missing here is not told.
 DONE_WORDS = {
@@ -101,19 +104,16 @@ class Shown(StrEnum):
     FAILED = "failed"
 
 
-#: Shows a title and a text for at most so many seconds. Returns when the window is gone.
-Show = Callable[[str, str, int], Shown]
-
-
 class Kind(StrEnum):
     DONE = "done"
     ASKED = "asked"
     FAILED = "failed"
     ALERT = "alert"
+    TEST = "test"
 
 
 #: The order in a window: a question waits for the user, so it comes first.
-_ORDER = {Kind.ASKED: 0, Kind.DONE: 1, Kind.FAILED: 2, Kind.ALERT: 3}
+_ORDER = {Kind.ASKED: 0, Kind.DONE: 1, Kind.FAILED: 2, Kind.ALERT: 3, Kind.TEST: 4}
 
 
 @dataclass(frozen=True)
@@ -125,6 +125,23 @@ class Note:
     when: datetime
     #: The journal's or the question's ids, for the command to type.
     ids: tuple[str, ...] = ()
+    rule: str = ""
+    severity: str = ""
+
+
+@dataclass(frozen=True)
+class Telling:
+    """One window (or message): what it is about, and its text."""
+
+    title: str
+    text: str
+    seconds: int
+    #: The most important first.
+    notes: tuple[Note, ...]
+
+
+#: Shows or sends it. Returns when the window is gone, or the message is delivered.
+Show = Callable[[Telling], Shown]
 
 
 def name_of(value: str) -> str:
@@ -145,40 +162,61 @@ def _about(alert: Alert, action: Action | None) -> str:
     return next((name_of(v) for f in fields if (v := alert.entities.get(f, "").strip())), "")
 
 
+def _is_address(text: str) -> bool:
+    try:
+        ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return True
+
+
 def _named(words: str, name: str) -> str:
     return f"{words}: {name}" if name else words
 
 
-def notes_for(alert: Alert, handled: Handled, now: datetime, alerts: Severity | None) -> list[Note]:
+def notes_for(
+    alert: Alert,
+    handled: Handled,
+    now: datetime,
+    alerts: Severity | None,
+    *,
+    hide_addresses: bool = False,
+) -> list[Note]:
     """What there is to tell about an alert and what was done about it."""
     why = sanitize(alert.title)
     found: list[Note] = []
+
+    def about_of(action: Action | None) -> str:
+        name = _about(alert, action)
+        return HIDDEN if hide_addresses and name and _is_address(name) else name
 
     def told(status: Status, words: dict[Action, str]) -> list[Result]:
         return [r for r in handled.results if r.status is status and r.action in words]
 
     if done := told(Status.DONE, DONE_WORDS):
         what = ", ".join(DONE_WORDS[r.action] for r in done)
-        about = _about(alert, done[0].action)
+        about = about_of(done[0].action)
         ids = tuple(r.id for r in done)
         found.append(Note(Kind.DONE, ids[0], f"Prohori {_named(what, about)}", why, now, ids))
     for asked in told(Status.PROPOSED, WANTED_WORDS):
-        what = _named(WANTED_WORDS[asked.action], _about(alert, asked.action))
+        what = _named(WANTED_WORDS[asked.action], about_of(asked.action))
         text = f"Prohori asks: {what}?"
         found.append(Note(Kind.ASKED, asked.id, text, why, now, (asked.id,)))
     for failed in told(Status.FAILED, WANTED_WORDS):
-        what = _named(WANTED_WORDS[failed.action], _about(alert, failed.action))
+        what = _named(WANTED_WORDS[failed.action], about_of(failed.action))
         text = f"Prohori could not {what}"
         found.append(Note(Kind.FAILED, f"{alert.id}-{failed.action}", text, why, now))
     if not found and alerts is not None and alert.severity.rank >= alerts.rank:
-        about = _about(alert, None)
+        about = about_of(None)
         key = f"{alert.detector_id} {about}"
         text = _named(f"Prohori raised a {alert.severity.value} alert", about)
         found.append(Note(Kind.ALERT, key, text, why, now))
-    return found
+    return [replace(n, rule=alert.detector_id, severity=alert.severity.value) for n in found]
 
 
 def _what_to_do(note: Note) -> list[str]:
+    if note.kind is Kind.TEST:
+        return ["You asked for this message. Nothing happened."]
     if note.kind is Kind.ASKED:
         (asked,) = note.ids
         return [
@@ -202,19 +240,23 @@ def _what_to_do(note: Note) -> list[str]:
 MAX_IDS = 3
 
 
-def compose(notes: Iterable[Note]) -> str:
+def in_order(notes: Iterable[Note]) -> tuple[Note, ...]:
+    return tuple(sorted(notes, key=lambda n: (_ORDER[n.kind], n.when)))
+
+
+def compose(notes: Iterable[Note], footer: str = FOOTER) -> str:
     """The text of one window about all ``notes``."""
-    ordered = sorted(notes, key=lambda n: (_ORDER[n.kind], n.when))
+    ordered = in_order(notes)
     parts: list[str] = []
     for note in ordered[:WRITTEN_OUT]:
         parts += [note.what, f"Why: {note.why}", *_what_to_do(note), ""]
     more = len(ordered) - WRITTEN_OUT
     if more > 0:
         parts += [f"And {more} more: prohori respond waiting, prohori respond list --all", ""]
-    return "\n".join([*parts, FOOTER])
+    return "\n".join([*parts, footer])
 
 
-class ScreenMessages:
+class Teller:
     """Keeps what is to be told and shows it, one window at a time."""
 
     def __init__(
@@ -226,6 +268,9 @@ class ScreenMessages:
         open_questions: Container[str] | None = None,
         window_seconds: int = WINDOW_SECONDS,
         retry_seconds: float = RETRY_SECONDS,
+        footer: str = FOOTER,
+        hide_addresses: bool = False,
+        name: str = "screen",
     ) -> None:
         self._show = show
         self._settings = settings
@@ -233,6 +278,9 @@ class ScreenMessages:
         self._open_questions = open_questions
         self._window_seconds = window_seconds
         self._retry_seconds = retry_seconds
+        self._footer = footer
+        self._hide_addresses = hide_addresses
+        self._name = name
         self._notes: dict[str, Note] = {}
         self._told: dict[str, datetime] = {}
         self._opened: deque[datetime] = deque()
@@ -251,8 +299,17 @@ class ScreenMessages:
         if not settings.screen:
             return
         now = self._clock()
+        notes = notes_for(alert, handled, now, settings.alerts, hide_addresses=self._hide_addresses)
+        self._keep(notes, now)
+
+    def test(self) -> None:
+        """A message somebody asked for, to see that it arrives."""
+        now = self._clock()
+        note = Note(Kind.TEST, f"test {now}", "Prohori can reach you", "a test", now)
+        self._keep([note], now)
+
+    def _keep(self, notes: Iterable[Note], now: datetime) -> None:
         self._told = {k: when for k, when in self._told.items() if now - when < SAME_ALERT}
-        notes = notes_for(alert, handled, now, settings.alerts)
         with self._wake:
             for note in notes:
                 if note.key in self._told:
@@ -267,6 +324,13 @@ class ScreenMessages:
             if self._notes:
                 self._start()
                 self._wake.notify()
+
+    def take_over(self, other: "Teller") -> None:
+        """Go on with what ``other`` has not told yet."""
+        with other._wake:
+            notes = list(other._notes.values())
+        if notes:
+            self._keep(notes, self._clock())
 
     def stop(self) -> None:
         """Open no window any more. One that is open closes when the service ends."""
@@ -288,7 +352,9 @@ class ScreenMessages:
 
     def _start(self) -> None:
         if self._thread is None and not self._stopping:
-            self._thread = threading.Thread(target=self._run, name="prohori-messages", daemon=True)
+            self._thread = threading.Thread(
+                target=self._run, name=f"prohori-{self._name}", daemon=True
+            )
             self._thread.start()
 
     def _run(self) -> None:  # the steps are tested one by one
@@ -331,7 +397,9 @@ class ScreenMessages:
             if len(self._opened) >= settings.per_hour:
                 return self._retry_seconds
         try:
-            shown = self._show(TITLE, compose(notes), self._window_seconds)
+            ordered = in_order(notes)
+            text = compose(ordered, self._footer)
+            shown = self._show(Telling(TITLE, text, self._window_seconds, ordered))
         except Exception:  # no message is worth a service that ends
             shown = Shown.FAILED
         with self._wake:

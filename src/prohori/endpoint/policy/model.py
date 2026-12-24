@@ -456,6 +456,8 @@ class MessagesDocument(BaseModel):
     #: The lowest severity told when nothing was done; what was done or asked is always told.
     alerts: Literal["low", "medium", "high", "critical", "none"] = "critical"
     per_hour: Annotated[int, Field(ge=1, le=60)] = 6
+    #: Through the channels an administrator wrote into the service's ``notify.env``.
+    send: bool = True
 
 
 @dataclass(frozen=True)
@@ -465,6 +467,7 @@ class MessageSettings:
     screen: bool = True
     alerts: Severity | None = Severity.CRITICAL
     per_hour: int = 6
+    send: bool = True
 
 
 class AllowDocument(EntryDocument):

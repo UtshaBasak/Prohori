@@ -20,8 +20,9 @@ from prohori.endpoint.service import ServiceCore, screen_linux
 from prohori.endpoint.service.messages import (
     FOOTER,
     MAX_NOTES,
-    ScreenMessages,
     Shown,
+    Teller,
+    Telling,
     compose,
     name_of,
     notes_for,
@@ -29,6 +30,7 @@ from prohori.endpoint.service.messages import (
 from prohori.schema import Alert, Severity
 
 NOW = datetime(2026, 12, 25, 9, 0, tzinfo=UTC)
+TELLING = Telling("Prohori", "text", 300, ())
 EXE = "C:\\Users\\me\\AppData\\Local\\Temp\\update.exe"
 
 
@@ -59,13 +61,13 @@ class Screen:
         self.now = NOW
         self.settings = MessageSettings()
         self.questions = {"prop-3"}
-        self.messages = ScreenMessages(
+        self.messages = Teller(
             self.show, lambda: self.settings, lambda: self.now, open_questions=self.questions
         )
         self.messages._start = lambda: None  # type: ignore[method-assign]  # steps by hand
 
-    def show(self, _title: str, text: str, _seconds: int) -> Shown:
-        self.texts.append(text)
+    def show(self, telling: Telling) -> Shown:
+        self.texts.append(telling.text)
         return self.answer
 
 
@@ -271,8 +273,8 @@ def test_the_service_shows_what_it_froze_on_another_thread(tmp_path: Path) -> No
     texts: list[str] = []
     seen, may_close = threading.Event(), threading.Event()
 
-    def show(_title: str, text: str, _seconds: int) -> Shown:
-        texts.append(text)
+    def show(telling: Telling) -> Shown:
+        texts.append(telling.text)
         seen.set()
         may_close.wait(10)
         return Shown.READ
@@ -311,7 +313,7 @@ def test_markup_in_a_name_reaches_no_desktop() -> None:
 
 def test_without_a_bus_nobody_is_there(tmp_path: Path) -> None:
     for user in (None, 1000):
-        assert screen_linux.for_user(user, runtime=tmp_path)("t", "x", 5) is Shown.NOBODY
+        assert screen_linux.for_user(user, runtime=tmp_path)(TELLING) is Shown.NOBODY
     (tmp_path / "1000").mkdir()
     (tmp_path / "1000" / "bus").write_text("a file, not a socket")
     assert screen_linux.bus_of(1000, tmp_path) is None
@@ -333,13 +335,13 @@ def test_it_is_sent_as_the_user(tmp_path: Path) -> None:
     with socket.socket(socket.AF_UNIX) as bus:  # type: ignore[attr-defined,unused-ignore]
         bus.bind(str(tmp_path / str(user) / "bus"))
         show = screen_linux.for_user(user, run=run, runtime=tmp_path)
-        assert show("Prohori", "text", 300) is Shown.READ
-        assert show("Prohori", "text", 300) is Shown.FAILED
+        assert show(TELLING) is Shown.READ
+        assert show(TELLING) is Shown.FAILED
         assert screen_linux.bus_of(user + 1, tmp_path) is None
 
         def slow(*_a: object, **_k: object) -> Any:
             raise subprocess.TimeoutExpired("busctl", 5)
 
-        assert screen_linux.for_user(user, run=slow, runtime=tmp_path)("t", "x", 5) is Shown.FAILED
+        assert screen_linux.for_user(user, run=slow, runtime=tmp_path)(TELLING) is Shown.FAILED
     assert set(calls[0]["env"]) == {"DBUS_SESSION_BUS_ADDRESS", "LC_ALL"}
     assert screen_linux.user_group(user) >= 0

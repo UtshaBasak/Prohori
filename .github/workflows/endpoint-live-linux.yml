@@ -9,22 +9,26 @@ on:
     branches: [main]
     paths:
       - "src/prohori/endpoint/**"
+      - "src/prohori/notify/**"
       - "src/prohori/cli/service.py"
       - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/checkup.py"
       - "tests_live/linux/**"
+      - "tests_live/webhook.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/endpoint-live-linux.yml"
   pull_request:
     paths:
       - "src/prohori/endpoint/**"
+      - "src/prohori/notify/**"
       - "src/prohori/cli/service.py"
       - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/checkup.py"
       - "tests_live/linux/**"
+      - "tests_live/webhook.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/endpoint-live-linux.yml"

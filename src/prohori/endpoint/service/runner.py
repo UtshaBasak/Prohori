@@ -270,6 +270,7 @@ def open_core(
             blocked_log=BlockedLog(blocked_log, machine.now) if blocked_log else None,
             attribution=Attribution(machine),
             screen=screen,
+            notify_file=layout.notify_file,
         )
     except BaseException:
         audit.close()

@@ -20,6 +20,7 @@ prohori triage auth.log --year 2026 --notify                           # triage 
 - [Failures and retries](#failures-and-retries)
 - [Commands](#commands)
 - [Checking the webhook signature](#checking-the-webhook-signature)
+- [From the service on your PC](#from-the-service-on-your-pc)
 - [Limitations](#limitations)
 
 ## What is sent
@@ -93,6 +94,8 @@ flags, which other users of the machine could see. See `.env.example`.
 | `PROHORI_NOTIFY_REDACT` | `accounts` | `accounts`, `all` (accounts and IP addresses) or `none` |
 | `PROHORI_NOTIFY_MAX_PER_HOUR` | 20 | Notifications per channel per hour |
 | `PROHORI_NOTIFY_TIMEOUT` | 10 | Seconds for one delivery attempt |
+| `PROHORI_NOTIFY_CA_FILE` | | PEM file of an authority of your own, trusted besides the usual ones (webhook, SMTP) |
+| `PROHORI_NOTIFY_LABEL` | | A name for this PC in messages of the service, up to 60 characters |
 | `PROHORI_NOTIFY_STATE` | `notify.sqlite3` in the cache folder | Record of sent notifications |
 
 ## Once per incident, and rate limits
@@ -161,6 +164,39 @@ def verify(body: bytes, header: str, secret: bytes, max_age: int = 300) -> bool:
 ```
 
 Verify the raw request body before parsing it.
+
+## From the service on your PC
+
+The [background service](ENDPOINT.md#the-service) sends the messages it also [shows on the screen](ENDPOINT.md#messages-on-your-screen): what it froze or
+blocked, what it asks, and alerts. That is for somebody who looks after another person's PC, or is away from their own.
+
+1. Write a file `notify.env` with the [settings](#settings) above, for example:
+
+   ```text
+   PROHORI_NOTIFY_SLACK_URL=https://hooks.slack.com/services/...
+   PROHORI_NOTIFY_LABEL=Shop counter
+   ```
+
+2. Put it where only administrators can read it, from a terminal opened as administrator, and have the service read it:
+
+   ```powershell
+   Copy-Item notify.env C:\ProgramData\Prohori\keys\notify.env
+   prohori policy reload
+   prohori service test-message
+   prohori service status
+   ```
+
+   On Linux: `sudo install -m 600 notify.env /var/lib/prohori/keys/notify.env`, and the commands with `sudo`.
+
+3. Delete your own copy: it holds the addresses and passwords.
+
+- **What is sent:** the last part of a program's path, the rule's id, title and severity, the time, and the id to undo or answer with. No user name, folder,
+  command line or name of the PC. `PROHORI_NOTIFY_REDACT=all` leaves out addresses too.
+- **The webhook** gets `format: prohori.message/1` with a list `messages`, signed as [above](#checking-the-webhook-signature).
+- **A flood is summed up:** over `PROHORI_NOTIFY_MAX_PER_HOUR`, or while a channel fails, messages wait up to 24 hours (at most 50) and go together. It tries
+  again every 5 minutes. A restart of the service forgets what waits.
+- **Turn it off** with `messages: {send: false}` in the policy, or by deleting the file.
+- **Only this file counts:** no environment variable and no `.env` elsewhere.
 
 ## Limitations
 

@@ -97,6 +97,22 @@ def check_https(url: str, what: str) -> str:
     return host
 
 
+def own_authority(file: str) -> ssl.SSLContext | None:
+    """The usual authorities and the one in the PEM ``file``; ``None`` without a file.
+
+    Raises:
+        NotifyConfigError: if the file cannot be read or holds no certificate.
+    """
+    if not file:
+        return None
+    context = ssl.create_default_context()
+    try:
+        context.load_verify_locations(cafile=file)
+    except OSError:  # ssl.SSLError is one
+        raise NotifyConfigError("PROHORI_NOTIFY_CA_FILE cannot be used") from None
+    return context
+
+
 def _short(text: str) -> str:
     text = sanitize(" ".join(text.split()))
     return text if len(text) <= _MAX_ERROR else text[: _MAX_ERROR - 1] + "…"
@@ -111,11 +127,19 @@ class _HTTPChannel:
     label: ClassVar[str]
 
     def __init__(
-        self, url: str, *, timeout: float, client: httpx.Client | None, sleep: Sleep
+        self,
+        url: str,
+        *,
+        timeout: float,
+        client: httpx.Client | None,
+        sleep: Sleep,
+        context: ssl.SSLContext | None = None,
     ) -> None:
         self._url = url.strip()
         self.host = check_https(self._url, self.setting)
-        self._client = client or httpx.Client(timeout=timeout, follow_redirects=False)
+        self._client = client or httpx.Client(
+            timeout=timeout, follow_redirects=False, verify=context if context is not None else True
+        )
         self._sleep = sleep
 
     setting: ClassVar[str]
@@ -163,13 +187,14 @@ class WebhookChannel(_HTTPChannel):
         client: httpx.Client | None = None,
         sleep: Sleep = time.sleep,
         clock: Callable[[], float] = time.time,
+        context: ssl.SSLContext | None = None,
     ) -> None:
         if len(secret) < self.MIN_SECRET:
             raise NotifyConfigError(
                 f"PROHORI_NOTIFY_WEBHOOK_SECRET must be at least {self.MIN_SECRET} characters; "
                 "the webhook is always signed"
             )
-        super().__init__(url, timeout=timeout, client=client, sleep=sleep)
+        super().__init__(url, timeout=timeout, client=client, sleep=sleep, context=context)
         self._secret = secret.encode("utf-8")
         self._clock = clock
 
@@ -259,6 +284,7 @@ class EmailChannel:
         sleep: Sleep = time.sleep,
         smtp: type[smtplib.SMTP] | None = None,
         smtp_ssl: type[smtplib.SMTP_SSL] | None = None,
+        context: ssl.SSLContext | None = None,
     ) -> None:
         if not host:
             raise NotifyConfigError("PROHORI_NOTIFY_SMTP_HOST is not set")
@@ -280,6 +306,7 @@ class EmailChannel:
         self._password = password
         self._timeout = timeout
         self._sleep = sleep
+        self._context = context
         self._smtp = smtp or smtplib.SMTP
         self._smtp_ssl = smtp_ssl or smtplib.SMTP_SSL
 
@@ -305,7 +332,7 @@ class EmailChannel:
         return email.as_string()
 
     def _deliver(self, email: EmailMessage) -> None:
-        context = ssl.create_default_context()
+        context = self._context or ssl.create_default_context()
         if self.starttls:
             with self._smtp(self.host, self.port, timeout=self._timeout) as server:
                 server.ehlo()

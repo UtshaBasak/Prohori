@@ -5903,3 +5903,21 @@ made-up events. The way of a stand-alone build has to name the commands' modules
 - **Off the event path.** The core only keeps a note; a thread shows it. A window that stays open for minutes holds up no event.
 
 **Consequences.** The window looks plain and speaks English only. Somebody who is signed in under another account is not told. A program in full screen may hide it.
+
+## ADR-0155: The service sends messages (step 80, part B)
+
+**Context.** `prohori notify` sends incidents from logs, started by the user with the user's settings. The service knew nothing of it.
+
+**Decision.**
+
+- **A file of its own, `notify.env`, in the folder of the keys.** Addresses and passwords are secrets, and users can read the policy file. A program of the
+  user must not be able to send the messages elsewhere or read where they go. The environment and other `.env` files are not looked at.
+- **The messages of the screen, not incidents.** The service has alerts and stories, not incidents with scores. One text for the window and the mail means that
+  both say the same.
+- **No name of the PC and no user name.** Many PCs are called after their owner. Whoever needs to tell PCs apart gives them a label.
+- **A queue, a limit and a retry for each channel,** in memory. What `prohori notify` keeps in a database is for incidents that come again in every run.
+- **https only stays.** For a receiver of one's own with its own certificate there is a setting for the authority, instead of one that switches the check off.
+- **The service on Linux may now open network connections.** systemd refused them before. Without `notify.env` it opens none.
+
+**Consequences.** Somebody who controls the PC can end the messages, as everything else. A receiver that hears nothing cannot tell a quiet PC from a dead one; the
+weekly summary (part C) helps with that.
