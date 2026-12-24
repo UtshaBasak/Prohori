@@ -72,10 +72,44 @@ STARTERS = {
         }
     ),
 }
+LOG_SOURCE = "prohori-story"
+GROWN = "prohori.story.grown"
+#: So many different kinds of signs in one story are told as one attack.
+SIGNS_OF_ATTACK = 3
+#: What a rule is a sign of. Rules that see the same act from two sides are one sign.
+SIGNS = {
+    "PRH-PROC": "unusual start",
+    "PRH-EXEC": "unusual start",
+    "PRH-INJ": "deeper rights",
+    "PRH-PRIV": "deeper rights",
+    "PRH-DRV": "deeper rights",
+    "PRH-BOOT": "deeper rights",
+    "PRH-RANSOM": "attack on files",
+    "PRH-SPREAD": "other computers",
+    "PRH-C2": "takes orders",
+    "PRH-SPY": "spying",
+    "PRH-PROC-003": "starts by itself",
+    "PRH-PROC-004": "spying",
+    "PRH-EXEC-011": "protection weakened",
+    "PRH-WIN-005": "protection weakened",
+    "PRH-WIN-007": "protection weakened",
+    "PRH-WIN-008": "protection weakened",
+    "PRH-WIN-009": "protection weakened",
+    "PRH-WIN-014": "spying",
+    "PRH-WIN-018": "unknown origin",
+    "PRH-WIN-020": "unknown origin",
+    "PRH-WIN-021": "starts by itself",
+    "PRH-WIN-022": "starts by itself",
+}
 _WRITTEN = {"file.created", "file.modified", "file.deleted"}
 _RANK = {severity: rank for rank, severity in enumerate(Severity)}
+_MEDIUM = _RANK[Severity.MEDIUM]
 #: A path shorter than this is found in too many texts.
 _SHORTEST = 8
+
+
+def sign_of(rule: str) -> str | None:
+    return SIGNS.get(rule) or SIGNS.get(rule.rpartition("-")[0])
 
 
 def is_starter(executable: str | None) -> bool:
@@ -161,6 +195,10 @@ class Story:
     alerts: list[dict[str, str]] = field(default_factory=list)
     alert_count: int = 0
     touched: Touched = field(default_factory=Touched)
+    #: Told as one attack already.
+    raised: bool = False
+    #: The process of the last alert that named one.
+    last_process: _Process | None = None
     #: Not everything is written yet.
     changed: bool = False
     saved: datetime | None = None
@@ -174,6 +212,12 @@ class Story:
         """The kinds of rules that agree, such as ``EXEC`` and ``C2``."""
         return tuple(sorted({a["rule"].split("-")[1] for a in self.alerts if "-" in a["rule"]}))
 
+    @property
+    def signs(self) -> tuple[str, ...]:
+        """The different signs of an attack. Low alerts are not one: they come every day."""
+        serious = (a["rule"] for a in self.alerts if _RANK[Severity(a["severity"])] >= _MEDIUM)
+        return tuple(sorted({sign for sign in map(sign_of, serious) if sign}))
+
     def as_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -183,6 +227,8 @@ class Story:
             "program": self.program,
             "starter": self.starter,
             "families": list(self.families),
+            "signs": list(self.signs),
+            "raised": self.raised,
             "alert_count": self.alert_count,
             "alerts": self.alerts,
             "touched": self.touched.as_dict(),
@@ -198,6 +244,7 @@ class Story:
             starter=str(data.get("starter") or ""),
             alerts=[{str(k): str(v) for k, v in a.items()} for a in data["alerts"]],
             alert_count=int(data.get("alert_count") or 0),
+            raised=bool(data.get("raised")),
             touched=Touched.from_dict(data.get("touched") or {}),
         )
 
@@ -369,9 +416,21 @@ class Stories:
                     "program": (process.executable if process else "")[:MAX_TEXT],
                 }
             )
+        if process is not None:
+            story.last_process = process
         story.changed = True
         self.stories.move_to_end(story.id)
         return story
+
+    def grown(self, now: datetime) -> list[Event]:
+        """An event for each story that has become an attack, once."""
+        found = []
+        for story in self.stories.values():
+            if story.raised or len(story.signs) < SIGNS_OF_ATTACK:
+                continue
+            story.raised = story.changed = True
+            found.append(_grown_event(story, now))
+        return found
 
     def _writer(self, texts: Iterable[str], now: datetime) -> Story | None:
         """The latest story that wrote a file named in ``texts``."""
@@ -423,6 +482,8 @@ class Stories:
         first.alert_count += second.alert_count
         first.last_alert = max(first.last_alert, second.last_alert)
         first.touched.update(second.touched)
+        first.raised = first.raised or second.raised
+        first.last_process = second.last_process or first.last_process
         self._joined[first.id] = second.id
         del self.stories[second.id]
         for key, story_id in self._trees.items():
@@ -453,6 +514,28 @@ class Stories:
                 data["joined"] = joined
             found.append(data)
         return found
+
+
+def _grown_event(story: Story, now: datetime) -> Event:
+    signs = ", ".join(story.signs)
+    process = story.last_process
+    named = {}
+    if process is not None:
+        named["process"] = {
+            "pid": process.pid,
+            "name": process.name or None,
+            "executable": process.executable or None,
+        }
+    return Event.model_validate(
+        {
+            "timestamp": now,
+            "log_source": LOG_SOURCE,
+            "event": {"action": GROWN, "category": "process", "outcome": "success"},
+            "raw": f"{now.isoformat()} {story.id}: {signs}",
+            "extra": {"story": story.id, "signs": signs, "program": story.program},
+            **named,
+        }
+    )
 
 
 def _same(a: str, b: str) -> bool:

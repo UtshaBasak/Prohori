@@ -51,6 +51,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   while the screen was locked) and PRH-DEV-003 (any other new disk, USB network card or card).
 - `prohori checkup` tells whether Windows asks for the sign-in after sleep (ADR-0138); the service alerts when that is switched off.
 - `prohori story` (ADR-0139): the service joins alerts that belong together and lists what the processes behind them touched.
+- PRH-STORY-001 (ADR-0140): alerts of three different kinds that belong together are one critical alert, which a policy can answer.
 - The vault (ADR-0123): the service keeps older versions of the folders your policy names where your programs cannot change
   them; `prohori vault list` and `restore` bring them back. PRH-RANSOM-004 alerts when most of those files change at once.
 - `prohori decoys` (ADR-0122): small hidden files among your own that give ransomware away. PRH-RANSOM-002 alerts when a

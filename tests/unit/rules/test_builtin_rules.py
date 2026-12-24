@@ -81,6 +81,7 @@ GENERATED_IDS = {
     "PRH-BOOT-003",
     "PRH-BOOT-004",
     "PRH-DEV-001",
+    "PRH-STORY-001",
     "PRH-DEV-002",
     "PRH-DEV-003",
     "PRH-DRV-002",

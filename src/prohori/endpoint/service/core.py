@@ -691,7 +691,10 @@ class ServiceCore:
                 pid = response.alert.entities.get("process.pid", "")
                 first_runs.setdefault(pid, []).append(handled)
         if alerted:
+            grown = self.stories.grown(self.machine.now())
             self.save_stories(wait=False)
+            if grown:
+                self.feed(grown)
         if self.downloads is not None:
             self.downloads.note(first_runs)
         if self.trust is not None:

@@ -5630,3 +5630,19 @@ would be one incident.
 
 **Consequences.** What several people do in one editor or one terminal tab stays one story. A program that starts another through
 Windows' scheduler or WMI begins a new one, unless a file leads back.
+
+## ADR-0140: Several signs together (step 74, part B)
+
+**Context.** The plan wanted a story to rise from "observe" to "ask" by itself when several sectors agree.
+
+**Decision.**
+
+- **An alert, not a hidden change of mode.** Three kinds of signs in one story raise PRH-STORY-001. The policy answers it like any
+  other alert. Nothing acts that the user did not write into the policy.
+- **Kinds, not rules, are counted.** One start of a shell can raise three alerts of two families. What a rule is a sign of stands in one
+  table.
+- **Three.** Two happen when a developer runs a script that installs something. The number is a judgement, not a measurement.
+- **Low alerts do not count.** An unsigned program is common.
+
+**Consequences.** An attack that shows only two kinds is not raised; its single alerts are there as before. How often the rule is wrong
+on real PCs is not known.
