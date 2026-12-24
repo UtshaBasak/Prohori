@@ -1,4 +1,4 @@
-                                            Rules (91)
+                                            Rules (94)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -224,6 +224,18 @@
 |                |          |              |                           | attack.lateral_movement, |
 |                |          |              |                           | attack.t1528,            |
 |                |          |              |                           | attack.t1550.001         |
+| PRH-SPREAD-001 | high     | experimental | One program tried to      | attack.lateral_movement, |
+|                |          |              | reach many computers of   | attack.t1021,            |
+|                |          |              | your network              | attack.t1210,            |
+|                |          |              |                           | attack.discovery,        |
+|                |          |              |                           | attack.t1046             |
+| PRH-SPREAD-002 | medium   | experimental | One program tried many    | attack.discovery,        |
+|                |          |              | ports of one computer     | attack.t1046             |
+| PRH-SPREAD-003 | medium   | experimental | A program or script was   | attack.lateral_movement, |
+|                |          |              | written to another        | attack.t1570,            |
+|                |          |              | computer or as an         | attack.t1080,            |
+|                |          |              | automatic start of a      | attack.t1091             |
+|                |          |              | drive                     |                          |
 | PRH-SSH-001    | high     | stable       | SSH invalid-user storm or | attack.credential_access |
 |                |          |              | repeated                  | , attack.t1110,          |
 |                |          |              | authentication-limit      | attack.t1110.001         |

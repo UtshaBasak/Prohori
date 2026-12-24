@@ -46,6 +46,8 @@ DOCUMENT = ROOT / "docs" / "SIMULATOR.md"
 MODEL_CARD = ROOT / "docs" / "MODEL_CARD.md"
 README = ROOT / "README.md"
 RULES_DOCUMENT = ROOT / "docs" / "RULES.md"
+ATTACK_START = "<!-- rules-attack:start -->"
+ATTACK_END = "<!-- rules-attack:end -->"
 START = "<!-- results:start -->"
 END = "<!-- results:end -->"
 COMPARE_START = "<!-- rules-compare:start -->"
@@ -1453,6 +1455,25 @@ def compact(block: str) -> str:
     return "\n".join(lines)
 
 
+def render_attack() -> str:
+    """The ATT&CK techniques and the built-in rules that carry them (docs/RULES.md)."""
+    from prohori.rules import builtin_rules_dir, load_rules
+    from prohori.rules.attack import TECHNIQUES
+
+    used: dict[str, list[str]] = {}
+    for report in load_rules([builtin_rules_dir()]):
+        if report.rule is not None:
+            for tag in report.rule.meta.attack_tags:
+                used.setdefault(tag, []).append(report.rule.meta.id.removeprefix("PRH-"))
+    lines = ["| Technique | Name | Used by |", "| --------- | ---- | ------- |"]
+    for tag in sorted(t for t in TECHNIQUES if t in used):
+        number = tag.removeprefix("attack.").upper()
+        parent = TECHNIQUES.get(tag.rpartition(".")[0]) if tag.count(".") > 1 else None
+        name = f"{parent.name}: {TECHNIQUES[tag].name}" if parent else TECHNIQUES[tag].name
+        lines.append(f"| {number} | {name} | {', '.join(sorted(used[tag]))} |")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="only check that the docs are current")
@@ -1488,6 +1509,7 @@ def main(argv: list[str] | None = None) -> int:
         (DOCUMENT, render(results), START, END),
         (README, render_summary(results), START, END),
         (RULES_DOCUMENT, render_comparison(results), COMPARE_START, COMPARE_END),
+        (RULES_DOCUMENT, render_attack(), ATTACK_START, ATTACK_END),
         (MODEL_CARD, card, ML_START, ML_END),
         (README, render_ml_summary(models), ML_START, ML_END),
         (MODEL_CARD, render_calibration(models), CALIBRATION_START, CALIBRATION_END),

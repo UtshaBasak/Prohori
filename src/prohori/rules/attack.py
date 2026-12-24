@@ -57,6 +57,7 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1648": Technique("Serverless Execution", ("attack.execution",)),
     "attack.t1003.001": Technique("LSASS Memory", ("attack.credential_access",)),
     "attack.t1014": Technique("Rootkit", ("attack.stealth",)),
+    "attack.t1021": Technique("Remote Services", ("attack.lateral_movement",)),
     "attack.t1027.010": Technique("Command Obfuscation", ("attack.stealth",)),
     "attack.t1036.005": Technique(
         "Match Legitimate Resource Name or Location", ("attack.stealth",)
@@ -115,6 +116,11 @@ TECHNIQUES: dict[str, Technique] = {
         "Create Process with Token", ("attack.stealth", "attack.privilege_escalation")
     ),
     "attack.t1176.001": Technique("Browser Extensions", ("attack.persistence",)),
+    "attack.t1080": Technique("Taint Shared Content", ("attack.lateral_movement",)),
+    "attack.t1091": Technique(
+        "Replication Through Removable Media",
+        ("attack.lateral_movement", "attack.initial_access"),
+    ),
     "attack.t1105": Technique("Ingress Tool Transfer", ("attack.command_and_control",)),
     "attack.t1110": Technique("Brute Force", ("attack.credential_access",)),
     "attack.t1110.001": Technique("Password Guessing", ("attack.credential_access",)),
@@ -125,6 +131,7 @@ TECHNIQUES: dict[str, Technique] = {
         "BITS Jobs", ("attack.stealth", "attack.persistence", "attack.execution")
     ),
     "attack.t1204.002": Technique("Malicious File", ("attack.execution",)),
+    "attack.t1210": Technique("Exploitation of Remote Services", ("attack.lateral_movement",)),
     "attack.t1218": Technique("System Binary Proxy Execution", ("attack.stealth",)),
     "attack.t1218.005": Technique("Mshta", ("attack.stealth",)),
     "attack.t1218.007": Technique("Msiexec", ("attack.stealth",)),
@@ -153,6 +160,7 @@ TECHNIQUES: dict[str, Technique] = {
     ),
     "attack.t1564.003": Technique("Hidden Window", ("attack.stealth",)),
     "attack.t1566.001": Technique("Spearphishing Attachment", ("attack.initial_access",)),
+    "attack.t1570": Technique("Lateral Tool Transfer", ("attack.lateral_movement",)),
     "attack.t1580": Technique("Cloud Infrastructure Discovery", ("attack.discovery",)),
     "attack.t1595": Technique("Active Scanning", ("attack.reconnaissance",)),
     "attack.t1595.002": Technique("Vulnerability Scanning", ("attack.reconnaissance",)),

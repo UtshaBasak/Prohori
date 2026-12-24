@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-002
+title: One program tried many ports of one computer
+status: experimental
+severity: medium
+description: >-
+  One program on this PC connected to at least 30 different ports of the same address within a
+  minute. That is how a program, or an AI agent that was led astray, looks for a weak service. Needs
+  Sysmon, which names the program behind a connection.
+author: Prohori
+tags: [attack.discovery, attack.t1046]
+logsource: {category: network}
+detection:
+  outbound:
+    event.action: network.connection
+  inbound:
+    extra.initiated: 'false'
+  aggregate:
+    group_by: [process.pid, process.executable, destination.ip]
+    window: 1m
+    distinct: {field: destination.port, gte: 30}
+  condition: outbound and not inbound and aggregate
+falsepositives:
+  - A port scanner you started yourself
+  - Test suites that open many local servers
+response: runbooks/program-sweeps-ports.md

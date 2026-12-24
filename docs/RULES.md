@@ -127,6 +127,9 @@ verified ATT&CK tags.
 | PRH-RANSOM-002 | critical | A program changed or deleted a decoy file | a file event on one of the hidden files that `prohori decoys place` puts among your own (experimental, from 1.6) |
 | PRH-RANSOM-003 | high | One program deleted many documents and pictures | >= 100 `file.deleted` of documents, pictures or films in users' folders by one process in 1 min, except Explorer (experimental, from 1.6) |
 | PRH-RANSOM-004 | high | Most of your protected files changed or vanished at once | `prohori.vault.mass_change`, which the service makes when over half of at least 50 known files of the vault's folders are gone or different (experimental, from 1.6) |
+| PRH-SPREAD-001 | high | One program tried to reach many computers of your network | `network.connection` of one process to >= 10 distinct local addresses on ports of file sharing, remote control or administration in 5 min (experimental, from 1.6) |
+| PRH-SPREAD-002 | medium | One program tried many ports of one computer | `network.connection` of one process to >= 30 distinct `destination.port` of one address in 1 min (experimental, from 1.6) |
+| PRH-SPREAD-003 | medium | A program or script was written to another computer or as an automatic start of a drive | `file.created` of a program or script on a network path, or an `autorun.inf` at the top of a drive, except by Explorer (experimental, from 1.6) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -167,7 +170,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 91 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 94 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -399,53 +402,86 @@ release, run (downloads about 50 MB):
 uv run python scripts/verify_attack.py
 ```
 
+<!-- rules-attack:start -->
 | Technique | Name | Used by |
-| ----------- | ------ | --------- |
-| T1110 | Brute Force | AUTH-001, AUTH-003, AUTH-004, SSH-001 |
-| T1110.001 | Password Guessing | AUTH-001, SSH-001 |
-| T1110.003 | Password Spraying | AUTH-002 |
-| T1110.004 | Credential Stuffing | AUTH-002 |
-| T1078 | Valid Accounts | AUTH-003 |
-| T1528 | Steal Application Access Token | SESS-001 |
-| T1550.001 | Application Access Token | SESS-001 |
-| T1098 | Account Manipulation | ACCT-001, ADMIN-001 |
-| T1556.006 | Modify Authentication Process: Multi-Factor Authentication | ACCT-001, AWS-004 |
-| T1595.003 | Active Scanning: Wordlist Scanning | AUTHZ-001 (closest fit for probing many resources), WEB-001, WEB-004 |
-| T1595.002 | Active Scanning: Vulnerability Scanning | WEB-003 |
-| T1190 | Exploit Public-Facing Application | WEB-002 |
-| T1499.002 | Endpoint Denial of Service: Service Exhaustion Flood | ABUSE-001 |
-| T1046 | Network Service Discovery | NET-001 |
-| T1595 | Active Scanning | NET-001 |
-| T1048 | Exfiltration Over Alternative Protocol | NET-002, WIN-016 |
-| T1071 | Application Layer Protocol | NET-003, WIN-016 |
-| T1098.007 | Account Manipulation: Additional Local or Domain Groups | WIN-004 |
-| T1685.005 | Disable or Modify Tools: Clear Windows Event Logs | WIN-005 |
-| T1059.001 | Command and Scripting Interpreter: PowerShell | PROC-001 |
-| T1027.010 | Obfuscated Files or Information: Command Obfuscation | PROC-001 |
-| T1204.002 | User Execution: Malicious File | PROC-002, WIN-018 |
-| T1059 | Command and Scripting Interpreter | PROC-002 |
-| T1566.001 | Phishing: Spearphishing Attachment | PROC-002 |
-| T1543.003 | Create or Modify System Process: Windows Service | PROC-003 |
+| --------- | ---- | ------- |
 | T1003 | OS Credential Dumping | PROC-004 |
 | T1003.001 | OS Credential Dumping: LSASS Memory | PROC-004 |
+| T1014 | Rootkit | DRV-001 |
+| T1021 | Remote Services | SPREAD-001 |
+| T1027.010 | Command Obfuscation | EXEC-006, EXEC-007, EXEC-009, PROC-001 |
+| T1036.005 | Match Legitimate Resource Name or Location | WIN-020 |
+| T1046 | Network Service Discovery | NET-001, SPREAD-001, SPREAD-002 |
+| T1047 | Windows Management Instrumentation | EXEC-003, EXEC-004 |
+| T1048 | Exfiltration Over Alternative Protocol | NET-002, WIN-016 |
+| T1053.005 | Scheduled Task | WIN-021 |
+| T1055 | Process Injection | INJ-001 |
+| T1055.001 | Process Injection: Dynamic-link Library Injection | INJ-001 |
+| T1059 | Command and Scripting Interpreter | EXEC-001, EXEC-004, PROC-002 |
+| T1059.001 | Command and Scripting Interpreter: PowerShell | EXEC-006, EXEC-007, EXEC-008, EXEC-009, EXEC-010, PROC-001 |
+| T1068 | Exploitation for Privilege Escalation | PRIV-001 |
+| T1071 | Application Layer Protocol | NET-003, WIN-016 |
+| T1078 | Valid Accounts | ADMIN-002, AUTH-003, AUTH-010, AWS-003, WIN-003 |
 | T1078.004 | Valid Accounts: Cloud Accounts | AWS-002, AWS-003 |
-| T1098.001 | Account Manipulation: Additional Cloud Credentials | AWS-005 |
-| T1685, T1685.002 | Disable or Modify Tools: Disable or Modify Cloud Log | AWS-006 |
-| T1580 | Cloud Infrastructure Discovery | AWS-007 |
-| T1087.004 | Account Discovery: Cloud Account | AWS-007 |
-| T1686, T1686.001 | Disable or Modify System Firewall: Cloud Firewall | AWS-008 |
-| T1485 | Data Destruction | AWS-010, WIN-013, WIN-015 |
+| T1080 | Taint Shared Content | SPREAD-003 |
+| T1087.004 | Cloud Account | AWS-007 |
+| T1091 | Replication Through Removable Media | SPREAD-003 |
+| T1098 | Account Manipulation | ACCT-001, ADMIN-001, AWS-005, AZ-001, GCP-001, GCP-002, WIN-004 |
+| T1098.001 | Account Manipulation: Additional Cloud Credentials | AWS-005, GCP-002 |
+| T1098.003 | Account Manipulation: Additional Cloud Roles | AZ-001, GCP-001 |
 | T1098.004 | Account Manipulation: SSH Authorized Keys | WIN-014 |
-| T1176.001 | Software Extensions: Browser Extensions | WIN-017 |
-| T1547.001 | Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder | WIN-014 |
+| T1098.007 | Account Manipulation: Additional Local or Domain Groups | WIN-004 |
+| T1105 | Ingress Tool Transfer | EXEC-002, EXEC-005, EXEC-006, EXEC-008 |
+| T1110 | Brute Force | AUTH-001, AUTH-003, AUTH-004, AUTH-005, AUTH-006, AUTH-010, AWS-001, AWS-002, SSH-001, WIN-001, WIN-003, WIN-006 |
+| T1110.001 | Brute Force: Password Guessing | AUTH-001, AUTH-005, AUTH-006, AWS-001, SSH-001, WIN-001 |
+| T1110.003 | Brute Force: Password Spraying | AUTH-002, AUTH-007, AUTH-011, AUTH-012, WIN-002 |
+| T1110.004 | Brute Force: Credential Stuffing | AUTH-002, AUTH-008, AUTH-009 |
+| T1134.002 | Create Process with Token | PRIV-001 |
+| T1176.001 | Browser Extensions | WIN-017, WIN-022 |
+| T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
+| T1197 | BITS Jobs | EXEC-002 |
+| T1204.002 | Malicious File | EXEC-001, PROC-002, WIN-018, WIN-019 |
+| T1210 | Exploitation of Remote Services | SPREAD-001 |
+| T1218 | System Binary Proxy Execution | EXEC-003 |
+| T1218.005 | System Binary Proxy Execution: Mshta | EXEC-003 |
+| T1218.007 | System Binary Proxy Execution: Msiexec | EXEC-003 |
+| T1218.010 | System Binary Proxy Execution: Regsvr32 | EXEC-003 |
+| T1218.011 | System Binary Proxy Execution: Rundll32 | EXEC-003 |
+| T1220 | XSL Script Processing | EXEC-003 |
+| T1485 | Data Destruction | AWS-010, RANSOM-003, WIN-013, WIN-015 |
+| T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004 |
+| T1490 | Inhibit System Recovery | RANSOM-001 |
+| T1499.002 | Service Exhaustion Flood | ABUSE-001 |
+| T1505.003 | Web Shell | EXEC-004 |
+| T1528 | Steal Application Access Token | SESS-001 |
+| T1530 | Data from Cloud Storage | AWS-011 |
+| T1543.003 | Windows Service | DRV-001, PROC-003, WIN-021 |
+| T1547.001 | Registry Run Keys / Startup Folder | WIN-014, WIN-021 |
+| T1548.002 | Bypass User Account Control | PRIV-002 |
+| T1550.001 | Application Access Token | SESS-001 |
+| T1556.006 | Multi-Factor Authentication | ACCT-001, AWS-004 |
+| T1557 | Adversary-in-the-Middle | WIN-022 |
+| T1564.003 | Hidden Window | EXEC-006 |
+| T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
+| T1570 | Lateral Tool Transfer | SPREAD-003 |
+| T1580 | Cloud Infrastructure Discovery | AWS-007 |
+| T1595 | Active Scanning | NET-001 |
+| T1595.002 | Active Scanning: Vulnerability Scanning | WEB-003 |
+| T1595.003 | Active Scanning: Wordlist Scanning | AUTHZ-001, WEB-001, WEB-004 |
+| T1620 | Reflective Code Loading | EXEC-010 |
+| T1648 | Serverless Execution | AWS-012 |
+| T1685 | Disable or Modify Tools | AWS-006, AWS-009, AZ-002, EXEC-011, GCP-003, WIN-007, WIN-008, WIN-009, WIN-010, WIN-011, WIN-012 |
+| T1685.002 | Disable or Modify Tools: Disable or Modify Cloud Log | AWS-006, AWS-009, AZ-002, GCP-003 |
+| T1685.005 | Disable or Modify Tools: Clear Windows Event Logs | WIN-005 |
+| T1686 | Disable or Modify System Firewall | AWS-008 |
+| T1686.001 | Disable or Modify System Firewall: Cloud Firewall | AWS-008 |
+<!-- rules-attack:end -->
 
-The Windows rules also use T1110 (WIN-001, WIN-003, WIN-006), T1110.001 (WIN-001), T1110.003
-(WIN-002), T1078 (WIN-003) and T1098 (WIN-004). ATT&CK v20 moved *Clear Windows Event Logs*
+ATT&CK v20 moved *Clear Windows Event Logs*
 from T1070.001 (Indicator Removal, now revoked) to T1685.005 under Defense Impairment. In the
 same way the cloud techniques for logs and firewalls moved: *Disable or Modify Cloud Logs*
 (T1562.008) and *Disable or Modify Cloud Firewall* (T1562.007) are revoked in v20, replaced by
-T1685.002 and T1686.001. The AWS rules also use T1110 and T1110.001 (AWS-001, AWS-002), T1078
-(AWS-003) and T1098 (AWS-005).
+T1685.002 and T1686.001.
 
 PRH-IDS-001 to PRH-IDS-003 are the only built-in rules without ATT&CK tags (see above); the test
 of the tags lists them by id.

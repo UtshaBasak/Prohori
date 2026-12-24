@@ -5370,3 +5370,18 @@ bomb is a program that waits.
 
 **Consequences.** On one developer's PC there was no such setting, and four waiting tasks, none of them odd. A setting that is changed
 and changed back within half an hour is missed.
+
+## ADR-0126: A program that spreads (step 66, part A)
+
+**Context.** The port-scan rule for network logs counts by address. On the PC itself Sysmon names the program, which is what can be
+stopped.
+
+**Decision.**
+
+- **Ordinary threshold rules, counted for each process,** so the alert names it and a playbook can freeze it or cut its network.
+- **Only the ports a worm needs,** and only addresses of the local network. A browser or a sync program reaches hundreds of
+  addresses on the internet; no ordinary program reaches ten computers at home on the file-sharing port.
+- **Explorer is left out** where files are copied: that is a person.
+- **The table of ATT&CK techniques in RULES.md is generated now.** Written by hand, it had missed the rules since step 62.
+
+**Consequences.** The thresholds are estimates; how often real PCs reach them was not measured. A worm that takes its time is missed.
