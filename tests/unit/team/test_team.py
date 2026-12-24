@@ -148,9 +148,8 @@ def test_names_are_gone_and_the_same_everywhere(tmp_path: Path) -> None:
     assert ran.extra["logon_type"] == 3
     assert (of_system.user.name, of_system.user.id) == ("SYSTEM", "S-1-5-18")
     assert of_machine.user.name == KEY.word("pc", "till") + "$"
-    assert open_bundle(write(tmp_path, "DESK-AMINA"), KEY).events[0].user.name == KEY.word(
-        "user", "amina"
-    )
+    elsewhere = open_bundle(write(tmp_path, "DESK-AMINA"), KEY).events[0]
+    assert elsewhere.user.name == KEY.word("user", "amina")
 
 
 def test_a_word_is_told_only_with_the_key(key_file: Path) -> None:

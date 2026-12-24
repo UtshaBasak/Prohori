@@ -161,8 +161,7 @@ def report_command(
         merged = merge(opened)
     except (BundleError, MissingTeamExtraError) as error:
         raise _stop(str(error)) from None
-    enricher = make_enricher(Path(".env"), online=False)
-    try:
+    with make_enricher(Path(".env"), online=False) as enricher:
         run = incidents_from(
             merged.events,
             name="team bundles",
@@ -173,8 +172,6 @@ def report_command(
             settings=IncidentSettings(),
             lateness=timedelta(0),
         )
-    finally:
-        enricher.close()
     try:
         result = write_triage(run, out, output_format)
         reports = {incident: path.name for incident, path in result.reports.items()}

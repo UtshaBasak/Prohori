@@ -11,6 +11,17 @@ from prohori.schema import Event, Incident, InputFile
 from prohori.team.bundle import Bundle, BundleError
 
 TEAM_FILE = "team.md"
+READ_FIRST = [
+    "",
+    "## Read this first",
+    "",
+    "- Accounts and PCs are code words, the same on every PC. For an account you know,",
+    "  `prohori team word NAME --key FILE` tells its word.",
+    "- A log that was not read is no proof that nothing happened.",
+    "- The clocks of the PCs were taken as they are. PCs whose clocks differ by minutes can",
+    "  hide what belongs together.",
+    "",
+]
 
 
 @dataclass(frozen=True)
@@ -110,15 +121,5 @@ def team_page(
             lines.append(f"- **{md_escape(bundle.shown)}:** {md_escape(what)}")
     if not told:
         lines.append("Nothing.")
-    lines += [
-        "",
-        "## Read this first",
-        "",
-        "- Accounts and PCs are code words, the same on every PC. The PC itself can tell whom it "
-        "means: `prohori team word NAME --key FILE`.",
-        "- A log that was not read is no proof that nothing happened.",
-        "- The clocks of the PCs were taken as they are. PCs whose clocks differ by minutes can "
-        "hide what belongs together.",
-        "",
-    ]
+    lines += READ_FIRST
     return "\n".join(lines)
