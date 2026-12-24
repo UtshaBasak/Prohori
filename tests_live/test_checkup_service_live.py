@@ -135,14 +135,16 @@ def test_logging_switched_off_is_alerted_once(service: None) -> None:
     before = len(_alerts("PRH-WIN-009"))
     _set_script_block(on=False)
     off = _run()
-    assert [a["check"] for a in off["alerted"]] == ["script-block-logging"]
+    # The runner may switch Defender off meanwhile by itself: an alert of its own, not tested here.
+    alerted = [a["check"] for a in off["alerted"]]
+    assert [a for a in alerted if a != "defender-realtime"] == ["script-block-logging"]
+    expected = before + len(alerted)
     deadline = time.monotonic() + 30
-    while len(_alerts("PRH-WIN-009")) == before and time.monotonic() < deadline:
+    while len(_alerts("PRH-WIN-009")) < expected and time.monotonic() < deadline:
         time.sleep(1)
-    assert len(_alerts("PRH-WIN-009")) == before + 1
+    assert len(_alerts("PRH-WIN-009")) == expected
     again = _run()
-    # Still off: not alerted again. The runner may switch Defender off meanwhile by itself, which is
-    # an alert of its own and not what is tested here.
+    # Still off: not alerted again.
     assert "script-block-logging" not in [a["check"] for a in again["alerted"]]
     assert len(_alerts("PRH-PROC-001")) == probe_alerts  # the probe is Prohori's own
 
