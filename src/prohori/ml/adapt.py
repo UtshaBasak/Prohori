@@ -48,7 +48,7 @@ PROTOCOL_GROUPS = (6.0, 17.0)
 
 def signed_log(x: np.ndarray) -> np.ndarray:
     """``sign(x) * log1p(|x|)``; missing values stay missing."""
-    return np.sign(x) * np.log1p(np.abs(x))
+    return np.asarray(np.sign(x) * np.log1p(np.abs(x)))
 
 
 def _medians(x: np.ndarray) -> np.ndarray:

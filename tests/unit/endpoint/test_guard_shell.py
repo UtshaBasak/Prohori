@@ -60,10 +60,10 @@ def test_bash_ampersand_redirect() -> None:
 
 def test_bash_substitution_is_read_and_its_word_unknown() -> None:
     commands = parse('rm -rf "$(cat list)" `rm -rf ~`', Shell.BASH)
-    assert commands[0].argv == ("rm", "-rf", SUBSTITUTION, SUBSTITUTION)
+    assert commands[-1].argv == ("rm", "-rf", SUBSTITUTION, SUBSTITUTION)  # they run first
     assert ("cat", "list") in [c.argv for c in commands]
     assert ("rm", "-rf", "~") in [c.argv for c in commands]
-    assert all(c.depth == 1 for c in commands[1:])
+    assert all(c.depth == 1 for c in commands[:-1])
 
 
 def test_bash_arithmetic_is_not_a_command() -> None:
@@ -112,7 +112,7 @@ def test_heredoc_without_delimiter_is_opaque() -> None:
         ('Write-Host "say ""hi"""', [("Write-Host", 'say "hi"')]),
         ("a; b && c || d", [("a",), ("b",), ("c",), ("d",)]),
         ("& 'C:\\Tools\\x.exe' -y", [("C:\\Tools\\x.exe", "-y")]),
-        ("Start-Job { x } &", [("Start-Job", SUBSTITUTION), ("x",)]),
+        ("Start-Job { x } &", [("x",), ("Start-Job", SUBSTITUTION)]),
         ("ls # Remove-Item C:\\", [("ls",)]),
         ("ls <# Remove-Item C:\\ #> -Force", [("ls", "-Force")]),
         ("Remove-Item `\n -Recurse x", [("Remove-Item", "-Recurse", "x")]),

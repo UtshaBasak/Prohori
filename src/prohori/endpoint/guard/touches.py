@@ -14,14 +14,14 @@ looks at the disk.
 """
 
 import glob
+import os
 import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from prohori.endpoint.guard.classify import _ps, classify
-from prohori.endpoint.guard.decide import _CD, _cd_target
-from prohori.endpoint.guard.model import PathKind
-from prohori.endpoint.guard.paths import Environment
+from prohori.endpoint.guard.classify import Line, _ps, bare, classify_one, whole_line
+from prohori.endpoint.guard.model import PathKind, PathOp
+from prohori.endpoint.guard.paths import Environment, has_wildcard, unescape
 from prohori.endpoint.guard.registry import parse_key
 from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_name, parse
 
@@ -143,19 +143,23 @@ def shell_touches(text: str, shell: Shell, env: Environment) -> Touches:
     unknown: list[str] = []
     if shell is Shell.POWERSHELL:
         found.extend(_environment_calls(text))
-    for command in parse(text, shell):
+    line = Line(env)
+    for command in whole_line(parse(text, shell))[0]:
         if command.opaque:
             unknown.append(f"a command Prohori cannot read ({command.opaque})")
             continue
-        if command.name in _CD:
-            env = env.change_directory(_cd_target(command, env))
-            continue
-        _command(command, env, found, unknown)
+        line.enter(command)
+        _command(command, env, line, found, unknown)
     unique = {(t.kind, t.target): t for t in reversed(found)}  # the first mention wins
     return Touches(tuple(reversed(unique.values())), tuple(dict.fromkeys(unknown)))
 
 
-def _command(command: Command, env: Environment, found: list[Touch], unknown: list[str]) -> None:
+def _command(
+    command: Command, start: Environment, line: Line, found: list[Touch], unknown: list[str]
+) -> None:
+    env = line.env or start
+    if command.shell is Shell.POWERSHELL:
+        command = bare(command)
     name = command.name
     if command.shell is Shell.POWERSHELL:
         name = _PS_ALIASES.get(name, name)
@@ -171,21 +175,25 @@ def _command(command: Command, env: Environment, found: list[Touch], unknown: li
         found.extend(_setx(args))
     if name == "git":
         found.extend(_git(args, env))
-    for op in classify([command]).paths:
+    for op in classify_one(command, line).paths:
         if op.kind is PathKind.READ or parse_key(op.target) is not None:
             continue
-        _path(op.target, env, found, unknown, op.by or command.name)
+        at = start.at(op.folder, op.folder_known, op.folder_pattern)
+        _path(op, at, found, unknown, op.by or command.name)
 
 
-def _path(target: str, env: Environment, found: list[Touch], unknown: list[str], by: str) -> None:
-    resolved = env.resolve(target)
+def _path(op: PathOp, env: Environment, found: list[Touch], unknown: list[str], by: str) -> None:
+    target = op.target
+    resolved = env.pattern(op.pattern or target)
     if resolved is None or SUBSTITUTION in target:
         unknown.append(f"{by} {target}: the path is only known when the command runs")
         return
-    if not any(c in resolved for c in "*?["):
-        found.append(Touch(TouchKind.FILE, resolved, by))
+    if not has_wildcard(resolved):
+        found.append(Touch(TouchKind.FILE, unescape(resolved), by))
         return
     matches = sorted(glob.glob(resolved, include_hidden=True))  # noqa: PTH207 - a pattern
+    if not matches and os.path.lexists(unescape(resolved)):
+        matches = [unescape(resolved)]  # bash takes a pattern without matches as the name
     if len(matches) > MAX_MATCHES:
         unknown.append(f"{by} {target}: more than {MAX_MATCHES} matches")
         return

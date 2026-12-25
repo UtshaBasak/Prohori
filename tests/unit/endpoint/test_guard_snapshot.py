@@ -21,6 +21,7 @@ import pytest
 from prohori.endpoint.guard import Environment, staging
 from prohori.endpoint.guard.decide import FileCounter
 from prohori.endpoint.guard.hook import Context, after_content, answer
+from prohori.endpoint.guard.paths import native_path
 from prohori.endpoint.guard.registry import (
     REG_BINARY,
     REG_DWORD,
@@ -40,7 +41,6 @@ from prohori.endpoint.guard.snapshot import (
     SnapshotError,
     SnapshotStore,
     diff_counts,
-    native_path,
     sha256_bytes,
     unified_diff,
 )

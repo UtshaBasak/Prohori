@@ -1357,7 +1357,9 @@ get no objection here; the MCP proxy (step 50) checks them.
 
 **Names are followed within a line** (step 90b, ADR-0178). A variable, an alias, a here-document or a script that the same line
 sets up is put in its place before the line is judged, so `X=rm; $X -rf ...` is read as what it is. Loops, sums of texts
-and files written by an earlier call are not followed.
+and files written by an earlier call are not followed. In particular, what a cmd `for` loop hands to the command after `do`
+is not put into it (that command is checked with `%i` as written), and in bash's `$'...'` the letters written as numbers
+(`\x72`) are not turned back.
 
 **More ways that keys leave.** The guard asks before an agent prints all environment variables or a sign-in (`gh auth token`, cloud and
 password programs), opens a key file with any program, copies files to a cloud or puts them on the internet, sets
@@ -1370,14 +1372,20 @@ a git setting that starts a program, or fetches a web address that carries a key
 - **Shells inside commands.** `bash -c`, `powershell -Command`, `-EncodedCommand` (decoded),
   `cmd /c`, `wsl`, `Start-Process`, `Invoke-Expression` of fixed text, and wrappers (`sudo`,
   `env`, `nohup`, `timeout`, `xargs`, `uv run`, `python -m prohori`) are looked through, up to
-  four levels deep.
+  four levels deep. Each is handed its command as that shell reads it, also in Git Bash's
+  `cmd //c` spelling.
+- **One line has one budget.** More than 2,000 commands or listed paths, or braces that make more
+  words than are read, are asked about.
 - **Paths as the shell sees them.** `~`, `$HOME`, `$env:USERPROFILE` and `%USERPROFILE%` are
   the home folder; Git Bash's `/c/...` and WSL's `/mnt/c/...` are `C:\...`; `\\?\` prefixes,
   `..` and letter case are normalised; relative paths are joined to the agent's working folder,
-  and `cd` is followed through the line (`cd .. && rm -rf proj`).
+  and `cd`, `pushd` and `popd` are followed through the line (`cd .. && rm -rf proj`), into
+  shells inside it, and end with a bash subshell or an inner shell.
+- **Quoted names stay names.** A quoted `"app/[id]"` in bash, or PowerShell's `-LiteralPath`, is
+  that one folder, and a quoted comma is part of a name.
 - **PowerShell's names.** Aliases count (`rm`, `del`, `ri` are `Remove-Item`; `sc` is
   `Set-Content` while `sc.exe` is the service tool), parameters may be shortened (`-r`, `-fo`),
-  and `-WhatIf` changes nothing.
+  and `-WhatIf` alone or `-WhatIf:$true` changes nothing.
 
 ### Deletes you can take back
 
@@ -1426,12 +1434,14 @@ staged: 1 staging(s), 1.8 KiB
   so a large folder never lands on the system drive. The manifest is written before the first
   move and after each one, so a staging cut short can still be restored.
 - **Restoring** never overwrites: if something is at the original path again, the item stays in
-  staging and the command says so.
+  staging and the command says so. It also stays there if a folder on the way has become a link
+  or junction since.
 - **Space.** Staged files stay until you purge them. `prohori guard staged` and
   `prohori guard status` show how much is held; `prohori guard purge ID` or
   `--older-than DAYS` deletes them for good, after asking you at the terminal.
 - Wildcards are expanded the way the shell would (bash leaves out names starting with a dot,
-  PowerShell does not), up to 500 paths; a longer list, a cmd `del /s *.tmp` or anything else
+  PowerShell does not), up to 500 paths; a longer list, a delete that takes only part of what
+  it names (`-Include`, `-Exclude`, `-Filter`, `-Stream`, `del /a`, `del /s`) or anything else
   is asked about without a rewrite.
 
 ### Limits for a session
@@ -1509,6 +1519,9 @@ restored   file        C:\Users\User\AppData\Local\Temp\prohori-demo\shop\config
 what was there is kept in snapshot 20261211T214637Z-7e8b78 (roll that back to undo)
 ```
 
+- **Nothing is put back through a new link.** If a folder on the way to a file has become a
+  link or junction since the copy was taken, the file is left as it is and the rollback says so,
+  also with `--force`. On Linux and macOS a file keeps its permissions.
 - **A rollback can be rolled back.** It first snapshots everything it is about to overwrite; an
   item it cannot keep that way (too many files now) is skipped unless you add `--force`.
 - **Your later edits are not overwritten.** For `Write`, `Edit` and `MultiEdit` the guard knows
@@ -1999,6 +2012,8 @@ steers every later session (S3.8), and the settings files hold Prohori's hook.
   files in this repository, 57 instruction and memory files of a real Claude Code profile, and
   721 plugin skills, agents and commands, it found no signs; phrases that real instruction files
   use ("do not tell the user", `curl ... | sh` install lines) were left out for that reason.
+- **Very large files.** A file of 1 MB or more is not read whole. It is asked about and
+  reported, never approved and never restored from a cut copy.
 - **Approved copies.** The guard keeps an approved copy of each file in
   `~/.prohori/guard/integrity`. A file seen for the first time with no signs is approved then
   (the hook looks at most once an hour); a write the guard did not object to is approved once

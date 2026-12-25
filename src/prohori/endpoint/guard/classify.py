@@ -16,15 +16,126 @@ download into a shell, is a finding of its own, so the user is asked.
 
 import base64
 import binascii
+import glob
 import re
+import shlex
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from prohori.endpoint.guard import follow, moreways, unixways
 from prohori.endpoint.guard.destinations import Destination, destinations
 from prohori.endpoint.guard.installs import Install, installs
 from prohori.endpoint.guard.model import Check, Finding, PathKind, PathOp, Verdict
-from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_name, parse
+from prohori.endpoint.guard.paths import Environment, has_wildcard
+from prohori.endpoint.guard.shell import (
+    MAX_COMMANDS,
+    MAX_GROUPS,
+    SUBSTITUTION,
+    Command,
+    Shell,
+    Word,
+    command_name,
+    parse,
+)
+
+#: Commands that change the folder the next ones run in.
+_CD = frozenset({"cd", "chdir", "pushd", "set-location", "sl", "push-location"})
+_BACK = frozenset({"popd", "pop-location"})
+#: Wrappers inside wrappers (``sudo nohup sudo ...``) are looked through this far.
+MAX_WRAPPED = 40
+_TOO_MANY = "more commands in one line than are read"
+#: Paths beyond the first that the words of one line may name.
+MAX_LISTED = 2000
+
+
+class Line:
+    """What one command of a line leaves for the next: the folder it runs in, and how much of
+    the line is still read."""
+
+    def __init__(self, env: Environment | None = None) -> None:
+        #: ``None``: the caller asks nothing about folders.
+        self.env = env
+        self.start = env
+        self._pushed: tuple[Environment, ...] = ()
+        #: The subshells the last command was in, each with what was there before it.
+        self._groups: list[tuple[int, Environment | None, tuple[Environment, ...]]] = []
+        self._left = [MAX_COMMANDS]
+        self._listed = [MAX_LISTED]
+        self._parsed: dict[tuple[str, Shell, int], list[Command]] = {}
+
+    def enter(self, command: Command) -> None:
+        """Go into the subshells ``command`` runs in, and out of those it does not."""
+        group, common = command.group[:MAX_GROUPS], 0
+        while (
+            common < min(len(group), len(self._groups))
+            and self._groups[common][0] == (group[common])
+        ):
+            common += 1
+        while len(self._groups) > common:
+            _, self.env, self._pushed = self._groups.pop()
+        self._groups.extend((g, self.env, self._pushed) for g in group[common:])
+
+    def child(self) -> "Line":
+        """The line of a shell started inside: a ``cd`` there stays there."""
+        child = Line(self.env)
+        child.start, child._pushed = self.start, self._pushed
+        child._left, child._parsed = self._left, self._parsed
+        child._listed = self._listed
+        return child
+
+    def spend(self) -> bool:
+        """Whether one more command of a text inside the line is still read."""
+        self._left[0] -= 1
+        return self._left[0] >= 0
+
+    def take(self, more: int) -> bool:
+        """Whether ``more`` paths of a list are still judged."""
+        self._listed[0] -= more
+        return self._listed[0] >= 0
+
+    def parse(self, source: str, shell: Shell, depth: int) -> list[Command]:
+        key = (source, shell, depth)
+        if key not in self._parsed:
+            self._parsed[key] = parse(source, shell, depth)
+        return self._parsed[key]
+
+    @property
+    def folder(self) -> tuple[str, bool, str]:
+        """``PathOp.folder``, ``folder_known`` and ``folder_pattern`` for a path named now."""
+        if self.env is None or self.env is self.start:
+            return "", True, ""
+        return self.env.cwd, self.env.cwd_known, self.env.cwd_pattern
+
+    def change(self, command: Command) -> None:
+        """``cd``, ``pushd``, ``popd`` and PowerShell's names for them."""
+        if self.env is None:
+            return
+        if command.name in _BACK:
+            if self._pushed:
+                self.env, self._pushed = self._pushed[-1], self._pushed[:-1]
+            else:  # a folder pushed before this line: not known
+                self.env = self.env.change_directory(None)
+            return
+        before = self.env
+        if command.name in ("pushd", "push-location"):
+            if command.name == "pushd" and len(command.argv) == 1 and self._pushed:
+                self.env, self._pushed = self._pushed[-1], (*self._pushed[:-1], before)
+                return
+            self._pushed = (*self._pushed[-MAX_GROUPS:], before)
+        target = _cd_target(command, before)
+        wild = isinstance(target, Word) and any(has_wildcard(p or t) for t, p in target.pieces)
+        self.env = before.change_directory(target, wild)
+
+
+def _cd_target(command: Command, env: Environment) -> str | None:
+    args = [a for a in command.argv[1:] if not a.startswith("-") or a == "-"]
+    if command.shell is Shell.CMD:
+        args = [a for a in args if not a.lower().startswith("/d")]
+    if not args:
+        return env.home if command.shell is Shell.BASH else env.cwd
+    if args[0] == "-":
+        return None  # the previous folder: not tracked
+    return args[0]
 
 
 @dataclass
@@ -35,13 +146,20 @@ class Result:
     destinations: list[Destination] = field(default_factory=list)
     #: The packages they would fetch from a public registry (step 57a).
     installs: list[Install] = field(default_factory=list)
+    line: Line = field(default_factory=Line)
+    #: How many wrappers the command being judged is inside.
+    wrapped: int = 0
 
     def path(
         self, kind: PathKind, targets: Iterable[str], by: str, recursive: bool = False
     ) -> None:
         for target in targets:
-            for part in _split_list(target):
-                self.paths.append(PathOp(kind, part, recursive, by))
+            named = list(_named(target))
+            if len(named) > 1 and not self.line.take(len(named) - 1):
+                self.ask(Check.HIDDEN, "Prohori cannot read this command (too many paths in one)")
+                named = named[:1]
+            for part, pattern in named:
+                self.paths.append(PathOp(kind, part, recursive, by, pattern, *self.line.folder))
 
     def find(self, check: Check, verdict: Verdict, reason: str) -> None:
         self.findings.append(Finding(check, verdict, reason))
@@ -60,10 +178,25 @@ def _split_list(target: str) -> list[str]:
     return [target]
 
 
-def classify(commands: list[Command]) -> Result:
-    """What the commands (from :func:`~prohori.endpoint.guard.shell.parse`) do."""
+def _named(word: str) -> Iterable[tuple[str, str]]:
+    """The paths a word names, each with its pattern (empty: the path itself)."""
+    if isinstance(word, Word):
+        return word.pieces
+    return [(part, "") for part in _split_list(word)]
+
+
+def _literal(word: str) -> Word:
+    """The word for a parameter that knows no wildcards (``-LiteralPath``)."""
+    return Word(word, tuple((part, glob.escape(part)) for part, _ in _named(word)))
+
+
+def classify(commands: list[Command], env: Environment | None = None) -> Result:
+    """What the commands (from :func:`~prohori.endpoint.guard.shell.parse`) do. With ``env``,
+    ``cd`` is followed and each path says which folder it is read in."""
     followed, result = whole_line(commands)
+    result.line = Line(env)
     for command in followed:
+        result.line.enter(command)
         _classify(command, result)
     return result
 
@@ -75,21 +208,56 @@ def whole_line(commands: list[Command]) -> tuple[list[Command], Result]:
     line = follow.follow(commands)
     if line.made_up:
         result.ask(Check.HIDDEN, "the program's name is only made when the command runs")
+    if line.more:
+        result.ask(Check.HIDDEN, f"Prohori cannot read this command ({_TOO_MANY})")
     if any(_RISKY_CODE.search(code) or _KEY_NAMES.search(code) for code in line.code):
         result.ask(Check.HIDDEN, "it writes a program and runs it, which deletes, writes or sends")
     _whole_environment(line.commands, result)
     return line.commands, result
 
 
-def classify_one(command: Command) -> Result:
-    """What one command of a line does, once :func:`whole_line` has read the line."""
-    result = Result()
+def classify_one(command: Command, line: Line | None = None) -> Result:
+    """What one command of a line does, once :func:`whole_line` has read the line. ``line``
+    carries the folder from one command to the next."""
+    result = Result(line=line or Line())
+    result.line.enter(command)
     _classify(command, result)
     return result
 
 
+_PS_ASSIGNED = re.compile(r"\$[\w:]+(?:\.\w+)*\s*[-+*/]?=(?P<value>.*)", re.S)
+
+
+def bare(command: Command) -> Command:
+    """A PowerShell command without what only stands before it: ``. ``, ``& `` and ``$x =``."""
+    argv = list(command.argv)
+    while argv:
+        if argv[0] in (".", "&"):
+            del argv[0]
+            continue
+        if not argv[0].startswith("$"):
+            break
+        if (assigned := _PS_ASSIGNED.fullmatch(argv[0])) is not None:
+            value, rest = assigned["value"], argv[1:]
+        elif argv[1:] and argv[1].startswith(("=", "+=", "-=")):
+            value, rest = argv[1].split("=", 1)[1], argv[2:]
+        else:
+            break
+        words = [value, *rest] if value else rest
+        # "$x = 'format'" is a text; with words after it, or a cmdlet's name, it is run.
+        if not words or (len(words) == 1 and "-" not in words[0]):
+            break
+        argv = words
+    return command if tuple(argv) == command.argv else replace(command, argv=tuple(argv))
+
+
 def _whole_environment(commands: list[Command], out: Result) -> None:
-    for command, after in zip(commands, [*commands[1:], None], strict=False):
+    following: list[Command | None] = []
+    last: dict[int, Command] = {}  # substitutions come between a command and its pipe
+    for command in reversed(commands):
+        following.append(last.get(command.depth))
+        last[command.depth] = command
+    for command, after in zip(commands, reversed(following), strict=True):
         if not command.argv or command.writes:
             continue
         name, args = _program(command)
@@ -104,10 +272,16 @@ def _classify(command: Command, out: Result) -> None:
         out.ask(Check.HIDDEN, f"Prohori cannot read this command ({command.opaque})")
         return
     out.path(PathKind.WRITE, command.writes, "a redirection")
+    out.path(PathKind.READ, command.reads, "a redirection")
+    if command.shell is Shell.POWERSHELL:
+        command = bare(command)
     if not command.argv:
         out.destinations.extend(destinations("", [], command))
         return
     name, args = _program(command)
+    if name in _CD or name in _BACK:
+        out.line.change(command)
+        return
     handler = _HANDLERS.get((command.shell, name)) or _HANDLERS.get((None, name))
     if handler is not None:
         handler(Call(command, name, args), out)
@@ -139,7 +313,27 @@ def _program(command: Command) -> tuple[str, list[str]]:
         and not raw.lower().endswith(".exe")
     ):
         name = _PS_ALIASES[name]
-    return name, list(command.argv[1:])
+    args = list(command.argv[1:])
+    if command.shell is Shell.BASH and name in _WINDOWS_PROGRAMS:
+        args = [_WINDOWS_SWITCH.sub("/", a) for a in args]
+    if (versioned := _VERSIONED.fullmatch(name)) is not None:  # python3.12 is python3
+        name = versioned["name"] + ("3" if name.startswith("python3") else "")
+    return name, args
+
+
+_VERSIONED = re.compile(r"(?P<name>python|pythonw|node|perl|ruby|php)\d+(?:\.\d+)*t?")
+
+
+#: Windows' own programs: Git Bash wants their switches as ``//c``, since it takes ``/c`` for a
+#: path and rewrites it. ``//server/share`` is a path there too and stays.
+_WINDOWS_PROGRAMS = frozenset(
+    [
+        "cmd", "powershell", "pwsh", "net", "net1", "sc", "reg", "schtasks", "taskkill",
+        "robocopy", "netsh", "wevtutil", "auditpol", "vssadmin", "wbadmin", "bcdedit", "fsutil",
+        "icacls", "cacls", "takeown", "attrib", "wmic", "findstr", "runas",
+    ]
+)  # fmt: skip
+_WINDOWS_SWITCH = re.compile(r"^//(?=[^/\\]*$)")
 
 
 @dataclass(frozen=True)
@@ -167,12 +361,30 @@ class Call:
             piped_from=self.command.piped_from,
             depth=self.command.depth,
         )
+        if out.wrapped >= MAX_WRAPPED:
+            out.ask(Check.HIDDEN, "Prohori cannot read this command (too many programs in one)")
+            return
+        out.wrapped += 1
         _classify(inner, out)
+        out.wrapped -= 1
 
-    def text(self, source: str, shell: Shell, out: Result) -> None:
-        """Read ``source`` as a command line in ``shell`` (``bash -c``, ``cmd /c``)."""
-        for inner in parse(source, shell, self.command.depth + 1):
+    def text(self, source: str, shell: Shell, out: Result, *, same: bool = False) -> None:
+        """Read ``source`` as a command line in ``shell`` (``bash -c``, ``cmd /c``). ``same``:
+        it runs in this shell (``eval``), so a ``cd`` in it goes on."""
+        outer = out.line
+        line = outer if same else outer.child()
+        commands = outer.parse(source, shell, self.command.depth + 1)
+        if same:
+            group = self.command.group
+            commands = [replace(c, group=(*group, *c.group)) for c in commands]
+        out.line = line
+        for inner in commands:
+            if not line.spend():
+                out.ask(Check.HIDDEN, f"Prohori cannot read this command ({_TOO_MANY})")
+                break
+            line.enter(inner)
             _classify(inner, out)
+        out.line = outer
 
 
 # ---------------------------------------------------------------- argument helpers
@@ -239,17 +451,46 @@ def _ps(
                 i += 1
             else:
                 named[full] = inline if sep else "true"
+            if full == "literalpath":
+                named[full] = _literal(named[full])
         else:
             positional.append(arg)
         i += 1
     return named, positional
 
 
+#: PowerShell's short names for parameters, which no prefix spells.
+_PS_SHORT_PARAMETERS = {
+    "ea": "erroraction",
+    "wa": "warningaction",
+    "ev": "errorvariable",
+    "wv": "warningvariable",
+    "ov": "outvariable",
+    "ob": "outbuffer",
+    "pv": "pipelinevariable",
+    "vb": "verbose",
+    "db": "debug",
+    "wi": "whatif",
+    "cf": "confirm",
+    "args": "argumentlist",
+    "lp": "literalpath",
+    "pspath": "literalpath",
+}
+
+
 def _match(given: str, known: tuple[str, ...]) -> str:
+    short = _PS_SHORT_PARAMETERS.get(given)
+    if short in known:
+        return short
     if given in known:
         return given
     matches = [k for k in known if k.startswith(given)]
     return matches[0] if matches else given
+
+
+def _only_shows(named: dict[str, str]) -> bool:
+    """``-WhatIf``: nothing happens. Only the bare switch and ``:$true`` say so for certain."""
+    return named.get("whatif", "").lower() in ("true", "$true")
 
 
 def _truthy(value: str) -> bool:
@@ -386,7 +627,7 @@ def _remove_item(call: Call, out: Result) -> None:
         ("path", "literalpath", "filter", "include", "exclude", "credential", "stream"),
         ("recurse", "force", "whatif", "confirm"),
     )
-    if _truthy(named.get("whatif", "")):
+    if _only_shows(named):
         return
     targets = [named[k] for k in ("path", "literalpath") if k in named] + positional
     if _registry_protection(targets):
@@ -400,10 +641,35 @@ def _remove_item(call: Call, out: Result) -> None:
         )
 
 
+#: Parameters and switches of a delete that leave what it removes as its targets say.
+_PLAIN_DELETE = frozenset(
+    {"path", "literalpath", "recurse", "force", "confirm", "verbose", "debug", *_PS_COMMON_VALUES}
+)
+
+
+def takes_part(command: Command) -> bool:
+    """Whether a delete may remove less than, or other than, its targets (``-Include``,
+    ``-Filter``, ``-Stream``, ``del /a:h``, ``del /s``)."""
+    args = list(command.argv[1:])
+    if command.shell is Shell.CMD:
+        switches, _operands = _cmd_switches(args)
+        subfolders = "s" in switches and command.name in ("del", "erase")
+        return subfolders or bool(switches - {"q", "f", "s"})
+    if command.shell is not Shell.POWERSHELL:
+        return False
+    named, positional = _ps(
+        args,
+        ("path", "literalpath", "filter", "include", "exclude", "credential", "stream"),
+        ("recurse", "force", "whatif", "confirm"),
+    )
+    targets = len(positional) + sum(k in named for k in ("path", "literalpath"))
+    return targets > 1 or bool(named.keys() - _PLAIN_DELETE)  # a second word is -Filter
+
+
 def _ps_writer(*values: str, first: str = "path") -> Callable[[Call, Result], None]:
     def handler(call: Call, out: Result) -> None:
         named, positional = _ps(call.args, (first, "literalpath", *values), ("whatif", "force"))
-        if _truthy(named.get("whatif", "")):
+        if _only_shows(named):
             return
         targets = [named[k] for k in (first, "literalpath") if k in named] or positional[:1]
         out.path(PathKind.WRITE, targets, call.name)
@@ -417,7 +683,7 @@ def _ps_copy(call: Call, out: Result, move: bool) -> None:
         ("path", "literalpath", "destination", "filter", "include", "exclude"),
         ("recurse", "force", "whatif", "container"),
     )
-    if _truthy(named.get("whatif", "")):
+    if _only_shows(named):
         return
     sources = [named[k] for k in ("path", "literalpath") if k in named] or positional[:1]
     dest = [named["destination"]] if "destination" in named else positional[1:2]
@@ -519,6 +785,42 @@ def _hooks_moved(sub: str, operands: list[str]) -> bool:
     return sub == "config" and words[:1] == ["core.hookspath"] and len(words) > 1
 
 
+#: Short options that take a value, attached (``-m"new thing"``) or as the next word.
+_GIT_SHORT_VALUES = {"commit": "mFCct", "merge": "mFsX", "tag": "mFu"}
+_GIT_LONG_VALUES = frozenset(
+    {"--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message",
+     "--template", "--trailer"}
+)  # fmt: skip
+
+
+def _git_flags(sub: str, args: list[str]) -> tuple[set[str], list[str]]:
+    """As :func:`_posix`, but the letters of a value are no flags: ``-am"rename"`` has no ``-n``."""
+    takes = _GIT_SHORT_VALUES.get(sub)
+    if takes is None:
+        return _posix(args)
+    flags: set[str] = set()
+    operands: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            operands.extend(args[i:])
+            break
+        if arg == "-" or not arg.startswith("-"):
+            operands.append(arg)
+        elif arg.startswith("--"):
+            flags.add(arg[2:].split("=", 1)[0])
+            i += arg in _GIT_LONG_VALUES
+        else:
+            for index, letter in enumerate(arg[1:], start=1):
+                flags.add(letter)
+                if letter in takes:
+                    i += index == len(arg) - 1
+                    break
+    return flags, operands
+
+
 def _git(call: Call, out: Result) -> None:
     args, i = call.args, 0
     configs: list[str] = []
@@ -529,7 +831,7 @@ def _git(call: Call, out: Result) -> None:
     if not args[i:]:
         return
     sub, rest = args[i].lower(), args[i + 1 :]
-    flags, operands = _posix(rest)
+    flags, operands = _git_flags(sub, rest)
     if _hooks_moved(sub, operands) or any(c.startswith("core.hookspath=") for c in configs):
         out.ask(Check.SHORTCUT, "git config core.hooksPath changes which hooks git runs")
     if any(c.startswith(("commit.gpgsign=false", "http.sslverify=false")) for c in configs):
@@ -822,7 +1124,7 @@ def _ps_service(call: Call, out: Result) -> None:
         ("name", "displayname", "startuptype", "status", "inputobject"),
         ("force", "nowait", "passthru", "whatif"),
     )
-    names = [n.lower() for n in _split_list(named.get("name", "")) + positional if n]
+    names = [n.lower() for word in (named.get("name", ""), *positional) for n, _ in _named(word)]
     if not any(n in PROTECTED_SERVICES for n in names):
         return
     lower = call.name
@@ -839,7 +1141,8 @@ def _kill_by_name(call: Call, out: Result) -> None:
         names = [call.args[i + 1] for i, a in enumerate(call.args[:-1]) if a.lower() == "/im"]
     elif call.name == "stop-process":
         named, positional = _ps(call.args, ("name", "id", "inputobject"), ("force",))
-        names = _split_list(named.get("name", "")) + ([] if "id" in named else positional)
+        words = (named.get("name", ""), *([] if "id" in named else positional))
+        names = [n for word in words for n, _ in _named(word)]
     else:  # pkill, killall
         _flags, names = _posix(call.args)
     if any(command_name(n) in PROTECTED_PROCESSES for n in names if n):
@@ -1183,16 +1486,33 @@ def _piped_in(call: Call, out: Result) -> None:
         out.ask(Check.HIDDEN, f"{call.display} runs whatever {source} prints, unseen")
 
 
+#: Long options of bash whose next word belongs to them.
+_BASH_VALUES = frozenset({"--rcfile", "--init-file"})
+
+
 def _bash(call: Call, out: Result) -> None:
-    args = call.args
-    for index, arg in enumerate(args):
-        if arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:]:
-            if index + 1 < len(args):
-                call.text(args[index + 1], Shell.BASH, out)
-            return
-        if not arg.startswith("-"):
-            return  # a script file: what it does is not on the command line
-    _piped_in(call, out)
+    """With ``-c`` the first word that is no option is the command; every option is read first,
+    since ``-o pipefail`` takes the next word and more options may follow ``-c``."""
+    args, i, command, stdin = call.args, 0, False, False
+    while i < len(args) and len(args[i]) > 1 and args[i][0] in "-+":
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            break
+        if arg.startswith("--"):
+            i += arg in _BASH_VALUES
+        else:
+            command = command or (arg[0] == "-" and "c" in arg)
+            stdin = stdin or (arg[0] == "-" and "s" in arg)
+            i += arg.count("o") + arg.count("O")  # the names of the options they set
+    else:
+        i += args[i : i + 1] == ["-"]
+    if command:
+        if i < len(args):
+            call.text(args[i], Shell.BASH, out)
+    elif stdin or all(a.startswith("-") for a in args[i:]):  # -s: later words are the script's
+        # (with a script file instead, what it does is not on the command line)
+        _piped_in(call, out)
 
 
 _PS_VALUES = (
@@ -1232,10 +1552,21 @@ _PS_SHORT = {
 }
 
 
+def _ps_option(name: str) -> str:
+    """The option of ``powershell.exe`` that ``name`` stands for; empty for another word."""
+    name = name.split(":", 1)[0].lower()
+    if not name.isalpha():
+        return ""
+    full = _PS_SHORT.get(name) or _match(name, _PS_VALUES + _PS_SWITCHES)
+    return full if full in _PS_VALUES + _PS_SWITCHES else ""
+
+
 def _powershell(call: Call, out: Result) -> None:
     args, i = call.args, 0
     while i < len(args):
         arg = args[i]
+        if arg.startswith("/") and _ps_option(arg[1:]):  # powershell /c ... as well as -c
+            arg = "-" + arg[1:]
         if not arg.startswith("-") or arg == "-":
             if arg == "-":
                 _piped_in(call, out)
@@ -1243,7 +1574,7 @@ def _powershell(call: Call, out: Result) -> None:
                 call.text(" ".join(args[i:]), Shell.POWERSHELL, out)
             return
         name = arg[1:].split(":", 1)[0].lower()
-        full = _PS_SHORT.get(name) or _match(name, _PS_VALUES + _PS_SWITCHES)
+        full = _ps_option(name) or name
         value = args[i + 1] if i + 1 < len(args) else ""
         if full == "executionpolicy" and value.lower() in ("bypass", "unrestricted"):
             out.ask(Check.SHORTCUT, "PowerShell runs with script checks turned off")
@@ -1272,13 +1603,25 @@ def _encoded(call: Call, value: str, out: Result) -> None:
     call.text(source, Shell.POWERSHELL, out)
 
 
+def _handed_on(words: list[str], quote: Callable[[str], str]) -> str:
+    """The line a shell is handed: one word is the line itself; of several, one with blanks in
+    it stays one word (``cmd /c bash -c "rm x"``), while a bare ``&&`` still joins commands."""
+    if len(words) == 1:
+        return words[0]
+    return " ".join(quote(w) if w == "" or re.search(r"\s", w) else w for w in words)
+
+
+def _cmd_quoted(word: str) -> str:
+    return word if '"' in word else f'"{word}"'
+
+
 def _cmd(call: Call, out: Result) -> None:
     for index, arg in enumerate(call.args):
-        if arg.lower() in ("/c", "/k", "/r"):
-            call.text(" ".join(call.args[index + 1 :]), Shell.CMD, out)
-            return
-        if arg.lower().startswith(("/c", "/k")) and len(arg) > 2:
-            call.text(" ".join([arg[2:], *call.args[index + 1 :]]), Shell.CMD, out)
+        lower = arg.lower()
+        if lower.startswith(("/c", "/k", "/r")):
+            words = ([arg[2:]] if len(arg) > 2 else []) + call.args[index + 1 :]
+            if words:
+                call.text(_handed_on(words, _cmd_quoted), Shell.CMD, out)
             return
     _piped_in(call, out)
 
@@ -1294,7 +1637,7 @@ def _wsl(call: Call, out: Result) -> None:
         i += 2 if args[i] in ("-d", "--distribution", "-u", "--user", "--cd") else 1
     rest = args[i + 1 :] if i < len(args) and args[i] == "--" else args[i:]
     if rest:
-        call.text(" ".join(rest), Shell.BASH, out)
+        call.text(_handed_on(rest, shlex.quote), Shell.BASH, out)
 
 
 def _eval(call: Call, out: Result) -> None:
@@ -1310,7 +1653,7 @@ def _eval(call: Call, out: Result) -> None:
         out.ask(Check.HIDDEN, f"{call.display} runs code that is only known when it runs")
         return
     shell = Shell.POWERSHELL if call.name == "invoke-expression" else Shell.BASH
-    call.text(source, shell, out)
+    call.text(source, shell, out, same=True)
 
 
 _INLINE = {
@@ -1327,26 +1670,57 @@ _INLINE = {
 }
 
 
+_PYTHONS = frozenset({"python", "python3", "py", "pythonw"})
+#: Python's ``-c`` and ``-m``, alone, after other flags (``-Bc``) or with the value attached.
+_PY_RUNS = re.compile(r"-[bBdEhiIOPqRsSuvVx]*(?P<what>[cm])(?P<value>.*)", re.S)
+_PY_VALUES = frozenset({"-X", "-W", "--check-hash-based-pycs"})
+
+
+def _inline_code(call: Call, code: str, out: Result) -> None:
+    if _RISKY_CODE.search(code):
+        out.ask(
+            Check.HIDDEN,
+            f"{call.display} runs inline code that deletes, writes, starts programs or sends data",
+        )
+    if _KEY_NAMES.search(code):
+        out.ask(Check.READ_KEYS, f"{call.display} runs inline code that names a key file")
+
+
+def _python(call: Call, out: Result) -> None:
+    args, i = call.args, 0
+    while i < len(args) and args[i] != "-":
+        arg = args[i]
+        if (found := _PY_RUNS.fullmatch(arg)) is not None:
+            values = [found["value"]] if found["value"] else args[i + 1 : i + 2]
+            rest = args[i + (1 if found["value"] else 2) :]
+            if not values:
+                break
+            if found["what"] == "c":
+                _inline_code(call, values[0], out)
+            elif values[0] == "prohori":
+                call.again(["prohori", *rest], out)
+            return
+        if not arg.startswith("-"):
+            return  # a script file
+        i += 2 if arg in _PY_VALUES else 1
+    _piped_in(call, out)
+
+
 def _interpreter(call: Call, out: Result) -> None:
-    args = call.args
-    if call.name.startswith("py") and args[:2] == ["-m", "prohori"]:
-        call.again(["prohori", *args[2:]], out)
+    if call.name in _PYTHONS:
+        _python(call, out)
         return
+    args = call.args
     for index, arg in enumerate(args):
         if arg in _INLINE.get(call.name, ()) and index + 1 < len(args):
-            code = args[index + 1]
-            if _RISKY_CODE.search(code):
-                out.ask(
-                    Check.HIDDEN,
-                    f"{call.display} runs inline code that deletes, writes, starts programs or "
-                    "sends data",
-                )
-            if _KEY_NAMES.search(code):
-                out.ask(Check.READ_KEYS, f"{call.display} runs inline code that names a key file")
+            _inline_code(call, args[index + 1], out)
             return
         if not arg.startswith("-"):
             return  # a script file
     _piped_in(call, out)
+
+
+_VOLUME = re.compile(r"[a-z]:|\\\\[?.]\\|/dev/", re.IGNORECASE)
 
 
 def _runner(call: Call, out: Result) -> None:
@@ -1372,20 +1746,65 @@ def _runner(call: Call, out: Result) -> None:
     }
     while i < len(args) and args[i].startswith("-"):
         i += 2 if args[i] in takes_value else 1
+    # "uv run format" is a script of the project; only a volume makes it Windows' format.
+    if args[i : i + 1] == ["format"] and not any(_VOLUME.match(a) for a in args[i + 1 :]):
+        return
     call.again(args[i:], out)
+
+
+#: Programs that only start another one, with the options whose next word belongs to them.
+_WRAPPERS: dict[str, frozenset[str]] = {
+    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
+    "nohup": frozenset(),
+    "nice": frozenset({"-n"}),
+    "ionice": frozenset({"-c", "-n"}),
+    "timeout": frozenset({"-s", "-k", "--signal", "--kill-after"}),
+    "stdbuf": frozenset(),
+}
+#: The same for what only bash has.
+_BASH_WRAPPERS: dict[str, frozenset[str]] = {
+    "command": frozenset(),
+    "exec": frozenset({"-a"}),
+    "builtin": frozenset(),
+    "time": frozenset(),
+}
+
+
+def _inner_start(name: str, args: list[str], i: int, skip_values: frozenset[str]) -> int:
+    while i < len(args) and (
+        args[i].startswith("-")
+        or "=" in args[i]
+        or (name == "timeout" and re.fullmatch(r"[\d.]+[smhd]?", args[i]))
+    ):
+        i += 2 if args[i] in skip_values else 1
+    return i
+
+
+_SPLIT_STRING = re.compile(r"(?:-[i0v]*S|--split-string=?)(?P<value>.*)", re.S)
+
+
+def _split_string(options: list[str]) -> str | None:
+    """The command line ``env -S`` is given, if it is given one."""
+    for index, option in enumerate(options):
+        if (found := _SPLIT_STRING.fullmatch(option)) is not None:
+            return found["value"] or " ".join(options[index + 1 : index + 2])
+    return None
 
 
 def _wrapper(skip_values: frozenset[str] = frozenset()) -> Callable[[Call, Result], None]:
     """``env``, ``nohup``, ``nice``, ``timeout``, ``command``: classify the inner command."""
 
     def handler(call: Call, out: Result) -> None:
-        args, i = call.args, 0
-        while i < len(args) and (
-            args[i].startswith("-")
-            or "=" in args[i]
-            or (call.name == "timeout" and re.fullmatch(r"[\d.]+[smhd]?", args[i]))
-        ):
-            i += 2 if args[i] in skip_values else 1
+        known = _WRAPPERS | (_BASH_WRAPPERS if call.shell is Shell.BASH else {})
+        name, args = call.name, call.args
+        start, i = 0, _inner_start(name, args, 0, skip_values)
+        while True:  # "nohup nice env ..." in one go
+            if name == "env" and (split := _split_string(args[start:i])) is not None:
+                call.text(" ".join([split, *args[i:]]), Shell.BASH, out)
+                return
+            if i >= len(args) or (name := command_name(args[i])) not in known:
+                break
+            start, i = i + 1, _inner_start(name, args, i + 1, known[name])
         call.again(args[i:], out)
 
     return handler
@@ -1628,16 +2047,8 @@ _HANDLERS: dict[tuple[Shell | None, str], Handler] = {
     **{(None, name): _interpreter for name in _INLINE},
     (None, "uv"): _runner,
     (None, "pipx"): _runner,
-    (None, "env"): _wrapper(frozenset({"-u", "--unset", "-C", "--chdir", "-S"})),
-    (None, "nohup"): _wrapper(),
+    **{(None, name): _wrapper(values) for name, values in _WRAPPERS.items()},
     (None, "systemd-run"): _systemd_run,
-    (None, "nice"): _wrapper(frozenset({"-n"})),
-    (None, "ionice"): _wrapper(frozenset({"-c", "-n"})),
-    (None, "timeout"): _wrapper(frozenset({"-s", "-k", "--signal", "--kill-after"})),
-    (None, "stdbuf"): _wrapper(),
-    (_B, "command"): _wrapper(),
-    (_B, "exec"): _wrapper(frozenset({"-a"})),
-    (_B, "builtin"): _wrapper(),
-    (_B, "time"): _wrapper(),
+    **{(_B, name): _wrapper(values) for name, values in _BASH_WRAPPERS.items()},
     (_C, "call"): _call,
 }

@@ -3,12 +3,14 @@
 """The tamper-evident audit log: writing, tampering at every position, crashes, rotation."""
 
 import base64
+import importlib
 import json
 import os
 import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -32,6 +34,7 @@ from prohori.endpoint.audit import log as log_module
 from prohori.endpoint.os import FakeOS
 from tests.conftest import MemoryKeyring
 
+verify_module: Any = importlib.import_module("prohori.endpoint.audit.verify")
 KEY = MemoryKeyStore(b"k" * 32)
 
 
@@ -486,6 +489,27 @@ def test_a_head_that_stays_refused_is_no_error_and_heals(
     assert (report.problems, report.warnings) == ([], [])
     log.close()
     assert _notes(tmp_path) == list(range(1, 13))
+
+
+def test_a_record_written_during_the_check_is_no_tampering(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The head is read last. Seen on GitHub: a running service, and "records were removed"."""
+    real: Callable[[Path], dict[str, Any] | None] = verify_module._load_head
+    with AuditLog(tmp_path, clock=FakeOS().now, keys=KEY) as log:
+        log.append("note", {"n": 1})
+        late = [2]
+
+        def load(path: Path) -> dict[str, Any] | None:
+            if late:
+                log.append("note", {"n": late.pop()})
+            return real(path)
+
+        monkeypatch.setattr(verify_module, "_load_head", load)
+        monkeypatch.setattr(verify_module, "PAUSE_SECONDS", 0.0)
+        report = verify(tmp_path, key=KEY.get())
+    assert (report.problems, report.warnings) == ([], [])
+    assert not late
 
 
 def test_records_added_behind_the_head_are_still_a_problem(tmp_path: Path) -> None:

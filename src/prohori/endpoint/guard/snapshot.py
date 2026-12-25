@@ -20,7 +20,7 @@ first, when the store grows past its size limit.
 """
 
 # Paths stay strings: nothing here may follow a link, and os.lstat / os.walk do not.
-# ruff: noqa: PTH103, PTH107, PTH118, PTH119, PTH120, PTH123, PTH208
+# ruff: noqa: PTH103, PTH107, PTH118, PTH119, PTH120, PTH123
 
 import difflib
 import hashlib
@@ -40,6 +40,7 @@ from typing import Any
 
 from prohori.endpoint import moving
 from prohori.endpoint.guard import gitstate, staging
+from prohori.endpoint.guard.paths import native_path, real_folder, redirected
 from prohori.endpoint.guard.registry import (
     ENVIRONMENT_KEYS,
     Registry,
@@ -170,27 +171,6 @@ def sha256_file(path: str) -> str:
         while chunk := handle.read(_CHUNK):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def native_path(path: str) -> str:
-    """``path`` with the letter case it has on disk (the guard keeps paths in lower case on
-    Windows); unchanged where it does not exist. Links are not followed."""
-    if os.name != "nt":
-        return path
-    parts = os.path.normpath(path).split("\\")
-    if not parts or not parts[0].endswith(":"):
-        return path
-    current = parts[0].upper() + "\\"
-    for index, part in enumerate(parts[1:], start=1):
-        if not part:
-            continue
-        try:
-            names = os.listdir(current)
-        except OSError:
-            return os.path.join(current, *parts[index:])
-        match = next((n for n in names if n.lower() == part.lower()), part)
-        current = os.path.join(current, match)
-    return current
 
 
 def _is_link(info: os.stat_result) -> bool:
@@ -484,7 +464,7 @@ class SnapshotStore:
         kinds = {i.target: i.kind for i in kept}
         outcomes = [Outcome(t, kinds[t], "conflict", d) for t, d in conflicts.items()]
         if undo is not None and not force:
-            uncovered = {i.target: i.reason for i in undo.items if i.asks}
+            uncovered = {i.target: i.reason for i in undo.items if not i.kept}
             outcomes += [
                 Outcome(
                     t,
@@ -532,10 +512,12 @@ class SnapshotStore:
         return found
 
     @staticmethod
-    def write_file(target: str, source: str) -> None:
-        """Put the content of the file ``source`` at ``target``, atomically."""
+    def write_file(target: str, source: str, parent: str = "") -> None:
+        """Put the content of the file ``source`` at ``target``, atomically. ``parent`` is the
+        folder it was in (:func:`~prohori.endpoint.guard.paths.real_folder`)."""
+        _same_place(target, parent)
         with open(source, "rb") as handle:
-            _write(target, handle.read())
+            _write(target, handle.read(), stat.S_IMODE(os.fstat(handle.fileno()).st_mode))
 
     def restore_item(self, snapshot: Snapshot, item: Item) -> Outcome:
         try:
@@ -558,16 +540,23 @@ class SnapshotStore:
 
     def _restore_file(self, snapshot: Snapshot, item: Item) -> tuple[str, str]:
         data, path = item.data, item.target
-        kind = data["type"]
+        kind, recorded = data["type"], data.get("parent", "")
         if kind == "missing":
-            return _remove_new(path)
+            return _remove_new(path, recorded)
         if kind == "file":
             current = _read_current(path)
             if current is not None and sha256_bytes(current) == data["sha256"]:
                 return "unchanged", ""
-            _write(path, self._blob(snapshot, data["sha256"]))
+            _same_place(path, recorded)
+            _write(path, self._blob(snapshot, data["sha256"]), data.get("mode"))
             return "restored", ""
         restored = 0
+        names = [*data.get("folders", []), *(e["path"] for e in data["entries"])]
+        for target in (path, *(os.path.join(path, name) for name in names)):
+            inside = os.path.relpath(os.path.dirname(target), os.path.dirname(path))
+            _same_place(
+                target, os.path.normpath(os.path.join(recorded, inside)) if recorded else ""
+            )
         for folder in data.get("folders", []):
             os.makedirs(os.path.join(path, folder), exist_ok=True)
         os.makedirs(path, exist_ok=True)
@@ -576,7 +565,7 @@ class SnapshotStore:
             current = _read_current(target)
             if current is not None and sha256_bytes(current) == entry["sha256"]:
                 continue
-            _write(target, self._blob(snapshot, entry["sha256"]))
+            _write(target, self._blob(snapshot, entry["sha256"]), entry.get("mode"))
             restored += 1
         if not restored:
             return "unchanged", ""
@@ -805,23 +794,28 @@ class _Taker:
     def _file(self, touch: Touch) -> Item:
         path = native_path(touch.target)
         item = Item(TouchKind.FILE.value, path)
+        parent = real_folder(path)
         try:
             info = os.lstat(path)
         except FileNotFoundError:
-            item.data = {"type": "missing"}
+            item.data = {"type": "missing", "parent": parent}
             self._after(item, touch, None)
             return item
         if _is_link(info):
             return _not_kept(item, "it is a link; the link itself is left as it is", asks=False)
         if stat.S_ISDIR(info.st_mode):
-            return self._folder(item)
+            item = self._folder(item)
+            if item.kept:
+                item.data["parent"] = parent
+            return item
         if not stat.S_ISREG(info.st_mode):
             return _not_kept(item, "it is not a plain file (a device or pipe)", asks=False)
         problem = self._room(info.st_size)
         if problem:
             return _not_kept(item, problem)
         sha = self._copy(path, info.st_size)
-        item.data = {"type": "file", "sha256": sha, "size": info.st_size}
+        item.data = {"type": "file", "sha256": sha, "size": info.st_size, "parent": parent}
+        item.data["mode"] = stat.S_IMODE(info.st_mode)
         self._after(item, touch, sha)
         return item
 
@@ -859,7 +853,7 @@ class _Taker:
         entries: list[dict[str, Any]] = []
         folders: list[str] = []
         links = 0
-        pending: list[tuple[str, int]] = []
+        pending: list[tuple[str, int, int]] = []
         total = 0
         for folder, dirs, files in os.walk(item.target):
             relative = os.path.relpath(folder, item.target)
@@ -877,18 +871,17 @@ class _Taker:
                     continue
                 if info.st_size > self.limits.file_bytes:
                     return _not_kept(item, f"{name} is larger than the snapshot limit")
-                pending.append((path, info.st_size))
+                pending.append((path, info.st_size, stat.S_IMODE(info.st_mode)))
                 total += info.st_size
                 if len(pending) > MAX_FOLDER_FILES:
                     return _not_kept(item, f"it holds more than {MAX_FOLDER_FILES} files")
         if self.snapshot.bytes + total > self.limits.action_bytes:
             reason = f"the copies would take more than {_mb(self.limits.action_bytes)}"
             return _not_kept(item, reason)
-        for path, size in pending:
+        for path, size, mode in pending:
             sha = self._copy(path, size)
-            entries.append(
-                {"path": os.path.relpath(path, item.target), "sha256": sha, "size": size}
-            )
+            name = os.path.relpath(path, item.target)
+            entries.append({"path": name, "sha256": sha, "size": size, "mode": mode})
         item.data = {"type": "folder", "entries": entries, "folders": folders, "links": links}
         return item
 
@@ -976,17 +969,28 @@ def _read_current(path: str) -> bytes | None:
         return handle.read()
 
 
-def _write(path: str, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically, creating its folder."""
+def _same_place(path: str, recorded: str) -> None:
+    """Refuse to write or remove through a folder that has become a link or junction since."""
+    if redirected(path, recorded):
+        msg = f"a folder on the way to {path} is now a link to another place; it is left as it is"
+        raise SnapshotError(msg)
+
+
+def _write(path: str, data: bytes, mode: int | None = None) -> None:
+    """Write ``data`` to ``path`` atomically, creating its folder; ``mode`` is the file's on
+    Linux and macOS."""
     folder = os.path.dirname(path)
     os.makedirs(folder, exist_ok=True)
     temp = os.path.join(folder, f".{os.path.basename(path)}.prohori-{secrets.token_hex(3)}")
-    with open(temp, "wb") as handle:
+    opener = None if mode is None else _for_its_owner  # never more open than the file
+    with open(temp, "xb", opener=opener) as handle:
         handle.write(data)
+    if mode is not None and os.name != "nt":
+        os.chmod(temp, mode)  # noqa: PTH101 - a string, as here
     moving.replace(temp, path)
 
 
-def _remove_new(path: str) -> tuple[str, str]:
+def _remove_new(path: str, recorded: str) -> tuple[str, str]:
     """Remove a file the agent created; a folder is left (it may hold other work)."""
     try:
         info = os.lstat(path)
@@ -994,6 +998,7 @@ def _remove_new(path: str) -> tuple[str, str]:
         return "unchanged", ""
     if stat.S_ISDIR(info.st_mode) and not _is_link(info):
         return "skipped", "a folder was created there; it is left as it is"
+    _same_place(path, recorded)
     os.remove(path)
     return "restored", "removed (it did not exist before)"
 

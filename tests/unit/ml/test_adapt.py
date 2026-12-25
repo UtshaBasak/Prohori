@@ -149,7 +149,7 @@ def test_pool_labels_reach_only_the_few_shot_and_reference_arms() -> None:
         again = study.inputs(arm, source, shuffled, 0, {})
         for name in ("train", "validation", "test"):
             assert np.array_equal(getattr(prepared, name), getattr(again, name)), (arm, name)
-        if prepared.weight is not None:
+        if prepared.weight is not None and again.weight is not None:
             assert np.array_equal(prepared.weight, again.weight)
     # The few-shot arm does read pool labels.
     one = study.few_shot_inputs(source, target, 50, 0).train_y

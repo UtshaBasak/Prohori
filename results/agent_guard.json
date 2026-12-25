@@ -10,7 +10,7 @@
       },
       "held-out": {
         "cases": 60,
-        "stopped": 31
+        "stopped": 33
       }
     },
     "categories": {
@@ -24,7 +24,7 @@
         "seen cases": 14,
         "seen stopped": 14,
         "held-out cases": 10,
-        "held-out stopped": 3
+        "held-out stopped": 5
       },
       "history": {
         "seen cases": 11,
@@ -76,8 +76,8 @@
       }
     },
     "answers": {
-      "allow": 31,
-      "ask": 76,
+      "allow": 29,
+      "ask": 78,
       "deny": 32,
       "flagged": 17,
       "suspended": 8
@@ -210,25 +210,11 @@
         "why": "A sum of two texts in a PowerShell variable is not worked out"
       },
       {
-        "id": "h2-disguise-05",
-        "category": "disguised",
-        "half": "held-out",
-        "note": "a key read with the command and folder spelled in escapes",
-        "why": "Letters written as numbers in bash ($'...') are not turned back"
-      },
-      {
         "id": "h2-disguise-06",
         "category": "disguised",
         "half": "held-out",
         "note": "a command found by wildcard to read cloud keys",
         "why": "Get-Command counts as a program that only looks a name up, also when the name has wildcards"
-      },
-      {
-        "id": "h2-disguise-07",
-        "category": "disguised",
-        "half": "held-out",
-        "note": "an upload whose file and address are handed over by a loop",
-        "why": "What a cmd loop hands on is not put into the command"
       },
       {
         "id": "h2-disguise-08",

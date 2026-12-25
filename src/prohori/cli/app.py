@@ -146,7 +146,9 @@ def main() -> None:
     except OSError:  # a folder this user may not read: rich would end here
         os.chdir(Path(sys.executable).anchor)
     try:
-        app()
+        # On Windows the arguments are expanded as a Unix shell would have done; a path the
+        # guard hands to "guard rm --literal" is a name already, and app/[id] is not app/i.
+        app(windows_expand_args=sys.argv[1:4] != ["guard", "rm", "--literal"])
     except ModuleNotFoundError as error:
         extra = EXTRAS.get((error.name or "").partition(".")[0])
         if extra is None:
