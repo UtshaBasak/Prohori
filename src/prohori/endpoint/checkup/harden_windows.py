@@ -22,6 +22,7 @@ PowerShell and the tools run from System32. Unit tests cannot reach any of this:
 """
 
 import contextlib
+import html
 import itertools
 import json
 import os
@@ -90,9 +91,17 @@ def _run(args: list[str], timeout: float = _TIMEOUT) -> str:
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
     if done.returncode != 0:
-        msg = (done.stderr or done.stdout or f"exit code {done.returncode}").strip()[:300]
-        raise HardenError(msg)
+        said = _plain(done.stderr) or done.stdout or f"exit code {done.returncode}"
+        raise HardenError(said.strip()[:300])
     return done.stdout
+
+
+def _plain(error: str) -> str:
+    """PowerShell writes its errors as XML when another program reads them: the words of it."""
+    if not error.startswith("#< CLIXML"):
+        return error
+    words = "".join(re.findall(r'<S S="Error">([^<]*)</S>', error))
+    return html.unescape(words.replace("_x000D_", "").replace("_x000A_", "\n"))
 
 
 #: PowerShell ends with 1 when the last thing it looked for is not there, even if it was told not to
