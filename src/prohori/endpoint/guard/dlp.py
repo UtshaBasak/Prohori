@@ -42,7 +42,7 @@ from typing import Any
 from prohori.endpoint.guard.classify import _option, _ps, _remote, classify_one, whole_line
 from prohori.endpoint.guard.decide import _CD, _cd_target
 from prohori.endpoint.guard.model import Check, Decision, Finding, PathKind, Verdict
-from prohori.endpoint.guard.paths import Area, Environment
+from prohori.endpoint.guard.paths import Area, Environment, has_wildcard, unescape
 from prohori.endpoint.guard.shell import Command, Shell, parse
 
 #: Files are read up to this size; more is not scanned.
@@ -478,8 +478,9 @@ def check_command(
             continue
         for op in classify_one(command).paths:
             if op.kind is PathKind.READ:
-                path = env.resolve(op.target)
-                if path is not None and not any(c in path for c in "*?["):
+                path = env.resolve(op.pattern or op.target)
+                if path is not None and not has_wildcard(path):
+                    path = unescape(path)
                     verdict = Verdict.DENY if sends else Verdict.ASK
                     by = op.by or command.name
                     findings.extend(_read(path, by, allow_paths, verdict, env))

@@ -23,6 +23,7 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from pathlib import PurePath
 
 from prohori.endpoint.guard import gitstate, sessions, staging
 from prohori.endpoint.guard.registry import announce_environment_change
@@ -303,9 +304,11 @@ class _Planner:
         for name in sorted({*before, *(after or {})}):
             old = before.get(name)
             path = os.path.join(item.target, name)
-            copy = Item(
-                item.kind, path, data={"type": "file", "sha256": old} if old else {"type": MISSING}
-            )
+            content = {"type": "file", "sha256": old} if old else {"type": MISSING}
+            if recorded := data.get("parent"):
+                inside = PurePath(item.target).name, PurePath(name).parent
+                content["parent"] = str(PurePath(recorded, *inside))
+            copy = Item(item.kind, path, data=content)
             states = None
             if after is not None:
                 states = frozenset({f"file:{after[name]}" if name in after else MISSING})
@@ -385,6 +388,7 @@ class _Planner:
                     self._file_state(item.stored),
                     frozenset({MISSING}),
                     stored=item.stored,
+                    item=Item(TouchKind.FILE.value, item.original, data={"parent": item.parent}),
                 )
                 self._add(TouchKind.FILE, item.original, link)
 
@@ -588,8 +592,8 @@ def _still(op: Op, snapshots: SnapshotStore, wanted: str = "") -> bool:
 def _put_back(op: Op, snapshots: SnapshotStore) -> Outcome:
     if op.stored is not None:
         try:
-            snapshots.write_file(op.target, op.stored)
-        except OSError as exc:
+            snapshots.write_file(op.target, op.stored, op.item.data.get("parent", ""))
+        except (OSError, SnapshotError) as exc:
             return Outcome(op.target, op.kind, "failed", str(exc))
         return Outcome(op.target, op.kind, "restored", "from its staged copy")
     if op.snapshot is None:

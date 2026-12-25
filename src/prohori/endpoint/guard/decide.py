@@ -147,7 +147,7 @@ def judge_path(
 
     ``workdir`` is the agent's working folder (before any ``cd`` in the command line).
     """
-    path = env.resolve(op.target)
+    path = env.resolve(op.pattern or op.target)
     by = f"{op.by} " if op.by else ""
     if path is None:
         if op.kind is PathKind.DELETE and op.recursive:

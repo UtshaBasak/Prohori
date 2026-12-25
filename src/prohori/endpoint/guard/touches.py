@@ -14,14 +14,15 @@ looks at the disk.
 """
 
 import glob
+import os
 import re
 from dataclasses import dataclass
 from enum import StrEnum
 
 from prohori.endpoint.guard.classify import _ps, classify
 from prohori.endpoint.guard.decide import _CD, _cd_target
-from prohori.endpoint.guard.model import PathKind
-from prohori.endpoint.guard.paths import Environment
+from prohori.endpoint.guard.model import PathKind, PathOp
+from prohori.endpoint.guard.paths import Environment, has_wildcard, unescape
 from prohori.endpoint.guard.registry import parse_key
 from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_name, parse
 
@@ -174,18 +175,21 @@ def _command(command: Command, env: Environment, found: list[Touch], unknown: li
     for op in classify([command]).paths:
         if op.kind is PathKind.READ or parse_key(op.target) is not None:
             continue
-        _path(op.target, env, found, unknown, op.by or command.name)
+        _path(op, env, found, unknown, op.by or command.name)
 
 
-def _path(target: str, env: Environment, found: list[Touch], unknown: list[str], by: str) -> None:
-    resolved = env.resolve(target)
+def _path(op: PathOp, env: Environment, found: list[Touch], unknown: list[str], by: str) -> None:
+    target = op.target
+    resolved = env.resolve(op.pattern or target)
     if resolved is None or SUBSTITUTION in target:
         unknown.append(f"{by} {target}: the path is only known when the command runs")
         return
-    if not any(c in resolved for c in "*?["):
-        found.append(Touch(TouchKind.FILE, resolved, by))
+    if not has_wildcard(resolved):
+        found.append(Touch(TouchKind.FILE, unescape(resolved), by))
         return
     matches = sorted(glob.glob(resolved, include_hidden=True))  # noqa: PTH207 - a pattern
+    if not matches and os.path.lexists(unescape(resolved)):
+        matches = [unescape(resolved)]  # bash takes a pattern without matches as the name
     if len(matches) > MAX_MATCHES:
         unknown.append(f"{by} {target}: more than {MAX_MATCHES} matches")
         return

@@ -16,6 +16,7 @@ download into a shell, is a finding of its own, so the user is asked.
 
 import base64
 import binascii
+import glob
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -24,7 +25,14 @@ from prohori.endpoint.guard import follow, moreways, unixways
 from prohori.endpoint.guard.destinations import Destination, destinations
 from prohori.endpoint.guard.installs import Install, installs
 from prohori.endpoint.guard.model import Check, Finding, PathKind, PathOp, Verdict
-from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, command_name, parse
+from prohori.endpoint.guard.shell import (
+    SUBSTITUTION,
+    Command,
+    Shell,
+    Word,
+    command_name,
+    parse,
+)
 
 
 @dataclass
@@ -40,8 +48,8 @@ class Result:
         self, kind: PathKind, targets: Iterable[str], by: str, recursive: bool = False
     ) -> None:
         for target in targets:
-            for part in _split_list(target):
-                self.paths.append(PathOp(kind, part, recursive, by))
+            for part, pattern in _named(target):
+                self.paths.append(PathOp(kind, part, recursive, by, pattern))
 
     def find(self, check: Check, verdict: Verdict, reason: str) -> None:
         self.findings.append(Finding(check, verdict, reason))
@@ -58,6 +66,18 @@ def _split_list(target: str) -> list[str]:
     if "," in target and SUBSTITUTION not in target:
         return [p for p in target.split(",") if p]
     return [target]
+
+
+def _named(word: str) -> Iterable[tuple[str, str]]:
+    """The paths a word names, each with its pattern (empty: the path itself)."""
+    if isinstance(word, Word):
+        return word.pieces
+    return [(part, "") for part in _split_list(word)]
+
+
+def _literal(word: str) -> Word:
+    """The word for a parameter that knows no wildcards (``-LiteralPath``)."""
+    return Word(word, tuple((part, glob.escape(part)) for part, _ in _named(word)))
 
 
 def classify(commands: list[Command]) -> Result:
@@ -239,13 +259,36 @@ def _ps(
                 i += 1
             else:
                 named[full] = inline if sep else "true"
+            if full == "literalpath":
+                named[full] = _literal(named[full])
         else:
             positional.append(arg)
         i += 1
     return named, positional
 
 
+#: PowerShell's short names for parameters, which no prefix spells.
+_PS_SHORT_PARAMETERS = {
+    "ea": "erroraction",
+    "wa": "warningaction",
+    "ev": "errorvariable",
+    "wv": "warningvariable",
+    "ov": "outvariable",
+    "ob": "outbuffer",
+    "pv": "pipelinevariable",
+    "vb": "verbose",
+    "db": "debug",
+    "wi": "whatif",
+    "cf": "confirm",
+    "lp": "literalpath",
+    "pspath": "literalpath",
+}
+
+
 def _match(given: str, known: tuple[str, ...]) -> str:
+    short = _PS_SHORT_PARAMETERS.get(given)
+    if short in known:
+        return short
     if given in known:
         return given
     matches = [k for k in known if k.startswith(given)]
@@ -398,6 +441,31 @@ def _remove_item(call: Call, out: Result) -> None:
             Check.DELETE_UNKNOWN,
             f"Remove-Item deletes whatever {call.command.piped_from} finds when it runs",
         )
+
+
+#: Parameters and switches of a delete that leave what it removes as its targets say.
+_PLAIN_DELETE = frozenset(
+    {"path", "literalpath", "recurse", "force", "confirm", "verbose", "debug", *_PS_COMMON_VALUES}
+)
+
+
+def takes_part(command: Command) -> bool:
+    """Whether a delete may remove less than, or other than, its targets (``-Include``,
+    ``-Filter``, ``-Stream``, ``del /a:h``, ``del /s``)."""
+    args = list(command.argv[1:])
+    if command.shell is Shell.CMD:
+        switches, _operands = _cmd_switches(args)
+        subfolders = "s" in switches and command.name in ("del", "erase")
+        return subfolders or bool(switches - {"q", "f", "s"})
+    if command.shell is not Shell.POWERSHELL:
+        return False
+    named, positional = _ps(
+        args,
+        ("path", "literalpath", "filter", "include", "exclude", "credential", "stream"),
+        ("recurse", "force", "whatif", "confirm"),
+    )
+    targets = len(positional) + sum(k in named for k in ("path", "literalpath"))
+    return targets > 1 or bool(named.keys() - _PLAIN_DELETE)  # a second word is -Filter
 
 
 def _ps_writer(*values: str, first: str = "path") -> Callable[[Call, Result], None]:

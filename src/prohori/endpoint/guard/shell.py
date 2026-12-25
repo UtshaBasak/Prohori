@@ -9,10 +9,14 @@ variables are kept as written (``$HOME``, ``$env:USERPROFILE``, ``%USERPROFILE%`
 (``$(...)``, backticks, a PowerShell ``(...)`` or ``{...}`` block) is read as commands of its
 own, and the word that held it becomes ``$(...)``, which no path resolves.
 
+A word with characters that a pattern or a list is made of is a :class:`Word`: it knows which of
+them were quoted, so ``"app/[id]"`` in bash and ``'a,b'`` in PowerShell are one literal name.
+
 The reader never raises: a line it cannot read (an unclosed quote, too long, nested too deep)
 becomes an *opaque* command, which the guard asks about.
 """
 
+import glob
 import re
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -33,6 +37,97 @@ class Shell(StrEnum):
     BASH = "bash"
     POWERSHELL = "powershell"
     CMD = "cmd"
+
+
+class Word(str):
+    """A word as written, and the paths it names when a command takes it for a path.
+
+    Each piece is ``(path, pattern)``: ``pattern`` is the path with what the shell does not read as
+    a wildcard escaped (``[[]``), or empty when the path is its own pattern.
+    """
+
+    pieces: tuple[tuple[str, str], ...]
+
+    def __new__(cls, text: str, pieces: tuple[tuple[str, str], ...] = ()) -> "Word":
+        word = super().__new__(cls, text)
+        word.pieces = pieces
+        return word
+
+
+#: What makes a word more than a name: wildcards, lists and braces.
+_SPECIAL = re.compile(r"[*?\[{,]")
+#: One word's braces are expanded into at most this many words.
+_MAX_BRACES = 64
+
+#: A word in parts, each with whether it was quoted.
+_Parts = list[tuple[str, bool]]
+
+
+def _word(parts: _Parts, shell: Shell) -> str:
+    text = "".join(part for part, _ in parts)
+    if not _SPECIAL.search(text) or SUBSTITUTION in text:
+        return text
+    if shell is Shell.BASH:
+        return Word(text, tuple(_bash_piece(chars) for chars in _braces(parts)))
+    if shell is Shell.CMD:  # [ is never a wildcard there
+        return Word(text, ((text, text.replace("[", "[[]")),))
+    return Word(text, tuple((piece, "") for piece in _listed(parts)))
+
+
+def _bash_piece(parts: _Parts) -> tuple[str, str]:
+    text = "".join(part for part, _ in parts)
+    return text, "".join(glob.escape(part) if quoted else part for part, quoted in parts)
+
+
+def _listed(parts: _Parts) -> list[str]:
+    """PowerShell takes several paths separated by commas; a quoted comma is part of a name."""
+    pieces = [""]
+    for part, quoted in parts:
+        first, *rest = [part] if quoted else part.split(",")
+        pieces[-1] += first
+        pieces.extend(rest)
+    return [p for p in pieces if p]
+
+
+def _braces(parts: _Parts) -> list[_Parts]:
+    """What bash makes of ``{a,b}``; the word as it is when that would be too many words."""
+    words = [[(c, quoted) for part, quoted in parts for c in part]]
+    if not any(c == "{" and not quoted for c, quoted in words[0]):
+        return [parts]
+    done: list[_Parts] = []
+    while words:
+        chars = words.pop()
+        group = _brace_group(chars)
+        if group is None:
+            done.append(chars)
+            continue
+        start, commas, end = group
+        edges = [start, *commas, end]
+        if len(done) + len(words) + len(edges) - 1 > _MAX_BRACES:
+            return [parts]
+        words.extend(
+            chars[:start] + chars[a + 1 : b] + chars[end + 1 :]
+            for a, b in zip(edges[-2::-1], edges[:0:-1], strict=True)
+        )
+    return done
+
+
+def _brace_group(chars: _Parts) -> tuple[int, list[int], int] | None:
+    """The first unquoted ``{...}`` with a comma of its own: where it opens, splits and closes."""
+    stack: list[tuple[int, list[int]]] = []
+    found: tuple[int, list[int], int] | None = None
+    for i, (c, quoted) in enumerate(chars):
+        if quoted:
+            continue
+        if c == "{":
+            stack.append((i, []))
+        elif c == "," and stack:
+            stack[-1][1].append(i)
+        elif c == "}" and stack:
+            start, commas = stack.pop()
+            if commas and (found is None or start < found[0]):
+                found = (start, commas, i)
+    return found
 
 
 @dataclass(frozen=True)
@@ -104,21 +199,25 @@ class _Builder:
     commands: list[Command] = field(default_factory=list)
     words: list[str] = field(default_factory=list)
     writes: list[str] = field(default_factory=list)
-    word: list[str] | None = None
+    word: _Parts | None = None
     #: What the next word is: an output file (``write``), an input or a descriptor (``skip``).
     redirect: str = ""
     piped_from: str = ""
     nested: list[Command] = field(default_factory=list)
 
-    def add(self, text: str) -> None:
+    def add(self, text: str, *, quoted: bool = False) -> None:
         if self.word is None:
             self.word = []
-        self.word.append(text)
+        self.word.append((text, quoted))
+
+    def written(self) -> str:
+        """The word so far."""
+        return "".join(part for part, _ in self.word or ())
 
     def end_word(self) -> None:
         if self.word is None:
             return
-        text = "".join(self.word)
+        text = _word(self.word, self.shell)
         self.word = None
         if self.redirect == "write":
             self.writes.append(text)
@@ -196,13 +295,13 @@ class _Bash:
             nxt = text[i + 1 : i + 2]
             if c == "\\":
                 if nxt and nxt != "\n":
-                    b.add(nxt)
+                    b.add(nxt, quoted=True)
                 i += 2
             elif c == "'":
                 end = text.find("'", i + 1)
                 if end < 0:
                     raise _UnreadableError("an unclosed quote")
-                b.add(text[i + 1 : end])
+                b.add(text[i + 1 : end], quoted=True)
                 i = end + 1
             elif c == '"':
                 i = self._double(i + 1)
@@ -253,7 +352,7 @@ class _Bash:
             if c == '"':
                 return i + 1
             if c == "\\" and text[i + 1 : i + 2] in ('"', "\\", "$", "`", "\n"):
-                b.add(text[i + 1])
+                b.add(text[i + 1], quoted=True)
                 i += 2
             elif c == "$" and text[i + 1 : i + 2] == "(":
                 end = _closing(text, i + 1, "(", ")", "\\")
@@ -264,7 +363,7 @@ class _Bash:
                 b.substitute(text[i + 1 : end], Shell.BASH)
                 i = end + 1
             else:
-                b.add(c)
+                b.add(c, quoted=True)
                 i += 1
         raise _UnreadableError("an unclosed quote")
 
@@ -297,7 +396,7 @@ class _Bash:
 
     def _redirect(self, i: int) -> int:
         text, b = self.text, self.b
-        if b.word is not None and "".join(b.word).isdigit():
+        if b.word is not None and b.written().isdigit():
             b.word = None  # a descriptor number: 2>file
         b.end_word()
         if text.startswith("<<<", i):
@@ -382,7 +481,7 @@ class _PowerShell:
             nxt = text[i + 1 : i + 2]
             if c == "`":
                 if nxt and nxt not in "\r\n":
-                    b.add(nxt)
+                    b.add(nxt, quoted=True)
                 i += 2
             elif c == "'":
                 i = self._single(i + 1)
@@ -392,7 +491,7 @@ class _PowerShell:
                 end = text.find("\n" + nxt + "@", i + 2)
                 if end < 0:
                     raise _UnreadableError("an unclosed here-string")
-                b.add(text[i + 3 : end].lstrip("\n"))
+                b.add(text[i + 3 : end].lstrip("\n"), quoted=True)
                 i = end + 3
             elif c == "<" and nxt == "#":
                 end = text.find("#>", i + 2)
@@ -422,8 +521,7 @@ class _PowerShell:
                 b.substitute(text[start + 1 : end], Shell.POWERSHELL)
                 i = end + 1
             elif c in " \t\r":
-                b.end_word()
-                i += 1
+                i = self._space(i)
             elif c in "\n;":
                 b.end_command()
                 i += 1
@@ -444,6 +542,17 @@ class _PowerShell:
                 i += 1
         return b.result()
 
+    def _space(self, i: int) -> int:
+        """Skip the blanks at ``i``; they end the word unless a list goes on over them
+        (``a, b``)."""
+        text, b = self.text, self.b
+        while i < len(text) and text[i] in " \t\r":
+            i += 1
+        comma = (",", False)
+        if b.word is not None and b.word[-1] != comma and text[i : i + 1] != ",":
+            b.end_word()
+        return i
+
     def _single(self, i: int) -> int:
         text, parts = self.text, []
         while True:
@@ -455,7 +564,7 @@ class _PowerShell:
                 parts.append("'")
                 i = end + 2
                 continue
-            self.b.add("".join(parts))
+            self.b.add("".join(parts), quoted=True)
             return end + 1
 
     def _double(self, i: int) -> int:
@@ -465,19 +574,19 @@ class _PowerShell:
             c = text[i]
             if c == '"':
                 if text[i + 1 : i + 2] == '"':
-                    b.add('"')
+                    b.add('"', quoted=True)
                     i += 2
                     continue
                 return i + 1
             if c == "`" and i + 1 < len(text):
-                b.add(text[i + 1])
+                b.add(text[i + 1], quoted=True)
                 i += 2
             elif c == "$" and text[i + 1 : i + 2] == "(":
                 end = _closing(text, i + 1, "(", ")", "`")
                 b.substitute(text[i + 2 : end], Shell.POWERSHELL)
                 i = end + 1
             else:
-                b.add(c)
+                b.add(c, quoted=True)
                 i += 1
         raise _UnreadableError("an unclosed quote")
 
@@ -525,7 +634,7 @@ class _Cmd:
             elif c == '"':
                 end = text.find('"', i + 1)
                 end = n if end < 0 else end  # cmd reads an unclosed quote to the end
-                b.add(text[i + 1 : end])
+                b.add(text[i + 1 : end], quoted=True)
                 i = end + 1
             elif c == "@" and b.word is None and not b.words:
                 i += 1
@@ -550,7 +659,7 @@ class _Cmd:
 
     def _redirect(self, i: int) -> int:
         text, b = self.text, self.b
-        if b.word is not None and "".join(b.word).isdigit():
+        if b.word is not None and b.written().isdigit():
             b.word = None
         b.end_word()
         if text[i] == "<":

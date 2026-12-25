@@ -493,6 +493,9 @@ def rm_cmd(
         bool, typer.Option("--force", "-f", help="Skip paths that do not exist.")
     ] = False,
     session: Annotated[str, typer.Option("--session", help="The agent session, if any.")] = "",
+    literal: Annotated[
+        bool, typer.Option("--literal", help="Take every PATH as written.", hidden=True)
+    ] = False,  # read by main(), before Windows' wildcards would be expanded
 ) -> None:
     """Move PATHs to the staging folder instead of deleting them; restore with `restore ID`.
 

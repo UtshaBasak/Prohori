@@ -72,6 +72,9 @@ class PathOp:
     recursive: bool = False
     #: The command, for the reason (``rm``, ``Remove-Item``).
     by: str = ""
+    #: ``target`` with what was quoted escaped (:class:`~prohori.endpoint.guard.shell.Word`);
+    #: empty when the target is its own pattern.
+    pattern: str = ""
 
 
 @dataclass(frozen=True)

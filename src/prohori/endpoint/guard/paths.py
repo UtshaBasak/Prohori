@@ -10,6 +10,9 @@ runs (an unknown variable, a command substitution) does not resolve, and the gua
 as unknown rather than guessing.
 """
 
+# The guard's paths stay strings: nothing may follow a link by itself (Path.resolve does).
+# ruff: noqa: PTH100, PTH118, PTH120, PTH208
+
 import ntpath
 import os
 import posixpath
@@ -86,6 +89,8 @@ _VARIABLE = re.compile(
     re.IGNORECASE,
 )
 _GLOB = re.compile(r"[*?\[]")
+#: A character that stands for itself in a pattern, as :func:`glob.escape` writes it.
+_ESCAPED = re.compile(r"\[([*?\[])\]")
 _NULL_DEVICES = frozenset({"/dev/null", "nul", "nul:", "$null", "/dev/stdout", "/dev/stderr"})
 
 
@@ -408,11 +413,55 @@ def glob_base(path: str, sep: str) -> tuple[str, Wildcard]:
     """The folder a wildcard path stays inside, and how much of it the wildcard covers."""
     parts = path.split(sep)
     for index, part in enumerate(parts):
-        if _GLOB.search(part):
-            base = sep.join(parts[:index]) or sep
+        if has_wildcard(part):
+            base = unescape(sep.join(parts[:index])) or sep
             if re.fullmatch(r"[a-z]:", base):
                 base += sep
             last = index == len(parts) - 1
             whole = part in ("*", "*.*", ".*", "**") or not last
             return base, Wildcard.ALL if whole else Wildcard.SOME
-    return path, Wildcard.NONE
+    return unescape(path), Wildcard.NONE
+
+
+def has_wildcard(pattern: str) -> bool:
+    """Whether a pattern can match more than the one name written."""
+    return _GLOB.search(_ESCAPED.sub("", pattern)) is not None
+
+
+def unescape(pattern: str) -> str:
+    """The name a pattern without wildcards stands for."""
+    return _ESCAPED.sub(r"\1", pattern)
+
+
+def real_folder(path: str) -> str:
+    """The folder ``path`` is in, with every link and junction on the way followed."""
+    return os.path.realpath(os.path.dirname(path))
+
+
+def redirected(path: str, recorded: str) -> bool:
+    """Whether writing to ``path`` now would reach another folder than ``recorded`` (its
+    :func:`real_folder` when a copy was taken): a folder on the way became a link. Without a
+    record, any link on the way counts."""
+    then = recorded or os.path.abspath(os.path.dirname(path))
+    return os.path.normcase(real_folder(path)) != os.path.normcase(then)
+
+
+def native_path(path: str) -> str:
+    """``path`` with the letter case it has on disk (the guard keeps paths in lower case on
+    Windows); unchanged where it does not exist. Links are not followed."""
+    if os.name != "nt":
+        return path
+    parts = os.path.normpath(path).split("\\")
+    if not parts or not parts[0].endswith(":"):
+        return path
+    current = parts[0].upper() + "\\"
+    for index, part in enumerate(parts[1:], start=1):
+        if not part:
+            continue
+        try:
+            names = os.listdir(current)
+        except OSError:
+            return os.path.join(current, *parts[index:])
+        match = next((n for n in names if n.lower() == part.lower()), part)
+        current = os.path.join(current, match)
+    return current
