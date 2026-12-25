@@ -54,6 +54,7 @@ targets, the policy file and how to recover.
 - [Try it yourself](#try-it-yourself)
 - [Attacks on Prohori itself](#attacks-on-prohori-itself)
 - [Linux](#linux)
+- [macOS](#macos)
 - [Recovery](#recovery)
 - [Limitations](#limitations)
 
@@ -79,8 +80,7 @@ Prohori adds to Windows Security; it does not replace it.
 - **Administrators.** An attacker with administrator rights can stop Prohori. A hash-chained
   audit log and a heartbeat make that visible; Defender's tamper protection stays the strong
   layer.
-- **Other systems.** macOS needs a paid Apple entitlement for real-time monitoring, so it gets
-  posture checks only. [Linux](#linux) has the service, the responses, rules of its own and the
+- **Other systems.** On [macOS](#macos) the service watches and tells, and can do little against what it finds. [Linux](#linux) has the service, the responses, rules of its own and the
   checkup from v1.8.0; the watchers of Windows' own places do not run there.
 
 ## Threats covered
@@ -3668,8 +3668,7 @@ Node.js, Go, Java and similar tools in a home folder do count, since developers 
 ### The checkup on Linux and macOS
 
 `prohori checkup` also reads a Linux PC and a Mac (ADR-0150): which protections are on, what each is for and what to do. It only reads, and
-makes no change on these systems. The service on Linux runs it every day and alerts when a protection was switched off. Prohori does not watch a
-Mac: live events need an entitlement from Apple.
+makes no change on these systems. The service on Linux runs it every day and alerts when a protection was switched off. What the service does on a Mac is [below](#macos).
 
 ```bash
 prohori checkup              # on Linux, as you: some checks can be read by root only
@@ -3761,6 +3760,43 @@ Good to know:
   system folders, keys and Git folders.
 - **To take back without Prohori,** as root: `nft delete table inet prohori` removes all blocks (empty groups called `prohori-...` below `/sys/fs/cgroup` do nothing), `kill -CONT <pid>` lets a frozen
   program go on, and `record.json` beside a quarantined file says where it came from.
+
+## macOS
+
+> New in v1.11.0 (step 93a, ADR-0185), tried on GitHub's Macs only. Needs macOS 13 or later.
+
+The same service runs on a Mac, started by `launchd`. It watches and tells; it can do little about what it finds.
+
+**Install it.** The service runs as root, so its Python and its code have to belong to root. The Python of Homebrew belongs to you, and the one from python.org can be changed by every administrator, so make one for Prohori alone, with
+[uv](https://docs.astral.sh/uv/):
+
+```bash
+sudo mkdir -p /opt/prohori-python
+sudo env UV_PYTHON_INSTALL_DIR=/opt/prohori-python "$(command -v uv)" venv --managed-python --python 3.13 /opt/prohori
+sudo "$(command -v uv)" pip install --python /opt/prohori/bin/python "prohori[endpoint]"
+sudo /opt/prohori/bin/prohori service install
+/opt/prohori/bin/prohori service status
+```
+
+**Allow it to watch.** macOS lets nobody but you decide this:
+
+1. Open System Settings > Privacy & Security > Full Disk Access.
+2. Click `+`, press Command+Shift+G, and enter the path that `prohori service status` names under "Endpoint Security".
+3. Switch it on, then run `sudo /opt/prohori/bin/prohori service stop` and `service start`.
+
+Without it Prohori lists the running programs every second. It then misses those that end sooner, and sees no sign-ins.
+
+| What | How |
+| ---- | --- |
+| Program starts, sign-ins over SSH, `sudo`, and what Apple's own scanner finds (PRH-MAC-001) | Apple's `eslogger`, live |
+| Agents and daemons of `launchd`, cron, odd lines in start-up files, SSH keys, administrators | compared every half hour; an entry is odd when its program hides, lies in a temporary folder, or carries no signature but its own |
+| Programs that wait for calls from the network | looked at every 20 seconds |
+| The checkup | every day, with an alert when a protection was switched off |
+
+- **What it can do:** freeze a program and let it go on, put a file aside, take one key out of `authorized_keys`. Blocking the network, switching off agents and locking the screen are refused.
+- **Not on a Mac:** decoys, connections by program, names that are looked up, messages on your screen. The rules about shells and scripts were written for Windows and Linux; many fit a Mac, none was measured there.
+- **Remove it:** `sudo /opt/prohori/bin/prohori service uninstall`. The data in `/Library/Application Support/Prohori` stay unless you add `--remove-data`. Take the permission back in System Settings yourself.
+- **Its messages:** `/var/log/prohori.log`.
 
 ## Recovery
 

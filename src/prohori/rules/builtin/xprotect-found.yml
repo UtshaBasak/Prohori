@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-MAC-001
+title: The Mac's own malware scanner found something
+status: experimental
+severity: high
+description: >-
+  XProtect, which comes with macOS, found malware. It normally stops or removes it at once, but where
+  one was, more may have run before. The alert names the file.
+author: Prohori
+tags: [attack.execution, attack.t1204.002]
+logsource: {category: file}
+names_item: true
+detection:
+  found:
+    event.action: xprotect.malware.detected
+  condition: found
+falsepositives:
+  - A file for testing scanners
+response: runbooks/xprotect-found.md

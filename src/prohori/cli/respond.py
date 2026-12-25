@@ -203,8 +203,12 @@ def make_machine() -> OperatingSystem:
         from prohori.endpoint.os.linux import LinuxOS
 
         return LinuxOS()
+    elif sys.platform == "darwin":
+        from prohori.endpoint.os.macos import MacOS
+
+        return MacOS()
     else:  # every branch written out, so mypy checks each platform without dead code
-        typer.echo("error: undoing actions works on Windows and Linux only", err=True)
+        typer.echo("error: undoing actions works on Windows, Linux and macOS only", err=True)
         raise typer.Exit(ExitCode.USAGE)
 
 

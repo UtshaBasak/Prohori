@@ -1,4 +1,4 @@
-                                            Rules (157)
+                                            Rules (158)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -293,6 +293,8 @@
 |                |          |              |                           | attack.t1021.004         |
 | PRH-LNX-011    | medium   | experimental | A new account that can    | attack.persistence,      |
 |                |          |              | sign in was made on Linux | attack.t1136.001         |
+| PRH-MAC-001    | high     | experimental | The Mac's own malware     | attack.execution,        |
+|                |          |              | scanner found something   | attack.t1204.002         |
 | PRH-NET-001    | medium   | experimental | Port scan from one        | attack.discovery,        |
 |                |          |              | address                   | attack.t1046,            |
 |                |          |              |                           | attack.reconnaissance,   |

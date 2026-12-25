@@ -193,6 +193,7 @@ verified ATT&CK tags.
 | PRH-LNX-009 | high | The file with the passwords of Linux was read or copied | a tool that shows or copies files with `/etc/shadow` on its command line; Linux (experimental, from 1.8) |
 | PRH-LNX-010 | medium | A new key to sign in with was added on Linux | `prohori.signin_key.added` from the service's half-hourly comparison of every `authorized_keys`; Linux (experimental, from 1.11) |
 | PRH-LNX-011 | medium | A new account that can sign in was made on Linux | `prohori.account.added` from the same comparison of the accounts with a shell; Linux (experimental, from 1.11) |
+| PRH-MAC-001 | high | The Mac's own malware scanner found something | `xprotect.malware.detected`, which XProtect tells through `eslogger`; macOS 13 and later (experimental, from 1.11) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -233,7 +234,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 157 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 158 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -521,7 +522,7 @@ uv run python scripts/verify_attack.py
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
 | T1197 | BITS Jobs | EXEC-002 |
 | T1200 | Hardware Additions | DEV-001, DEV-002, DEV-003 |
-| T1204.002 | Malicious File | EXEC-001, PROC-002, SPREAD-006, STORY-001, WIN-018, WIN-019, WIN-024 |
+| T1204.002 | Malicious File | EXEC-001, MAC-001, PROC-002, SPREAD-006, STORY-001, WIN-018, WIN-019, WIN-024 |
 | T1204.004 | Malicious Copy and Paste | WIN-028 |
 | T1210 | Exploitation of Remote Services | SPREAD-001 |
 | T1218 | System Binary Proxy Execution | EXEC-003 |

@@ -58,7 +58,7 @@ _SINGLE = (
     "etc/rc.local", "etc/profile", "etc/bash.bashrc", "etc/bashrc", "etc/zsh/zshrc",
     "etc/zsh/zshenv", "etc/zshrc", "etc/environment",
 )  # fmt: skip
-_SHELL_FILES = (
+SHELL_FILES = (
     ".bashrc", ".bash_profile", ".bash_login", ".profile", ".bash_logout", ".zshrc", ".zshenv",
     ".zprofile", ".zlogin", ".xprofile", ".xsession", ".xinitrc", ".config/fish/config.fish",
 )  # fmt: skip
@@ -98,7 +98,12 @@ class Tree:
     not_read: dict[str, str] = field(default_factory=dict)
 
     def text(self, path: str, *, theirs: bool = False) -> str | None:
-        """The text of a plain file. ``theirs``: it lies in somebody's home folder, so no link on
+        """The text of a plain file, as :meth:`data` reads it."""
+        data = self.data(path, theirs=theirs)
+        return data.decode("utf-8", "replace") if data is not None else None
+
+    def data(self, path: str, *, theirs: bool = False) -> bytes | None:
+        """What is in a plain file. ``theirs``: it lies in somebody's home folder, so no link on
         the way is followed."""
         try:
             with self._opened(path, theirs) as fd:
@@ -108,7 +113,7 @@ class Tree:
                 if info.st_size > MAX_FILE:
                     self.not_read[path] = "too large"
                     return None
-                return os.read(fd, MAX_FILE).decode("utf-8", "replace")
+                return os.read(fd, MAX_FILE)
         except PermissionError:
             self.not_read[path] = "needs root"
         except PathError:
@@ -228,7 +233,7 @@ def oddity(tree: Tree) -> Callable[[Autostart], Oddity | None]:
         program = program_of(entry.command)
         if TEMPORARY.match(program):
             return Oddity.TEMPORARY
-        if _risky(entry.command):
+        if risky(entry.command):
             return Oddity.HIDDEN
         roots = entry.place in {Place.UNIT, Place.CRON, Place.SCRIPT} and not entry.trigger
         if roots and program.startswith("/") and tree.changeable(program):
@@ -238,7 +243,7 @@ def oddity(tree: Tree) -> Callable[[Autostart], Oddity | None]:
     return judge
 
 
-def _risky(line: str) -> bool:
+def risky(line: str) -> bool:
     return _RISKY.search(line) is not None or _BEGINS_THERE.match(line) is not None
 
 
@@ -314,7 +319,7 @@ def item_line(path: str, line: str) -> str:
     return f"{path}#{hashlib.sha256(line.strip().encode()).hexdigest()[:12]}"
 
 
-def _lines(text: str) -> Iterator[str]:
+def lines_of(text: str) -> Iterator[str]:
     for raw in text.splitlines():
         line = raw.strip()
         if line and not line.startswith("#"):
@@ -325,16 +330,16 @@ def _cron(tree: Tree) -> Iterator[Autostart]:
     tables = [f"/{t}" for t in _TABLES]
     tables += [p for folder in _TABLE_FOLDERS for p in tree.names(folder)]
     for path in dict.fromkeys(tables):
-        if tree.packaged(path) and not _odd_lines(tree.text(path) or ""):
+        if tree.packaged(path) and not odd_lines(tree.text(path) or ""):
             continue
         whose = path.rpartition("/")[2] if "/spool/" in path else ""
-        for line in _lines(tree.text(path) or ""):
-            when, command = _job(line)
+        for line in lines_of(tree.text(path) or ""):
+            when, command = cron_job(line)
             if not command:
                 continue  # a variable
             if not whose:  # these tables name the user before the command
                 command = command.partition(" ")[2] or command
-            if tree.packaged(path) and not _risky(command):
+            if tree.packaged(path) and not risky(command):
                 continue
             # A table of an ordinary user runs with that user's rights only.
             yield Autostart(
@@ -346,7 +351,7 @@ def _cron(tree: Tree) -> Iterator[Autostart]:
             )
 
 
-def _job(line: str) -> tuple[str, str]:
+def cron_job(line: str) -> tuple[str, str]:
     """When a line of cron's table runs, and what; empty for a line that is no job."""
     fields = 1 if line.startswith("@") else 5
     words = line.split(None, fields)
@@ -357,8 +362,8 @@ def _job(line: str) -> tuple[str, str]:
     return " ".join(times), words[fields]
 
 
-def _odd_lines(text: str) -> list[str]:
-    return [line for line in _lines(text) if _risky(line)]
+def odd_lines(text: str) -> list[str]:
+    return [line for line in lines_of(text) if risky(line)]
 
 
 def _scripts(tree: Tree) -> Iterator[Autostart]:
@@ -368,7 +373,7 @@ def _scripts(tree: Tree) -> Iterator[Autostart]:
         text = tree.text(path)
         if text is None:
             continue
-        odd = _odd_lines(text)
+        odd = odd_lines(text)
         for line in odd:
             yield Autostart(Place.SCRIPT, path, line, item_line(path, line))
         if not odd and _RUN_WHOLE.match(path) and not tree.packaged(path):
@@ -378,7 +383,7 @@ def _scripts(tree: Tree) -> Iterator[Autostart]:
 
 def _preloaded(tree: Tree) -> Iterator[Autostart]:
     path = "/etc/ld.so.preload"
-    for line in _lines(tree.text(path) or ""):
+    for line in lines_of(tree.text(path) or ""):
         yield Autostart(Place.PRELOAD, line[:200], line, item_line(path, line))
 
 
@@ -392,15 +397,15 @@ def _of_a_person(tree: Tree, account: Account) -> Iterable[Autostart]:
     if not (tree.root / home.lstrip("/")).is_dir():
         tree.not_read[home] = "not there"  # an encrypted home of somebody who is not signed in
         return
-    for name in _SHELL_FILES:
+    for name in SHELL_FILES:
         path = f"{home}/{name}"
-        for line in _odd_lines(tree.text(path, theirs=True) or ""):
+        for line in odd_lines(tree.text(path, theirs=True) or ""):
             yield Autostart(Place.SHELL, path, line, item_line(path, line), trigger=account.name)
     for name in ("authorized_keys", "authorized_keys2"):
         path = f"{home}/.ssh/{name}"
-        for line in _lines(tree.text(path, theirs=True) or ""):
+        for line in lines_of(tree.text(path, theirs=True) or ""):
             yield Autostart(
-                Place.KEY, f"{account.name}: {_key_name(line)}", line, item_line(path, line)
+                Place.KEY, f"{account.name}: {key_name(line)}", line, item_line(path, line)
             )
     for path in tree.names(f"{home}/.config/autostart"):
         command = " ".join(_setting(tree.text(path, theirs=True) or "", "Exec"))
@@ -412,7 +417,7 @@ def _of_a_person(tree: Tree, account: Account) -> Iterable[Autostart]:
             yield Autostart(Place.UNIT, path.rpartition("/")[2], command, path, account.name)
 
 
-def _key_name(line: str) -> str:
+def key_name(line: str) -> str:
     """The kind and the comment of a key, never the key: ``ssh-ed25519 AAAA... me@pc``."""
     words = line.split()
     at = next((n for n, word in enumerate(words) if _KEY_KIND.fullmatch(word)), None)
