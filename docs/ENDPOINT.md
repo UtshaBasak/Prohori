@@ -2887,6 +2887,14 @@ connections and lookups, four rules see that (step 67, ADR-0128):
   lost its controller.
 - **A flood** (PRH-C2-004, medium): 200 connections to one address on the internet within a minute.
 
+From 1.10 (ADR-0167) three more, also with Sysmon:
+
+- **A blocklist** (PRH-C2-005, high; PRH-C2-006, medium): a program reached an address or looked up a name on one of the lists you downloaded with `prohori intel update`. High when nobody
+  vouches for the program, medium for the rest, mostly your browser. The service downloads nothing itself. It reads the lists of the user who installed it, up to 40 MB together, from the
+  usual place; `prohori service status -f json` names them. Without lists the two rules are silent.
+- **Names a machine made up** (PRH-C2-007, high): five different ones within 10 minutes by a program nobody vouches for, whether they exist or not. Only the part of a name that somebody had to
+  register is judged, by its letters. About half of the names of 10 to 14 letters drawn by chance are recognised, and 3 of 100 long words from Prohori's own source, hence five of them.
+
 ```yaml
 mode: enforce
 playbooks:
@@ -2899,7 +2907,7 @@ playbooks:
 - **Signed programs are left out of the rhythm,** since nearly every honest program that reports regularly is signed. Malware
   with a stolen signature, or inside a program of Windows, is missed.
 - **A connection that stays open has no rhythm,** and only answered connections are seen.
-- **The list of pools is short and will age.** `prohori intel` keeps longer lists for log files.
+- **The list of pools is short and will age.** The lists of `prohori intel` are longer, but only as fresh as your last update.
 
 ## Limits for programs
 

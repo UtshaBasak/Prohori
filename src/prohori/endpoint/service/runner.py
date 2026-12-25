@@ -243,6 +243,7 @@ def open_core(
     journal: Journal | None = None,
     written: Callable[[], Mapping[str, int]] = dict,
     keyboard: KeySource | None = None,
+    blocklists: Callable[[], Path | None] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -291,6 +292,7 @@ def open_core(
             journal=journal,
             written=written,
             keyboard=keyboard,
+            blocklists=blocklists,
             notify_file=layout.notify_file,
         )
     except BaseException:

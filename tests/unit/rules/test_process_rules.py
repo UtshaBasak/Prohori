@@ -326,6 +326,8 @@ def test_every_exec_rule_names_its_process() -> None:
         "PRH-SPREAD-007",
         "PRH-SPY-006",
         "PRH-SPY-007",
+        "PRH-C2-005",
+        "PRH-C2-006",
         "PRH-PRIV-001",
         "PRH-PRIV-002",
         "PRH-INJ-001",

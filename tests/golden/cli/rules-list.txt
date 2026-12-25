@@ -1,4 +1,4 @@
-                                            Rules (147)
+                                            Rules (150)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -125,6 +125,14 @@
 | PRH-C2-004     | medium   | experimental | One program opened a      | attack.impact,           |
 |                |          |              | flood of connections to   | attack.t1498.001         |
 |                |          |              | one address               |                          |
+| PRH-C2-005     | high     | experimental | A program nobody vouches  | attack.command_and_contr |
+|                |          |              | for reached an address on | ol, attack.t1071         |
+|                |          |              | a blocklist               |                          |
+| PRH-C2-006     | medium   | experimental | A program reached an      | attack.command_and_contr |
+|                |          |              | address on a blocklist    | ol, attack.t1071         |
+| PRH-C2-007     | high     | experimental | A program nobody vouches  | attack.command_and_contr |
+|                |          |              | for looked up names a     | ol, attack.t1568.002     |
+|                |          |              | machine made up           |                          |
 | PRH-DEV-001    | medium   | experimental | A keyboard this PC has    | attack.initial_access,   |
 |                |          |              | never seen was plugged in | attack.t1200,            |
 |                |          |              |                           | attack.execution,        |

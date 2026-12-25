@@ -154,6 +154,9 @@ verified ATT&CK tags.
 | PRH-C2-002 | high | A program that mines cryptocurrency was started or looked up its pool | options of a mining program on the command line, or a `dns.query` for a known pool, except by a browser (experimental, from 1.6) |
 | PRH-C2-003 | high | One program looked up many names that do not exist | >= 20 distinct unknown names (`extra.query_status` 9003) by one process in 5 min, except names of the local network (experimental, from 1.6) |
 | PRH-C2-004 | medium | One program opened a flood of connections to one address | >= 200 `network.connection` of one process to one address outside the local network in 1 min (experimental, from 1.6) |
+| PRH-C2-005 | high | A program nobody vouches for reached an address on a blocklist | `network.connection` or `dns.query` that the service found on a downloaded list (`extra.blocklisted`), by a program without a trusted signature (experimental, from 1.10, needs Sysmon and `prohori intel update`) |
+| PRH-C2-006 | medium | A program reached an address on a blocklist | the same, by any other program (experimental, from 1.10, needs Sysmon and `prohori intel update`) |
+| PRH-C2-007 | high | A program nobody vouches for looked up names a machine made up | >= 5 distinct `extra.generated_name` by one process in 10 min (experimental, from 1.10, needs Sysmon) |
 | PRH-LIMIT-001 | medium | A program used more of the PC than your policy allows | `prohori.quota.exceeded`, which the service makes when a process stays over a quota of the policy for its whole time (experimental, from 1.6) |
 | PRH-SPY-001 | high | A program that is not the browser read its saved passwords or sign-ins | `file.accessed` (Security 4663) of a browser's password or cookie file, or of Windows' saved credentials, by a program that is not an installed browser, Windows or Defender (experimental, from 1.7) |
 | PRH-SPY-002 | medium | A program from an open folder read your key files | `file.accessed` (4663) in `.ssh`, `.aws`, `.azure`, `.kube`, `gcloud` or Docker's settings by a program in a folder where any program may put files (experimental, from 1.7) |
@@ -223,7 +226,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 147 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 150 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -483,7 +486,7 @@ uv run python scripts/verify_attack.py
 | T1059.004 | Command and Scripting Interpreter: Unix Shell | LNX-001, LNX-002, LNX-003 |
 | T1068 | Exploitation for Privilege Escalation | PRIV-001 |
 | T1070.003 | Clear Command History | LNX-006 |
-| T1071 | Application Layer Protocol | C2-001, NET-003, WIN-016 |
+| T1071 | Application Layer Protocol | C2-001, C2-005, C2-006, NET-003, WIN-016 |
 | T1071.001 | Application Layer Protocol: Web Protocols | C2-001 |
 | T1078 | Valid Accounts | ADMIN-002, AUTH-003, AUTH-010, AWS-003, WIN-003 |
 | T1078.004 | Valid Accounts: Cloud Accounts | AWS-002, AWS-003 |
@@ -548,7 +551,7 @@ uv run python scripts/verify_attack.py
 | T1564.001 | Hidden Files and Directories | LNX-004 |
 | T1564.003 | Hidden Window | EXEC-006 |
 | T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
-| T1568.002 | Domain Generation Algorithms | C2-003 |
+| T1568.002 | Domain Generation Algorithms | C2-003, C2-007 |
 | T1570 | Lateral Tool Transfer | SPREAD-003 |
 | T1574.001 | DLL | INJ-002 |
 | T1580 | Cloud Infrastructure Discovery | AWS-007 |

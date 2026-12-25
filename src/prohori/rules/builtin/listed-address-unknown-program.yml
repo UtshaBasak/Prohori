@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-C2-005
+title: A program nobody vouches for reached an address on a blocklist
+status: experimental
+severity: high
+description: >-
+  A program without a trusted signature connected to an address, or looked up a name, that is on one
+  of the lists you downloaded with "prohori intel update" (extra.blocklisted), such as the known
+  controllers of malware.
+author: Prohori
+tags: [attack.command_and_control, attack.t1071]
+names_process: true
+detection:
+  connected:
+    event.action: network.connection
+  looked_up:
+    event.action: dns.query
+  listed:
+    extra.blocklisted|exists: true
+  vouched:
+    extra.vouched: 'yes'
+  condition: (connected or looked_up) and listed and not vouched
+falsepositives:
+  - An address that belonged to somebody else when the list was made
+response: runbooks/listed-address.md
