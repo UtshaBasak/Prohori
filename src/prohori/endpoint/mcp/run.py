@@ -7,7 +7,7 @@ Claude Code starts this in place of the MCP server; it starts the server and pas
 newline-delimited JSON-RPC message through :class:`~prohori.endpoint.mcp.proxy.Proxy`, one
 thread per direction. The server's standard error passes straight through. When either side
 ends, the server's input is closed; when the proxy ends normally, the server is stopped, and on
-Windows the processes it started too (if the proxy itself is killed, the server may go on).
+Windows the processes it started too. It also ends when the proxy is killed (:mod:`.lifetime`).
 A suspension is written to standard error (Claude Code keeps it in its MCP log) and sent to the
 Prohori service, when one runs, which raises PRH-WIN-012.
 """
@@ -24,8 +24,10 @@ from typing import IO, Any
 
 from prohori.endpoint.guard import record as service
 from prohori.endpoint.guard.settings import McpRule
+from prohori.endpoint.mcp import lifetime
 from prohori.endpoint.mcp.pins import PinStore
 from prohori.endpoint.mcp.proxy import Out, Proxy, invalid
+from prohori.endpoint.mcp.seal import SealedPins
 
 ALERT_COMMAND = "mcp_alert"
 
@@ -145,7 +147,7 @@ def run(
         alert=lambda why, data: send_alert(name, why, data),
         secret_allow_paths=secret_allow_paths,
     )
-    process = subprocess.Popen(  # noqa: S603 - the server the user's own settings name
+    process = lifetime.start(
         program(command),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -190,6 +192,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args[3:],
         rules=settings.mcp_rules,
         secret_allow_paths=settings.secret_allow_paths,
+        pins=SealedPins(),
         env=env,
     )
 

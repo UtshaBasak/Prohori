@@ -6303,3 +6303,18 @@ noticed; an agent in a container runs as root and needs no `sudo`.
 
 **Consequences.** Installers that add a line to `.bashrc` are asked about. Protections not on the list are not known. One held-out attack more is stopped; the held-out set was seen while this was written, so
 step 90 brings a new one.
+
+## ADR-0177: MCP pins under a seal, and servers that end with their proxy (step 90, part A)
+
+**Context.** The proxy runs as the user. Its pins could be rewritten by the very server they are about. A killed proxy left its server running without a guard. And prompts and resources reached the model
+unread.
+
+**Decision.**
+
+- **The service keeps fingerprints, not the pins.** The proxy still works without a service, and the service learns neither names nor descriptions. The first fingerprint is taken as it comes, as with the
+  pins themselves; a later one needs administrator rights.
+- **Pins that do not fit are forgotten, not approved.** Nobody can say what a program wrote there, so the server is new again after `approve`.
+- **Prompts, resources and errors get the same note as results.** Lists lose the entries with orders in them, since a list has no place for a note.
+- **On Windows the server is started paused, put into a job, and then let run.** To put the proxy itself into the job is simpler and fails with a Python from the Microsoft Store.
+
+**Consequences.** Approving an update of an MCP server costs an administrator prompt when the service runs. A program of the user can still take a server out of the proxy; that is noticed, not prevented.

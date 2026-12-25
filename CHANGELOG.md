@@ -18,6 +18,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori drill agents` tests every way in** (ADR-0176): the hooks of Cursor, Gemini CLI, Codex CLI and Cline as well, the guarded shell, and the MCP proxy with a made-up server.
 - **The guard knows Linux and macOS better** (ADR-0176): stopping what protects there, opening the firewall, planned jobs and services that start by themselves, and, on every system, files that run when
   you sign in or open a terminal. Held-out attacks stopped: 30 of 54 (before 29), still no ordinary command refused.
+- **MCP servers, held closer** (ADR-0177): the service keeps a fingerprint of what you approved, so that no program of yours can change it unnoticed; prompts, resources and errors are read for hidden
+  orders like results; and a server ends with its proxy, also when the proxy is killed.
 
 ### Fixed
 

@@ -297,6 +297,7 @@ def open_core(
             blocklists=blocklists,
             listeners=listeners,
             watched_file=layout.bookmark_file.with_name("watched.json"),
+            seals_file=layout.bookmark_file.with_name("mcp-seals.json"),
             notify_file=layout.notify_file,
         )
     except BaseException:

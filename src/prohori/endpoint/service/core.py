@@ -134,6 +134,8 @@ from prohori.endpoint.service.listwatch import ListWatch
 from prohori.endpoint.service.loadwatch import LoadWatch
 from prohori.endpoint.service.longnames import full_names
 from prohori.endpoint.service.looks import BusyError as LookBusyError
+from prohori.endpoint.service.mcpseals import McpSeals, Seal
+from prohori.endpoint.service.mcpseals import problem as seal_problem
 from prohori.endpoint.service.messages import Show, Teller
 from prohori.endpoint.service.netwatch import NetWatch
 from prohori.endpoint.service.pastewatch import PasteWatch
@@ -295,11 +297,14 @@ class ServiceCore:
         blocklists: Callable[[], Path | None] | None = None,
         listeners: Callable[[], list[Row]] | None = None,
         watched_file: Path | None = None,
+        seals_file: Path | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
         self.audit = audit
         self.policy_file = policy_file
+        #: What each user approved for each MCP server (step 90a).
+        self.mcp_seals = McpSeals(seals_file)
         self.heartbeat_interval = heartbeat_interval
         self.expire_every = expire_every
         self.policy_problems: tuple[str, ...] = ()
@@ -1314,6 +1319,31 @@ def _cmd_mcp_alert(core: ServiceCore, request: Request, caller: Caller) -> Any: 
     return core.mcp_alert(request.args, caller)
 
 
+def _cmd_mcp_seal(core: ServiceCore, request: Request, caller: Caller) -> Any:  # noqa: ANN401
+    """The proxy of one user asks for the seal of a server, or sets the part not known yet."""
+    problem = seal_problem(request.args)
+    if problem is not None or not caller.user:
+        raise CommandError(ErrorCode.BAD_REQUEST, problem or "the caller is not known")
+    server = request.args["server"]
+    given = Seal(request.args["tools"], request.args["instructions"])
+    seal, new = core.mcp_seals.ask(caller.user, server, given)
+    if new:
+        core.audit.append("mcp", {"sealed": server, "user": caller.user, "by": "first use"})
+    return {"user": caller.user, "tools": seal.tools, "instructions": seal.instructions}
+
+
+def _cmd_mcp_seal_replace(core: ServiceCore, request: Request, caller: Caller) -> Any:  # noqa: ANN401
+    """The user approved a changed server, behind the administrator prompt."""
+    args = dict(request.args)
+    user = args.pop("user", None)
+    problem = seal_problem(args)
+    if problem is not None or not isinstance(user, str) or not 0 < len(user) <= 200:
+        raise CommandError(ErrorCode.BAD_REQUEST, problem or "no user")
+    core.mcp_seals.replace(user, args["server"], Seal(args["tools"], args["instructions"]))
+    core.audit.append("mcp", {"sealed": args["server"], "user": user, "by": caller.user})
+    return [{"ok": True, "detail": "the approval is kept"}]
+
+
 def _cmd_stop(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     core.stop_requested = True
     return {"stopping": True}
@@ -1509,6 +1539,8 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "stop": (_cmd_stop, True),
     "agent_record": (_cmd_agent_record, False),
     "mcp_alert": (_cmd_mcp_alert, False),
+    "mcp_seal": (_cmd_mcp_seal, False),
+    "mcp_seal_replace": (_cmd_mcp_seal_replace, True),
     "checkup_fix": (_cmd_checkup_fix, True),
     "checkup_fixes": (_cmd_checkup_fixes, False),
     "checkup": (_cmd_checkup, False),
