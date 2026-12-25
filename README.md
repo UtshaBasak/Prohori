@@ -297,11 +297,12 @@ sudo /opt/prohori/bin/prohori service install
 
 | What | On Linux | On macOS |
 | ---- | -------- | -------- |
-| Watch live events | program starts, sign-ins, `sudo` | no: needs an entitlement from Apple |
+| Watch live events | program starts, sign-ins, `sudo`, changes to documents | no: needs an entitlement from Apple |
 | Compare every half hour | what starts by itself, keys and accounts to sign in with, administrators | no |
 | Rules of its own | 11 (PRH-LNX-001 to PRH-LNX-011) | none |
 | Act, with an undo | freeze a program, block an address, put a file aside, switch off what starts by itself | no |
 | `prohori checkup` | 18 checks, read-only, every day by the service | 9 checks, read-only |
+| Against ransomware | decoys and false passwords; documents made unreadable or deleted in great numbers | no |
 | Try it | `prohori drill pc` | no |
 
 What it cannot do yet, and how to take everything back without Prohori: [ENDPOINT.md](docs/ENDPOINT.md#linux).

@@ -158,6 +158,59 @@ def test_the_ready_made_policy_protects_as_written() -> None:
         _run(PROHORI, "policy", "reload")
 
 
+def test_a_changed_decoy_is_told_with_the_program() -> None:
+    """Step 91b: the user places decoys, a helper of this test writes into one of them, and taking
+    them away is no alarm. Only files that Prohori made here are touched."""
+    import pwd
+
+    folder = Path(pwd.getpwnam(USER).pw_dir) / "Documents"  # type: ignore[attr-defined,unused-ignore]
+    made = not folder.exists()
+    _run("sudo", "-u", USER, "mkdir", "-p", str(folder))
+    helper: subprocess.Popen[bytes] | None = None
+    try:
+        _run("sudo", "-u", USER, "-H", PROHORI, "decoys", "place", "--no-watch")
+        _run("systemctl", "restart", UNIT)
+        _wait(_answers, "the service did not come back")
+
+        def status() -> dict[str, Any]:
+            return dict(SocketClient().send("status").result)
+
+        def channel() -> dict[str, Any]:
+            found = status()["sensors"]["channels"]
+            return dict(next(c for c in found if c["name"] == "documents"))
+
+        _wait(lambda: channel()["state"] == "reading", f"documents are not watched: {channel()}")
+        _wait(lambda: (status()["decoys"] or {}).get("decoy", 0) >= 3, "the decoys are not known")
+        before = len(SocketClient().send("alerts").result)
+        decoy = folder / "zz-prohori-decoy.jpg"
+        begun = time.monotonic()
+        code = (
+            "import sys, time; f = open(sys.argv[1], 'r+'); f.write('x'); f.close(); time.sleep(30)"
+        )
+        helper = subprocess.Popen([sys.executable, "-c", code, str(decoy)])
+
+        def told() -> list[dict[str, Any]]:
+            return list(SocketClient().send("alerts").result)[before:]
+
+        _wait(lambda: any(a["rule"] == "PRH-RANSOM-002" for a in told()), "no alert", within=10)
+        print(f"change to alert: {time.monotonic() - begun:.2f} s", told(), channel())
+        helper.kill()
+        helper.wait(timeout=10)
+        count = len(SocketClient().send("alerts").result)
+        _run("sudo", "-u", USER, "-H", PROHORI, "decoys", "remove", "--yes")
+        time.sleep(2)
+        assert len(SocketClient().send("alerts").result) == count
+    finally:
+        if helper is not None and helper.poll() is None:
+            helper.kill()
+            helper.wait(timeout=10)
+        # What was changed is kept by `decoys remove`; here it is only this test's.
+        for name in ("zz-prohori-decoy.jpg", ".hidden"):
+            (folder / name).unlink(missing_ok=True)
+        if made:
+            folder.rmdir()
+
+
 def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
     LINUX_LAYOUT.policy_file.write_text(POLICY, encoding="utf-8")
     _run("systemctl", "restart", UNIT)

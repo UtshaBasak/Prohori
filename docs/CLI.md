@@ -665,7 +665,8 @@ prohori decoys remove [--folder DIR]... [--yes]
 Puts three small hidden files into your Desktop, Documents and Pictures and false passwords and keys where thieves look, tells whether they are untouched, renews them,
 and takes them away again. Placing them needs no rights; that Windows records who touches them does (`--no-watch` leaves it out). With `--folder` only those folders
 get decoys, without false passwords and without the watch. An existing file is never replaced, and `remove` keeps a decoy that was changed. Exit codes: 0; 1 when the
-service does not run or did not make the change; 2 when a folder does not exist or Windows refused; 3 when `list` finds a changed one.
+service does not run or did not make the change; 2 when a folder does not exist or could not be written to, and on macOS; 3 when `list` finds a changed one.
+On Linux the kernel tells who touches them, so no rights are asked for and `--watch` changes nothing.
 See [ENDPOINT.md](ENDPOINT.md#ransomware).
 
 ## `prohori vault`

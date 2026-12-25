@@ -8,6 +8,7 @@ when false passwords or keys were opened. That a decoy among documents was only 
 backups and searches read everything.
 """
 
+import re
 import threading
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
@@ -19,7 +20,9 @@ EVERY = timedelta(minutes=5)
 #: Rights of Security event 4663: write, append, delete, and reading the data.
 _CHANGES = 0x2 | 0x4 | 0x10000
 _READS = 0x1
-_CHANGED = frozenset({"file.created", "file.modified", "file.deleted"})
+#: What a decoy is called for the moment in which the user's own command takes it away.
+_DRAFT = re.compile(r"\.[0-9a-f]{12}\.tmp")
+_CHANGED = frozenset({"file.created", "file.modified", "file.deleted", "file.renamed"})
 
 
 def _mask(event: Event) -> int:
@@ -32,6 +35,8 @@ def _mask(event: Event) -> int:
 def what_happened(event: Event, kind: Kind) -> str | None:
     """``changed``, ``read`` or ``None`` for an event about a decoy."""
     action = event.event.action
+    if action == "file.renamed" and _DRAFT.fullmatch(str(event.extra.get("new_name") or "")):
+        return None  # `prohori decoys remove`; whatever encrypts writes or deletes as well
     if action in _CHANGED:
         return "changed"
     if action != "file.accessed":

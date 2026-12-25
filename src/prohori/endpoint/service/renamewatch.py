@@ -20,9 +20,10 @@ from datetime import datetime, timedelta
 from pathlib import PureWindowsPath
 from typing import Any
 
+from prohori.endpoint.documents import DOCUMENTS
 from prohori.endpoint.journal import Journal, Rename
 from prohori.endpoint.pathstyle import basename
-from prohori.endpoint.service.scramblewatch import DOCUMENTS, FOLDERS, Look, look_at
+from prohori.endpoint.service.scramblewatch import FOLDERS, Look, look_at
 from prohori.schema import Event
 
 ACTION = "prohori.files.renamed"

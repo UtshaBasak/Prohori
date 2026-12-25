@@ -319,3 +319,12 @@ cases:
       - {process.executable: 'C:\Windows\explorer.exe', process.name: explorer.exe, file.path: 'C:\Users\me\Pictures\p97.jpg'}
       - {process.executable: 'C:\Windows\explorer.exe', process.name: explorer.exe, file.path: 'C:\Users\me\Pictures\p98.jpg'}
       - {process.executable: 'C:\Windows\explorer.exe', process.name: explorer.exe, file.path: 'C:\Users\me\Pictures\p99.jpg'}
+  - name: the same on Linux
+    expect: {alerts: 1, entities: [{process.pid: '4343'}]}
+    events:
+      - {log_source: linux-files, process.pid: 4343, process.executable: /opt/tool, file.path: /home/me/Pictures/a.jpg, repeat: 100, every: 0s}
+  - name: a file manager of Linux, and files outside of home, do not count
+    expect: {alerts: 0}
+    events:
+      - {log_source: linux-files, process.executable: /usr/bin/nautilus, file.path: /home/me/Pictures/a.jpg, repeat: 100, every: 0s}
+      - {log_source: linux-files, process.executable: /opt/tool, file.path: /srv/www/a.jpg, repeat: 100, every: 0s}

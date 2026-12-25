@@ -26,6 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   databases, containers. On a new held-out set it stops 31 of 60 attacks, before it was 20; ordinary work is asked about nearly as often as before (16 of 198 calls, before 15).
 - **What starts by itself on Linux** (ADR-0179): the service compares units, timers, cron, start-up files, preloaded libraries, keys and accounts to sign in with every half hour, and tells what is new and odd.
   `prohori startup` lists it, switches one line or unit off and puts it back exactly. Two new rules, PRH-LNX-010 and PRH-LNX-011.
+- **Decoys and the ransomware shield on Linux** (ADR-0180): the kernel tells which program changes, renames or deletes documents. `prohori decoys` works there, and a program that makes documents unreadable is
+  noticed also when it writes over them in place.
 
 ### Fixed
 
