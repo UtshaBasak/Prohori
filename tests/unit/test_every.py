@@ -66,7 +66,7 @@ def test_the_results_are_joined(tmp_path: Path) -> None:
     assert every.table(files, out) == 1
     runs = json.loads(out.read_text())["runs"]
     assert [r["system"] for r in runs] == ["windows", "macos"]
-    assert every.show(runs).splitlines()[0] == "| Command | Windows, x | Macos, x |"
+    assert every.show(runs).splitlines()[0] == "| Command | Windows, x | macOS, x |"
     assert every.show(runs).splitlines()[2] == "| `version` | **no** | yes |"
 
 

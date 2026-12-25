@@ -1412,7 +1412,7 @@ def render_installed(results: dict[str, Any] | None) -> str:
         )
     commands = [r for r in runs if not r["variant"].startswith("updated")]
     table = every_command.show(commands).rstrip("\n")
-    return "\n".join([*lines, "", "A line means that the command was not tried there.", "", table])
+    return "\n".join([*lines, "", "A dash means that the command was not tried there.", "", table])
 
 
 def render_work(work: dict[str, Any] | None) -> str:

@@ -34,7 +34,7 @@ Generated from `results/as_installed.json`, written by the workflow (version 1.1
 | macOS | with extras | 133 | 133 | 0 | 0 |
 | macOS | without extras | 133 | 125 | 8 | 0 |
 
-A line means that the command was not tried there.
+A dash means that the command was not tried there.
 
 | Command | Windows, with a service | Windows, with extras | Windows, without extras | Linux, Docker image | Linux, with a service | Linux, with extras | Linux, without extras | macOS, with a service | macOS, with extras | macOS, without extras |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
