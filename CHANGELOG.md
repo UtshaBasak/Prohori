@@ -21,6 +21,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The live drills on Windows were measured again over eight runs, now 29 of them.
 - The evaluations of files, mails, hidden orders and stories were run again and gave the same results; what Sysmon costs was measured again.
 
+### Security
+
+- **The guard could be kept busy until the agent went on without it.** A patch with some ten thousand blanks in a file name, or a Cline edit made of separators, took it seconds, growing with the square of the length; agents
+  wait 30 seconds. Both now take milliseconds. A command line with more than 2,000 commands is judged up to there, and you are asked about the rest. The same kind of slow pattern is gone from the story analyst, runbooks and the
+  masking of mail addresses.
+- **HTML reports no longer allow any inline style,** only their own, by its hash.
+
 ### Fixed
 
 - **A limit for processor time was measured from the beginning again** whenever Windows left the program out of one reading. In one of nine live runs it was told after 141 instead of 16 seconds; this is the likely cause.

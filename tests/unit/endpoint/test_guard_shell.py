@@ -7,6 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from prohori.endpoint.guard.shell import (
+    MAX_COMMANDS,
     MAX_DEPTH,
     MAX_LENGTH,
     SUBSTITUTION,
@@ -189,6 +190,16 @@ def test_names() -> None:
     assert command_name("Microsoft.PowerShell.Management\\Remove-Item") == "remove-item"
     assert command_name(".exe") == ".exe"
     assert Command((), Shell.BASH).name == ""
+
+
+@pytest.mark.parametrize("shell", list(Shell))
+def test_more_commands_than_are_read_are_asked_about(shell: Shell) -> None:
+    line = "echo first | " + "a | " * (MAX_COMMANDS + 50) + "b"
+    commands = parse(line, shell)
+    assert commands[0].argv == ("echo", "first")  # what was read is still judged
+    assert len(commands) == MAX_COMMANDS + 1
+    assert commands[-1].opaque
+    assert not parse("a | b", shell)[-1].opaque
 
 
 def test_too_long_and_too_deep_are_opaque() -> None:

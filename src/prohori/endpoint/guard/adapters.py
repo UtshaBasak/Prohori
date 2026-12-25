@@ -299,10 +299,10 @@ def parse_patch(text: str) -> list[dict[str, Any]]:
     changes: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     for line in text.splitlines():
-        header = re.match(r"^\*\*\* (Add|Update|Delete) File: (.+?)\s*$", line)
-        moved = re.match(r"^\*\*\* Move to: (.+?)\s*$", line)
+        header = re.match(r"^\*\*\* (Add|Update|Delete) File: (.+)$", line)
+        moved = re.match(r"^\*\*\* Move to: (.+)$", line)
         if header:
-            verb, path = header.groups()
+            verb, path = header.group(1), header.group(2).rstrip() or " "
             kind = "delete" if verb == "Delete" else "write"
             current = {"kind": kind, "file_path": path, "content": "", "whole": verb == "Add"}
             changes.append(current)
@@ -358,18 +358,37 @@ def codex_answer(verdict: Verdict | None, reason: str) -> Answer:
 
 # ---------------------------------------------------------------- Cline
 
-_SEARCH = re.compile(
-    r"^(?:-{3,}|<{3,}) SEARCH\r?\n(.*?)\r?\n?={3,}\r?\n(.*?)\r?\n?(?:\+{3,}|>{3,}) REPLACE",
-    re.S | re.M,
-)
+_SEARCH = re.compile(r"^(?:-{3,}|<{3,}) SEARCH$")
+_MIDDLE = re.compile(r"^={3,}$")
+_REPLACE = re.compile(r"^(?:\+{3,}|>{3,}) REPLACE")
+
+
+def _block(lines: list[str]) -> str:
+    return "\n".join(lines).removesuffix("\r") + "\n" if lines else ""
 
 
 def cline_edits(diff: str) -> list[dict[str, Any]]:
     """Cline's SEARCH/REPLACE blocks as edits (``old_string``, ``new_string``)."""
-    return [
-        {"old_string": old + "\n" if old else "", "new_string": new + "\n" if new else ""}
-        for old, new in _SEARCH.findall(diff)
-    ]
+    edits: list[dict[str, Any]] = []
+    old: list[str] | None = None
+    new: list[str] | None = None
+    # Line by line: one expression for a whole block needs minutes for a long made-up one, and an
+    # agent does not wait that long for the guard.
+    for line in diff.split("\n"):
+        mark = line.rstrip("\r")
+        if old is None:
+            old = [] if _SEARCH.match(mark) else None
+        elif new is None:
+            if _MIDDLE.match(mark):
+                new = []
+            else:
+                old.append(line)
+        elif _REPLACE.match(line):
+            edits.append({"old_string": _block(old), "new_string": _block(new)})
+            old = new = None
+        else:
+            new.append(line)
+    return edits
 
 
 def cline(payload: Mapping[str, Any], windows: bool) -> Call | None:
