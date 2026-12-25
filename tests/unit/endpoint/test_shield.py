@@ -66,7 +66,7 @@ def test_the_whole_tree_stands_still_and_the_desktop_does_not(tmp_path: Path) ->
     machine.advance(1)
     keys = MemoryKeyStore(b"t" * 32)
     log = AuditLog(tmp_path, clock=machine.now, keys=keys, fsync=False)
-    try:
+    with log:
         policy = _policy("suspend_process_tree")
         engine = ResponseEngine(machine, log, policy)
         alert = _alert(machine, writer)
@@ -85,8 +85,6 @@ def test_the_whole_tree_stands_still_and_the_desktop_does_not(tmp_path: Path) ->
         assert undone.ok, undone.detail
         assert frozen() == set()
         assert "resumed 5 of 5" in undone.detail
-    finally:
-        log.close()
 
 
 def _event(path: str, action: str = "file.accessed", mask: str = "0x2", pid: int = 7) -> Event:
@@ -154,7 +152,7 @@ def test_the_service_alerts_changes_in_place_and_opened_lures(tmp_path: Path) ->
     keys = MemoryKeyStore(b"t" * 32)
     log = AuditLog(tmp_path, clock=machine.now, keys=keys, fsync=False)
     core = ServiceCore(machine, log, builtin(), decoys=lambda: KNOWN)
-    try:
+    with log:
         core.start()
         core.tick()
         watch = core.decoy_watch
@@ -167,5 +165,3 @@ def test_the_service_alerts_changes_in_place_and_opened_lures(tmp_path: Path) ->
             core.feed([_event(path, mask=mask).model_copy(update=changed)])
         assert [a["rule"] for a in core.recent] == ["PRH-RANSOM-002", "PRH-SPY-005"]
         assert core.status()["decoys"] == {"decoy": 1, "lure": 1}
-    finally:
-        log.close()
