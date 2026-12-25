@@ -625,6 +625,7 @@ def _linux(monkeypatch: pytest.MonkeyPatch, *, installed: bool, code: int = 0) -
         return code
 
     monkeypatch.setattr(service_cli, "on_linux", lambda: True)
+    monkeypatch.setattr(service_cli, "on_mac", lambda: False)
     monkeypatch.setattr(service_cli, "connect_service", lambda: None)
     state = ServiceState(installed, "running" if installed else "not installed")
     monkeypatch.setattr(service_cli, "query_service", lambda: state)
