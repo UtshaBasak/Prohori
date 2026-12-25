@@ -37,7 +37,7 @@ from prohori.suppress import Entry, EntryDocument
 MAX_PLAYBOOKS = 200
 MAX_QUOTAS = 100
 MAX_PROTECTED_PATHS = 200
-MAX_ACTIONS = 13  # every action once
+MAX_ACTIONS = 14  # every action once
 
 _CONFIG = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
@@ -83,6 +83,8 @@ class Action(StrEnum):
 
     ALERT = "alert"
     SUSPEND_PROCESS = "suspend_process"
+    #: The process, what it started, and the script or unknown program that started it.
+    SUSPEND_PROCESS_TREE = "suspend_process_tree"
     KILL_PROCESS = "kill_process"
     LOWER_PRIORITY = "lower_priority"
     BLOCK_PROCESS_NETWORK = "block_process_network"
@@ -103,6 +105,7 @@ class Action(StrEnum):
 _TARGETS = {
     Action.ALERT: Target.NONE,
     Action.SUSPEND_PROCESS: Target.PROCESS,
+    Action.SUSPEND_PROCESS_TREE: Target.PROCESS,
     Action.KILL_PROCESS: Target.PROCESS,
     Action.LOWER_PRIORITY: Target.PROCESS,
     Action.BLOCK_PROCESS_NETWORK: Target.PROCESS,

@@ -88,7 +88,14 @@ def _allowed_by(alert: Alert, policy: Policy) -> AllowEntry | None:
 
 
 #: These act on one running process, which only its id names for certain.
-NEEDS_PID = frozenset({Action.SUSPEND_PROCESS, Action.KILL_PROCESS, Action.LOWER_PRIORITY})
+NEEDS_PID = frozenset(
+    {
+        Action.SUSPEND_PROCESS,
+        Action.SUSPEND_PROCESS_TREE,
+        Action.KILL_PROCESS,
+        Action.LOWER_PRIORITY,
+    }
+)
 
 
 def _fields(action: Action) -> tuple[str, ...]:

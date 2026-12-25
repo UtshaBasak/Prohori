@@ -113,6 +113,7 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
         "PRH-SPY-002",
         "PRH-SPY-003",
         "PRH-SPY-004",
+        "PRH-SPY-005",
         "PRH-STORY-001",
         "PRH-WIN-005",
         "PRH-WIN-006",

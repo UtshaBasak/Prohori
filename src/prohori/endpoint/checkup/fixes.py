@@ -66,10 +66,15 @@ class Kind(StrEnum):
     #: a file or folder: its own audit entries as text (``""`` for none), ``None`` when it does not
     #: exist. Prohori adds one entry and takes back exactly that.
     WATCHED = "watched"
+    #: every decoy file of the user: ``True`` when each has the mark, ``False`` when one lacks it,
+    #: ``None`` when there are none.
+    DECOYS = "decoys"
     #: the ports the rule against neighbours closes; ``True`` when it is there, else ``None``.
     NEIGHBOURS = "neighbours"
 
 
+#: "Record it when anybody reads, writes or deletes this file".
+CHANGE_MARK = "(AU;SA;CCDCLCSD;;;WD)"
 #: "Record it when anybody reads this", for a file and for everything in a folder.
 READ_MARKS = ("(AU;SA;CC;;;WD)", "(AU;OICISA;CC;;;WD)")
 

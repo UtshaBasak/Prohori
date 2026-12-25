@@ -9,6 +9,8 @@ from typing import Annotated
 
 import typer
 
+from prohori.cli import service as service_cli
+from prohori.cli.checkup import make_fix
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import ListFormatOption, OutputFormat
 from prohori.endpoint import decoys
@@ -17,7 +19,7 @@ from prohori.parsers import sanitize
 
 decoys_app = typer.Typer(
     name="decoys",
-    help="Hidden decoy files among your own that give ransomware away when it touches them.",
+    help="Hidden decoy files and false passwords among your own that give an attacker away.",
     add_completion=False,
     no_args_is_help=True,
 )
@@ -46,10 +48,30 @@ def on_windows() -> bool:
     return sys.platform == "win32"
 
 
+WatchOption = Annotated[
+    bool,
+    typer.Option(
+        "--watch/--no-watch",
+        help="Have Windows record who changes or opens them (administrator prompt).",
+    ),
+]
+
+
+def _lures(chosen: list[Path] | None) -> list[Path]:
+    """False passwords belong to the user's profile, not to a folder named by hand."""
+    if chosen:
+        return []
+    documents = next((f for f in decoys.user_folders() if f.name.casefold() == "documents"), None)
+    return decoys.lures(Path.home(), documents)
+
+
 @decoys_app.command("place")
-def place_command(folder: FolderOption = None) -> None:
-    """Put two small hidden files into your Desktop, Documents and Pictures. They hold nothing of
-    yours. The Prohori service with Sysmon alerts when a program changes or deletes one."""
+def place_command(
+    folder: FolderOption = None, watch: WatchOption = True, yes: service_cli.YesOption = False
+) -> None:
+    """Put two small hidden files into your Desktop, Documents and Pictures, and false passwords and
+    keys where thieves look. They hold nothing of yours. The Prohori service alerts when a program
+    changes one, or opens the false passwords."""
     if not on_windows():
         typer.echo(
             "error: the service watches decoys on Windows only, so they would protect nothing here",
@@ -65,6 +87,12 @@ def place_command(folder: FolderOption = None) -> None:
             typer.echo(sanitize(f"  {target}: not possible ({error.strerror or error})"), err=True)
             continue
         typer.echo(sanitize(f"  {target}: {len(made)} placed" if made else f"  {target}: there"))
+    try:
+        for path in decoys.place_lures(_lures(folder)):
+            typer.echo(sanitize(f"  {path}: false passwords or keys"))
+    except OSError as error:
+        refused = True
+        typer.echo(f"  false passwords: not possible ({error.strerror or error})", err=True)
     if refused:
         typer.echo(
             "Windows' Controlled folder access may have refused it. It protects that folder "
@@ -72,6 +100,14 @@ def place_command(folder: FolderOption = None) -> None:
             err=True,
         )
         raise typer.Exit(ExitCode.USAGE)
+    if watch and folder is None:
+        make_fix(
+            decoys.watch_fix(),
+            undo=False,
+            yes=yes,
+            output=OutputFormat.TABLE,
+            again="prohori decoys remove",
+        )
 
 
 @decoys_app.command("list")
@@ -80,6 +116,7 @@ def list_command(
 ) -> None:
     """The decoys and whether they are untouched. Exit code 3 when one was changed."""
     found = decoys.look(_folders(folder))
+    found += [decoys.Decoy(path, decoys.lure_state(path)) for path in _lures(folder)]
     if output is OutputFormat.JSON:
         rows = [{"path": str(d.path), "state": d.state.value} for d in found]
         typer.echo(json.dumps({"decoys": rows}, indent=2))
@@ -90,11 +127,40 @@ def list_command(
         raise typer.Exit(ExitCode.ALERTS_FOUND)
 
 
+def _watched() -> bool:
+    client = service_cli.connect_service()
+    answer = client.send("checkup_fixes") if client is not None else None
+    if answer is None or not answer.ok:
+        return False
+    return any(a.get("fix") == decoys.FIX_ID for a in answer.result.get("in_effect", []))
+
+
 @decoys_app.command("remove")
-def remove_command(folder: FolderOption = None) -> None:
-    """Take the decoys away again. One that was changed stays, since it may be evidence."""
+def remove_command(folder: FolderOption = None, yes: service_cli.YesOption = False) -> None:
+    """Take the decoys and false passwords away again. One that was changed stays, since it may be
+    evidence. Windows stops recording who touches them first, or this would be an alert."""
+    if folder is None and _watched():
+        make_fix(
+            decoys.watch_fix(),
+            undo=True,
+            yes=yes,
+            output=OutputFormat.TABLE,
+            again="prohori decoys place",
+        )
     for target in _folders(folder):
         removed, kept = decoys.remove(target)
         typer.echo(sanitize(f"  {target}: {len(removed)} removed"))
         for path in kept:
             typer.echo(sanitize(f"  kept, because it was changed: {path}"), err=True)
+    removed, kept = decoys.remove_lures(_lures(folder))
+    if removed:
+        typer.echo(f"  {len(removed)} false passwords or keys removed")
+    for path in kept:
+        typer.echo(sanitize(f"  kept, because it was changed: {path}"), err=True)
+
+
+@decoys_app.command("refresh")
+def refresh_command(yes: service_cli.YesOption = False) -> None:
+    """Take them away and put new ones there, with other names and today's date."""
+    remove_command(None, yes=yes)
+    place_command(None, watch=True, yes=yes)

@@ -41,7 +41,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori url check URL...`](#prohori-url) | Is this link what it seems? Offline, without opening it |
 | [`prohori url message FILE...`](#prohori-url) | Is this e-mail or text what it seems? Offline, without opening anything |
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
-| [`prohori decoys place` / `list` / `remove`](#prohori-decoys) | Hidden decoy files that give ransomware away |
+| [`prohori decoys place` / `list` / `refresh` / `remove`](#prohori-decoys) | Hidden decoy files and false passwords that give an attacker away |
 | [`prohori neighbours refuse` / `allow` / `status`](#prohori-neighbours) | Refuse unasked connections from your local network |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
@@ -161,7 +161,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 133 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 134 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -643,15 +643,17 @@ attachments' names and words. The exit codes are the same. See [ENDPOINT.md](END
 ## `prohori decoys`
 
 ```text
-prohori decoys place [--folder DIR]...
+prohori decoys place [--folder DIR]... [--watch/--no-watch] [--yes]
 prohori decoys list [--folder DIR]... [--output table|json]
-prohori decoys remove [--folder DIR]...
+prohori decoys refresh [--yes]
+prohori decoys remove [--folder DIR]... [--yes]
 ```
 
-Puts two small hidden files into your Desktop, Documents and Pictures, or into the folders you name, tells whether they are
-untouched, and takes them away again. No administrator rights are needed. An existing file is never replaced, and `remove`
-keeps a decoy that was changed. Exit codes: 0; 2 when a folder does not exist or Windows refused; 3 when `list` finds a changed
-one. What notices a touch is the Prohori service with Sysmon ([ENDPOINT.md](ENDPOINT.md#ransomware)).
+Puts three small hidden files into your Desktop, Documents and Pictures and false passwords and keys where thieves look, tells whether they are untouched, renews them,
+and takes them away again. Placing them needs no rights; that Windows records who touches them does (`--no-watch` leaves it out). With `--folder` only those folders
+get decoys, without false passwords and without the watch. An existing file is never replaced, and `remove` keeps a decoy that was changed. Exit codes: 0; 1 when the
+service does not run or did not make the change; 2 when a folder does not exist or Windows refused; 3 when `list` finds a changed one.
+See [ENDPOINT.md](ENDPOINT.md#ransomware).
 
 ## `prohori vault`
 

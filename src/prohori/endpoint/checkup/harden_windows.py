@@ -41,7 +41,7 @@ import win32security
 
 from prohori.endpoint.checkup.collect import VERSION_VALUES, encoded_command, split_registry_path
 from prohori.endpoint.checkup.collect import windows_version as version_from
-from prohori.endpoint.checkup.fixes import READ_MARKS, Kind, Setting
+from prohori.endpoint.checkup.fixes import CHANGE_MARK, READ_MARKS, Kind, Setting
 from prohori.endpoint.checkup.model import WindowsVersion
 
 #: Set by the tests' autouse fixture: no unit test may change this PC's settings (R8).
@@ -150,6 +150,33 @@ def _security_privilege() -> None:
     )
     name = win32security.LookupPrivilegeValue(None, "SeSecurityPrivilege")  # type: ignore[arg-type]
     win32security.AdjustTokenPrivileges(token, False, [(name, win32security.SE_PRIVILEGE_ENABLED)])  # type: ignore[arg-type]
+
+
+def _audit_entries(path: Path) -> str:
+    """A file's or folder's own audit entries as text, without those it inherits."""
+    found = win32security.GetNamedSecurityInfo(
+        str(path), win32security.SE_FILE_OBJECT, win32security.SACL_SECURITY_INFORMATION
+    )
+    text = win32security.ConvertSecurityDescriptorToStringSecurityDescriptor(
+        found, win32security.SDDL_REVISION_1, win32security.SACL_SECURITY_INFORMATION
+    )
+    own = [e for e in re.findall(r"\([^()]*\)", str(text)) if "ID" not in e.split(";")[1]]
+    return "".join(own)
+
+
+def _set_audit_entries(path: Path, entries: str) -> None:
+    wanted = win32security.ConvertStringSecurityDescriptorToSecurityDescriptor(
+        f"S:{entries}", win32security.SDDL_REVISION_1
+    )
+    win32security.SetNamedSecurityInfo(
+        str(path),
+        win32security.SE_FILE_OBJECT,
+        win32security.SACL_SECURITY_INFORMATION,
+        None,
+        None,
+        None,
+        wanted.GetSecurityDescriptorSacl(),
+    )
 
 
 class WindowsHardener:
@@ -414,14 +441,7 @@ class WindowsHardener:
         if path is None:
             return None
         _security_privilege()
-        found = win32security.GetNamedSecurityInfo(
-            str(path), win32security.SE_FILE_OBJECT, win32security.SACL_SECURITY_INFORMATION
-        )
-        text = win32security.ConvertSecurityDescriptorToStringSecurityDescriptor(
-            found, win32security.SDDL_REVISION_1, win32security.SACL_SECURITY_INFORMATION
-        )
-        own = [e for e in re.findall(r"\([^()]*\)", str(text)) if "ID" not in e.split(";")[1]]
-        return "".join(own).replace(READ_MARKS[1], READ_MARKS[0])
+        return _audit_entries(path).replace(READ_MARKS[1], READ_MARKS[0])
 
     def _watched_write(self, target: str, value: object) -> None:
         path = self._watched_path(target)
@@ -433,18 +453,23 @@ class WindowsHardener:
         if path.is_dir():
             value = value.replace(READ_MARKS[0], READ_MARKS[1])
         _security_privilege()
-        wanted = win32security.ConvertStringSecurityDescriptorToSecurityDescriptor(
-            f"S:{value}", win32security.SDDL_REVISION_1
-        )
-        win32security.SetNamedSecurityInfo(
-            str(path),
-            win32security.SE_FILE_OBJECT,
-            win32security.SACL_SECURITY_INFORMATION,
-            None,
-            None,
-            None,
-            wanted.GetSecurityDescriptorSacl(),
-        )
+        _set_audit_entries(path, value)
+
+    def _decoy_marks(self) -> dict[Path, str]:
+        """The user's decoy files with their own audit entries."""
+        from prohori.endpoint.service.winservice import find_decoys
+
+        _security_privilege()
+        return {Path(path): _audit_entries(Path(path)) for path in find_decoys()}
+
+    def _decoys_read(self, _target: str) -> bool | None:
+        marks = self._decoy_marks()
+        return all(CHANGE_MARK in entries for entries in marks.values()) if marks else None
+
+    def _decoys_write(self, _target: str, value: object) -> None:
+        for path, entries in self._decoy_marks().items():
+            without = entries.replace(CHANGE_MARK, "")
+            _set_audit_entries(path, without + CHANGE_MARK if value is True else without)
 
     # ------------------------------------------------------------------ features and logs
 
@@ -493,6 +518,7 @@ class WindowsHardener:
             Kind.LISTED: self._listed_read,
             Kind.KEY: self._key_read,
             Kind.WATCHED: self._watched_read,
+            Kind.DECOYS: self._decoys_read,
             Kind.NEIGHBOURS: self._neighbours_read,
         }
         return readers[setting.kind](setting.target)
@@ -510,6 +536,7 @@ class WindowsHardener:
             Kind.LISTED: self._listed_write,
             Kind.KEY: self._key_write,
             Kind.WATCHED: self._watched_write,
+            Kind.DECOYS: self._decoys_write,
             Kind.NEIGHBOURS: self._neighbours_write,
         }
         writers[setting.kind](setting.target, value)

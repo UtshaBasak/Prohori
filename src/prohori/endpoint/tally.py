@@ -26,6 +26,10 @@ _MAX_OPEN = 1000
 #: Actions in the words of a sentence, for one and for many.
 WORDS = {
     Action.SUSPEND_PROCESS: ("program frozen", "programs frozen"),
+    Action.SUSPEND_PROCESS_TREE: (
+        "program frozen with its helpers",
+        "programs frozen with their helpers",
+    ),
     Action.KILL_PROCESS: ("program ended", "programs ended"),
     Action.LOWER_PRIORITY: ("program slowed down", "programs slowed down"),
     Action.BLOCK_PROCESS_NETWORK: (

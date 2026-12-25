@@ -4,7 +4,7 @@
 
 ## What it means
 
-A program wrote or deleted one of the hidden files that `prohori decoys place` puts among your
+A program wrote, renamed or deleted one of the hidden files that `prohori decoys place` puts among your
 own. Nobody has a reason to touch them. A program that goes through a folder and encrypts
 everything does.
 
@@ -19,7 +19,7 @@ everything does.
 - Freeze the program, or end it in Task Manager.
 - Cut the PC off the network and unplug backup drives. `prohori help-me` leads through the rest.
 - Never delete encrypted files: for some ransomware there are free keys (nomoreransom.org).
-- Afterwards, put the decoys back with `prohori decoys place`.
+- Afterwards, put new decoys there with `prohori decoys refresh`.
 
 ## False positives
 

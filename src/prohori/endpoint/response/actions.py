@@ -12,6 +12,7 @@ Every undo is safe to run whether or not the action happened, because the journa
 tell (a crash between the action and its ``done`` record).
 """
 
+import contextlib
 import json
 import re
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from datetime import datetime
 from typing import Any
 
 from prohori.endpoint.attribution import ROOT_FIELD, Attribution, Root
+from prohori.endpoint.lookback.places import runs_others
 from prohori.endpoint.os import (
     Direction,
     FirewallRule,
@@ -28,6 +30,7 @@ from prohori.endpoint.os import (
     PathError,
     Priority,
     ProcessChangedError,
+    ProcessEntry,
     ProcessNotFoundError,
     ProcessRef,
 )
@@ -42,6 +45,7 @@ from prohori.endpoint.response.targets import (
     resolve_address,
     resolve_process,
 )
+from prohori.endpoint.stories import is_starter
 from prohori.schema import Alert
 
 DEFAULT_QUARANTINE_DIR = "C:\\ProgramData\\Prohori\\quarantine"
@@ -130,6 +134,88 @@ def plan_suspend(ctx: Context, alert: Alert, _id: str, _expires: datetime) -> Pl
         _describe(entry.name, entry.pid),
         {"kind": "resume", **_ref(entry.pid, entry.ref.started)},
         lambda: ctx.machine.suspend_process(entry.ref),
+    )
+
+
+#: Most processes frozen with the one an alert names.
+MAX_TREE = 200
+
+
+def _folder(path: str) -> str:
+    return path_key(path).rpartition("\\")[0]
+
+
+def _climb(entry: ProcessEntry, by_pid: dict[int, ProcessEntry]) -> ProcessEntry:
+    """The highest program above ``entry`` that belongs to the same work: a script host, or a
+    program from the same folder. What the user works with (the desktop, a browser, an editor) and
+    Windows' own programs are left alone."""
+    top = entry
+    for _ in range(16):
+        parent = by_pid.get(top.parent_pid or -1)
+        if parent is None or parent.ref.started > top.ref.started or parent.pid == top.pid:
+            break
+        program = parent.executable or parent.name
+        same = "\\" in program and _folder(program) == _folder(top.executable or "")
+        if is_starter(program) or not (runs_others(program) or same):
+            break
+        top = parent
+    return top
+
+
+def tree_of(entry: ProcessEntry, running: list[ProcessEntry]) -> list[ProcessEntry]:
+    """Everything that belongs to the work of ``entry``, itself left out, the highest first."""
+    by_pid = {p.pid: p for p in running}
+    children: dict[int, list[ProcessEntry]] = {}
+    for process in running:
+        children.setdefault(process.parent_pid or -1, []).append(process)
+    waiting, found = [_climb(entry, by_pid)], list[ProcessEntry]()
+    seen: set[int] = set()
+    while waiting and len(found) < MAX_TREE:
+        process = waiting.pop(0)
+        if process.pid in seen:
+            continue
+        seen.add(process.pid)
+        if process.ref != entry.ref:
+            found.append(process)
+        # A number is given out again: a "child" that is older than its parent is none.
+        waiting += [
+            p for p in children.get(process.pid, []) if p.ref.started >= process.ref.started
+        ]
+    return found
+
+
+def plan_suspend_tree(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
+    entry = resolve_process(ctx.machine, alert, ctx.own_pids)
+    listing = join(ctx.snapshot_dir, id_, "frozen.json")
+
+    def run() -> None:
+        # The one that writes stands still first. Finding the others takes up to some seconds.
+        ctx.machine.suspend_process(entry.ref)
+        others = []
+        for process in tree_of(entry, ctx.machine.processes()):
+            try:
+                check_process(process, ctx.own_pids)
+            except RefusedError:
+                continue
+            if not process.suspended:
+                others.append(process)
+        ctx.machine.write_text(
+            listing, _json({"processes": [_ref(p.pid, p.ref.started) for p in others]})
+        )
+        for process in others:
+            try:
+                ctx.machine.suspend_process(process.ref)
+            except (ProcessNotFoundError, ProcessChangedError, NotPermittedError):
+                continue
+
+    return Plan(
+        f"{_describe(entry.name, entry.pid)} and what belongs to it",
+        {
+            "kind": "resume_tree",
+            "processes": [_ref(entry.pid, entry.ref.started)],
+            "list": listing,
+        },
+        run,
     )
 
 
@@ -405,7 +491,11 @@ def plan_suspend_agent_tree(ctx: Context, alert: Alert, _id: str, _expires: date
 
 def undo_resume_tree(ctx: Context, undo: dict[str, Any]) -> str:
     resumed = 0
-    refs = [_ref_from(item) for item in undo["processes"]]
+    items = list(undo["processes"])
+    if "list" in undo:
+        with contextlib.suppress(PathError):  # it stopped before the others were looked for
+            items += json.loads(ctx.machine.read_text(str(undo["list"])))["processes"]
+    refs = [_ref_from(item) for item in items]
     for ref in refs:
         try:
             ctx.machine.resume_process(ref)
@@ -536,6 +626,7 @@ def plan_alert(_ctx: Context, _alert: Alert, _id: str, _expires: datetime) -> Pl
 PLANS: dict[Action, PlanFunction] = {
     Action.ALERT: plan_alert,
     Action.SUSPEND_PROCESS: plan_suspend,
+    Action.SUSPEND_PROCESS_TREE: plan_suspend_tree,
     Action.KILL_PROCESS: plan_kill,
     Action.LOWER_PRIORITY: plan_lower_priority,
     Action.BLOCK_PROCESS_NETWORK: plan_block_process_network,

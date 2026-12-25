@@ -176,7 +176,14 @@ $items = @(foreach ($action in $actions) {
     if ($undo.kind -eq 'resume' -or $undo.kind -eq 'priority') {
         [pscustomobject]@{ id = $action.id; undo = $undo }
     } elseif ($undo.kind -eq 'resume_tree') {
-        foreach ($member in @($undo.processes)) {
+        $members = @($undo.processes)
+        if ($undo.list -and (Test-Path -LiteralPath ([string]$undo.list))) {
+            try {
+                $listed = Get-Content -LiteralPath ([string]$undo.list) -Raw | ConvertFrom-Json
+                $members += @($listed.processes)
+            } catch { Write-Fail "$($action.id): $($undo.list) cannot be read" }
+        }
+        foreach ($member in $members) {
             [pscustomobject]@{
                 id = $action.id
                 undo = [pscustomobject]@{ kind = 'resume'; pid = $member.pid; started = $member.started }

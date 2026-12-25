@@ -61,6 +61,7 @@ HIDDEN = "(address left out)"
 #: What Prohori did, as ``{} name``. An action that is missing here is not told.
 DONE_WORDS = {
     Action.SUSPEND_PROCESS: "froze a program",
+    Action.SUSPEND_PROCESS_TREE: "froze a program and what belongs to it",
     Action.KILL_PROCESS: "ended a program",
     Action.LOWER_PRIORITY: "slowed a program down",
     Action.BLOCK_PROCESS_NETWORK: "cut a program off the network",
@@ -74,6 +75,7 @@ DONE_WORDS = {
 }
 WANTED_WORDS = {
     Action.SUSPEND_PROCESS: "freeze a program",
+    Action.SUSPEND_PROCESS_TREE: "freeze a program and what belongs to it",
     Action.KILL_PROCESS: "end a program",
     Action.LOWER_PRIORITY: "slow a program down",
     Action.BLOCK_PROCESS_NETWORK: "cut a program off the network",

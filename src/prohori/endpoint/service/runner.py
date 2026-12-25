@@ -20,7 +20,7 @@ are here, in plain Python, so they are tested on every OS.
 import os
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -31,6 +31,7 @@ from prohori.endpoint.audit import AuditLog, FileKeyStore
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Verify
+from prohori.endpoint.decoys import Kind as DecoyKind
 from prohori.endpoint.devices import DeviceState
 from prohori.endpoint.drivers import Driver
 from prohori.endpoint.netstate import NetState
@@ -230,6 +231,7 @@ def open_core(
     booted: Callable[[], datetime] | None = None,
     devices: Callable[[], DeviceState | None] | None = None,
     screen: Show | None = None,
+    decoys: Callable[[], Mapping[str, DecoyKind]] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -270,6 +272,7 @@ def open_core(
             blocked_log=BlockedLog(blocked_log, machine.now) if blocked_log else None,
             attribution=Attribution(machine),
             screen=screen,
+            decoys=decoys,
             notify_file=layout.notify_file,
         )
     except BaseException:

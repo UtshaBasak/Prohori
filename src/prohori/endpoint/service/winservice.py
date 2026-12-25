@@ -21,6 +21,7 @@ reading the Windows event channels (:mod:`~prohori.endpoint.sensors`).
 import contextlib
 import json
 import os
+import re
 import sys
 import winreg
 from datetime import UTC, datetime
@@ -37,7 +38,7 @@ import win32evtlogutil
 import win32service
 import win32serviceutil
 
-from prohori.endpoint import bootstate, devices, drivers, netstate, senses
+from prohori.endpoint import bootstate, decoys, devices, drivers, netstate, senses
 from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
@@ -174,6 +175,25 @@ def read_startup() -> startupwatch.Look:
     return startupwatch.Look(places_windows.read(profile.sid, profile.home))
 
 
+#: The user's own folders that hold decoys, as Windows names them in the user's registry.
+_SHELL_FOLDERS = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+
+
+def find_decoys() -> dict[str, decoys.Kind]:
+    """The installing user's decoy files and false passwords (read-only)."""
+    profile = installing_profile()
+    if profile is None or not profile.sid:
+        return {}
+    folders, home = [], profile.home
+    with winreg.OpenKey(winreg.HKEY_USERS, rf"{profile.sid}\{_SHELL_FOLDERS}") as key:
+        for name in decoys.FOLDERS:
+            with contextlib.suppress(OSError):
+                value, _kind = winreg.QueryValueEx(key, name)
+                text = re.sub("%USERPROFILE%", lambda _m: home, str(value), flags=re.IGNORECASE)
+                folders.append(Path(text))
+    return decoys.find(Path(profile.home), folders)
+
+
 def read_senses() -> list[senses.Use]:
     """Who used the camera and microphone, for the installing user (read-only)."""
     profile = installing_profile()
@@ -221,6 +241,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             booted=pc_started,
             devices=devices.read,
             startup_signature=provenance.check_signature,
+            decoys=find_decoys,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
             screen=screen_windows.for_user(installing_user()),
         )

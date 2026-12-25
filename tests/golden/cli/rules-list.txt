@@ -1,4 +1,4 @@
-                                            Rules (133)
+                                            Rules (134)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -351,6 +351,9 @@
 | PRH-SPY-004    | low      | experimental | A program used your       | attack.collection,       |
 |                |          |              | camera or microphone for  | attack.t1125,            |
 |                |          |              | the first time            | attack.t1123             |
+| PRH-SPY-005    | high     | experimental | A program opened a file   | attack.credential_access |
+|                |          |              | with false passwords or   | , attack.t1552.001,      |
+|                |          |              | keys                      | attack.t1552.004         |
 | PRH-SSH-001    | high     | stable       | SSH invalid-user storm or | attack.credential_access |
 |                |          |              | repeated                  | , attack.t1110,          |
 |                |          |              | authentication-limit      | attack.t1110.001         |

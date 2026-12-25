@@ -322,7 +322,7 @@ quotas:
 | `mode` | The global ceiling, default `observe`. No playbook goes above it. |
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
-| `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules, PRH-SPY-001 to 003, PRH-STORY-001 and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
+| `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules, PRH-SPY-001 to 003 and 005, PRH-STORY-001 and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
 | `audit` | `copy_to`: a [second folder](#a-second-folder-for-the-logs-state) for the signed state of the audit log. |
 | `messages` | [Windows on your screen](#messages-on-your-screen): `screen`, `alerts`, `per_hour`, `send`, `weekly`. |
 | `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
@@ -338,6 +338,7 @@ list is built in.
 | --- | --- | --- | --- |
 | `alert` | nothing | nothing more: the alert is the notice | nothing to undo |
 | `suspend_process` | `process.pid` and its executable or name | suspends every thread | resume (stays until undone) |
+| `suspend_process_tree` | as above | suspends it, what it started, and the script or program of the same folder that started it | resumes them all (stays until undone) |
 | `kill_process` | as above | ends the process | none: avoid it; suspending is as fast and can be undone |
 | `lower_priority` | as above | idle priority | the old priority comes back after the TTL |
 | `block_process_network` | a process (`process.pid`, or `process.executable` alone) | firewall blocks for its program, both directions | removed after the TTL |
@@ -2743,25 +2744,32 @@ Ransomware destroys the copies of files that Windows keeps before it encrypts an
 commands for that (step 64a, ADR-0121). Then it goes through the folders. Two more rules see that (step 64b, ADR-0122; they need
 Sysmon with Prohori's configuration, so run `prohori service sysmon --install` again after an update):
 
-- **Decoys.** `prohori decoys place` puts two small hidden files into your Desktop, Documents and Pictures, one that sorts first
-  and one that sorts last. A program that writes or deletes one is PRH-RANSOM-002 (critical). `prohori decoys remove` takes
-  them away without an alert.
+- **Decoys.** `prohori decoys place` puts three small hidden files into your Desktop, Documents and Pictures: two that sort before your own and one after
+  them. One has an ordinary name that differs from PC to PC. A program that writes, renames or deletes one is PRH-RANSOM-002 (critical).
+- **Changes in place.** Sysmon tells nothing of a program that opens a file and writes over it. So `decoys place` also has the service mark the decoys for
+  Windows' own file auditing (administrator prompt; `--no-watch` leaves it out). The marks are on the decoys only, so the Security log does not fill.
+- **False passwords and keys.** It also writes `Passwords old.txt` into Documents, and `id_rsa_old` and `credentials.old` where you have a `.ssh` or
+  `.aws` folder. They open nothing, and nothing on the PC uses them. A program that opens one is PRH-SPY-005 (high): it was searching.
+- `prohori decoys refresh` puts new ones there with other names, `prohori decoys remove` takes all away without an alert.
 - **Many deleted originals.** One program that deletes 100 documents or pictures within a minute is PRH-RANSOM-003 (high).
 
-To freeze such a program:
+To freeze such a program, and what belongs to it (the level `protect` of the [ready-made policies](#ready-made-policies) does):
 
 ```yaml
 mode: enforce
 playbooks:
   - id: ransomware
     when: {rule: 'PRH-RANSOM-*'}
-    do: [suspend_process]
+    do: [suspend_process_tree, block_process_network]
     mode: enforce
 ```
 
+- **The whole tree stands still:** first the program that wrote, then everything it started, and the script or program of the same folder that started it.
+  The desktop, your browser, your editor and Windows' own programs are left alone. One `prohori respond undo ID` lets all of it go on.
 - **Some files are lost before the freeze.** The program is stopped about a second after it touched a decoy.
-- **A program that changes a file in place and only renames it** leaves no trace in Sysmon until it deletes or creates one;
-  the decoy then does not help. `prohori decoys list` still shows that it was changed.
+- **Without the audit marks** (`--no-watch`, or a folder of your own with `--folder`) a program that only changes files in place is not noticed until it deletes
+  or creates one. `prohori decoys list` still shows that a decoy was changed.
+- **A program made against Prohori** can recognise the decoys by their content and leave them out. Then only the many deleted files give it away.
 - **With PRH-RANSOM-001, what is frozen is the command,** such as `vssadmin`, a moment after its start. It is often quick enough to finish; the
   alert then is the warning to act on. The program that started it is named in the alert and runs on.
 - **Backup software** may delete old copies too. Add an `allow` entry that names it (`process.parent.name`).
