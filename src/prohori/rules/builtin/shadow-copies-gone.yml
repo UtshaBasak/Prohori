@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-RANSOM-006
+title: All of Windows' shadow copies vanished at once
+status: experimental
+severity: high
+description: >-
+  Windows had shadow copies of the drive (restore points, previous versions) at the last look, and
+  now there is none. Ransomware removes them before it encrypts, also in ways that need no command
+  Prohori could see. The Prohori service looks every quarter of an hour.
+author: Prohori
+tags: [attack.impact, attack.t1490]
+logsource: {category: file}
+detection:
+  gone:
+    event.action: prohori.shadows.gone
+  condition: gone
+falsepositives:
+  - You switched System Protection off, or cleaned up the drive
+  - Very little room is left on the drive
+response: runbooks/shadow-copies-gone.md

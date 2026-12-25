@@ -22,6 +22,8 @@ vault_app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
 )
+#: Files one test reads back.
+TESTED = 200
 DirOption = Annotated[Path | None, typer.Option("--dir", help="The vault's folder.")]
 NOT_ALLOWED = (
     "error: only administrators may open the vault, so that no program of yours can change it. "
@@ -67,6 +69,10 @@ def status_command(output: ListFormatOption = OutputFormat.TABLE) -> None:
         ):
             if found.get(key):
                 typer.echo(f"  {found[key]} {words}")
+        if found.get("tested"):
+            typer.echo(f"  {found['tested']} files were read back and are good")
+        if found.get("damaged"):
+            typer.echo(f"  {found['damaged']} files could not be read back: look at this drive")
         if found.get("mass_change"):
             typer.echo("  Most files changed or vanished since the run before. That run is kept.")
     else:
@@ -90,6 +96,32 @@ def list_command(
         typer.echo(f"  {run.id}  {len(run.files)} files{note}")
     if not runs:
         typer.echo("The vault holds no run (or you may not open it).")
+
+
+@vault_app.command("test")
+def try_command(
+    run_id: Annotated[
+        str | None, typer.Argument(help="The run, as `vault list` shows it; default: the newest.")
+    ] = None,
+    directory: DirOption = None,
+) -> None:
+    """Try whether files could be restored: read some of a run back from the vault and compare them
+    with what was copied (as administrator). Writes nothing. Exit code 3 when one is damaged."""
+    vault = _vault(directory)
+    try:
+        chosen = run_id or next((run.id for run in vault.runs()), None)
+        if chosen is None:
+            _stop("The vault holds no run (or you may not open it).")
+        good, damaged = vault.test(chosen, TESTED)
+    except PermissionError:
+        _stop(NOT_ALLOWED)
+    except VaultError as error:
+        _stop(f"error: {error}")
+    typer.echo(f"{chosen}: {good} of {good + len(damaged)} files were read back and are good")
+    for path in damaged[:20]:
+        typer.echo(sanitize(f"  damaged: {path}"), err=True)
+    if damaged:
+        raise typer.Exit(ExitCode.ALERTS_FOUND)
 
 
 @vault_app.command("restore")

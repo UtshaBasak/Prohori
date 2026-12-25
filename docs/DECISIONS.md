@@ -6014,3 +6014,25 @@ it could start another.
 - **Folders are not copied at the alert.** That was planned; but once the tree stands still nothing changes them any more, and a copy made earlier is the vault's work.
 
 **Consequences.** Placing and removing now ask for administrator rights once each. A backup program that opens the false passwords is told until an `allow` entry names it.
+
+## ADR-0161: Looking at what is left (step 83, part B)
+
+**Context.** Until now files were counted: decoys touched, a hundred documents deleted. A slow program, or one that leaves the decoys out, stayed below that. And whether
+anything could be brought back afterwards was never tried.
+
+**Decision.**
+
+- **A few deletions raise a question, what lies beside them answers it.** Twelve deleted documents mean nothing. Only then are the newest files of those folders looked at. So the
+  disk is not read all day, and ordinary work costs nothing.
+- **Random and unknown.** Encrypted data has nearly 8 bits of chance in a byte, and a short sample a little less, which is worked out from its length. Compressed files are as
+  random, so files that begin like an archive, picture, film or office file do not count. An encryptor that leaves such a beginning in place gets past this;
+  the decoys and the count of deletions are still there.
+- **Critical, and named.** The alert names the program, so the level `protect` freezes its whole tree.
+- **Shadow copies are compared, not commands.** How they are removed does not matter then. Only "some, then none" is told: Windows itself throws the oldest away.
+- **Windows' own closed folders are offered for more places.** It is the only protection that refuses the first write. Prohori adds one folder at a time, and
+  takes back exactly that one.
+- **A backup that was never read back is a hope.** Twenty files after each run of the vault, compared with what was copied.
+- **Not claimed as a backup:** the vault. It lies on the same drive, and the checkup says so.
+
+**Consequences.** A program that encrypts fewer than twelve documents a minute and touches no decoy is not told by this. Reading files as SYSTEM opens them for a moment.
+Backups of other programs than Windows' own are not seen.

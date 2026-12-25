@@ -987,6 +987,7 @@ Each check gives one status:
 | Kernel DMA protection | `kernel-dma` | Device security | low | no (advice only) |
 | Drive encryption | `device-encryption` | Device security | medium | no (advice only) |
 | Sign-in after sleep | `sign-in-after-sleep` | Device security | medium | no (advice only) |
+| A copy of your files elsewhere | `backup` | Device security | medium | no (advice only) |
 | Limits for containers (WSL, Docker Desktop) | `container-limits` | Device security | low | no (advice only) |
 | Windows Update | `windows-update` | Updates and accounts | high | no (advice only) |
 | User Account Control | `uac` | Updates and accounts | high | yes, after a restart |
@@ -2751,7 +2752,12 @@ Sysmon with Prohori's configuration, so run `prohori service sysmon --install` a
 - **False passwords and keys.** It also writes `Passwords old.txt` into Documents, and `id_rsa_old` and `credentials.old` where you have a `.ssh` or
   `.aws` folder. They open nothing, and nothing on the PC uses them. A program that opens one is PRH-SPY-005 (high): it was searching.
 - `prohori decoys refresh` puts new ones there with other names, `prohori decoys remove` takes all away without an alert.
+- **Unreadable files in the place of documents.** When one program deleted 12 documents or pictures within a minute, the service looks at the newest files in
+  those folders. If most are as random as encrypted ones and begin like no known kind of file, that is PRH-RANSOM-005 (critical). It reads the first 64 KB of
+  at most 12 files and keeps nothing. Builds, archives and photo programs also replace many files, but leave files that begin as such files do.
 - **Many deleted originals.** One program that deletes 100 documents or pictures within a minute is PRH-RANSOM-003 (high).
+- **Vanished shadow copies.** The service looks every 15 minutes which older versions Windows keeps. When there were some and now there are none, that is
+  PRH-RANSOM-006 (high), in whatever way they were removed.
 
 To freeze such a program, and what belongs to it (the level `protect` of the [ready-made policies](#ready-made-policies) does):
 
@@ -2773,7 +2779,11 @@ playbooks:
 - **With PRH-RANSOM-001, what is frozen is the command,** such as `vssadmin`, a moment after its start. It is often quick enough to finish; the
   alert then is the warning to act on. The program that started it is named in the alert and runs on.
 - **Backup software** may delete old copies too. Add an `allow` entry that names it (`process.parent.name`).
-- **Keep a backup that is not connected to the PC.** No program can promise to stop ransomware in time.
+- **Keep a backup that is not connected to the PC.** No program can promise to stop ransomware in time. `prohori checkup` says whether Windows knows of one
+  (File History, OneDrive).
+- **Before the first file is lost** only Windows itself can refuse: `prohori checkup fix controlled-folder-access` switches Controlled folder access on, and
+  `prohori checkup protect D:\Work` adds a folder of yours to those it keeps closed. The checkup also says when a program from a folder anybody may write to is let
+  through.
 
 ## The vault
 
@@ -2793,6 +2803,8 @@ vault:
   can neither change nor delete the copies. Equal contents are kept once, and only changed files are copied.
 - **After an attack** the encrypted files are copied like any change, but they never push out the good ones: when more than half
   of at least 50 known files are gone or different, PRH-RANSOM-004 (high) is raised, and the run before stays for good.
+- **Tried after every run:** the service reads 20 files back from the vault and compares them with what it copied. `prohori vault test` does it with up to 200, as
+  administrator, and `prohori vault status` says how it went.
 - **To get files back,** on a clean PC and in a terminal opened as administrator: `prohori vault list`, then
   `prohori vault restore RUN --to C:\Restored`. Nothing is replaced.
 - **Left out:** links, files larger than the limit, files that are open at that moment, OneDrive files that are not on this PC, and

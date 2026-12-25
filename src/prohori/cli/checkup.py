@@ -37,6 +37,7 @@ from prohori.endpoint.checkup import (
     WindowsVersion,
     attention_order,
     checks_for,
+    folders,
     run_checks,
 )
 from prohori.endpoint.checkup.fixes import FIX_IDS, FIXES, Fix
@@ -370,6 +371,29 @@ def fix_command(
         )
         raise typer.Exit(ExitCode.USAGE)
     again = f"prohori checkup fix {fix.id}" if undo else f"prohori checkup fix --undo {fix.id}"
+    make_fix(fix, undo=undo, yes=yes, output=output, again=again)
+
+
+@checkup_app.command("protect")
+def protect_command(
+    folder: Annotated[str, typer.Argument(metavar="FOLDER", help="Its whole path, D:\\Work.")],
+    undo: Annotated[bool, typer.Option("--undo", help="Open the folder again.")] = False,
+    yes: service_cli.YesOption = False,
+    output: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TABLE,
+) -> None:
+    """Have Windows itself let only programs it knows write into one more folder. It works before
+    the first file is lost, while Controlled folder access is on."""
+    if this_system() is not System.WINDOWS:
+        typer.echo("error: only Windows can keep a folder closed this way", err=True)
+        raise typer.Exit(ExitCode.USAGE)
+    chosen = folder.rstrip("\\")
+    fix = folders.parse(f"{folders.PREFIX}{chosen}")
+    if fix is None:
+        typer.echo("error: name a folder of yours by its whole path, such as D:\\Work", err=True)
+        raise typer.Exit(ExitCode.USAGE)
+    again = f'prohori checkup protect "{chosen}"' + ("" if undo else " --undo")
     make_fix(fix, undo=undo, yes=yes, output=output, again=again)
 
 

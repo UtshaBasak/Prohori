@@ -98,6 +98,7 @@ def hardened() -> dict[str, Any]:
             "dma": True,
             "sleep.sign_in": {"plugged_in": True, "battery": True},
             "wsl.limits": {"memory": "4GB", "processors": "2"},
+            "backup": {"file_history_days": 2, "onedrive": False},
             "user.is_admin": False,
             "doh.interfaces": 0,
             "audit.process_creation": True,

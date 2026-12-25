@@ -1104,6 +1104,17 @@ for path in sorted(p for p in pathlib.Path(sys.argv[1]).iterdir() if p.is_file()
         file.write(b"changed")
     time.sleep(0.05)
 """
+#: One file in nearly a second, so that nothing is a flood.
+SLOW = IN_PLACE.replace("time.sleep(0.05)", "time.sleep(0.8)")
+#: Leaves random files in the place of the dummy ones, in a folder without decoys.
+REPLACE = """
+import os, pathlib, sys, time
+for path in sorted(p for p in pathlib.Path(sys.argv[1]).iterdir() if p.is_file()):
+    path.with_name(path.name + ".new").write_bytes(os.urandom(6000))
+    path.unlink()
+    time.sleep(0.05)
+"""
+WAYS = {"in place": (IN_PLACE, "in-place"), "renames": (RENAME, "renamed"), "slow": (SLOW, "slow")}
 STARTER = "import subprocess, sys; subprocess.run(sys.argv[1:])"
 
 
@@ -1120,7 +1131,123 @@ def _own_programs(folder: Path) -> tuple[Path, dict[str, str]]:
     return program, {**os.environ, "PYTHONHOME": str(home)}
 
 
-@pytest.mark.parametrize("way", ["in place", "renames"])
+def test_a_program_that_leaves_random_files_is_frozen_without_any_decoy(
+    with_sysmon: Setup, tmp_path: Path
+) -> None:
+    """Step 83b: a dozen documents gone, and what lies in their place is random."""
+    import psutil
+
+    folder = Path.home() / f"prohori-replace-live-{os.getpid()}"
+    folder.mkdir()
+    mine = [folder / f"letter-{number:03d}.docx" for number in range(300)]
+    for path in mine:
+        path.write_text("dummy" * 900, encoding="utf-8")
+    script, starter = tmp_path / "work.py", tmp_path / "start.py"
+    script.write_text(REPLACE, encoding="utf-8")
+    starter.write_text(STARTER, encoding="utf-8")
+    program, needs = _own_programs(tmp_path / "work")
+    old_policy = (
+        DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
+        if DEFAULT_LAYOUT.policy_file.exists()
+        else None
+    )
+    policy = RANSOM_POLICY.replace("PRH-RANSOM-002", "PRH-RANSOM-005")
+    _reload(policy.replace("[suspend_process]", "[suspend_process_tree]"))
+    tree: list[psutil.Process] = []
+    helper: subprocess.Popen[bytes] | None = None
+    try:
+        time.sleep(3)
+        began = time.monotonic()
+        helper = subprocess.Popen([program, starter, program, script, str(folder)], env=needs)
+        tree = [psutil.Process(helper.pid)]
+
+        def still() -> bool:
+            tree[1:] = tree[0].children(recursive=True)
+            return len(tree) > 1 and all(p.status() == psutil.STATUS_STOPPED for p in tree)
+
+        try:
+            _wait_for(still, seconds=60)
+        except BaseException:
+            print("tree:", [(p.pid, p.name(), p.status()) for p in tree if p.is_running()])
+            for kind in ("alert", "action"):
+                rows = [r["data"] for r in _records(kind)][-3:]
+                print(kind, json.dumps(rows, default=str)[:2500])
+            raise
+        measured("replaced", time.monotonic() - began)
+        time.sleep(2)
+        lost = sum(not p.exists() for p in mine)
+        print(f"replaced before the freeze: {lost} of 300")
+        assert lost < 300
+    finally:
+        for process in reversed(tree):
+            with contextlib.suppress(psutil.Error):
+                process.kill()
+        if helper is not None:
+            helper.wait(timeout=30)
+        _reload(old_policy)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+ORDINARY = """
+import compileall, os, pathlib, shutil, subprocess, sys, time, zipfile, zlib
+root = pathlib.Path(sys.argv[1])
+end = time.monotonic() + float(sys.argv[2])
+turn = 0
+while time.monotonic() < end:
+    turn += 1
+    work = root / f"turn-{turn}"
+    work.mkdir()
+    # A photo program: every picture is written anew and the old one deleted.
+    for n in range(40):
+        (work / f"photo-{n}.jpg").write_bytes(b"\\xff\\xd8\\xff\\xe0" + os.urandom(20000))
+    for n in range(40):
+        (work / f"photo-{n}-small.jpg").write_bytes(b"\\xff\\xd8\\xff\\xe0" + os.urandom(5000))
+        (work / f"photo-{n}.jpg").unlink()
+    # An archive program that takes the originals away.
+    for n in range(60):
+        (work / f"note-{n}.txt").write_text("an ordinary note " * 200)
+    with zipfile.ZipFile(work / "notes.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(work.glob("note-*.txt")):
+            archive.write(path, path.name)
+            path.unlink()
+    # A build: sources are copied, compiled and thrown away.
+    shutil.copytree(pathlib.Path(zipfile.__file__).parent, work / "src")
+    compileall.compile_dir(work / "src", quiet=2)
+    shutil.rmtree(work / "src")
+    shutil.rmtree(work)
+print(turn)
+"""
+
+
+def test_ordinary_work_is_left_alone(with_sysmon: Setup, tmp_path: Path) -> None:
+    """Step 83b: photos written anew, archives, builds and clean-ups, for two minutes."""
+    folder = Path.home() / f"prohori-ordinary-live-{os.getpid()}"
+    folder.mkdir()
+    script = tmp_path / "ordinary.py"
+    script.write_text(ORDINARY, encoding="utf-8")
+
+    def told() -> list[dict[str, Any]]:
+        return [r["data"] for r in _records("alert") if "-RANSOM-" in r["data"]["rule"]]
+
+    before = len(told())
+    try:
+        done = subprocess.run(
+            [sys.executable, str(script), str(folder), "120"],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        print("turns of ordinary work:", done.stdout, done.stderr[-500:])
+        assert int(done.stdout) > 3
+        time.sleep(5)
+        # Whoever deletes a hundred pictures in a minute is told, as before (PRH-RANSOM-003).
+        new = [a for a in told()[before:] if a["rule"] != "PRH-RANSOM-003"]
+        assert new == []
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@pytest.mark.parametrize("way", list(WAYS))
 def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
     with_sysmon: Setup, tmp_path: Path, way: str
 ) -> None:
@@ -1138,7 +1265,7 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
     decoys.place(documents)
     lures = decoys.place_lures(decoys.lures(Path.home(), documents))
     script, starter = tmp_path / "work.py", tmp_path / "start.py"
-    script.write_text(IN_PLACE if way == "in place" else RENAME, encoding="utf-8")
+    script.write_text(WAYS[way][0], encoding="utf-8")
     starter.write_text(STARTER, encoding="utf-8")
     program, needs = _own_programs(tmp_path / "work")
     _fix(decoys.FIX_ID)
@@ -1171,7 +1298,7 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
                 print(kind, json.dumps(rows, default=str)[:2500])
             raise
         took = time.monotonic() - began
-        measured("in-place" if way == "in place" else "renamed", took)
+        measured(WAYS[way][1], took)
         time.sleep(2)
         changed = [p for p in mine if not p.exists() or p.read_text()[:5] != "dummy"]
         print(f"{way}: {took:.1f} s, {len(tree)} processes, {len(changed)} of 200 files changed")

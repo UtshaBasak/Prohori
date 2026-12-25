@@ -22,6 +22,7 @@ import contextlib
 import json
 import os
 import re
+import subprocess
 import sys
 import winreg
 from datetime import UTC, datetime
@@ -49,7 +50,13 @@ from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.endpoint.sensors.winevent import WinEventSource, WinProbe
-from prohori.endpoint.service import acl, extensionwatch, screen_windows, startupwatch
+from prohori.endpoint.service import (
+    acl,
+    extensionwatch,
+    screen_windows,
+    shadowwatch,
+    startupwatch,
+)
 from prohori.endpoint.service.agentwatch import Profile, Reading, read_profile
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import (
@@ -194,6 +201,27 @@ def find_decoys() -> dict[str, decoys.Kind]:
     return decoys.find(Path(profile.home), folders)
 
 
+_SHADOWS = "Get-CimInstance Win32_ShadowCopy | ForEach-Object { $_.ID }"
+
+
+def read_shadows() -> list[str] | None:
+    """The ids of Windows' shadow copies (read-only), ``None`` when Windows could not be asked."""
+    program = Path(win32api.GetSystemDirectory()) / "WindowsPowerShell/v1.0/powershell.exe"
+    done = subprocess.run(  # noqa: S603 - Windows' own PowerShell, a fixed command
+        [
+            str(program),
+            *("-NoProfile", "-NonInteractive", "-Command"),
+            f"$ErrorActionPreference = 'Stop'; {_SHADOWS}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    return shadowwatch.ids_in(done.stdout) if done.returncode == 0 else None
+
+
 def read_senses() -> list[senses.Use]:
     """Who used the camera and microphone, for the installing user (read-only)."""
     profile = installing_profile()
@@ -242,6 +270,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             devices=devices.read,
             startup_signature=provenance.check_signature,
             decoys=find_decoys,
+            shadows=read_shadows,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
             screen=screen_windows.for_user(installing_user()),
         )
