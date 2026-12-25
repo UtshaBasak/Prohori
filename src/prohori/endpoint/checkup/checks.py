@@ -13,7 +13,7 @@ updates). A protection that is off by default and could get in the way (Controll
 Access, network protection) is **weak** when off, and its advice says what it may break.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from prohori.endpoint.checkup.check import Check, Outcome
@@ -72,6 +72,8 @@ REG_AUTORUN_OFF = (HKLM + _EXPLORER_POLICY + "\\NoAutorun", HKCU + _EXPLORER_POL
 REG_DOH_POLICY = _SERVICES + "\\Dnscache\\Parameters\\DoHPolicy"
 #: How long after sleep Windows asks for the sign-in, on PCs with Modern Standby.
 REG_DELAY_LOCK = HKCU + "Control Panel\\Desktop\\DelayLockInterval"
+#: Set while this user has a Linux of WSL, which Docker Desktop runs in too.
+REG_WSL = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\DefaultDistribution"
 REG_SECURITY_LOG_SIZE = _SERVICES + "\\EventLog\\Security\\MaxSize"
 
 #: The attack surface reduction rules Microsoft calls "standard protection": they rarely get in
@@ -698,6 +700,23 @@ def _autorun(facts: Facts) -> Outcome:
     return Status.WEAK, "on for some kinds of drive (the Windows default)", ""
 
 
+def _container_limits(facts: Facts) -> Outcome:
+    """What containers and Linux on this PC may take: WSL's own settings, which hold for Docker
+    Desktop as well."""
+    used, limits = facts.reg(REG_WSL), facts.get("wsl.limits")
+    blocked = unreadable(used, limits)
+    if blocked is not None:
+        return blocked
+    if not used:
+        return Status.NOT_APPLICABLE, "no Linux (WSL) and no containers for this user", ""
+    named = limits if isinstance(limits, Mapping) else {}
+    if named.get("memory") and named.get("processors"):
+        state = f"at most {named['memory']} of memory and {named['processors']} processors"
+        return Status.OK, state, ""
+    missing = [name for name in ("memory", "processors") if not named.get(name)]
+    return Status.WEAK, f"no limit of your own for {' and '.join(missing)}", ""
+
+
 def _security_log(facts: Facts) -> Outcome:
     value = facts.reg(REG_SECURITY_LOG_SIZE)
     blocked = unreadable(value)
@@ -1046,6 +1065,20 @@ CHECKS: tuple[Check, ...] = (
         "Set Turn off Autoplay to All drives in Group Policy, or its registry value.",
         _autorun,
         (*REG_AUTORUN_TYPES, *REG_AUTORUN_OFF),
+    ),
+    Check(
+        "container-limits",
+        Area.DEVICE,
+        "Limits for containers",
+        Risk.LOW,
+        "A container or Linux program that runs wild, or mines for a stranger, can otherwise take "
+        "half of the memory and every processor. Docker and WSL have limits of their own; those of "
+        "Prohori see only the one program they all run in.",
+        "Write the file .wslconfig in your profile folder with [wsl2], memory=4GB and "
+        "processors=2 (as much as you want to give), then run wsl --shutdown. A single container: "
+        "docker run --memory 1g --cpus 1.",
+        _container_limits,
+        (REG_WSL,),
     ),
     Check(
         "security-log-size",

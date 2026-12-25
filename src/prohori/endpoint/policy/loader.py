@@ -175,6 +175,9 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_packages_online=top.guard.packages.online,
         guard_links_mode=top.guard.links.mode,
         guard_links_allow=top.guard.links.allow,
+        guard_budget_changes=top.guard.budget.changes,
+        guard_budget_tokens=top.guard.budget.tokens,
+        audit_copy=top.audit.copy_to,
         vault=VaultSettings(
             folders=top.vault.folders,
             every=parse_duration(top.vault.every),

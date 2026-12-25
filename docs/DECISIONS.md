@@ -5955,3 +5955,21 @@ wrote the right YAML. Nobody the project is made for does.
 
 **Consequences.** `protect` will freeze an honest program now and then: how often is not known, since nobody but the test machines ran it yet. What it freezes stands
 still until somebody lets it go.
+
+## ADR-0158: Limits for agents, and a second place for the log's state (step 81, part B)
+
+**Context.** Two promises were written down and not kept: a budget for guarded agents, and a copy of the audit log's checkpoints on another disk. The copy went to a
+folder beside the log, which whoever deletes the one can delete too.
+
+**Decision.**
+
+- **Tokens, not money.** Prices change with models and months, and a wrong sum is worse than none. The numbers come from Claude Code's own record, from where the last
+  look ended, at most 8 MB in one call of the hook.
+- **Over the tokens every call is refused, over the changes only changing ones.** An agent that may still read goes on spending.
+- **`guard resume` gives as much again,** not without end. It is the user's word at a terminal, as for every pause.
+- **The second folder must exist and may be missing.** A stick is not always there. The service creates nothing on a disk it does not know.
+- **No links on the way, and a new file each time.** The service writes as SYSTEM into a folder that users may change; a link there could lead it to a file
+  of Windows. What it writes is the small signed state and nothing else.
+
+**Consequences.** An agent that can change its own record could lower its count; the record lies in Claude Code's folder, which the guard watches only in part. Whoever controls
+the PC while the stick is in it can change that copy as well: take it out.

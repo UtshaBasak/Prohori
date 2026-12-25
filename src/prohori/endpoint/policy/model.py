@@ -406,6 +406,15 @@ class LinksDocument(BaseModel):
     allow: Annotated[tuple[_Host, ...], Field(max_length=500)] = ()
 
 
+class BudgetDocument(BaseModel):
+    """``guard.budget``: what one agent session may use before it is paused (step 81b)."""
+
+    model_config = _CONFIG
+
+    changes: Annotated[int, Field(ge=1, le=1_000_000)] | None = None
+    tokens: Annotated[int, Field(ge=1000, le=10_000_000_000)] | None = None
+
+
 class GuardDocument(BaseModel):
     """``guard``: the AI-agent guard's limits (steps 48 to 50)."""
 
@@ -420,6 +429,7 @@ class GuardDocument(BaseModel):
     boundary: BoundaryDocument = BoundaryDocument()
     packages: PackagesDocument = PackagesDocument()
     links: LinksDocument = LinksDocument()
+    budget: BudgetDocument = BudgetDocument()
 
 
 def _vault_folder(value: str) -> str:
@@ -445,6 +455,20 @@ class VaultDocument(BaseModel):
     keep_days: Annotated[int, Field(ge=1, le=365)] = 14
     max_total_gb: Annotated[int, Field(ge=1, le=1000)] = 5
     max_file_mb: Annotated[int, Field(ge=1, le=10_000)] = 100
+
+
+def _copy_folder(value: str) -> str:
+    if value.startswith("/") and len(value) > 1 and ".." not in value.split("/"):
+        return value.rstrip("/")
+    return _vault_folder(value)
+
+
+class AuditDocument(BaseModel):
+    """``audit``: a second folder for the signed state of the audit log (step 81b)."""
+
+    model_config = _CONFIG
+
+    copy_to: Annotated[str, Field(max_length=260), AfterValidator(_copy_folder)] | None = None
 
 
 class MessagesDocument(BaseModel):
@@ -496,6 +520,7 @@ class TopDocument(BaseModel):
     guard: GuardDocument = GuardDocument()
     vault: VaultDocument = VaultDocument()
     messages: MessagesDocument = MessagesDocument()
+    audit: AuditDocument = AuditDocument()
 
 
 # ---------------------------------------------------------------- compiled policy
@@ -592,8 +617,11 @@ class Policy:
     guard_packages_online: bool = False
     guard_links_mode: str = "ask"
     guard_links_allow: tuple[str, ...] = ()
+    guard_budget_changes: int | None = None
+    guard_budget_tokens: int | None = None
     vault: VaultSettings = field(default_factory=VaultSettings)
     messages: MessageSettings = MessageSettings()
+    audit_copy: str | None = None
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

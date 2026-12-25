@@ -316,6 +316,7 @@ prohori service start
 prohori service stop [--yes]
 prohori service uninstall [--remove-data] [--yes]
 prohori service sysmon [--install] [--yes] [-f table|json]
+prohori service look-now                                        # take the regular looks at once
 prohori service test-message                                    # one message on every way there is
 ```
 
@@ -361,7 +362,7 @@ prohori checkup fix --undo ID [--yes]
 prohori checkup fix --list [-f table|json]
 ```
 
-Reads the protections of this PC: 31 on Windows (antivirus, apps and browsing, firewall and network, device
+Reads the protections of this PC: 32 on Windows (antivirus, apps and browsing, firewall and network, device
 security, updates and accounts, remote access, logging), 18 on Linux and 9 on macOS
 ([the list](ENDPOINT.md#the-checkup-on-linux-and-macos)), and gives each a status (OK, weak, at
 risk, needs admin, unknown, N/A), a short state and, for those that need attention, why it

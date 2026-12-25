@@ -110,6 +110,9 @@ class GuardSettings:
     #: Sites that imitate a known one (step 59b): ``off`` or ``ask``, and sites that are fine.
     links_mode: str = "ask"
     links_allow: tuple[str, ...] = ()
+    #: What one session may use before it is paused (step 81b); ``None``: no limit.
+    budget_changes: int | None = None
+    budget_tokens: int | None = None
 
 
 DEFAULT_SETTINGS = GuardSettings()
