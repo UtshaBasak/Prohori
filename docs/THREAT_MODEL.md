@@ -4,7 +4,7 @@ What Prohori protects, who might attack it, how, and what stops them. Every cont
 exists in the code, with the file it lives in. The residual risks are the ones the other
 documents already admit. To report a problem, see [SECURITY.md](../SECURITY.md).
 
-Reviewed for v1.10.0 on 2026-12-25.
+Reviewed for v1.11.0 on 2026-12-25.
 
 ## Contents
 
@@ -177,6 +177,11 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | A program changes the downloaded blocklists in the user's folder | A list only ever adds an alert; no other rule depends on it; size is limited and links are refused (`endpoint/service/listwatch.py`) |
 | A check gives away what it asks about | `outdated` names no program in its one request, `password check` sends five characters of a fingerprint, `secrets scan` never shows a value, and none of the first two asks anybody without being told to (`endpoint/holes.py`, `endpoint/leaks.py`) |
 | Watching the keyboard becomes the keylogger it warns of | Windows' reports hold no key; Prohori sets no hook and asks only for that one kind of report (`endpoint/keys.py`) |
+| A program of the user approves an MCP server's change by itself | The service keeps a fingerprint of what was approved; changing it needs an administrator (`endpoint/service/mcpseals.py`) |
+| A link in a home folder leads the service, which is root on Linux, to another file | Each folder on the way is opened from the one before, never through a link; files are replaced in one step with owner and rights kept (`endpoint/os/linux.py`) |
+| The service names, freezes or blocks the wrong program because numbers differ | On Linux it opens one connection of its own and compares; in WSL and containers the channel stays off (`endpoint/sensors/linux_network.py`) |
+| A path or name becomes a command of the firewall | Groups are named by a fingerprint, comments are checked letter by letter, everything else goes in as JSON (`endpoint/os/cages.py`) |
+| Somebody changes the code that runs as root on Linux or a Mac | Every file and folder of the Python environment has to belong to root; checked at the install and at every start (`endpoint/service/linux.py`) |
 | Prohori itself is ended, blinded or loosened | The next start tells that the service was ended, a silent log is told after 30 seconds, and a policy that lets more through is told when it is read (`endpoint/service/selfwatch.py`) |
 | A file with the records of a PC gets into wrong hands | Files for `prohori team` are encrypted and signed, and hold code words instead of names (`team/`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |

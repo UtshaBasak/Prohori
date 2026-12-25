@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-25
+
+Agents, Linux and Macs. AI coding agents and the MCP servers they use are held closer; Linux gets most of what Windows has; and a Mac gets a small service of its own.
+
+### Highlights
+
+- **Your AI agents** (ADR-0174 to ADR-0178): hidden orders are recognised by what they do, MCP servers are sealed by the service, packages of Rust and Go are checked as well, `prohori agents fix` repairs more of an
+  agent's settings, and `prohori drill agents` tries every way in. On a new held-out set the guard stops 31 of 60 attacks (before 20) and refuses no ordinary work.
+- **Linux** (ADR-0179 to ADR-0183): the service sees what starts by itself, keys, accounts, changed documents, and which program connects to whom. It can switch entries off, cut one program off the network, and
+  notices ransomware. `prohori check-pc` and `prohori help-me` answer there too.
+- **Macs** (ADR-0185): a small service watches program starts, sign-ins and what starts by itself, once you allow it in System Settings. It tells more than it can stop.
+- **One report for a mixed office** (ADR-0184): `prohori team` reads Windows, Linux and Macs together.
+
+3 new detection rules, 158 in all; the new ones are experimental. On Linux, install the service again to get everything: `sudo /opt/prohori/bin/prohori service uninstall`, then `service install`. The
+data stay.
+
 ### Added
 
 - **`prohori agents fix` can do more** (ADR-0175): have an agent ask again, take entries that allow anything out of an allow-list, keep other users from changing agent files, and pin a server from a git
@@ -1866,7 +1882,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/UtshaBasak/Prohori/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/UtshaBasak/Prohori/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/UtshaBasak/Prohori/compare/v1.7.0...v1.8.0
