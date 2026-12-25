@@ -108,8 +108,9 @@ def run_admin(executable: Path, args: list[str]) -> int:
         from prohori.endpoint.service import elevate
 
         if elevate.is_elevated() and os.environ.get(ALWAYS_PROMPT) != "1":
-            from prohori.endpoint.service import installer
+            from prohori.endpoint.service import acl, installer
 
+            acl.own_as_administrators()  # what these steps write must count as an administrator's
             return admin.run(args[1:], installer.SystemControl(), report=_to_stderr)
         return elevate.relaunch(executable, args)
     elif sys.platform == "linux":

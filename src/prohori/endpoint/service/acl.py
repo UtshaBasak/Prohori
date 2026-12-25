@@ -56,6 +56,25 @@ def enable_privileges() -> None:
     win32security.AdjustTokenPrivileges(token, False, wanted)  # type: ignore[arg-type]
 
 
+def own_as_administrators() -> bool:
+    """Let Administrators own what this process creates from now on; whether that worked.
+
+    Windows does so for an administrator's programs by itself, but a program started from Git
+    Bash or Cygwin creates files that belong to the user, and :func:`reset_children` deletes
+    those: the installer once removed its own fresh copy that way. Without administrator rights
+    nothing changes.
+    """
+    token = win32security.OpenProcessToken(
+        win32api.GetCurrentProcess(),
+        win32security.TOKEN_ADJUST_DEFAULT | win32security.TOKEN_QUERY,
+    )
+    try:
+        win32security.SetTokenInformation(token, win32security.TokenOwner, _administrators())
+    except win32security.error:
+        return False
+    return True
+
+
 def is_link(path: Path) -> bool:
     """A junction, symbolic link or other reparse point (never followed)."""
     try:

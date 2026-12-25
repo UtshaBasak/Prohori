@@ -35,6 +35,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - **The service kept every event in memory** for as long as it ran, about 1.2 KB each: on a busy PC more than 100 MB a day, in every version since 1.3.0. It now keeps the last 100,000 names of events and nothing else.
+- **On Windows, `service install` from a Git Bash with administrator rights deleted its own fresh copy** and left a service that could not start. New files now belong to the administrators, and the
+  installer checks its copy before it creates the service.
 - Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
 - `prohori guard exec` says that a program could not be started instead of ending with an error of Python.
 - On a Mac, `service uninstall --remove-data` also removes the service's log file and its empty folder in `/var/run`.
