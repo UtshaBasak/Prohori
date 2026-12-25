@@ -65,6 +65,9 @@ PIPE_NAME = r"\\.\pipe\prohori-service-v1"
 INSTALL_DIR = DEFAULT_LAYOUT.install_dir
 DEFAULT_INSTANCES = 4
 DEFAULT_TIMEOUT_MS = 5000
+#: How long a command waits for the answer. Letting go of many programs takes a while, since each
+#: rule of the firewall is a PowerShell of its own.
+ANSWER_TIMEOUT_MS = 180_000
 BUFFER_BYTES = 64 * 1024
 
 _FIRST_PIPE_INSTANCE = 0x00080000
@@ -110,8 +113,8 @@ def _event() -> Handle:
 
 
 class _OverlappedChannel:
-    """A server-side pipe handle with one deadline for reading a request, however many pieces it
-    comes in, and one for each piece of the answer."""
+    """A pipe handle with one deadline for reading what the other side says, however many pieces it
+    comes in, and one for each piece that is written."""
 
     def __init__(self, handle: Handle, timeout_ms: int) -> None:
         self.handle = handle
@@ -124,7 +127,7 @@ class _OverlappedChannel:
         done = win32event.WaitForSingleObject(overlapped.hEvent, wait)
         if done != win32event.WAIT_OBJECT_0:
             win32file.CancelIo(self.handle)
-            msg = "the client was too slow"
+            msg = "the other side was too slow"
             raise TimeoutError(msg)
         return int(win32file.GetOverlappedResult(self.handle, overlapped, False))
 
@@ -276,7 +279,10 @@ class PipeServer:
                 header = read_exact(channel, HEADER.size)
                 caller = caller_of(handle)
                 serve_one(_Prefixed(header, channel), caller, self._locked)
-                win32file.FlushFileBuffers(handle)
+                # Not FlushFileBuffers: it waits for ever for a client that does not read, and a
+                # few of those made the service deaf. A client that has its answer hangs up.
+                channel.until = time.monotonic() + self.timeout_ms / 1000
+                channel.read(1)
             except Exception:  # noqa: S110 - whatever one client sends, the next one is served
                 pass
             finally:
@@ -334,23 +340,6 @@ def installed_server(pid: int) -> None:
         raise UntrustedServerError(problem)
 
 
-class _SyncChannel:
-    def __init__(self, handle: Handle) -> None:
-        self.handle = handle
-
-    def read(self, size: int) -> bytes:
-        try:
-            _code, data = win32file.ReadFile(self.handle, min(size, BUFFER_BYTES))
-        except pywintypes.error as error:
-            if error.winerror == winerror.ERROR_BROKEN_PIPE:
-                return b""
-            raise
-        return bytes(data)
-
-    def write(self, data: bytes) -> None:
-        win32file.WriteFile(self.handle, data)
-
-
 class PipeClient:
     """Sends requests to the service; checks the server before sending anything."""
 
@@ -360,6 +349,7 @@ class PipeClient:
         *,
         verify: Callable[[int], None] = installed_server,
         timeout_ms: int = DEFAULT_TIMEOUT_MS,
+        answer_ms: int = ANSWER_TIMEOUT_MS,
     ) -> None:
         if name == PIPE_NAME and PRODUCTION_PIPE_BLOCKED:
             msg = "tests may not talk to the installed Prohori service"
@@ -367,6 +357,7 @@ class PipeClient:
         self.name = name
         self.verify = verify
         self.timeout_ms = timeout_ms
+        self.answer_ms = answer_ms
 
     def _open(self) -> Handle:
         for _attempt in range(2):
@@ -377,7 +368,7 @@ class PipeClient:
                     0,
                     None,
                     win32file.OPEN_EXISTING,
-                    _SQOS_PRESENT | _IDENTIFICATION,
+                    _SQOS_PRESENT | _IDENTIFICATION | win32file.FILE_FLAG_OVERLAPPED,
                     None,
                 )
             except pywintypes.error as error:
@@ -395,7 +386,10 @@ class PipeClient:
         handle = self._open()
         try:
             self.verify(int(win32pipe.GetNamedPipeServerProcessId(handle)))
-            return call(_SyncChannel(handle), new_request(cmd, **args))
+            return call(_OverlappedChannel(handle, self.answer_ms), new_request(cmd, **args))
+        except TimeoutError:
+            msg = "the Prohori service does not answer; it may be busy, so try again"
+            raise ServiceUnavailableError(msg) from None
         finally:
             win32api.CloseHandle(handle)
 

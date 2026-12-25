@@ -95,6 +95,8 @@ No new detection rules; it stays at 158. To get the fixes of the service on Wind
 - **Malware could not be held if it took the name of a part of Windows,** such as `svchost.exe`, wherever it lay. The name protects a program only where Windows keeps it.
 - **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Prohori asks now, also about a program that
   may read a browser's memory: ordinary work showed that honest programs do both. What leaves scrambled files behind is still held at once.
+- **Four programs that asked the service on Windows something and never read the answer** made it deaf for every command, `prohori respond undo` too. They are hung up on after five seconds now,
+  and a command that gets no answer says so after three minutes instead of waiting for ever.
 - **A program started by the short name of its folder** (`RUNNER~1`) was never held: the alert wrote the name out, the list of running programs did not, and so it passed for another program.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.
 - `prohori checkup protect` takes a folder written with `/` as well.
