@@ -1147,6 +1147,8 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
         if DEFAULT_LAYOUT.policy_file.exists()
         else None
     )
+    # The test before deleted its decoys; heard of late, that would freeze the tests themselves.
+    time.sleep(8)
     _reload(RANSOM_POLICY.replace("[suspend_process]", "[suspend_process_tree]"))
     tree: list[psutil.Process] = []
     helper: subprocess.Popen[bytes] | None = None
