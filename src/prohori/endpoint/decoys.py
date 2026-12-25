@@ -223,6 +223,13 @@ def _write(target: Path, data: bytes) -> None:
         draft.unlink(missing_ok=True)
 
 
+def _take_away(path: Path) -> None:
+    """Under another name first: the service knows it, so that this is no alarm (on Linux)."""
+    draft = path.with_name(f".{secrets.token_hex(6)}.tmp")
+    path.rename(draft)
+    draft.unlink()
+
+
 def remove(folder: Path) -> tuple[list[Path], list[Path]]:
     """Take the untouched decoys out of ``folder``: the removed ones, and the changed ones, which
     stay, because they may be evidence or somebody's file."""
@@ -235,9 +242,7 @@ def remove(folder: Path) -> tuple[list[Path], list[Path]]:
         if found is State.CHANGED:
             kept.append(path)
         elif found is State.INTACT:
-            draft = folder / f".{secrets.token_hex(6)}.tmp"
-            path.rename(draft)
-            draft.unlink()
+            _take_away(path)
             removed.append(path)
     _leave_out(folder, take=[path.name for path in removed])
     return removed, kept
@@ -250,7 +255,7 @@ def remove_lures(paths: Iterable[Path]) -> tuple[list[Path], list[Path]]:
     for path in paths:
         found = lure_state(path)
         if found is State.INTACT:
-            path.unlink()
+            _take_away(path)
             removed.append(path)
         elif found is State.CHANGED:
             kept.append(path)

@@ -110,13 +110,17 @@ def read_messages(data: bytes) -> Iterator[Told]:
 class Kernel(Protocol):
     """The calls of the kernel that are used; replaced in the tests."""
 
-    def mark(self, path: str, mask: int, *, folder: bool) -> None: ...
+    def mark(self, path: str, mask: int, *, folder: bool) -> None:
+        """Have the kernel tell what happens to a file, or in a folder."""
 
-    def handle(self, path: str) -> bytes: ...
+    def handle(self, path: str) -> bytes:
+        """What the kernel calls a folder in its messages."""
 
-    def read(self, timeout: float) -> bytes: ...
+    def read(self, timeout: float) -> bytes:
+        """The messages that wait; ``b""`` when none came."""
 
-    def close(self) -> None: ...
+    def close(self) -> None:
+        """End it, with every mark."""
 
 
 @dataclass(frozen=True)
