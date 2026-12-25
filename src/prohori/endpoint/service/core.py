@@ -71,6 +71,7 @@ from prohori.endpoint.drivers import Driver
 from prohori.endpoint.extensions.block import find_fix
 from prohori.endpoint.guard.hook import settings_from_policy
 from prohori.endpoint.guard.record import problem as agent_record_problem
+from prohori.endpoint.journal import Journal as DriveJournal
 from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.netstate import NetState
@@ -119,6 +120,7 @@ from prohori.endpoint.service.decoywatch import DecoyWatch
 from prohori.endpoint.service.devicewatch import DeviceWatch
 from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.driverwatch import DriverWatch
+from prohori.endpoint.service.drivewatch import DriveReader, DriveWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.loadwatch import LoadWatch
@@ -136,6 +138,7 @@ from prohori.endpoint.service.protocol import (
 from prohori.endpoint.service.quotawatch import QuotaWatch
 from prohori.endpoint.service.remote import Remote
 from prohori.endpoint.service.remotewatch import RemoteWatch
+from prohori.endpoint.service.renamewatch import RenameWatch
 from prohori.endpoint.service.scramblewatch import ScrambleWatch
 from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.endpoint.service.sensewatch import SenseWatch
@@ -274,6 +277,9 @@ class ServiceCore:
         shadows: ShadowReader | None = None,
         pasted: Callable[[], Mapping[str, str]] | None = None,
         windows_names: Callable[[], Collection[str]] | None = None,
+        drives: DriveReader | None = None,
+        journal: DriveJournal | None = None,
+        written: Callable[[], Mapping[str, int]] = dict,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -420,6 +426,17 @@ class ServiceCore:
         if windows_names is not None and programs is not None:
             self.load_watch = LoadWatch(
                 windows_names, programs.signature, machine.now, self._parent_of
+            )
+        #: Sticks and disk images, and documents renamed in great numbers (step 85b).
+        self.drive_watch: DriveWatch | None = None
+        if drives is not None and programs is not None:
+            self.drive_watch = DriveWatch(
+                drives.letters, drives.read, programs.signature, machine.now
+            )
+        self.rename_watch: RenameWatch | None = None
+        if journal is not None:
+            self.rename_watch = RenameWatch(
+                journal, self.feed, self.lock, machine.now, written=written
             )
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
@@ -735,6 +752,8 @@ class ServiceCore:
             self.feed(typed)
         if self.blocked_log is not None and (blocked := self.blocked_log.poll()):
             self.feed(blocked)
+        if self.rename_watch is not None:
+            self.rename_watch.tick(now)
         if self.decoy_watch is not None:
             self.decoy_watch.tick(now)
         if self.checkups is not None:
@@ -808,6 +827,8 @@ class ServiceCore:
     def on_stop(self, reason: str) -> None:
         """The service is stopping (a user stop, a shutdown or a restart)."""
         self._stopped = True
+        if self.rename_watch is not None:
+            self.rename_watch.stop()
         for runs in self._looks:
             runs.stop()
         if self.agent_firewall is not None:
@@ -848,6 +869,8 @@ class ServiceCore:
         events = self.remote_watch.feed(events)
         if self.load_watch is not None:
             events = self.load_watch.feed(events)
+        if self.drive_watch is not None:
+            events = self.drive_watch.feed(events)
         self.stories.observe(events)
         self.scramble_watch.observe(events)
         alerted = False

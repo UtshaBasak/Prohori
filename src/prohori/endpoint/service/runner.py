@@ -34,6 +34,7 @@ from prohori.endpoint.checkup.fixes import Hardener, Verify
 from prohori.endpoint.decoys import Kind as DecoyKind
 from prohori.endpoint.devices import DeviceState
 from prohori.endpoint.drivers import Driver
+from prohori.endpoint.journal import Journal
 from prohori.endpoint.netstate import NetState
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.os.provenance import Signature
@@ -42,6 +43,7 @@ from prohori.endpoint.sensors.firewalllog import BlockedLog
 from prohori.endpoint.service.agentwatch import Reading
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.downloads import Programs
+from prohori.endpoint.service.drivewatch import DriveReader
 from prohori.endpoint.service.extensionwatch import Look
 from prohori.endpoint.service.layout import Layout
 from prohori.endpoint.service.messages import Show
@@ -236,6 +238,9 @@ def open_core(
     shadows: ShadowReader | None = None,
     pasted: Callable[[], Mapping[str, str]] | None = None,
     windows_names: Callable[[], Collection[str]] | None = None,
+    drives: DriveReader | None = None,
+    journal: Journal | None = None,
+    written: Callable[[], Mapping[str, int]] = dict,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -280,6 +285,9 @@ def open_core(
             shadows=shadows,
             pasted=pasted,
             windows_names=windows_names,
+            drives=drives,
+            journal=journal,
+            written=written,
             notify_file=layout.notify_file,
         )
     except BaseException:

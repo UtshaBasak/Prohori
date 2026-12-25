@@ -6093,3 +6093,20 @@ instead of its files, so that the rule for the files does not see them.
 
 **Consequences.** A program with a stolen signature that reads a browser's memory is not told. The same program and library are told again after ten minutes. On the developer's
 PC there is no Sysmon, so how often the two rules speak falsely in daily use is not known.
+
+## ADR-0165: Drives, and the drive's own journal (step 85, part B)
+
+**Context.** Malware still travels on sticks, and comes in disk images attached to mails. Prohori did not know what kind of drive a letter is. And much ransomware writes over a document in place and
+then renames it: nothing is deleted, Sysmon has no event for a rename, and a decoy may be the last file it comes to.
+
+**Decision.**
+
+- **Ask for the bus, not only for the type.** Windows calls many disks on a USB cable "fixed". What hangs on USB, SD or FireWire counts as a stick, what Windows makes of a file as an image.
+- **Only what nobody vouches for.** Signed programs on sticks are ordinary. Scripts have no signature worth the name, so those started from a stick with a program of Windows are told.
+- **Images of the PC itself are left alone:** those mounted when the service starts.
+- **NTFS writes down every rename.** Reading that journal costs next to nothing (under a millisecond a second in a quiet time), needs no driver and no Sysmon, and nothing on the PC is changed for it.
+- **Strange endings raise the question, random content answers it,** as with deletions (ADR-0161). So renaming many files is not told.
+- **No program is frozen by guess.** The journal names none. The alert says who wrote most to the disk just then, as a hint to a person, and no playbook acts on it.
+
+**Consequences.** Without Sysmon and decoys this alert says that something goes on, not what does it. Only the drive of Windows is watched. An encryptor that leaves names and beginnings of the files as
+they are is not told by this.

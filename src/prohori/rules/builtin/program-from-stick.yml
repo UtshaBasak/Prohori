@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-006
+title: A program was started from a stick or a disk image
+status: experimental
+severity: medium
+description: >-
+  A program that nobody vouches for was started from a stick, card, USB disk or mounted disk image,
+  or a script on one was started with a program of Windows. Found sticks and images in mails bring
+  malware this way.
+author: Prohori
+tags: [attack.initial_access, attack.t1091, attack.execution, attack.t1204.002]
+logsource: {category: process}
+names_process: true
+detection:
+  started:
+    event.action: process.created
+    extra.from_drive|exists: true
+  condition: started
+falsepositives:
+  - Small tools you carry on a stick yourself
+response: runbooks/program-from-stick.md

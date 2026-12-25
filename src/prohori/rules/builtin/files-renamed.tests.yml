@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up names.
+rule: PRH-RANSOM-007
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: prohori
+  event.category: file
+  event.action: prohori.files.renamed
+  file.path: 'C:\Users\me\Documents\letter.docx.locked'
+  host: ws01.corp.example
+cases:
+  - name: the service's finding alerts and names a file
+    expect: {alerts: 1, entities: [{file.path: 'C:\Users\me\Documents\letter.docx.locked'}]}
+    events:
+      - {extra.renamed: 14, extra.random: 11}
+
+  - name: a single file does not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: file.created}

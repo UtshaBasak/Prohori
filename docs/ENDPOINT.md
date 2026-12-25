@@ -2791,6 +2791,10 @@ Sysmon with Prohori's configuration, so run `prohori service sysmon --install` a
 - **Many deleted originals.** One program that deletes 100 documents or pictures within a minute is PRH-RANSOM-003 (high).
 - **Vanished shadow copies.** The service looks every 15 minutes which older versions Windows keeps. When there were some and now there are none, that is
   PRH-RANSOM-006 (high), in whatever way they were removed.
+- **Documents with strange endings** (from 1.10, ADR-0165). Much ransomware writes over a document in place and then renames it, so that nothing is deleted. The drive itself keeps a journal
+  of renames. When a dozen documents got an ending within a minute that belongs to no document, the newest files there are looked at in the same way, and if most are unreadable that is
+  PRH-RANSOM-007 (critical). The journal does not say which program it was, so none can be frozen by this alert; the one that wrote most to the disk just then is named as a hint. Only the
+  drive Windows is on is watched.
 
 To freeze such a program, and what belongs to it (the level `protect` of the [ready-made policies](#ready-made-policies) does):
 
@@ -3080,6 +3084,15 @@ PRH-DRV-001 tells when a driver without a signature was loaded; these rules need
 - **Missed:** a driver that was there before Prohori, one that hides itself from Windows' list, and, until the service starts again, a
   file replaced with the same size and times.
 - **Prohori removes no driver.** Taking away the wrong one can keep the PC from starting.
+
+## Programs on sticks and disk images
+
+From 1.10 (ADR-0165) the service knows which drive letters are sticks, cards, USB disks and mounted images (`.iso`, `.vhd`):
+
+- **PRH-SPREAD-006** (medium): a program without a trusted signature was started from one, or a script there was started with a program of Windows. The signed installer of a printer is not told.
+- **PRH-SPREAD-007** (high, needs Sysmon): a program without a trusted signature, or a script, puts programs or shortcuts onto a stick. What you copy in Explorer or in a terminal is not told.
+- Images that were mounted when the service started belong to the PC and are not told, such as a drive for developers that Windows keeps in a file.
+- **Not tried with a real stick:** GitHub's machines have none. The live test uses a mounted image; sticks are tested with made-up drives.
 
 ## What is plugged in
 

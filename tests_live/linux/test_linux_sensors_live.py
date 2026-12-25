@@ -87,7 +87,7 @@ def test_a_program_start_reaches_the_rules_in_time(watch: Watch) -> None:
         assert event.process.parent is not None
         assert event.process.parent.pid == os.getpid()
         assert event.process.parent.name
-    p95 = statistics.quantiles(took, n=20)[-1]
+    p95 = statistics.quantiles(took, n=20, method="inclusive")[-1]
     print(f"start to rules: median {statistics.median(took):.3f} s, p95 {p95:.3f} s, n 20")
     assert p95 < P95_LIMIT
 

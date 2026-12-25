@@ -47,6 +47,8 @@ DRILLS = {
     "renamed": Drill("S1.3", "Program that renames and changes files", "whole tree frozen", 10),
     "slow": Drill("S1.3", "The same, one file a second", "whole tree frozen", 10),
     "replaced": Drill("S1.3", "Program that leaves random files", "whole tree frozen", 10),
+    "strange-endings": Drill("S1.3", "Program that encrypts in place and renames", "alerted", 10),
+    "from-image": Drill("S1.2", "Unsigned program started from a disk image", "alerted", 5),
     "false-passwords": Drill("S5.1", "Program that opens false passwords", "alerted", 5),
     "side-loaded": Drill("S1.10", "Library put under an honest program", "alerted", 5),
     "browser-memory": Drill("S1.5", "Program that may read a browser's memory", "alerted", 5),

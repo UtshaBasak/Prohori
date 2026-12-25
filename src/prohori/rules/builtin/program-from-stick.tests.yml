@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up programs. The service adds extra.from_drive.
+rule: PRH-SPREAD-006
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.created
+  process.name: holiday.exe
+  process.executable: 'E:\holiday.exe'
+  host: ws01.corp.example
+cases:
+  - name: a tagged start alerts and names the program
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: holiday.exe}]}
+    events:
+      - {process.pid: 4242, extra.from_drive: 'a stick, card or USB disk'}
+
+  - name: a start the service did not tag does not alert
+    expect: {alerts: 0}
+    events:
+      - {process.executable: 'E:\setup.exe'}

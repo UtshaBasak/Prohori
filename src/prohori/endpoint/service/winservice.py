@@ -39,11 +39,12 @@ import win32evtlogutil
 import win32service
 import win32serviceutil
 
-from prohori.endpoint import bootstate, decoys, devices, drivers, netstate, senses
+from prohori.endpoint import bootstate, decoys, devices, drivers, drives, netstate, senses
 from prohori.endpoint.checkup import Facts, Status, run_checks
 from prohori.endpoint.checkup.harden_windows import WindowsHardener
 from prohori.endpoint.checkup.windows import collect
 from prohori.endpoint.extensions.read import Inventory
+from prohori.endpoint.journal import open_journal
 from prohori.endpoint.lookback import places_windows
 from prohori.endpoint.os import provenance
 from prohori.endpoint.os.windows import WindowsOS
@@ -223,6 +224,16 @@ def read_typed() -> dict[str, str]:
     return found
 
 
+def read_written() -> dict[str, int]:
+    """How much every running program has written so far, by its file."""
+    found: dict[str, int] = {}
+    for process in psutil.process_iter(["exe", "io_counters"]):
+        name, counted = process.info["exe"], process.info["io_counters"]
+        if name and counted is not None:
+            found[name] = found.get(name, 0) + int(counted.write_bytes)
+    return found
+
+
 def read_windows_names() -> list[str]:
     """The libraries and programs in Windows' own folder, by name."""
     names = (file.name.lower() for file in Path(win32api.GetSystemDirectory()).iterdir())
@@ -301,6 +312,9 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             shadows=read_shadows,
             pasted=read_typed,
             windows_names=read_windows_names,
+            drives=drives,
+            journal=open_journal(win32api.GetSystemDirectory()[:1]),
+            written=read_written,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
             screen=screen_windows.for_user(installing_user()),
         )

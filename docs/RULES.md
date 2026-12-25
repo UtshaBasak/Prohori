@@ -140,12 +140,15 @@ verified ATT&CK tags.
 | PRH-RANSOM-003 | high | One program deleted many documents and pictures | >= 100 `file.deleted` of documents, pictures or films in users' folders by one process in 1 min, except Explorer (experimental, from 1.6) |
 | PRH-RANSOM-005 | critical | A program replaces documents by unreadable files | `prohori.files.scrambled`: one program deleted 12 documents within a minute, and most new files beside them are random (experimental, from 1.9) |
 | PRH-RANSOM-006 | high | All of Windows' shadow copies vanished at once | `prohori.shadows.gone` from the service's look every 15 minutes (experimental, from 1.9) |
+| PRH-RANSOM-007 | critical | Many documents were made unreadable and renamed | `prohori.files.renamed`: the drive's journal tells of 12 documents with a strange ending within a minute, and most new files there are random (experimental, from 1.10) |
 | PRH-RANSOM-004 | high | Most of your protected files changed or vanished at once | `prohori.vault.mass_change`, which the service makes when over half of at least 50 known files of the vault's folders are gone or different (experimental, from 1.6) |
 | PRH-SPREAD-001 | high | One program connected to several computers of your network | `network.connection` of one process to >= 5 distinct local addresses that answered, on ports of file sharing, remote control or administration in 5 min (experimental, from 1.6) |
 | PRH-SPREAD-002 | medium | One program connected to many ports of one computer | `network.connection` of one process to >= 10 distinct ports of one other address that answered, in 1 min (experimental, from 1.6) |
 | PRH-SPREAD-003 | medium | A program or script was written to another computer or as an automatic start of a drive | `file.created` of a program or script on a network path, or an `autorun.inf` at the top of a drive, except by Explorer (experimental, from 1.6) |
 | PRH-SPREAD-004 | medium | Another computer tried many ports of this PC | `network.blocked` (Windows Firewall's log, read by the service) from one `source.ip` to >= 15 distinct ports in 5 min (experimental, from 1.6) |
 | PRH-SPREAD-005 | medium | Many computers tried to reach this PC at once | `network.blocked` from >= 20 distinct `source.ip` in 1 min (experimental, from 1.6) |
+| PRH-SPREAD-006 | medium | A program was started from a stick or a disk image | `process.created` that the service tagged (`extra.from_drive`): no trusted signature, or a script on the drive started with a program of Windows (experimental, from 1.10) |
+| PRH-SPREAD-007 | high | A program puts programs onto a stick | `file.created` that the service tagged (`extra.onto_drive`): a program, script or shortcut written onto a stick by a program nobody vouches for, or by a script (experimental, from 1.10, needs Sysmon) |
 | PRH-C2-001 | high | A program nobody vouches for reports to the same address at regular times | `prohori.beacon.found`, which the service makes from `network.connection` events: >= 9 visits of an unsigned program in an open folder at nearly equal distances of 5 s to 4 h (experimental, from 1.6) |
 | PRH-C2-002 | high | A program that mines cryptocurrency was started or looked up its pool | options of a mining program on the command line, or a `dns.query` for a known pool, except by a browser (experimental, from 1.6) |
 | PRH-C2-003 | high | One program looked up many names that do not exist | >= 20 distinct unknown names (`extra.query_status` 9003) by one process in 5 min, except names of the local network (experimental, from 1.6) |
@@ -219,7 +222,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 143 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 146 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -485,7 +488,7 @@ uv run python scripts/verify_attack.py
 | T1078.004 | Valid Accounts: Cloud Accounts | AWS-002, AWS-003 |
 | T1080 | Taint Shared Content | SPREAD-003 |
 | T1087.004 | Cloud Account | AWS-007 |
-| T1091 | Replication Through Removable Media | DEV-003, SPREAD-003 |
+| T1091 | Replication Through Removable Media | DEV-003, SPREAD-003, SPREAD-006, SPREAD-007 |
 | T1095 | Non-Application Layer Protocol | LNX-003 |
 | T1098 | Account Manipulation | ACCT-001, ADMIN-001, AWS-005, AZ-001, GCP-001, GCP-002, WIN-004 |
 | T1098.001 | Account Manipulation: Additional Cloud Credentials | AWS-005, GCP-002 |
@@ -505,7 +508,7 @@ uv run python scripts/verify_attack.py
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
 | T1197 | BITS Jobs | EXEC-002 |
 | T1200 | Hardware Additions | DEV-001, DEV-002, DEV-003 |
-| T1204.002 | Malicious File | EXEC-001, PROC-002, STORY-001, WIN-018, WIN-019, WIN-024 |
+| T1204.002 | Malicious File | EXEC-001, PROC-002, SPREAD-006, STORY-001, WIN-018, WIN-019, WIN-024 |
 | T1204.004 | Malicious Copy and Paste | WIN-028 |
 | T1210 | Exploitation of Remote Services | SPREAD-001 |
 | T1218 | System Binary Proxy Execution | EXEC-003 |
@@ -516,7 +519,7 @@ uv run python scripts/verify_attack.py
 | T1219.002 | Remote Desktop Software | WIN-027 |
 | T1220 | XSL Script Processing | EXEC-003 |
 | T1485 | Data Destruction | AWS-010, RANSOM-003, WIN-013, WIN-015 |
-| T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004, RANSOM-005 |
+| T1486 | Data Encrypted for Impact | RANSOM-002, RANSOM-003, RANSOM-004, RANSOM-005, RANSOM-007 |
 | T1490 | Inhibit System Recovery | RANSOM-001, RANSOM-006 |
 | T1496.001 | Compute Hijacking | C2-002, LIMIT-001 |
 | T1498.001 | Direct Network Flood | C2-004 |
