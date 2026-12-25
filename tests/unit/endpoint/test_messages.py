@@ -172,3 +172,13 @@ def test_the_command(tmp_path: Path) -> None:
     assert len(json.loads(shown.stdout)["messages"][0]["odd_links"]) == 2
     missing = runner.invoke(app, ["url", "message", str(tmp_path / "no.eml"), *empty])
     assert missing.exit_code == ExitCode.USAGE
+
+
+def test_an_address_no_reader_can_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Python 3.11 gives up at a line full of brackets."""
+
+    def give_up(_line: str) -> tuple[str, str]:
+        raise RecursionError
+
+    monkeypatch.setattr(messages, "parseaddr", give_up)
+    assert messages.address_of("((\n (") == ("(( (", "")
