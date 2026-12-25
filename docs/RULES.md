@@ -82,6 +82,7 @@ verified ATT&CK tags.
 | PRH-NET-001 | medium | Port scan from one address | TCP connections that were not established to >= 25 distinct `destination.port` per `source.ip` in 5 min (experimental) |
 | PRH-NET-002 | medium | Large outbound transfer | one outbound connection with `extra.bytes_out` >= 500 MB (experimental) |
 | PRH-NET-003 | low | Long outbound connection | one outbound connection with `extra.duration` >= 8 h (experimental) |
+| PRH-NET-004 | medium | A program nobody vouches for waits for calls from the network | `prohori.network.waits` from the service's look at the open ports every 20 seconds (experimental, from 1.10) |
 | PRH-WIN-001 | high | Windows sign-in failures from one source | >= 10 `windows.logon.failure` (4625) per `source.ip` (or `source.host`, or `extra.workstation`) in 5 min |
 | PRH-WIN-002 | high | Windows sign-in failures for many accounts from one source | 4625 for >= 5 distinct `user.name` per source in 10 min |
 | PRH-WIN-003 | critical | Windows sign-in after many failures from one source | >= 5 failures then a success (4624), same source, within 15 min |
@@ -150,6 +151,7 @@ verified ATT&CK tags.
 | PRH-SPREAD-005 | medium | Many computers tried to reach this PC at once | `network.blocked` from >= 20 distinct `source.ip` in 1 min (experimental, from 1.6) |
 | PRH-SPREAD-006 | medium | A program was started from a stick or a disk image | `process.created` that the service tagged (`extra.from_drive`): no trusted signature, or a script on the drive started with a program of Windows (experimental, from 1.10) |
 | PRH-SPREAD-007 | high | A program puts programs onto a stick | `file.created` that the service tagged (`extra.onto_drive`): a program, script or shortcut written onto a stick by a program nobody vouches for, or by a script (experimental, from 1.10, needs Sysmon) |
+| PRH-SPREAD-008 | medium | One computer opened very many connections to a service of this PC | >= 100 inbound `network.connection` from one `source.ip` to one program in 2 min (experimental, from 1.10, needs Sysmon) |
 | PRH-C2-001 | high | A program nobody vouches for reports to the same address at regular times | `prohori.beacon.found`, which the service makes from `network.connection` events: >= 9 visits of an unsigned program in an open folder at nearly equal distances of 5 s to 4 h (experimental, from 1.6) |
 | PRH-C2-002 | high | A program that mines cryptocurrency was started or looked up its pool | options of a mining program on the command line, or a `dns.query` for a known pool, except by a browser (experimental, from 1.6) |
 | PRH-C2-003 | high | One program looked up many names that do not exist | >= 20 distinct unknown names (`extra.query_status` 9003) by one process in 5 min, except names of the local network (experimental, from 1.6) |
@@ -165,6 +167,8 @@ verified ATT&CK tags.
 | PRH-LAN-001 | high | Your router suddenly answers from other hardware | `prohori.network.router_changed` from the service: the router's address belongs to other hardware than 15 s before, in the same network (experimental, from 1.7) |
 | PRH-LAN-002 | high | A Wi-Fi you know is protected less than before | `prohori.network.wifi_weaker`: the Wi-Fi in use has a known name and weaker protection than ever seen (experimental, from 1.7) |
 | PRH-LAN-003 | medium | A certificate authority was added to those your PC trusts | `prohori.trust.authority_added`: a new entry in the trusted authorities of the PC or the user, except those Windows brings along (experimental, from 1.7) |
+| PRH-LAN-004 | low | You are in a Wi-Fi without a password | `prohori.network.wifi_open`, once for each name (experimental, from 1.10) |
+| PRH-LAN-005 | low | A certificate authority your PC trusted was removed | `prohori.trust.authority_removed`: one that had been added before (experimental, from 1.10) |
 | PRH-BOOT-001 | high | Another program than Windows' own started this PC | `prohori.boot.loader_unknown` from the service: the firmware's own log names a boot program that was not seen before and is none of Windows' copies (experimental, from 1.7) |
 | PRH-BOOT-002 | high | A program nobody vouches for lies where the PC starts from | `prohori.boot.file_unknown`: a new or changed `.efi` file on the EFI partition that is none of Windows' copies and has no trusted signature (experimental, from 1.7) |
 | PRH-BOOT-003 | high | The PC's firmware changed without an update | `prohori.boot.firmware_changed`: the measured firmware differs while its version is the same, or Secure Boot's master key (PK) differs (experimental, from 1.7) |
@@ -226,7 +230,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 150 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 154 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -501,7 +505,7 @@ uv run python scripts/verify_attack.py
 | T1098.004 | Account Manipulation: SSH Authorized Keys | WIN-014 |
 | T1098.007 | Account Manipulation: Additional Local or Domain Groups | LNX-008, WIN-004, WIN-023 |
 | T1105 | Ingress Tool Transfer | EXEC-002, EXEC-005, EXEC-006, EXEC-008, LNX-002 |
-| T1110 | Brute Force | AUTH-001, AUTH-003, AUTH-004, AUTH-005, AUTH-006, AUTH-010, AWS-001, AWS-002, SSH-001, WIN-001, WIN-003, WIN-006 |
+| T1110 | Brute Force | AUTH-001, AUTH-003, AUTH-004, AUTH-005, AUTH-006, AUTH-010, AWS-001, AWS-002, SPREAD-008, SSH-001, WIN-001, WIN-003, WIN-006 |
 | T1110.001 | Brute Force: Password Guessing | AUTH-001, AUTH-005, AUTH-006, AWS-001, SSH-001, WIN-001 |
 | T1110.003 | Brute Force: Password Spraying | AUTH-002, AUTH-007, AUTH-011, AUTH-012, WIN-002 |
 | T1110.004 | Brute Force: Credential Stuffing | AUTH-002, AUTH-008, AUTH-009 |
@@ -528,7 +532,7 @@ uv run python scripts/verify_attack.py
 | T1490 | Inhibit System Recovery | RANSOM-001, RANSOM-006 |
 | T1496.001 | Compute Hijacking | C2-002, LIMIT-001 |
 | T1498.001 | Direct Network Flood | C2-004 |
-| T1499.002 | Service Exhaustion Flood | ABUSE-001 |
+| T1499.002 | Service Exhaustion Flood | ABUSE-001, SPREAD-008 |
 | T1505.003 | Web Shell | EXEC-004, LNX-001 |
 | T1528 | Steal Application Access Token | SESS-001 |
 | T1530 | Data from Cloud Storage | AWS-011 |
@@ -543,10 +547,10 @@ uv run python scripts/verify_attack.py
 | T1550.001 | Application Access Token | SESS-001 |
 | T1552.001 | Credentials In Files | SPY-002, SPY-005 |
 | T1552.004 | Private Keys | SPY-002, SPY-005 |
-| T1553.004 | Install Root Certificate | LAN-003 |
+| T1553.004 | Install Root Certificate | LAN-003, LAN-005 |
 | T1555.003 | Credentials from Web Browsers | SPY-001, SPY-006 |
 | T1556.006 | Multi-Factor Authentication | ACCT-001, AWS-004 |
-| T1557 | Adversary-in-the-Middle | LAN-001, LAN-002, WIN-022 |
+| T1557 | Adversary-in-the-Middle | LAN-001, LAN-002, LAN-004, WIN-022 |
 | T1557.002 | Adversary-in-the-Middle: ARP Cache Poisoning | LAN-001 |
 | T1557.004 | Adversary-in-the-Middle: Evil Twin | LAN-002 |
 | T1564.001 | Hidden Files and Directories | LNX-004 |
@@ -554,6 +558,7 @@ uv run python scripts/verify_attack.py
 | T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
 | T1568.002 | Domain Generation Algorithms | C2-003, C2-007 |
 | T1570 | Lateral Tool Transfer | SPREAD-003 |
+| T1571 | Non-Standard Port | NET-004 |
 | T1574.001 | DLL | INJ-002 |
 | T1580 | Cloud Infrastructure Discovery | AWS-007 |
 | T1595 | Active Scanning | NET-001, SPREAD-005 |

@@ -19,7 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Documents that get strange endings** (ADR-0165): PRH-RANSOM-007 (critical) when a dozen were made unreadable in place and renamed, which no count of deletions sees.
 - **Who follows the keyboard** (ADR-0166): PRH-SPY-007 when a program nobody vouches for asks Windows for the keys typed in other programs. Prohori sees who, never what.
 - **The downloaded blocklists judge live connections and names** (ADR-0167): PRH-C2-005 for a program nobody vouches for, PRH-C2-006 for others, mostly your browser. PRH-C2-007 when a program
-  nobody vouches for looks up names that a machine made up. 150 rules in all.
+  nobody vouches for looks up names that a machine made up.
+- **`prohori connections`** (ADR-0168): who talks to whom, by program, with signature and blocklists. PRH-NET-004 when a program nobody vouches for begins to wait for calls.
+- **More of the local network** (ADR-0168): a Wi-Fi without a password (PRH-LAN-004), an added certificate authority that is gone (PRH-LAN-005), the name of the program that added one, and a
+  computer that floods a service of this PC (PRH-SPREAD-008). 154 rules in all.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 

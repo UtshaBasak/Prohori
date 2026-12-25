@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LAN-004
+title: You are in a Wi-Fi without a password
+status: experimental
+severity: low
+description: >-
+  The PC joined a Wi-Fi that is not protected, for the first time. Everybody near can read what is
+  sent without encryption, and set up another one with the same name.
+author: Prohori
+tags: [attack.credential_access, attack.collection, attack.t1557]
+logsource: {category: network}
+detection:
+  found:
+    event.action: prohori.network.wifi_open
+  condition: found
+falsepositives:
+  - The Wi-Fi of a cafe, hotel or train that you joined on purpose
+response: runbooks/wifi-open.md

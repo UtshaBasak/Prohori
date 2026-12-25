@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-008
+title: One computer opened very many connections to a service of this PC
+status: experimental
+severity: medium
+description: >-
+  Another computer opened at least 100 connections within two minutes to one program of this PC, and the
+  firewall let them through (Sysmon event 3). That is how passwords are tried by the hundred, and how
+  a service is flooded.
+author: Prohori
+tags: [attack.credential_access, attack.t1110, attack.impact, attack.t1499.002]
+logsource: {category: network}
+detection:
+  inbound:
+    event.action: network.connection
+    extra.initiated: 'false'
+  itself:
+    source.ip|cidr: [127.0.0.0/8, '::1/128']
+  aggregate:
+    group_by: [source.ip, process.executable]
+    window: 2m
+    count_gte: 100
+  condition: inbound and not itself and aggregate
+falsepositives:
+  - A backup, sync or monitoring program of your own network
+  - Your own server under real load
+response: runbooks/service-flooded.md

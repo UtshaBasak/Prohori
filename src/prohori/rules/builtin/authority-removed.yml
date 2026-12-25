@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LAN-005
+title: A certificate authority your PC trusted was removed
+status: experimental
+severity: low
+description: >-
+  An authority that somebody had added before is gone from those this PC trusts. That is mostly good.
+  A security program or your company may stop working without it.
+author: Prohori
+tags: [attack.defense_impairment, attack.t1553.004]
+logsource: {category: admin}
+detection:
+  found:
+    event.action: prohori.trust.authority_removed
+  condition: found
+falsepositives:
+  - You or an uninstaller removed it
+  - Your company replaced it by a new one
+response: runbooks/authority-removed.md

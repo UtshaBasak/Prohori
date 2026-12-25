@@ -6144,3 +6144,21 @@ the fourth try was not seen.
 
 **Consequences.** The large list of false sites takes about sixty megabytes of memory while the service runs, if the user downloaded it. Lists in another folder (`PROHORI_INTEL_DIR`) are not
 found by the service. Made-up names put together from words are not recognised.
+
+## ADR-0168: Who waits for calls, and small signs of the local network (step 86, part B)
+
+**Context.** Prohori saw where programs go, not who waits to be called. A list of all connections exists in Windows, but by process numbers. And of the local network some small things were
+noticed and not said, or not at all.
+
+**Decision.**
+
+- **A command that shows, a rule that judges.** `prohori connections` lists everything, sorted by what is worth a look. The rule speaks only about programs nobody vouches for, in folders
+  where any program may write, and about programs of Windows that run what somebody else wrote.
+- **Every twenty seconds, from the system's own list.** That needs no Sysmon. A door that opens and closes within that time is missed.
+- **Once for each program,** remembered in the audit log. A port that changes at every start is no news.
+- **A Wi-Fi without a password is low and told once.** People join them on purpose. What is worth saying is what to leave for later.
+- **An authority that is gone is low.** Losing one makes nobody less safe, but it can be a sign that something was cleaned up.
+- **Who added one comes from Sysmon,** within two minutes before. Without Sysmon the alert stays as it was.
+
+**Consequences.** On one developer's PC none of the programs that wait for calls would be told. The rule for floods counts connections that the firewall let through; those it refused are
+PRH-SPREAD-004.

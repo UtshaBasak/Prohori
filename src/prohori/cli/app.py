@@ -57,6 +57,7 @@ PLACES = {
     "team": "prohori.cli.team:team_app",
     "credentials": "prohori.cli.credentials:credentials_app",
     "neighbours": "prohori.cli.neighbours:neighbours_app",
+    "connections": "prohori.cli.connections:connections_command",
 }
 
 app = typer.Typer(

@@ -56,6 +56,7 @@ DRILLS = {
     "blocklisted": Drill("S1.9", "Unsigned program that reaches a listed address", "alerted", 5),
     "made-up-names": Drill("S1.9", "Unsigned program that looks up made-up names", "alerted", 60),
     "rhythm": Drill("S1.9", "Unsigned program that reports every 6 seconds", "alerted", 120),
+    "waits": Drill("S1.9", "Unsigned program that waits for calls", "alerted", 45),
     "port-sweep": Drill("S1.1", "Program that tries many ports", "frozen", 10),
     "cpu-slowed": Drill("S1.8", "Program that takes the processor", "slowed down", 60),
     "cpu-frozen": Drill("S1.8", "The same, when it goes on", "frozen", 120),

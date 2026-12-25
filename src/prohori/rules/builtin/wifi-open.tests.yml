@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up names.
+rule: PRH-LAN-004
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: prohori-network
+  event.category: network
+  event.action: prohori.network.wifi_open
+  host: ws01.corp.example
+cases:
+  - name: the service's finding alerts
+    expect: {alerts: 1}
+    events:
+      - {extra.wifi: Cafe}
+
+  - name: another event does not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: prohori.network.wifi_weaker, extra.wifi: Home}

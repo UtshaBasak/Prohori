@@ -41,6 +41,7 @@ import win32serviceutil
 
 from prohori.endpoint import (
     bootstate,
+    connections,
     decoys,
     devices,
     drivers,
@@ -332,6 +333,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             written=read_written,
             keyboard=keys_windows.start(),
             blocklists=intel_folder,
+            listeners=connections.read,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
             screen=screen_windows.for_user(installing_user()),
         )

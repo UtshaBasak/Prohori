@@ -12,9 +12,17 @@ It compares :class:`~prohori.endpoint.netstate.NetState` every :data:`EVERY`:
 - **an authority was added** whose certificates the PC trusts (``prohori.trust.authority_added``,
   PRH-LAN-003).
 
+Since step 86b (ADR-0168) also:
+
+- **a Wi-Fi without a password** is told the first time (``prohori.network.wifi_open``,
+  PRH-LAN-004);
+- **an added authority is gone** (``prohori.trust.authority_removed``, PRH-LAN-005);
+- **which program added one,** when Sysmon saw it write into the registry.
+
 What is known of Wi-Fis and authorities is kept in the audit log; the first look is a baseline.
 """
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -29,11 +37,18 @@ LOG_SOURCE = "prohori-network"
 ROUTER = "prohori.network.router_changed"
 WIFI = "prohori.network.wifi_weaker"
 AUTHORITY = "prohori.trust.authority_added"
+OPEN_WIFI = "prohori.network.wifi_open"
+REMOVED = "prohori.trust.authority_removed"
+#: Who wrote a certificate into the registry is remembered this long.
+WRITTEN_LATELY = timedelta(minutes=2)
 EVERY = timedelta(seconds=15)
 FIRST_DELAY = timedelta(seconds=30)
 #: Two looks further apart than this are not the same stay in a network.
 SAME_STAY = timedelta(seconds=60)
 MAX_WIFIS = 500
+_WRITTEN = re.compile(
+    r"\\SystemCertificates\\(?:Root|AuthRoot)\\Certificates\\([0-9a-f]{40})", re.IGNORECASE
+)
 
 
 @dataclass
@@ -51,6 +66,8 @@ class NetWatch(Looks[NetState | None]):
         self.authorities: dict[str, str] | None = None
         #: The last router seen: (when, network, address, hardware).
         self._router: tuple[datetime, str, str, str] | None = None
+        #: Who wrote which certificate lately, by its thumbprint.
+        self._writers: dict[str, tuple[datetime, dict[str, Any]]] = {}
 
     def load(self, records: Iterable[dict[str, Any]]) -> None:
         """Replay the audit log."""
@@ -66,6 +83,22 @@ class NetWatch(Looks[NetState | None]):
             for gone in data.get("removed") or []:
                 if self.authorities is not None:
                     self.authorities.pop(str(gone), None)
+
+    def observe(self, events: Iterable[Event]) -> None:
+        """Remember which program writes an authority into the registry (with the core's lock)."""
+        for event in events:
+            path = (event.registry.path if event.registry else None) or ""
+            found = _WRITTEN.search(path)
+            if found is None or event.process is None or "deleted" in event.event.action:
+                continue
+            program = event.process.model_dump(mode="json", exclude={"parent"}, exclude_none=True)
+            self._writers[found[1].upper()] = (self.clock(), program)
+            while len(self._writers) > MAX_WIFIS:
+                self._writers.pop(next(iter(self._writers)))
+
+    def _writer(self, thumbprint: str, now: datetime) -> dict[str, Any] | None:
+        when, program = self._writers.get(thumbprint.upper(), (None, {}))
+        return program if when is not None and now - when <= WRITTEN_LATELY else None
 
     def _failed(self, error: str) -> None:
         self.latest = {"error": error}
@@ -122,6 +155,8 @@ class NetWatch(Looks[NetState | None]):
                 self.wifis.pop(next(iter(self.wifis)))
             news["wifis"] = {name: rank}
             self._told_wifi = ""
+            if best is None and rank == 0:
+                return [_event(OPEN_WIFI, "network", now, f"Wi-Fi {name} is open", wifi=name)]
             return []
         if rank == best:
             self._told_wifi = ""
@@ -130,8 +165,17 @@ class NetWatch(Looks[NetState | None]):
             return []  # told already for this stay
         self._told_wifi = name
         words = f"{RANK_WORDS[rank]}, was {RANK_WORDS[best]}"
-        extra = {"wifi": name, "before": RANK_WORDS[best], "after": RANK_WORDS[rank]}
-        return [_event(WIFI, "network", now, f"Wi-Fi {name}: protection {words}", **extra)]
+        return [
+            _event(
+                WIFI,
+                "network",
+                now,
+                f"Wi-Fi {name}: protection {words}",
+                wifi=name,
+                before=RANK_WORDS[best],
+                after=RANK_WORDS[rank],
+            )
+        ]
 
     _told_wifi: str = ""
 
@@ -151,12 +195,17 @@ class NetWatch(Looks[NetState | None]):
             news["authorities"] = added
         if removed:
             news["removed"] = removed
-        return [
+        gone = [
+            _event(REMOVED, "admin", now, f"authority removed: {known[k]}", authority=known[k])
+            for k in removed
+        ]
+        return gone + [
             _event(
                 AUTHORITY,
                 "admin",
                 now,
                 f"trusted authority added: {name}",
+                self._writer(print_, now),
                 authority=name,
                 thumbprint=print_,
             )
@@ -167,7 +216,14 @@ class NetWatch(Looks[NetState | None]):
         return dict(self.latest or {})
 
 
-def _event(action: str, category: str, now: datetime, words: str, **extra: str) -> Event:
+def _event(
+    action: str,
+    category: str,
+    now: datetime,
+    words: str,
+    program: dict[str, Any] | None = None,
+    **extra: str,
+) -> Event:
     return Event.model_validate(
         {
             "timestamp": now,
@@ -175,5 +231,6 @@ def _event(action: str, category: str, now: datetime, words: str, **extra: str) 
             "event": {"action": action, "category": category, "outcome": "success"},
             "raw": f"{now.isoformat()} {words}",
             "extra": extra,
+            **({"process": program} if program else {}),
         }
     )

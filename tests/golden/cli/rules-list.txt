@@ -1,4 +1,4 @@
-                                            Rules (150)
+                                            Rules (154)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -245,6 +245,12 @@
 | PRH-LAN-003    | medium   | experimental | A certificate authority   | attack.defense_impairmen |
 |                |          |              | was added to those your   | t, attack.t1553.004      |
 |                |          |              | PC trusts                 |                          |
+| PRH-LAN-004    | low      | experimental | You are in a Wi-Fi        | attack.credential_access |
+|                |          |              | without a password        | , attack.collection,     |
+|                |          |              |                           | attack.t1557             |
+| PRH-LAN-005    | low      | experimental | A certificate authority   | attack.defense_impairmen |
+|                |          |              | your PC trusted was       | t, attack.t1553.004      |
+|                |          |              | removed                   |                          |
 | PRH-LIMIT-001  | medium   | experimental | A program used more of    | attack.impact,           |
 |                |          |              | the PC than your policy   | attack.t1496.001         |
 |                |          |              | allows                    |                          |
@@ -287,6 +293,9 @@
 |                |          |              |                           | attack.t1048             |
 | PRH-NET-003    | low      | experimental | Long outbound connection  | attack.command_and_contr |
 |                |          |              |                           | ol, attack.t1071         |
+| PRH-NET-004    | medium   | experimental | A program nobody vouches  | attack.command_and_contr |
+|                |          |              | for waits for calls from  | ol, attack.t1571         |
+|                |          |              | the network               |                          |
 | PRH-PRIV-001   | high     | experimental | A user's program started  | attack.privilege_escalat |
 |                |          |              | another one as SYSTEM     | ion, attack.t1068,       |
 |                |          |              |                           | attack.t1134.002         |
@@ -363,6 +372,10 @@
 |                |          |              |                           | attack.t1204.002         |
 | PRH-SPREAD-007 | high     | experimental | A program puts programs   | attack.lateral_movement, |
 |                |          |              | onto a stick              | attack.t1091             |
+| PRH-SPREAD-008 | medium   | experimental | One computer opened very  | attack.credential_access |
+|                |          |              | many connections to a     | , attack.t1110,          |
+|                |          |              | service of this PC        | attack.impact,           |
+|                |          |              |                           | attack.t1499.002         |
 | PRH-SPY-001    | high     | experimental | A program that is not the | attack.credential_access |
 |                |          |              | browser read its saved    | , attack.t1555.003,      |
 |                |          |              | passwords or sign-ins     | attack.t1539             |

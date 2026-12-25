@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-NET-004
+title: A program nobody vouches for waits for calls from the network
+status: experimental
+severity: medium
+description: >-
+  A program without a trusted signature, in a folder where any program may write, opened a port that
+  others can reach, or a program of Windows that runs what somebody else wrote did. A back door
+  waits like that. The first look ever is a baseline.
+author: Prohori
+tags: [attack.command_and_control, attack.t1571]
+logsource: {category: network}
+names_process: true
+detection:
+  found:
+    event.action: prohori.network.waits
+  condition: found
+falsepositives:
+  - A server, game or tool for developers without a signature
+  - A program you built yourself
+response: runbooks/program-waits-for-calls.md

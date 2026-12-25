@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: documentation addresses.
+rule: PRH-SPREAD-008
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: network
+  event.action: network.connection
+  process.name: svchost.exe
+  process.executable: 'C:\Windows\System32\svchost.exe'
+  source.ip: 198.51.100.20
+  destination.port: 3389
+  extra.initiated: 'false'
+  host: ws01.corp.example
+cases:
+  - name: a hundred connections in two minutes alert once and name the computer
+    expect: {alerts: 1, entities: [{source.ip: 198.51.100.20}]}
+    events:
+      - {repeat: 105}
+
+  - name: ordinary use, this PC itself and connections of its own do not alert
+    expect: {alerts: 0}
+    events:
+      - {repeat: 60, every: 2s}
+      - {source.ip: 127.0.0.1, repeat: 150}
+      - {extra.initiated: 'true', source.ip: 192.0.2.5, repeat: 150}

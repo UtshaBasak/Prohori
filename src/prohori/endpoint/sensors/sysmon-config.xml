@@ -106,6 +106,8 @@
         <TargetObject condition="contains">\Control\Lsa\</TargetObject>
         <TargetObject condition="contains">\shell\open\command</TargetObject>
         <TargetObject condition="contains">\shell\runas\command</TargetObject>
+        <!-- Step 86b: which program adds a certificate authority (PRH-LAN-003). -->
+        <TargetObject condition="contains">\SystemCertificates\Root\Certificates\</TargetObject>
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup name="off (15, 17, 18, 19, 20, 21)" groupRelation="or">
