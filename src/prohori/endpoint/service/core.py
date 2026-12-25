@@ -114,7 +114,7 @@ from prohori.endpoint.service.driverwatch import DriverWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.looks import BusyError as LookBusyError
-from prohori.endpoint.service.messages import ScreenMessages, Show
+from prohori.endpoint.service.messages import Show, Teller
 from prohori.endpoint.service.netwatch import NetWatch
 from prohori.endpoint.service.protocol import (
     PROTOCOL_VERSION,
@@ -124,6 +124,7 @@ from prohori.endpoint.service.protocol import (
     Response,
 )
 from prohori.endpoint.service.quotawatch import QuotaWatch
+from prohori.endpoint.service.remote import Remote
 from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.endpoint.service.sensewatch import SenseWatch
 from prohori.endpoint.service.startupwatch import StartupWatch
@@ -251,6 +252,7 @@ class ServiceCore:
         devices: Callable[[], DeviceState | None] | None = None,
         attribution: Attribution | None = None,
         screen: Show | None = None,
+        notify_file: Path | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -269,13 +271,22 @@ class ServiceCore:
         #: Firewall rules for agents in the allowlist network mode (step 53d).
         self.agent_firewall: AgentFirewall | None = None
         #: Tells the signed-in user what happened (step 80a); ``None`` turns it off.
-        self.messages: ScreenMessages | None = None
+        self.messages: Teller | None = None
         if screen is not None:
-            self.messages = ScreenMessages(
+            self.messages = Teller(
                 screen,
                 lambda: self.path.policy.messages,
                 machine.now,
                 open_questions=self.engine.proposals,
+            )
+        #: Sends the same to a webhook, Slack or by mail (step 80b); ``None`` turns it off.
+        self.remote: Remote | None = None
+        if notify_file is not None:
+            self.remote = Remote(
+                notify_file,
+                lambda: self.path.policy.messages,
+                machine.now,
+                self.engine.proposals,
             )
         if attribution is not None:
             self.agent_firewall = AgentFirewall(
@@ -685,8 +696,8 @@ class ServiceCore:
         if self.agent_firewall is not None:
             with self.lock:
                 self.agent_firewall.clear("the service stopped")
-        if self.messages is not None:
-            self.messages.stop()
+        for teller in self._tellers:
+            teller.stop()
         self.save_stories(wait=False)
         self.audit.append("heartbeat", {"phase": "stop", "reason": reason[:64]})
 
@@ -723,8 +734,8 @@ class ServiceCore:
             alerted = self.stories.alert(response.alert) is not None or alerted
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
-            if self.messages is not None:  # only noted here; shown on a thread of its own
-                self.messages.alert(response.alert, handled)
+            for teller in self._tellers:  # only noted here; told on threads of their own
+                teller.alert(response.alert, handled)
             if response.alert.detector_id in {downloads.RULE, *trust.RULES}:
                 pid = response.alert.entities.get("process.pid", "")
                 first_runs.setdefault(pid, []).append(handled)
@@ -740,6 +751,11 @@ class ServiceCore:
             self.save_stories(wait=False)
             if grown:
                 self.feed(grown)
+
+    @property
+    def _tellers(self) -> tuple[Teller, ...]:
+        remote = tuple(self.remote.tellers.values()) if self.remote is not None else ()
+        return (self.messages, *remote) if self.messages is not None else remote
 
     def save_stories(self, *, wait: bool = True) -> None:
         for data in self.stories.unsaved(self.machine.now(), wait=wait):
@@ -788,6 +804,8 @@ class ServiceCore:
         self.engine.context = replace(self.engine.context, policy=policy)
         self.path.policy = policy
         self._set_snapshots(policy)
+        if self.remote is not None:
+            self.remote.load()
         self.audit.append("note", {"event": "policy reloaded", "mode": policy.mode.value})
         self.feed(self.self_watch.policy_read(policy))
         return {"reloaded": True, "mode": policy.mode.value, "problems": []}
@@ -878,6 +896,7 @@ class ServiceCore:
             ),
             "agents": self._agents_status(),
             "messages": self.messages.status() if self.messages is not None else None,
+            "notify": self.remote.status() if self.remote is not None else None,
             "quotas": self.quota_watch.status(),
             "firewall_log": self.blocked_log.status() if self.blocked_log is not None else None,
         }
@@ -1002,6 +1021,13 @@ def _cmd_release_all(core: ServiceCore, request: Request, _c: Caller) -> Any:  #
 def _cmd_reset_breaker(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     core.engine.reset_breaker()
     return {"breaker_tripped": False}
+
+
+def _cmd_test_message(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
+    """One message on every way there is, so that somebody sees whether it arrives."""
+    for teller in core._tellers:
+        teller.test()
+    return {"ways": len(core._tellers)}
 
 
 def _cmd_reload_policy(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
@@ -1167,6 +1193,7 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "release_all": (_cmd_release_all, True),
     "reset_breaker": (_cmd_reset_breaker, True),
     "reload_policy": (_cmd_reload_policy, True),
+    "test_message": (_cmd_test_message, True),
     "stop": (_cmd_stop, True),
     "agent_record": (_cmd_agent_record, False),
     "mcp_alert": (_cmd_mcp_alert, False),

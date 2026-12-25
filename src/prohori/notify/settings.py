@@ -16,6 +16,7 @@ from typing import TypeVar
 
 from prohori.enrich.cache import default_cache_path
 from prohori.enrich.config import ConfigError, read_env_file
+from prohori.parsers import sanitize
 from prohori.schema import Severity
 
 E = TypeVar("E", bound=StrEnum)
@@ -36,6 +37,8 @@ ENV_VARS: dict[str, str] = {
     "PROHORI_NOTIFY_REDACT": "accounts (default), all (accounts and IP addresses) or none",
     "PROHORI_NOTIFY_MAX_PER_HOUR": "Notifications per channel per hour (default 20)",
     "PROHORI_NOTIFY_TIMEOUT": "Seconds to wait for one delivery attempt (default 10)",
+    "PROHORI_NOTIFY_CA_FILE": "PEM file of an authority of your own, for the webhook and SMTP",
+    "PROHORI_NOTIFY_LABEL": "A name for this PC in the service's messages (default: none)",
     "PROHORI_NOTIFY_STATE": "SQLite file of sent notifications (default: the cache folder)",
 }
 
@@ -71,6 +74,8 @@ class NotifySettings:
     redact: Redaction = Redaction.ACCOUNTS
     max_per_hour: int = 20
     timeout: float = 10.0
+    ca_file: str = ""
+    label: str = ""
     state_path: Path | None = None  # None: default_state_path()
 
     @classmethod
@@ -119,6 +124,8 @@ class NotifySettings:
             timeout=float(
                 _number(get("PROHORI_NOTIFY_TIMEOUT"), "PROHORI_NOTIFY_TIMEOUT", 1) or 10
             ),
+            ca_file=get("PROHORI_NOTIFY_CA_FILE"),
+            label=sanitize(get("PROHORI_NOTIFY_LABEL"))[:60],
             state_path=Path(state) if state else None,
         )
 

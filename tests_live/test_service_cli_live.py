@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import winreg
 from collections.abc import Iterator
 from pathlib import Path
@@ -21,6 +22,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tests_live.conftest import LIVE
+from tests_live.webhook import Receiver
 
 if not LIVE:  # a second guard, should the collection rule ever change
     pytest.skip("live Windows tests run only on GitHub Windows runners", allow_module_level=True)
@@ -122,6 +124,27 @@ def test_the_policy_is_reloaded_through_the_prompt() -> None:
     finally:
         LAYOUT.policy_file.unlink()
         assert runner.invoke(app, ["policy", "reload"]).exit_code == 0
+
+
+def test_a_signed_message_reaches_a_webhook(tmp_path: Path) -> None:
+    """The frozen service sends with its own copy of the certificates and an authority of ours."""
+    receiver = Receiver(tmp_path)
+    LAYOUT.notify_file.write_text(receiver.settings, encoding="utf-8")
+    try:
+        assert runner.invoke(app, ["policy", "reload"]).exit_code == 0
+        _invoke("test-message")
+        deadline = time.monotonic() + 60
+        while not receiver.documents and time.monotonic() < deadline:
+            time.sleep(0.2)
+        print(receiver.documents)
+        status = _invoke("status")
+        assert receiver.documents, "nothing arrived"
+        assert receiver.documents[0]["messages"][0]["kind"] == "test"
+        assert "Messages by webhook: 1 sent" in status
+    finally:
+        LAYOUT.notify_file.unlink()
+        assert runner.invoke(app, ["policy", "reload"]).exit_code == 0
+        receiver.close()
 
 
 OLD: dict[str, Path] = {}

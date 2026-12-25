@@ -313,7 +313,11 @@ def answer(control: Control, cmd: str, proposal_id: str | None) -> Outcome:
 
 
 #: What needs nothing but the right to ask: the action's name -> the service's request.
-SIMPLE = {"reset-limit": "reset_breaker", "reload-policy": "reload_policy"}
+SIMPLE = {
+    "reset-limit": "reset_breaker",
+    "reload-policy": "reload_policy",
+    "test-message": "test_message",
+}
 
 
 def _process(text: str) -> ProcessRef:

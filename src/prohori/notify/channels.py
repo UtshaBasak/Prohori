@@ -97,6 +97,20 @@ def check_https(url: str, what: str) -> str:
     return host
 
 
+def own_authority(file: str) -> ssl.SSLContext:
+    """The usual authorities and the one in the PEM ``file``.
+
+    Raises:
+        NotifyConfigError: if the file cannot be read or holds no certificate.
+    """
+    context = ssl.create_default_context()
+    try:
+        context.load_verify_locations(cafile=file)
+    except OSError:  # ssl.SSLError is one
+        raise NotifyConfigError("PROHORI_NOTIFY_CA_FILE cannot be used") from None
+    return context
+
+
 def _short(text: str) -> str:
     text = sanitize(" ".join(text.split()))
     return text if len(text) <= _MAX_ERROR else text[: _MAX_ERROR - 1] + "…"
@@ -259,6 +273,7 @@ class EmailChannel:
         sleep: Sleep = time.sleep,
         smtp: type[smtplib.SMTP] | None = None,
         smtp_ssl: type[smtplib.SMTP_SSL] | None = None,
+        context: ssl.SSLContext | None = None,
     ) -> None:
         if not host:
             raise NotifyConfigError("PROHORI_NOTIFY_SMTP_HOST is not set")
@@ -280,6 +295,7 @@ class EmailChannel:
         self._password = password
         self._timeout = timeout
         self._sleep = sleep
+        self._context = context
         self._smtp = smtp or smtplib.SMTP
         self._smtp_ssl = smtp_ssl or smtplib.SMTP_SSL
 
@@ -305,7 +321,7 @@ class EmailChannel:
         return email.as_string()
 
     def _deliver(self, email: EmailMessage) -> None:
-        context = ssl.create_default_context()
+        context = self._context or ssl.create_default_context()
         if self.starttls:
             with self._smtp(self.host, self.port, timeout=self._timeout) as server:
                 server.ehlo()

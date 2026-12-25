@@ -19,7 +19,7 @@ import pywintypes
 import win32security
 import win32ts
 
-from prohori.endpoint.service.messages import Show, Shown
+from prohori.endpoint.service.messages import Show, Shown, Telling
 
 wintypes = ctypes.wintypes
 MB_ICONWARNING = 0x30
@@ -90,8 +90,10 @@ def send(session: int, title: str, text: str, seconds: int) -> Shown:
 def for_user(sid: str | None) -> Show:
     """Shows messages to the user ``sid`` alone."""
 
-    def show(title: str, text: str, seconds: int) -> Shown:
+    def show(telling: Telling) -> Shown:
         sessions = sessions_of(sid) if sid is not None else []
-        return send(sessions[0], title, text, seconds) if sessions else Shown.NOBODY
+        if not sessions:
+            return Shown.NOBODY
+        return send(sessions[0], telling.title, telling.text, telling.seconds)
 
     return show

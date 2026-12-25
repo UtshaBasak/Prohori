@@ -308,6 +308,7 @@ prohori service start
 prohori service stop [--yes]
 prohori service uninstall [--remove-data] [--yes]
 prohori service sysmon [--install] [--yes] [-f table|json]
+prohori service test-message                                    # one message on every way there is
 ```
 
 Asks the Prohori service, over its named pipe, whether it is running, its mode, the actions

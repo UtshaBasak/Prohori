@@ -120,6 +120,11 @@ class Layout:
         return self.keys_dir / "audit.key"
 
     @property
+    def notify_file(self) -> Path:
+        """Where the service sends messages. It holds passwords, so it lies with the keys."""
+        return self.keys_dir / "notify.env"
+
+    @property
     def quarantine_dir(self) -> Path:
         return self.data_dir / "quarantine"
 

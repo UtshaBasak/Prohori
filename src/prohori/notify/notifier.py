@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+import httpx
+
 from prohori.notify.channels import (
     Channel,
     EmailChannel,
@@ -27,6 +29,7 @@ from prohori.notify.channels import (
     SlackChannel,
     Sleep,
     WebhookChannel,
+    own_authority,
 )
 from prohori.notify.message import Message, MessageBuilder
 from prohori.notify.settings import NotifySettings, SmtpTls
@@ -88,6 +91,11 @@ class NotifyStore:
         self._db.close()
 
 
+def _own_client(authority: str, timeout: float) -> httpx.Client:
+    """A client that trusts the authority in this file besides the usual ones."""
+    return httpx.Client(timeout=timeout, follow_redirects=False, verify=own_authority(authority))
+
+
 def build_channels(
     settings: NotifySettings, names: Sequence[str] | None = None, *, sleep: Sleep = time.sleep
 ) -> list[Channel]:
@@ -98,9 +106,14 @@ def build_channels(
             nothing is configured at all.
     """
     configured: dict[str, Callable[[], Channel]] = {}
+    own = settings.ca_file
     if settings.webhook_url or settings.webhook_secret:
         configured["webhook"] = lambda: WebhookChannel(
-            settings.webhook_url, settings.webhook_secret, timeout=settings.timeout, sleep=sleep
+            settings.webhook_url,
+            settings.webhook_secret,
+            timeout=settings.timeout,
+            sleep=sleep,
+            client=_own_client(own, settings.timeout) if own else None,
         )
     if settings.slack_url:
         configured["slack"] = lambda: SlackChannel(
@@ -117,6 +130,7 @@ def build_channels(
             password=settings.smtp_password,
             timeout=settings.timeout,
             sleep=sleep,
+            context=own_authority(own) if own else None,
         )
     wanted = list(names) if names else list(configured)
     if not wanted:

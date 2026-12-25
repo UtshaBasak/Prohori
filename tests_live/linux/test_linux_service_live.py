@@ -22,6 +22,7 @@ from prohori.endpoint.os.linux import LinuxOS
 from prohori.endpoint.service.layout import LINUX_LAYOUT
 from prohori.endpoint.service.linux import SOCKET_FILE, UNIT, UNIT_FILE, SocketClient, query
 from tests_live.linux.conftest import LIVE
+from tests_live.webhook import Receiver
 
 if not LIVE:  # a second guard, should the collection rule ever change
     pytest.skip("live Linux tests run only on GitHub machines", allow_module_level=True)
@@ -212,6 +213,31 @@ def test_the_user_is_told_on_the_desktop() -> None:
             reader.join(timeout=10)
         stream.close()
         _run("loginctl", "disable-linger", USER)
+
+
+def test_a_signed_message_reaches_a_webhook(tmp_path: Path) -> None:
+    receiver = Receiver(tmp_path)
+    LINUX_LAYOUT.notify_file.write_text(receiver.settings, encoding="utf-8")
+    try:
+        _run(PROHORI, "policy", "reload")
+        _run("sudo", "-u", USER, "cat", str(LINUX_LAYOUT.notify_file), ok=False)
+        _run("sudo", "-u", USER, PROHORI, "service", "test-message", ok=False)
+        _run(PROHORI, "service", "test-message")
+        _wait(lambda: bool(receiver.documents), "nothing arrived")
+        with _harmless_match():
+            _wait(lambda: len(receiver.documents) > 1, "nothing arrived about the frozen program")
+            _wait(lambda: len(_actions()) == 1, "the action is not listed")
+            _run(PROHORI, "respond", "undo", _actions()[0]["id"])
+        print(receiver.documents)
+        assert receiver.documents[0]["messages"][0]["kind"] == "test"
+        assert receiver.documents[0]["label"] == "live test"
+        frozen = [m for d in receiver.documents[1:] for m in d["messages"]]
+        assert any(m["kind"] == "done" and m["rule"] == "PRH-C2-002" for m in frozen)
+        assert "Messages by webhook" in _run(PROHORI, "service", "status")
+    finally:
+        LINUX_LAYOUT.notify_file.unlink()
+        _run(PROHORI, "policy", "reload")
+        receiver.close()
 
 
 def test_a_question_is_answered_by_root_only() -> None:

@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from prohori.endpoint.service.messages import Show, Shown
+from prohori.endpoint.service.messages import Show, Shown, Telling
 
 BUSCTL = "/usr/bin/busctl"
 RUNTIME = Path("/run/user")
@@ -50,7 +50,7 @@ def bus_of(user: int, runtime: Path = RUNTIME) -> Path | None:
 def for_user(user: int | None, *, run: Run = subprocess.run, runtime: Path = RUNTIME) -> Show:
     """Shows messages to ``user`` alone."""
 
-    def show(title: str, text: str, seconds: int) -> Shown:
+    def show(telling: Telling) -> Shown:
         bus = bus_of(user, runtime) if user is not None else None
         if user is None or bus is None:
             return Shown.NOBODY
@@ -60,11 +60,11 @@ def for_user(user: int | None, *, run: Run = subprocess.run, runtime: Path = RUN
         environment = {"DBUS_SESSION_BUS_ADDRESS": f"unix:path={bus}", "LC_ALL": "C"}
         try:
             done = run(
-                arguments(title, text),
+                arguments(telling.title, telling.text),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=min(seconds, SEND_SECONDS + 5),
+                timeout=min(telling.seconds, SEND_SECONDS + 5),
                 check=False,
                 env=environment,
                 cwd="/",
