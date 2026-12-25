@@ -336,3 +336,17 @@ def test_the_records_are_plain_json(tmp_path: Path) -> None:
     Agent(tmp_path, None).tools(READ)
     data = json.loads(PinStore(tmp_path).file("notes").read_text(encoding="utf-8"))
     assert data["tools"]["read"] == READ
+
+
+def test_a_server_the_service_has_no_place_for_needs_an_approval(tmp_path: Path) -> None:
+    """Else 300 made-up servers would switch the comparison off for every later one."""
+
+    def ask(_args: dict[str, str]) -> dict[str, Any]:
+        return {"user": "me", "tools": "", "instructions": "", "full": True}
+
+    store = SealedPins(tmp_path, ask)
+    assert store.server("notes") is None  # nothing is approved yet
+    store.pin_first_use("notes", [{"name": "read_note"}])
+    entry = store.server("notes")
+    assert entry is not None
+    assert "needs yours" in entry.suspended

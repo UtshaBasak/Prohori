@@ -47,6 +47,14 @@ def line(
     )
 
 
+def test_a_program_cannot_name_itself_after_another() -> None:
+    """Its own name stands first in the kernel's line, and it may be anything."""
+    told = line(4711, "203.0.113.9", 443).replace("my tool-", "-1 [0]-")
+    match = n._LINE.search(told)
+    assert match is not None
+    assert match["thread"] == "4711"
+
+
 class Trace:
     def __init__(self, *texts: str) -> None:
         self.waiting = deque(text.encode() for text in texts)

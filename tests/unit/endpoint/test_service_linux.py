@@ -2,10 +2,12 @@
 # Copyright (c) 2026 Utsha Basak
 """The Linux service without systemd and without root: whose code runs, the unit, the socket."""
 
+import contextlib
 import os
 import stat
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -205,6 +207,26 @@ def test_slow_clients_do_not_block_the_others(rig: Rig) -> None:
             assert one.recv(1) == b""  # hung up after half a second
     finally:
         for one in idle:
+            one.close()
+
+
+@linux_only
+def test_a_request_in_drops_and_a_user_with_every_place_do_not_keep_root_out(rig: Rig) -> None:
+    held = [x._socket.socket(x._socket.AF_UNIX) for _ in range(x.MAX_CONNECTIONS)]
+    try:
+        for one in held:
+            one.connect(str(rig.path))
+        time.sleep(0.1)
+        rig.asking = 0
+        assert rig.client().send("stop").ok
+        began = time.monotonic()
+        with contextlib.suppress(OSError):  # hung up, although something comes all the time
+            while time.monotonic() - began < 5:
+                held[0].send(b"\0")
+                time.sleep(0.1)
+        assert time.monotonic() - began < 2
+    finally:
+        for one in held:
             one.close()
 
 

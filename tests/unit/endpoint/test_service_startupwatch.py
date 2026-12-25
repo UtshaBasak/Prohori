@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """What starts by itself, compared by the service (step 65a); every entry is made up."""
 
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -199,3 +200,30 @@ def test_a_task_that_waits_is_odd_only_from_an_open_folder() -> None:
     assert oddity(Autostart(Place.TASK, "t", inside), valid) is None
     installed = '"C:\\Program Files\\t.exe"'
     assert oddity(Autostart(Place.TASK, "t", installed, trigger="idle"), valid) is None
+
+
+def test_programs_are_judged_before_the_service_is_locked(rig: Rig) -> None:
+    """Looking at a signature can take half a minute, and the service answers nobody meanwhile."""
+    watch = rig.core.startup_watch
+    assert watch is not None
+    held: list[bool] = []
+
+    def slow(_path: str) -> Signature:
+        free = threading.Thread(target=lambda: held.append(not _taken(rig.core.lock)))
+        free.start()
+        free.join()
+        return Signature.NONE
+
+    rig.look()
+    watch.signature = slow
+    rig.places.autostarts.append(BAD)
+    rig.look()
+    assert held
+    assert all(held)
+
+
+def _taken(lock: Any) -> bool:
+    if not lock.acquire(timeout=0.2):
+        return True
+    lock.release()
+    return False

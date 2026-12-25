@@ -230,10 +230,11 @@ def test_installed_policy(tmp_path: Path) -> None:
 
 
 def test_policy_file_matches_the_service_layout() -> None:
-    from prohori.endpoint.service.layout import DEFAULT_LAYOUT
+    from prohori.endpoint.service import layout
 
-    # Compared as Windows paths: on Linux and macOS a Path joins with "/".
-    assert PureWindowsPath(DEFAULT_LAYOUT.policy_file) == PureWindowsPath(hook_module.POLICY_FILE)
+    here = {"win32": layout.DEFAULT_LAYOUT, "darwin": layout.MACOS_LAYOUT}
+    service = here.get(sys.platform, layout.LINUX_LAYOUT)
+    assert PureWindowsPath(service.policy_file) == PureWindowsPath(hook_module.POLICY_FILE)
 
 
 def test_hook_process_end_to_end(tmp_path: Path) -> None:
