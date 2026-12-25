@@ -79,8 +79,9 @@ No new detection rules; it stays at 158. To get the fixes of the service on Wind
 - Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
 - **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
 - `prohori ... | head` on Windows ended in a long error report when the other program stopped reading.
-- **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Only the program that deletes stands still now. Found by an hour of
-  ordinary work, which stood still itself.
+- **Under the level `protect` Prohori could freeze Sysmon, and with it the whole PC.** Sysmon looks up the names of the addresses others connect to, and the rule for made-up names (PRH-C2-003) took that for malware.
+  Sysmon and other parts of Windows that everything waits for are never touched now, and the rule leaves Sysmon out. Found by an hour of ordinary work on GitHub's machine, which stood still.
+- **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Only the program that deletes stands still now.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.
 - `prohori checkup protect` takes a folder written with `/` as well.
 - `prohori audit verify` could speak of removed records when the service wrote one during the check. It looks again before it says so.

@@ -12,6 +12,7 @@ its alerts; catching such look-alikes is the detection rules' job (step 63). The
 mistake, suspending the real ``lsass.exe`` because its path looked odd, could break Windows.
 """
 
+import re
 from collections.abc import Mapping
 
 from prohori.endpoint.pathstyle import is_posix, is_under, path_key
@@ -48,6 +49,18 @@ NEVER_TOUCH_NAMES: frozenset[str] = frozenset(
         "smartscreen",
     }
 )
+
+#: More of what the whole PC waits for when it stands still, from Windows' own folder only: these
+#: names are easy to copy, and a copy elsewhere is no part of Windows. Sysmon comes first: every
+#: program that starts waits for it, and Prohori itself reads from it. It once stopped a whole PC.
+NEVER_TOUCH_IN_WINDOWS: frozenset[str] = frozenset(
+    {
+        "sysmon", "sysmon64", "sysmon64a",
+        "wudfhost", "audiodg", "sihost", "ctfmon", "logonui", "userinit", "lsm", "conhost",
+        "spoolsv", "wmiprvse", "trustedinstaller", "tiworker",
+    }
+)  # fmt: skip
+WINDOWS_DIR = re.compile(r"[a-z]:\\windows\\")
 
 #: What a Linux PC needs to keep running, to show its desktop and to let its user in. On Linux a
 #: program can give itself any name, so these count only for a file in :data:`LINUX_SYSTEM_DIRS`,
@@ -107,6 +120,12 @@ def never_touch_reason(entities: Mapping[str, str]) -> str | None:
             continue
         if process_key(value) in NEVER_TOUCH_NAMES:
             return f"{field} '{value}' is on the built-in never-touch list"
+        if (
+            field == "process.executable"
+            and process_key(value) in NEVER_TOUCH_IN_WINDOWS
+            and WINDOWS_DIR.match(_path_key(value))
+        ):
+            return f"{field} '{value}' is a part of Windows the whole PC waits for"
         if field == "process.executable" and _path_key(value).startswith(PROHORI_INSTALL_DIR):
             return f"{field} '{value}' is Prohori itself"
     pid = entities.get("process.pid", "").strip()
