@@ -53,6 +53,7 @@ PLACES = {
     "mail": "prohori.cli.mail:mail_app",
     "secrets": "prohori.cli.secrets:secrets_app",
     "outdated": "prohori.cli.outdated:outdated_command",
+    "password": "prohori.cli.password:password_app",
     "downloads": "prohori.cli.downloads:downloads_app",
     "decoys": "prohori.cli.decoys:decoys_app",
     "vault": "prohori.cli.vault:vault_app",

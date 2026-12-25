@@ -266,3 +266,29 @@ def test_a_script_that_follows_the_keyboard(service: None) -> None:
     finally:
         helper.kill()
         helper.wait(timeout=30)
+
+
+def test_a_watched_file_that_changes(service: None, tmp_path: Path) -> None:
+    """Step 88b: the policy names a folder, and the installed service tells of a change in it."""
+    from scripts.live_drills import measured
+
+    policy = DEFAULT_LAYOUT.policy_file
+    before = policy.read_text(encoding="utf-8") if policy.exists() else None
+    file = tmp_path / "contract.txt"
+    file.write_text("as it was signed", encoding="utf-8")
+    policy.write_text(f"version: 1\nwatch:\n  - '{tmp_path}'\n", encoding="utf-8")
+    try:
+        assert _send("reload_policy")["reloaded"]
+        _until(lambda: (_send("status")["watched"] or {}).get("files") == 1, "the baseline", 120)
+        file.write_text("as somebody else wants it", encoding="utf-8")
+        began = time.monotonic()
+        _until(lambda: _alerts("PRH-FILE-001"), "PRH-FILE-001", 120)
+        measured("watched-file", time.monotonic() - began)
+        (alert,) = _alerts("PRH-FILE-001")
+        assert alert["entities"]["file.path"] == str(file)
+    finally:
+        if before is None:
+            policy.unlink()
+        else:
+            policy.write_text(before, encoding="utf-8")
+        _send("reload_policy")

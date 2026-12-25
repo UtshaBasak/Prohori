@@ -326,6 +326,7 @@ quotas:
 | `audit` | `copy_to`: a [second folder](#a-second-folder-for-the-logs-state) for the signed state of the audit log. |
 | `messages` | [Windows on your screen](#messages-on-your-screen): `screen`, `alerts`, `per_hour`, `send`, `weekly`. |
 | `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
+| `watch` | [Files and folders](#files-you-watch) to tell of when anything in them changes: whole paths, at most 50. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). See [Limits for programs](#limits-for-programs). |
 
@@ -3198,6 +3199,36 @@ prohori outdated               # compare with the list fetched last
 - **Not covered:** Windows itself (Windows Update), programs from the Microsoft Store (they update themselves), programs without an installer, and drivers.
 
 This product uses the NVD API but is not endorsed or certified by the NVD.
+
+## Known passwords
+
+Attackers try the passwords of earlier break-ins first. `prohori password check` (from 1.10, ADR-0173) says whether one is weak, and with `--online` whether it is among more than a billion known ones.
+
+```bash
+prohori password check                                # asks for one, without showing it
+prohori password check --online
+prohori password check --online --list passwords.csv  # a list your browser wrote out
+```
+
+- **The password never leaves the PC.** The first 5 of the 40 characters of its SHA-1 fingerprint go to `api.pwnedpasswords.com`, the free service of Have I Been Pwned. It answers with all endings it knows for
+  them, several hundred, and the comparing happens here. Tests prove that nothing else is sent.
+- **It cannot be given on the command line,** where it would stay in the history and be seen by other programs.
+- **With a list** it tells for each site whether its password is weak, known or used more than once. Delete the list afterwards; it holds every password openly.
+
+## Files you watch
+
+Name files and folders in the policy, and the service tells when anything in them changes (from 1.10, ADR-0173): PRH-FILE-001, medium.
+
+```yaml
+watch:
+  - 'C:\Users\me\Documents\Contracts'
+  - 'D:\Website\settings.php'
+```
+
+- Every minute it compares size and time, and the content where these differ. A file that is only touched is not told. A change while the PC was off is told at the next start.
+- The program is named if Sysmon saw it write a file of the kinds it logs, or delete one.
+- At most 50 paths with 2,000 files each. Of files over 64 MB only size and time are compared.
+- For keeping older versions there is [the vault](#the-vault).
 
 ## Programs on sticks and disk images
 

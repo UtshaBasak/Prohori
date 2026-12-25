@@ -29,6 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori mail check`** (ADR-0171): is this mail what it seems? Its real origin, what your mail service noted, its links, its words, and what is in its attachments.
 - **`prohori secrets scan`** (ADR-0171): which files hold keys or passwords in the open. It says where and what, never the value.
 - **`prohori outdated`** (ADR-0172): which installed programs have a hole that attackers use now, or get no updates any more, and how to update them. Nothing about the PC is sent.
+- **`prohori password check`** (ADR-0173): is a password weak, or known from a leak? It never leaves the PC; five characters of its fingerprint are asked about, and only with `--online`.
+- **Files you watch** (ADR-0173): name files and folders under `watch` in the policy, and PRH-FILE-001 tells when anything in them changes. 155 rules in all.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 

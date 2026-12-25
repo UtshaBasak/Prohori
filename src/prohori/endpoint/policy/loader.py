@@ -178,6 +178,7 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
         guard_budget_changes=top.guard.budget.changes,
         guard_budget_tokens=top.guard.budget.tokens,
         audit_copy=top.audit.copy_to,
+        watch=top.watch,
         vault=VaultSettings(
             folders=top.vault.folders,
             every=parse_duration(top.vault.every),
