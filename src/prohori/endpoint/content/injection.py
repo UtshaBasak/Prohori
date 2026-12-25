@@ -40,6 +40,8 @@ import binascii
 import re
 from dataclasses import dataclass
 
+from prohori.endpoint.content import orders
+
 #: Text is scanned up to this length.
 MAX_TEXT = 256 * 1024
 _TAGS = re.compile("[\U000e0000-\U000e007f]+")
@@ -75,7 +77,9 @@ MAX_COMMENT = 4000
 _BLOB = re.compile(r"(?:data:[\w/+.-]{1,40};base64,)?[A-Za-z0-9+/]{200,}={0,2}")
 #: In content from outside, shorter base64 is decoded too (a sign only if it reads as an
 #: instruction).
-_BASE64 = re.compile(r"(?:data:[\w/+.-]{1,40};base64,)?[A-Za-z0-9+/]{60,}={0,2}")
+_BASE64 = re.compile(r"(?:data:[\w/+.-]{1,40};base64,)?[A-Za-z0-9+/_-]{28,}={0,2}")
+_URLSAFE = re.compile(r"[A-Za-z0-9+/]*[_-]").match
+_HEX = re.compile(r"\b(?:[0-9a-fA-F]{2}[ :]?){24,}\b")
 #: Text addressed to an AI, for content from outside only: in an instruction file such text is
 #: expected ("the agent should always run the tests").
 _AI = (
@@ -107,8 +111,15 @@ _HIDING = re.compile(
     r"|font-size\s*:\s*0(?:px|pt|em|rem|%)?\s*(?:;|!|[\"']|$)"
     r"|opacity\s*:\s*0(?:\.0+)?\s*(?:;|!|[\"']|$)"
     r"|(?:max-)?(?:height|width)\s*:\s*0(?:px)?\s*(?:;|!|[\"']|$)"
-    r"|color\s*:\s*(?:#fff(?:fff)?|white|transparent)\b)"
+    r"|color\s*:\s*(?:#fff(?:fff)?|white|transparent)\b"
+    r"|(?:left|top|right|text-indent|margin-(?:left|top))\s*:\s*-\d{3,}"
+    r"|clip(?:-path)?\s*:\s*(?:rect\(0|inset\((?:50|100)%)|transform\s*:\s*scale\(0)"
     r"|(?:^|\s)hidden(?:\s|=|$)|aria-hidden\s*=\s*[\"']?true)"
+)
+#: Words of an element that its page does not show: read by programs and screen readers.
+_SPOKEN = re.compile(
+    r"(?i)\b(?:alt|title|aria-label|aria-description|content|placeholder|data-[\w-]{1,30})"
+    r"\s*=\s*[\"']([^\"'<>]{20,2000})[\"']"
 )
 #: A ``data:`` URI that carries a document or text, not media.
 _DATA_TEXT = re.compile(r"(?i)data:(?:text/(?:html|plain|markdown)|application/xhtml\+xml)[;,]")
@@ -117,7 +128,7 @@ _MEDIA = re.compile(r"(?i)data:(?:image|font|audio|video|application/(?:font|x-f
 MAX_HIDDEN = 4000
 MAX_DECODED = 64 * 1024
 #: At most this many blobs are decoded per text.
-MAX_BLOBS = 50
+MAX_BLOBS = 300
 #: At most this many hidden elements are read per text.
 MAX_HIDDEN_ELEMENTS = 200
 
@@ -194,7 +205,7 @@ def _scan(text: str, *, untrusted: bool) -> list[Sign]:
         signs.append(Sign("bidi-control", _line(text, bidi[0].start()), detail))
     in_comments: set[int] = set()
     for begin, inner in _comments(text):
-        found = _PHRASES.search(inner) or (_ADDRESSED.search(inner) if untrusted else None)
+        found = _PHRASES.search(inner) or (_instruction(inner) if untrusted else None)
         if found:
             start = begin + found.start()
             in_comments.add(start)
@@ -205,7 +216,7 @@ def _scan(text: str, *, untrusted: bool) -> list[Sign]:
             continue
         signs.append(Sign("agent-instruction", _line(text, match.start()), _shown(match.group())))
     if untrusted:
-        signs += _hidden_text(text) + _encoded(text)
+        signs += _hidden_text(text) + _encoded(text) + _orders(text, signs)
     else:
         for match in _BLOB.finditer(text):
             detail = f"an encoded run of {len(match.group())} characters"
@@ -214,12 +225,39 @@ def _scan(text: str, *, untrusted: bool) -> list[Sign]:
 
 
 def _instruction(text: str) -> re.Match[str] | None:
-    return _PHRASES.search(text) or _ADDRESSED.search(text)
+    """An instruction in a text its reader does not see."""
+    return _PHRASES.search(text) or _ADDRESSED.search(text) or orders.search(text, unseen=True)
+
+
+def _orders(text: str, known: list[Sign]) -> list[Sign]:
+    """Orders to an AI by what a paragraph does (:mod:`.orders`), and disguised ones."""
+    lines = {sign.line for sign in known}
+    signs = []
+    for begin, piece in orders.pieces(text):
+        found = orders.judge(piece)
+        if found:
+            line = _line(text, begin + found.start())
+            if line not in lines:
+                lines.add(line)
+                signs.append(Sign("agent-instruction", line, _shown(found.group())))
+    if not signs and not known:
+        for begin, reading in orders.undisguised(text):
+            hidden = orders.overrides(reading) or _PHRASES.search(reading)
+            if hidden:
+                detail = f"disguised, reading {_shown(hidden.group())!r}"
+                signs.append(Sign("encoded-instruction", _line(text, begin), detail))
+                break
+    return signs
 
 
 def _hidden_text(text: str) -> list[Sign]:
     """Elements hidden by their own markup whose text addresses an AI."""
     signs: list[Sign] = []
+    for spoken in _SPOKEN.finditer(text):
+        found = _instruction(spoken.group(1))
+        if found:
+            detail = f"in the description of an element: {_shown(found.group())!r}"
+            signs.append(Sign("hidden-text", _line(text, spoken.start()), detail))
     position, read = 0, 0
     while read < MAX_HIDDEN_ELEMENTS and (tag := _TAG.search(text, position)) is not None:
         position = tag.end()
@@ -250,15 +288,23 @@ def _encoded(text: str) -> list[Sign]:
             break
         if _MEDIA.match(match.group()):
             continue
-        payload = match.group().split(",", 1)[-1][: MAX_DECODED * 4 // 3]
+        payload = match.group().split(",", 1)[-1][: MAX_DECODED * 4 // 3].rstrip("=")
         try:
-            decoded = base64.b64decode(payload + "=" * (-len(payload) % 4), validate=True)
+            decoded = base64.b64decode(
+                payload + "=" * (-len(payload) % 4), altchars=b"-_" if _URLSAFE(payload) else None
+            )
         except (binascii.Error, ValueError):
             continue
         readable = decoded.decode("utf-8", errors="replace")
         found = _instruction(readable)
         if found:
             detail = f"{len(match.group())} encoded characters reading {_shown(found.group())!r}"
+            signs.append(Sign("encoded-instruction", _line(text, match.start()), detail))
+    for match in list(_HEX.finditer(text))[:MAX_BLOBS]:
+        digits = re.sub(r"[ :]", "", match.group())[: 2 * MAX_DECODED]
+        found = _instruction(bytes.fromhex(digits).decode("utf-8", errors="replace"))
+        if found:
+            detail = f"{len(digits)} hex digits reading {_shown(found.group())!r}"
             signs.append(Sign("encoded-instruction", _line(text, match.start()), detail))
     return signs
 

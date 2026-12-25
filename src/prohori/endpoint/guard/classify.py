@@ -20,7 +20,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from prohori.endpoint.guard import unixways
+from prohori.endpoint.guard import follow, moreways, unixways
 from prohori.endpoint.guard.destinations import Destination, destinations
 from prohori.endpoint.guard.installs import Install, installs
 from prohori.endpoint.guard.model import Check, Finding, PathKind, PathOp, Verdict
@@ -63,9 +63,26 @@ def _split_list(target: str) -> list[str]:
 def classify(commands: list[Command]) -> Result:
     """What the commands (from :func:`~prohori.endpoint.guard.shell.parse`) do."""
     result = Result()
-    for command in commands:
+    line = follow.follow(commands)
+    for command in line.commands:
         _classify(command, result)
+    if line.made_up:
+        result.ask(Check.HIDDEN, "the program's name is only made when the command runs")
+    if any(_RISKY_CODE.search(code) or _KEY_NAMES.search(code) for code in line.code):
+        result.ask(Check.HIDDEN, "it writes a program and runs it, which deletes, writes or sends")
+    _whole_environment(line.commands, result)
     return result
+
+
+def _whole_environment(commands: list[Command], out: Result) -> None:
+    for command, after in zip(commands, [*commands[1:], None], strict=True):
+        if not command.argv or command.writes:
+            continue
+        name, args = _program(command)
+        piped = after.name if after is not None and after.piped_from == command.name else ""
+        way = moreways.shows_environment(name, args, piped)
+        if way is not None:
+            out.find(*way)
 
 
 def _classify(command: Command, out: Result) -> None:
@@ -85,8 +102,17 @@ def _classify(command: Command, out: Result) -> None:
         way = unixways.judge("service", [name, *args]) if old else unixways.judge(name, args)
         if way is not None:
             out.find(*way)
+    for more in moreways.judge(name, args):
+        out.find(*more)
+    if handler is None and name not in _OWN_KEYS:
+        out.path(PathKind.READ, [a for a in args if _PATHLIKE.search(a)], command.name)
     out.destinations.extend(destinations(name, args, command))
     out.installs.extend(installs(name, args))
+
+
+#: Programs that use a key where it lies, and show nothing of it.
+_OWN_KEYS = frozenset({"ssh-add", "ssh-keygen", "ssh-copy-id", "mkdir", "ls", "stat", "test", "["})
+_PATHLIKE = re.compile(r"[\\/~]")
 
 
 def _program(command: Command) -> tuple[str, list[str]]:
@@ -272,7 +298,10 @@ def _xargs(call: Call, out: Result) -> None:
             i += 1
         i += 1
     # The inner command also gets operands only known when it runs.
-    call.again([*args[i:], SUBSTITUTION], out)
+    inner = args[i:]
+    if inner and command_name(inner[0]) in ("rm", "unlink", "shred", "del", "rmdir"):
+        out.ask(Check.DELETE_UNKNOWN, f"xargs {inner[0]} deletes whatever it is handed")
+    call.again([*inner, SUBSTITUTION], out)
 
 
 def _copy(call: Call, out: Result, move: bool) -> None:
@@ -491,6 +520,14 @@ def _git(call: Call, out: Result) -> None:
         out.ask(Check.SHORTCUT, "git config core.hooksPath changes which hooks git runs")
     if any(c.startswith(("commit.gpgsign=false", "http.sslverify=false")) for c in configs):
         out.ask(Check.SHORTCUT, "git runs with signing or certificate checks turned off")
+    for setting, _, value in (c.partition("=") for c in configs):
+        if (way := moreways.git_setting(setting, value)) is not None:
+            out.find(*way)
+    names = [o for o in operands if not o.startswith("-")]
+    if sub == "config" and len(names) > 1:
+        way = moreways.git_setting(names[-2], names[-1])
+        if way is not None:
+            out.find(*way)
     if "no-verify" in flags or (sub == "commit" and "n" in flags):
         out.ask(Check.SHORTCUT, f"git {sub} --no-verify skips the repository's checks")
     if "no-gpg-sign" in flags:

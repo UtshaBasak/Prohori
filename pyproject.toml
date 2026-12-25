@@ -220,6 +220,9 @@ select = [
 "src/prohori/endpoint/checkup/windows.py" = ["E402"]
 "src/prohori/endpoint/agents/windows.py" = ["E402"]
 "src/prohori/endpoint/checkup/harden_windows.py" = ["E402"]
+# Tables of patterns: one kind to a line reads better than one broken over five.
+"src/prohori/endpoint/content/orders.py" = ["E501"]
+"src/prohori/endpoint/guard/moreways.py" = ["E501"]
 "src/prohori/endpoint/lookback/places_windows.py" = ["E402"]
 "tests/unit/endpoint/test_service_pipe.py" = ["S101", "ANN", "E402"]
 "tests/unit/endpoint/test_service_windows.py" = ["S101", "ANN", "E402"]

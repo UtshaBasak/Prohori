@@ -14,7 +14,7 @@ becomes an *opaque* command, which the guard asks about.
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 #: Longer lines are not read; the guard asks about them.
@@ -47,6 +47,8 @@ class Command:
     depth: int = 0
     #: Variables set for this command only (``HTTPS_PROXY=... curl``), as ``NAME=VALUE``.
     env: tuple[str, ...] = ()
+    #: The here-document it reads.
+    stdin: str = ""
 
     @property
     def name(self) -> str:
@@ -174,7 +176,9 @@ class _Bash:
     def __init__(self, text: str, depth: int) -> None:
         self.text = text
         self.b = _Builder(Shell.BASH, depth)
-        self.heredocs: list[tuple[str, bool]] = []
+        self.heredocs: list[tuple[str, bool, int]] = []
+        #: Their texts, by the number of the command that reads them.
+        self.texts: dict[int, str] = {}
 
     def run(self) -> list[Command]:
         text, b, i = self.text, self.b, 0
@@ -226,7 +230,11 @@ class _Bash:
             else:
                 b.add(c)
                 i += 1
-        stripped = [self._strip(command) for command in b.result()]
+        found = b.result()
+        for number, said in self.texts.items():
+            if number < len(found):
+                found[number] = replace(found[number], stdin=said)
+        stripped = [self._strip(command) for command in found]
         return [c for c in stripped if c.argv or c.writes or c.opaque or c.env]
 
     def _double(self, i: int) -> int:
@@ -309,18 +317,21 @@ class _Bash:
         delimiter = re.sub(r"[\"'\\]", "", text[start:i])
         if not delimiter:
             raise _UnreadableError("a here-document without a delimiter")
-        self.heredocs.append((delimiter, dash))
+        self.heredocs.append((delimiter, dash, len(self.b.commands)))
         return i
 
     def _skip_heredocs(self, i: int) -> int:
         text = self.text
-        for delimiter, dash in self.heredocs:
+        for delimiter, dash, number in self.heredocs:
+            begin, last = i, i
             while i < len(text):
                 end = text.find("\n", i)
                 line = text[i:] if end < 0 else text[i:end]
                 i = len(text) if end < 0 else end + 1
                 if (line.lstrip("\t") if dash else line).rstrip("\r") == delimiter:
                     break
+                last = i
+            self.texts[number] = text[begin:last]
         self.heredocs.clear()
         return i
 
@@ -346,6 +357,7 @@ class _Bash:
             command.opaque,
             command.depth,
             tuple(env),
+            command.stdin,
         )
 
 

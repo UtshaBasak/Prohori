@@ -12,8 +12,11 @@ the agent's own question. Sites on the network allow-list are not judged. The po
 ``guard.links`` can list sites that are fine or turn the check off.
 """
 
+import base64
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from prohori.endpoint.guard.destinations import allowed, loopback
 from prohori.endpoint.guard.model import Check, Finding, Verdict
@@ -36,6 +39,42 @@ _KINDS = frozenset(
 )
 #: At most this many sites of one call are judged.
 MAX_SITES = 50
+#: A shorter piece of an address is not decoded.
+MIN_CARRIED = 16
+
+
+def carried(address: str) -> str | None:
+    """What an address takes along besides the way: a key, or a text that was encoded so that it
+    does not show. Data can leave the PC inside the address of a page alone. Identifiers are
+    encoded as well, but do not decode to words."""
+    from prohori.endpoint.guard import dlp
+
+    if dlp.find_secrets(address):
+        return "a password or key"
+    parts = urlsplit(address)
+    pieces = [*unquote(parts.path).split("/"), *(v for _, v in parse_qsl(parts.query))]
+    pieces += [parts.fragment, *(parts.hostname or "").split(".")]
+    return "encoded text" if any(map(_reads, pieces)) else None
+
+
+def _reads(piece: str) -> bool:
+    """Whether ``piece`` decodes to readable text."""
+    text = piece.strip().rstrip("=")
+    if len(text) < MIN_CARRIED:
+        return False
+    found: list[bytes] = []
+    if re.fullmatch(r"(?:[0-9a-fA-F]{2})+", text):
+        found.append(bytes.fromhex(text))
+    if re.fullmatch(r"[\w+/-]+", text, re.ASCII):
+        filled = text.replace("-", "+").replace("_", "/") + "=" * (-len(text) % 4)
+        try:
+            found.append(base64.b64decode(filled))
+        except ValueError:
+            return False
+    return any(
+        len(data) >= MIN_CARRIED * 5 // 8 and all(32 <= c < 127 or c in (9, 10, 13) for c in data)
+        for data in found
+    )
 
 
 def check(
@@ -69,6 +108,10 @@ def check(
             continue
         if not report.host or loopback(report.host) or allowed(report.ascii_host, fine):
             continue
+        load = carried(address) if tool_name in ("WebFetch", "Fetch") else None
+        if load is not None:
+            reason = f"the address of {report.host} carries {load}, which its owner then has"
+            findings.append(Finding(Check.OUTBOUND, Verdict.ASK, reason))
         for problem in report.findings:
             if problem.serious and problem.kind in _KINDS:
                 name = report.host
