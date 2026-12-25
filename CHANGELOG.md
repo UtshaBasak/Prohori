@@ -23,6 +23,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori connections`** (ADR-0168): who talks to whom, by program, with signature and blocklists. PRH-NET-004 when a program nobody vouches for begins to wait for calls.
 - **More of the local network** (ADR-0168): a Wi-Fi without a password (PRH-LAN-004), an added certificate authority that is gone (PRH-LAN-005), the name of the program that added one, and a
   computer that floods a service of this PC (PRH-SPREAD-008). 154 rules in all.
+- **Names, encrypted and filtered** (ADR-0169): `prohori checkup fix encrypted-dns` has Windows 11 ask Quad9, which answers nothing for names of malware and false sites. With an exact undo.
+- **`prohori router`** (ADR-0169): which doors your router holds open for the internet, and to which device each leads.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 

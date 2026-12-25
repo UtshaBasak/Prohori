@@ -1010,7 +1010,7 @@ Each check gives one status:
 | Smart App Control | `smart-app-control` | Apps and browsing | low | no (advice only) |
 | Windows Firewall | `firewall` | Firewall and network | high | yes |
 | Firewall logging | `firewall-logging` | Firewall and network | low | yes |
-| Encrypted DNS | `encrypted-dns` | Firewall and network | low | no (advice only) |
+| Encrypted DNS | `encrypted-dns` | Firewall and network | low | yes, from 1.10 (Windows 11) |
 | Memory integrity (core isolation) | `memory-integrity` | Device security | medium | yes, after a restart |
 | Local Security Authority protection | `lsa-protection` | Device security | medium | yes, after a restart |
 | Vulnerable driver blocklist | `driver-blocklist` | Device security | medium | yes, after a restart |
@@ -3039,6 +3039,21 @@ of `prohori intel update` stand first and are marked. It reads only and sends no
 - **PRH-NET-004 (medium):** a program nobody vouches for begins to wait for calls from the network, or a program of Windows does that runs what somebody else wrote. The service looks every 20
   seconds; what waited at its first look is the baseline. A port that only this PC can reach does not count.
 - **PRH-SPREAD-008 (medium, needs Sysmon):** another computer opened a hundred connections within two minutes to one program of this PC, and the firewall let them through.
+
+**Names, encrypted and filtered** (from 1.10, ADR-0169). `prohori checkup fix encrypted-dns` has Windows 11 ask the servers of [Quad9](https://quad9.net), a Swiss foundation, for every network
+adapter, and only encrypted. They answer nothing for names known to belong to malware and false sites, for every program of the PC. `--undo` puts back exactly what each adapter had.
+
+- **Whom you trust changes:** Quad9 then sees which names this PC looks up, instead of your internet provider.
+- **What can stop working:** names that only your router or company knows, and the sign-in page of some hotel Wi-Fis.
+- **Tried at once.** If no name is found right after the change, everything is put back and the fix says that it failed.
+- A program that brings its own encrypted DNS, as some browsers do, does not use it.
+
+**What the router lets in** (from 1.10, ADR-0169). `prohori router` asks your router which doors it holds open for the internet, and to which device each leads. Any program in your network can
+open such doors at most home routers without asking anybody (UPnP).
+
+- It sends one call into your own network and questions to the router, changes nothing, and goes nowhere else.
+- Doors that lead to Remote Desktop, file sharing, SSH and the like are marked.
+- **Doors somebody opened by hand** in the router's settings are not in this list at most routers.
 
 **Refusing neighbours** (step 71b, ADR-0134). An infected device at home or a stranger in a cafe tries the doors Windows keeps for file
 sharing, Remote Desktop, SSH and remote administration. `prohori neighbours refuse` closes them to the local network with one firewall

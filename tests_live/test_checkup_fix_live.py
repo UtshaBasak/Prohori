@@ -26,6 +26,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -632,3 +633,30 @@ def test_an_ended_service_comes_back_and_tells(service: dict[str, Any]) -> None:
         time.sleep(1)
     print(f"back and told {time.monotonic() - began:.0f} s after it was ended")
     assert pid() not in {0, before}
+
+
+def test_names_are_looked_up_encrypted_and_filtered_and_put_back(
+    service: dict[str, Any],
+) -> None:
+    """Step 86c: every adapter asks Quad9 encrypted, names are found, a test name it refuses is
+    not, and the undo brings back exactly what was there."""
+    from prohori.endpoint.checkup import filtered_dns
+    from prohori.endpoint.checkup.harden_windows import WindowsHardener
+
+    before = WindowsHardener()._names_read("")
+    print("before:", before)
+    change = [str(_executable()), "--admin", "checkup-fix", "--fix", "encrypted-dns"]
+    done = subprocess.run(change, check=False, timeout=900).returncode
+    print(pipe.PipeClient().send("checkup_fixes").result["jobs"][-1])
+    assert done == AdminExit.OK
+    try:
+        now = WindowsHardener()._names_read("")
+        assert filtered_dns.is_on(now), now
+        assert socket.gethostbyname("example.com")
+        with pytest.raises(socket.gaierror):  # made by Quad9 to be refused
+            socket.gethostbyname("isitblocked.org")
+    finally:
+        undone = subprocess.run([*change, "--undo"], check=False, timeout=900).returncode
+    assert undone == AdminExit.OK
+    assert WindowsHardener()._names_read("") == before
+    assert socket.gethostbyname("example.com")

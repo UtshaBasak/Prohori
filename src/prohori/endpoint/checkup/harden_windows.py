@@ -39,6 +39,7 @@ assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is 
 import win32api
 import win32security
 
+from prohori.endpoint.checkup import filtered_dns
 from prohori.endpoint.checkup.collect import VERSION_VALUES, encoded_command, split_registry_path
 from prohori.endpoint.checkup.collect import windows_version as version_from
 from prohori.endpoint.checkup.fixes import CHANGE_MARK, READ_MARKS, Kind, Setting
@@ -526,6 +527,26 @@ class WindowsHardener:
 
     # ------------------------------------------------------------------ the Hardener interface
 
+    # ------------------------------------------------------------------ names (DNS)
+
+    def _names_read(self, _target: str) -> dict[str, Any]:
+        return filtered_dns.parse(_powershell(filtered_dns.READ))
+
+    def _names_write(self, _target: str, value: object) -> None:
+        if value == filtered_dns.QUAD9:
+            before = self._names_read("")
+            try:
+                _powershell(filtered_dns.script_on())
+            except HardenError:
+                # The fixer puts back only what was written; this one was, half or whole.
+                _powershell(filtered_dns.script_back(before))
+                raise
+            return
+        if not isinstance(value, dict):
+            msg = f"not a state of the DNS servers: {value!r}"
+            raise HardenError(msg)
+        _powershell(filtered_dns.script_back(value))
+
     def read(self, setting: Setting) -> Any:  # noqa: ANN401 - JSON values
         _guard()
         readers = {
@@ -542,6 +563,7 @@ class WindowsHardener:
             Kind.DECOYS: self._decoys_read,
             Kind.PROTECTED_FOLDER: self._folder_read,
             Kind.NEIGHBOURS: self._neighbours_read,
+            Kind.FILTERED_DNS: self._names_read,
         }
         return readers[setting.kind](setting.target)
 
@@ -561,5 +583,6 @@ class WindowsHardener:
             Kind.DECOYS: self._decoys_write,
             Kind.PROTECTED_FOLDER: self._folder_write,
             Kind.NEIGHBOURS: self._neighbours_write,
+            Kind.FILTERED_DNS: self._names_write,
         }
         writers[setting.kind](setting.target, value)

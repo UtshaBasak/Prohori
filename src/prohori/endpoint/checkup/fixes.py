@@ -38,6 +38,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from prohori.endpoint.checkup import checks as c
+from prohori.endpoint.checkup import filtered_dns
 from prohori.endpoint.checkup.model import Status, WindowsVersion
 
 RECORD_KIND = "hardening"
@@ -73,6 +74,9 @@ class Kind(StrEnum):
     DECOYS = "decoys"
     #: the ports the rule against neighbours closes; ``True`` when it is there, else ``None``.
     NEIGHBOURS = "neighbours"
+    #: the DNS servers of every network adapter, with whether Windows asks them encrypted. The wish
+    #: is :data:`~.filtered_dns.QUAD9`; what was there is put back for each adapter.
+    FILTERED_DNS = "filtered_dns"
 
 
 #: "Record it when anybody reads, writes or deletes this file".
@@ -118,6 +122,8 @@ class Setting:
         if self.kind is Kind.FEATURE:
             # Disabled, or disabled with its files removed, or not on this Windows at all.
             return not current or str(current).casefold().startswith("disabled")
+        if self.kind is Kind.FILTERED_DNS:
+            return filtered_dns.is_on(current)
         return bool(current == wanted)
 
     def as_dict(self) -> dict[str, Any]:
@@ -130,6 +136,12 @@ def _always(_windows: WindowsVersion) -> str | None:
 
 def _not_home(windows: WindowsVersion) -> str | None:
     return "not available on Windows Home" if windows.home else None
+
+
+def _windows_11(windows: WindowsVersion) -> str | None:
+    if windows.build < 22000 and not (windows.server and windows.build >= 20348):
+        return "only Windows 11 looks names up encrypted"
+    return None
 
 
 def _windows_11_22h2(windows: WindowsVersion) -> str | None:
@@ -296,6 +308,26 @@ FIXES: dict[str, Fix] = {
                 _dword(c.REG_UAC_SECURE_DESKTOP, 1, "Prompt on the secure desktop"),
             ),
             restart=True,
+        ),
+        Fix(
+            "encrypted-dns",
+            "Look names up encrypted, at a server that knows no names of malware and false sites.",
+            (
+                Setting(
+                    Kind.FILTERED_DNS,
+                    "every network adapter",
+                    filtered_dns.QUAD9,
+                    "DNS servers (Quad9, encrypted)",
+                ),
+            ),
+            warning=(
+                "Quad9, a Swiss foundation, then sees which names this PC looks up, instead of "
+                "your internet provider. Names that only your router or company knows, such as a "
+                "printer or a page of your office, may not be found any more, and some hotel "
+                "Wi-Fis do not show their sign-in page. Undo it if that happens."
+            ),
+            available=_windows_11,
+            policies=(c.REG_DOH_POLICY,),
         ),
         Fix(
             "smb1",
@@ -661,4 +693,6 @@ def _same(setting: Setting, now: Any, previous: Any) -> bool:  # noqa: ANN401
         )
     if setting.kind is Kind.FIREWALL:
         return str(now).casefold() == str(previous).casefold()
+    if setting.kind is Kind.FILTERED_DNS:
+        return filtered_dns.same(now, previous)
     return bool(now == previous)

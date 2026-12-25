@@ -908,7 +908,8 @@ CHECKS: tuple[Check, ...] = (
         "Without it, anyone on the network (a café Wi-Fi, for example) can see and change which "
         "sites you look up.",
         "Settings > Network & internet > your connection > DNS server assignment > Edit: choose "
-        "a DNS server that supports encryption and set DNS over HTTPS to On.",
+        "a DNS server that supports encryption and set DNS over HTTPS to On. Or let Prohori do it, "
+        "with servers that also refuse names of malware: `prohori checkup fix encrypted-dns`.",
         _encrypted_dns,
         (REG_DOH_POLICY,),
     ),

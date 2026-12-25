@@ -13,11 +13,13 @@
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
+from prohori.endpoint.checkup import filtered_dns
 from prohori.endpoint.lookback.places import PLACE_WORDS, Autostart, Oddity, Place, Places, oddity
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.service.looks import Looks
@@ -153,6 +155,12 @@ def remote_desktop_event(at: datetime) -> Event:
     )
 
 
+def _filtered_names(command: str) -> bool:
+    """Whether a changed setting only names the servers of the fix ``encrypted-dns``."""
+    named = {part for part in re.split(r"[,\s]+", command) if part}
+    return bool(named) and named <= filtered_dns.SERVERS
+
+
 def id_of(key: str) -> str:
     """A short name for an entry, the same as long as the entry is there."""
     return f"st-{hashlib.sha256(key.encode()).hexdigest()[:8]}"
@@ -238,7 +246,7 @@ class StartupWatch(Looks[Look]):
             }
             changes.append({"key": key, "now": now})
             known[key] = now
-            if setting and not baseline and not first_settings:
+            if setting and not baseline and not first_settings and not _filtered_names(command):
                 events.append(setting_event(entry, str((before or {}).get("command", "")), at))
             if switch and before is not None and command == ON:
                 events.append(remote_desktop_event(at))
