@@ -4,7 +4,7 @@ What Prohori protects, who might attack it, how, and what stops them. Every cont
 exists in the code, with the file it lives in. The residual risks are the ones the other
 documents already admit. To report a problem, see [SECURITY.md](../SECURITY.md).
 
-Reviewed for v1.8.0 on 2026-12-24.
+Reviewed for v1.9.0 on 2026-12-25.
 
 ## Contents
 
@@ -169,6 +169,9 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | A program says yes in the user's place when Prohori asks | Questions are answered through the service by an administrator only, yes and no alike; an AI agent is refused; silence never acts (`endpoint/service/core.py`, `endpoint/guard/classify.py`) |
 | A false Prohori window asks for a password or a "yes" | Prohori's windows only inform: one button, no answer, and each says that Prohori never asks for a password. Names an attacker chose are one short line without control characters (`endpoint/service/messages.py`) |
 | Where the service sends messages is read or changed | `notify.env` lies with the keys, which only administrators read; https with certificate checks and signed bodies; no user name, folder or command line is sent (`endpoint/service/remote.py`) |
+| A program changes the policy between the question and the administrator prompt | Only the name of a ready-made level crosses the prompt; the installed service writes the file itself (`endpoint/service/core.py`, `endpoint/policy/templates.py`) |
+| Prohori is used to switch off what protects the PC | Windows' own services and tasks are refused by the owner of their file, Defender, the firewall, the event log and Prohori by name; each change is journaled and put back exactly (`endpoint/response/startup.py`) |
+| The service, which runs as SYSTEM, is led by a link while it copies the log's state or reads files | The folder is refused when a link leads to it, the file is made new each time, and links are not followed when files are looked at (`endpoint/audit/log.py`, `endpoint/service/scramblewatch.py`) |
 | Prohori itself is ended, blinded or loosened | The next start tells that the service was ended, a silent log is told after 30 seconds, and a policy that lets more through is told when it is read (`endpoint/service/selfwatch.py`) |
 | A file with the records of a PC gets into wrong hands | Files for `prohori team` are encrypted and signed, and hold code words instead of names (`team/`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |

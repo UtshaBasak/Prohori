@@ -7,6 +7,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-25
+
+Protection you do not have to write. Prohori tells you by itself what happened, three ready-made policies let it act without a line of YAML, and what it finds
+starting by itself can be switched off and put back exactly. Ransomware is noticed earlier, and stopped with everything that belongs to it.
+
+### Highlights
+
+- **It tells you** (ADR-0154 to ADR-0156): a window on your screen, a message by webhook, Slack or mail if you want, and your week in five lines.
+- **Three levels instead of a policy file** (ADR-0157): `prohori policy init --level watch`, `ask` or `protect`. `prohori policy show` says in plain words what is in force.
+- **Switch off what starts by itself** (ADR-0159): `prohori startup disable` and `restore`, for sign-in entries, tasks, services and more.
+- **Ransomware shield, second part** (ADR-0160, ADR-0161): changes in place, unreadable files in the place of documents, vanished shadow copies, false passwords as bait, and
+  the whole process tree frozen at once.
+- **Faster** (ADR-0153): most commands start in half the time, and logs are read about twice as fast.
+
+4 new detection rules, 136 in all; the new ones are experimental. How often the level `protect` stops an honest program on an ordinary PC is not known yet: begin with
+`watch`, look at `prohori summary` for some days, then go up.
+
 ### Added
 
 - **Prohori tells you** (ADR-0154): a window on your screen, or a desktop notification on Linux, when it froze or blocked something, asks you, or
@@ -30,7 +47,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Limits for a guarded agent** (ADR-0158): `guard.budget` in the policy pauses a session after so many changing calls or tokens.
 - **A second folder for the audit log's signed state** (`audit: {copy_to: ...}`), on another disk or synced; the daily check compares with it.
 - `prohori service look-now` has the service take its regular looks at once.
-- `prohori checkup` says whether containers and Linux on this PC (WSL, Docker Desktop) have limits for memory and processors: 32 checks on Windows.
+- `prohori checkup` says whether containers and Linux on this PC (WSL, Docker Desktop) have limits for memory and processors.
 - `prohori help-me` names a place to report to in Australia, Canada, India, Pakistan, Singapore, the United Kingdom and the United States, besides Bangladesh.
 
 ### Changed
@@ -1757,7 +1774,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/UtshaBasak/Prohori/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/UtshaBasak/Prohori/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/UtshaBasak/Prohori/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/UtshaBasak/Prohori/compare/v1.5.0...v1.6.0

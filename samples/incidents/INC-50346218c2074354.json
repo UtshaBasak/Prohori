@@ -376,7 +376,7 @@
   ],
   "provenance": {
     "tool": "prohori",
-    "tool_version": "1.8.0",
+    "tool_version": "1.9.0",
     "inputs": [
       {
         "name": "account-takeover.jsonl",

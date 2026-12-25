@@ -75,14 +75,14 @@ are telling them. It has two halves that share one rule engine:
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
-> **Status: v1.8.0, stable.** The log toolkit is complete: one command from a log file to
+> **Status: v1.9.0, stable.** The log toolkit is complete: one command from a log file to
 > incidents and reports, a labelled attack simulator that measures the rules for logs, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
 > ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
-> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.8: alerts that belong
-> together are told as [one story](docs/ENDPOINT.md#one-story), harmless [drills](docs/ENDPOINT.md#try-it-yourself) show that it works on your PC,
-> [several PCs](docs/TEAM.md) can be looked at together without a server, and it runs [on Linux](#linux-and-macos). When it asks
-> before it acts, you can now answer. The new rules are experimental. 1.8 also closes two security holes. See the [CHANGELOG](CHANGELOG.md), the
+> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.9: it
+> [tells you](docs/ENDPOINT.md#messages-on-your-screen) on the screen what it froze or asks, three [ready-made policies](docs/ENDPOINT.md#ready-made-policies) let it act
+> without writing one, what [starts by itself](docs/ENDPOINT.md#what-starts-by-itself) can be switched off and put back, and
+> [ransomware](docs/ENDPOINT.md#ransomware) is noticed earlier. The new rules are experimental. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -252,12 +252,12 @@ flowchart LR
     E --> G
 ```
 
-| Part | Today (v1.8.0) |
+| Part | Today (v1.9.0) |
 | ---- | -------------- |
 | **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
 | **Response** | A policy file decides what happens to each alert: observe (the default), ask, or act. Actions (suspend a process, cut its network, block an address, isolate the PC, quarantine a file, disable a startup entry) are written to the audit log before they run, checked on the live machine, and undone with `prohori respond undo` or `release --all`; a plain PowerShell recovery script undoes them even without Python. Ending a process is the one action that cannot be undone, and the docs advise suspending instead. A never-touch list protects Windows and Prohori itself. |
-| **Messages** (from 1.9) | A window on your screen, or a desktop notification on Linux, says what Prohori froze or blocked, what it asks you, and critical alerts: [one at a time, and none asks for anything](docs/ENDPOINT.md#messages-on-your-screen). The service can also send them to a [webhook, Slack or by mail](docs/NOTIFY.md#from-the-service-on-your-pc). |
+| **Messages** | A window on your screen, or a desktop notification on Linux, says what Prohori froze or blocked, what it asks you, and critical alerts: [one at a time, and none asks for anything](docs/ENDPOINT.md#messages-on-your-screen). The service can also send them to a [webhook, Slack or by mail](docs/NOTIFY.md#from-the-service-on-your-pc). |
 | **Audit log** | Every alert, decision and action, chained by hash and signed with a key only the service can read; `prohori audit verify` shows where a changed or removed record breaks the chain, and the service checks itself daily. |
 | **AI-agent guard** | A Claude Code hook that reads each command and file change before it runs, in bash, PowerShell or cmd, and asks you or refuses: deletes in system, key, `.git` and personal folders, force pushes, turning Defender or the firewall off, elevation and clearing logs are refused; pushes, pull requests, uploads and email wait for your approval. A large or wide delete you allow goes to a staging folder that `prohori guard restore` puts back, and an agent making changes too fast is paused until you resume it. Before a change, the files, folders, registry keys, environment variables and git state it touches are copied into a snapshot that `prohori guard rollback` puts back, and the service's audit log records each change with its hashes. Commands that would send a password or key out are refused, and reading secret files or writing keys into code is asked about. Commands that connect to a host outside the agent's network allow-list (model services, package registries and code hosts, plus your own) are asked about or refused, as the policy says, and every host is logged per session (`prohori guard destinations`). `prohori agents session` tells afterwards what a session did, step by step, and `prohori agents rollback` undoes the whole session without overwriting your own later changes. Writes and deletes outside the agent's project folder (other than temporary folders and package caches) are asked about. For scripts an agent starts and agents without hooks, the service raises an alert when the agent's processes reach a host off the allow-list or delete files outside the project (PRH-WIN-015, PRH-WIN-016); in the allow-list mode, an agent with its own program is also limited by Windows Firewall rules while it runs. Instructions hidden in the agent's memory and instruction files are caught, and those files can be put back from approved copies; the service checks them every half hour too and alerts when the hook is removed from settings. Results of web fetches, shell commands and MCP tools are read for hidden instructions, and the agent is told to treat them as data when signs are found. MCP servers can run behind a proxy that pins their tools, suspends a server whose tools change and refuses calls that carry a key. Cursor, Gemini CLI, Codex CLI and Cline get the same checks through their own hooks; `prohori guard exec` and the guarded shell `prohori-shell` bring them to agents without hooks. The service follows each known agent's process tree, so a script an agent starts that deletes many files or changes a key folder (`.ssh`, `.aws`, ...) raises an alert, and a policy can freeze the whole tree and put the files back from a copy of the agent's folder. |
 | **Security checkup** | `prohori checkup` explains 33 Windows protections (antivirus, SmartScreen, firewall, memory integrity, Secure Boot, drive encryption, sign-in after sleep, updates, UAC, SMBv1, Remote Desktop, logging) and what to do about each one that is off. 21 of them have a fix with an undo (`prohori checkup fix ID`). The service runs it every day and alerts when a protection got weaker. |
@@ -286,7 +286,7 @@ A stopped attack was refused or put to you as a question. Every miss, with its r
 
 ### Linux and macOS
 
-New in 1.8. On a Linux PC with systemd the same service watches program starts, sign-ins and `sudo`, and follows the same policy:
+On a Linux PC with systemd the same service watches program starts, sign-ins and `sudo`, and follows the same policy:
 
 ```bash
 sudo python3 -m venv /opt/prohori
@@ -324,7 +324,7 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori simulate SCENARIO --out DIR` | Write a labelled attack scenario (`--list`, `--seed`, `--variant heldout`, `--set`) | [SIMULATOR.md](docs/SIMULATOR.md) |
 | `prohori score FLOWS --model NAME` | Score a CSV of network flows with a saved model; needs the `ml` extra (`--fpr`, `--top`, `-f json`) | [CLI.md](docs/CLI.md#prohori-score) |
 | `prohori pipeline replay FILE...` / `tail FILE...` | Stream log files through the lite pipeline into DuckDB, or with `--bootstrap` into the Docker stack; `tail` follows live logs until Ctrl+C; needs the `pipeline` extra | [PIPELINE.md](docs/PIPELINE.md) |
-| `prohori policy init` / `show` | Put a ready-made policy into force (`watch`, `ask` or `protect`), and tell in plain words what is in force (from 1.9) | [ENDPOINT.md](docs/ENDPOINT.md#ready-made-policies) |
+| `prohori policy init` / `show` | Put a ready-made policy into force (`watch`, `ask` or `protect`), and tell in plain words what is in force | [ENDPOINT.md](docs/ENDPOINT.md#ready-made-policies) |
 | `prohori policy validate` / `explain` / `reload` | Check an endpoint policy file, show which playbook would fire for an alert, at which mode and why, and let the service read the file again | [ENDPOINT.md](docs/ENDPOINT.md#the-policy-file) |
 | `prohori audit verify` / `show` | Check the endpoint defenses' tamper-evident audit log (every changed, removed, moved or cut-off record is reported where it happened) and show its records | [ENDPOINT.md](docs/ENDPOINT.md#the-audit-log) |
 | `prohori service status` | Whether the background service is running, in which mode, what needs attention, whether it was stopped without notice, which Windows event logs it reads and what it cannot see | [ENDPOINT.md](docs/ENDPOINT.md#the-service) |
@@ -347,14 +347,14 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori url check URL...` | Say which site a link really goes to and what is odd about it: imitated names, hidden goals, programs that look like documents; offline, the link is not opened | [ENDPOINT.md](docs/ENDPOINT.md#links) |
 | `prohori url message FILE...` | Look at a saved e-mail, page or text: who really sent it, where its links go, its attachments' names and words that press you; offline | [ENDPOINT.md](docs/ENDPOINT.md#a-whole-message) |
 | `prohori downloads check FILE` / `list` | Say where a file was downloaded from and whether it is signed; list the unsigned downloaded programs that were started while the service ran | [ENDPOINT.md](docs/ENDPOINT.md#downloaded-programs) |
-| `prohori decoys place` / `list` / `refresh` / `remove` | Hidden decoy files and false passwords among your own; the service alerts when a program changes one, as ransomware does, or opens the false passwords (from 1.9) | [ENDPOINT.md](docs/ENDPOINT.md#ransomware) |
+| `prohori decoys place` / `list` / `refresh` / `remove` | Hidden decoy files and false passwords among your own; the service alerts when a program changes one, as ransomware does, or opens the false passwords | [ENDPOINT.md](docs/ENDPOINT.md#ransomware) |
 | `prohori credentials watch` / `unwatch` / `status` | Have Windows record which programs read your saved passwords, sign-ins and key files, so that the service can alert; undoable | [ENDPOINT.md](docs/ENDPOINT.md#saved-passwords-and-keys) |
 | `prohori neighbours refuse` / `allow` / `status` | Refuse what other devices of your network ask of this PC (file sharing, Remote Desktop, SSH, remote administration); undoable | [ENDPOINT.md](docs/ENDPOINT.md#the-network-around-you) |
 | `prohori senses` | Which programs used your camera and microphone last, and which do right now, from Windows' own notes; nothing is recorded | [ENDPOINT.md](docs/ENDPOINT.md#camera-and-microphone) |
 | `prohori credentials find DIR` | Find keys and passwords in ordinary files below a folder: where, what kind, and whether Git keeps the file; never the key itself | [ENDPOINT.md](docs/ENDPOINT.md#saved-passwords-and-keys) |
-| `prohori startup list` / `disable` / `restore` | What starts by itself on this PC, since when, and what looks odd; switch one off and put it back exactly (from 1.9) | [ENDPOINT.md](docs/ENDPOINT.md#what-starts-by-itself) |
+| `prohori startup list` / `disable` / `restore` | What starts by itself on this PC, since when, and what looks odd; switch one off and put it back exactly | [ENDPOINT.md](docs/ENDPOINT.md#what-starts-by-itself) |
 | `prohori team new-key` / `collect` / `report` / `word` | Look at several PCs together without a server: each writes a sealed file with code words instead of names, one laptop finds what belongs together | [TEAM.md](docs/TEAM.md) |
-| `prohori summary` | The last days on this PC in five lines, and once a week as a message (from 1.9) | [ENDPOINT.md](docs/ENDPOINT.md#your-week-in-five-lines) |
+| `prohori summary` | The last days on this PC in five lines, and once a week as a message | [ENDPOINT.md](docs/ENDPOINT.md#your-week-in-five-lines) |
 | `prohori story list` / `show ID` | Alerts of the service that belong together, told as one story: what started it, what was touched, what Prohori did; `-f html` or `pdf` writes a page to keep | [ENDPOINT.md](docs/ENDPOINT.md#one-story) |
 | `prohori vault status` / `list` / `restore RUN --to DIR` | Older versions of the folders your policy names, kept by the service where your programs cannot change them, and how to get them back | [ENDPOINT.md](docs/ENDPOINT.md#the-vault) |
 | `prohori check-pc [--days N]` | Has my PC been hacked? Look back over what Windows itself recorded and at the places where attackers hide, and say in plain words, in English or Bangla (`-l bn`), what is suspicious and what to do; `--bundle` saves a file for somebody who helps; read-only | [ENDPOINT.md](docs/ENDPOINT.md#has-my-pc-been-hacked) |
@@ -1059,7 +1059,7 @@ Prohori is honest about what it does not do:
 | v1.6.0 | Malware and ransomware: rules on how programs are started, what PowerShell scripts do, injection, spreading and taking orders; [holding a program](docs/ENDPOINT.md#suspicious-programs-and-scripts) until you decide; decoy files and a vault against ransomware; what starts by itself; limits for programs; a fix for a hole in the service | Released |
 | v1.7.0 | Spyware, network, boot and devices: who reads [saved passwords and keys](docs/ENDPOINT.md#saved-passwords-and-keys) and uses the camera; a changed router, a false Wi-Fi, a new certificate authority; refusing other devices of the network; firmware, boot programs and drivers; new keyboards, disks and cards | Released |
 | v1.8.0 | Together, tested and on Linux: alerts that belong together as one [story](docs/ENDPOINT.md#one-story); harmless drills with measured times; alerts for attacks on Prohori itself; [several PCs](docs/TEAM.md) without a server; the service, nine rules and the checkup on Linux, the checkup on macOS; questions you can answer; two security fixes | Released |
-| v1.9.0 | Protection without writing files: faster commands; messages on the screen and a weekly summary; ready-made policies; switching off what starts by itself, with undo; a stronger ransomware shield | Planned |
+| v1.9.0 | Protection you do not have to write: [messages](docs/ENDPOINT.md#messages-on-your-screen) on the screen and a weekly summary; [ready-made policies](docs/ENDPOINT.md#ready-made-policies); switching off [what starts by itself](docs/ENDPOINT.md#what-starts-by-itself), with undo; a stronger [ransomware](docs/ENDPOINT.md#ransomware) shield; faster commands | Released |
 | v1.10.0 | Seeing more: more of Windows' own logs; side-loaded libraries; blocklists against live connections; checks of archives and mail files; programs with holes attackers use now | Planned |
 | v1.11.0 | Agents, Linux and Mac: more for AI coding agents; start-up entries, accounts, files and network on Linux; a first look at live events on a Mac | Planned |
 | v1.12.0 | Proof: every rule and protection measured; everything tried once more as a user installs it | Planned |
