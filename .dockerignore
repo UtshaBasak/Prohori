@@ -1,5 +1,5 @@
 # Only pyproject.toml, uv.lock, README.md, LICENSE, CHANGELOG.md and src/ go into the images,
-# and the Airflow image's hash-pinned driver list.
+# and for the Airflow image the hash-pinned driver list and the script that installs dbt.
 *
 !pyproject.toml
 !uv.lock
@@ -8,5 +8,6 @@
 !CHANGELOG.md
 !src/
 !pipeline/airflow/requirements.txt
+!scripts/install_dbt.sh
 **/__pycache__
 **/*.py[cod]
