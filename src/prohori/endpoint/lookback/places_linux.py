@@ -44,7 +44,7 @@ _FULL = frozenset({"sudo", "wheel", "admin", "root", "docker", "lxd", "disk"})
 _PACKAGE_UNITS = "usr/lib/systemd/system"
 _UNITS = ("etc/systemd/system", "usr/local/lib/systemd/system", _PACKAGE_UNITS)
 #: Where units of the system lie: a link that leads there is an alias.
-_OWN_UNITS = re.compile(r"(?:(?:/usr|/usr/local)?/lib/systemd/|/etc/systemd/|/dev/null$)")
+_OWN_UNITS = re.compile(r"(?:(?:/usr|/usr/local)?/lib/systemd|/etc/systemd|/dev/null)(?:/|$)")
 _TABLES = ("etc/crontab", "etc/anacrontab")
 _TABLE_FOLDERS = ("etc/cron.d", "var/spool/cron/crontabs", "var/spool/cron")
 #: Folders whose scripts root runs by itself, and single ones.
