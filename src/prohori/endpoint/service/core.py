@@ -1338,7 +1338,13 @@ def _cmd_mcp_seal(core: ServiceCore, request: Request, caller: Caller) -> Any:  
     seal, new = core.mcp_seals.ask(caller.user, server, given)
     if new:
         core.audit.append("mcp", {"sealed": server, "user": caller.user, "by": "first use"})
-    return {"user": caller.user, "tools": seal.tools, "instructions": seal.instructions}
+    full = core.mcp_seals.full(caller.user, server)
+    return {
+        "user": caller.user,
+        "tools": seal.tools,
+        "instructions": seal.instructions,
+        "full": full,
+    }
 
 
 def _cmd_mcp_seal_replace(core: ServiceCore, request: Request, caller: Caller) -> Any:  # noqa: ANN401

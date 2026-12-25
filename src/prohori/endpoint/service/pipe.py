@@ -28,6 +28,7 @@ not act as the user even if it got that far.
 import contextlib
 import sys
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -109,14 +110,18 @@ def _event() -> Handle:
 
 
 class _OverlappedChannel:
-    """A server-side pipe handle read and written with a deadline per operation."""
+    """A server-side pipe handle with one deadline for reading a request, however many pieces it
+    comes in, and one for each piece of the answer."""
 
     def __init__(self, handle: Handle, timeout_ms: int) -> None:
         self.handle = handle
         self.timeout_ms = timeout_ms
+        self.until = time.monotonic() + timeout_ms / 1000
 
-    def _wait(self, overlapped: Any) -> int:  # noqa: ANN401 - pywintypes.OVERLAPPED
-        done = win32event.WaitForSingleObject(overlapped.hEvent, self.timeout_ms)
+    def _wait(self, overlapped: Any, *, reading: bool) -> int:  # noqa: ANN401 - an OVERLAPPED
+        left = max(0, int(1000 * (self.until - time.monotonic())))
+        wait = left if reading else self.timeout_ms
+        done = win32event.WaitForSingleObject(overlapped.hEvent, wait)
         if done != win32event.WAIT_OBJECT_0:
             win32file.CancelIo(self.handle)
             msg = "the client was too slow"
@@ -129,7 +134,7 @@ class _OverlappedChannel:
         buffer = win32file.AllocateReadBuffer(min(size, BUFFER_BYTES))
         try:
             win32file.ReadFile(self.handle, buffer, overlapped)
-            count = self._wait(overlapped)
+            count = self._wait(overlapped, reading=True)
         except pywintypes.error as error:
             if error.winerror in {winerror.ERROR_BROKEN_PIPE, winerror.ERROR_PIPE_NOT_CONNECTED}:
                 return b""
@@ -143,7 +148,7 @@ class _OverlappedChannel:
         overlapped.hEvent = _event()
         try:
             win32file.WriteFile(self.handle, data, overlapped)
-            self._wait(overlapped)
+            self._wait(overlapped, reading=False)
         finally:
             win32api.CloseHandle(overlapped.hEvent)
 
@@ -272,8 +277,8 @@ class PipeServer:
                 caller = caller_of(handle)
                 serve_one(_Prefixed(header, channel), caller, self._locked)
                 win32file.FlushFileBuffers(handle)
-            except (pywintypes.error, TimeoutError):
-                pass  # a client that hung up or stalled; the next one is served
+            except Exception:  # noqa: S110 - whatever one client sends, the next one is served
+                pass
             finally:
                 with contextlib.suppress(pywintypes.error):
                     win32pipe.DisconnectNamedPipe(handle)

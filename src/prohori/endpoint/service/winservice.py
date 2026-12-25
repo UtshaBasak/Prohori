@@ -208,7 +208,9 @@ def find_decoys() -> dict[str, decoys.Kind]:
             with contextlib.suppress(OSError):
                 value, _kind = winreg.QueryValueEx(key, name)
                 text = re.sub("%USERPROFILE%", lambda _m: home, str(value), flags=re.IGNORECASE)
-                folders.append(Path(text))
+                # A user may name a folder of another computer; this account would sign in there.
+                if re.match(r"[A-Za-z]:\\", text) and ".." not in text:
+                    folders.append(Path(text))
     return decoys.find(Path(profile.home), folders)
 
 

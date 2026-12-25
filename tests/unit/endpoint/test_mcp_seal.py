@@ -124,6 +124,7 @@ def test_only_an_administrator_replaces_a_seal(tmp_path: Path, core: ServiceCore
         "user": ME.user,
         "tools": one,
         "instructions": "",
+        "full": False,
     }
     # A second value is not taken; a part that was not known yet is.
     again = client.send("mcp_seal", **{**given, "tools": two, "instructions": two}).result

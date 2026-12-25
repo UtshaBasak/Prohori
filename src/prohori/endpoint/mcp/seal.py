@@ -19,6 +19,7 @@ from typing import Any
 from prohori.endpoint.mcp.pins import PinStore, Server, tool_hash
 
 CHANGED = "the record of what you approved was changed by a program"
+FULL = "the service keeps the approvals of 300 servers already, so this one needs yours"
 COMMAND = "mcp_seal"
 #: The service is asked again about a record that does not fit at most this often.
 ASK_AGAIN_SECONDS = 1.0
@@ -65,6 +66,8 @@ class SealedPins(PinStore):
         self._ask = ask
         self._seals: dict[str, Print] = {}
         self._asked: dict[str, float] = {}
+        #: Servers the service has no place left for.
+        self._full: set[str] = set()
         #: Who the service takes the caller for, once it answered.
         self.user = ""
 
@@ -75,6 +78,7 @@ class SealedPins(PinStore):
         if answer is None:
             return None
         self.user = str(answer.get("user") or "")
+        (self._full.add if answer.get("full") else self._full.discard)(name)
         return Print(str(answer.get("tools") or ""), str(answer.get("instructions") or ""))
 
     def kept(self, name: str) -> Print | None:
@@ -103,9 +107,11 @@ class SealedPins(PinStore):
             if self._fits(name, entry):
                 return entry
         base = entry if entry is not None else Server(name=name)
-        return replace(base, suspended=CHANGED)
+        return replace(base, suspended=FULL if name in self._full else CHANGED)
 
     def _fits(self, name: str, entry: Server | None) -> bool:
+        if name in self._full:
+            return entry is None or not entry.by  # nothing is approved yet: nothing to protect
         seal, now = self._seals[name], print_of(entry)
         return all(
             not kept or kept == found

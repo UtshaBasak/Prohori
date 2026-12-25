@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from prohori.endpoint.pathstyle import basename
+from prohori.endpoint.plainly import blocks
 from prohori.endpoint.service.looks import Looks
 from prohori.schema import Event
 
@@ -94,8 +95,10 @@ def _state(path: str, info: os.stat_result, old: Known) -> list[Any]:
     digest = ""
     if info.st_size <= MAX_HASHED:
         try:
-            with open(path, "rb") as file:  # noqa: PTH123
-                digest = hashlib.file_digest(file, "sha256").hexdigest()
+            hashed = hashlib.sha256()
+            for block in blocks(path, MAX_HASHED):
+                hashed.update(block)
+            digest = hashed.hexdigest()
         except OSError:  # held by a program at this moment: compared at the next look
             return before if before is not None else [info.st_size, 0, ""]
     return [info.st_size, info.st_mtime_ns, digest]

@@ -120,7 +120,7 @@ def body_length(header: bytes, limit: int) -> int:
 def _object(body: bytes) -> dict[str, Any]:
     try:
         data = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         raise ProtocolError(ErrorCode.BAD_REQUEST, "the message is not JSON") from None
     if not isinstance(data, dict):
         raise ProtocolError(ErrorCode.BAD_REQUEST, "the message is not a JSON object")

@@ -10,6 +10,7 @@ the firewall, the devices, the screen and what else differs.
 import contextlib
 import hashlib
 import os
+import secrets
 import shutil
 import stat
 import subprocess
@@ -346,12 +347,19 @@ class LocalOS(ABC):
     def write_text(self, path: str, text: str) -> None:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_name(target.name + ".tmp")
-        if target.exists():  # a file only its owner may read stays one
-            temporary.touch(mode=0o600)
-            temporary.chmod(target.stat().st_mode)
-        temporary.write_text(text, encoding="utf-8", newline="\n")
-        temporary.replace(target)
+        # A name nobody can foresee: a link waiting under it would be followed. A new file is its
+        # owner's alone, and one that replaces another keeps that one's rights.
+        temporary = target.with_name(f".{secrets.token_hex(6)}.tmp")
+        rights = stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o600
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(text.encode("utf-8"))
+            temporary.chmod(rights)
+            temporary.replace(target)
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
 
     def replace_text(self, path: str, text: str) -> None:
         self.write_text(path, text)

@@ -31,6 +31,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint.plainly import blocks
+
 FORMAT = "prohori.vault/1"
 #: From this many known files on, a run that lost more than half of them is marked.
 MASS_FILES = 50
@@ -176,7 +178,7 @@ class Vault:
                     run.files[path] = old  # the older version is still there
                 continue
             try:
-                sha, new = self._keep(path)
+                sha, new = self._keep(path, min(settings.max_file_bytes, room))
             except OSError:
                 run.unreadable += 1  # open elsewhere, or gone meanwhile
                 if old is not None:
@@ -228,14 +230,15 @@ class Vault:
                     else:
                         yield entry.path, info
 
-    def _keep(self, path: str) -> tuple[str, bool]:
-        """Copy a file into the vault; its hash, and whether the content is new there."""
+    def _keep(self, path: str, limit: int) -> tuple[str, bool]:
+        """Copy a file into the vault; its hash, and whether the content is new there. It may have
+        grown since the look, or been swapped for something else."""
         draft = self.root / f"draft-{secrets.token_hex(8)}"
         self.root.mkdir(parents=True, exist_ok=True)
         digest = hashlib.sha256()
         try:
-            with open(path, "rb") as source, draft.open("xb") as target:  # noqa: PTH123
-                for block in iter(lambda: source.read(1 << 20), b""):
+            with draft.open("xb") as target:
+                for block in blocks(path, limit):
                     digest.update(block)
                     target.write(block)
             sha = digest.hexdigest()

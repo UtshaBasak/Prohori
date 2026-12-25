@@ -65,6 +65,11 @@ class McpSeals:
         self._save()
         return merged, True
 
+    def full(self, user: str, server: str) -> bool:
+        """Whether nothing is kept for this server because too many others are."""
+        servers = self._seals.get(user, {})
+        return server not in servers and len(servers) >= MAX_SERVERS
+
     def replace(self, user: str, server: str, seal: Seal) -> None:
         self._seals.setdefault(user, {})[server] = seal
         self._save()

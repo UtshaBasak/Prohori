@@ -776,10 +776,10 @@ class _Taker:
 
     def _copy(self, path: str, size: int) -> str:
         """Copy a file into the blobs; its SHA-256."""
-        self.blobs.mkdir(parents=True, exist_ok=True)
+        self.blobs.mkdir(mode=0o700, parents=True, exist_ok=True)
         digest = hashlib.sha256()
         temp = self.blobs / f".copy-{secrets.token_hex(4)}"
-        with open(path, "rb") as source, open(temp, "wb") as target:
+        with open(path, "rb") as source, open(temp, "xb", opener=_for_its_owner) as target:
             while chunk := source.read(_CHUNK):
                 digest.update(chunk)
                 target.write(chunk)
@@ -793,11 +793,12 @@ class _Taker:
         return sha
 
     def _keep_bytes(self, data: bytes) -> str:
-        self.blobs.mkdir(parents=True, exist_ok=True)
+        self.blobs.mkdir(mode=0o700, parents=True, exist_ok=True)
         sha = sha256_bytes(data)
         final = self.blobs / sha
         if not final.exists():
-            final.write_bytes(data)
+            with open(final, "xb", opener=_for_its_owner) as target:
+                target.write(data)
             self.snapshot.bytes += len(data)
         return sha
 
@@ -946,6 +947,11 @@ class _Taker:
             return item
         item.data["index_sha256"] = self._copy(repo.index, size)
         return item
+
+
+def _for_its_owner(path: str, flags: int) -> int:
+    """A copy of a file only its owner may read must be no more open than the file."""
+    return os.open(path, flags, 0o600)
 
 
 def _not_kept(item: Item, reason: str, *, asks: bool = True) -> Item:

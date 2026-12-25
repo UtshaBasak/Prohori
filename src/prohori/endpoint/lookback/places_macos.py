@@ -19,7 +19,6 @@ import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
-from xml.parsers.expat import ExpatError
 
 from prohori.endpoint.lookback.places import Autostart, Oddity, Place, Places
 from prohori.endpoint.lookback.places_linux import (
@@ -104,14 +103,17 @@ def command_of(data: bytes) -> str:
     """What an agent or daemon starts; empty for a file that is none."""
     try:
         told: Any = plistlib.loads(data)
-    except (ValueError, plistlib.InvalidFileException, ExpatError, OverflowError, RecursionError):
+    except Exception:  # a damaged one ends in many ways, and must not end the look at the others
         return ""
     if not isinstance(told, dict):
         return ""
-    words = [str(word) for word in told.get("ProgramArguments") or [] if isinstance(word, str)]
+    given = told.get("ProgramArguments")
+    # The same long text may stand there a million times over; only its beginning is shown.
+    given = given[:200] if isinstance(given, list) else []
+    words = [word[:2000] for word in given if isinstance(word, str)]
     program = told.get("Program")
     if isinstance(program, str):
-        words = [program, *words[1:]]
+        words = [program[:2000], *words[1:]]
     return " ".join(words)[:2000]
 
 

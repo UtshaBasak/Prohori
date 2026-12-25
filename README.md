@@ -748,7 +748,7 @@ and join the incidents. Compared with the rules on the simulator's held-out atta
 <!-- anomaly:start -->
 | Detector | Attacks caught | Precision | False alerts a run | Caught only by it |
 | ---------- | ------: | ------: | ------: | ------: |
-| Detection rules (any rule) | 40/40 | 45 % | 6.92 | - |
+| Detection rules (any rule) | 40/40 | 49 % | 7.28 | - |
 | Robust z-score | 20/40 | 97 % | 0.05 | 0 |
 | Fixed thresholds | 10/40 | 100 % | 0.0 | 0 |
 | Isolation Forest | 17/40 | 97 % | 0.03 | 0 |
