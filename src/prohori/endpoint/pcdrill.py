@@ -95,6 +95,7 @@ def _microphone() -> Iterator[Trace]:
         import winreg
 
         from prohori.endpoint import senses
+        from prohori.endpoint.service.longnames import long_path
 
         # Letters only: the service takes programs that differ in numbers for the same.
         word = "".join(secrets.choice(string.ascii_lowercase) for _ in range(12))
@@ -110,7 +111,8 @@ def _microphone() -> Iterator[Trace]:
                 written = True
                 winreg.SetValueEx(key, "LastUsedTimeStart", 0, winreg.REG_QWORD, ticks)
                 winreg.SetValueEx(key, "LastUsedTimeStop", 0, winreg.REG_QWORD, ticks + 10_000_000)
-            yield Trace("process.executable", str(program))
+            # The service names programs by their full path, not by Windows' short one.
+            yield Trace("process.executable", long_path(str(program)))
         finally:
             if written:
                 winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path)

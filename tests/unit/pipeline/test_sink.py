@@ -168,3 +168,24 @@ def test_rows_the_database_rejects_become_dead_letters(
     assert from_sink[0]["key"] == bad.id
     assert from_sink[0]["reason"] == "database rejected the row: DataError"
     assert stage.metrics.dead_letters == 2  # the event, and the dead letter it could not store
+
+
+def test_a_database_somebody_looks_at_is_waited_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A virus scanner holds a file for a moment after it was written."""
+    real, refusals = duckdb.connect, [2]
+
+    def busy(path: str) -> duckdb.DuckDBPyConnection:
+        if refusals[0]:
+            refusals[0] -= 1
+            raise duckdb.IOException("Cannot open file: it is being used by another process")
+        return real(path)
+
+    monkeypatch.setattr(duckdb, "connect", busy)
+    connect(tmp_path / "a.duckdb").close()
+    assert refusals == [0]
+    monkeypatch.setattr("prohori.pipeline.sink.WAIT_SECONDS", 0.0)
+    refusals[0] = 50
+    with pytest.raises(duckdb.IOException, match="another process"):
+        connect(tmp_path / "a.duckdb")
