@@ -395,6 +395,10 @@ Defender and Windows Security (MsMpEng, NisSrv, MpDefenderCoreService, MpCmdRun,
 SecurityHealthService, SecurityHealthSystray, smartscreen); process ids 0 and 4; and anything
 under `C:\Program Files\Prohori\`.
 
+Only from Windows' own folder: Sysmon, WUDFHost, audiodg, sihost, ctfmon, LogonUI, userinit, lsm, conhost,
+spoolsv, WmiPrvSE, TrustedInstaller and TiWorker. While one of them stands still, the PC or a good part
+of it does too: every program that starts waits for Sysmon.
+
 Matching by name is deliberately cautious: a program that copies a protected name, such as an
 `svchost.exe` in a user folder, is also left alone by the response engine. It still raises its
 alerts, and detecting such look-alikes is a detection rule's job. The opposite mistake,

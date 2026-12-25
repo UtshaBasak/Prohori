@@ -361,3 +361,19 @@ def test_never_touch_processes_never_get_an_action(
     assert decision.actions == ()
     assert decision.outcome is Outcome.NOTHING
     assert not decision.acts
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "C:\\Windows\\System32\\sysmon.exe",
+        "c:/windows/Sysmon64.exe",
+        "\\\\?\\C:\\Windows\\System32\\WUDFHost.exe",
+        "C:\\Windows\\servicing\\TrustedInstaller.exe",
+    ],
+)
+def test_what_the_whole_pc_waits_for_is_never_touched(path: str) -> None:
+    """A frozen Sysmon held up every program that started, and with them the PC."""
+    assert never_touch_reason({"process.executable": path, "process.pid": "77"}) is not None
+    copied = "C:\\Users\\me\\AppData\\Local\\Temp\\" + path.replace("/", "\\").rsplit("\\", 1)[-1]
+    assert never_touch_reason({"process.executable": copied, "process.pid": "77"}) is None
