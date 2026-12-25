@@ -208,6 +208,16 @@ def read_mail(data: bytes) -> EmailMessage | None:
     return message if isinstance(message, EmailMessage) else None
 
 
+def address_of(line: object) -> tuple[str, str]:
+    """The shown name and the address in a line such as ``From``. Older Pythons give up at one
+    full of brackets; then the line itself is the name."""
+    text = " ".join(str(line).split())
+    try:
+        return parseaddr(text)
+    except RecursionError:
+        return text, ""
+
+
 def _mail(data: bytes) -> EmailMessage | None:
     """The message, when the data is a saved e-mail."""
     start = data[:4096].decode("latin-1").lstrip("\ufeff\u00ef\u00bb\u00bf\r\n")
@@ -290,7 +300,7 @@ def _names_other(text: str, judged: Report) -> Finding | None:
 
 
 def _sender(mail: EmailMessage) -> Iterator[Finding]:
-    name, address = parseaddr(str(mail.get("From", "")))
+    name, address = address_of(mail.get("From", ""))
     domain = address.rpartition("@")[2].lower()
     if not domain:
         return
@@ -304,7 +314,7 @@ def _sender(mail: EmailMessage) -> Iterator[Finding]:
             reason = f"its sender's address ({judged.host}): {finding.reason}"
             yield Finding(finding.level, "sender", reason, address[:200])
     yield from _shown_name(name, judged)
-    answer = parseaddr(str(mail.get("Reply-To", "")))[1].rpartition("@")[2].lower()
+    answer = address_of(mail.get("Reply-To", ""))[1].rpartition("@")[2].lower()
     if answer and links.site_of(answer) != judged.site:
         reason = f"it came from {judged.site}, but an answer goes to {links.site_of(answer)}"
         yield Finding(Level.INFO, "reply-to", reason, answer[:200])
