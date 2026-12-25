@@ -49,7 +49,9 @@ def test_the_service_from_beginning_to_end() -> None:
     try:
         _run(PROHORI, "service", "install", "--yes")
         assert "running" in _run("sudo", "-u", USER, PROHORI, "service", "status")
-        _run("sudo", "-u", "nobody", PROHORI, "service", "status", ok=False)
+        assert "answers root" in _run(
+            "sudo", "-u", "nobody", PROHORI, "service", "status", ok=False
+        )
         # eslogger needs a permission that only a person can give. Where this Mac has it, events
         # are live; where not, the processes are listed.
         _wait(lambda: _channels()[CHANNEL]["state"] not in {"starting"}, "the channel hangs")
