@@ -939,7 +939,7 @@ uv run dbt build --project-dir pipeline/dbt --profiles-dir pipeline/dbt    # --t
 
 `dbt build` runs 68 data-quality checks: keys, nulls, accepted values, ranges, duplicates,
 cross-table consistency and future timestamps. A separate freshness check covers the inputs. On
-the simulator's ten scenarios, the models' rule precision equals the simulator's own
+all of the simulator's scenarios, the models' rule precision equals the simulator's own
 evaluation alert for alert, which CI checks. Every attack was detected; the detection delay per
 scenario is in [docs/WAREHOUSE.md](docs/WAREHOUSE.md#results-on-the-simulator).
 
@@ -964,7 +964,7 @@ with five DAGs:
 
 | Job | When | What it does |
 | ----- | ------ | -------------- |
-| Backfill | By hand | Replays all ten simulated scenarios with their labels, then builds the marts |
+| Backfill | By hand | Replays all simulated scenarios with their labels, then builds the marts |
 | Data quality | Hourly | `dbt build` with its 68 checks, and a freshness check on the events |
 | Nightly evaluation | 02:00 UTC | Retrains the flow models; the run fails if recall drops below 0.62 |
 | Incident digest | 06:00 UTC | The last day's incidents, rules and dead letters, as Markdown and JSON |
