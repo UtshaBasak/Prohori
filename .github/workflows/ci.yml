@@ -137,10 +137,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install Airflow 3.3.2 (its own environment, with Airflow's constraints)
-        run: |
-          uv venv --python 3.13 /tmp/airflow-env
-          uv pip install --no-build --python /tmp/airflow-env "apache-airflow==3.3.2" pytest \
-            --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.13.txt
+        run: sh scripts/install_airflow.sh /tmp/airflow-env
       - name: DAG integrity (imports, no cycles, settings)
         env:
           AIRFLOW_HOME: /tmp/airflow-home
