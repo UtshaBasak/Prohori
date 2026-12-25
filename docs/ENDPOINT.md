@@ -531,13 +531,15 @@ prohori audit show --dir C:\ProgramData\Prohori\audit --kind decision --last 20
 - Every write is flushed to disk before the next. An unfinished last line (a crash in the
   middle of a write) is a warning, not tampering: the writer removes it on its next start and
   records how many bytes it removed, with their hash.
-- On Windows, a rename refused because another program has the file open for a moment is tried
-  again for up to half a second. If it stays refused, the write reports an error, but the record
-  itself is already on disk: the next write moves the head, or rotates, again. After two or more
-  such failures in a row, `verify` reports a problem until a write succeeds.
-- Only one program writes the log at a time; a second is refused.
+- On Windows, a file that another program holds open cannot be replaced or renamed. That is tried
+  again for up to half a second, and then left for a few seconds (the head) or a minute (the
+  rotation), while records go on being written. A signed checkpoint covers what the head does not,
+  `verify` says so as a warning, and `prohori service status -f json` shows it as `audit_problem`.
+- Only one program writes the log at a time; a second is refused. The service keeps its lock in a
+  folder only administrators can open, since whoever may read a file may lock it.
 
-**What `verify` reports.** The first place the log stops checking out, with the file, the line
+**What `verify` reports.** With the key, a log whose head is not signed, or signed with another
+key, does not check out. Without the key only the chain is checked, and it says so. The first place the log stops checking out, with the file, the line
 and the last record that still checks out. A changed record shows at the record after it,
 because that record carries the hash of the original ("seq 8 does not follow seq 7: one of them
 was changed"); a removed or moved record shows where the numbering jumps; records cut from the
@@ -570,9 +572,8 @@ whether the last copy was written; a stick that is not plugged in is no error. T
 
 The response engine carries out decisions and records how to undo each action. It works on
 Windows through `WindowsOS` (psutil, the NetSecurity PowerShell module, `icacls` and the
-registry, in the `endpoint` extra), tested on GitHub's Windows machines. Nothing starts it on
-your PC yet: the service that feeds it alerts comes next (step 45). Until then the commands below
-have nothing to undo.
+registry, in the `endpoint` extra), tested on GitHub's Windows machines, and on Linux and, in part, on a Mac. The
+[service](#the-service) feeds it its alerts; what it may do is up to your policy.
 
 ```powershell
 prohori respond list --dir C:\ProgramData\Prohori\audit
