@@ -127,6 +127,7 @@ from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.keywatch import KeyWatch
 from prohori.endpoint.service.listwatch import ListWatch
 from prohori.endpoint.service.loadwatch import LoadWatch
+from prohori.endpoint.service.longnames import full_names
 from prohori.endpoint.service.looks import BusyError as LookBusyError
 from prohori.endpoint.service.messages import Show, Teller
 from prohori.endpoint.service.netwatch import NetWatch
@@ -873,7 +874,7 @@ class ServiceCore:
     @_serialized
     def feed(self, events: Iterable[Event]) -> None:
         """Run events through the rules, the policy and the response engine."""
-        events = list(events)
+        events = full_names(events)
         if self.checkups is not None:
             self.checkups.note_events(events)
         events = name_script_hosts(self.machine, events)
