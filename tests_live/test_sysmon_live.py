@@ -703,6 +703,11 @@ def test_the_ready_made_policy_protects_as_written(with_sysmon: Setup) -> None:
         held = [a["entities"].get("process.pid") for a in shown if a["rule"] == "PRH-EXEC-006"][-1]
         frozen = [a for a in done if a.get("action") == "suspend_process"]
         assert any(f"(pid {held})" in str(a.get("target")) for a in frozen), _script_blocks()
+        # The program with the microphone was cut off as well, whatever name its folder has.
+        cut = [a for a in done if a.get("action") == "block_process_network"]
+        ended = {a["id"]: a for a in done if a.get("phase") in {"done", "failed"}}
+        assert cut
+        assert all(ended[a["id"]]["phase"] == "done" for a in cut), ended
         answer = client.send("release_all")
         assert answer.ok, answer.message
         print(answer.result)
@@ -808,7 +813,12 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
         return bool(psutil.Process(helper.pid).status() == psutil.STATUS_STOPPED)
 
     try:
-        _wait_for(frozen, seconds=60)
+        try:
+            _wait_for(frozen, seconds=60)
+        except pytest.fail.Exception:
+            print(f"helper {helper.pid};", _script_blocks())  # did Windows write it down at all?
+            print({k: v for k, v in _status().items() if k in {"sensors", "events"}})
+            raise
         drill = "disguised-script" if way == "script" else "hidden-powershell"
         measured(drill, time.monotonic() - began)
         _wait_for(lambda: bool(holds()), seconds=30)
