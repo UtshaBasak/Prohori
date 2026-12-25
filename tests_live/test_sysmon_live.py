@@ -1565,6 +1565,76 @@ def test_whoever_may_read_a_browser_is_alerted_and_lists_are_not(with_sysmon: Se
         shutil.rmtree(folder, ignore_errors=True)
 
 
+#: Writes random data over each dummy file and gives it another ending. Nothing is deleted.
+STRANGE = """
+import os, pathlib, sys, time
+for path in sorted(p for p in pathlib.Path(sys.argv[1]).iterdir() if p.is_file()):
+    with open(path, "r+b") as file:
+        file.write(os.urandom(6000))
+    path.rename(path.with_name(path.name + ".k7q"))
+    time.sleep(0.05)
+time.sleep(5)
+"""
+
+
+def test_documents_with_strange_endings_are_alerted(with_sysmon: Setup, tmp_path: Path) -> None:
+    """Step 85b: the drive's journal tells the service of the renames, which Sysmon does not."""
+    folder = Path.home() / f"prohori-strange-{os.getpid()}"
+    folder.mkdir()
+    for number in range(150):
+        (folder / f"letter-{number:03d}.docx").write_text("dummy" * 1200, encoding="utf-8")
+    script = tmp_path / "strange.py"
+    script.write_text(STRANGE, encoding="utf-8")
+
+    def told() -> list[dict[str, Any]]:
+        return [r["data"] for r in _records("alert") if r["data"]["rule"] == "PRH-RANSOM-007"]
+
+    before = len(told())
+    began = time.monotonic()
+    helper = subprocess.Popen([sys.executable, script, folder])
+    try:
+        _wait_for(lambda: len(told()) > before, seconds=30)
+        measured("strange-endings", time.monotonic() - began)
+        print(told()[-1])
+        assert folder.name in str(told()[-1]["entities"])
+    finally:
+        helper.kill()
+        helper.wait(timeout=30)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_program_on_a_disk_image_is_alerted(with_sysmon: Setup, tmp_path: Path) -> None:
+    """Step 85b. This machine has no stick; a mounted image goes the same way. The program is a
+    copy of ``whoami`` whose signature is gone, since its first lines were changed."""
+    image, steps = tmp_path / "letter.vhd", tmp_path / "steps.txt"
+    data = bytearray((SYSTEM32 / "whoami.exe").read_bytes())
+    data[data.index(b"This program") + 5] ^= 0x20
+
+    def disk(*lines: str) -> str:
+        steps.write_text("\n".join([f'select vdisk file="{image}"', *lines]), encoding="utf-8")
+        return _run(SYSTEM32 / "diskpart.exe", "/s", steps).stdout
+
+    make = f'create vdisk file="{image}" maximum=64 type=expandable\n'
+    steps.write_text(
+        make + "attach vdisk\ncreate partition primary\nformat fs=fat32 quick\nassign letter=V",
+        encoding="utf-8",
+    )
+    # A program first, so that the service knows the drives that were there before.
+    _run(SYSTEM32 / "cmd.exe", "/d", "/c", "exit 0")
+    time.sleep(2)
+    print(_run(SYSTEM32 / "diskpart.exe", "/s", steps).stdout[-600:])
+    try:
+        program = Path("V:\\") / "letter.exe"
+        program.write_bytes(data)
+        began = time.monotonic()
+        _run(program, check=False)
+        name = str(program)
+        _wait_for(lambda: _new_alerts("PRH-SPREAD-006", "process.executable", name), seconds=30)
+        measured("from-image", time.monotonic() - began)
+    finally:
+        print(disk("detach vdisk")[-300:])
+
+
 def _apply(setup: Setup, text: str, folder: Path) -> None:
     file = folder / "settings.xml"
     file.write_text(text, encoding="utf-8")

@@ -87,7 +87,7 @@ BOOKS: tuple[Book, ...] = (
     Book(
         "spreads",
         "a program that tries other computers",
-        ("PRH-SPREAD-001", "PRH-SPREAD-002"),
+        ("PRH-SPREAD-001", "PRH-SPREAD-002", "PRH-SPREAD-007"),
         (_FREEZE, _OFFLINE),
         ttl="1h",
     ),

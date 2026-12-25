@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-RANSOM-007
+title: Many documents were made unreadable and renamed
+status: experimental
+severity: critical
+description: >-
+  Within a minute a dozen documents or pictures got an ending that belongs to no document, and most
+  of the files looked at are as random as encrypted ones. The drive's own journal tells of the
+  renames, not of the program; extra.busiest_writer is the one that wrote most to the disk just then.
+author: Prohori
+tags: [attack.impact, attack.t1486]
+logsource: {category: file}
+names_item: true
+detection:
+  renamed:
+    event.action: prohori.files.renamed
+  condition: renamed
+falsepositives:
+  - You encrypt files yourself with a program that gives them its own ending
+response: runbooks/files-renamed.md

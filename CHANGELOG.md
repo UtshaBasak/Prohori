@@ -14,7 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   page had you put into the Run window (PRH-WIN-028).
 - PowerShell 7's own log is read like that of Windows PowerShell, so all rules for scripts see both.
 - **Libraries put under honest programs** (PRH-INJ-002) and **programs that may read your browser's memory** (PRH-SPY-006), both with Sysmon (ADR-0164). Run
-  `prohori service sysmon --install` once more for the new settings. 143 rules in all.
+  `prohori service sysmon --install` once more for the new settings.
+- **Programs on sticks and disk images** (ADR-0165): PRH-SPREAD-006 when an unsigned one is started from there, PRH-SPREAD-007 when an unsigned one puts programs onto a stick.
+- **Documents that get strange endings** (ADR-0165): PRH-RANSOM-007 (critical) when a dozen were made unreadable in place and renamed, which no count of deletions sees. 146 rules in all.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 

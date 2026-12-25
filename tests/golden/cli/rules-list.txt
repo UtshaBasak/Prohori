@@ -1,4 +1,4 @@
-                                            Rules (143)
+                                            Rules (146)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -316,6 +316,8 @@
 |                |          |              | files                     |                          |
 | PRH-RANSOM-006 | high     | experimental | All of Windows' shadow    | attack.impact,           |
 |                |          |              | copies vanished at once   | attack.t1490             |
+| PRH-RANSOM-007 | critical | experimental | Many documents were made  | attack.impact,           |
+|                |          |              | unreadable and renamed    | attack.t1486             |
 | PRH-SELF-002   | high     | experimental | So many events came at    | attack.defense_impairmen |
 |                |          |              | once that Prohori missed  | t, attack.t1685          |
 |                |          |              | some                      |                          |
@@ -347,6 +349,12 @@
 |                |          |              | many ports of this PC     | attack.t1046             |
 | PRH-SPREAD-005 | medium   | experimental | Many computers tried to   | attack.reconnaissance,   |
 |                |          |              | reach this PC at once     | attack.t1595             |
+| PRH-SPREAD-006 | medium   | experimental | A program was started     | attack.initial_access,   |
+|                |          |              | from a stick or a disk    | attack.t1091,            |
+|                |          |              | image                     | attack.execution,        |
+|                |          |              |                           | attack.t1204.002         |
+| PRH-SPREAD-007 | high     | experimental | A program puts programs   | attack.lateral_movement, |
+|                |          |              | onto a stick              | attack.t1091             |
 | PRH-SPY-001    | high     | experimental | A program that is not the | attack.credential_access |
 |                |          |              | browser read its saved    | , attack.t1555.003,      |
 |                |          |              | passwords or sign-ins     | attack.t1539             |

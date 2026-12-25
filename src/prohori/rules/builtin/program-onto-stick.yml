@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPREAD-007
+title: A program puts programs onto a stick
+status: experimental
+severity: high
+description: >-
+  A program that nobody vouches for, or a script, wrote a program, script or shortcut onto a stick,
+  card or USB disk (Sysmon event 11). Malware travels from one PC to the next this way. What you
+  copy in Explorer or in a terminal is not told.
+author: Prohori
+tags: [attack.lateral_movement, attack.t1091]
+logsource: {category: file}
+names_process: true
+detection:
+  written:
+    event.action: file.created
+    extra.onto_drive|exists: true
+  condition: written
+falsepositives:
+  - An unsigned copy or backup program
+  - Your own program when you build it on a stick
+response: runbooks/program-onto-stick.md
