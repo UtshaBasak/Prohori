@@ -82,7 +82,7 @@ def _wiring(folder: Path, settings: object) -> drill.Wiring:
 
 def test_only_a_hook_that_runs_counts(tmp_path: Path) -> None:
     settings: dict[str, Any] = dict(hook_settings("python"))
-    assert _wiring(tmp_path, settings).before == ("python", "-m", HOOK_MODULE)
+    assert _wiring(tmp_path, settings).before == ("python", "-P", "-m", HOOK_MODULE)
     assert _wiring(tmp_path, {**settings, "disableAllHooks": True}).source == ""
     entry = {"type": "command", "command": f"python -m {HOOK_MODULE}"}
     one = {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [entry]}]}}

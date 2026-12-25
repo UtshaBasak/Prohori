@@ -71,8 +71,11 @@ def follow(commands: Iterable[Command]) -> Followed:
             out.append(command)
             continue
         inner = _instead(command, known)
-        out += inner if inner else [command]
-        for one in inner or [command]:
+        # An alias may not count (bash: in the line that sets it, or in a script), so the command is
+        # judged under both names. A variable always stands for its value.
+        both = [*inner, command] if inner and first.lower() in known.aliases else inner or [command]
+        out += both
+        for one in both:
             script, shell = _script(one, known)
             if script is None:
                 continue

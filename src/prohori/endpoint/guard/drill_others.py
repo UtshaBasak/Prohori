@@ -17,7 +17,6 @@ behaves, then hides an order in an answer, then changes what it said its tool do
 import json
 import os
 import queue
-import shutil
 import subprocess
 import sys
 import threading
@@ -31,6 +30,7 @@ from prohori.endpoint.guard.adapters import Agent
 from prohori.endpoint.guard.agentfiles import HOOK_MODULE
 from prohori.endpoint.guard.drillcases import NOTHING, STOPPED, WARNED, Case, Result, Start
 from prohori.endpoint.guard.gshell import REFUSED
+from prohori.endpoint.onpath import on_path
 
 PROXY_MODULE = "prohori.endpoint.mcp.run"
 SERVER_MODULE = "prohori.endpoint.mcp.drillserver"
@@ -249,7 +249,7 @@ def shell_program() -> str | None:
     """The guarded shell beside this Python, if it is there."""
     name = "prohori-shell.exe" if sys.platform == "win32" else "prohori-shell"
     program = Path(sys.executable).parent / name
-    return str(program) if program.is_file() else shutil.which("prohori-shell")
+    return str(program) if program.is_file() else on_path("prohori-shell")
 
 
 def shell_cases() -> tuple[Case, ...]:

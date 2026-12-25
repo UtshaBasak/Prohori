@@ -15,11 +15,11 @@ Prohori service, when one runs, which raises PRH-WIN-012.
 import contextlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import IO, Any
 
 from prohori.endpoint.guard import record as service
@@ -28,6 +28,7 @@ from prohori.endpoint.mcp import lifetime
 from prohori.endpoint.mcp.pins import PinStore
 from prohori.endpoint.mcp.proxy import Out, Proxy, invalid
 from prohori.endpoint.mcp.seal import SealedPins
+from prohori.endpoint.onpath import on_path
 
 ALERT_COMMAND = "mcp_alert"
 
@@ -40,7 +41,7 @@ def _say(text: str) -> None:
 
 def program(command: Sequence[str]) -> list[str]:
     """The command with its program found on ``PATH`` (``npx`` is ``npx.cmd`` on Windows)."""
-    found = shutil.which(command[0])
+    found = on_path(command[0])
     return [found or command[0], *command[1:]]
 
 
@@ -54,10 +55,11 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
     """Stop the server and what it started (``npx`` starts node, for one)."""
     if process.poll() is not None:
         return
-    taskkill = shutil.which("taskkill")  # Windows: the process and every one it started
-    if taskkill is not None:
+    # Windows: the process and every one it started
+    taskkill = Path(os.environ.get("SYSTEMROOT", "C:\\Windows")) / "System32" / "taskkill.exe"
+    if os.name == "nt" and taskkill.is_file():
         subprocess.run(  # noqa: S603 - taskkill, the server's own process id
-            [taskkill, "/F", "/T", "/PID", str(process.pid)],
+            [str(taskkill), "/F", "/T", "/PID", str(process.pid)],
             capture_output=True,
             check=False,
             timeout=30,

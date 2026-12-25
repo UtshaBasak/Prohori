@@ -297,12 +297,26 @@ def test_codex_patches_are_read_file_by_file() -> None:
         {"kind": "delete", "file_path": "old.txt", "content": "", "whole": False},
         {"kind": "delete", "file_path": "gone.txt", "content": "", "whole": False},
     ]
-    assert (
-        adapters.codex(
-            {"hook_event_name": "PreToolUse", "tool_name": "apply_patch", "tool_input": {}}, True
-        )
-        is None
-    )
+
+
+def test_what_an_adapter_cannot_read_is_no_agreement() -> None:
+    """The caller refuses a call whose reading fails; "no objection" would let it run."""
+    indented = "*** Begin Patch\n*** Add File: a.txt\n+x\n  *** Delete File: b.txt\n*** End Patch"
+    assert [c["file_path"] for c in adapters.parse_patch(indented)] == ["a.txt", "b.txt"]
+    for tool, given in (("apply_patch", {}), ("apply_patch", {"command": "x"}), ("Bash", {})):
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": given}
+        with pytest.raises(ValueError, match="cannot read"):
+            adapters.codex(payload, True)
+        code, out = _run("codex", json.dumps(payload))[:2]
+        assert "deny" in out or code == 2
+    cline = {"toolName": "execute_command", "parameters": json.dumps({"command": "git status"})}
+    call = adapters.cline({"hookName": "PreToolUse", "preToolUse": cline}, True)
+    assert call is not None
+    assert call.payload["tool_input"]["command"] == "git status"
+    for name in ("execute_command", "write_to_file"):
+        unread = {"toolName": name, "parameters": {"text": "?"}}
+        with pytest.raises(ValueError, match=r"cannot read|names no file"):
+            adapters.cline({"hookName": "PreToolUse", "preToolUse": unread}, True)
 
 
 def test_a_patch_that_deletes_a_protected_file_is_refused() -> None:
@@ -414,7 +428,7 @@ def test_claude_code_hook_steps_aside_for_cursor_payloads() -> None:
 )
 def test_each_agents_settings_are_recognised_as_holding_the_hook(agent: Agent, build: Any) -> None:
     command = adapters.hook_command("C:\\Program Files\\Python\\python.exe", agent, True)
-    assert command.startswith("& 'C:\\Program Files\\Python\\python.exe' -m ")
+    assert command.startswith("& 'C:\\Program Files\\Python\\python.exe' -P -m ")
     assert command.endswith(f"--agent {agent.value}")
     settings = build(command)
     assert agentfiles.has_hook(settings)
@@ -430,7 +444,7 @@ def test_cursor_settings_fail_closed_and_route_shell_commands_separately() -> No
 
 def test_posix_hook_commands_are_quoted_for_sh() -> None:
     command = adapters.hook_command("/home/me/my env/bin/python", Agent.CODEX, False)
-    assert command.startswith("'/home/me/my env/bin/python' -m ")
+    assert command.startswith("'/home/me/my env/bin/python' -P -m ")
     assert adapters.hook_command("C:\\it's\\python.exe", Agent.CODEX, True).startswith(
         "& 'C:\\it''s\\python.exe'"
     )
@@ -554,10 +568,10 @@ def test_the_hook_command_runs_under_powershell_and_keeps_non_ascii_paths(
 
 def test_clines_scripts_cancel_when_the_guard_gives_no_answer() -> None:
     windows = adapters.cline_script("C:\\it's\\python.exe", True)
-    assert "& 'C:\\it''s\\python.exe' -m prohori.endpoint.guard.hook --agent cline" in windows
+    assert "& 'C:\\it''s\\python.exe' -P -m prohori.endpoint.guard.hook --agent cline" in windows
     assert "[Console]::InputEncoding = $utf8" in windows
     assert 'else { \'{"cancel": true' in windows
     posix = adapters.cline_script("/opt/py env/python", False)
     assert posix.startswith("#!/bin/sh\n")
-    assert "'/opt/py env/python' -m prohori.endpoint.guard.hook --agent cline" in posix
+    assert "'/opt/py env/python' -P -m prohori.endpoint.guard.hook --agent cline" in posix
     assert "|| out=''" in posix

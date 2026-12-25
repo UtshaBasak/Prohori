@@ -164,7 +164,9 @@ def find_wiring(files: list[Path]) -> Wiring:
         before = _command(settings, "PreToolUse", HOOK_MODULE)
         if before and not (isinstance(settings, dict) and settings.get("disableAllHooks")):
             return Wiring(before, _command(settings, "PostToolUse", CONTENT_MODULE), str(file))
-    return Wiring((sys.executable, "-m", HOOK_MODULE), (sys.executable, "-m", CONTENT_MODULE))
+    return Wiring(
+        (sys.executable, "-P", "-m", HOOK_MODULE), (sys.executable, "-P", "-m", CONTENT_MODULE)
+    )
 
 
 def _command(settings: object, event: str, module: str) -> tuple[str, ...]:

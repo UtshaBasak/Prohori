@@ -37,7 +37,8 @@ def note(
         return
     log = log or SessionLog()
     tool_input = payload.get("tool_input")
-    if isinstance(tool_input, Mapping) and tool_input.get("run_in_background") is True:
+    background = isinstance(tool_input, Mapping) and tool_input.get("run_in_background") is True
+    if background or payload.get("tool_name") == "Monitor":
         log.finish(session, call, "started" if result == "ran" else result, {})
         return
     snapshot = log.snapshot_of(session, call)

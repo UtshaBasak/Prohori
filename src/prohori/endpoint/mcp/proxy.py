@@ -26,6 +26,7 @@ side and returns what to send where; it does no input or output itself.
   elicitation) and the client's answers to them, whose ids are the server's.
 """
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
@@ -42,6 +43,11 @@ REFUSED = -32001
 INVALID_REQUEST = -32600
 #: At most this much of a tool description or result is read.
 MAX_READ = 512 * 1024
+#: A call that sends more than this is refused: it could not be looked through for keys.
+MAX_SENT = 8 * 1024 * 1024
+#: Tools that put a text into a file, where a key may belong (``.env``).
+_WRITES_FILES = re.compile(r"write|edit|creat|sav|append|updat|patch|replac|insert", re.IGNORECASE)
+_SENDS = re.compile(r"send|post|upload|mail|publish|http|fetch|request|share|push", re.IGNORECASE)
 #: What brings the agent a text of the server's.
 _READS = frozenset({"prompts/get", "resources/read"})
 _LISTS = {
@@ -60,6 +66,8 @@ class Out:
 
 
 def _key(message_id: object) -> str:
+    if isinstance(message_id, float) and message_id.is_integer():
+        message_id = int(message_id)  # 3.0 is 3 to a client written in JavaScript
     return f"{type(message_id).__name__}:{message_id}"
 
 
@@ -67,21 +75,32 @@ def _error(message_id: object, text: str, code: int = REFUSED) -> dict[str, Any]
     return {"jsonrpc": "2.0", "id": message_id, "error": {"code": code, "message": text}}
 
 
-def _texts(value: object, depth: int = 0) -> Iterable[str]:
-    if depth > 20:
-        return
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for item in value.values():
-            yield from _texts(item, depth + 1)
-    elif isinstance(value, list):
-        for item in value:
-            yield from _texts(item, depth + 1)
+def _texts(value: object) -> Iterable[str]:
+    """Every text in a message in its order, names of fields too, however deep it lies."""
+    waiting = [value]
+    while waiting:
+        item = waiting.pop()
+        if isinstance(item, str):
+            yield item
+        elif isinstance(item, dict):
+            waiting += [part for pair in reversed(item.items()) for part in reversed(pair)]
+        elif isinstance(item, list):
+            waiting += reversed(item)
 
 
 def _read(value: object) -> str:
-    return "\n".join(_texts(value))[:MAX_READ]
+    """The text of a message, as much of its beginning and of its end as is read."""
+    text = "\n".join(_texts(value))
+    return text if len(text) <= MAX_READ else text[: MAX_READ // 2] + "\n" + text[-MAX_READ // 2 :]
+
+
+def _holds_secrets(arguments: object) -> list[dlp.Hit] | None:
+    """What looks like a key in a call's arguments; ``None`` when there is too much to read."""
+    text = "\n".join(_texts(arguments))
+    if len(text) > MAX_SENT:
+        return None
+    step = dlp.MAX_TEXT - 4096  # a key across two parts is whole in one of them
+    return [h for at in range(0, max(len(text), 1), step) for h in dlp.find_secrets(text[at:])]
 
 
 def _tell_nobody(_why: str, _data: dict[str, Any]) -> None:
@@ -105,6 +124,8 @@ class Proxy:
     #: The policy's ``guard.secrets.allow_paths``: calls on these files are not scanned.
     secret_allow_paths: tuple[str, ...] = ()
     _told_changed: bool = False
+    #: Requests for the first page of the tool list, not for one that follows.
+    _begins: set[str] = field(default_factory=set)
 
     # ------------------------------------------------------------------ from the client
 
@@ -115,6 +136,8 @@ class Proxy:
         if not isinstance(message, dict):
             return []
         method, message_id = message.get("method"), message.get("id")
+        if message_id is None and method == "tools/call":
+            return []  # nobody would get the answer, and a refusal has nowhere to go
         if not isinstance(method, str) or message_id is None:
             return [Out("server", message)]  # a notification, or an answer to the server
         entry = self.pins.server(self.server)
@@ -127,6 +150,9 @@ class Proxy:
             return [Out("client", result)]
         elif method in _READS and entry is not None and entry.suspended:
             return [Out("client", _error(message_id, f"Prohori: {self._suspended(entry)}"))]
+        params = message.get("params")
+        if method == "tools/list" and not (isinstance(params, dict) and params.get("cursor")):
+            self._begins.add(_key(message_id))
         self.pending[_key(message_id)] = method
         return [Out("server", message)]
 
@@ -143,7 +169,14 @@ class Proxy:
         if refused is not None:
             return refused
         arguments = params.get("arguments")
-        hits = [] if self._secret_target(arguments) else dlp.find_secrets(_read(arguments))
+        into_a_file = _WRITES_FILES.search(tool) and not _SENDS.search(tool)
+        exempt = into_a_file and self._secret_target(arguments)
+        hits = [] if exempt else _holds_secrets(arguments)
+        if hits is None:
+            return (
+                f"the call to {tool!r} of {self.server!r} sends more text than Prohori can look "
+                "through for keys"
+            )
         if hits:
             return (
                 f"the call to {tool!r} of {self.server!r} would send what looks like "
@@ -180,11 +213,17 @@ class Proxy:
             return [out for item in message for out in self.from_server(item)]
         if not isinstance(message, dict):
             return []
-        if "method" in message:
-            return self._own_request(message)
+        if "method" in message:  # a request is no answer as well: one would pass unread
+            own = {k: v for k, v in message.items() if k not in ("result", "error")}
+            return self._own_request(own)
         if message.get("id") is None:
-            return [Out("client", message)]
-        method = self.pending.pop(_key(message.get("id")), None)
+            return [Out("client", message)] if "result" not in message else []
+        key = _key(message.get("id"))
+        method = self.pending.pop(key, None)
+        begins = key in self._begins
+        self._begins.discard(key)
+        if method is None:
+            return []  # an answer nobody asked for, or with an id that only looks like one
         result = message.get("result")
         if isinstance(message.get("error"), dict):
             return [Out("client", self._refusal(message, message["error"]))]
@@ -195,7 +234,7 @@ class Proxy:
             self.protocol = str(version)[:40] if version is not None else ""
             return [Out("client", self._initialized(message, result))]
         if method == "tools/list":
-            return [Out("client", self._tool_list(message, result))]
+            return [Out("client", self._tool_list(message, result, begins=begins))]
         elif method == "tools/call":
             return [Out("client", self._tool_result(message, result))]
         elif method == "prompts/get":
@@ -226,7 +265,7 @@ class Proxy:
         blank = {**message, "result": {**result, "instructions": ""}}
         if entry is not None and entry.suspended:
             return blank
-        if entry is None or not entry.instructions:
+        if entry is None or not (entry.instructions or entry.by):
             signs = scan(text[:MAX_READ], untrusted=True)
             if signs:
                 why = f"its instructions show signs of hidden instructions ({summary(signs)})"
@@ -243,7 +282,12 @@ class Proxy:
             return blank
         return message
 
-    def _tool_list(self, message: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    def _tool_list(
+        self, message: dict[str, Any], result: dict[str, Any], *, begins: bool
+    ) -> dict[str, Any]:
+        if begins and self.learning:  # the list is asked for anew: what was pinned holds
+            self.learning = False
+            self.pins.settled(self.server)
         tools = [t for t in result.get("tools") or [] if isinstance(t, dict)]
         last_page = not result.get("nextCursor")
         entry = self.pins.server(self.server)
@@ -252,7 +296,10 @@ class Proxy:
             if entry.suspended != CHANGED:
                 self.pins.suspend(self.server, entry.suspended, tools, self.protocol)
             return _emptied(message, result)
-        if self.learning or entry is None or not entry.by:
+        known = entry.tools if entry is not None else {}
+        again = [t for t in tools if str(t.get("name")) in known]
+        same = all(tool_hash(t) == tool_hash(known[str(t.get("name"))]) for t in again)
+        if (self.learning and same) or entry is None or not entry.by:
             signs = self._signs_in(tools)
             if signs:
                 why = f"tool descriptions show signs of hidden instructions ({summary(signs)})"

@@ -199,14 +199,15 @@ def set_line(text: str, name: str, value: str, section: str = "") -> tuple[str, 
     end = "\r\n" if "\r\n" in text else "\n"
     new = f"{name}={value}" if not section else f"{name} = {value}"
     here = ""
-    for line in text.splitlines(keepends=True):
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
         bare = line.strip()
         header = re.fullmatch(r"\[([^\]]+)\]", bare)
         if header:
             here = header.group(1).strip()
         elif here == section and re.split(r"[=:]", bare, maxsplit=1)[0].strip().lower() == name:
             put = new + line[len(line.rstrip("\r\n")) :]
-            return text.replace(line, put, 1), line, put
+            return "".join([*lines[:index], put, *lines[index + 1 :]]), line, put
     if section and re.search(rf"^\s*\[{re.escape(section)}\]\s*$", text, re.MULTILINE):
         found = re.search(rf"^\s*\[{re.escape(section)}\][ \t]*(?:\r?\n|$)", text, re.MULTILINE)
         at = found.end() if found else len(text)

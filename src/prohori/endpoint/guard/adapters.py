@@ -298,7 +298,9 @@ def parse_patch(text: str) -> list[dict[str, Any]]:
     file's entire new content (a new file)."""
     changes: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
-    for line in text.splitlines():
+    for row in text.splitlines():
+        # Codex forgives blanks before a header, so they must not hide one here.
+        line = row.lstrip() if row.lstrip().startswith("*** ") else row
         header = re.match(r"^\*\*\* (Add|Update|Delete) File: (.+)$", line)
         moved = re.match(r"^\*\*\* Move to: (.+)$", line)
         if header:
@@ -330,16 +332,14 @@ def codex(payload: Mapping[str, Any], windows: bool) -> Call | None:
     if name == "Bash":
         found = _codex_command(tool_input.get("command"), windows)
         if found is None:
-            return None
+            raise ValueError("a command Prohori cannot read")
         command, tool = found
         return Call(_claude(tool, {"command": command}, session, cwd), can_ask=False)
     if name == "apply_patch":
         patch = tool_input.get("command") or tool_input.get("patch")
-        if not isinstance(patch, str):
-            return None
-        changes = parse_patch(patch)
+        changes = parse_patch(patch) if isinstance(patch, str) else []
         if not changes:
-            return None
+            raise ValueError("a patch Prohori cannot read")
         return Call(_claude("Patch", {"changes": changes}, session, cwd), can_ask=False)
     return None
 
@@ -399,7 +399,8 @@ def cline(payload: Mapping[str, Any], windows: bool) -> Call | None:
     if hook not in ("PreToolUse", None) or not isinstance(data, Mapping):
         return None
     raw = data.get("parameters")
-    params: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
+    read = json.loads(raw) if isinstance(raw, str) and raw.lstrip().startswith("{") else raw
+    params: Mapping[str, Any] = read if isinstance(read, Mapping) else {}
     session = _session(Agent.CLINE, payload.get("taskId"))
     cwd = _first_root(payload.get("workspaceRoots"), windows)
     name = data.get("toolName")
@@ -411,10 +412,12 @@ def cline(payload: Mapping[str, Any], windows: bool) -> Call | None:
     if name == "execute_command":
         command = _text(params.get("command"))
         if command is None:
-            return None
+            raise ValueError("a command Prohori cannot read")
         return Call(_claude(_shell_tool(windows), {"command": command}, session, cwd), False)
     target = _text(params.get("absolutePath")) or _text(params.get("path"))
     if target is None:
+        if name in ("write_to_file", "replace_in_file"):
+            raise ValueError("a file change that names no file")
         return None
     target = _join(cwd, target, windows)
     if name == "write_to_file":
@@ -463,8 +466,8 @@ def hook_command(python: str, agent: Agent, windows: bool) -> str:
     through ``sh``."""
     if windows:
         quoted = "'" + python.replace("'", "''") + "'"
-        return f"& {quoted} -m {HOOK_MODULE} --agent {agent.value}"
-    return f"{shlex.quote(python)} -m {HOOK_MODULE} --agent {agent.value}"
+        return f"& {quoted} -P -m {HOOK_MODULE} --agent {agent.value}"
+    return f"{shlex.quote(python)} -P -m {HOOK_MODULE} --agent {agent.value}"
 
 
 def cursor_settings(command: str) -> dict[str, Any]:
@@ -505,7 +508,7 @@ def cline_script(python: str, windows: bool) -> str:
     so the script cancels the call itself when the guard cannot answer."""
     message = "Prohori guard could not check this call, so it is stopped"
     stop = json.dumps({"cancel": True, "errorMessage": message})
-    run = f"-m {HOOK_MODULE} --agent cline"
+    run = f"-P -m {HOOK_MODULE} --agent cline"
     if windows:
         quoted = "'" + python.replace("'", "''") + "'"
         return "\n".join(
