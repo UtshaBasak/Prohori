@@ -60,6 +60,23 @@ def test_when_it_is_as_before() -> None:
     assert not names.same(None, before)
 
 
+def test_a_card_without_addresses_is_left_out() -> None:
+    """A card that lent itself to a virtual switch: setting its servers would fail."""
+    for script in (names.READ, names.script_on()):
+        assert "Get-NetIPInterface -InterfaceIndex $_.ifIndex" in script
+    assert "Get-NetIPInterface" in names.script_back({GUID: {"v4": "", "v6": "", "doh": {}}})
+
+
+def test_errors_of_powershell_are_readable() -> None:
+    from prohori.endpoint.checkup.harden_windows import _plain
+
+    said = (
+        '#< CLIXML\n<Objs><S S="Error">no &lt;answer&gt;_x000D__x000A_</S><S S="Error">x</S></Objs>'
+    )
+    assert _plain(said) == "no <answer>\nx"
+    assert _plain("as it is") == "as it is"
+
+
 def test_the_scripts_say_what_they_shall() -> None:
     on = names.script_on()
     assert "'9.9.9.9', '149.112.112.112', '2620:fe::fe', '2620:fe::9'" in on

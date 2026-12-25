@@ -121,3 +121,20 @@ def test_the_published_score_is_the_one_of_today() -> None:
 
 def test_a_name_in_a_pdf_may_be_written_with_numbers() -> None:
     assert not look("a.pdf", pdf("/Pages 2 0 R", "/L#61ng (en)")).serious
+
+
+@pytest.mark.parametrize(
+    "piece", [b"<!---->", b"<!--", b" ", b"<input ", b"<script", b"<Relationship "]
+)
+def test_a_page_made_to_be_slow_is_read_at_once(piece: bytes) -> None:
+    """Patterns that go back and forth took hours for such a file (a CodeQL finding of ours)."""
+    began = time.monotonic()
+    for start in (b"", b"<html>"):
+        look("page" + " " * 20_000 + ".html", start + piece * (1_000_000 // len(piece)))
+    assert time.monotonic() - began < 20
+
+
+def test_comments_may_stand_before_a_page() -> None:
+    page = b" <!-- one --> <!-- " + b"x" * 5000 + b" -->\n<!DOCTYPE html><html></html>"
+    assert files.kind_of(page) == "page"
+    assert files.kind_of(b"<!-- a note --> text") == ""
