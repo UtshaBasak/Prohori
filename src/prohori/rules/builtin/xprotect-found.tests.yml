@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-MAC-001
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: macos-es
+  event.category: file
+cases:
+  - name: what XProtect finds alerts and names the file
+    expect: {alerts: 1, entities: [{file.path: /Users/me/Downloads/tool}]}
+    events:
+      - {event.action: xprotect.malware.detected, file.path: /Users/me/Downloads/tool, extra.threat_name: a threat}
+  - name: other events do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: file.created, file.path: /Users/me/Downloads/tool}

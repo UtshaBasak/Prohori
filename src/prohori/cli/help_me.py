@@ -15,6 +15,7 @@ from prohori.cli import check_pc, checkup, contain
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.cli.respond import make_machine
+from prohori.cli.terminal import asks_somebody
 from prohori.endpoint.checkup import run_checks
 from prohori.endpoint.helpme import linux as on_linux
 from prohori.endpoint.helpme.plans import PLANS, Question, Situation
@@ -47,7 +48,7 @@ _YES = {"y", "yes", "হ্যাঁ"}
 
 def at_terminal() -> bool:
     """Whether somebody can answer questions. Replaced in tests."""
-    return sys.stdin.isatty() and sys.stdout.isatty()
+    return asks_somebody() and sys.stdout.isatty()
 
 
 def _choose(language: Language) -> Situation:

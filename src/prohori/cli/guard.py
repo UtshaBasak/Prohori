@@ -36,6 +36,7 @@ from rich.text import Text
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
+from prohori.cli.terminal import asks_somebody
 from prohori.endpoint.audit import read_records
 from prohori.endpoint.content import hook as content_hook
 from prohori.endpoint.guard import (
@@ -129,7 +130,7 @@ def _counter(settings: GuardSettings) -> FileCounter:
 
 def at_terminal() -> bool:
     """Whether a person can answer here: standard input and error are a terminal."""
-    return sys.stdin.isatty() and sys.stderr.isatty()
+    return asks_somebody() and sys.stderr.isatty()
 
 
 def _confirm(question: str) -> bool:

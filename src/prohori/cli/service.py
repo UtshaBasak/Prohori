@@ -31,7 +31,13 @@ from prohori.endpoint.service import (
     admin,
     connect,
 )
-from prohori.endpoint.service.layout import DEFAULT_LAYOUT, EXE_NAME, LINUX_LAYOUT, ServiceState
+from prohori.endpoint.service.layout import (
+    DEFAULT_LAYOUT,
+    EXE_NAME,
+    LINUX_LAYOUT,
+    MACOS_LAYOUT,
+    ServiceState,
+)
 from prohori.parsers import sanitize
 
 service_app = typer.Typer(
@@ -67,6 +73,10 @@ def query_service() -> ServiceState:
         from prohori.endpoint.service import linux
 
         return linux.query()
+    elif sys.platform == "darwin":
+        from prohori.endpoint.service import macos
+
+        return macos.query()
     else:  # every branch written out, so mypy checks each platform
         return ServiceState(installed=False)
 
@@ -109,8 +119,15 @@ def run_admin(executable: Path, args: list[str]) -> int:
             typer.echo(f"error: {NEEDS_ROOT}", err=True)
             raise typer.Exit(ExitCode.USAGE)
         return admin.run(args[1:], linux.LinuxControl(), report=_to_stderr)
+    elif sys.platform == "darwin":
+        from prohori.endpoint.service import linux, macos
+
+        if not linux.is_root():
+            typer.echo(f"error: {NEEDS_ROOT}", err=True)
+            raise typer.Exit(ExitCode.USAGE)
+        return admin.run(args[1:], macos.MacControl(), report=_to_stderr)
     else:
-        typer.echo("error: the Prohori service runs on Windows and Linux only", err=True)
+        typer.echo("error: the Prohori service runs on Windows, Linux and macOS only", err=True)
         raise typer.Exit(ExitCode.USAGE)
 
 
@@ -432,8 +449,13 @@ def _until_it_answers() -> None:
 
 
 def on_linux() -> bool:
+    """Whether the service runs from this Python, as on Linux and a Mac. Replaced in tests."""
+    return sys.platform in {"linux", "darwin"}
+
+
+def on_mac() -> bool:
     """Replaced in tests."""
-    return sys.platform == "linux"
+    return sys.platform == "darwin"
 
 
 def _install_linux(source: Path | None, start: bool, yes: bool) -> None:
@@ -443,8 +465,8 @@ def _install_linux(source: Path | None, start: bool, yes: bool) -> None:
         typer.echo(f"error: {admin.message(admin.AdminExit.ALREADY_INSTALLED)}", err=True)
         raise typer.Exit(ExitCode.SERVICE_FAILED)
     typer.echo(
-        f"This lets systemd run Prohori from {sys.prefix} as root, now and at every start, with "
-        f"its data in {LINUX_LAYOUT.data_dir}.\n"
+        f"This lets {'launchd' if on_mac() else 'systemd'} run Prohori from {sys.prefix} as root, "
+        f"now and at every start, with its data in {data_dir()}.\n"
         "It only reports (observe mode) until you change the policy."
     )
     _confirm("Install the Prohori service?", yes)
@@ -455,6 +477,8 @@ def _install_linux(source: Path | None, start: bool, yes: bool) -> None:
 
 
 def data_dir() -> Path:
+    if on_mac():
+        return MACOS_LAYOUT.data_dir
     return (LINUX_LAYOUT if on_linux() else DEFAULT_LAYOUT).data_dir
 
 

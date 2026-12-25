@@ -167,6 +167,10 @@ DEFAULT_LAYOUT = Layout(
 )
 #: Linux: the service runs from the Python environment that installed it.
 LINUX_LAYOUT = Layout(install_dir=Path("/opt/prohori"), data_dir=Path("/var/lib/prohori"))
+#: The same on a Mac.
+MACOS_LAYOUT = Layout(
+    install_dir=Path("/opt/prohori"), data_dir=Path("/Library/Application Support/Prohori")
+)
 
 
 def _key(path: PurePath | str) -> str:
@@ -193,7 +197,7 @@ def keys_for(audit_dir: Path, layout: Layout | None = None) -> KeyStore:
     """The key store that signed ``audit_dir``: the service's key file for the installed log,
     the user's credential store for any other folder."""
     layout = layout or DEFAULT_LAYOUT
-    for known in (layout, LINUX_LAYOUT):
+    for known in (layout, LINUX_LAYOUT, MACOS_LAYOUT):
         if same_path(audit_dir, known.audit_dir):
             return FileKeyStore(known.key_file)
     return KeyringKeyStore()

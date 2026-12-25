@@ -6431,3 +6431,18 @@ containers are found by their path inside the container, which may be another pr
 
 **Consequences.** The first run on Fedora found two faults: `check-pc` did not ask `rpm` which files belong to packages, and the checkup took a timer that only fetches updates for one that installs them.
 Names that macOS hides stay hidden in the bundle.
+
+## ADR-0185: A small service for Macs (step 93, part A)
+
+**Context.** Since ADR-0150 a Mac had the checkup only: a program that watches needs an entitlement that Apple gives to companies on request. Since macOS 13 the system brings `eslogger` along, which has it and prints what it hears.
+
+**Decision.**
+
+- **`eslogger` is started and read.** Apple says its output is not an interface to build upon. So every line is read with care, an unknown one is skipped, and when it ends or is refused the service goes on.
+- **Without the permission the processes are listed every second,** as on a Windows PC without Sysmon. The status names the program to allow and where. Prohori cannot give itself the permission and does not try.
+- **The service of Linux with other hands.** Socket, protocol, rules, log and checkup are the same code; `launchd`, the way to tell who asks, and the folders differ.
+- **Signatures decide what is odd,** as on Windows. A signature that a program gave itself names nobody, and on Macs with Apple's own processors every program has at least that one.
+- **What is not built is refused with these words,** not passed over: an action that seems to have worked is worse than none.
+- **A Python of its own.** What a user, or any administrator without a password, can change must not run as root. That rules out Homebrew and python.org.
+
+**Consequences.** Installing takes five commands and a walk through System Settings. No rule was measured on a Mac. If Apple changes the output of `eslogger`, the live events stop and the list of processes takes over.

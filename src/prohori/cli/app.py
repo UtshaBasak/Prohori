@@ -4,8 +4,10 @@
 
 import hashlib
 import io
+import os
 import platform
 import sys
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -139,6 +141,10 @@ def main() -> None:
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="backslashreplace")
+    try:
+        Path.cwd()
+    except OSError:  # a folder this user may not read: rich would end here
+        os.chdir(Path(sys.executable).anchor)
     try:
         app()
     except ModuleNotFoundError as error:

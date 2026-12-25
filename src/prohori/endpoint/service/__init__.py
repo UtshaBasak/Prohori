@@ -56,6 +56,10 @@ def connect() -> Client | None:
         from prohori.endpoint.service import linux
 
         return linux.SocketClient() if linux.service_available() else None
+    elif sys.platform == "darwin":
+        from prohori.endpoint.service import macos
+
+        return macos.client() if macos.service_available() else None
     else:  # every branch written out, so mypy checks each platform
         return None
 

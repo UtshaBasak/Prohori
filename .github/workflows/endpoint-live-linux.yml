@@ -18,6 +18,7 @@ on:
       - "src/prohori/cli/team.py"
       - "src/prohori/team/**"
       - "tests_live/linux/**"
+      - "tests_live/macos/**"
       - "tests_live/webhook.py"
       - "pyproject.toml"
       - "uv.lock"
@@ -34,6 +35,7 @@ on:
       - "src/prohori/cli/team.py"
       - "src/prohori/team/**"
       - "tests_live/linux/**"
+      - "tests_live/macos/**"
       - "tests_live/webhook.py"
       - "pyproject.toml"
       - "uv.lock"
@@ -131,9 +133,9 @@ jobs:
           grep "Nothing suspicious was found" answer.txt
 
   macos:
-    name: Checkup (macos-latest)
+    name: Checkup and service (macos-latest)
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,3 +169,28 @@ jobs:
           cat team/team.md
           # The report names a log only when it could not be read.
           if grep "macOS log" team/team.md; then exit 1; fi
+      # The service runs as root, so its Python and its code have to belong to root.
+      - name: An environment that belongs to root
+        run: |
+          uv build --quiet --wheel --out-dir "$RUNNER_TEMP/wheel"
+          uv="$(command -v uv)"
+          sudo mkdir -p /opt/prohori-python
+          sudo env UV_CACHE_DIR=/var/root/uv-cache UV_PYTHON_INSTALL_DIR=/opt/prohori-python \
+            "$uv" venv --quiet --managed-python --python 3.13 /opt/prohori
+          sudo env UV_CACHE_DIR=/var/root/uv-cache "$uv" pip install --quiet --only-binary :all: \
+            --python /opt/prohori/bin/python "$(ls "$RUNNER_TEMP"/wheel/*.whl)[endpoint]"
+      - name: What eslogger says here
+        run: |
+          sudo /usr/bin/eslogger --list-events | tr '\n' ' '
+          # It has no end of its own; what matters is whether it may run at all.
+          sudo sh -c "exec /usr/bin/eslogger exec > es.txt 2> es-errors.txt" &
+          sleep 3
+          sudo pkill eslogger || true
+          head -c 1500 es.txt
+          cat es-errors.txt
+      - name: Live tests of the service
+        run: >
+          sudo env PROHORI_ROOT_COMMAND=/opt/prohori/bin/prohori PYTHONPATH=src PROHORI_LIVE_OS_TESTS=1
+          GITHUB_ACTIONS=true RUNNER_OS=macOS PYTHONUTF8=1
+          .venv/bin/python -X faulthandler -m pytest tests_live/macos -v -s -p no:cacheprovider
+          -o faulthandler_timeout=60

@@ -246,6 +246,14 @@ def _user_file(layout: Layout) -> Path:
     return layout.state_dir / "user"
 
 
+def note_user(layout: Layout, user: str) -> None:
+    """Note who called ``sudo`` to install: that user may read the status."""
+    if user.isdigit() and user != str(ROOT):
+        _user_file(layout).write_text(user, encoding="ascii")
+    else:
+        _user_file(layout).unlink(missing_ok=True)
+
+
 def installing_user(layout: Layout = LINUX_LAYOUT) -> int | None:
     """The number of the user who may read the status, as noted at the install."""
     try:
@@ -445,11 +453,7 @@ class LinuxControl(CommonControl):  # pragma: no cover - acts as root; the live 
             msg = f"{problem}; the service runs as root, so its code must be root's"
             raise InstallError(msg)
         secure_data(self.layout)
-        user = os.environ.get("SUDO_UID", "")
-        if user.isdigit() and user != str(ROOT):
-            _user_file(self.layout).write_text(user, encoding="ascii")
-        else:
-            _user_file(self.layout).unlink(missing_ok=True)
+        note_user(self.layout, os.environ.get("SUDO_UID", ""))
         UNIT_FILE.write_text(text, encoding="utf-8")
         UNIT_FILE.chmod(0o644)
         _run("daemon-reload")

@@ -34,9 +34,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   wait for calls work there too.
 - **Block the network for one program on Linux** (ADR-0183): the program gets a group of its own, whose traffic the firewall drops; also when it is started again. Undone like every action.
 - **Team files from Linux and Macs** (ADR-0184): `prohori team collect` reads their sign-ins and uses of `sudo`, so that one report covers all PCs of a small office.
+- **A small service for Macs** (ADR-0185, macOS 13 and later): program starts, sign-ins, `sudo` and what XProtect finds, live through Apple's `eslogger` once you allow it; what starts by itself compared every
+  half hour; the checkup every day. New rule PRH-MAC-001. It can freeze a program and put a file aside.
 
 ### Fixed
 
+- **On Windows a command that was started without any input could wait for ever** for a password or an answer, such as `prohori password check` in a script. It says so now, or goes on without.
+- **A program could escape being frozen with its tree** when the system refused one fact about it, such as its command line: it was missing from the list altogether. Now only that fact is.
 - **Fedora: updates that are only fetched no longer count as automatic updates.** That is what Fedora's own settings do; `prohori checkup` says so now, and names today's timers.
 - **On Linux and macOS a settings file that only you may read could be read by others** after Prohori had written it. It keeps its rights now.
 
