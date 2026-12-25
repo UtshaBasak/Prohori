@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -240,7 +241,19 @@ def test_a_find_of_defender(service: None, tmp_path: Path) -> None:
             sample.write_text("".join(parts), encoding="ascii")
         scanner = Path(os.environ["PROGRAMFILES"]) / "Windows Defender" / "MpCmdRun.exe"
         print(_tool(scanner, "-Scan", "-ScanType", "3", "-File", tmp_path, check=False)[-600:])
-        _until(lambda: _alerts("PRH-WIN-024"), "PRH-WIN-024", 120)
+        try:
+            _until(lambda: _alerts("PRH-WIN-024"), "PRH-WIN-024", 120)
+        except AssertionError:  # twice in some forty runs: what did Windows write down, and when?
+            print("now:", datetime.now(UTC).isoformat(), "sensors:", _send("status")["sensors"])
+            print(
+                _powershell(
+                    "Get-WinEvent -MaxEvents 15 'Microsoft-Windows-Windows Defender/Operational' |"
+                    " ForEach-Object { \"$($_.TimeCreated.ToUniversalTime().ToString('o'))"
+                    ' $($_.Id) $($_.RecordId)" }',
+                    check=False,
+                )
+            )
+            raise
         print(_alerts("PRH-WIN-024")[0])
     finally:
         if "False" in state[0]:

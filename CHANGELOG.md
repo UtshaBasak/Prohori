@@ -60,6 +60,7 @@ No new detection rules; it stays at 158. To get the fixes of the service on Wind
   installer checks its copy before it creates the service.
 - Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
 - `prohori guard exec` says that a program could not be started instead of ending with an error of Python.
+- On a Mac, another user who asks the service gets the clear answer every time, not now and then "Socket is not connected".
 - On a Mac, `service uninstall --remove-data` also removes the service's log file and its empty folder in `/var/run`.
 - **A limit for processor time was measured from the beginning again** whenever Windows left the program out of one reading. In one of nine live runs it was told after 141 instead of 16 seconds; this is the likely cause.
 
