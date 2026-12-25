@@ -4,6 +4,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -24,47 +25,55 @@ runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
 # ---------------------------------------------------------------------- names
 
 
-def _state(v4: str = "", v6: str = "", **doh: int) -> dict[str, object]:
-    return {GUID: {"v4": v4, "v6": v6, "doh": {k.replace("_", "\\", 1): n for k, n in doh.items()}}}
+def _set(*servers: str, **doh: int) -> dict[str, Any]:
+    how = {s: {"flags": n, "template": ""} for s, n in doh.items()}
+    return {"servers": list(servers), "doh": how}
 
 
-def _on() -> dict[str, object]:
-    flags = {f"Doh\\{server}": 1 for server in names.SERVERS4}
-    return {GUID: {"v4": ",".join(names.SERVERS4), "v6": "", "doh": flags}}
+def _before() -> dict[str, Any]:
+    how = {"192.0.2.53": {"flags": 2, "template": "https://dns.example/query"}}
+    return {GUID: {"v4": {"servers": ["192.0.2.53"], "doh": how}, "v6": None}}
 
 
-def test_the_state_has_always_the_same_form() -> None:
-    text = json.dumps(
-        {GUID.lower(): {"v4": "192.0.2.53 192.0.2.54", "v6": None, "doh": {"Doh\\192.0.2.53": 1}}}
-    )
-    assert names.parse(text) == {
-        GUID: {"v4": "192.0.2.53,192.0.2.54", "v6": "", "doh": {"Doh\\192.0.2.53": 1}}
-    }
-    assert names.parse("") == {}
+def test_the_adapters_are_named_in_one_form() -> None:
+    assert names.adapters(f"{GUID.lower()},{GUID}\r\n") == [GUID]
+    assert names.adapters("") == []
 
 
 def test_when_it_is_on() -> None:
-    assert names.is_on(_on())
+    on = names.wished(_before())
+    assert on[GUID]["v4"]["servers"] == list(names.SERVERS4)
+    assert on[GUID]["v6"] is None  # the adapter has no such family
+    assert names.is_on(on)
     assert not names.is_on({})
     assert not names.is_on(None)
-    assert not names.is_on(_state(",".join(names.SERVERS4)))  # set, but not encrypted
-    assert not names.is_on({**_on(), "{OTHER}": {"v4": "", "v6": "", "doh": {}}})
+    plain = {GUID: {"v4": _set(*names.SERVERS4), "v6": None}}
+    assert not names.is_on(plain)  # set, but not encrypted
+    assert not names.is_on({**on, "{OTHER}": {"v4": _set(), "v6": _set()}})
 
 
 def test_when_it_is_as_before() -> None:
-    before = _state("192.0.2.53")
+    before = _before()
     assert names.same(before, before)
-    assert names.same({**before, "{NEW}": {"v4": "", "v6": "", "doh": {}}}, before)
+    assert names.same({**before, "{NEW}": {"v4": _set(), "v6": _set()}}, before)
     assert names.same({}, before)  # the adapter is gone
-    assert not names.same(_on(), before)
+    assert not names.same(names.wished(before), before)
     assert not names.same(None, before)
 
 
-def test_a_card_without_addresses_is_left_out() -> None:
-    """A card that lent itself to a virtual switch: setting its servers would fail."""
-    for script in (names.READ, names.script_on()):
-        assert "Get-NetIPInterface -InterfaceIndex $_.ifIndex" in script
-    assert "Get-NetIPInterface" in names.script_back({GUID: {"v4": "", "v6": "", "doh": {}}})
+def test_only_adapters_that_are_there_are_written() -> None:
+    wrote = []
+    state = {**_before(), "{GONE}": {"v4": _set(), "v6": _set()}}
+    names.put(state, lambda guid, row, *, v6: wrote.append((guid, row, v6)), [GUID, "{NEW}"])
+    assert wrote == [(GUID, state[GUID]["v4"], False)]
+
+
+def test_what_is_no_address_is_not_written() -> None:
+    wrote: list[object] = []
+    state = {**_before(), "{X}": {"v4": _set(), "v6": _set("somewhere.example")}}
+    with pytest.raises(ValueError, match=r"somewhere"):
+        names.put(state, lambda *a, **_: wrote.append(a), [GUID, "{X}"])
+    assert not wrote
 
 
 def test_errors_of_powershell_are_readable() -> None:
@@ -75,38 +84,6 @@ def test_errors_of_powershell_are_readable() -> None:
     )
     assert plain_error(said) == "no <answer>\nx"
     assert plain_error("as it is") == "as it is"
-
-
-def test_the_scripts_say_what_they_shall() -> None:
-    on = names.script_on()
-    assert "'9.9.9.9', '149.112.112.112', '2620:fe::fe', '2620:fe::9'" in on
-    assert on.index("DohFlags") < on.index("Set-DnsClientServerAddress") < on.index("Resolve-Dns")
-    before = {
-        GUID: {"v4": "192.0.2.53", "v6": "2001:db8::53", "doh": {"Doh\\9.9.9.9": 2}},
-        "{0E5D1A3C-1111-4222-8333-444455557777}": {"v4": "", "v6": "", "doh": {}},
-    }
-    back = names.script_back(before)
-    first, second = back.split("$g = ")[1:]
-    assert "-ServerAddresses @('192.0.2.53', '2001:db8::53')" in first
-    assert "-Name DohFlags -PropertyType QWord -Value 2" in first
-    assert 'Doh\\9.9.9.9" -ErrorAction' not in first  # it was there before
-    assert 'Doh\\149.112.112.112" -ErrorAction' in first
-    assert "-ResetServerAddresses" in second
-    assert "-ServerAddresses @(" not in second
-
-
-@pytest.mark.parametrize(
-    "before",
-    [
-        {"'; bad": {"v4": "", "v6": "", "doh": {}}},
-        {GUID: {"v4": "1.1.1.1'); bad", "v6": "", "doh": {}}},
-        {GUID: {"v4": "", "v6": "", "doh": {"Doh\\x$(bad)": 1}}},
-        {GUID: {"v4": "", "v6": "", "doh": {"Elsewhere\\1.1.1.1": 1}}},
-    ],
-)
-def test_nothing_but_addresses_gets_into_a_script(before: dict[str, dict[str, object]]) -> None:
-    with pytest.raises(ValueError, match=r"."):
-        names.script_back(before)
 
 
 def test_our_own_servers_are_no_changed_setting() -> None:

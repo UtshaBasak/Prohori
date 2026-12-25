@@ -31,6 +31,7 @@ import subprocess
 import sys
 import uuid
 import winreg
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is 
 import win32api
 import win32security
 
-from prohori.endpoint.checkup import filtered_dns
+from prohori.endpoint.checkup import dns_windows, filtered_dns
 from prohori.endpoint.checkup.collect import (
     VERSION_VALUES,
     encoded_command,
@@ -98,6 +99,14 @@ def _run(args: list[str], timeout: float = _TIMEOUT) -> str:
         said = plain_error(done.stderr) or done.stdout or f"exit code {done.returncode}"
         raise HardenError(said.strip()[:300])
     return done.stdout
+
+
+def _asked(function: Callable[..., Any], *args: object, **more: object) -> Any:  # noqa: ANN401
+    """Windows' own answer; its refusal in the way of all fixes."""
+    try:
+        return function(*args, **more)
+    except OSError as error:
+        raise HardenError(str(error)) from None
 
 
 #: PowerShell ends with 1 when the last thing it looked for is not there, even if it was told not to
@@ -535,22 +544,32 @@ class WindowsHardener:
     # ------------------------------------------------------------------ names (DNS)
 
     def _names_read(self, _target: str) -> dict[str, Any]:
-        return filtered_dns.parse(_powershell(filtered_dns.READ))
+        found = {}
+        for guid in filtered_dns.adapters(_powershell(filtered_dns.ADAPTERS)):
+            v4 = _asked(dns_windows.read, guid, v6=False)
+            # A card that lent itself to a virtual switch has no addresses, so nothing to set.
+            if v4 is not None:
+                found[guid] = {"v4": v4, "v6": _asked(dns_windows.read, guid, v6=True)}
+        return found
 
     def _names_write(self, _target: str, value: object) -> None:
+        before = self._names_read("")
         if value == filtered_dns.QUAD9:
-            before = self._names_read("")
             try:
-                _powershell(filtered_dns.script_on())
+                self._names_put(filtered_dns.wished(before), before)
+                _powershell(filtered_dns.TRY)
             except HardenError:
                 # The fixer puts back only what was written; this one was, half or whole.
-                _powershell(filtered_dns.script_back(before))
+                self._names_put(before, before)
                 raise
             return
         if not isinstance(value, dict):
             msg = f"not a state of the DNS servers: {value!r}"
             raise HardenError(msg)
-        _powershell(filtered_dns.script_back(value))
+        self._names_put(value, before)
+
+    def _names_put(self, state: dict[str, Any], before: dict[str, Any]) -> None:
+        _asked(filtered_dns.put, state, dns_windows.write, list(before))
 
     def read(self, setting: Setting) -> Any:  # noqa: ANN401 - JSON values
         _guard()
