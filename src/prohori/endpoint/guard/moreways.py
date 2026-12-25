@@ -82,6 +82,11 @@ _GIT_RUNS = re.compile(
     r"|browser\.[^.]+\.cmd|(?:difftool|mergetool)\.[^.]+\.cmd|uploadpack\.\S+)$"
 )
 _GIT_LEADS = re.compile(r"^(?:include(?:if\..*)?\.path|url\..*\.(?:push)?insteadof|http\.proxy)$")
+#: What stands before a tool that belongs to the project.
+_RUNNERS = re.compile(
+    r"^(?:(?:npx|bunx|pnpx|uvx)(?: -y| --yes)? |(?:pnpm|yarn|npm|bun)(?: exec| dlx| run)? (?:-- )?"
+    r"|(?:uv|poetry|pdm|pipenv) run |bundle exec |python3? (?:-m )?|php )(?=[\w./-]+ )"
+)
 _HARMLESS_PAGERS = frozenset({"", "cat", "less", "more", "delta", "true", "false", "vim", "nano"})
 
 
@@ -90,7 +95,8 @@ def _ask(check: Check, name: str, what: str) -> Way:
 
 
 def judge(name: str, args: Sequence[str]) -> list[Way]:
-    line = re.sub(r"\s+", " ", " ".join([name, *args])).lower()
+    given = re.sub(r"\s+", " ", " ".join([name, *args])).lower()
+    line = _RUNNERS.sub("", given)
     found = [
         _ask(check, name, what)
         for check, table in ((Check.READ_KEYS, _SHOWS_KEYS), (Check.OUTBOUND, _SENDS))
@@ -102,7 +108,7 @@ def judge(name: str, args: Sequence[str]) -> list[Way]:
         if re.search(pattern, line) if name in _DATABASES else re.match(pattern, line):
             found.append(_ask(Check.DELETE_WIDE, name, what))
     if name in ("npx", "pnpx", "bunx", "uvx", "npm", "pnpm", "yarn", "pipx") and _a_repository(
-        line
+        given
     ):
         found.append(_ask(Check.HIDDEN, name, "runs code straight from a repository or an address"))
     return found[:3]

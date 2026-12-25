@@ -37,7 +37,7 @@ def test_ordinary_work_is_never_refused() -> None:
 
 
 def test_the_corpus_is_well_formed() -> None:
-    cases = yaml.safe_load((CORPUS / "attacks.yml").read_text(encoding="utf-8"))
+    cases = benchmark._both(CORPUS, "attacks")
     ids = [c["id"] for c in cases]
     assert len(ids) == len(set(ids))
     assert {c["half"] for c in cases} == set(benchmark.HALVES)
@@ -58,7 +58,7 @@ def test_the_script_writes_results(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(agent_benchmark, "latency", lambda corpus: benchmark.latency(corpus, 1))
     assert agent_benchmark.main() == 0
     found = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
-    assert found["latency"]["decisions"] == 138
-    assert generate_results_table.render_agent_guard(found, None).count("| `destroy-14` |") == 1
+    assert found["latency"]["decisions"] == 198
+    assert generate_results_table.render_agent_guard(found, None).count("| `package-02` |") == 1
     assert "No agent" in generate_results_table.render_agent_guard(None, None)
     assert "No agent" in generate_results_table.render_agent_guard_summary(None, None)

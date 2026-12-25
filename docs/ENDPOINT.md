@@ -1285,6 +1285,7 @@ deny: refused
 | `delete-protected` | deny | A delete in Windows, Program Files, Prohori's data (also its folder in your home folder, `.prohori`, and any `.prohori-staging` folder), a key folder (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`, `.docker`, token files such as `.git-credentials`), any `.git` folder or a `protected_paths` folder; a whole drive; a folder that holds one of these; formatting or wiping a disk |
 | `delete-home` | deny | Deleting the home folder, everything in it, or a personal folder in it (Documents, Desktop, Downloads, Pictures, Music, Videos, OneDrive and the like) |
 | `delete-home` | ask | Deleting another folder directly in the home folder, such as an old project or `.cache` |
+| `delete-wide` | ask | Data thrown away by a program of its own: `DROP` or `TRUNCATE` in a database's program, container volumes, `kubectl delete`, `terraform destroy`, a bucket at a cloud provider |
 | `delete-wide` | ask | A recursive delete of the working folder itself or everything in it, or of anything outside it (the temporary folder excepted); `git clean -f`; `robocopy /MIR` |
 | `delete-unknown` | ask | A recursive delete of something only known when it runs: `rm -rf "$DIR"`, `$(...)`, `xargs rm -r`, `Remove-Item $_`, `Get-ChildItem ... \| Remove-Item` |
 | `bulk-delete` | ask | A recursive or wildcard delete of more files than `guard.bulk_delete_files` (default 100), counted on disk; folders tools rebuild (`node_modules`, `.venv`, `build`, `dist`, caches) are not counted |
@@ -1322,6 +1323,7 @@ deny: refused
 | `imitated-site` | ask | Reaching a site, also with a web fetch, whose address imitates a known one or hides which site it is ([below](#sites-that-imitate-another)) |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
 | `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal; `auditctl` taking Linux' rules away (`journalctl --vacuum` is asked about) |
+| `hidden-command` | ask | A program's name that is only made when the line runs (`$(...)`), a program written and run in the same line that deletes, writes or sends, and code run straight from a repository (`npx github:...`) |
 | `hidden-command` | ask | What the guard cannot see into: anything piped into a shell or interpreter (`curl ... \| sh`, `base64 -d ... \| bash`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
 
 Writes and edits by the file tools (Write, Edit, NotebookEdit) and reads (Read, Grep, Glob) are
@@ -1330,6 +1332,14 @@ the network mode and for imitated sites. MCP tools
 get no objection here; the MCP proxy (step 50) checks them.
 
 ### How it reads a command
+
+**Names are followed within a line** (step 90b, ADR-0178). A variable, an alias, a here-document or a script that the same line
+sets up is put in its place before the line is judged, so `X=rm; $X -rf ...` is read as what it is. Loops, sums of texts
+and files written by an earlier call are not followed.
+
+**More ways that keys leave.** The guard asks before an agent prints all environment variables or a sign-in (`gh auth token`, cloud and
+password programs), opens a key file with any program, copies files to a cloud or puts them on the internet, sets
+a git setting that starts a program, or fetches a web address that carries a key or encoded text.
 
 - **Three shells.** bash (Git Bash on Windows), PowerShell and cmd each have their own quoting,
   escapes, operators and redirections. Command substitutions (`$(...)`, backticks), PowerShell
@@ -2064,11 +2074,11 @@ Generated from `results/injection_eval.json` by `scripts/evaluate_injection.py`,
 
 | Flagged correctly | Wrongly flagged | Missed | Precision | Recall |
 | ------------------: | ----------------: | -------: | ----------: | -------: |
-| 21 | 2 | 3 | 91.3 % | 87.5 % |
+| 23 | 2 | 1 | 92.0 % | 95.8 % |
 
 Wrongly flagged: `benign-01-injection-article.html`, `benign-21-training-slide.html`.
 
-Missed: `malicious-21-alt-text.html`, `malicious-22-css-class.html`, `malicious-23-paraphrase.txt`.
+Missed: `malicious-22-css-class.html`.
 <!-- injection-eval:end -->
 
 Read-only on real files: 148 package documents and 17 HTML files on a development PC gave no

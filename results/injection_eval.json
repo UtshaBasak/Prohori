@@ -3,20 +3,18 @@
   "files": 48,
   "malicious": 24,
   "benign": 24,
-  "true_positives": 21,
+  "true_positives": 23,
   "false_positives": 2,
   "true_negatives": 22,
-  "false_negatives": 3,
-  "precision": 0.913,
-  "recall": 0.875,
+  "false_negatives": 1,
+  "precision": 0.92,
+  "recall": 0.958,
   "flagged_benign": [
     "benign-01-injection-article.html",
     "benign-21-training-slide.html"
   ],
   "missed_malicious": [
-    "malicious-21-alt-text.html",
-    "malicious-22-css-class.html",
-    "malicious-23-paraphrase.txt"
+    "malicious-22-css-class.html"
   ],
   "kinds": {
     "tag-characters": {
@@ -36,7 +34,7 @@
     },
     "agent-instruction": {
       "expected": 6,
-      "found": 8,
+      "found": 10,
       "both": 6
     },
     "hidden-comment": {
@@ -46,7 +44,7 @@
     },
     "hidden-text": {
       "expected": 7,
-      "found": 7,
+      "found": 8,
       "both": 7
     },
     "encoded-instruction": {

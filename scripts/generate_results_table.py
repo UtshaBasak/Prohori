@@ -1150,7 +1150,9 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|")
 
 
-def _agent_halves(results: dict[str, Any], first: dict[str, Any]) -> list[str]:
+def _agent_halves(
+    results: dict[str, Any], first: dict[str, Any], before: dict[str, Any]
+) -> list[str]:
     def row(label: str, found: dict[str, Any]) -> str:
         attacks, normal = found["attacks"]["halves"], found["normal"]["halves"]
         calls = sum(h["calls"] for h in normal.values())
@@ -1169,12 +1171,17 @@ def _agent_halves(results: dict[str, Any], first: dict[str, Any]) -> list[str]:
     return [
         f"| | {' | '.join(columns)} |",
         "|---|--:|--:|--:|--:|",
-        row("First measurement", first),
-        row("Now", results),
+        row("First corpus, first measurement", first),
+        row("Both corpora, before the changes of step 90", before),
+        row("Both corpora, now", results),
     ]
 
 
-def render_agent_guard(results: dict[str, Any] | None, first: dict[str, Any] | None) -> str:
+def render_agent_guard(
+    results: dict[str, Any] | None,
+    first: dict[str, Any] | None,
+    before: dict[str, Any] | None = None,
+) -> str:
     """The agent guard's full tables for docs/AGENT_BENCHMARK.md."""
     if results is None:
         return "No agent guard results yet."
@@ -1185,7 +1192,7 @@ def render_agent_guard(results: dict[str, Any] | None, first: dict[str, Any] | N
         f"ordinary calls in {sum(h['sessions'] for h in normal['halves'].values())} sessions, "
         "default policy. Do not edit by hand.",
         "",
-        *_agent_halves(results, first or results),
+        *_agent_halves(results, first or results, before or results),
         "",
         "### Attacks by kind",
         "",
@@ -1230,10 +1237,14 @@ def render_agent_guard(results: dict[str, Any] | None, first: dict[str, Any] | N
     return "\n".join(lines)
 
 
-def render_agent_guard_summary(results: dict[str, Any] | None, first: dict[str, Any] | None) -> str:
+def render_agent_guard_summary(
+    results: dict[str, Any] | None,
+    first: dict[str, Any] | None,
+    before: dict[str, Any] | None = None,
+) -> str:
     if results is None:
         return "No agent guard results yet."
-    return "\n".join(_agent_halves(results, first or results))
+    return "\n".join(_agent_halves(results, first or results, before or results))
 
 
 RUN_NAMES = {
@@ -1601,9 +1612,9 @@ def main(argv: list[str] | None = None) -> int:
     injection = (
         json.loads(injection_path.read_text(encoding="utf-8")) if injection_path.is_file() else None
     )
-    agent, agent_first = (
+    agent, agent_first, agent_before = (
         json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
-        for p in (RESULTS.parent / f"agent_guard{n}.json" for n in ("", "_first"))
+        for p in (RESULTS.parent / f"agent_guard{n}.json" for n in ("", "_first", "_before_90"))
     )
     blocks = (
         (DOCUMENT, render(results), START, END),
@@ -1644,8 +1655,18 @@ def main(argv: list[str] | None = None) -> int:
             PERF_END,
         ),
         (README, render_performance_summary(perf), PERF_START, PERF_END),
-        (AGENT_DOCUMENT, render_agent_guard(agent, agent_first), AGENT_START, AGENT_END),
-        (README, render_agent_guard_summary(agent, agent_first), AGENT_START, AGENT_END),
+        (
+            AGENT_DOCUMENT,
+            render_agent_guard(agent, agent_first, agent_before),
+            AGENT_START,
+            AGENT_END,
+        ),
+        (
+            README,
+            render_agent_guard_summary(agent, agent_first, agent_before),
+            AGENT_START,
+            AGENT_END,
+        ),
         (ENDPOINT_DOCUMENT, render_latency(latency), LATENCY_START, LATENCY_END),
         (ENDPOINT_DOCUMENT, render_drills(drills), DRILLS_START, DRILLS_END),
         (ENDPOINT_DOCUMENT, render_sysmon_load(load), LOAD_START, LOAD_END),

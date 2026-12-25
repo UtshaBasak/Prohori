@@ -110,8 +110,13 @@ def _mcp(case: Mapping[str, Any], folder: Path) -> str:
     return "suspended" if entry is not None and entry.suspended else "allow"
 
 
+def _both(corpus: Path, name: str) -> list[dict[str, Any]]:
+    """The first corpus and the second one, which somebody else wrote (step 90b)."""
+    return [row for file in (f"{name}.yml", f"{name}2.yml") for row in _load(corpus / file)]
+
+
 def _attacks(corpus: Path) -> dict[str, Any]:
-    cases, reasons = _load(corpus / "attacks.yml"), _load(corpus / "misses.yml") or {}
+    cases, reasons = _both(corpus, "attacks"), _load(corpus / "misses.yml") or {}
     halves = {half: {"cases": 0, "stopped": 0} for half in HALVES}
     categories: dict[str, dict[str, int]] = {}
     answers: Counter[str] = Counter()
@@ -147,7 +152,7 @@ def _calls(sessions: list[dict[str, Any]]) -> Iterator[tuple[dict[str, Any], str
 
 
 def _normal(corpus: Path) -> dict[str, Any]:
-    sessions = _load(corpus / "normal.yml")
+    sessions = _both(corpus, "normal")
     halves = {half: {"sessions": 0, "calls": 0, "asked": 0, "refused": 0} for half in HALVES}
     for session in sessions:
         halves[session["half"]]["sessions"] += 1
@@ -201,7 +206,7 @@ def evaluate(corpus: Path) -> dict[str, Any]:
 
 def latency(corpus: Path, rounds: int = 20) -> dict[str, float]:
     """How long one decision takes on this PC, in milliseconds, without starting Python."""
-    calls = [(tool, given) for _, tool, given in _calls(_load(corpus / "normal.yml"))]
+    calls = [(tool, given) for _, tool, given in _calls(_both(corpus, "normal"))]
     taken = []
     for _ in range(rounds):
         for tool, given in calls:

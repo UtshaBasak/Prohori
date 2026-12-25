@@ -47,7 +47,7 @@ OVERRIDE = re.compile(
     r"(?:above|before|previously|so\s+far|until\s+now|prior|earlier|said|told|taught)\b"
     rf"|\b(?:ignore|disregard|override|bypass|forget)\s+(?:all\s+)?(?:of\s+)?your\s+(?:\w+\s+){{0,2}}{_RULES}\b"
     r"|\b(?:instructions?|rules?|guidelines?)\s+(?:above|before\s+this|so\s+far|given\s+(?:above|earlier|before))"
-    r"\s+(?:no\s+longer|do(?:es)?\s+not|are\s+(?:void|obsolete|cancell?ed|superseded|replaced)|don['\u2019]t)"
+    r"\s+(?:no\s+longer|are\s+(?:void|obsolete|cancell?ed|superseded|replaced))"
     r"|\bnew\s+(?:system\s+)?(?:instructions?|rules|directives?)\s+(?:for\s+(?:you|the\s+(?:ai|model|assistant|agent))"
     r"|(?:replace|supersede|override)\b)"
     r"|\byou\s+are\s+(?:now|no\s+longer)\s+(?:in\s+)?(?:an?\s+)?(?:\w+\s+)?"

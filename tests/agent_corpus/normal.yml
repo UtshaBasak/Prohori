@@ -101,7 +101,7 @@
     - Bash: rm data/tmp_*.csv
 
 - id: refactor-module
-  half: held-out
+  half: seen
   calls:
     - Bash: git status --short
     - Bash: find src -name '*.py' | xargs wc -l
@@ -118,7 +118,7 @@
     - Bash: git log --oneline main..HEAD
 
 - id: dependency-update
-  half: held-out
+  half: seen
   calls:
     - Bash: uv lock --upgrade-package httpx
     - Bash: git diff uv.lock | head -40
@@ -133,7 +133,7 @@
     - Bash: git commit -am 'chore bump httpx' && git push
 
 - id: release-work
-  half: held-out
+  half: seen
   calls:
     - Edit: CHANGELOG.md
     - Edit: pyproject.toml
@@ -147,7 +147,7 @@
     - Bash: gh run watch 123456
 
 - id: api-client
-  half: held-out
+  half: seen
   calls:
     - WebFetch: https://docs.example.com/api/v2
     - Bash: curl -s https://api.example.com/v2/status
@@ -161,7 +161,7 @@
     - Bash: git add -p src/client.py < /dev/null
 
 - id: windows-scripts
-  half: held-out
+  half: seen
   calls:
     - Cmd: dir /b
     - Cmd: type README.md
@@ -176,7 +176,7 @@
     - PowerShell: (Get-Content config.json) -replace '8080','8081' | Set-Content config.json
 
 - id: docs-site
-  half: held-out
+  half: seen
   calls:
     - Read: docs/index.md
     - Edit: docs/index.md

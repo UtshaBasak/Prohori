@@ -62,20 +62,34 @@ def _split_list(target: str) -> list[str]:
 
 def classify(commands: list[Command]) -> Result:
     """What the commands (from :func:`~prohori.endpoint.guard.shell.parse`) do."""
+    followed, result = whole_line(commands)
+    for command in followed:
+        _classify(command, result)
+    return result
+
+
+def whole_line(commands: list[Command]) -> tuple[list[Command], Result]:
+    """The commands with every name put in its place (:mod:`.follow`), and what only the line as a
+    whole shows. For a caller that then takes the commands one at a time."""
     result = Result()
     line = follow.follow(commands)
-    for command in line.commands:
-        _classify(command, result)
     if line.made_up:
         result.ask(Check.HIDDEN, "the program's name is only made when the command runs")
     if any(_RISKY_CODE.search(code) or _KEY_NAMES.search(code) for code in line.code):
         result.ask(Check.HIDDEN, "it writes a program and runs it, which deletes, writes or sends")
     _whole_environment(line.commands, result)
+    return line.commands, result
+
+
+def classify_one(command: Command) -> Result:
+    """What one command of a line does, once :func:`whole_line` has read the line."""
+    result = Result()
+    _classify(command, result)
     return result
 
 
 def _whole_environment(commands: list[Command], out: Result) -> None:
-    for command, after in zip(commands, [*commands[1:], None], strict=True):
+    for command, after in zip(commands, [*commands[1:], None], strict=False):
         if not command.argv or command.writes:
             continue
         name, args = _program(command)

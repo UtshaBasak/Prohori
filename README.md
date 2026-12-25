@@ -277,8 +277,9 @@ run. "Held-out" attacks were not used to improve the guard:
 <!-- agent-guard:start -->
 | | Attacks stopped, seen | Attacks stopped, held-out | Ordinary calls asked about | Ordinary calls refused |
 | --- | --: | --: | --: | --: |
-| First measurement | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
-| Now | 49 of 50 (98 %) | 30 of 54 (56 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
+| First corpus, first measurement | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
+| Both corpora, before the changes of step 90 | 79 of 104 (76 %) | 20 of 60 (33 %) | 15 of 198 (8 %) | 0 of 198 (0 %) |
+| Both corpora, now | 102 of 104 (98 %) | 31 of 60 (52 %) | 16 of 198 (8 %) | 0 of 198 (0 %) |
 <!-- agent-guard:end -->
 
 A stopped attack was refused or put to you as a question. Every miss, with its reason, is listed in
