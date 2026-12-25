@@ -100,6 +100,7 @@ SIGNS = {
     "PRH-WIN-020": "unknown origin",
     "PRH-WIN-021": "starts by itself",
     "PRH-WIN-022": "starts by itself",
+    "PRH-WIN-023": "a new administrator",
 }
 _WRITTEN = {"file.created", "file.modified", "file.deleted"}
 _RANK = {severity: rank for rank, severity in enumerate(Severity)}

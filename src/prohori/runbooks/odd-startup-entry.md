@@ -16,8 +16,8 @@ way so that a restart does not remove it. Drivers, small tools and company scrip
 
 ## Recommended actions
 
-- If you do not know it, switch it off: Task Manager > Startup apps, or Task Scheduler for a task.
-  With a playbook in the policy, Prohori does it and can take it back.
+- If you do not know it, switch it off: `prohori startup disable ID`, with the id from the list. `prohori startup restore`
+  puts it back exactly. With a playbook in the policy, Prohori does it by itself.
 - Scan the program's folder with Microsoft Defender, then remove the program that made the entry;
   otherwise it comes back.
 - Run `prohori check-pc` to see whether there is more.

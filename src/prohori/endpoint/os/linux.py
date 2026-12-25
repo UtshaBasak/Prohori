@@ -44,6 +44,7 @@ from prohori.endpoint.os.base import (
     PathError,
     Priority,
     ProcessRef,
+    RegistryData,
 )
 from prohori.endpoint.os.local import (
     COMMAND_TIMEOUT,
@@ -548,9 +549,29 @@ class LinuxOS(LocalOS):
         msg = f"Linux has no registry ({key})"
         raise PathError(msg)
 
-    def registry_set(self, path: str, data: str) -> None:
+    def registry_value(self, path: str) -> RegistryData | None:
+        return None
+
+    def registry_put(self, path: str, value: RegistryData) -> None:
         msg = f"Linux has no registry ({path})"
         raise PathError(msg)
+
+    def service_start(self, name: str) -> int | None:
+        return None
+
+    def set_service_start(self, name: str, start: int) -> None:
+        msg = f"services of Linux are not switched off this way ({name})"
+        raise PathError(msg)
+
+    def task_enabled(self, name: str) -> bool | None:
+        return None
+
+    def set_task_enabled(self, name: str, *, enabled: bool) -> None:
+        msg = f"Linux has no scheduled tasks of Windows ({name})"
+        raise PathError(msg)
+
+    def belongs_to_system(self, path: str) -> bool:
+        return True  # nothing is switched off by its program here yet
 
     def registry_delete(self, path: str) -> None:
         msg = f"Linux has no registry ({path})"

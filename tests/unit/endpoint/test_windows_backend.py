@@ -28,6 +28,7 @@ from prohori.endpoint.os import (
     ProcessChangedError,
     ProcessNotFoundError,
     ProcessRef,
+    RegistryData,
     local,
 )
 from prohori.endpoint.os import windows as w
@@ -54,13 +55,19 @@ class FakeRunner:
 
 @dataclass
 class FakeRegistry:
-    store: dict[str, str] = field(default_factory=dict)
+    store: dict[str, Any] = field(default_factory=dict)
+    kinds: dict[str, int] = field(default_factory=dict)
 
     def read(self, path: str) -> str | None:
         return self.store.get(path)
 
-    def write(self, path: str, data: str) -> None:
+    def typed(self, path: str) -> tuple[int, object] | None:
+        found = self.store.get(path)
+        return None if found is None else (self.kinds.get(path, 1), found)
+
+    def write(self, path: str, data: Any, kind: int = 1) -> None:
         self.store[path] = data
+        self.kinds[path] = kind
 
     def delete(self, path: str) -> None:
         self.store.pop(path, None)
@@ -384,11 +391,77 @@ def test_registry_through_the_backend() -> None:
     registry = FakeRegistry()
     machine = _machine(registry=registry)
     run = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-    machine.registry_set(run + "\\Updater", '"C:\\x.exe"')
+    machine.registry_put(run + "\\Updater", RegistryData(2, '"C:\\x.exe"'))
+    assert machine.registry_value(run + "\\Updater") == RegistryData(2, '"C:\\x.exe"')
     assert machine.registry_read(run + "\\Updater") == '"C:\\x.exe"'
     assert machine.registry_export(run) == f'[{run}]\n"Updater"="\\"C:\\\\x.exe\\""\n'
     machine.registry_delete(run + "\\Updater")
     assert machine.registry_read(run + "\\Updater") is None
+
+
+def test_odd_registry_values() -> None:
+    registry = FakeRegistry({"HKLM\\a\\n": 5, "HKLM\\a\\l": ["x", "y"], "HKLM\\a\\b": b"\0"})
+    machine = _machine(registry=registry)
+    assert machine.registry_value("HKLM\\a\\n") == RegistryData(1, 5)
+    assert machine.registry_value("HKLM\\a\\l") == RegistryData(1, ["x", "y"])
+    assert machine.registry_value("HKLM\\a\\none") is None
+    with pytest.raises(PathError, match="binary"):
+        machine.registry_value("HKLM\\a\\b")
+
+
+# ---------------------------------------------------------------------- services, tasks, owners
+
+
+def test_services_and_tasks() -> None:
+    services: list[tuple[str, int]] = []
+    start = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Helper\\Start"
+    runner = FakeRunner()
+    machine = _machine(
+        registry=FakeRegistry({start: 2}),
+        runner=runner,
+        set_service_start=lambda name, how: services.append((name, how)),
+    )
+    assert machine.service_start("Helper") == 2
+    assert machine.service_start("Other") is None
+    machine.set_service_start("Helper", 4)
+    assert services == [("Helper", 4)]
+    machine.set_task_enabled("\\Tools\\Helper", enabled=False)
+    assert runner.calls[-1][0] == [w.SCHTASKS, "/change", "/tn", "\\Tools\\Helper", "/disable"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "code", "expected"),
+    [
+        ("<Task><Settings><Enabled>false</Enabled></Settings></Task>", 0, False),
+        ("<Task><Settings><Hidden>false</Hidden></Settings></Task>", 0, True),
+        ("<Task><Triggers><Enabled>false</Enabled></Triggers><Settings/></Task>", 0, True),
+        ("", 1, None),
+    ],
+)
+def test_whether_a_task_is_on(answer: str, code: int, expected: bool | None) -> None:
+    def run(args: Any, **_kwargs: Any) -> "subprocess.CompletedProcess[str]":
+        return subprocess.CompletedProcess(args, code, answer, "")
+
+    assert _machine(runner=run).task_enabled("\\Helper") is expected
+
+
+@pytest.mark.parametrize(
+    ("path", "owner", "expected"),
+    [
+        ("C:\\Windows\\System32\\a.exe", w.TRUSTED_INSTALLER, True),
+        ("C:\\Windows\\System32\\a.exe", "S-1-5-18", False),
+        ("C:\\Tools\\a.exe", w.TRUSTED_INSTALLER, False),
+        ("C:\\Windows\\none.exe", FileNotFoundError(), False),
+        ("C:\\Windows\\locked.exe", PermissionError(), True),
+    ],
+)
+def test_what_belongs_to_windows(path: str, owner: Any, expected: bool) -> None:
+    def ask(_path: str) -> str:
+        if isinstance(owner, Exception):
+            raise owner
+        return str(owner)
+
+    assert _machine(owner=ask).belongs_to_system(path) is expected
 
 
 # ---------------------------------------------------------------------- processes

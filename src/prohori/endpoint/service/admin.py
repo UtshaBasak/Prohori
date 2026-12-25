@@ -313,6 +313,13 @@ def answer(control: Control, cmd: str, proposal_id: str | None) -> Outcome:
     return _through_service(control, lambda: control.request(cmd, id=proposal_id))
 
 
+def startup_disable(control: Control, entry: str | None) -> Outcome:
+    """Switch off one thing that starts by itself, named as ``prohori startup list`` does."""
+    if entry is None or not re.fullmatch(r"st-[0-9a-f]{8}", entry):
+        return Outcome(AdminExit.USAGE, [f"no entry {entry!r}"])
+    return _through_service(control, lambda: control.request("startup_disable", id=entry))
+
+
 def policy_level(control: Control, level: str | None, *, replace: bool) -> Outcome:
     """Put one of the ready-made policies into force. Only its name crosses the prompt: the text
     comes from the installed service, never from the user's side."""
@@ -352,6 +359,7 @@ ACTIONS = (
     "approve",
     "decline",
     "policy-level",
+    "startup-disable",
     *SIMPLE,
 )
 
@@ -408,6 +416,8 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = undo_action(control, args.id)
         elif args.action in {"approve", "decline"}:
             outcome = answer(control, args.action, args.id)
+        elif args.action == "startup-disable":
+            outcome = startup_disable(control, args.id)
         elif args.action == "policy-level":
             outcome = policy_level(control, args.level, replace=args.replace)
         elif args.action in SIMPLE:

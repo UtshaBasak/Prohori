@@ -153,7 +153,12 @@ if sys.platform == "win32":
     def test_scheduled_tasks_are_read_from_xml(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("SystemRoot", "C:\\Windows")
         (task,) = places_windows.tasks_in(TASKS)
-        assert task == Autostart(Place.TASK, "Updater", '"C:\\Windows\\tool.exe" -a "b & c"')
+        assert task == Autostart(
+            Place.TASK,
+            "Updater",
+            '"C:\\Windows\\tool.exe" -a "b & c"',
+            "C:\\Windows\\System32\\Tasks\\Example\\Updater",
+        )
 
     @pytest.mark.parametrize(
         ("triggers", "waits_for"),

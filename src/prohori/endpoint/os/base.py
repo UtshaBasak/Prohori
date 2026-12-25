@@ -109,6 +109,16 @@ class ResourceUse:
     memory_bytes: int
 
 
+@dataclass(frozen=True)
+class RegistryData:
+    """A registry value's data with its type, so that it can be put back exactly. Binary data is
+    not handled: nothing that starts by itself is stored so."""
+
+    #: Windows' number of the type: 1 text, 2 text with variables, 4 number, 7 list of texts.
+    kind: int
+    data: str | int | list[str]
+
+
 class Direction(StrEnum):
     INBOUND = "inbound"
     OUTBOUND = "outbound"
@@ -237,8 +247,27 @@ class OperatingSystem(Protocol):
     def registry_export(self, key: str) -> str:
         """A key and its values as text, for a backup before anything changes."""
 
-    def registry_set(self, path: str, data: str) -> None:
-        """Write a string registry value (used to put back a value Prohori removed)."""
+    def registry_value(self, path: str) -> RegistryData | None:
+        """A registry value with its type, or ``None`` if unset."""
+
+    def registry_put(self, path: str, value: RegistryData) -> None:
+        """Write a registry value (used to put back what Prohori removed or replaced)."""
+
+    def service_start(self, name: str) -> int | None:
+        """How a service starts (2 by itself, 3 when asked, 4 never), ``None`` without one."""
+
+    def set_service_start(self, name: str, start: int) -> None:
+        """Change how a service starts. A running one runs on."""
+
+    def task_enabled(self, name: str) -> bool | None:
+        """Whether a scheduled task is switched on; ``None`` when there is no such task."""
+
+    def set_task_enabled(self, name: str, *, enabled: bool) -> None:
+        """Switch a scheduled task on or off."""
+
+    def belongs_to_system(self, path: str) -> bool:
+        """Whether the file is a part of the operating system: under its folder and owned by its
+        installer. A file that cannot be looked at counts as one."""
 
     def registry_delete(self, path: str) -> None:
         """Remove a registry value; removing one that is gone is a no-op."""

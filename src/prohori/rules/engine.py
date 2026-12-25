@@ -90,7 +90,7 @@ PROCESS_ENTITIES = (
 )
 
 #: Copied too for a rule with ``names_item``: the file or registry value a playbook can undo.
-ITEM_ENTITIES = ("registry.path", "file.path")
+ITEM_ENTITIES = ("registry.path", "file.path", "extra.startup_command")
 
 _SCORES = {Severity.LOW: 25.0, Severity.MEDIUM: 50.0, Severity.HIGH: 75.0, Severity.CRITICAL: 100.0}
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)

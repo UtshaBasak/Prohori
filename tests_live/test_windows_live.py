@@ -23,6 +23,7 @@ from typer.testing import CliRunner
 from prohori.cli import app
 from prohori.cli.respond import recovery_script
 from prohori.endpoint.audit import AuditLog, KeyringKeyStore
+from prohori.endpoint.os import RegistryData
 from prohori.endpoint.os.windows import ADD_RULE, WindowsOS
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import Policy, decide, parse_policy
@@ -296,7 +297,7 @@ def test_a_file_is_not_put_back_through_a_junction(machine: WindowsOS, tmp_path:
 def test_a_run_value_is_disabled_and_restored(machine: WindowsOS, tmp_path: Path) -> None:
     name = f"ProhoriLiveTest{secrets.token_hex(4)}"
     path = f"{RUN_KEY}\\{name}"
-    machine.registry_set(path, '"C:\\Tools\\never-run.exe" --quiet')
+    machine.registry_put(path, RegistryData(2, '"C:\\Tools\\never-run.exe" --quiet'))
     try:
         policy = _policy(["disable_persistence"])
         alert = Alert(
@@ -461,7 +462,7 @@ def test_a_new_start_up_entry_is_found_disabled_and_put_back(tmp_path: Path) -> 
     machine = WindowsOS()
     name = f"ProhoriLive{secrets.token_hex(4)}"
     command = f'"{tmp_path}\\helper.exe" /quiet'
-    machine.registry_set(f"{RUN_KEY}\\{name}", command)
+    machine.registry_put(f"{RUN_KEY}\\{name}", RegistryData(1, command))
     try:
         places = places_windows.read(sid, str(Path.home()))
         print(len(places.autostarts), "entries; not read:", places.not_read)
@@ -552,3 +553,140 @@ def test_a_message_window_opens_on_the_users_screen() -> None:
         assert waiting.result(timeout=70) is Shown.READ
     assert "second line" in text
     assert show(telling("nobody closes this one", 2)) is Shown.UNREAD
+
+
+@pytest.mark.parametrize("kind", ["service", "task", "debugger", "shell", "library"])
+def test_what_starts_by_itself_is_switched_off_and_put_back(
+    machine: WindowsOS, tmp_path: Path, kind: str
+) -> None:
+    """Step 82: each kind is switched off by the response engine, seen as off by Windows itself, and
+    put back exactly."""
+    name = f"prohori-test-{secrets.token_hex(4)}"
+    program = f'"{PYTHON}" -c pass'
+    nt = "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
+    before = None
+    if kind == "service":
+        _tool("sc.exe", "create", name, "start=", "delayed-auto", "binPath=", program)
+        entities = {"registry.path": f"HKLM\\SYSTEM\\CurrentControlSet\\Services\\{name}"}
+
+        def seen() -> str:
+            return _tool("sc.exe", "qc", name)
+
+        off = "DISABLED"
+    elif kind == "task":
+        _tool("schtasks.exe", "/create", "/tn", name, "/sc", "onlogon", "/tr", program, "/f")
+        entities = {"file.path": f"C:\\Windows\\System32\\Tasks\\{name}"}
+
+        def seen() -> str:
+            return _tool("schtasks.exe", "/query", "/tn", name, "/xml")
+
+        off = "<Enabled>false</Enabled>"
+    else:
+        path = {
+            "debugger": f"{nt}\\Image File Execution Options\\{name}.exe\\Debugger",
+            "shell": f"{nt}\\Winlogon\\Shell",
+            "library": f"{nt}\\Windows\\AppInit_DLLs",
+        }[kind]
+        before = machine.registry_value(path)
+        machine.registry_put(path, RegistryData(2, f"explorer.exe, {tmp_path}\\none.exe"))
+        entities = {"registry.path": path}
+
+        def seen() -> str:
+            return repr(machine.registry_value(path))
+
+        off = {"debugger": "None", "shell": "'explorer.exe'", "library": "data=''"}[kind]
+    try:
+        on = seen()
+        assert off not in on
+        alert = Alert(
+            detector_id="PRH-LIVE-082",
+            title="live test",
+            severity=Severity.HIGH,
+            event_ids=("evt-live",),
+            entities=entities,
+            first_seen=machine.now(),
+            last_seen=machine.now(),
+        )
+        policy = _policy(["disable_persistence"])
+        audit = AuditLog(tmp_path / "audit", clock=machine.now, keys=KeyringKeyStore(), fsync=False)
+        with audit:
+            engine = ResponseEngine(
+                machine,
+                audit,
+                policy,
+                quarantine_dir=str(tmp_path / "q"),
+                snapshot_dir=str(tmp_path / "s"),
+            )
+            result = engine.handle(Response(alert, decide(alert, policy))).results[0]
+            assert result.status is Status.DONE, result
+            assert off in seen(), seen()
+            undone = engine.undo(result.id)
+            assert undone.ok, undone.detail
+        back = seen().replace("<Enabled>true</Enabled>", "")
+        assert "".join(back.split()) == "".join(on.replace("<Enabled>true</Enabled>", "").split())
+    finally:
+        if kind == "service":
+            _tool("sc.exe", "delete", name)
+        elif kind == "task":
+            _tool("schtasks.exe", "/delete", "/tn", name, "/f")
+        elif before is None:
+            machine.registry_delete(entities["registry.path"])
+        else:
+            machine.registry_put(entities["registry.path"], before)
+
+
+def _tool(name: str, *arguments: str) -> str:
+    system32 = Path(os.environ.get("SYSTEMROOT", "C:\\Windows")) / "System32"
+    done = subprocess.run(  # noqa: S603 - tools of Windows
+        [str(system32 / name), *arguments], capture_output=True, text=True, timeout=60, check=False
+    )
+    print(name, arguments[0], done.returncode, done.stdout.strip()[-300:], done.stderr.strip())
+    assert done.returncode == 0
+    return done.stdout
+
+
+SUBSCRIBE = """
+$ErrorActionPreference = 'Stop'; $ns = 'root/subscription'; $name = '%s'
+if ('%s' -eq 'add') {
+    $filter = New-CimInstance -Namespace $ns -ClassName __EventFilter -Property @{
+        Name = $name; EventNamespace = 'root/cimv2'; QueryLanguage = 'WQL'
+        Query = "SELECT * FROM __InstanceCreationEvent WITHIN 3600 " +
+            "WHERE TargetInstance ISA 'Win32_Tape'" }
+    $consumer = New-CimInstance -Namespace $ns -ClassName CommandLineEventConsumer -Property @{
+        Name = $name; CommandLineTemplate = 'whoami.exe /never' }
+    New-CimInstance -Namespace $ns -ClassName __FilterToConsumerBinding -Property @{
+        Filter = [ref]$filter; Consumer = [ref]$consumer } | Out-Null
+} else {
+    Get-CimInstance -Namespace $ns -ClassName __FilterToConsumerBinding |
+        Where-Object { $_.Filter.Name -eq $name } | Remove-CimInstance
+    foreach ($kind in '__EventFilter', 'CommandLineEventConsumer') {
+        Get-CimInstance -Namespace $ns -ClassName $kind | Where-Object { $_.Name -eq $name } |
+            Remove-CimInstance }
+}
+"""
+
+
+def test_subscriptions_and_administrators_are_read(tmp_path: Path) -> None:
+    places_windows: Any = importlib.import_module("prohori.endpoint.lookback.places_windows")
+    name = f"prohori-test-{secrets.token_hex(4)}"
+    before = places_windows.read()
+    print("not read:", before.not_read, "administrators:", len(before.admins))
+    assert not {"WMI subscriptions", "Administrators"} & set(before.not_read)
+    script = tmp_path / "subscribe.ps1"
+
+    def subscribe(what: str) -> None:
+        script.write_text(SUBSCRIBE % (name, what), encoding="utf-8")
+        _tool(
+            "WindowsPowerShell\\v1.0\\powershell.exe",
+            *("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)),
+        )
+
+    subscribe("add")
+    try:
+        found = {
+            a.name: a for a in places_windows.read().autostarts if a.place.value == "on-an-event"
+        }
+        assert "whoami.exe /never" in found[name].command
+    finally:
+        subscribe("remove")
+    assert name not in {a.name for a in places_windows.read().autostarts}

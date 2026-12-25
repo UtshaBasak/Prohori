@@ -26,6 +26,7 @@ from prohori.endpoint.os import (
     Priority,
     ProcessChangedError,
     ProcessRef,
+    RegistryData,
 )
 from prohori.endpoint.os import linux as x
 from prohori.endpoint.os.local import Completed, RealMachineBlockedError
@@ -341,9 +342,14 @@ def test_no_usb_and_no_registry(tmp_path: Path) -> None:
     pc = machine(root=tmp_path)
     assert pc.devices() == []
     assert pc.registry_read("HKCU\\X\\Y") is None
+    assert pc.registry_value("HKCU\\X\\Y") is None
+    assert pc.service_start("x") is None
+    assert pc.task_enabled("\\x") is None
     pc_calls: list[Callable[[], object]] = [
         lambda: pc.registry_export("HKCU\\X"),
-        lambda: pc.registry_set("HKCU\\X\\Y", "1"),
+        lambda: pc.registry_put("HKCU\\X\\Y", RegistryData(1, "1")),
+        lambda: pc.set_service_start("x", 4),
+        lambda: pc.set_task_enabled("\\x", enabled=False),
         lambda: pc.registry_delete("HKCU\\X\\Y"),
     ]
     for call in pc_calls:

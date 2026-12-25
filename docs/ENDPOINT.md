@@ -344,7 +344,7 @@ list is built in.
 | `snapshot_targets` | an existing `file.path` or `process.executable`, or a `registry.path` | copies the files and exports the registry key | nothing to undo; the copies stay |
 | `block_address` | `destination.ip`, else `source.ip` | firewall blocks for that address, both directions | removed after the TTL |
 | `quarantine_file` | `file.path` | moves the file to the quarantine with a record, denies running it | moved back, byte-identical (stays until undone) |
-| `disable_persistence` | a `Run`/`RunOnce` registry value, or a file in a Startup folder | removes the value (after a backup), or quarantines the file | the value or file comes back |
+| `disable_persistence` | what [starts by itself](#what-starts-by-itself): a registry value, service, scheduled task or file in a Startup folder | switches it off; what runs already runs on | it is put back exactly as it was |
 | `isolate_host` | nothing | blocks every address except loopback | removed after the TTL |
 | `lock_screen` | nothing | the Windows lock screen | sign in as usual |
 | `suspend_agent_tree` | `extra.agent_root` (an AI agent's process tree) | suspends the agent and every program it started that is still running | resume them all (stays until undone) |
@@ -2686,13 +2686,37 @@ prohori respond undo act-42     # let it run on (administrator prompt)
 ## What starts by itself
 
 Malware wants to survive a restart (S1.7, S1.11). The service compares every half hour what starts by itself (step 65a, ADR-0124):
-the Run keys, Startup folders, scheduled tasks and services, the programs of Windows' sign-in, and programs that Windows starts in
-place of others. Its first look is the baseline. A new or changed entry is PRH-WIN-021 (high) when it starts a script or
+the Run keys, Startup folders, scheduled tasks and services, the programs of Windows' sign-in, programs that Windows starts in
+place of others, libraries every program loads (`AppInit_DLLs`) and commands bound to an event of Windows (WMI subscriptions). Its first look is the baseline. A new or changed entry is PRH-WIN-021 (high) when it starts a script or
 a hidden command, starts a program nobody vouches for from a folder any program may write to, or takes the place of a
 program of Windows. A task that waits for one date, or for nobody to be at the PC, is odd too when its program lies in such a
 folder: that is how a "logic bomb" waits. Ordinary ones, as updaters make all the time, are only listed: `prohori startup list --new`.
 
-**To have such an entry switched off until you decide:**
+**To switch one off yourself:**
+
+```powershell
+prohori startup list --new --odd     # each entry with its id
+prohori startup disable st-1a2b3c4d  # asks you, then for administrator rights
+prohori startup restore act-131      # puts it back exactly
+```
+
+| What | Switched off by | Put back |
+| --- | --- | --- |
+| Run and RunOnce entries, programs put in front of others | taking the registry value out | the same value with its type |
+| Sign-in programs (`Shell`, `Userinit`) | Windows' own program instead | the value before |
+| Libraries in every program | an empty list | the value before |
+| Services | start type "disabled" | the start type before; it is not started |
+| Scheduled tasks | disabling the task | enabling it |
+| Files in a Startup folder | the quarantine | the file |
+
+- **A program that runs already runs on** until the next start of the PC. To stop it at once: `prohori help-me program`.
+- **What belongs to Windows is refused:** a program under the Windows folder whose file belongs to Windows' own installer. A program somebody else put there, or a
+  service that has `cmd` or `rundll32` do its work, is not Windows' own. Defender, the firewall, the event log, Windows Update, Sysmon and Prohori are
+  refused by name.
+- **Nothing is overwritten:** if something else was set since, putting back is refused and says so.
+- **WMI subscriptions** are told, not switched off: `Get-CimInstance -Namespace root/subscription -ClassName __EventFilter` shows them.
+
+**To have an odd entry switched off by itself until you decide** (the level `protect` of the [ready-made policies](#ready-made-policies) does):
 
 ```yaml
 mode: enforce
@@ -2703,15 +2727,14 @@ playbooks:
     mode: enforce
 ```
 
-- **`prohori respond undo ID` puts it back** exactly as it was. A Run entry is taken out of the registry with a copy; a file in a
-  Startup folder goes to the quarantine.
-- **Scheduled tasks and services are alerted, not switched off yet.** Use Task Scheduler or `services.msc`.
+- **A new administrator** of this PC is PRH-WIN-023 (high): the members of the Administrators group are compared at the same time, so it is also seen where
+  Windows does not log it.
 - **Settings of your browsing** are compared at the same time (step 65b, ADR-0125): the proxy, DNS servers somebody set, known sites in the
   hosts file, and policies of Chrome, Edge and Brave for the start page, search and forced extensions. A new or different one is
   PRH-WIN-022 (medium); adware changes them to show its own pages. Taking one away is not alerted. The router's DNS servers
   and the settings inside the browser are not seen.
 - **On one developer's PC** none of 434 entries was odd.
-- **Not covered:** what a shortcut in a Startup folder starts, WMI subscriptions, drivers, and other users of the PC than the one who
+- **Not covered:** what a shortcut in a Startup folder starts, drivers ([elsewhere](#new-drivers)), and other users of the PC than the one who
   installed the service. An entry that comes and goes between two looks is missed.
 
 ## Ransomware
@@ -3458,8 +3481,7 @@ Before you install the service or turn on `enforce`, create a System Restore poi
   a real desktop.
 - A local program allowed to connect can hold the service's few pipe connections open for up to
   five seconds each; it slows other clients down but cannot make the service act.
-- `disable_persistence` handles `Run`/`RunOnce` values and Startup-folder items; scheduled tasks
-  and services wait for sensors that name them.
+- `disable_persistence` does not stop a program that runs already, and leaves WMI subscriptions alone.
 - Questions (`ask`) are kept in memory, so a restart of the service drops them, and no window shows them yet.
 - Prohori's containment reacts after an event, not before it; up-front blocking comes from the
   Windows features it turns on.

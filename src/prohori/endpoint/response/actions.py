@@ -33,6 +33,7 @@ from prohori.endpoint.os import (
 )
 from prohori.endpoint.pathstyle import basename, is_posix, join, path_key
 from prohori.endpoint.policy import Action, Policy, never_touch_reason
+from prohori.endpoint.response import startup
 from prohori.endpoint.response.targets import (
     RefusedError,
     behind_link,
@@ -77,9 +78,6 @@ TIMED = frozenset(
     }
 )
 
-_RUN_VALUE = re.compile(
-    r".*\\software\\(?:wow6432node\\)?microsoft\\windows\\currentversion\\run(?:once)?\\[^\\]+"
-)
 #: What starts by itself for one user of a Linux desktop. The system's own lie in protected folders.
 _AUTOSTART_ITEM = re.compile(r"/.+/\.config/(?:autostart/[^/]+\.desktop|systemd/user/.+)")
 _STARTUP_ITEM = re.compile(r".*\\microsoft\\windows\\start menu\\programs\\startup\\[^\\]+")
@@ -323,40 +321,37 @@ def undo_restore(ctx: Context, undo: dict[str, Any]) -> str:
 
 def plan_disable_persistence(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
     registry = alert.entities.get("registry.path", "").strip()
-    if registry and _RUN_VALUE.fullmatch(path_key(registry)):
-        data = ctx.machine.registry_read(registry)
-        if data is None:
-            msg = f"{registry} is not set"
-            raise RefusedError(msg)
-        key = registry.rsplit("\\", 1)[0]
-        backup = join(ctx.snapshot_dir, id_, "run-key.reg.txt")
-
-        def run() -> None:
-            ctx.machine.write_text(backup, ctx.machine.registry_export(key))
-            ctx.machine.registry_delete(registry)
-
-        return Plan(registry, {"kind": "registry", "path": registry, "data": data}, run)
     path = alert.entities.get("file.path", "").strip()
+    command = alert.entities.get("extra.startup_command", "")
+    found = startup.switch_off(ctx.machine, registry, path, command)
+    if found is not None:
+        run = found.run
+        if registry:  # a copy to read, should the journal ever be lost
+            backup = join(ctx.snapshot_dir, id_, "run-key.reg.txt")
+            text = ctx.machine.registry_export(registry.rsplit("\\", 1)[0])
+
+            def run() -> None:
+                ctx.machine.write_text(backup, text)
+                found.run()
+
+        return Plan(found.target, found.undo, run)
     pattern = _AUTOSTART_ITEM if is_posix(path) else _STARTUP_ITEM
     if path and pattern.fullmatch(path_key(path)):
         return _quarantine_plan(ctx, alert, id_, path)
-    msg = (
-        "the alert names no Run registry value or Startup folder item; scheduled tasks and "
-        "services are not handled yet"
-    )
+    msg = "the alert names nothing that starts by itself (a registry value, service, task or file)"
     raise RefusedError(msg)
 
 
 def undo_registry(ctx: Context, undo: dict[str, Any]) -> str:
-    path, data = str(undo["path"]), str(undo["data"])
-    current = ctx.machine.registry_read(path)
-    if current == data:
-        return "the value is in place; nothing to restore"
-    if current is not None:
-        msg = f"{path} was set to something else since; it is left as it is"
-        raise PathError(msg)
-    ctx.machine.registry_set(path, data)
-    return f"restored {path}"
+    return startup.undo_registry(ctx.machine, undo)
+
+
+def undo_service(ctx: Context, undo: dict[str, Any]) -> str:
+    return startup.undo_service(ctx.machine, undo)
+
+
+def undo_task(ctx: Context, undo: dict[str, Any]) -> str:
+    return startup.undo_task(ctx.machine, undo)
 
 
 # ---------------------------------------------------------------------- an agent's tree
@@ -561,6 +556,8 @@ UNDO: dict[str, Callable[[Context, dict[str, Any]], str]] = {
     "firewall": undo_firewall,
     "restore": undo_restore,
     "registry": undo_registry,
+    "service": undo_service,
+    "task": undo_task,
     "resume_tree": undo_resume_tree,
     "remove_restored": undo_remove_restored,
 }

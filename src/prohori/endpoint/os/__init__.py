@@ -22,6 +22,7 @@ from prohori.endpoint.os.base import (
     ProcessEntry,
     ProcessNotFoundError,
     ProcessRef,
+    RegistryData,
     ResourceUse,
 )
 from prohori.endpoint.os.fake import DEFAULT_START, Call, FakeFile, FakeOS
@@ -45,5 +46,6 @@ __all__ = [
     "ProcessEntry",
     "ProcessNotFoundError",
     "ProcessRef",
+    "RegistryData",
     "ResourceUse",
 ]
