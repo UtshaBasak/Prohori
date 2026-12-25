@@ -366,10 +366,10 @@
   },
   "latency": {
     "decisions": 2760,
-    "median_ms": 0.56,
-    "p99_ms": 14.42,
-    "date": "2026-12-24",
-    "prohori": "1.9.0",
+    "median_ms": 0.3,
+    "p99_ms": 6.59,
+    "date": "2026-12-25",
+    "prohori": "1.10.0",
     "python": "3.13.14",
     "system": "Windows",
     "cpus": 12

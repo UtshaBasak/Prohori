@@ -4,7 +4,7 @@ What Prohori protects, who might attack it, how, and what stops them. Every cont
 exists in the code, with the file it lives in. The residual risks are the ones the other
 documents already admit. To report a problem, see [SECURITY.md](../SECURITY.md).
 
-Reviewed for v1.9.0 on 2026-12-25.
+Reviewed for v1.10.0 on 2026-12-25.
 
 ## Contents
 
@@ -172,6 +172,11 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | A program changes the policy between the question and the administrator prompt | Only the name of a ready-made level crosses the prompt; the installed service writes the file itself (`endpoint/service/core.py`, `endpoint/policy/templates.py`) |
 | Prohori is used to switch off what protects the PC | Windows' own services and tasks are refused by the owner of their file, Defender, the firewall, the event log and Prohori by name; each change is journaled and put back exactly (`endpoint/response/startup.py`) |
 | The service, which runs as SYSTEM, is led by a link while it copies the log's state or reads files | The folder is refused when a link leads to it, the file is made new each time, and links are not followed when files are looked at (`endpoint/audit/log.py`, `endpoint/service/scramblewatch.py`) |
+| A hostile file or mail attacks the checker that looks into it | Read as bytes in memory with limits on size, depth and number of entries; nothing is written, run or opened; damaged ones are told, never raised; fuzzed in the tests (`endpoint/content/files.py`, `endpoint/content/mails.py`) |
+| A device in the network answers in the router's place, or sends the question elsewhere | Only answers from the router Windows uses count, only that address is asked further, no redirect is followed, and document types and entities are refused (`endpoint/router.py`) |
+| A program changes the downloaded blocklists in the user's folder | A list only ever adds an alert; no other rule depends on it; size is limited and links are refused (`endpoint/service/listwatch.py`) |
+| A check gives away what it asks about | `outdated` names no program in its one request, `password check` sends five characters of a fingerprint, `secrets scan` never shows a value, and none of the first two asks anybody without being told to (`endpoint/holes.py`, `endpoint/leaks.py`) |
+| Watching the keyboard becomes the keylogger it warns of | Windows' reports hold no key; Prohori sets no hook and asks only for that one kind of report (`endpoint/keys.py`) |
 | Prohori itself is ended, blinded or loosened | The next start tells that the service was ended, a silent log is told after 30 seconds, and a policy that lets more through is told when it is read (`endpoint/service/selfwatch.py`) |
 | A file with the records of a PC gets into wrong hands | Files for `prohori team` are encrypted and signed, and hold code words instead of names (`team/`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |
