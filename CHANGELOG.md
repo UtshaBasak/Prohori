@@ -67,6 +67,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Under the level `protect` Prohori could freeze Sysmon, and with it the whole PC.** Sysmon looks up the names of the addresses others connect to, and the rule for made-up names (PRH-C2-003) took that for malware.
   Found by an hour of ordinary work on GitHub's machine, which stood still. Four things changed (ADR-0190): the rule leaves Sysmon out; in Windows' own folder only script hosts and administration tools can be held;
   after every freeze Prohori tries whether the PC still starts programs, and lets go at once if not; and a signed service, such as another antivirus, is only frozen after you said yes.
+- **Prohori could be turned against its owner at the level `protect`.** A file in an archive that was only named like a decoy had the program that unpacked it frozen, and a picture in a mail the mail program. Only decoys that were
+  placed count now, signed programs are asked about first, and what a stranger can bring about has no hard answer any more.
+- **The way back could fail.** Uninstalling left programs frozen, a damaged log made a block of the network permanent, a full disk or one stuck program stopped every undo, and `respond release --all` took away files that had been put back
+  for you. None of that happens any more (ADR-0190).
+- Undoing a fix of the checkup leaves a setting alone that somebody changed since.
+- The package check reads every way to call pip through Python, versioned names and corepack.
 - **Malware could not be held if it took the name of a part of Windows,** such as `svchost.exe`, wherever it lay. The name protects a program only where Windows keeps it.
 - **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Only the program that deletes stands still now.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.

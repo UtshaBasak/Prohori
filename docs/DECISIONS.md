@@ -6543,9 +6543,17 @@ opposite fault: it protected a program by its name wherever it lay, so malware o
   written down as failed, and that program is refused from then on. This needs no knowledge of what a PC waits for.
 - **A signed program started by Windows as a service is asked about,** never frozen by itself: other security programs, backups and VPNs have drivers that wait for them too.
 - **Many deleted documents hold only the program that deletes,** not the scripts above it: a clean-up does the same.
+- **A signed program is asked about** under the ready-made levels too, except after the few signs no honest program gives. The signature of an interpreter says nothing about its script and does not count.
+- **Nothing a stranger can bring about has a hard answer.** A file that is only named like a decoy blames nobody: the service looks whether it was a real one. The name of a mining pool, which a picture in a mail can bring about, only
+  makes a program wait for others. The downloaded lists, which a program of the user can write, are asked about. What follows the keyboard is cut off the network and not frozen, since every key would wait for it.
+- **The way back depends on nothing:** not on the journal, not on a free disk, not on the action before it. Rules of the firewall carry their end and are swept by it. What the user let go is not taken again.
+- **What was not done does not count for the limit** on Prohori's own actions, or programs that end at once would switch it off.
+- **A frozen program has no time limit.** It was thought about: after some hours a freeze would hand the PC back to whatever was held while nobody was there. The freeze that harms the PC is found by the trial above; a restart ends any.
 
 **Consequences.** Malware that works inside a program of Windows, or has got itself a valid signature and a service, is told and asked about, but not stopped by itself. A PC so busy that a small program needs more than eight seconds to
 start lets go of a program that should have been held; the alert stays. Each freeze starts one more program.
 
-**How it was tested.** On the made-up PC with a program everything waits for; the start of a program and its time limit for real; an hour of ordinary work at the level `protect` with a stand-in for the person at the PC
+On Linux a program that was cut off the network and is let go after a restart of the service comes back to the top of the system's groups, not to the group it came from.
+
+**How it was tested.** On the made-up PC with a program everything waits for, a full disk, a lost journal and undos that fail; the start of a program and its time limit for real; an hour of ordinary work at the level `protect` with a stand-in for the person at the PC
 ([AS_INSTALLED.md](AS_INSTALLED.md#ordinary-work)).

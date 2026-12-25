@@ -408,8 +408,23 @@ user folder is no part of Windows and can be held like any other program.
 - **Every freeze is tried out.** A small program has to start and end within 8 seconds afterwards. If it
   does not, the PC is waiting for what was frozen: it is let go at once, the audit log says so, and it is
   not frozen again until the service restarts.
-- **A signed program that runs as a service of Windows,** such as another antivirus, a backup or a VPN, is
-  never frozen by itself, only after you said yes.
+- **A signed program is asked about first.** Browsers, mail programs, backups and other security programs are
+  signed by their makers. Under the ready-made levels Prohori freezes one or cuts it off only after you said
+  yes, except for the few signs no honest program gives: a real decoy changed, documents replaced by
+  unreadable files, backups destroyed, or several different signs together. For a signed service of Windows
+  that holds under any policy. A signature says nothing about what PowerShell, Python or Node.js run, so
+  those are held like unsigned programs.
+
+**The way back depends on nothing** (ADR-0190):
+
+- An undo is carried out also when it cannot be written down, as on a full disk, and one that fails does not
+  keep the others.
+- Firewall rules carry their end with them. When the service starts, and every five minutes while its journal
+  cannot be trusted, it removes those whose time is over. `respond release --all` and `service uninstall`
+  remove every rule of Prohori, whatever the journal says, and uninstall stops if one is left.
+- What you let go is not held again after the same rule; Prohori asks from then on. Another start of the
+  program is judged anew.
+- `respond release --all` does not take away files Prohori put back for you. `respond undo ID` does.
 
 ## Commands
 
@@ -849,8 +864,8 @@ and the quarantine are kept. Run `prohori service sysmon --install` again if the
 
 - `prohori service stop` stops watching until `prohori service start` (both ask for the prompt);
   actions in effect stay.
-- `prohori service uninstall` first undoes temporary containment (frozen processes, network
-  blocks, isolation) and removes nothing if that fails, so Prohori is never removed while your
+- `prohori service uninstall` first undoes temporary containment (frozen programs with all that belongs to
+  them, network blocks, isolation) and removes nothing if that fails, so Prohori is never removed while your
   PC is still cut off. Quarantined files and disabled startup entries stay as they are; the data
   folder with the audit log, the quarantine and the snapshots is kept, so you can still check
   the log or restore files with the recovery script.

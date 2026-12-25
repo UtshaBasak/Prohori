@@ -285,6 +285,17 @@ def test_an_undo_that_cannot_put_back_says_what() -> None:
     assert rig.journal.latest("remote-registry") is not None  # still in effect
 
 
+def test_an_undo_leaves_what_somebody_set_since() -> None:
+    rig = Rig()
+    rig.fixer.apply(FIXES["autorun"])
+    target = c.REG_AUTORUN_TYPES[0]
+    rig.hardener.values[target] = {"type": "dword", "data": 0x95}
+    found = rig.fixer.undo(FIXES["autorun"])
+    assert found.outcome is Outcome.UNDONE
+    assert "changed by somebody since" in found.detail
+    assert rig.hardener.values[target] == {"type": "dword", "data": 0x95}
+
+
 def test_every_record_is_written_under_the_lock() -> None:
     rig = Rig()
     rig.fixer.apply(FIXES["autorun"])
