@@ -246,6 +246,46 @@ jobs:
           name: ordinary_work
           path: ordinary_work.json
 
+  drills:
+    # Pull requests run these drills in the workflow "Endpoint live (Windows)", with their own build.
+    name: The live drills, ${{ matrix.part }} (windows-latest)
+    if: inputs.version != ''
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: with Sysmon
+            tests: tests_live/test_sysmon_live.py
+          - part: without Sysmon
+            tests: >-
+              tests_live/test_service_live.py tests_live/test_sensors_live.py
+              tests_live/test_windows_logs_live.py tests_live/test_checkup_service_live.py
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published
+          path: published
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --locked --extra endpoint
+      - name: The drills of that version against its published build
+        env:
+          PROHORI_LIVE_OS_TESTS: "1"
+          PROHORI_SERVICE_BUILD: ${{ github.workspace }}\published\prohori-service
+          PROHORI_MEASURED: ${{ runner.temp }}\live-drills.jsonl
+          TESTS: ${{ matrix.tests }}
+        shell: bash
+        run: uv run --no-sync pytest $TESTS -v -s -p no:cacheprovider
+
   image:
     name: Every command in the Docker image
     runs-on: ubuntu-latest
