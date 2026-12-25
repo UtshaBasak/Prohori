@@ -150,3 +150,16 @@ def test_lockfiles_are_compared_with_the_list(known: MaliciousList, tmp_path: Pa
 def test_reading_stops_at_what_is_not_an_archive() -> None:
     with pytest.raises(ListError):
         list(read_archive(io.BytesIO(b"?"), NPM))
+
+
+def test_a_go_path_inside_a_bad_module(tmp_path: Path) -> None:
+    found = MaliciousList(tmp_path)
+    bad = "github.com/boltdb-go/bolt"
+    archive = _archive(
+        _report(bad, "Go", ranges=FROM_START), _report("a.b/c", "Go", versions=["1.2.3"])
+    )
+    assert update(found, _serves(archive), Ecosystem.GO, NOW) == 2
+    for name in (bad, f"{bad}/cmd/bolt", f"{bad}/v2"):
+        assert _kinds(found, name, eco=Ecosystem.GO) == ["high:malicious"]
+    assert _kinds(found, "github.com/boltdb-go/other", eco=Ecosystem.GO) == []
+    assert _kinds(found, "a.b/c", "v1.2.3", Ecosystem.GO) == ["high:malicious"]

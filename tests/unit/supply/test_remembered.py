@@ -10,7 +10,7 @@ import pytest
 
 from prohori.supply import remembered
 from prohori.supply.names import Ecosystem
-from prohori.supply.registry import PackageInfo, make_client
+from prohori.supply.registry import PackageInfo, judge, make_client
 from prohori.supply.remembered import Remembered, ask
 
 NOW = datetime(2026, 12, 24, tzinfo=UTC)
@@ -50,3 +50,19 @@ def test_a_broken_file_only_costs_the_memory(tmp_path: Path) -> None:
     known.file.write_bytes(b"not a database, and long enough to be taken for one" * 30)
     known.put("tool", PYPI, FOUND, NOW)
     assert known.get("tool", PYPI, NOW) is None
+
+
+def test_somebody_new_may_publish_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    owners = [("ann",), ("ann", "eve"), ("ann", "eve")]
+    monkeypatch.setattr(remembered, "look_up", lambda *_: PackageInfo(True, owners=owners.pop(0)))
+    known = Remembered(tmp_path)
+    with make_client(timeout=1.0) as client:
+        told = [
+            ask("tool", PYPI, client, NOW + timedelta(hours=h), known).new_owners
+            for h in (0, 1, 48, 50, 96)
+        ]
+    # The first time nobody is new; then for the whole day, from memory as well.
+    assert told == [(), (), ("eve",), ("eve",), ()]
+    (found,) = judge("tool", PYPI, PackageInfo(True, new_owners=("eve",)), NOW)
+    assert (found.kind, found.serious) == ("new-owner", True)
+    assert known.new_owners("tool", PYPI, ()) == ()

@@ -1,0 +1,103 @@
+# Well-known Go modules, chosen by hand for Prohori: the paths a look-alike would imitate.
+# Checked to exist on proxy.golang.org when written (scripts/popular_packages.py).
+# Go's own and Google's
+golang.org/x/net golang.org/x/text golang.org/x/sys golang.org/x/crypto golang.org/x/sync
+golang.org/x/tools golang.org/x/mod golang.org/x/oauth2 golang.org/x/time golang.org/x/term
+golang.org/x/exp golang.org/x/image golang.org/x/vuln google.golang.org/grpc google.golang.org/api
+google.golang.org/protobuf google.golang.org/genproto github.com/golang/protobuf
+github.com/golang/mock github.com/golang/snappy github.com/golang/groupcache
+github.com/google/uuid github.com/google/go-cmp github.com/google/gopacket github.com/google/wire
+github.com/google/go-github github.com/google/btree github.com/google/pprof
+github.com/googleapis/gax-go cloud.google.com/go firebase.google.com/go
+# Web
+github.com/gin-gonic/gin github.com/gin-contrib/cors github.com/gin-contrib/sessions
+github.com/labstack/echo github.com/gofiber/fiber github.com/go-chi/chi github.com/go-chi/cors
+github.com/gorilla/mux github.com/gorilla/websocket github.com/gorilla/sessions
+github.com/gorilla/handlers github.com/gorilla/csrf github.com/julienschmidt/httprouter
+github.com/valyala/fasthttp github.com/beego/beego github.com/gobuffalo/buffalo
+github.com/go-kit/kit github.com/go-kratos/kratos github.com/zeromicro/go-zero
+github.com/cloudwego/hertz github.com/cloudwego/kitex github.com/go-resty/resty
+github.com/hashicorp/go-retryablehttp github.com/coder/websocket nhooyr.io/websocket
+github.com/rs/cors github.com/swaggo/swag github.com/swaggo/gin-swagger
+github.com/99designs/gqlgen github.com/graphql-go/graphql github.com/grpc-ecosystem/grpc-gateway
+github.com/bufbuild/buf connectrpc.com/connect github.com/twitchtv/twirp
+github.com/go-playground/validator github.com/go-openapi/spec github.com/getkin/kin-openapi
+github.com/PuerkitoBio/goquery github.com/gocolly/colly github.com/chromedp/chromedp
+github.com/microcosm-cc/bluemonday github.com/yuin/goldmark github.com/russross/blackfriday
+github.com/a-h/templ
+# Command lines, settings and logs
+github.com/spf13/cobra github.com/spf13/viper github.com/spf13/pflag github.com/spf13/afero
+github.com/spf13/cast github.com/urfave/cli github.com/alecthomas/kong github.com/alecthomas/kingpin
+github.com/jessevdk/go-flags github.com/joho/godotenv github.com/kelseyhightower/envconfig
+github.com/caarlos0/env github.com/knadh/koanf github.com/BurntSushi/toml
+github.com/pelletier/go-toml gopkg.in/yaml.v2 gopkg.in/yaml.v3 gopkg.in/ini.v1 sigs.k8s.io/yaml
+github.com/goccy/go-yaml github.com/goccy/go-json github.com/json-iterator/go
+github.com/tidwall/gjson github.com/tidwall/sjson github.com/mitchellh/mapstructure
+github.com/go-viper/mapstructure github.com/sirupsen/logrus go.uber.org/zap go.uber.org/fx
+go.uber.org/atomic go.uber.org/multierr go.uber.org/mock go.uber.org/goleak github.com/rs/zerolog
+github.com/golang/glog github.com/go-logr/logr github.com/natefinch/lumberjack
+github.com/charmbracelet/bubbletea github.com/charmbracelet/lipgloss github.com/charmbracelet/bubbles
+github.com/charmbracelet/glamour github.com/charmbracelet/log github.com/fatih/color
+github.com/olekukonko/tablewriter github.com/schollz/progressbar github.com/manifoldco/promptui
+github.com/AlecAivazis/survey github.com/mattn/go-isatty github.com/mattn/go-colorable
+github.com/mattn/go-runewidth github.com/gdamore/tcell github.com/rivo/tview github.com/pterm/pterm
+# Databases and messages
+gorm.io/gorm gorm.io/driver/mysql gorm.io/driver/postgres gorm.io/driver/sqlite
+github.com/jinzhu/gorm github.com/jmoiron/sqlx github.com/lib/pq github.com/jackc/pgx
+github.com/go-sql-driver/mysql github.com/mattn/go-sqlite3 modernc.org/sqlite
+github.com/denisenkom/go-mssqldb github.com/microsoft/go-mssqldb github.com/Masterminds/squirrel
+github.com/golang-migrate/migrate github.com/pressly/goose entgo.io/ent github.com/uptrace/bun
+github.com/sqlc-dev/sqlc github.com/redis/go-redis github.com/go-redis/redis github.com/gomodule/redigo
+go.mongodb.org/mongo-driver github.com/boltdb/bolt go.etcd.io/bbolt go.etcd.io/etcd
+github.com/dgraph-io/badger github.com/dgraph-io/ristretto github.com/syndtr/goleveldb
+github.com/cockroachdb/pebble github.com/ClickHouse/clickhouse-go github.com/gocql/gocql
+github.com/elastic/go-elasticsearch github.com/olivere/elastic github.com/minio/minio-go
+github.com/IBM/sarama github.com/Shopify/sarama github.com/segmentio/kafka-go
+github.com/confluentinc/confluent-kafka-go github.com/nats-io/nats.go github.com/streadway/amqp
+github.com/rabbitmq/amqp091-go github.com/eclipse/paho.mqtt.golang github.com/hibiken/asynq
+github.com/patrickmn/go-cache github.com/allegro/bigcache github.com/hashicorp/golang-lru
+# Sign-in and secrets
+github.com/golang-jwt/jwt github.com/dgrijalva/jwt-go github.com/lestrrat-go/jwx
+github.com/go-jose/go-jose github.com/coreos/go-oidc github.com/casbin/casbin
+github.com/ory/fosite github.com/markbates/goth github.com/crewjam/saml github.com/pquerna/otp
+filippo.io/age filippo.io/edwards25519 github.com/ProtonMail/go-crypto
+github.com/cloudflare/circl github.com/ethereum/go-ethereum github.com/btcsuite/btcd
+# Clouds, containers and watching
+github.com/aws/aws-sdk-go github.com/aws/aws-sdk-go-v2 github.com/aws/aws-lambda-go
+github.com/Azure/azure-sdk-for-go github.com/docker/docker github.com/docker/cli
+github.com/docker/go-connections github.com/moby/moby github.com/containerd/containerd
+github.com/opencontainers/runc github.com/opencontainers/image-spec github.com/compose-spec/compose-go
+k8s.io/api k8s.io/apimachinery k8s.io/client-go k8s.io/klog k8s.io/utils
+sigs.k8s.io/controller-runtime helm.sh/helm github.com/hashicorp/terraform-plugin-sdk
+github.com/hashicorp/terraform-plugin-framework github.com/hashicorp/vault github.com/hashicorp/consul
+github.com/hashicorp/go-multierror github.com/hashicorp/go-version github.com/hashicorp/hcl
+github.com/hashicorp/raft github.com/hashicorp/go-plugin github.com/pulumi/pulumi
+github.com/prometheus/client_golang github.com/prometheus/common github.com/prometheus/prometheus
+go.opentelemetry.io/otel go.opentelemetry.io/contrib github.com/getsentry/sentry-go
+github.com/DataDog/dd-trace-go github.com/grafana/grafana github.com/uber/jaeger-client-go
+github.com/open-policy-agent/opa github.com/traefik/traefik github.com/caddyserver/caddy
+github.com/gomarkdown/markdown go.temporal.io/sdk
+# Helpers
+github.com/pkg/errors github.com/cockroachdb/errors github.com/samber/lo github.com/samber/do
+github.com/gofrs/uuid github.com/satori/go.uuid github.com/oklog/ulid github.com/rs/xid
+github.com/shopspring/decimal github.com/dustin/go-humanize github.com/Masterminds/semver
+github.com/Masterminds/sprig github.com/robfig/cron github.com/go-co-op/gocron
+github.com/cenkalti/backoff github.com/sony/gobreaker github.com/panjf2000/ants
+github.com/fsnotify/fsnotify github.com/shirou/gopsutil github.com/creack/pty
+github.com/klauspost/compress github.com/pierrec/lz4 github.com/cespare/xxhash
+github.com/gabriel-vasile/mimetype github.com/go-git/go-git github.com/skip2/go-qrcode
+github.com/xuri/excelize github.com/disintegration/imaging github.com/fogleman/gg
+gonum.org/v1/gonum github.com/expr-lang/expr github.com/yuin/gopher-lua github.com/dop251/goja
+github.com/tetratelabs/wazero github.com/hajimehoshi/ebiten fyne.io/fyne github.com/wailsapp/wails
+github.com/bwmarrin/discordgo github.com/go-telegram-bot-api/telegram-bot-api
+github.com/slack-go/slack github.com/sashabaranov/go-openai github.com/openai/openai-go
+github.com/anthropics/anthropic-sdk-go github.com/tmc/langchaingo github.com/mark3labs/mcp-go
+github.com/modelcontextprotocol/go-sdk github.com/ollama/ollama
+# Testing and tools
+github.com/stretchr/testify github.com/onsi/ginkgo github.com/onsi/gomega
+github.com/DATA-DOG/go-sqlmock github.com/jarcoal/httpmock github.com/testcontainers/testcontainers-go
+github.com/ory/dockertest github.com/brianvoe/gofakeit github.com/vektra/mockery
+github.com/davecgh/go-spew github.com/pmezard/go-difflib honnef.co/go/tools
+github.com/golangci/golangci-lint github.com/go-delve/delve github.com/air-verse/air
+github.com/cosmtrek/air github.com/goreleaser/goreleaser github.com/securego/gosec
+mvdan.cc/gofumpt github.com/go-task/task github.com/magefile/mage

@@ -1,0 +1,66 @@
+# Well-known Rust crates, chosen by hand for Prohori: the names a look-alike would imitate.
+# Checked against crates.io's download counts when written (scripts/popular_packages.py).
+# Data, text and time
+serde serde_json serde_derive serde_yaml serde_with serde_bytes serde_urlencoded toml toml_edit ron
+csv quick-xml bincode postcard rmp-serde ciborium prost prost-build prost-types protobuf flatbuffers
+regex regex-syntax aho-corasick memchr bstr unicode-segmentation unicode-width unicode-normalization
+heck itertools either indexmap hashbrown smallvec arrayvec tinyvec bytes bytemuck byteorder zerocopy
+chrono chrono-tz time jiff humantime uuid ulid semver url percent-encoding base64 data-encoding
+rust_decimal bigdecimal num num-traits num-derive num-bigint num-integer ordered-float half
+bitflags bitvec slab petgraph dashmap papaya moka strum strum_macros phf phf_codegen fnv ahash
+rustc-hash foldhash siphasher similar textwrap nom winnow pest pest_derive logos lalrpop combine
+handlebars tera askama minijinja pulldown-cmark comrak ammonia html5ever scraper roxmltree
+# Errors, logs and command lines
+anyhow thiserror eyre color-eyre miette snafu log env_logger tracing tracing-subscriber
+tracing-appender tracing-core tracing-opentelemetry opentelemetry fern flexi_logger simplelog slog
+clap clap_derive clap_complete structopt argh lexopt pico-args dialoguer indicatif console colored
+owo-colors termcolor anstyle nu-ansi-term crossterm ratatui rustyline inquire termion ctrlc
+# Running side by side, network and web
+tokio tokio-util tokio-stream tokio-macros tokio-rustls tokio-tungstenite tokio-postgres async-trait
+async-std async-stream async-channel futures futures-util futures-core futures-channel smol
+rayon crossbeam crossbeam-channel crossbeam-utils crossbeam-epoch parking_lot once_cell lazy_static
+arc-swap pin-project pin-project-lite mio socket2 hyper hyper-util hyper-rustls hyper-tls http
+http-body httparse h2 h3 quinn reqwest reqwest-middleware ureq isahc curl attohttpc axum axum-extra
+actix-web actix-rt actix-cors actix-files rocket warp tide poem salvo tower tower-http tower-service
+tower-layer tonic tonic-build juniper async-graphql tungstenite native-tls openssl openssl-sys
+openssl-probe rustls rustls-pemfile rustls-native-certs webpki-roots hickory-resolver ipnet lettre
+rdkafka lapin redis zmq async-nats oauth2 jsonwebtoken cookie mime mime_guess multer
+# Databases and storage
+sqlx diesel diesel_migrations sea-orm sea-query rusqlite libsqlite3-sys postgres postgres-types
+mysql mysql_async mongodb deadpool deadpool-postgres r2d2 bb8 sled rocksdb redb heed lmdb tantivy
+aws-config aws-sdk-s3 aws-sdk-dynamodb aws-types rusoto_core object_store elasticsearch
+# Secrets, hashes and chance
+rand rand_core rand_chacha rand_distr getrandom fastrand sha1 sha2 sha3 blake2 blake3 md-5 hmac
+digest hkdf pbkdf2 scrypt argon2 bcrypt aes aes-gcm chacha20poly1305 cipher block-buffer subtle
+zeroize secrecy ring rsa ed25519-dalek x25519-dalek curve25519-dalek k256 p256 ecdsa elliptic-curve
+secp256k1 signature pkcs8 x509-parser rcgen orion sodiumoxide age hex crc32fast crc xxhash-rust
+# Files, processes and systems
+walkdir ignore glob globset notify tempfile dirs directories home fs2 fs_extra memmap2 filetime
+same-file which shellexpand dunce camino zip tar flate2 zstd lz4 lz4_flex snap brotli bzip2 xz2
+miniz_oxide libz-sys libc nix rustix windows windows-sys winapi winreg libloading sysinfo num_cpus
+num_threads hostname whoami signal-hook daemonize duct portable-pty dotenv dotenvy config figment
+envy confy inventory ctor paste
+# Building, testing and writing code
+syn quote proc-macro2 proc-macro-error darling derive_more derive_builder derivative typed-builder
+bon static_assertions cfg-if autocfg rustc_version version_check cc cmake pkg-config bindgen cbindgen
+cxx cxx-build pyo3 pyo3-build-config maturin napi napi-derive neon wasm-bindgen wasm-bindgen-futures
+js-sys web-sys wasm-pack console_error_panic_hook gloo yew leptos dioxus sycamore trunk criterion
+divan proptest quickcheck rstest mockall wiremock httpmock insta assert_cmd assert_fs predicates
+pretty_assertions serial_test test-case trybuild tokio-test fake arbitrary libfuzzer-sys
+cargo_metadata cargo-edit cargo-watch cargo-nextest cargo-audit cargo-deny cargo-expand
+cargo-tarpaulin cargo-llvm-cov cargo-binstall cargo-make cargo-generate cargo-release cross just
+ripgrep fd-find bat exa eza hyperfine tokei starship zoxide mdbook sccache
+# Numbers, pictures and programs with windows
+ndarray nalgebra glam cgmath approx polars arrow parquet datafusion linfa candle-core burn tch ort
+tokenizers safetensors tiktoken-rs image imageproc png jpeg-decoder resvg usvg tiny-skia rusttype
+ab_glyph fontdb cosmic-text wgpu winit glutin glow ash vulkano bevy bevy_ecs macroquad ggez piston
+egui eframe iced slint gtk gtk4 tauri tauri-build tao wry rfd arboard rodio cpal symphonia hound
+rapier2d rapier3d specs hecs legion embedded-hal cortex-m cortex-m-rt embassy-executor
+embassy-time heapless defmt probe-rs esp-hal
+# Chains
+solana-sdk solana-program solana-client anchor-lang anchor-spl spl-token ethers web3 alloy
+alloy-primitives revm bitcoin libp2p substrate-wasm-builder
+# Honest neighbours of the above
+prost-derive bit-vec pkcs1 pkcs5 ghash inotify md5 proc-macro-error2 pastey sha-1 termios sys-info
+memmap manyhow region base62 rustfix winres mime_guess2 embedded-can bitcode jpeg-encoder frunk
+serde-hjson wincode

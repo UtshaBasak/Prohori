@@ -3,9 +3,10 @@
 """Which packages a command would install (step 57a).
 
 Read from the words of one program's command line: pip, uv, pipx, Poetry and PDM for Python, npm,
-pnpm, Yarn and Bun for JavaScript, with the tools that fetch a package just to run it (``npx``,
-``uvx``, ``npm create``). Only names that come from a public registry are returned: a folder, a file
-or a web address is not a name (addresses are judged by the network check).
+pnpm, Yarn and Bun for JavaScript, Cargo for Rust and Go's own tool, with those that fetch a package
+just to run it (``npx``, ``uvx``, ``npm create``, ``go run``). Only names that come from a public
+registry are returned: a folder, a file or a web address is not a name (addresses are judged by the
+network check).
 
 A requirements file or a project's own list (``pip install -r``, ``npm install`` alone) is not read
 here; ``prohori pkg lock`` checks those.
@@ -15,7 +16,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-PYPI, NPM = "pypi", "npm"
+PYPI, NPM, CRATES, GO = "pypi", "npm", "crates", "go"
 
 
 @dataclass(frozen=True)
@@ -205,6 +206,77 @@ def _npx(name: str, args: list[str]) -> list[Install]:
     return _runs_a_package(name, args, _NPM_VALUES, ("-p", "--package"), _javascript)
 
 
+_CARGO_VALUES = frozenset(
+    {
+        "-F", "--features", "--rename", "-p", "--package", "--target", "--manifest-path", "--color",
+        "--config", "-Z", "--root", "-j", "--jobs", "--profile", "--target-dir", "--message-format",
+        "--bin", "--example", "--lockfile-path", "--strategies", "--disable-strategies",
+        "--pkg-url", "--pkg-fmt", "--bin-dir", "--install-path", "--targets",
+    }
+)  # fmt: skip
+_CARGO_VERSION = frozenset({"--version", "--vers"})
+#: With one of these the package does not come from crates.io.
+_CARGO_ELSEWHERE = frozenset(
+    {"--path", "--git", "--registry", "--index", "--branch", "--tag", "--rev", "--base"}
+)
+_SEMVER = re.compile(r"v?\d+\.\d+\.\d++[\w.+-]*")
+
+
+def _cargo(name: str, args: list[str]) -> list[Install]:
+    if args[:1] and args[0].startswith("+"):  # the toolchain, as in "cargo +nightly add"
+        args = args[1:]
+    if name == "cargo-binstall":
+        args = ["binstall", *args]
+    words, options = _words(args, _CARGO_VALUES | _CARGO_VERSION | _CARGO_ELSEWHERE)
+    verb = words[0] if words else ""
+    if verb not in ("add", "install", "binstall") or any(o in _CARGO_ELSEWHERE for o, _ in options):
+        return []
+    given = next((v for o, v in options if o in _CARGO_VERSION), "")
+    found = []
+    for word in words[1:]:
+        crate, _, version = word.partition("@")
+        if not re.fullmatch(r"[A-Za-z0-9][\w-]*", crate):
+            continue
+        version = version or given
+        # "cargo add serde@1.0.5" takes any newer 1.x as well, "=1.0.5" only that one.
+        exact = version.startswith("=") if verb == "add" else True
+        version = version.lstrip("= ")
+        version = version if exact and _SEMVER.fullmatch(version) else ""
+        found.append(Install(CRATES, crate, f"cargo {verb}", version))
+    return found
+
+
+_GO_VALUES = frozenset(
+    {
+        "-C", "-p", "-tags", "-ldflags", "-gcflags", "-asmflags", "-mod", "-modfile", "-overlay",
+        "-o", "-exec", "-buildmode", "-compiler", "-gccgoflags", "-installsuffix", "-pgo",
+        "-pkgdir", "-toolexec",
+    }
+)  # fmt: skip
+
+
+def _go(_name: str, args: list[str]) -> list[Install]:
+    words, _ = _words(args, _GO_VALUES)
+    verb, rest = (words[0] if words else ""), words[1:]
+    if verb not in ("get", "install", "run"):
+        return []
+    if verb == "run":  # what follows belongs to the program
+        rest = rest[:1]
+    found = []
+    for word in rest:
+        path, at, version = word.partition("@")
+        host = path.partition("/")[0]
+        # "go run ./cmd" and "go install tool" are the project's own or Go's.
+        if "." not in host.strip(".") or path.endswith(".go") or version == "none" or "$" in path:
+            continue
+        if verb == "run" and not at:
+            continue  # a package the project already lists
+        path = path.removesuffix("/...")
+        exact = version if _SEMVER.fullmatch(version) else ""
+        found.append(Install(GO, path, f"go {verb}", exact))
+    return found
+
+
 _READERS: dict[str, Callable[[str, list[str]], list[Install]]] = {
     "pip": _pip,
     "pip3": _pip,
@@ -220,6 +292,9 @@ _READERS: dict[str, Callable[[str, list[str]], list[Install]]] = {
     "npx": _npx,
     "bunx": _npx,
     "pnpx": _npx,
+    "cargo": _cargo,
+    "cargo-binstall": _cargo,
+    "go": _go,
 }
 
 

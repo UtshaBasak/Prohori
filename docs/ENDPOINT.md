@@ -1893,8 +1893,9 @@ without hooks are watched through their process trees ([step 53c](#outside-the-p
 
 Agents install packages on their own and sometimes make the name up or mistype it; attackers register
 such names. Step 57 (ADR-0102) reads the package names out of an install command in any of the
-shells, also behind `npx`, `uvx`, `npm create` and `uv run --with`, and compares them with popular
-PyPI and npm packages ([how](SUPPLY_CHAIN.md#check-a-name)). A look-alike is asked about, never
+shells, also behind `npx`, `uvx`, `npm create` and `uv run --with`, and since step 89 `cargo add` and
+`install` and `go get`, `install` and `run`, and compares them with popular PyPI, npm, Rust and Go
+packages ([how](SUPPLY_CHAIN.md#check-a-name)). A look-alike is asked about, never
 refused, because honest packages have such names too.
 
 ```yaml
@@ -1903,7 +1904,7 @@ guard:
     mode: ask                  # off or ask; the default is ask
     allow: ['our-tool', 'acme-*']   # names that are fine
     internal: ['acme-']        # your private packages: asked about when fetched from the public registry
-    online: false              # true: ask PyPI or npm about names that are not popular
+    online: false              # true: ask the registry about names that are not popular
 ```
 
 A package on the public list of malicious packages is **refused**, once you have downloaded the list with
@@ -1911,12 +1912,13 @@ A package on the public list of malicious packages is **refused**, once you have
 
 Not read: requirements files and a project's own list (`pip install -r`, `npm install` alone), for
 which there is `prohori pkg lock`; packages from a folder, file or web address (addresses fall under the
-[network check](#network-destinations)); Cargo and Go.
+[network check](#network-destinations)).
 
 **Made-up names.** A name that resembles nothing can only be found out by asking the registry. With
-`online: true` the guard asks PyPI or npm about each name that is not a popular one: a package that does
-not exist, or that PyPI has quarantined, is refused; one that first appeared less than 30 days ago is asked
-about. This tells the registry which package was asked for, as installing it would. Private names
+`online: true` the guard asks PyPI, npm, crates.io or Go's proxy about each name that is not a popular one: a package that does
+not exist, or that PyPI has quarantined, is refused; one that first appeared less than 30 days ago, or whose
+newest version came from [somebody new or was put up by hand](SUPPLY_CHAIN.md#check-a-name), is asked
+about, and so is a Go module that is not found, since it may be a private one. This tells the registry which package was asked for, as installing it would. Private names
 (`internal`) and names on the `allow` list are never sent. Answers are remembered for a day, and when the
 registry does not answer, you are asked.
 

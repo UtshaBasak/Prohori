@@ -112,3 +112,42 @@ def test_files_that_are_not_lockfiles(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setattr(lockfiles, "MAX_BYTES", 1)
     with pytest.raises(LockfileError, match="larger than"):
         _check(tmp_path, "uv.lock", UV)
+
+
+def test_cargo(tmp_path: Path) -> None:
+    text = """
+version = 4
+[[package]]
+name = "shop"
+version = "0.1.0"
+[[package]]
+name = "serde"
+version = "1.0.230"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab"
+"""
+    assert _check(tmp_path, "Cargo.lock", text) == {}
+    assert _check(tmp_path, "Cargo.lock", text.replace('checksum = "ab"', "")) == {
+        "no-hash": "serde"
+    }
+    other = text.replace("https://github.com/rust-lang/crates.io-index", "http://x.example/index")
+    assert _check(tmp_path, "Cargo.lock", other) == {"plain-http": "serde"}
+    git = text.replace(
+        "registry+https://github.com/rust-lang/crates.io-index", "git+https://github.com/a/b#1"
+    )
+    assert _check(tmp_path, "Cargo.lock", git) == {"from-git": "serde"}
+    slip = text.replace('"serde"', '"tokoi"')
+    assert _check(tmp_path, "Cargo.lock", slip) == {"look-alike": "tokoi"}
+
+
+def test_go_sum(tmp_path: Path) -> None:
+    text = (
+        "github.com/spf13/cobra v1.10.2 h1:abc=\ngithub.com/spf13/cobra v1.10.2/go.mod h1:def=\n"
+        "github.com/boltdb-go/bolt v1.3.1/go.mod h1:x=\n\n"
+    )
+    assert _check(tmp_path, "go.sum", text) == {}  # of the last one only the list was read
+    used = text + "github.com/boltdb-go/bolt v1.3.1 h1:x=\n"
+    assert _check(tmp_path, "go.sum", used) == {"look-alike": "github.com/boltdb-go/bolt"}
+    assert _check(tmp_path, "go.sum", "a.example/b v1.0.0 md5:x\n") == {"no-hash": "a.example/b"}
+    with pytest.raises(LockfileError):
+        _check(tmp_path, "go.sum", "broken\n")

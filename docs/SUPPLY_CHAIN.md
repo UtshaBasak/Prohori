@@ -10,6 +10,8 @@ popular ones. Nothing is installed or run, and nothing leaves your PC unless you
 ```bash
 prohori pkg check requests requets           # Python (PyPI)
 prohori pkg check -e npm 1odash              # JavaScript (npm)
+prohori pkg check -e crates tokoi            # Rust (crates.io)
+prohori pkg check -e go github.com/boltdb-go/bolt
 prohori pkg check --online some-new-tool     # also ask the public registry
 prohori pkg check --internal acme- acme-auth # names of your own private packages
 ```
@@ -29,25 +31,34 @@ requets (PyPI)
 | `not-found` | high | Online: the registry has no such package. The name may be made up, and anyone could register it |
 | `new-package` | medium | Online: first published less than 30 days ago |
 | `registry-warning` | high or medium | Online: PyPI has quarantined it (high), or it is deprecated or archived |
+| `by-hand` | medium | Online: the newest version was put up by hand less than 30 days ago, while the three before were built in public from the project's source. So it looked when well-known npm packages were taken over with a stolen account |
+| `new-publisher` | medium | Online (npm, crates.io): the newest version, less than 30 days old, was published by somebody who never published the package before |
+| `new-owner` | medium | Online (PyPI): somebody may publish it now who could not when you last asked. PyPI does not say who published a version |
 | `new-release` | info | Online: the newest version is less than 3 days old |
-| `runs-code` | info | Online: installing it runs its own code (npm install scripts, PyPI packages without a wheel) |
+| `runs-code` | info | Online: installing it runs its own code (npm install scripts, PyPI packages without a wheel, Rust crates with a `build.rs`) |
 
 **A look-alike is a reason to look, not proof.** Among the 5,000 most downloaded PyPI packages that
 are not on Prohori's own list, 0.3 % are flagged, all honest as far as is known; among npm's ranks
-5,001 to 9,000 it is 2.6 % (measured on 2026-12-23). A name that is not flagged is not thereby safe.
+5,001 to 9,000 it is 2.6 % (measured on 2026-12-23), and among crates.io's ranks 4,001 to 8,000 it is
+0.6 % (2026-12-25). A name that is not flagged is not thereby safe. **Who published it** speaks seldom: of
+the 400 most used npm packages 124 had a version of the last 30 days, and one was told.
 
-With `--online`, one request per name goes to `pypi.org` or `registry.npmjs.org`, holding only the
-name.
+**Go modules** are named by a path. The owner in it counts (`github.com/spf13`): a slip in the owner is told,
+and so is a popular project under an owner whose name only builds on the real one (`boltdb-go/bolt`). An
+ordinary fork is not told. The times Go gives are those of the source, which its author can set.
+
+With `--online`, the name goes to `pypi.org`, `registry.npmjs.org`, `crates.io` or `proxy.golang.org`, and
+nothing else. A Go module that is not found may also be a private one.
 
 ### The list of known malicious packages
 
 ```bash
-prohori pkg update            # PyPI and npm: a download of about 270 MB, of which some 12 MB are kept
+prohori pkg update            # all four: a download of about 290 MB, of which some 12 MB are kept
 prohori pkg update -e pypi    # PyPI only (39 MB)
 ```
 
 This gets the public list of malicious packages (OpenSSF, through [OSV](https://osv.dev/)): about 12,000
-reports for PyPI and 226,000 for npm on 2026-12-23. From then on `pkg check`, `pkg lock` and the
+reports for PyPI and 226,000 for npm on 2026-12-23, and some thirty each for crates.io and Go. From then on `pkg check`, `pkg lock` and the
 AI-agent guard look names up on your PC; no name is sent anywhere.
 
 - `malicious` (high): the package, or exactly the version you name, is on the list.
@@ -78,7 +89,8 @@ A lockfile makes sure that the same files are installed again, if every package 
 - packages that **run code when they are installed** (info). `npm config set ignore-scripts true` and
   `pip install --only-binary :all:` keep them from it.
 
-Read are `uv.lock`, `package-lock.json` and `npm-shrinkwrap.json` (npm 7 or later) and `requirements*.txt`.
+Read are `uv.lock`, `package-lock.json` and `npm-shrinkwrap.json` (npm 7 or later), `requirements*.txt`,
+`Cargo.lock` and `go.sum`.
 Poetry, Yarn and pnpm lockfiles are not read.
 
 Exit codes: `0` nothing serious, `3` something needs a closer look, `2` not a file it can read.
@@ -123,4 +135,4 @@ Exit codes: `0` nothing serious, `3` something needs a closer look, `2` a file i
 ## Where the popular names come from
 
 npm: the 5,000 most downloaded names of `npm-high-impact` (MIT). PyPI: about 650 names chosen for
-Prohori. See [LICENSES.md](LICENSES.md#popular-package-names).
+Prohori, crates.io about 550, Go about 300. See [LICENSES.md](LICENSES.md#popular-package-names).
