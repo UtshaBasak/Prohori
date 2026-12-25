@@ -7,6 +7,7 @@ tests build on each other and run in order."""
 import contextlib
 import json
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -209,6 +210,64 @@ def test_a_changed_decoy_is_told_with_the_program() -> None:
             (folder / name).unlink(missing_ok=True)
         if made:
             folder.rmdir()
+
+
+#: Tries many ports of one address, then visits another at regular times. Both addresses are kept
+#: for documentation (RFC 5737): nobody has them, and only the first packet is ever sent.
+VISITOR = """
+import socket, sys, time
+def knock(address, port):
+    with socket.socket() as probe:
+        probe.setblocking(False)
+        try:
+            probe.connect((address, port))
+        except OSError:
+            pass
+for port in range(1, 16):
+    knock("192.0.2.77", port)
+for _ in range(int(sys.argv[1])):
+    knock("198.51.100.77", 443)
+    time.sleep(5.2)
+"""
+
+
+def test_connections_are_told_with_the_program(tmp_path: Path) -> None:
+    """Step 92a: many ports of one computer, and a program that reports at regular times."""
+
+    def channels() -> dict[str, dict[str, Any]]:
+        found = SocketClient().send("status").result["sensors"]["channels"]
+        return {c["name"]: dict(c) for c in found}
+
+    _wait(lambda: channels()["connections"]["state"] == "reading", str(channels()), within=20)
+    print(channels()["connections"], channels()["names"])
+    before = len(_alerts())
+    # In a temporary folder nobody vouches for a program, as for one that somebody dropped there.
+    program = tmp_path / "visitor"
+    shutil.copy("/usr/bin/python3", program)
+    begun = time.monotonic()
+    helper = subprocess.Popen([str(program), "-c", VISITOR, "11"])
+    try:
+        told: set[str] = set()
+
+        def seen(rule: str) -> bool:
+            told.update(a["rule"] for a in _alerts()[before:])
+            return rule in told
+
+        _wait(lambda: seen("PRH-SPREAD-002"), "the ports were not told", within=10)
+        print(f"start to alert about the ports: {time.monotonic() - begun:.2f} s")
+        _wait(lambda: seen("PRH-C2-001"), f"the regular visits were not told: {told}", within=70)
+        print(f"start to alert about the visits: {time.monotonic() - begun:.2f} s")
+        alert = next(a for a in _alerts()[before:] if a["rule"] == "PRH-C2-001")
+        assert str(helper.pid) in json.dumps(alert), alert
+    finally:
+        helper.kill()
+        helper.wait(timeout=10)
+    print(channels()["connections"])
+    assert channels()["connections"]["dropped"] == 0
+
+
+def _alerts() -> list[dict[str, Any]]:
+    return list(SocketClient().send("alerts").result)
 
 
 def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:

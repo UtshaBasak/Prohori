@@ -129,7 +129,8 @@ USUAL_ADMINS = 2
 #: Folders any program of the user may write to, so malware needs no rights to settle there.
 OPEN_PLACE = re.compile(
     r"^[a-z]:\\(?:users\\|programdata\\|temp\\|tmp\\|perflogs\\|\$recycle\.bin\\"
-    r"|windows\\(?:temp|tasks|debug|tracing)\\)",
+    r"|windows\\(?:temp|tasks|debug|tracing)\\)"
+    r"|^(?:/home/|/root/|/tmp/|/var/tmp/|/dev/shm/|/run/user/|/run/shm/|/memfd:|/var/www/)",
     re.IGNORECASE,
 )
 #: Programs of Windows that run what somebody else wrote.

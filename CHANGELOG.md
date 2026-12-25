@@ -30,6 +30,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   noticed also when it writes over them in place.
 - **`prohori check-pc` and `prohori help-me` on Linux** (ADR-0181): the journal, what starts by itself, keys, accounts and libraries, in English and Bangla; and steps that fit a Linux PC, from public pages of
   Ubuntu, Debian and Red Hat.
+- **Connections by program on Linux** (ADR-0182): the kernel tells which program connects to whom, and `systemd-resolved` by which name. The rules about sweeps, regular visits, floods, blocklists and programs that
+  wait for calls work there too.
 
 ### Fixed
 

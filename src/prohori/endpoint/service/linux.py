@@ -32,9 +32,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from prohori.endpoint import decoys
+from prohori.endpoint import connections, decoys
 from prohori.endpoint.homes import DOCUMENTS, homes
+from prohori.endpoint.lookback.places import OPEN_PLACE
+from prohori.endpoint.lookback.places_linux import accounts
 from prohori.endpoint.os import OperatingSystem
+from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.service.control import CommonControl, Sender
 from prohori.endpoint.service.layout import LINUX_LAYOUT, Layout, ServiceState
 from prohori.endpoint.service.protocol import (
@@ -52,6 +55,8 @@ UNIT_FILE = Path("/etc/systemd/system/prohori.service")
 SOCKET_FILE = Path("/run/prohori/service.sock")
 SYSTEMCTL = "/usr/bin/systemctl"
 MODULE = "prohori.endpoint.service.linux"
+#: Sets the kernel's trace of connections up before the service starts, outside its cage.
+NETWORK_MODULE = "prohori.endpoint.sensors.linux_network"
 ROOT = 0
 #: Files that Python never loads: uv keeps a lock in each environment that everybody may write.
 NOT_CODE = frozenset({".lock"})
@@ -159,7 +164,9 @@ After=systemd-journald.service
 
 [Service]
 Type=exec
+ExecStartPre=-+{python} -I -m {NETWORK_MODULE} on
 ExecStart={python} -I -m {MODULE}
+ExecStopPost=-+{python} -I -m {NETWORK_MODULE} off
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=90
@@ -501,6 +508,40 @@ def find_decoys(passwd: Path = Path("/etc/passwd")) -> dict[str, decoys.Kind]:
     return found
 
 
+def intel_folder(layout: Layout = LINUX_LAYOUT) -> Path | None:
+    """Where ``prohori intel update`` puts the installing user's lists, unless told otherwise."""
+    home = home_of_user(installing_user(layout))
+    return home / ".cache" / "prohori" / "intel" if home is not None else None
+
+
+def home_of_user(number: int | None, passwd: Path = Path("/etc/passwd")) -> Path | None:
+    if number is None:
+        return None
+    try:
+        known = accounts(passwd.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+    return next((Path(a.home) for a in known if a.number == number), None)
+
+
+#: Tools that run what developers write. Many are installed below the home folder, and they wait for
+#: calls and ask servers at regular times all day.
+_LANGUAGES = re.compile(
+    r"/(?:node|deno|bun|python[\d.]*|ruby[\d.]*|java|go|cargo|rustc|dotnet|code|electron)$"
+)
+_IN_A_HOME = re.compile(r"/(?:home/[^/]+|root)/")
+
+
+def vouch(program: str) -> Signature:
+    """Programs of Linux carry no signature. What lies in a folder that only root can write to
+    came with a package or was put there by root."""
+    if not OPEN_PLACE.match(program):
+        return Signature.VALID
+    if _IN_A_HOME.match(program) and _LANGUAGES.search(program):
+        return Signature.VALID
+    return Signature.NONE
+
+
 def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma: no cover - live tests
     import psutil
 
@@ -539,6 +580,9 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
             startup=starts,
             startup_judge=places_linux.oddity(tree),
             decoys=find_decoys,
+            blocklists=lambda: intel_folder(layout),
+            listeners=connections.read,
+            vouch=vouch,
             booted=booted,
             checkup=collect,
             screen=screen_linux.for_user(installing_user(layout)),

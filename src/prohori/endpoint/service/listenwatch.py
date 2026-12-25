@@ -27,6 +27,10 @@ WAITS = "prohori.network.waits"
 EVERY = timedelta(seconds=20)
 FIRST_DELAY = timedelta(seconds=20)
 MAX_KNOWN = 2000
+#: The same on Linux: shells, and programs that pass a connection on to one.
+LINUX_RUNNERS = frozenset(
+    {"sh", "bash", "dash", "zsh", "nc", "ncat", "netcat", "nc.openbsd", "socat"}
+)
 IN_ONE_RECORD = 200
 
 
@@ -78,7 +82,7 @@ class ListenWatch(Looks[list[Row]]):
             self.feed([_event(row, now) for row in odd.values()])
 
     def _odd(self, program: str) -> bool:
-        if ntpath.basename(program).lower() in RUNNERS:
+        if ntpath.basename(program).lower() in RUNNERS | LINUX_RUNNERS:
             return True
         return bool(OPEN_PLACE.match(program)) and self.signature(program) is not Signature.VALID
 

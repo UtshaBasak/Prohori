@@ -78,7 +78,7 @@ jobs:
       - name: Live tests
         run: >
           sudo env PROHORI_ROOT_COMMAND=/srv/prohori/bin/prohori PYTHONPATH=src PROHORI_LIVE_OS_TESTS=1 GITHUB_ACTIONS=true RUNNER_OS=Linux PYTHONUTF8=1
-          timeout --kill-after=10 300
+          timeout --kill-after=10 480
           .venv/bin/python -X faulthandler -m pytest tests_live/linux -v -s -x -p no:cacheprovider
           -o faulthandler_timeout=60
       - name: Nothing of Prohori is left behind

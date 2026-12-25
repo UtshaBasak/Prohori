@@ -248,6 +248,7 @@ def open_core(
     keyboard: KeySource | None = None,
     blocklists: Callable[[], Path | None] | None = None,
     listeners: Callable[[], list[Row]] | None = None,
+    vouch: Callable[[str], Signature] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -299,6 +300,7 @@ def open_core(
             keyboard=keyboard,
             blocklists=blocklists,
             listeners=listeners,
+            vouch=vouch,
             watched_file=layout.bookmark_file.with_name("watched.json"),
             seals_file=layout.bookmark_file.with_name("mcp-seals.json"),
             notify_file=layout.notify_file,

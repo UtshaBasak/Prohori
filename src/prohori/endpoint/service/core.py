@@ -298,6 +298,7 @@ class ServiceCore:
         keyboard: KeySource | None = None,
         blocklists: Callable[[], Path | None] | None = None,
         listeners: Callable[[], list[Row]] | None = None,
+        vouch: Callable[[str], Signature] | None = None,
         watched_file: Path | None = None,
         seals_file: Path | None = None,
     ) -> None:
@@ -349,6 +350,9 @@ class ServiceCore:
         )
         self._set_copy(policy)
         self._last_refresh = machine.now()
+        #: Whether somebody vouches for a program: a signature on Windows, its place on Linux.
+        if vouch is None and programs is not None:
+            vouch = programs.signature
         self._seed_due = False
         self._listing: threading.Thread | None = None
         self.started = machine.now()
@@ -471,8 +475,8 @@ class ServiceCore:
         )
         #: The blocklists the user downloaded, and made-up names (step 86a).
         self.list_watch: ListWatch | None = None
-        if blocklists is not None and programs is not None:
-            self.list_watch = ListWatch(blocklists, programs.signature, machine.now)
+        if blocklists is not None and vouch is not None:
+            self.list_watch = ListWatch(blocklists, vouch, machine.now)
         self.rename_watch: RenameWatch | None = None
         if journal is not None:
             self.rename_watch = RenameWatch(
@@ -517,8 +521,9 @@ class ServiceCore:
             self.listen_watch = ListenWatch(
                 listeners, self._record_listeners, self.feed, self.lock, machine.now
             )
-            if startup_signature is not None:
-                self.listen_watch.signature = startup_signature
+            judge_program = startup_signature or vouch
+            if judge_program is not None:
+                self.listen_watch.signature = judge_program
             self.listen_watch.load(read_records(audit.directory))
         #: Who uses the camera and microphone (step 70); ``None`` turns it off.
         self.sense_watch: SenseWatch | None = None
@@ -585,7 +590,8 @@ class ServiceCore:
             self.downloads.load(read_records(audit.directory))
             self.trust = TrustWatch(programs, self.downloads.plain, self._record_programs)
             self.trust.load(read_records(audit.directory))
-            self.beacons = Beacons(programs.signature, self.downloads.plain)
+        if vouch is not None:
+            self.beacons = Beacons(vouch, lambda path: not machine.crosses_link(root(path), path))
 
     def _count(self, record: AuditRecord) -> None:
         self.tally.add(record.kind, record.data, record.time)
