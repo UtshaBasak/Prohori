@@ -40,25 +40,25 @@ incident building and JSON output), `prohori pipeline replay` in lite mode on th
 ## Results
 
 <!-- performance:start -->
-Generated from `results/performance.json` by `scripts/benchmark.py`, run on 2026-12-24 with Prohori 1.8.0 (132 rules) and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs, Intel64 Family 6 Model 141 Stepping 1, GenuineIntel). Do not edit by hand.
+Generated from `results/performance.json` by `scripts/benchmark.py`, run on 2026-12-25 with Prohori 1.11.0 (158 rules) and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs, Intel64 Family 6 Model 141 Stepping 1, GenuineIntel). Do not edit by hand.
 
 | Run | Lines | Size | Time | Lines a second | Peak memory | Exit code |
 | ----- | ------: | -----: | -----: | ------: | ------: | ------: |
-| `incidents`, nginx/Apache access log | 1,068,041 | 206 MiB | 150.0 s | 7,121 | 146 MiB | 0 |
-| `pipeline replay` (lite mode), access log | 1,068,041 | 206 MiB | 606.5 s | 1,761 | 987 MiB | 0 |
-| `incidents`, auth.log (sshd) | 1,000,591 | 101 MiB | 78.0 s | 12,828 | 177 MiB | 0 |
-| `incidents`, JSON Lines app log | 1,036,150 | 464 MiB | 159.5 s | 6,495 | 275 MiB | 0 |
+| `incidents`, nginx/Apache access log | 1,068,041 | 206 MiB | 106.8 s | 10,003 | 142 MiB | 0 |
+| `pipeline replay` (lite mode), access log | 1,068,041 | 206 MiB | 513.2 s | 2,081 | 1,098 MiB | 0 |
+| `incidents`, auth.log (sshd) | 1,000,591 | 101 MiB | 69.7 s | 14,356 | 172 MiB | 0 |
+| `incidents`, JSON Lines app log | 1,036,150 | 464 MiB | 138.2 s | 7,497 | 271 MiB | 0 |
 | `demo` | - | - | 1.9 s | - | 63 MiB | 0 |
 
 Lite mode's state directory (topics, positions and the DuckDB warehouse) grew to 1,752 MiB for the 206 MiB log; its topics are not trimmed.
 
-**Alert storm** (2026-12-24): an application log of 1,000,000 lines in which every line raises at least one alert (1,360,000 in all). Every run must stay under 512 MiB of peak memory.
+**Alert storm** (2026-12-25): an application log of 1,000,000 lines in which every line raises at least one alert (1,360,000 in all). Every run must stay under 512 MiB of peak memory.
 
 | Run | Time | Peak memory | Alerts not kept | Within the bound |
 | ----- | -----: | ------: | ------: | ----- |
-| `detect -f json` (writes each alert as it is raised) | 132.4 s | 59 MiB | 0 | yes |
-| `detect` table (shows the first 100, counts the rest) | 103.7 s | 61 MiB | 0 | yes |
-| `incidents` (keeps a bounded number of alerts) | 118.4 s | 201 MiB | 1,340,000 | yes |
+| `detect -f json` (writes each alert as it is raised) | 125.2 s | 65 MiB | 0 | yes |
+| `detect` table (shows the first 100, counts the rest) | 113.8 s | 66 MiB | 0 | yes |
+| `incidents` (keeps a bounded number of alerts) | 126.7 s | 190 MiB | 1,340,000 | yes |
 <!-- performance:end -->
 
 ## What the numbers mean

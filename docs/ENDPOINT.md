@@ -192,7 +192,7 @@ Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`,
 
 | p50 | p95 | p99 | Slowest | Target (p95) |
 | ----: | ----: | ----: | --------: | -------------: |
-| 1.00 ms | 1.45 ms | 3.06 ms | 10.72 ms | under 50 ms (meets) |
+| 0.44 ms | 1.02 ms | 1.49 ms | 10.70 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
 ### Measured from start to finish: live drills
