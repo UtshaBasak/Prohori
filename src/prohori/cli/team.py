@@ -3,9 +3,10 @@
 """``prohori team``: a small team without a server looks at all its PCs together (step 76)."""
 
 import socket
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
@@ -30,6 +31,9 @@ from prohori.team.bundle import (
     seal,
 )
 from prohori.team.merge import TEAM_FILE, inputs, merge, team_page
+
+if TYPE_CHECKING:
+    from prohori.endpoint.lookback.logs import Report
 
 team_app = typer.Typer(
     name="team",
@@ -75,9 +79,9 @@ def collect_command(
         typer.Option("--encrypt/--no-encrypt", help="Without it, anybody can read the bundle."),
     ] = True,
 ) -> None:
-    """Read this PC's Windows logs and write them to a sealed file for the team. Accounts, PCs and
-    email addresses become code words. Only reads, and sends nothing. Run it in an administrator
-    prompt to include the security log."""
+    """Read the logs of this PC (Windows, Linux or a Mac) and write them to a sealed file for the
+    team. Accounts, PCs and email addresses become code words. Only reads, and sends nothing. Run it
+    in an administrator prompt, or with sudo, to include everything."""
     refuse_existing(output)
     if len(name) > 40 or not name.isprintable():
         raise typer.BadParameter("at most 40 characters of text", param_hint="--name")
@@ -93,25 +97,65 @@ def collect_command(
     missing = [log["log"] for log in records.logs if not log["read"]]
     typer.echo(f"{len(records.events):,} events of the last {days} day(s).")
     if missing:
-        typer.echo(f"Not read: {', '.join(missing)}. An administrator prompt may help.")
+        typer.echo(f"Not read: {', '.join(missing)}. An administrator prompt, or sudo, may help.")
     if not encrypt:
         typer.echo("Not encrypted: programs, addresses and times in it can be read by anybody.")
 
 
-def read_records(days: int) -> Records:
-    """This PC's logs, as ``prohori check-pc`` reads them. Replaced in tests."""
+def _windows_report(days: int, until: datetime) -> "tuple[Report, dict[str, str]]":
     from prohori.endpoint.lookback.logs import SHAREABLE_LOGS, look_back
     from prohori.endpoint.lookback.places import judge
     from prohori.endpoint.os.provenance import check_signature
     from prohori.endpoint.scenario import builtin
-    from prohori.endpoint.sensors.hub import ChannelState
 
     history = check_pc.open_history()
     typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
-    until = datetime.now(UTC)
     report = look_back(history, builtin(), until, days, SHAREABLE_LOGS)
     places = check_pc.read_places()
     report.findings += judge(places, check_signature)
+    return report, places.not_read
+
+
+def _linux_report(days: int, until: datetime) -> "tuple[Report, dict[str, str]]":
+    from prohori.endpoint.lookback import linux
+    from prohori.endpoint.scenario import builtin
+
+    typer.echo("Reading this PC's logs; this can take a minute ...", err=True)
+    report = linux.look_back(builtin(), until, days)
+    places, tree = linux.read_places()
+    report.findings += linux.judge(places, tree)
+    return report, linux.not_read(places)
+
+
+def _mac_report(days: int, until: datetime) -> "tuple[Report, dict[str, str]]":
+    from prohori.endpoint.lookback import linux, macos
+    from prohori.endpoint.lookback.logs import Report
+    from prohori.endpoint.scenario import builtin
+
+    typer.echo("Reading this Mac's log; this can take some minutes ...", err=True)
+    since = until - timedelta(days=days)
+    report = Report(since, until)
+    coverage, found = macos.read_log(since, linux.run_program)
+    linux.judge_events(report, coverage, found, builtin(), until)
+    return report, {}
+
+
+def on_mac() -> bool:
+    """Replaced in tests."""
+    return sys.platform == "darwin"
+
+
+def read_records(days: int) -> Records:
+    """This PC's logs, as ``prohori check-pc`` reads them. Replaced in tests."""
+    from prohori.endpoint.sensors.hub import ChannelState
+
+    until = datetime.now(UTC)
+    if check_pc.on_linux():
+        report, not_read = _linux_report(days, until)
+    elif on_mac():
+        report, not_read = _mac_report(days, until)
+    else:
+        report, not_read = _windows_report(days, until)
     report.sort()
     findings: list[dict[str, Any]] = [
         {"verdict": f.verdict.value, "kind": f.kind, "what": f.what, "count": f.count}
@@ -127,9 +171,7 @@ def read_records(days: int) -> Records:
         for c in report.coverage
     ]
     # Places that could not be read are told like logs: silence must not look like "nothing there".
-    logs += [
-        {"log": place, "read": False, "oldest": None, "records": 0} for place in places.not_read
-    ]
+    logs += [{"log": place, "read": False, "oldest": None, "records": 0} for place in not_read]
     return Records(
         socket.gethostname(), until - timedelta(days=days), until, report.events, findings, logs
     )

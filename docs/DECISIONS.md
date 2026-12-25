@@ -6418,3 +6418,16 @@ them stays silent on Linux.
 
 **Consequences.** Needs cgroup v2 and a firewall with `socket cgroupv2`, as Ubuntu, Debian and Fedora have; the kernel of WSL has not. In the first milliseconds after a new start a program can still connect. Programs in
 containers are found by their path inside the container, which may be another program's outside.
+
+## ADR-0184: Team files from Linux and Macs, and a second distribution (step 92, part C)
+
+**Context.** `prohori team` read Windows' logs only. Small offices have a Linux server or a Mac among their PCs, and an attacker who guesses passwords tries those too. All that was known about Linux had been tried on Ubuntu alone.
+
+**Decision.**
+
+- **The same bundle, less in it.** Linux and Mac give their sign-ins over SSH and uses of `sudo`. The rules that count across PCs read exactly these. The bundle says which logs were read, so that nobody takes silence for safety.
+- **On a Mac `log show` is read, and only entries of the system's own programs count.** Any program can write to that log, but the path of who wrote is set by the system.
+- **Fedora in a container on every change.** It has another package manager, other folders and SELinux. Whatever needs a kernel of its own is tried on Ubuntu only, and the documentation says so.
+
+**Consequences.** The first run on Fedora found two faults: `check-pc` did not ask `rpm` which files belong to packages, and the checkup took a timer that only fetches updates for one that installs them.
+Names that macOS hides stay hidden in the bundle.

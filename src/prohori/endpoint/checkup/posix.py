@@ -48,8 +48,9 @@ LINUX_COMMANDS: Mapping[str, tuple[str, ...]] = {
         "is-enabled",
         "dnf-automatic.timer",
         "dnf5-automatic.timer",
-        "dnf-automatic-install.timer",
     ),
+    #: An older one, which installs whatever the settings say.
+    "dnf_install": ("/usr/bin/systemctl", "is-enabled", "dnf-automatic-install.timer"),
     "disks": ("/usr/bin/findmnt", "--noheadings", "--output", "SOURCE,FSTYPE", "/"),
     "tree": ("/usr/bin/lsblk", "--inverse", "--noheadings", "--list", "--output", "NAME,TYPE"),
 }
@@ -158,6 +159,7 @@ def collect_linux(
     values |= {name: command(arguments) for name, arguments in LINUX_COMMANDS.items()}
     values["sshd.d"] = _folder_text(root / "etc/ssh/sshd_config.d", "*.conf")
     values["sudoers.d"] = _folder_text(root / "etc/sudoers.d", "*")
+    values["dnf.settings"] = _folder_text(root / "etc/dnf", "**/automatic.conf")
     values["cpu"] = _folder_text(root / "sys/devices/system/cpu/vulnerabilities", "*")
     values["update.days"] = _days_since([root / p for p in LINUX_UPDATE_STAMPS], now())
     for name, path in (

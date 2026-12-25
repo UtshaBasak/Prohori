@@ -24,7 +24,7 @@ from prohori.endpoint.checkup.model import Status
 from prohori.endpoint.helpme import linux as steps
 from prohori.endpoint.helpme.plans import PLANS, SOURCES, Situation, steps_for
 from prohori.endpoint.helpme.render import plan_text
-from prohori.endpoint.lookback import linux, words, words_linux
+from prohori.endpoint.lookback import linux, macos, words, words_linux
 from prohori.endpoint.lookback.logs import Report, System, Verdict
 from prohori.endpoint.lookback.places import Autostart, Place, Places
 from prohori.endpoint.lookback.places_linux import Tree
@@ -137,7 +137,9 @@ def test_a_short_journal_is_replaced_by_the_log_files(tmp_path: Path) -> None:
     assert [c.log for c in look(Journal(wrong(1)), tmp_path).coverage] == ["journal"]
 
 
-def test_logs_that_cannot_be_read_are_said() -> None:
+def test_logs_that_cannot_be_read_are_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(linux, "is_root", lambda: False)
+
     def broken(_args: list[str]) -> tuple[int, str]:
         raise FileNotFoundError
 
@@ -148,6 +150,45 @@ def test_logs_that_cannot_be_read_are_said() -> None:
     assert "Journal: not read: needs `sudo`" in text
     assert "run this again with `sudo`" in text
     assert "Windows" not in text
+
+
+def mac_line(message: str, program: str = "/usr/sbin/sshd", second: int = 0) -> str:
+    told = {
+        "timestamp": f"2026-12-25 11:{second // 60:02d}:{second % 60:02d}.123456+0000",
+        "processImagePath": program,
+        "processID": 312,
+        "eventMessage": message,
+    }
+    return json.dumps(told)
+
+
+def test_the_log_of_a_mac() -> None:
+    lines = [
+        mac_line("Failed password for amina from 203.0.113.9 port 40000 ssh2", second=n)
+        for n in range(30)
+    ]
+    lines.append(mac_line("Accepted password for amina from 203.0.113.9 port 4 ssh2", second=60))
+    forged = mac_line("Accepted password for root from 203.0.113.9 port 4 ssh2", "/tmp/sshd")
+    text = "\n".join([*lines, forged, "not json", '{"count":31,"finished":1}'])
+    since = NOW - timedelta(days=7)
+    calls: list[list[str]] = []
+
+    def run(args: list[str]) -> tuple[int, str]:
+        calls.append(args)
+        return 0, text
+
+    coverage, found = macos.read_log(since, run)
+    assert calls[0][:4] == ["/usr/bin/log", "show", "--style", "ndjson"]
+    assert (coverage.state, coverage.records) == (ChannelState.READING, 31)
+    report = Report(since, NOW)
+    linux.judge_events(report, coverage, found, RULES, NOW)
+    assert report.findings[0].kind == "PRH-AUTH-003"
+    assert macos.read_log(since, lambda _a: (64, ""))[0].state is ChannelState.DENIED
+
+    def broken(_args: list[str]) -> tuple[int, str]:
+        raise FileNotFoundError
+
+    assert macos.read_log(since, broken)[0].state is ChannelState.MISSING
 
 
 # ---------------------------------------------------------------------- the places
@@ -170,7 +211,7 @@ def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def found_in(tree: Path) -> dict[str, tuple[str, ...]]:
-    places, seen = linux.read_places(tree)
+    places, seen = linux.read_places(tree, lambda _args: (1, ""))
     return {f.kind: f.examples for f in linux.judge(places, seen)}
 
 
@@ -192,6 +233,19 @@ def test_each_kind_of_place(tree: Path) -> None:
     assert "AAAA" not in found["linux-keys"][0]
     assert "helper (group docker)" in found["linux-administrators"]
     assert found["hosts-file"] == ("www.paypal.com -> 203.0.113.5",)
+
+
+def test_what_rpm_brought_is_left_out(tree: Path) -> None:
+    (tree / "etc/crontab").write_text("01 * * * * root run-parts /etc/cron.hourly\n")
+    asked: list[list[str]] = []
+
+    def rpm(args: list[str]) -> tuple[int, str]:
+        asked.append(args)
+        return 0, "/etc/crontab\n"
+
+    assert linux.read_places(tree, rpm)[0].autostarts == []
+    assert asked == [["/usr/bin/rpm", "-qal"]]
+    assert len(linux.read_places(tree, lambda _a: (1, ""))[0].autostarts) == 1
 
 
 def test_what_needs_root_is_said_once_for_each_place() -> None:
@@ -282,7 +336,7 @@ def pc(tree: Path, monkeypatch: pytest.MonkeyPatch) -> FakeOS:
     def back(rules: Any, _now: datetime, days: int) -> Report:
         return real(rules, NOW, days, run, tree)
 
-    places = linux.read_places(tree)
+    places = linux.read_places(tree, lambda _args: (1, ""))
     monkeypatch.setattr(linux, "look_back", back)
     monkeypatch.setattr(linux, "read_places", lambda: places)
     monkeypatch.setattr(help_me, "make_machine", lambda: machine)

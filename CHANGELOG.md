@@ -33,9 +33,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Connections by program on Linux** (ADR-0182): the kernel tells which program connects to whom, and `systemd-resolved` by which name. The rules about sweeps, regular visits, floods, blocklists and programs that
   wait for calls work there too.
 - **Block the network for one program on Linux** (ADR-0183): the program gets a group of its own, whose traffic the firewall drops; also when it is started again. Undone like every action.
+- **Team files from Linux and Macs** (ADR-0184): `prohori team collect` reads their sign-ins and uses of `sudo`, so that one report covers all PCs of a small office.
 
 ### Fixed
 
+- **Fedora: updates that are only fetched no longer count as automatic updates.** That is what Fedora's own settings do; `prohori checkup` says so now, and names today's timers.
 - **On Linux and macOS a settings file that only you may read could be read by others** after Prohori had written it. It keeps its rights now.
 
 ## [1.10.0] - 2026-12-25

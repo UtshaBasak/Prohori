@@ -130,7 +130,9 @@ def read_journal(since: datetime, run: Run) -> tuple[Coverage, list[tuple[Event,
     except (OSError, subprocess.SubprocessError):
         return Coverage(JOURNAL, COVERS, ChannelState.MISSING), []
     if code != 0 or oldest is None:
-        return Coverage(JOURNAL, COVERS, ChannelState.DENIED), []
+        # Root is refused nothing: then there is no journal.
+        state = ChannelState.MISSING if is_root() else ChannelState.DENIED
+        return Coverage(JOURNAL, COVERS, state), []
     parser, found = JournaldParser(), []
     lines = text.splitlines()
     for line in reversed(lines):
@@ -207,6 +209,18 @@ def look_back(
         )
         if other.state is ChannelState.READING and earlier:
             coverage, found = other, more
+    judge_events(report, coverage, found, rules, now)
+    return report
+
+
+def judge_events(
+    report: Report,
+    coverage: Coverage,
+    found: list[tuple[Event, str]],
+    rules: Iterable[CompiledRule],
+    now: datetime,
+) -> None:
+    """Add what the sign-ins show to ``report``."""
     report.coverage.append(coverage)
     report.events = [event for event, _line in found]
     lines = {event.id: line for event, line in found}
@@ -229,7 +243,6 @@ def look_back(
     for kind, ids in behind.items():
         report.records[kind] = [lines[i] for i in dict.fromkeys(ids) if i in lines][-MAX_RECORDS:]
     report.sort()
-    return report
 
 
 def _sessions(events: Iterable[Event]) -> Iterator[tuple[Event, str]]:
@@ -339,11 +352,19 @@ def _out_of_place(entry: ProcessEntry) -> bool:
     return bool(TEMPORARY.match(path)) or path.startswith("/memfd:")
 
 
-def read_places(root: Path = Path("/")) -> tuple[Places, Tree]:
+def read_places(root: Path = Path("/"), run: Run = run_program) -> tuple[Places, Tree]:
     from prohori.endpoint.lookback.places_linux import read
     from prohori.endpoint.os.packages import Packages
 
-    tree = Tree(root, Packages(root))
+    def rpm() -> str:
+        """Every file of every package, on distributions with rpm; asked only without dpkg."""
+        try:
+            code, text = run(["/usr/bin/rpm", "-qal"])
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return text if code == 0 else ""
+
+    tree = Tree(root, Packages(root, rpm))
     places = read(tree)
     places.hosts = tree.text("/etc/hosts")
     return places, tree

@@ -48,6 +48,10 @@ def _apt_value(text: str, name: str) -> str | None:
     return found[1] if found else None
 
 
+#: Fedora's own setting is "no": then updates wait on the disk.
+_APPLY = re.compile(r"^\s*apply_updates\s*=\s*(?:yes|true|1|on)\b", re.MULTILINE | re.IGNORECASE)
+
+
 def _automatic_updates(facts: Facts) -> Outcome:
     apt = facts.get("apt")
     if isinstance(apt, str) and apt.strip():
@@ -59,8 +63,13 @@ def _automatic_updates(facts: Facts) -> Outcome:
             "sudo dpkg-reconfigure -plow unattended-upgrades."
         )
         return Status.WEAK, "off: security updates wait for you", advice
-    if "enabled" in _lines(facts.get("dnf")):
+    if "enabled" in _lines(facts.get("dnf_install")):
         return Status.OK, "on (dnf-automatic)", ""
+    if "enabled" in _lines(facts.get("dnf")):
+        if _APPLY.search(str(facts.get("dnf.settings") or "")):
+            return Status.OK, "on (dnf-automatic)", ""
+        advice = "Set apply_updates = yes in /etc/dnf/automatic.conf, below [commands]."
+        return Status.WEAK, "updates are fetched, but not installed", advice
     if isinstance(facts.get("dnf"), str) and "fedora" in str(facts.get("os")).casefold():
         return Status.WEAK, "off: security updates wait for you", ""
     return Status.UNKNOWN, "Prohori knows only apt and dnf", ""
@@ -358,8 +367,9 @@ LINUX_CHECKS: tuple[Check, ...] = (
         "Automatic security updates",
         Risk.MEDIUM,
         "Most attacks use holes that an update closed weeks before.",
-        "Turn on automatic updates: sudo dnf install dnf-automatic, then sudo systemctl enable "
-        "--now dnf-automatic-install.timer.",
+        "Turn on automatic updates: sudo dnf install dnf-automatic, write [commands] and "
+        "apply_updates = yes into /etc/dnf/automatic.conf, then sudo systemctl enable --now "
+        "dnf-automatic.timer (dnf5-automatic.timer from Fedora 41 on).",
         _automatic_updates,
     ),
     _check(

@@ -49,7 +49,7 @@ PARTS = (EVENTS, FINDINGS)
 MAX_FILE = 256 * 1024 * 1024
 MAX_PART = 512 * 1024 * 1024
 MAX_EVENTS = 1_000_000
-#: Accounts every Windows has; they name nobody, and rules look for them.
+#: Accounts every Windows, Linux or Mac has; they name nobody, and rules look for them.
 _EVERYBODY = SHARED_PRINCIPALS | {
     "administrator",
     "guest",
@@ -59,6 +59,14 @@ _EVERYBODY = SHARED_PRINCIPALS | {
     "administrators",
     "everyone",
     "-",
+    "root",
+    "nobody",
+    "daemon",
+    "www-data",
+    "sshd",
+    "wheel",
+    "sudo",
+    "staff",
 }
 _COMMON_SID = re.compile(r"S-1-(?:[0-4]|5-(?:\d{1,2}|32-\d+))(?:-0)?$", re.IGNORECASE)
 _SID = re.compile(r"S-1-5-21(?:-\d{1,10}){3,}")

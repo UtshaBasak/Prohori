@@ -14,6 +14,9 @@ on:
       - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/checkup.py"
+      - "src/prohori/cli/check_pc.py"
+      - "src/prohori/cli/team.py"
+      - "src/prohori/team/**"
       - "tests_live/linux/**"
       - "tests_live/webhook.py"
       - "pyproject.toml"
@@ -27,6 +30,9 @@ on:
       - "src/prohori/cli/policy.py"
       - "src/prohori/cli/respond.py"
       - "src/prohori/cli/checkup.py"
+      - "src/prohori/cli/check_pc.py"
+      - "src/prohori/cli/team.py"
+      - "src/prohori/team/**"
       - "tests_live/linux/**"
       - "tests_live/webhook.py"
       - "pyproject.toml"
@@ -89,6 +95,41 @@ jobs:
           if sudo test -e /var/lib/prohori; then echo "::error::the data are still there"; exit 1; fi
           if ip netns list | grep -w prohori-test; then echo "::error::the namespace is still there"; exit 1; fi
 
+  # What needs no kernel of its own: the readers, on a distribution with rpm and dnf.
+  fedora:
+    name: Readers on Fedora
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+    steps:
+      - run: dnf install -yq python3 cronie openssh-server dnf5-plugin-automatic git-core tar gzip
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --no-build --no-install-project --extra endpoint
+      - name: The Linux tests, as root
+        env:
+          PYTHONPATH: src
+        run: >
+          .venv/bin/python -m pytest -q tests/unit/endpoint/test_startup_linux.py
+          tests/unit/endpoint/test_shield_linux.py tests/unit/endpoint/test_network_linux.py
+          tests/unit/endpoint/test_cages.py tests/unit/endpoint/test_lookback_linux.py
+          tests/unit/endpoint/test_checkup_posix.py tests/unit/endpoint/test_linux_backend.py
+          tests/unit/endpoint/test_service_linux.py
+      - name: The readers on this Fedora
+        env:
+          PYTHONPATH: src
+        run: |
+          .venv/bin/python -m prohori checkup --local
+          .venv/bin/python -m prohori check-pc | tee answer.txt
+          # Nothing of a fresh Fedora is odd, and what rpm brought is known.
+          grep "Nothing suspicious was found" answer.txt
+
   macos:
     name: Checkup (macos-latest)
     runs-on: macos-latest
@@ -115,3 +156,14 @@ jobs:
           unknown = [name for name, status in found.items() if status == "unknown"]
           assert len(unknown) <= 2, unknown
           EOF
+      - name: A team file from this Mac
+        env:
+          PYTHONPATH: src
+        run: |
+          sudo true
+          .venv/bin/python -m prohori team new-key team.key
+          .venv/bin/python -m prohori team collect --key team.key --name mac --days 1 --no-encrypt -o mac.prohori
+          .venv/bin/python -m prohori team report mac.prohori --key team.key -o team --exit-zero
+          cat team/team.md
+          # The report names a log only when it could not be read.
+          if grep "macOS log" team/team.md; then exit 1; fi
