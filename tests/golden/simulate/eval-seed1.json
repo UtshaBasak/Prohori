@@ -39,6 +39,9 @@
     "PRH-C2-002",
     "PRH-C2-003",
     "PRH-C2-004",
+    "PRH-C2-005",
+    "PRH-C2-006",
+    "PRH-C2-007",
     "PRH-DEV-001",
     "PRH-DEV-002",
     "PRH-DEV-003",
@@ -480,6 +483,33 @@
           "recall": null
         },
         "PRH-C2-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-005": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-006": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-007": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -1922,6 +1952,33 @@
           "recall": null
         },
         "PRH-C2-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-005": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-006": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-007": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -3383,6 +3440,33 @@
           "recall": null
         },
         "PRH-C2-004": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-005": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-006": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-C2-007": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,

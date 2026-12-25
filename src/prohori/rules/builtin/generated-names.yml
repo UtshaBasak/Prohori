@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-C2-007
+title: A program nobody vouches for looked up names a machine made up
+status: experimental
+severity: high
+description: >-
+  Within ten minutes a program without a trusted signature looked up five different names whose
+  registered part looks like letters drawn by chance. Malware makes up such names every day to find
+  its controller. Unlike PRH-C2-003 it does not matter whether the names exist.
+author: Prohori
+tags: [attack.command_and_control, attack.t1568.002]
+logsource: {category: dns}
+detection:
+  generated:
+    event.action: dns.query
+    extra.generated_name|exists: true
+  aggregate:
+    group_by: [process.pid, process.executable]
+    window: 10m
+    distinct: {field: extra.generated_name, gte: 5}
+  condition: generated and aggregate
+falsepositives:
+  - A small tool of your own that checks many addresses
+response: runbooks/generated-names.md

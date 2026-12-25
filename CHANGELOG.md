@@ -17,12 +17,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `prohori service sysmon --install` once more for the new settings.
 - **Programs on sticks and disk images** (ADR-0165): PRH-SPREAD-006 when an unsigned one is started from there, PRH-SPREAD-007 when an unsigned one puts programs onto a stick.
 - **Documents that get strange endings** (ADR-0165): PRH-RANSOM-007 (critical) when a dozen were made unreadable in place and renamed, which no count of deletions sees.
-- **Who follows the keyboard** (ADR-0166): PRH-SPY-007 when a program nobody vouches for asks Windows for the keys typed in other programs. Prohori sees who, never what. 147 rules in all.
+- **Who follows the keyboard** (ADR-0166): PRH-SPY-007 when a program nobody vouches for asks Windows for the keys typed in other programs. Prohori sees who, never what.
+- **The downloaded blocklists judge live connections and names** (ADR-0167): PRH-C2-005 for a program nobody vouches for, PRH-C2-006 for others, mostly your browser. PRH-C2-007 when a program
+  nobody vouches for looks up names that a machine made up. 150 rules in all.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 
 ### Fixed
 
+- **A program could not be cut off the network when Windows named it by a short path** (`C:\Users\LONGNA~1\...`). The service writes the full path out before any rule sees it, so lists of paths know it too.
 - **An AI agent's process could run on although its tree was frozen,** when Windows left it out of the one list that was taken. The tree is listed again after freezing, and the undo knows those
   found late. Seen in one of about twenty live runs.
 

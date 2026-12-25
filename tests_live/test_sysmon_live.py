@@ -703,6 +703,11 @@ def test_the_ready_made_policy_protects_as_written(with_sysmon: Setup) -> None:
         held = [a["entities"].get("process.pid") for a in shown if a["rule"] == "PRH-EXEC-006"][-1]
         frozen = [a for a in done if a.get("action") == "suspend_process"]
         assert any(f"(pid {held})" in str(a.get("target")) for a in frozen), _script_blocks()
+        # The program with the microphone was cut off as well, whatever name its folder has.
+        cut = [a for a in done if a.get("action") == "block_process_network"]
+        ended = {a["id"]: a for a in done if a.get("phase") in {"done", "failed"}}
+        assert cut
+        assert all(ended[a["id"]]["phase"] == "done" for a in cut), ended
         answer = client.send("release_all")
         assert answer.ok, answer.message
         print(answer.result)
@@ -808,7 +813,12 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
         return bool(psutil.Process(helper.pid).status() == psutil.STATUS_STOPPED)
 
     try:
-        _wait_for(frozen, seconds=60)
+        try:
+            _wait_for(frozen, seconds=60)
+        except pytest.fail.Exception:
+            print(f"helper {helper.pid};", _script_blocks())  # did Windows write it down at all?
+            print({k: v for k, v in _status().items() if k in {"sensors", "events"}})
+            raise
         drill = "disguised-script" if way == "script" else "hidden-powershell"
         measured(drill, time.monotonic() - began)
         _wait_for(lambda: bool(holds()), seconds=30)
@@ -1312,7 +1322,14 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
         took = time.monotonic() - began
         measured(WAYS[way][1], took)
         time.sleep(2)
-        changed = [p for p in mine if not p.exists() or p.read_text()[:5] != "dummy"]
+
+        def is_changed(path: Path) -> bool:
+            try:
+                return not path.exists() or path.read_text()[:5] != "dummy"
+            except PermissionError:  # the frozen program still holds the one it was deleting
+                return True
+
+        changed = [p for p in mine if is_changed(p)]
         print(f"{way}: {took:.1f} s, {len(tree)} processes, {len(changed)} of 200 files changed")
         assert len(changed) < 200
     finally:
@@ -1660,6 +1677,91 @@ def test_a_program_on_a_disk_image_is_alerted(with_sysmon: Setup, tmp_path: Path
         measured("from-image", time.monotonic() - began)
     finally:
         print(disk("detach vdisk")[-300:])
+
+
+def _unsigned_program(folder: Path) -> tuple[Path, dict[str, str]]:
+    """Python under another name without a valid signature: its first lines were changed."""
+    program, needs = _own_programs(folder)
+    data = bytearray(program.read_bytes())
+    data[data.index(b"This program") + 5] ^= 0x20
+    program.write_bytes(data)
+    return program, needs
+
+
+#: Goes to one address again and again, or looks names up; nothing is sent.
+VISITOR = """
+import socket, sys, time
+what, *rest = sys.argv[1:]
+if what == "names":
+    for name in rest:
+        try:
+            socket.getaddrinfo(name, 80)
+        except OSError:
+            pass
+        time.sleep(0.5)
+else:
+    for _ in range(int(what)):
+        socket.create_connection((rest[0], int(rest[1])), timeout=5).close()
+        time.sleep(6)
+time.sleep(20)
+"""
+
+
+def test_a_program_that_takes_orders_is_told(with_sysmon: Setup, tmp_path: Path) -> None:
+    """Steps 67 and 86a: a listed address, made-up names and a rhythm, by an unsigned program. The
+    address is GitHub's own, put on a list made here for the test."""
+    from prohori.intel.formats import ListType, ParsedList
+    from prohori.intel.store import IntelStore
+
+    folder = Path.home() / f"prohori-orders-{os.getpid()}"
+    program, needs = _unsigned_program(folder)
+    script = tmp_path / "visitor.py"
+    script.write_text(VISITOR, encoding="utf-8")
+    address = socket.gethostbyname("github.com")
+    store = IntelStore(Path(os.environ["LOCALAPPDATA"]) / "prohori" / "intel")
+    store.save(
+        "live-test",
+        ParsedList(entries=(address,)),
+        list_type=ListType.IP,
+        origin="import",
+        title="made for the live test",
+        category="a made-up controller",
+        sources=("live test",),
+        retrieved_at=datetime.now(UTC),
+    )
+    name = str(program)
+
+    def told(rule: str) -> bool:
+        return bool(_new_alerts(rule, "process.executable", name))
+
+    running: list[subprocess.Popen[bytes]] = []
+    try:
+        _wait_for(lambda: (_status()["blocklists"] or {}).get("lists"), seconds=90)
+        print(_status()["blocklists"])
+        began = time.monotonic()
+        running.append(subprocess.Popen([program, script, "1", address, "443"], env=needs))
+        _wait_for(lambda: told("PRH-C2-005"), seconds=30)
+        measured("blocklisted", time.monotonic() - began)
+        made_up = [
+            f"{part}qwrtzpvbxk.example" for part in ("kjh", "xcv", "bnm", "plk", "gfd", "wrt")
+        ]
+        began = time.monotonic()
+        running.append(subprocess.Popen([program, script, "names", *made_up], env=needs))
+        _wait_for(lambda: told("PRH-C2-007"), seconds=60)
+        measured("made-up-names", time.monotonic() - began)
+        with socket.create_server((_own_address(), 0)) as server:
+            port = str(server.getsockname()[1])
+            began = time.monotonic()
+            visits: list[str | Path] = [program, script, "14", _own_address(), port]
+            running.append(subprocess.Popen(visits, env=needs))
+            _wait_for(lambda: told("PRH-C2-001"), seconds=150)
+            measured("rhythm", time.monotonic() - began)
+    finally:
+        store.remove("live-test")
+        for helper in running:
+            helper.kill()
+            helper.wait(timeout=30)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _apply(setup: Setup, text: str, folder: Path) -> None:

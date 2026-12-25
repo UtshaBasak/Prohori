@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: documentation addresses. The service adds the extra fields.
+rule: PRH-C2-005
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: network
+  event.action: network.connection
+  process.name: tool.exe
+  process.executable: 'C:\Users\me\AppData\Roaming\tool.exe'
+  destination.ip: 203.0.113.9
+  extra.vouched: 'no'
+  host: ws01.corp.example
+cases:
+  - name: a listed address alerts and names the program
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: tool.exe}]}
+    events:
+      - {process.pid: 4242, extra.blocklisted: 'feodo: botnet command-and-control server'}
+
+  - name: a listed name alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: dns.query, event.category: dns, dns.question: bank.example, extra.blocklisted: 'my-list: false site'}
+
+  - name: an address that is on no list, and the other kind of program, do not alert
+    expect: {alerts: 0}
+    events:
+      - {destination.ip: 198.51.100.7}
+      - {extra.vouched: 'yes', extra.blocklisted: 'feodo: botnet command-and-control server'}

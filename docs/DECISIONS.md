@@ -6126,3 +6126,21 @@ wrong: Windows' own provider for its desktop reports three kinds of calls, with 
 
 **Consequences.** The layout of these reports is not documented as a promise by Microsoft. If it changes, nothing is told, and the live test on GitHub's Windows shows it. A keylogger that began before
 the service, or whose program ended within a second, is missed. How many small honest tools are told is not known yet.
+
+## ADR-0167: Blocklists for live connections, and made-up names (step 86, part A)
+
+**Context.** `prohori intel update` keeps good lists, and only link checks and incidents used them. PRH-C2-003 needs twenty names that do not exist, so malware that finds its controller at
+the fourth try was not seen.
+
+**Decision.**
+
+- **The service reads the lists of the user who installed it.** It downloads nothing itself: when Prohori goes to the network stays the user's choice.
+- **A list only ever adds an alert.** It lies where a program of the user could change it. So no rule becomes silent because of a list, and what could be done with a false entry, namely having a
+  program told, such a program could do to the others anyway.
+- **Two rules by who went there.** A browser on a listed address means a bad page. A program nobody vouches for means malware, and a policy may freeze it.
+- **Read beside the events.** New lists are read on a thread of their own and put into place when ready, so no event waits for eleven megabytes.
+- **Only the registered part of a name is judged.** What stands before it is made by machines for honest reasons, such as `d3a8f.cdn.example`. And never one name alone: five within ten
+  minutes, by a program nobody vouches for.
+
+**Consequences.** The large list of false sites takes about sixty megabytes of memory while the service runs, if the user downloaded it. Lists in another folder (`PROHORI_INTEL_DIR`) are not
+found by the service. Made-up names put together from words are not recognised.

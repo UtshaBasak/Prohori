@@ -125,7 +125,9 @@ from prohori.endpoint.service.drivewatch import DriveReader, DriveWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.keywatch import KeyWatch
+from prohori.endpoint.service.listwatch import ListWatch
 from prohori.endpoint.service.loadwatch import LoadWatch
+from prohori.endpoint.service.longnames import full_names
 from prohori.endpoint.service.looks import BusyError as LookBusyError
 from prohori.endpoint.service.messages import Show, Teller
 from prohori.endpoint.service.netwatch import NetWatch
@@ -283,6 +285,7 @@ class ServiceCore:
         journal: DriveJournal | None = None,
         written: Callable[[], Mapping[str, int]] = dict,
         keyboard: KeySource | None = None,
+        blocklists: Callable[[], Path | None] | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -440,6 +443,10 @@ class ServiceCore:
         self.key_watch: KeyWatch | None = None
         if keyboard is not None and programs is not None:
             self.key_watch = KeyWatch(keyboard, machine.process, programs.signature, machine.now)
+        #: The blocklists the user downloaded, and made-up names (step 86a).
+        self.list_watch: ListWatch | None = None
+        if blocklists is not None and programs is not None:
+            self.list_watch = ListWatch(blocklists, programs.signature, machine.now)
         self.rename_watch: RenameWatch | None = None
         if journal is not None:
             self.rename_watch = RenameWatch(
@@ -761,6 +768,8 @@ class ServiceCore:
             self.feed(blocked)
         if self.key_watch is not None and (followed := self.key_watch.poll()):
             self.feed(followed)
+        if self.list_watch is not None:
+            self.list_watch.tick(now)
         if self.rename_watch is not None:
             self.rename_watch.tick(now)
         if self.decoy_watch is not None:
@@ -865,7 +874,7 @@ class ServiceCore:
     @_serialized
     def feed(self, events: Iterable[Event]) -> None:
         """Run events through the rules, the policy and the response engine."""
-        events = list(events)
+        events = full_names(events)
         if self.checkups is not None:
             self.checkups.note_events(events)
         events = name_script_hosts(self.machine, events)
@@ -882,6 +891,8 @@ class ServiceCore:
             events = self.load_watch.feed(events)
         if self.drive_watch is not None:
             events = self.drive_watch.feed(events)
+        if self.list_watch is not None:
+            events = self.list_watch.feed(events)
         self.stories.observe(events)
         self.scramble_watch.observe(events)
         alerted = False
@@ -1078,6 +1089,7 @@ class ServiceCore:
             ),
             "agents": self._agents_status(),
             "decoys": self.decoy_watch.status() if self.decoy_watch is not None else None,
+            "blocklists": self.list_watch.status() if self.list_watch is not None else None,
             "keyboard": (
                 {"problem": self.key_watch.source.problem} if self.key_watch is not None else None
             ),

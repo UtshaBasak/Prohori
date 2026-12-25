@@ -233,6 +233,12 @@ def read_typed() -> dict[str, str]:
     return found
 
 
+def intel_folder() -> Path | None:
+    """Where ``prohori intel update`` puts the installing user's lists, unless told otherwise."""
+    profile = installing_profile()
+    return Path(profile.home) / "AppData/Local/prohori/intel" if profile is not None else None
+
+
 def read_written() -> dict[str, int]:
     """How much every running program has written so far, by its file."""
     found: dict[str, int] = {}
@@ -325,6 +331,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             journal=open_journal(win32api.GetSystemDirectory()[:1]),
             written=read_written,
             keyboard=keys_windows.start(),
+            blocklists=intel_folder,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
             screen=screen_windows.for_user(installing_user()),
         )

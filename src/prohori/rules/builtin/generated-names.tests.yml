@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: names under .example. The service adds extra.generated_name.
+rule: PRH-C2-007
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: dns
+  event.action: dns.query
+  process.pid: 4242
+  process.name: tool.exe
+  process.executable: 'C:\Users\me\AppData\Roaming\tool.exe'
+  host: ws01.corp.example
+cases:
+  - name: five different made-up names alert once
+    expect: {alerts: 1, entities: [{process.pid: '4242'}]}
+    events:
+      - {dns.question: xkqwrtzpvbn.example, extra.generated_name: xkqwrtzpvbn}
+      - {after: 60s, dns.question: jhgfqwrtplk.example, extra.generated_name: jhgfqwrtplk}
+      - {after: 60s, dns.question: mnbvcxqwrtz.example, extra.generated_name: mnbvcxqwrtz}
+      - {after: 60s, dns.question: qwrtpsdfghj.example, extra.generated_name: qwrtpsdfghj}
+      - {after: 60s, dns.question: zxcvbnmqwrt.example, extra.generated_name: zxcvbnmqwrt}
+
+  - name: the same one again and again does not alert
+    expect: {alerts: 0}
+    events:
+      - {dns.question: xkqwrtzpvbn.example, extra.generated_name: xkqwrtzpvbn, repeat: 9, every: 10s}
