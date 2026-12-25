@@ -66,6 +66,7 @@ DEFAULT_BREAKER_WINDOW = timedelta(minutes=1)
 BREAKER_RULE = "PRH-SELF-001"
 #: How long an approved proposal's timed action lasts when its playbook is unknown.
 DEFAULT_TTL = timedelta(minutes=15)
+_RANK = {severity: rank for rank, severity in enumerate(Severity)}
 #: Actions that make a program stand still.
 FREEZES = frozenset(
     {Action.SUSPEND_PROCESS, Action.SUSPEND_PROCESS_TREE, Action.SUSPEND_AGENT_TREE}
@@ -84,7 +85,7 @@ STANDS_STILL = "the PC stood still after it, so it was let go again at once"
 #: How long a question waits. Later the program has mostly ended, and cutting the PC off for
 #: something of yesterday helps nobody.
 PROPOSAL_LIFE = timedelta(hours=12)
-#: Most questions kept; the oldest go first.
+#: Most questions kept; the least serious go first.
 MAX_PROPOSALS = 100
 #: What a question is about, the first an alert names.
 _SHOWN = ("process.executable", "process.name", "file.path", "destination.ip", "source.ip")
@@ -380,7 +381,10 @@ class ResponseEngine:
             f"prop-{self.audit.seq + 1}", alert, action, ttl, asked=self.machine.now()
         )
         while len(self.proposals) >= MAX_PROPOSALS:
-            self._close(next(iter(self.proposals)), "dropped")
+            # The least serious goes first, then the oldest: many small ones that somebody brought
+            # about must not push out the one that counts.
+            least = min(self.proposals.values(), key=lambda p: (_RANK[p.alert.severity], p.asked))
+            self._close(least.id, "dropped")
         self.proposals[proposal.id] = proposal
         self._record_proposal(proposal, "asked")
         return Result(action, Status.PROPOSED, proposal.id, "waiting for approval")

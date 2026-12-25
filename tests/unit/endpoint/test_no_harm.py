@@ -48,12 +48,17 @@ class Rig:
             signature=lambda path: self.signatures.get(path, Signature.NONE),
         )
 
-    def alert(self, process: ProcessEntry, rule: str = "PRH-EXEC-006") -> Handled:
+    def alert(
+        self,
+        process: ProcessEntry,
+        rule: str = "PRH-EXEC-006",
+        severity: Severity = Severity.HIGH,
+    ) -> Handled:
         now = self.machine.now()
         alert = Alert(
             detector_id=rule,
             title="wrong",
-            severity=Severity.HIGH,
+            severity=severity,
             event_ids=("evt-1",),
             entities={
                 "process.pid": str(process.pid),
