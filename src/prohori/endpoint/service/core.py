@@ -101,6 +101,7 @@ from prohori.endpoint.service import (
     driverwatch,
     extensionwatch,
     netwatch,
+    remotewatch,
     selfwatch,
     sensewatch,
     shadowwatch,
@@ -123,6 +124,7 @@ from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.looks import BusyError as LookBusyError
 from prohori.endpoint.service.messages import Show, Teller
 from prohori.endpoint.service.netwatch import NetWatch
+from prohori.endpoint.service.pastewatch import PasteWatch
 from prohori.endpoint.service.protocol import (
     PROTOCOL_VERSION,
     Caller,
@@ -132,6 +134,7 @@ from prohori.endpoint.service.protocol import (
 )
 from prohori.endpoint.service.quotawatch import QuotaWatch
 from prohori.endpoint.service.remote import Remote
+from prohori.endpoint.service.remotewatch import RemoteWatch
 from prohori.endpoint.service.scramblewatch import ScrambleWatch
 from prohori.endpoint.service.scripthosts import name_script_hosts
 from prohori.endpoint.service.sensewatch import SenseWatch
@@ -268,6 +271,7 @@ class ServiceCore:
         notify_file: Path | None = None,
         decoys: Callable[[], Mapping[str, DecoyKind]] | None = None,
         shadows: ShadowReader | None = None,
+        pasted: Callable[[], Mapping[str, str]] | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -333,6 +337,7 @@ class ServiceCore:
         #: Attacks on Prohori itself (step 75c).
         self.self_watch = selfwatch.SelfWatch(self._record_self, machine.now, booted)
         self.self_watch.load(read_records(audit.directory))
+        self._stopped = False
         self._last_beat = self.started
         self._last_expire = self.started
         #: Agent records accepted in the current minute and hour, and those dropped over a limit.
@@ -401,6 +406,13 @@ class ServiceCore:
                 shadows, self._record_shadows, self.feed, self.lock, machine.now
             )
             self.shadow_watch.load(read_records(audit.directory))
+        #: The first start of a program for remote access, and commands pasted into Windows'
+        #: Run window (step 84a).
+        self.remote_watch = RemoteWatch(self._record_remote, machine.now)
+        self.remote_watch.load(read_records(audit.directory))
+        self.paste_watch: PasteWatch | None = None
+        if pasted is not None:
+            self.paste_watch = PasteWatch(pasted, machine.now)
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
         #: Alerts that belong together (step 74a).
@@ -548,6 +560,9 @@ class ServiceCore:
 
     def _record_self(self, data: dict[str, Any]) -> str:
         return self.audit.append(selfwatch.RECORD_KIND, data).time
+
+    def _record_remote(self, data: dict[str, Any]) -> str:
+        return self.audit.append(remotewatch.RECORD_KIND, data).time
 
     def _record_shadows(self, data: dict[str, Any]) -> str:
         return self.audit.append(shadowwatch.RECORD_KIND, data).time
@@ -701,6 +716,8 @@ class ServiceCore:
             self._list_processes(first=self._seed_due)
             self._seed_due = False
             self._last_refresh = now
+        if self.paste_watch is not None and (typed := self.paste_watch.poll(now)):
+            self.feed(typed)
         if self.blocked_log is not None and (blocked := self.blocked_log.poll()):
             self.feed(blocked)
         if self.decoy_watch is not None:
@@ -750,7 +767,10 @@ class ServiceCore:
             except (OSError, OSActionError):
                 return  # tried again at the next refresh
             with self.lock:
+                if self._stopped:  # the log is being closed: nothing may be written any more
+                    return
                 self.stories.seed(running)
+                self.remote_watch.seed(running)
                 if first:
                     attribution.seed(running)
                 else:
@@ -772,6 +792,7 @@ class ServiceCore:
     @_serialized
     def on_stop(self, reason: str) -> None:
         """The service is stopping (a user stop, a shutdown or a restart)."""
+        self._stopped = True
         for runs in self._looks:
             runs.stop()
         if self.agent_firewall is not None:
@@ -809,6 +830,7 @@ class ServiceCore:
             events = self.trust.feed(events)
         if self.beacons is not None:
             events = self.beacons.feed(events)
+        events = self.remote_watch.feed(events)
         self.stories.observe(events)
         self.scramble_watch.observe(events)
         alerted = False

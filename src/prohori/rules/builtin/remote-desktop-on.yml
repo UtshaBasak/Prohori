@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-025
+title: Remote Desktop was switched on
+status: experimental
+severity: medium
+description: >-
+  Others can now sign in to this PC over the network if they know a password. Attackers switch
+  Remote Desktop on to come back, and Windows keeps it off by default. The Prohori service compares
+  it every half hour.
+author: Prohori
+tags: [attack.lateral_movement, attack.t1021.001]
+logsource: {category: admin}
+detection:
+  switched:
+    event.action: prohori.remote_desktop.on
+  condition: switched
+falsepositives:
+  - You or your company switched it on to work from elsewhere
+response: runbooks/remote-desktop-on.md

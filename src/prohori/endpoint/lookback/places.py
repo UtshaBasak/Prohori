@@ -41,6 +41,8 @@ class Place(StrEnum):
     WMI = "on-an-event"
     #: Not a start-up entry: who may do everything on this PC.
     ADMIN = "administrator"
+    #: Not a start-up entry: Remote Desktop, "on" or "off".
+    REMOTE_DESKTOP = "remote-desktop"
     #: Not a start-up entry: a setting that decides where the browser goes (step 65b).
     BROWSING = "browsing"
 
@@ -55,6 +57,7 @@ PLACE_WORDS = {
     Place.INJECTED: "inside every program with a window",
     Place.WMI: "when an event of Windows happens (WMI)",
     Place.ADMIN: "an administrator of this PC",
+    Place.REMOTE_DESKTOP: "whether others may sign in over the network",
     Place.BROWSING: "a setting of your browsing",
 }
 

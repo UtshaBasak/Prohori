@@ -63,6 +63,7 @@ KINDS = frozenset(
         "programs",
         "vault",
         "shadows",
+        "remote_access",
         "startup",
         "senses",
         "network",

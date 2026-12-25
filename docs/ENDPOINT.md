@@ -838,12 +838,26 @@ through the rules and the policy at once.
 | ------- | ------------------ | ----- |
 | `Microsoft-Windows-Sysmon/Operational` | everything Sysmon writes: process starts with hashes, network connections, DNS lookups, file and registry changes | only when Sysmon is installed; picked up within a minute of installing it, without a restart |
 | `Security` | sign-ins and account changes, 4688 process starts, 4663 object access, 1102 log cleared | 4688 needs *Audit Process Creation* on, and its command line a second setting; 4663 needs file system auditing and audit entries on the files |
-| `Microsoft-Windows-PowerShell/Operational` | 4104 script blocks | without script block logging, only blocks Windows itself finds suspicious. PowerShell 7 writes to a log of its own (`PowerShellCore/Operational`), which is not read yet |
+| `Microsoft-Windows-PowerShell/Operational` | 4104 script blocks | without script block logging, only blocks Windows itself finds suspicious. The same for PowerShell 7, next line |
+| `PowerShellCore/Operational` | 4104 script blocks of PowerShell 7 (from 1.10) | exists only where PowerShell 7 was installed with its event log; not mentioned when it is missing |
 | `Microsoft-Windows-TaskScheduler/Operational` | 106, 140, 141: scheduled tasks created, changed, deleted | this log is off by default on many PCs |
 | `Microsoft-Windows-Windows Defender/Operational` | 1116, 1117 detections; 5001, 5007, 5010, 5012 protection switched off or changed | missing when another antivirus replaces Defender |
 | `System` | 7045 new services, 104 log cleared, start-up, shutdown, sleep and wake | |
 
 Each channel's query selects only these events, so Windows filters the rest.
+
+Some of what they say is an alert by itself (from 1.10, ADR-0162):
+
+| Rule | What happened | Where it comes from |
+| ---- | ------------- | ------------------- |
+| PRH-WIN-024 (high) | Microsoft Defender found malware; the alert joins the [story](#one-story) of the program that wrote or started the file | Defender's log |
+| PRH-WIN-026 (medium) | A local account was made | the Security log, event 4720 |
+| PRH-WIN-027 (medium) | A program for remote access, such as AnyDesk or TeamViewer, starts on this PC for the first time. Those that ran when Prohori began are known and not told | process starts |
+| PRH-WIN-028 (high) | A command that hides or fetches something was put into the Run window (Windows+R) or the address bar of the Explorer. False "I am not a robot" pages ask for that | Windows' own list of what was typed there, looked at every two seconds |
+
+- **What you type there stays yours.** Prohori remembers the list in memory only. Nothing but a suspicious command goes into an alert and the audit log.
+- **Not seen:** a command pasted into a terminal that was open already (the rules for scripts and process starts still see what it does), a remote-access program under
+  another name, and one that runs in the browser.
 
 - **What is missing is said plainly.** `prohori service status` lists each channel (`reading`,
   `missing`, `disabled`, `denied`) and, under *What Prohori cannot see*, every gap: no Sysmon,
@@ -2735,6 +2749,7 @@ playbooks:
   hosts file, and policies of Chrome, Edge and Brave for the start page, search and forced extensions. A new or different one is
   PRH-WIN-022 (medium); adware changes them to show its own pages. Taking one away is not alerted. The router's DNS servers
   and the settings inside the browser are not seen.
+- **Remote Desktop switched on** is PRH-WIN-025 (medium, from 1.10), from the same comparison. A PC where it was on already is quiet.
 - **On one developer's PC** none of 434 entries was odd.
 - **Not covered:** what a shortcut in a Startup folder starts, drivers ([elsewhere](#new-drivers)), and other users of the PC than the one who
   installed the service. An entry that comes and goes between two looks is missed.

@@ -54,10 +54,13 @@ TECHNIQUES: dict[str, Technique] = {
         "Additional Cloud Roles", ("attack.persistence", "attack.privilege_escalation")
     ),
     "attack.t1530": Technique("Data from Cloud Storage", ("attack.collection",)),
+    "attack.t1204.004": Technique("Malicious Copy and Paste", ("attack.execution",)),
+    "attack.t1219.002": Technique("Remote Desktop Software", ("attack.command_and_control",)),
     "attack.t1648": Technique("Serverless Execution", ("attack.execution",)),
     "attack.t1003.001": Technique("LSASS Memory", ("attack.credential_access",)),
     "attack.t1014": Technique("Rootkit", ("attack.stealth",)),
     "attack.t1021": Technique("Remote Services", ("attack.lateral_movement",)),
+    "attack.t1021.001": Technique("Remote Desktop Protocol", ("attack.lateral_movement",)),
     "attack.t1027.010": Technique("Command Obfuscation", ("attack.stealth",)),
     "attack.t1036.005": Technique(
         "Match Legitimate Resource Name or Location", ("attack.stealth",)

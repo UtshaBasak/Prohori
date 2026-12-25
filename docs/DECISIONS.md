@@ -6036,3 +6036,23 @@ anything could be brought back afterwards was never tried.
 
 **Consequences.** A program that encrypts fewer than twelve documents a minute and touches no decoy is not told by this. Reading files as SYSTEM opens them for a moment.
 Backups of other programs than Windows' own are not seen.
+
+## ADR-0162: Things Windows writes down and nobody reads (step 84, part A)
+
+**Context.** Windows notes when Defender finds something, when an account is made and what was typed into the Run window. A person sees none of it, or a message that is gone
+after five seconds. False "I am not a robot" pages have people paste a command into the Run window themselves, and callers who say they are from Microsoft have them install
+an honest program for remote access. Neither looks like an attack to an antivirus.
+
+**Decision.**
+
+- **What Defender finds is an alert,** although Defender dealt with it already. It says that something got this far, and the story shows which program brought it.
+- **The first start counts, not the program.** Programs for remote access are honest. The first one ever on a PC is a rare moment, and the one in which a caller is on the
+  telephone. What ran when Prohori began is known; each product is told once.
+- **The Run window's list, not the keyboard or the clipboard.** Windows keeps the list anyway. Prohori compares it every two seconds, in memory, and only a command that starts
+  an interpreter **and** fetches, hides or decodes something is told. All else that was typed is written down nowhere.
+- **Remote Desktop is compared with the look before,** together with what starts by itself. A setting that could not be read is not taken for "off".
+- **PowerShell 7 goes through the same rules.** Its events are the same under another name. A PC without it is not told that something is missing.
+- **Alerts only.** None of the five freezes anything in the three ready-made policies: for four of them an honest reason is common, and the fifth names no program.
+
+**Consequences.** Setting up a new PC raises a few of these alerts. A remote-access program under a changed name is missed. The Run window is compared, so a command
+that is typed and removed from the list within two seconds is missed.

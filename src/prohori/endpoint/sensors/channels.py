@@ -18,6 +18,7 @@ from prohori.parsers.sysmon import SYSMON_PROVIDER
 from prohori.parsers.windows import (
     DEFENDER_CHANNEL,
     OTHER_EVENTS,
+    POWERSHELL7_CHANNEL,
     POWERSHELL_CHANNEL,
     PROVIDER_CHANNELS,
     SUPPORTED_EVENT_IDS,
@@ -85,6 +86,12 @@ CHANNELS: tuple[Channel, ...] = (
         POWERSHELL_CHANNEL,
         event_query(n for n in _other_ids(POWERSHELL_CHANNEL) if n == 4104),
         "PowerShell script blocks (4104)",
+    ),
+    Channel(
+        POWERSHELL7_CHANNEL,
+        event_query(n for n in _other_ids(POWERSHELL7_CHANNEL) if n == 4104),
+        "script blocks of PowerShell 7 (4104)",
+        always_present=False,
     ),
     Channel(
         TASK_CHANNEL,

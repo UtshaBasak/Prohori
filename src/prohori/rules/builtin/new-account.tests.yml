@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-WIN-026
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: windows-security
+  event.category: account
+cases:
+  - name: a new account alerts
+    expect: {alerts: 1}
+    events:
+      - {event.action: windows.account.created}
+  - name: an account that is enabled or deleted does not
+    expect: {alerts: 0}
+    events:
+      - {event.action: windows.account.enabled}
+      - {event.action: windows.account.deleted}
+  - name: Windows' own event
+    expect: {alerts: 1}
+    log:
+      parser: windows_security
+      lines:
+        - '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Microsoft-Windows-Security-Auditing"/><EventID>4720</EventID><TimeCreated SystemTime="2026-12-25T09:00:00.0000000Z"/><Channel>Security</Channel><Computer>WS01.corp.example</Computer></System><EventData><Data Name="TargetUserName">support</Data><Data Name="TargetDomainName">WS01</Data><Data Name="TargetSid">S-1-5-21-1-2-3-1005</Data><Data Name="SubjectUserSid">S-1-5-21-1-2-3-1001</Data><Data Name="SubjectUserName">amina</Data><Data Name="SubjectDomainName">WS01</Data></EventData></Event>'

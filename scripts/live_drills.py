@@ -4,10 +4,10 @@
 
 Each live drill calls :func:`measured` with the seconds until Prohori alerted or acted. With
 ``PROHORI_MEASURED`` set, that is written down; the workflow keeps the file as the artifact
-``live-drills``. This script puts the files of several runs together:
+``live-drills-*``. This script puts the files of several runs together:
 
-    gh run download RUN_ID -n live-drills -D runs/RUN_ID
-    uv run python scripts/live_drills.py runs/*/live-drills.jsonl
+    gh run download RUN_ID -p "live-drills-*" -D runs/RUN_ID
+    uv run python scripts/live_drills.py runs/*/*/live-drills.jsonl
 
 It writes ``results/live_drills.json``; ``scripts/generate_results_table.py`` makes the table in
 ``docs/ENDPOINT.md`` from it.

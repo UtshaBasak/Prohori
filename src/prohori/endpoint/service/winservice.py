@@ -201,6 +201,28 @@ def find_decoys() -> dict[str, decoys.Kind]:
     return decoys.find(Path(profile.home), folders)
 
 
+#: What was typed into the Run window, and into the address bar of Explorer.
+_TYPED = r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+
+
+def read_typed() -> dict[str, str]:
+    """Both lists of the installing user, by place and slot (read-only)."""
+    profile = installing_profile()
+    if profile is None or not profile.sid:
+        return {}
+    found: dict[str, str] = {}
+    for name in ("RunMRU", "TypedPaths"):
+        with (
+            contextlib.suppress(FileNotFoundError),
+            winreg.OpenKey(winreg.HKEY_USERS, rf"{profile.sid}\{_TYPED}\{name}") as key,
+        ):
+            for index in range(winreg.QueryInfoKey(key)[1]):
+                slot, data, _kind = winreg.EnumValue(key, index)
+                if slot != "MRUList" and isinstance(data, str):
+                    found[f"{name}:{slot}"] = data.removesuffix("\\1")
+    return found
+
+
 _SHADOWS = "Get-CimInstance Win32_ShadowCopy | ForEach-Object { $_.ID }"
 
 
@@ -271,6 +293,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             startup_signature=provenance.check_signature,
             decoys=find_decoys,
             shadows=read_shadows,
+            pasted=read_typed,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
             screen=screen_windows.for_user(installing_user()),
         )

@@ -55,9 +55,15 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
 
-from prohori.endpoint.sensors.channels import CHANNELS, SECURITY_CHANNEL, SYSMON_CHANNEL, Channel
+from prohori.endpoint.sensors.channels import (
+    CHANNELS,
+    SECURITY_CHANNEL,
+    SYSMON_CHANNEL,
+    Channel,
+)
 from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.parsers.base import ParseError
+from prohori.parsers.windows import POWERSHELL7_CHANNEL
 from prohori.parsers.windows_security import WindowsSecurityParser
 from prohori.schema import Event
 from prohori.schema.event import ParentProcessInfo, ProcessInfo
@@ -732,6 +738,8 @@ class SensorHub:
                     "Sysmon is not installed: no network connections, DNS lookups, file or "
                     "registry changes; process starts come from Security 4688 only"
                 )
+            elif name == POWERSHELL7_CHANNEL and state == ChannelState.MISSING.value:
+                continue  # most PCs have no PowerShell 7, and then nothing is missed
             elif state not in {ChannelState.READING.value, ChannelState.STARTING.value}:
                 found.append(f"{name} is {state}: no {covers[name]}")
             if channel["dropped"]:

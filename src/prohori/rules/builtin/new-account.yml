@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-WIN-026
+title: A new account was made on this PC
+status: experimental
+severity: medium
+description: >-
+  Windows logged that a local account was created. An attacker makes one to come back after your
+  password was changed. Setting up a PC or a program with an account of its own does it too.
+author: Prohori
+tags: [attack.persistence, attack.t1136.001]
+logsource: {category: account}
+detection:
+  made:
+    event.action: windows.account.created
+  condition: made
+falsepositives:
+  - You added a user
+  - A program that brings an account of its own, such as a database or a development tool
+response: runbooks/new-account.md
