@@ -122,6 +122,11 @@ def _wait_for(check: Any, seconds: float = 120) -> None:
     deadline = time.monotonic() + seconds
     while not check():
         if time.monotonic() > deadline:
+            with contextlib.suppress(Exception):  # what the service did meanwhile
+                print("breaker tripped:", _status()["breaker_tripped"])
+                for kind in ("alert", "action", "breaker"):
+                    rows = [r["data"] for r in _records(kind)][-4:]
+                    print(kind, json.dumps(rows, default=str)[:2500])
             pytest.fail("timed out")
         time.sleep(0.5)
 
@@ -179,6 +184,13 @@ def with_sysmon(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Setup]:
                 "/Quiet",
                 check=False,
             )
+
+
+@pytest.fixture(autouse=True)
+def fresh_limit() -> None:
+    """At most ten actions in a minute are taken; one test must not use up those of the next."""
+    if pipe.service_available():
+        pipe.PipeClient().send("reset_breaker")
 
 
 def test_the_configuration_comes_from_the_frozen_build(with_sysmon: Setup) -> None:
@@ -1565,7 +1577,7 @@ def test_whoever_may_read_a_browser_is_alerted_and_lists_are_not(with_sysmon: Se
                 process.cmdline(), process.memory_info(), process.cwd()
         time.sleep(5)
         assert not _new_alerts("PRH-SPY-006", "process.pid", str(os.getpid()))
-        ask = "import ctypes, sys, time; ctypes.WinDLL('kernel32').OpenProcess(0x1010, 0, "
+        ask = "import ctypes, sys, time; ctypes.WinDLL('kernel32').OpenProcess(0x1fffff, 0, "
         began = time.monotonic()
         helper = subprocess.Popen([sys.executable, "-c", f"{ask}{stand_in.pid}); time.sleep(8)"])
         _wait_for(lambda: _by_a(helper, "PRH-SPY-006"), seconds=30)
