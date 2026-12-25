@@ -440,7 +440,7 @@ def test_the_policy_names_allowed_paths(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "piece", ["sk-", "-eyJ", "<", "password=<<<", "password=q8Zr!m2Kx7Lp0Ws\n", "a://b:c"]
+    "piece", ["sk-", "-eyJ", "<", "password=<<<", _join("password", "=", rnd(16)), "a://b:c"]
 )
 def test_a_text_made_to_be_slow_is_scanned_soon(piece: str) -> None:
     """An agent does not wait long for its guard, and goes on without it."""
