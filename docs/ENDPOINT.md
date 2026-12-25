@@ -19,6 +19,7 @@ targets, the policy file and how to recover.
 - [Safety rules for your PC](#safety-rules-for-your-pc)
 - [Speed targets](#speed-targets)
 - [How it fits together](#how-it-fits-together)
+- [Ready-made policies](#ready-made-policies)
 - [The policy file](#the-policy-file)
 - [Commands](#commands)
 - [Testing without a real PC](#testing-without-a-real-pc)
@@ -82,7 +83,8 @@ Prohori adds to Windows Security; it does not replace it.
 Six sectors. **N**: Prohori detects and contains. **W**: a Windows feature Prohori turns on and
 keeps checked. **D**: Prohori detects, you decide. **P**: partial, with the limit stated.
 **X**: left out, with the reason under [What is left out](#what-is-left-out). Prohori contains only what your [policy](#the-policy-file)
-tells it to; without one it reports.
+tells it to; without one it reports. Every **N** below is contained under the level `protect` of the [ready-made policies](#ready-made-policies), or by the
+agent guard, which needs none; a test holds the table against both.
 
 | Code | Threat | Planned for | Coverage |
 | --- | --- | --- | --- |
@@ -120,7 +122,7 @@ tells it to; without one it reports.
 | S4.3 | Poisoned models, unsafe deserialization | v1.1.0 (Prohori's own models), v1.5.0 (any model file: `prohori model scan`) | D |
 | S4.4 | Hijacked browser extensions | v1.5.0 (`prohori extensions check`) | D, N; X extension storage isolation |
 | S5.1 | Cookie and sign-in token theft | v1.7.0 | N (on the first read, not before) |
-| S5.2 | ARP, DNS and rogue Wi-Fi interception | v1.7.0 | N, W; X TLS-downgrade blocking |
+| S5.2 | ARP, DNS and rogue Wi-Fi interception | v1.7.0 | D, W: asks whether to cut the PC off; X TLS-downgrade blocking |
 | S5.3 | Attacks spreading from other devices on the network | v1.7.0 | N, W |
 | S5.4 | Stolen API keys and cloud quota | v1.4.0, v1.7.0 | P; X per-key spend for every app |
 | S6.1 | Malicious USB devices posing as keyboards | v1.7.0 | N; X typing-speed detection |
@@ -248,6 +250,39 @@ sensors -> Event -> rules and detectors -> Alert -> policy decision -> response 
 - **The audit log** is append-only and hash-chained, so a gap or an edit shows.
 - **The service** runs elevated; the command line and the apps talk to it and never act on the
   system themselves.
+
+## Ready-made policies
+
+You do not have to write a policy. Three levels are ready:
+
+| Level | What Prohori does |
+| --- | --- |
+| `watch` | Tells you and changes nothing. This is what the service does without a policy too. |
+| `ask` | Wants to act and [waits for your answer](#answering-a-question). The program in question runs on meanwhile. |
+| `protect` | Acts at once and tells you. Everything it does can be undone; where honest programs do the same, it asks. |
+
+```powershell
+prohori policy init --level ask       # asks you, then for administrator rights, and puts it into force
+prohori policy show                   # what is in force, in plain words
+prohori policy init --level protect -o policy.yml   # only write it to a file, to look at or change
+```
+
+```text
+Level protect. Prohori acts at once and tells you. Everything it does can be undone; where honest programs do the same, it asks.
+several-signs: Several different signs of an attack belong together
+    Prohori will freeze the program and cut the program off the network.
+...
+```
+
+- **Begin with `watch`,** look at `prohori story list` and `prohori summary` for some days, then go up. The three differ in their modes only, so you see
+  beforehand what `protect` would have done.
+- **`protect` can stop an honest program,** most likely a downloaded one without a signature, or an administrator's own scripts. It stands still until
+  `prohori respond undo ID`; the [window](#messages-on-your-screen) says so. An `allow` entry keeps it from happening again.
+- **The policy before it is kept** beside it as `policy.before-<time>.yml`. A policy you wrote by hand is only put aside with `--replace`. If you add folders,
+  exceptions or limits to a level, it stays that level.
+- **Only the name of the level crosses the administrator prompt.** The text comes from the installed service, so no program of the user can slip in another one.
+- **An AI agent is refused** `policy init` by the [guard](#ai-agent-guard).
+- `prohori drill pc` says under which level it ran.
 
 ## The policy file
 

@@ -9,7 +9,7 @@ service will use and prints the result.
 import json
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from pydantic import ValidationError
@@ -30,10 +30,12 @@ from prohori.endpoint.policy import (
     load_policy,
     policy_warnings,
 )
+from prohori.endpoint.policy.templates import WHAT, Level, describe, document, level_of
 from prohori.endpoint.service import admin
+from prohori.endpoint.service.core import OWN_POLICY
 from prohori.parsers import sanitize
 from prohori.rules import builtin_rules_dir, load_rules
-from prohori.schema import Alert
+from prohori.schema import Alert, Severity
 
 MAX_INPUT_BYTES = 32 * 1024 * 1024
 
@@ -56,6 +58,11 @@ def _rules_naming_a_process() -> set[str]:
         if rule.meta.names_process
         or (rule.aggregate is not None and "process.pid" in rule.aggregate.group_by)
     }
+
+
+def _known() -> dict[str, tuple[str, Severity]]:
+    rules = [r.rule for r in load_rules([builtin_rules_dir()]) if r.rule is not None]
+    return {r.id: (r.meta.title, r.meta.severity) for r in rules}
 
 
 def _builtin_rule_ids() -> set[str]:
@@ -178,6 +185,104 @@ def _print(console: Console, alert: Alert, decision: Decision) -> None:
         console.print(
             Text(f"  also matched, not used: {', '.join(decision.also_matched)} (first match wins)")
         )
+
+
+LevelOption = Annotated[
+    Level,
+    typer.Option(
+        "--level",
+        "-l",
+        help="watch: only tell. ask: ask before acting. protect: act at once, with an undo.",
+    ),
+]
+
+
+@policy_app.command("init")
+def init_command(
+    level: LevelOption,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Only write the policy to this new file."),
+    ] = None,
+    replace: Annotated[
+        bool, typer.Option("--replace", help="Also put aside a policy you wrote by hand.")
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask.")] = False,
+) -> None:
+    """Put a ready-made policy into force, without writing one. The policy before it is kept beside
+    it. Asks first, then for administrator rights; `policy show` tells what is in force."""
+    if output is not None:
+        try:
+            with output.open("x", encoding="utf-8", newline="\n") as file:
+                file.write(document(level))
+        except FileExistsError:
+            raise typer.BadParameter(f"{output} exists", param_hint="--output") from None
+        typer.echo(f"Wrote {output}. Nothing is in force yet.")
+        return
+    client = service_cli.connect_service()
+    if client is None:
+        typer.echo(f"error: {service_cli.NOT_RUNNING}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_DOWN)
+    typer.echo(f"Level {level.value}: {WHAT[level]}")
+    if level is Level.PROTECT:
+        typer.echo(
+            "A program that is frozen by mistake stands still until you let it go; a window says "
+            "how. Watch for some days with --level watch or ask first."
+        )
+    if not yes and not typer.confirm("Put this policy into force?"):
+        typer.echo("Nothing was changed.")
+        return
+    if not replace:
+        _refuse_own(client.send("policy").result)
+    executable = service_cli.installed_executable()
+    arguments = admin.admin_arguments("policy-level", level=level.value, replace=replace)
+    code = service_cli.run_admin(executable, arguments)
+    if code != admin.AdminExit.OK:
+        typer.echo(f"error: {admin.message(code)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    typer.echo(f"The service follows the level {level.value} now. See: prohori policy show")
+
+
+def _refuse_own(now: object) -> None:
+    """Say before the prompt what the service would refuse behind it."""
+    if isinstance(now, dict) and now.get("file") and now.get("level") is None:
+        typer.echo(f"error: {OWN_POLICY}", err=True)
+        raise typer.Exit(ExitCode.USAGE)
+
+
+@policy_app.command("show")
+def show_command(
+    file: Annotated[
+        Path | None,
+        typer.Argument(metavar="[FILE]", help="A policy file; without it, what is in force."),
+    ] = None,
+    output: FormatOption = OutputFormat.TABLE,
+) -> None:
+    """Tell in plain words what Prohori does about which alerts."""
+    if file is not None:
+        policy = _load(file, "FILE")
+        level = level_of(policy)
+        found: dict[str, Any] = {
+            "level": level.value if level is not None else None,
+            "mode": policy.mode.value,
+            "file": True,
+            "words": describe(policy, _known()),
+        }
+    else:
+        client = service_cli.connect_service()
+        answer = client.send("policy") if client is not None else None
+        if answer is None or not answer.ok:
+            reason = answer.message if answer is not None else service_cli.NOT_RUNNING
+            typer.echo(f"error: {sanitize(reason)}", err=True)
+            raise typer.Exit(ExitCode.SERVICE_DOWN)
+        found = dict(answer.result)
+    if output is OutputFormat.JSON:
+        typer.echo(json.dumps(found, indent=2))
+        return
+    if not found["file"]:
+        typer.echo("There is no policy file yet: prohori policy init --level watch|ask|protect\n")
+    for line in found["words"]:
+        typer.echo(sanitize(str(line)))
 
 
 @policy_app.command("explain")

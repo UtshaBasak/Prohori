@@ -202,7 +202,8 @@ def status_command(
         typer.echo(json.dumps({"running": True, **status}, indent=2))
         return
     typer.echo("The Prohori service is running.")
-    typer.echo(_line("mode", status.get("mode")))
+    level = status.get("level")
+    typer.echo(_line("mode", f"{status.get('mode')}{f' (level {level})' if level else ''}"))
     typer.echo(_line("running since", status.get("started")))
     typer.echo(_line("actions in effect", status.get("in_effect")))
     waiting = status.get("proposals")

@@ -143,6 +143,21 @@ def test_the_drills_of_a_user_are_alerted_in_time() -> None:
     assert not list(Path("/dev/shm").glob("prohori-drill-*"))  # noqa: S108  # NOSONAR - only looked at
 
 
+def test_the_ready_made_policy_protects_as_written() -> None:
+    """Step 81a: one command, then the same drills; what looks like a miner is stopped."""
+    _run("sudo", "-u", USER, PROHORI, "policy", "init", "--level", "protect", "--yes", ok=False)
+    _run(PROHORI, "policy", "init", "--level", "protect", "--yes")
+    try:
+        assert "Level protect." in _run("sudo", "-u", USER, PROHORI, "policy", "show")
+        said = _run("sudo", "-u", USER, PROHORI, "drill", "pc")
+        assert "Under the level protect" in said
+        assert "suspend_process" in said
+        _run(PROHORI, "respond", "release", "--all")
+    finally:
+        LINUX_LAYOUT.policy_file.unlink()
+        _run(PROHORI, "policy", "reload")
+
+
 def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
     LINUX_LAYOUT.policy_file.write_text(POLICY, encoding="utf-8")
     _run("systemctl", "restart", UNIT)

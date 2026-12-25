@@ -21,6 +21,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori simulate SCENARIO`](#prohori-simulate) | Write a labelled attack scenario |
 | [`prohori score FLOWS --model NAME`](#prohori-score) | Score a CSV of network flows with a saved model (`ml` extra) |
 | [`prohori pipeline ...`](#prohori-pipeline) | The streaming pipeline: `replay` / `tail` in lite mode (DuckDB) or into the Docker stack, `up` / `status` / `down` for the stack, `run` for one stage (`pipeline` extra) |
+| [`prohori policy init` / `show`](#prohori-policy) | Put a ready-made policy into force; tell in plain words what is in force |
 | [`prohori policy validate` / `explain` / `reload`](#prohori-policy) | Check an endpoint policy file, show what it would decide for alerts, and let the service read it again |
 | [`prohori audit verify` / `show`](#prohori-audit) | Check the endpoint audit log and show its records |
 | [`prohori respond list` / `waiting` / `approve` / `decline` / `undo` / `release` / `reset-limit` / `recovery-script`](#prohori-respond) | Show what the endpoint response engine did, answer what it asks, undo it, or get the recovery script |
@@ -228,6 +229,8 @@ each incident they build. Exit codes: `0` sent or skipped, `1` a delivery or red
 ```bash
 prohori policy validate FILE
 prohori policy explain ALERTS [--policy FILE] [--alert ID] [-f table|json]
+prohori policy init --level watch|ask|protect [--output FILE] [--replace] [--yes]
+prohori policy show [FILE] [-f table|json]
 prohori policy reload
 ```
 
@@ -238,9 +241,13 @@ which mode, which actions, and why; without `--policy` it uses the built-in poli
 which only observes. Neither acts on anything. Exit codes: `0` valid (warnings such as
 an expired allow entry are printed), `2` an invalid policy or input.
 
+`init` puts a [ready-made policy](ENDPOINT.md#ready-made-policies) into force: it asks you, then for administrator rights. The policy before it is kept;
+one you wrote by hand is only put aside with `--replace`. With `--output` it only writes the file. `show` tells in plain words what is in
+force, or what `FILE` would do. Exit codes: `0` done, `1` the service does not run or refused, `2` invalid usage or a policy of your own.
+
 `reload` lets the running service read its policy file again; it needs administrator rights. A
 file with mistakes is refused and the old policy stays in force. Exit codes: `0` loaded, `1`
-refused, `3` the service does not run. See
+refused, or the service does not run. See
 [ENDPOINT.md](ENDPOINT.md#the-policy-file).
 
 ## `prohori audit`

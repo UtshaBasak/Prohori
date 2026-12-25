@@ -961,6 +961,15 @@ def _prohori(call: Call, out: Result) -> None:
             Check.PROTECTION_OFF,
             f"prohori {' '.join(pair)} is an answer only the user gives",
         )
+    elif pair == ("policy", "init"):
+        output = _option(call.args, ("-o", "--output"))
+        if output:  # only writes a file, and what is put into force is what counts
+            out.path(PathKind.WRITE, [output], "prohori")
+        else:
+            out.deny(
+                Check.PROTECTION_OFF,
+                "prohori policy init decides what Prohori may do; only the user does that",
+            )
     elif pair == ("policy", "reload"):
         out.ask(Check.PROTECTION_OFF, "prohori policy reload puts a changed policy into force")
     elif pair[:1] == ("checkup",) and "--undo" in call.args:

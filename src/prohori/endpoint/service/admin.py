@@ -55,6 +55,7 @@ from typing import Any, Protocol
 
 from prohori.endpoint.extensions.block import find_fix
 from prohori.endpoint.os import ProcessRef
+from prohori.endpoint.policy.templates import Level
 from prohori.endpoint.sensors.sysmon import Plan, SysmonState, plan, trusted_binary
 from prohori.endpoint.service.contain import Contain
 from prohori.endpoint.service.layout import ServiceState, valid_user_sid
@@ -312,6 +313,16 @@ def answer(control: Control, cmd: str, proposal_id: str | None) -> Outcome:
     return _through_service(control, lambda: control.request(cmd, id=proposal_id))
 
 
+def policy_level(control: Control, level: str | None, *, replace: bool) -> Outcome:
+    """Put one of the ready-made policies into force. Only its name crosses the prompt: the text
+    comes from the installed service, never from the user's side."""
+    if level is None:
+        return Outcome(AdminExit.USAGE, ["no level"])
+    return _through_service(
+        control, lambda: control.request("policy_level", level=level, replace=replace)
+    )
+
+
 #: What needs nothing but the right to ask: the action's name -> the service's request.
 SIMPLE = {
     "reset-limit": "reset_breaker",
@@ -340,6 +351,7 @@ ACTIONS = (
     "undo",
     "approve",
     "decline",
+    "policy-level",
     *SIMPLE,
 )
 
@@ -357,6 +369,8 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--what", choices=[c.value for c in Contain])
     parser.add_argument("--process", type=_process, action="append", default=[])
     parser.add_argument("--id")
+    parser.add_argument("--level", choices=[level.value for level in Level])
+    parser.add_argument("--replace", action="store_true")
     args = parser.parse_args(list(argv))
     if (args.action == "install") != (args.source is not None):
         parser.error("--source is for install, and install needs it")
@@ -394,6 +408,8 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = undo_action(control, args.id)
         elif args.action in {"approve", "decline"}:
             outcome = answer(control, args.action, args.id)
+        elif args.action == "policy-level":
+            outcome = policy_level(control, args.level, replace=args.replace)
         elif args.action in SIMPLE:
             wanted = SIMPLE[args.action]
             outcome = _through_service(control, lambda: control.request(wanted))
@@ -419,6 +435,8 @@ def admin_arguments(
     what: str | None = None,
     processes: Sequence[ProcessRef] = (),
     action_id: str | None = None,
+    level: str | None = None,
+    replace: bool = False,
 ) -> list[str]:
     """The arguments of ``prohori-service.exe --admin ...`` for one action."""
     args = ["--admin", action]
@@ -440,6 +458,10 @@ def admin_arguments(
         args += ["--process", f"{ref.pid}@{ref.started.isoformat()}"]
     if action_id is not None:
         args += ["--id", action_id]
+    if level is not None:
+        args += ["--level", level]
+    if replace:
+        args.append("--replace")
     return args
 
 

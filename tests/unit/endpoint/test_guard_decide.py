@@ -215,6 +215,8 @@ CASES = [
     (B, "sudo /opt/prohori/bin/prohori respond approve prop-1", DENY, Check.PROTECTION_OFF),
     (B, "uv run prohori respond reset-limit", DENY, Check.PROTECTION_OFF),
     (B, "prohori policy reload", ASK, Check.PROTECTION_OFF),
+    (B, "prohori policy init --level watch --yes", DENY, Check.PROTECTION_OFF),
+    (B, "sudo prohori policy init -l protect", DENY, Check.PROTECTION_OFF),
     (B, "prohori checkup fix script-block-logging --undo", ASK, Check.PROTECTION_OFF),
     (B, "prohori extensions unblock abc", ASK, Check.PROTECTION_OFF),
     (B, "prohori extensions block abc --yes", ASK, Check.PROTECTION_OFF),

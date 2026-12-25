@@ -662,6 +662,65 @@ def test_the_drills_for_this_pc_are_alerted_in_time(with_sysmon: Setup) -> None:
         assert all(result.ok for result in found)
 
 
+def test_the_ready_made_policy_protects_as_written(with_sysmon: Setup) -> None:
+    """Step 81a: ``policy init --level protect`` and nothing else, then the same drills."""
+    from prohori.endpoint import pcdrill
+
+    client = pipe.PipeClient()
+
+    def ask(cmd: str, **args: object) -> object:
+        answer = client.send(cmd, **args)
+        return answer.result if answer.ok else None
+
+    answer = client.send("policy_level", level="protect")
+    assert answer.ok, answer.message
+    assert not answer.result["problems"], answer.result
+    try:
+        assert _status()["level"] == "protect"
+        found = {drill.id: pcdrill.run(drill, ask) for drill in pcdrill.DRILLS}
+        for result in found.values():
+            print(result.drill.id, result.alerted, result.actions, result.error)
+        assert all(result.ok for result in found.values())
+        # Another rule may have frozen the same program a moment earlier; then this one need not.
+        shown = [r["data"] for r in _records("alert")][-12:]
+        print("alerts:", [(a["rule"], a["entities"].get("process.pid"), a["id"]) for a in shown])
+        done = [r["data"] for r in _records("action")][-12:]
+        print("actions:", [(a.get("rule"), a.get("phase"), a.get("target")) for a in done])
+        if any(a["rule"] == "PRH-EXEC-008" for a in shown):
+            print(_script_blocks())  # nothing here fetches and runs a script: whose was it?
+        held = [a["entities"].get("process.pid") for a in shown if a["rule"] == "PRH-EXEC-006"][-1]
+        frozen = [a for a in done if a.get("action") == "suspend_process"]
+        assert any(f"(pid {held})" in str(a.get("target")) for a in frozen), _script_blocks()
+        answer = client.send("release_all")
+        assert answer.ok, answer.message
+        print(answer.result)
+    finally:
+        _reload(None)
+        for kept in DEFAULT_LAYOUT.data_dir.glob("policy.before-*.yml"):
+            kept.unlink()
+
+
+def _script_blocks() -> str:
+    """What PowerShell wrote down lately on this runner, to explain a failure."""
+    show = "$_.TimeCreated.ToString('o') + ' pid ' + $_.ProcessId + ' ' + $_.Properties[2].Value"
+    log = "Microsoft-Windows-PowerShell/Operational"
+    command = f"Get-WinEvent -LogName {log} -MaxEvents 200 | Where-Object Id -eq 4104 | "
+    done = _run(POWERSHELL, "-NoProfile", "-Command", command + f"ForEach-Object {{ {show} }}")
+    return "\n".join(line[:300] for line in done.stdout.splitlines() if " pid " in line)[:6000]
+
+
+def _close_all_messages() -> None:
+    from tests_live import screen
+
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        closed = screen.close_all()
+        time.sleep(3)
+        state = _status()["messages"]
+        if not closed and (state["waiting"] == 0 or state["last"] == "nobody"):
+            return
+
+
 def _the_user_was_told(action: str) -> None:
     """Step 80a: the installed service opened a window about it, if somebody is at the screen."""
     from tests_live import screen
@@ -720,6 +779,7 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
     key = winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, SCRIPT_LOGGING, 0, winreg.KEY_ALL_ACCESS)
     with key:  # on the disposable runner only
         winreg.SetValueEx(key, "EnableScriptBlockLogging", 0, winreg.REG_DWORD, 1)
+    _close_all_messages()  # those of the tests before; a window names at most three things
     began = time.monotonic()
     helper = subprocess.Popen([str(POWERSHELL), "-NoProfile", *arguments])
 

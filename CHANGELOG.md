@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The service sends messages** (ADR-0155) to a signed webhook, Slack or by mail, once an administrator [set it up](docs/NOTIFY.md#from-the-service-on-your-pc).
   `prohori service test-message` tries every way. New settings: `PROHORI_NOTIFY_CA_FILE` and `PROHORI_NOTIFY_LABEL`.
 - **Your week in five lines** (ADR-0156): `prohori summary`, and once a week as a message: alerts, what Prohori did, what waits for you, and your settings.
+- **Ready-made policies** (ADR-0157): `prohori policy init --level watch|ask|protect` puts one into force without writing anything, and `prohori policy show` tells a
+  policy in plain words. `prohori drill pc` and `prohori service status` say under which level Prohori runs.
 - `prohori help-me` names a place to report to in Australia, Canada, India, Pakistan, Singapore, the United Kingdom and the United States, besides Bangladesh.
 
 ### Changed
@@ -21,6 +23,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Faster** (ADR-0153): a command loads only its own code, so `prohori --version` takes a fifth of the time and most others about half. The rules
   are asked only about events of a kind they can match, so `prohori incidents` reads logs about twice as fast as 1.8.0. The alerts are the same.
 - `prohori explain` and `ask` read the rules once instead of again for every question.
+
+### Fixed
+
+- **PRH-EXEC-008 spoke at every start of PowerShell** when script block logging was on and PowerShell 7 installed: its own module holds a list of commands with `Invoke-Expression` and
+  `Invoke-WebRequest` in one line. Found by the live tests with a policy that freezes; since 1.6.0.
 
 ## [1.8.0] - 2026-12-24
 
