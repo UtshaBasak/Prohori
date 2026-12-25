@@ -1745,6 +1745,29 @@ def test_a_program_that_takes_orders_is_told(with_sysmon: Setup, tmp_path: Path)
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def test_a_program_that_waits_for_calls_is_told(with_sysmon: Setup) -> None:
+    """Step 86b, through the installed service, and what ``prohori connections`` says of it."""
+    folder = Path.home() / f"prohori-waits-{os.getpid()}"
+    program, needs = _unsigned_program(folder)
+    time.sleep(25)  # the baseline
+    wait = "import socket, time; s = socket.create_server(('0.0.0.0', 47811)); time.sleep(90)"
+    began = time.monotonic()
+    helper = subprocess.Popen([program, "-c", wait], env=needs)
+    try:
+        _wait_for(
+            lambda: _new_alerts("PRH-NET-004", "process.executable", str(program)), seconds=60
+        )
+        measured("waits", time.monotonic() - began)
+        prohori = Path(sys.executable).with_name("prohori.exe")
+        rows = json.loads(_run(prohori, "connections", "-f", "json").stdout)
+        (mine,) = [r for r in rows if r["program"].casefold() == str(program).casefold()]
+        assert (mine["open_ports"], mine["signature"]) == ([47811], "broken signature")
+    finally:
+        helper.kill()
+        helper.wait(timeout=30)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def _apply(setup: Setup, text: str, folder: Path) -> None:
     file = folder / "settings.xml"
     file.write_text(text, encoding="utf-8")

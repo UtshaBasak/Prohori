@@ -65,6 +65,7 @@ KINDS = frozenset(
         "shadows",
         "remote_access",
         "startup",
+        "listeners",
         "senses",
         "network",
         "boot",

@@ -3026,7 +3026,19 @@ knows about the network (step 71a, ADR-0133). It sends nothing and asks nobody:
 - **PRH-LAN-003 (medium):** a certificate authority was added to those your PC trusts. Whoever holds its key can pretend to be any
   website. Those that Windows itself brings along do not count.
 
+From 1.10 (ADR-0168) also:
+
+- **PRH-LAN-004 (low):** you joined a Wi-Fi without a password, told once for each name.
+- **PRH-LAN-005 (low):** an authority that had been added is gone again. And PRH-LAN-003 names the program that added one, if Sysmon saw it.
+
 Prohori alerts and does not cut the connection: at home a replaced router would then leave you without internet.
+
+**Who talks to whom** (from 1.10). `prohori connections` lists by program the addresses it is connected to now, the ports it waits at, and whether it is signed. Addresses on the lists
+of `prohori intel update` stand first and are marked. It reads only and sends nothing.
+
+- **PRH-NET-004 (medium):** a program nobody vouches for begins to wait for calls from the network, or a program of Windows does that runs what somebody else wrote. The service looks every 20
+  seconds; what waited at its first look is the baseline. A port that only this PC can reach does not count.
+- **PRH-SPREAD-008 (medium, needs Sysmon):** another computer opened a hundred connections within two minutes to one program of this PC, and the firewall let them through.
 
 **Refusing neighbours** (step 71b, ADR-0134). An infected device at home or a stranger in a cafe tries the doors Windows keeps for file
 sharing, Remote Desktop, SSH and remote administration. `prohori neighbours refuse` closes them to the local network with one firewall

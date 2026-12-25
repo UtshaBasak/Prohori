@@ -64,6 +64,7 @@ from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Journal, Verify
+from prohori.endpoint.connections import Row
 from prohori.endpoint.decoys import FIX_ID as DECOY_FIX
 from prohori.endpoint.decoys import Kind as DecoyKind
 from prohori.endpoint.devices import DeviceState
@@ -102,6 +103,7 @@ from prohori.endpoint.service import (
     downloads,
     driverwatch,
     extensionwatch,
+    listenwatch,
     netwatch,
     remotewatch,
     selfwatch,
@@ -125,6 +127,7 @@ from prohori.endpoint.service.drivewatch import DriveReader, DriveWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.keywatch import KeyWatch
+from prohori.endpoint.service.listenwatch import ListenWatch
 from prohori.endpoint.service.listwatch import ListWatch
 from prohori.endpoint.service.loadwatch import LoadWatch
 from prohori.endpoint.service.looks import BusyError as LookBusyError
@@ -234,6 +237,7 @@ AnyLooks = (
     | QuotaWatch
     | SenseWatch
     | NetWatch
+    | ListenWatch
     | BootWatch
     | DriverWatch
     | DeviceWatch
@@ -285,6 +289,7 @@ class ServiceCore:
         written: Callable[[], Mapping[str, int]] = dict,
         keyboard: KeySource | None = None,
         blocklists: Callable[[], Path | None] | None = None,
+        listeners: Callable[[], list[Row]] | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -482,6 +487,15 @@ class ServiceCore:
                 network, self._record_network, self.feed, self.lock, machine.now
             )
             self.net_watch.load(read_records(audit.directory))
+        #: Programs that begin to wait for calls (step 86b); ``None`` turns it off.
+        self.listen_watch: ListenWatch | None = None
+        if listeners is not None:
+            self.listen_watch = ListenWatch(
+                listeners, self._record_listeners, self.feed, self.lock, machine.now
+            )
+            if startup_signature is not None:
+                self.listen_watch.signature = startup_signature
+            self.listen_watch.load(read_records(audit.directory))
         #: Who uses the camera and microphone (step 70); ``None`` turns it off.
         self.sense_watch: SenseWatch | None = None
         if senses is not None:
@@ -597,6 +611,9 @@ class ServiceCore:
     def _record_self(self, data: dict[str, Any]) -> str:
         return self.audit.append(selfwatch.RECORD_KIND, data).time
 
+    def _record_listeners(self, data: dict[str, Any]) -> str:
+        return self.audit.append(listenwatch.RECORD_KIND, data).time
+
     def _record_remote(self, data: dict[str, Any]) -> str:
         return self.audit.append(remotewatch.RECORD_KIND, data).time
 
@@ -639,6 +656,7 @@ class ServiceCore:
             self.quota_watch,
             self.sense_watch,
             self.net_watch,
+            self.listen_watch,
             self.boot_watch,
             self.driver_watch,
             self.device_watch,
@@ -775,6 +793,8 @@ class ServiceCore:
             self.sense_watch.tick(now)
         if self.net_watch is not None:
             self.net_watch.tick(now)
+        if self.listen_watch is not None:
+            self.listen_watch.tick(now)
         if self.boot_watch is not None:
             self.boot_watch.tick(now)
         if self.driver_watch is not None:
@@ -885,6 +905,8 @@ class ServiceCore:
             events = self.list_watch.feed(events)
         self.stories.observe(events)
         self.scramble_watch.observe(events)
+        if self.net_watch is not None:
+            self.net_watch.observe(events)
         alerted = False
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):

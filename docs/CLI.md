@@ -43,6 +43,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori downloads check FILE` / `list`](#prohori-downloads) | Where a file came from and whether it is signed; the unsigned downloads that were started |
 | [`prohori decoys place` / `list` / `refresh` / `remove`](#prohori-decoys) | Hidden decoy files and false passwords that give an attacker away |
 | [`prohori neighbours refuse` / `allow` / `status`](#prohori-neighbours) | Refuse unasked connections from your local network |
+| [`prohori connections`](#prohori-connections) | Who talks to whom, by program (read-only) |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list` / `disable` / `restore`](#prohori-startup) | What starts by itself, what is new; switch one off, and put it back |
@@ -161,7 +162,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 150 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 154 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -753,6 +754,17 @@ prohori senses [-f table|json]
 Which programs used your camera and microphone last, those that use one right now first. It reads the notes that Windows keeps for its
 privacy settings, needs no service and no administrator rights, opens neither device and records nothing. Exit code 0.
 See [ENDPOINT.md](ENDPOINT.md#camera-and-microphone).
+
+## `prohori connections`
+
+```bash
+prohori connections            # programs that are connected, or that others can reach
+prohori connections --all      # also those only this PC can reach
+prohori connections -f json
+```
+
+For each program: whether it is signed, the ports it waits at, and the addresses it is connected to now. An address on one of the lists of `prohori intel update` stands first and
+is marked. Without administrator rights some programs of other users cannot be named. It reads only and sends nothing.
 
 ## `prohori neighbours`
 

@@ -31,6 +31,7 @@ from prohori.endpoint.audit import AuditLog, FileKeyStore
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
 from prohori.endpoint.checkup.fixes import Hardener, Verify
+from prohori.endpoint.connections import Row
 from prohori.endpoint.decoys import Kind as DecoyKind
 from prohori.endpoint.devices import DeviceState
 from prohori.endpoint.drivers import Driver
@@ -244,6 +245,7 @@ def open_core(
     written: Callable[[], Mapping[str, int]] = dict,
     keyboard: KeySource | None = None,
     blocklists: Callable[[], Path | None] | None = None,
+    listeners: Callable[[], list[Row]] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -293,6 +295,7 @@ def open_core(
             written=written,
             keyboard=keyboard,
             blocklists=blocklists,
+            listeners=listeners,
             notify_file=layout.notify_file,
         )
     except BaseException:

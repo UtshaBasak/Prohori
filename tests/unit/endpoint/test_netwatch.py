@@ -83,11 +83,11 @@ def test_a_known_wifi_without_its_password_is_alerted_once_for_a_stay(rig: Rig) 
     rig.start()
     rig.look(wifi=Wifi("Home", 0))
     rig.look()
-    rig.look(wifi=Wifi("Cafe", 0))  # never seen better: nothing to say
-    assert rig.alerts() == ["PRH-LAN-002"]
+    rig.look(wifi=Wifi("Cafe", 0))  # never seen better: only that it is open
+    assert rig.alerts() == ["PRH-LAN-002", "PRH-LAN-004"]
     rig.look(wifi=Wifi("Home", 4))
     rig.look(wifi=Wifi("Home", 3))
-    assert rig.alerts() == ["PRH-LAN-002"] * 2
+    assert rig.alerts() == ["PRH-LAN-002", "PRH-LAN-004", "PRH-LAN-002"]
 
 
 def test_an_added_authority_is_alerted_and_remembered(rig: Rig) -> None:
@@ -98,7 +98,7 @@ def test_an_added_authority_is_alerted_and_remembered(rig: Rig) -> None:
     rig.look(authorities=None)  # could not be read
     rig.look(authorities={"AA": "Company"})
     rig.look(authorities={"AA": "Company", "BB": "Not nice"})
-    assert rig.alerts() == ["PRH-LAN-003"] * 2
+    assert rig.alerts() == ["PRH-LAN-003", "PRH-LAN-005", "PRH-LAN-003"]
 
 
 def test_the_name_in_a_certificate() -> None:

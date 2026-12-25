@@ -11,6 +11,7 @@ description: >-
 author: Prohori
 tags: [attack.defense_impairment, attack.t1553.004]
 logsource: {category: admin}
+names_process: true
 detection:
   seen:
     event.action: prohori.trust.authority_added
