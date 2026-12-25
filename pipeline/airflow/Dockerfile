@@ -23,10 +23,11 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /tmp/prohori-src
 COPY pyproject.toml uv.lock README.md LICENSE CHANGELOG.md ./
 COPY src ./src
+COPY scripts/install_dbt.sh ./scripts/install_dbt.sh
 # The pipeline extra (Kafka, PostgreSQL), the ml extra (nightly evaluation) and dbt.
-# Wheels only: no dependency runs code of its own while it is installed. Prohori is built here.
-RUN uv sync --frozen --no-dev --extra pipeline --extra ml --group dbt --no-build \
-        --no-install-project --python /usr/local/bin/python \
+# Wheels only, but for dbt's parser (see the script). Prohori is built here.
+RUN sh scripts/install_dbt.sh --frozen --no-dev --extra pipeline --extra ml \
+        --python /usr/local/bin/python \
     && uv build --quiet --wheel --out-dir /tmp/wheel --python /usr/local/bin/python \
     && uv pip install --python /opt/prohori/bin/python --no-build --no-deps /tmp/wheel/*.whl \
     && rm -rf /tmp/prohori-src /tmp/wheel /root/.cache \
