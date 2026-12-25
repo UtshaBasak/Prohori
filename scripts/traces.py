@@ -111,7 +111,8 @@ def _linux() -> dict[str, list[str]]:
         ],
         "tracing": _names("/sys/kernel/tracing/instances"),
         "control groups": _names("/sys/fs/cgroup"),
-        "firewall of Linux": _says("nft", "list", "ruleset"),
+        # -s: without the counters of packets, which rise by themselves.
+        "firewall of Linux": _says("nft", "-s", "list", "ruleset"),
     }
 
 
