@@ -413,3 +413,41 @@ def test_the_agent_is_asked_about_fixes_and_cannot_undo_them(project: Path) -> N
     assert look.verdict is Verdict.ALLOW
     for allowed in ("prohori agents fix --list", "prohori agents fix", "prohori agents check"):
         assert check_command(allowed, Shell.BASH, env).verdict is Verdict.ALLOW
+
+
+# ---------------------------------------------------------------- files too large to read whole
+
+
+def test_a_file_too_large_to_read_whole_is_told_and_never_approved(
+    home: Path, project: Path
+) -> None:
+    store = IntegrityStore(project.parent / "state", home=str(home))
+    path = project / "CLAUDE.md"
+    path.write_bytes(b"x" * agentfiles.MAX_BYTES + b"first")
+    assert store.accept([str(path)]) == []
+    assert store.approved_copy(str(path)) is None
+    assert store.state(str(path)).problems.too_big
+    store.approve(str(path), path.read_bytes(), "accepted")
+    with pytest.raises(LookupError):
+        store.restore(str(path), lambda _: None)
+    assert path.read_bytes().endswith(b"first")
+
+
+def test_a_change_after_the_limit_is_raised_again(home: Path, project: Path) -> None:
+    store = IntegrityStore(project.parent / "state", home=str(home))
+    path = project / "CLAUDE.md"
+    path.write_bytes(b"small\n")
+    store.accept([str(path)])
+    path.write_bytes(b"x" * agentfiles.MAX_BYTES)
+    assert [s.path for s in store.to_raise()] == [store.key(str(path))]
+    path.write_bytes(b"x" * agentfiles.MAX_BYTES + b" more")
+    assert [s.path for s in store.to_raise()] == [store.key(str(path))]
+    assert store.to_raise() == []
+
+
+def test_a_write_that_leaves_a_file_too_large_is_asked_about(project: Path) -> None:
+    env = Environment.from_os(cwd=str(project))
+    content = "x" * (agentfiles.MAX_BYTES + 1)
+    found = _check("Write", {"file_path": str(project / "CLAUDE.md"), "content": content}, env)
+    assert found.approve is None
+    assert [f.verdict for f in found.findings] == [Verdict.ASK]

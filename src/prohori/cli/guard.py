@@ -950,6 +950,10 @@ def integrity_cmd(
             raise typer.Exit(ExitCode.GUARD_REFUSED)
         for path in store.accept(chosen):
             typer.echo(f"approved  {sanitize(path)}")
+        asked = None if chosen is None else {store.key(p) for p in chosen}
+        for state in store.states():
+            if state.problems.too_big and (asked is None or store.key(state.path) in asked):
+                typer.echo(f"not approved  {sanitize(state.path)}: {state.problems.words()}")
         return
     states = store.states()
     if output_format is OutputFormat.JSON:
