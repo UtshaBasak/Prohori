@@ -395,14 +395,21 @@ Defender and Windows Security (MsMpEng, NisSrv, MpDefenderCoreService, MpCmdRun,
 SecurityHealthService, SecurityHealthSystray, smartscreen); process ids 0 and 4; and anything
 under `C:\Program Files\Prohori\`.
 
-Only from Windows' own folder: Sysmon, WUDFHost, audiodg, sihost, ctfmon, LogonUI, userinit, lsm, conhost,
-spoolsv, WmiPrvSE, TrustedInstaller and TiWorker. While one of them stands still, the PC or a good part
-of it does too: every program that starts waits for Sysmon.
+**Everything else in Windows' own folder is left alone too,** whatever it is called, except programs that
+run what somebody else wrote (PowerShell, the command prompt, script hosts) and the tools for
+administration that attackers use as well. Up to 1.11 only the list above counted, and at the level
+`protect` Prohori froze Sysmon, for which every program that starts waits: the whole PC stood still.
 
-Matching by name is deliberately cautious: a program that copies a protected name, such as an
-`svchost.exe` in a user folder, is also left alone by the response engine. It still raises its
-alerts, and detecting such look-alikes is a detection rule's job. The opposite mistake,
-suspending the real `lsass.exe`, would break Windows.
+A name counts where Windows keeps such a program, or where the place is not known. An `svchost.exe` in a
+user folder is no part of Windows and can be held like any other program.
+
+**Two more safeguards, for what no list can know** (ADR-0190):
+
+- **Every freeze is tried out.** A small program has to start and end within 8 seconds afterwards. If it
+  does not, the PC is waiting for what was frozen: it is let go at once, the audit log says so, and it is
+  not frozen again until the service restarts.
+- **A signed program that runs as a service of Windows,** such as another antivirus, a backup or a VPN, is
+  never frozen by itself, only after you said yes.
 
 ## Commands
 
@@ -3916,8 +3923,8 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 - Questions (`ask`) are kept in memory, so a restart of the service drops them.
 - Prohori's containment reacts after an event, not before it; up-front blocking comes from the
   Windows features it turns on.
-- The never-touch list matches by name, so malware that copies a protected name is left alone
-  by the response engine (it still raises alerts).
+- Malware that works inside a program of Windows, or as a signed service, is told but not frozen by itself
+  ([why](#the-never-touch-list)).
 - An attacker with administrator rights can stop Prohori; the audit log makes that visible but
   does not prevent it.
 - Run from an ordinary prompt, `prohori checkup` needs an administrator prompt to read a few

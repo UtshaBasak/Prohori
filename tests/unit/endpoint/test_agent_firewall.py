@@ -324,6 +324,7 @@ def test_the_status_lists_the_rules(rig: Rig) -> None:
 
 def test_nothing_is_asked_of_the_firewall_without_an_allowlist_agent(tmp_path: Path) -> None:
     rig = Rig(tmp_path, "version: 1\n")
+    rig.machine.calls.clear()  # at its start the service looks for blocks left over, once
     try:
         rig.machine.start_process(CODEX, folder=SHOP, command_line="codex")
         rig.step()

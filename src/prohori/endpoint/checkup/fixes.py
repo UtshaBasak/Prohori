@@ -661,10 +661,14 @@ class Fixer:
                 fix.id, Outcome.NOTHING_TO_UNDO, "Prohori has no change of this in effect"
             )
         self._write({"phase": "undo_intent", "action": action.id, "fix": fix.id})
-        failed = []
+        failed, newer = [], []
         for change in reversed(action.changes):
             setting = _setting_of(change)
             try:
+                now = self.hardener.read(setting)
+                if not setting.matches(now) and not _same(setting, now, change.get("previous")):
+                    newer.append(str(change.get("label") or setting.target))
+                    continue  # somebody set it since; what was there before Prohori is older
                 self.hardener.write(setting, change.get("previous"))
                 now = self.hardener.read(setting)
                 if not _same(setting, now, change.get("previous")):
@@ -676,6 +680,8 @@ class Fixer:
             self._write({"phase": "undo_failed", "action": action.id, "detail": detail})
             return Result(fix.id, Outcome.FAILED, detail, action.id)
         detail = "put back as it was" + ("; restart to finish" if fix.restart else "")
+        if newer:
+            detail += f"; changed by somebody since and left alone: {', '.join(newer)}"
         self._write({"phase": "undone", "action": action.id, "detail": detail})
         return Result(fix.id, Outcome.UNDONE, detail, action.id, fix.restart)
 

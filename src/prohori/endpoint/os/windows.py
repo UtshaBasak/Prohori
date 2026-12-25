@@ -23,6 +23,7 @@ What it uses, all without a shell:
 
 import base64
 import json
+import ntpath
 import os
 import re
 import subprocess
@@ -454,6 +455,12 @@ def _real_owner(path: str) -> str:  # pragma: no cover - Windows only
 class WindowsOS(LocalOS):
     """The PC Prohori runs on. Every argument exists so the unit tests can replace the part that
     would reach the real machine; leave them out to use the real one."""
+
+    nothing_program = (
+        ntpath.join(os.environ.get("SYSTEMROOT", "C:\\Windows"), "System32", "where.exe"),
+        "/q",
+        "where.exe",
+    )
 
     def __init__(
         self,

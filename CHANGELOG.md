@@ -80,7 +80,9 @@ No new detection rules; it stays at 158. To get the fixes of the service on Wind
 - **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
 - `prohori ... | head` on Windows ended in a long error report when the other program stopped reading.
 - **Under the level `protect` Prohori could freeze Sysmon, and with it the whole PC.** Sysmon looks up the names of the addresses others connect to, and the rule for made-up names (PRH-C2-003) took that for malware.
-  Sysmon and other parts of Windows that everything waits for are never touched now, and the rule leaves Sysmon out. Found by an hour of ordinary work on GitHub's machine, which stood still.
+  Found by an hour of ordinary work on GitHub's machine, which stood still. Four things changed (ADR-0190): the rule leaves Sysmon out; in Windows' own folder only script hosts and administration tools can be held;
+  after every freeze Prohori tries whether the PC still starts programs, and lets go at once if not; and a signed service, such as another antivirus, is only frozen after you said yes.
+- **Malware could not be held if it took the name of a part of Windows,** such as `svchost.exe`, wherever it lay. The name protects a program only where Windows keeps it.
 - **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Only the program that deletes stands still now.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.
 - `prohori checkup protect` takes a folder written with `/` as well.

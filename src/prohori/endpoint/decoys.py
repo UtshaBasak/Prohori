@@ -169,6 +169,19 @@ def state(path: Path) -> State:
     return State.INTACT if found == content(path.name) else State.CHANGED
 
 
+def disturbed(path: Path) -> bool:
+    """Whether a file named like a decoy was one: it is changed or gone, while another of its folder
+    still is as :func:`place` wrote it. A name alone says nothing; anybody can put such a file into
+    an archive or a repository, and whoever unpacks it has done nothing."""
+    if state(path) is State.INTACT:
+        return False
+    return any(
+        state(path.with_name(name)) is State.INTACT
+        for name in (*NAMES, *FIRST)
+        if name != path.name
+    )
+
+
 def look(folders: Iterable[Path]) -> list[Decoy]:
     """The decoys of these folders, also those that are missing."""
     found = []

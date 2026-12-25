@@ -170,9 +170,17 @@ def test_two_alerts_about_one_program_hold_it_once(
     now = machine.process(shell.pid)
     assert now is not None
     assert not now.suspended
-    # Once let go, a new alert may hold it again.
+    # Once the user let it go, the same rule only asks; another start is judged anew.
     machine.advance(60)
     core.feed([script(machine.now(), shell.pid)])
     now = machine.process(shell.pid)
     assert now is not None
-    assert now.suspended
+    assert not now.suspended
+    assert len(core.engine.proposals) == 1
+    other = machine.start_process(SHELL)
+    machine.advance(5)
+    machine.take_events()
+    core.feed([script(machine.now(), other.pid)])
+    again = machine.process(other.pid)
+    assert again is not None
+    assert again.suspended
