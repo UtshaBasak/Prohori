@@ -6216,3 +6216,20 @@ their names only. Separately, what a thief takes first are keys and password lis
 
 **Consequences.** Two more commands that answer one question each. Passwords in pictures and PDF files are not found. A thief who sends from an account that was broken into passes all three notes of
 the mail service.
+
+## ADR-0172: Holes in use, not old versions (step 88, part A)
+
+**Context.** Most break-ins use a hole for which there is an update. Programs that tell of every old version are switched off, since something is always old. CISA keeps a free list of the holes that are used
+in real attacks, about 1,900. It names no versions.
+
+**Decision.**
+
+- **CISA's list, with the versions of NIST's database,** which gives out exactly these entries in one answer. Both are public works of the United States. The credit NIST asks for stands in the
+  documents.
+- **One request that says nothing about the PC,** and only with `--update`. A service that is asked about each program would learn what is installed here.
+- **A table of about forty common programs.** Names in Windows' list and in the database differ too much to be matched by a rule: a wrong match would tell people to update what is fine.
+- **Editions are kept apart** (Firefox ESR), and programs built on Chrome are compared by its main number only, since the rest is their own.
+- **Programs without updates are a list of our own,** with the date from their makers. There a hole found tomorrow stays open.
+- **The way to update is a line to copy,** not done by Prohori: an update can break something, and `winget` asks for rights.
+
+**Consequences.** The table and the list of ended programs age and need care with each release. On one developer's PC the first run found four programs, one of them from 2007.

@@ -28,6 +28,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori file check`** (ADR-0170): may I open this file? Looks into archives, disk images, Office files, PDF, OneNote, web pages and shortcuts without opening them.
 - **`prohori mail check`** (ADR-0171): is this mail what it seems? Its real origin, what your mail service noted, its links, its words, and what is in its attachments.
 - **`prohori secrets scan`** (ADR-0171): which files hold keys or passwords in the open. It says where and what, never the value.
+- **`prohori outdated`** (ADR-0172): which installed programs have a hole that attackers use now, or get no updates any more, and how to update them. Nothing about the PC is sent.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 
