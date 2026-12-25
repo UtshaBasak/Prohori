@@ -12,7 +12,7 @@ FROM apache/airflow:slim-3.3.2-python3.13@sha256:881c35bfb1f6b76d233dd402b7228b5
 # The PostgreSQL drivers for Airflow's own database, at the versions in Airflow 3.3.2's
 # constraints file, pinned by hash and installed without dependencies (they have none).
 COPY pipeline/airflow/requirements.txt /tmp/airflow-requirements.txt
-RUN pip install --no-cache-dir --no-deps --require-hashes -r /tmp/airflow-requirements.txt
+RUN pip install --no-cache-dir --no-deps --only-binary :all: --require-hashes -r /tmp/airflow-requirements.txt
 
 USER root
 COPY --from=uv /uv /usr/local/bin/uv
@@ -24,13 +24,16 @@ WORKDIR /tmp/prohori-src
 COPY pyproject.toml uv.lock README.md LICENSE CHANGELOG.md ./
 COPY src ./src
 # The pipeline extra (Kafka, PostgreSQL), the ml extra (nightly evaluation) and dbt.
-RUN uv sync --frozen --no-dev --extra pipeline --extra ml --group dbt --no-editable \
-        --python /usr/local/bin/python \
-    && rm -rf /tmp/prohori-src /root/.cache \
+# Wheels only: no dependency runs code of its own while it is installed. Prohori is built here.
+RUN uv sync --frozen --no-dev --extra pipeline --extra ml --group dbt --no-build \
+        --no-install-project --python /usr/local/bin/python \
+    && uv build --quiet --wheel --out-dir /tmp/wheel --python /usr/local/bin/python \
+    && uv pip install --python /opt/prohori/bin/python --no-build --no-deps /tmp/wheel/*.whl \
+    && rm -rf /tmp/prohori-src /tmp/wheel /root/.cache \
     # Job output and the enrichment cache shared with the incidents stage (uid 10001, group 0).
     && mkdir -p /opt/prohori-output /opt/prohori-cache \
     && chown 10001:0 /opt/prohori-output /opt/prohori-cache \
-    && chmod 2775 /opt/prohori-output /opt/prohori-cache
+    && chmod 2770 /opt/prohori-output /opt/prohori-cache
 
 ENV PATH=$PATH:/opt/prohori/bin
 WORKDIR /opt/airflow

@@ -43,6 +43,9 @@ env:
   # The lock file must match pyproject.toml: a stale uv.lock fails the run instead of shipping.
   UV_LOCKED: "1"
   PYTHONUTF8: "1"
+  # Dependencies are installed from wheels only (--no-build), so none of them runs code of its own
+  # while it is installed. Prohori itself is used from the checkout.
+  PYTHONPATH: ${{ github.workspace }}/src
 
 jobs:
   smoke:
@@ -57,11 +60,11 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --group dbt
+      - run: uv sync --no-build --no-install-project --group dbt
       - name: Smoke test
         env:
           PROHORI_DOCKER_TESTS: "1"
-        run: uv run pytest tests/integration/test_docker_stack.py -v -p no:cacheprovider
+        run: uv run --no-sync --no-build pytest tests/integration/test_docker_stack.py -v -p no:cacheprovider
       - name: Stack logs
         if: failure()
         run: docker compose -p prohori -f pipeline/docker-compose.yml logs --no-color --tail 200
@@ -78,11 +81,11 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync
+      - run: uv sync --no-build --no-install-project
       - name: Run every DAG in the stack
         env:
           PROHORI_DOCKER_TESTS: "1"
-        run: uv run pytest tests/integration/test_airflow_stack.py -v -p no:cacheprovider
+        run: uv run --no-sync --no-build pytest tests/integration/test_airflow_stack.py -v -p no:cacheprovider
       - name: Stack and task logs
         if: failure()
         run: |
