@@ -57,6 +57,16 @@ def _names(text: str, shell: Shell = B) -> list[str]:
         ("npm i -D vitest@latest @types/node@22", ["npm:vitest", "npm:@types/node"]),
         ("npm install ./local github:x/y left@npm:right@1", ["npm:right"]),
         ("npm run build", []),
+        ("cargo add serde@1.0.5 tokio -F full", ["crates:serde", "crates:tokio"]),
+        ("cargo +nightly install ripgrep --locked", ["crates:ripgrep"]),
+        ("cargo binstall just && cargo-binstall bat", ["crates:just", "crates:bat"]),
+        ("cargo add mine --path ../mine", []),
+        ("cargo install --git https://git.example/x y", []),
+        ("cargo build --release", []),
+        ("go get -u github.com/spf13/cobra@v1.8.0 ./...", ["go:github.com/spf13/cobra"]),
+        ("go install golang.org/x/tools/gopls@latest", ["go:golang.org/x/tools/gopls"]),
+        ("go run github.com/a/b@latest c.example/d", ["go:github.com/a/b"]),
+        ("go run ./cmd && go run main.go && go get github.com/a/b@none", []),
         ("pnpm add --filter web zod", ["npm:zod"]),
         ("yarn add react", ["npm:react"]),
         ("yarn install react", []),
@@ -194,6 +204,21 @@ def test_versions() -> None:
     assert [i.version for i in found] == ["1.2", "", "2.0", "3", ""]
     found = classify(parse("npm i a@1.2.3 @s/b@2.0.0-rc.1 c@latest d@^1.0.0 e@1", B)).installs
     assert [i.version for i in found] == ["1.2.3", "2.0.0-rc.1", "", "", ""]
+
+
+def test_versions_of_crates_and_modules() -> None:
+    text = "cargo add a@1.2.3 b@=1.2.3; cargo install c --version 1.2.3; go get d.example/e@v1.2.3"
+    found = {i.name: i.version for i in classify(parse(text, B)).installs}
+    # "a" may become any newer 1.x, so no version is fixed.
+    assert found == {"a": "", "b": "1.2.3", "c": "1.2.3", "d.example/e": "v1.2.3"}
+
+
+def test_online_a_module_that_is_not_found_may_be_private(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(remembered, "ask", lambda *_: PackageInfo(False))
+    settings = replace(GuardSettings(), packages_online=True)
+    for command, verdict in (("go get git.example/team/x", "ask"), ("cargo add madeup", "deny")):
+        (found,) = packages.check("Bash", {"command": command}, settings)
+        assert found.verdict == verdict, found
 
 
 def test_only_shell_commands_are_read() -> None:

@@ -2,10 +2,11 @@
 # Copyright (c) 2026 Utsha Basak
 """Packages known to be malicious, looked up offline (step 57b).
 
-``prohori pkg update`` downloads the public OSV archives for PyPI and npm, keeps only the entries of
-the OpenSSF malicious-packages list (``MAL-...``), and stores names and versions in a small SQLite
-file in ``~/.prohori/guard/supply``, a folder the guard keeps agents out of. Nothing else is
-downloaded and no name is ever sent anywhere: the whole list comes here, and every look-up is local.
+``prohori pkg update`` downloads the public OSV archives for PyPI, npm, crates.io and Go, keeps only
+the entries of the OpenSSF malicious-packages list (``MAL-...``), and stores names and versions in a
+small SQLite file in ``~/.prohori/guard/supply``, a folder the guard keeps agents out of. Nothing
+else is downloaded and no name is ever sent anywhere: the whole list comes here, and every look-up
+is local.
 
 An entry can mean that a package was malicious from the start, or that some versions of an honest
 package were (a stolen account). The two are kept apart, so ``chalk`` is not refused for one bad
@@ -26,11 +27,13 @@ from typing import IO, Any
 import httpx
 
 from prohori.supply.findings import MALICIOUS, WAS_MALICIOUS, Finding, Level
-from prohori.supply.names import Ecosystem, normalise, popular
+from prohori.supply.names import REGISTRY_NAMES, Ecosystem, normalise, popular
 
 URLS = {
     Ecosystem.PYPI: "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip",
     Ecosystem.NPM: "https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip",
+    Ecosystem.CRATES: "https://osv-vulnerabilities.storage.googleapis.com/crates.io/all.zip",
+    Ecosystem.GO: "https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip",
 }
 #: The npm archive was 226 MB and the PyPI one 39 MB on 2026-12-23.
 MAX_DOWNLOAD = 1024 * 1024 * 1024
@@ -80,8 +83,13 @@ class MaliciousList:
         return sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=1.0)
 
     def find(self, name: str, ecosystem: Ecosystem) -> list[Entry]:
-        """The reports about ``name``; none when the list is missing or cannot be read."""
+        """The reports about ``name``; none when the list is missing or cannot be read. A Go path
+        may lead into a module, so its parents are looked up as well."""
         key = normalise(name, ecosystem)
+        if ecosystem is Ecosystem.GO and key.count("/") > 1:
+            parent = self.find(key.rpartition("/")[0], ecosystem)
+            if parent:
+                return parent
         try:
             db = self._open()
             if db is None:
@@ -143,7 +151,6 @@ def read_archive(stream: IO[bytes], ecosystem: Ecosystem) -> Iterator[Entry]:
     Raises:
         ListError: when it is not such an archive.
     """
-    names = {Ecosystem.PYPI: "PyPI", Ecosystem.NPM: "npm"}
     try:
         with zipfile.ZipFile(stream) as archive:
             for member in archive.infolist():
@@ -154,7 +161,7 @@ def read_archive(stream: IO[bytes], ecosystem: Ecosystem) -> Iterator[Entry]:
                 except (ValueError, RecursionError):
                     continue
                 if isinstance(report, dict) and not report.get("withdrawn"):
-                    yield from _entries(report, names[ecosystem])
+                    yield from _entries(report, REGISTRY_NAMES[ecosystem])
     except (zipfile.BadZipFile, OSError, EOFError):
         raise ListError("the archive cannot be read") from None
 
@@ -224,6 +231,7 @@ def check(
 ) -> list[Finding]:
     """What the list says about installing ``name`` (at ``version``, when that is fixed)."""
     entries = known.find(name, ecosystem)
+    version = version.removeprefix("v") if ecosystem is Ecosystem.GO else version
     bad = [e for e in entries if e.whole or (version and version in e.versions)]
     if bad:
         what = "this version" if not bad[0].whole else "it"

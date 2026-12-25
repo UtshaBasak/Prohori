@@ -331,6 +331,8 @@ They were taken from the Google Fonts repository at commit
   compares it with a public list of the most downloaded packages
   ([top-pypi-packages](https://github.com/hugovk/top-pypi-packages)), which states no licence, so
   nothing from it is shipped.
+- **crates.io and Go:** `popular-crates.txt` and `popular-go.txt` are Prohori's own selection, checked on
+  2026-12-25 with `--check-crates` and `--check-go` against crates.io and Go's module proxy.
 
 ## Malicious packages
 

@@ -13,7 +13,9 @@ refused, when that list has been downloaded with ``prohori pkg update``.
 
 With the policy's ``guard.packages.online`` (off by default) the public registry is asked about
 names that are not popular (step 57c): a package that does not exist is refused, since the agent
-made the name up and anyone could register it, and a very new one is asked about.
+made the name up and anyone could register it, and a very new one is asked about, as is one whose
+newest version came from somebody new or was put up by hand for once (step 89a). A Go module that is
+not found is only asked about: it may be a private one.
 """
 
 import time
@@ -99,7 +101,8 @@ def _online(wanted: list[Install]) -> list[Finding]:
                 continue
             for problem in registry.judge(install.name, ecosystem, info, now):
                 if problem.serious:
-                    missing = problem.kind == "not-found" or "quarantined" in problem.reason
+                    missing = problem.kind == "not-found" and ecosystem is not Ecosystem.GO
+                    missing = missing or "quarantined" in problem.reason
                     verdict = Verdict.DENY if missing else Verdict.ASK
                     findings.append(_finding(install, verdict, problem.reason))
     return findings

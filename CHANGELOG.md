@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Rust and Go packages** (ADR-0174): `prohori pkg check -e crates` and `-e go`, `Cargo.lock` and `go.sum` in `pkg lock`, both in the list of malicious packages, and the guard reads `cargo add` and
+  `go get`.
+- **Who published the newest version** (ADR-0174): with `--online` Prohori tells when it came from somebody new, or was put up by hand after versions that were built in public, as after a stolen account.
+
 ## [1.10.0] - 2026-12-25
 
 Seeing more. Prohori now hears what Windows itself writes down about Defender's finds, new accounts, the keyboard and the Run window; it knows where programs go and who waits for calls; and it

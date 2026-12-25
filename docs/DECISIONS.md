@@ -6247,3 +6247,21 @@ in real attacks, about 1,900. It names no versions.
 - **A path whose drive is away is not told as gone.**
 
 **Consequences.** Somebody who changes a watched file and puts it back within a minute is missed. The service cannot say who changed a file that neither Sysmon nor auditing saw.
+
+## ADR-0174: Rust and Go packages, and who published a version (step 89, part A)
+
+**Context.** The guard read only Python's and JavaScript's installers, while agents write Rust and Go as well. And the worst packages of the last years were not made-up names but good ones, whose next
+version was put up with a stolen account.
+
+**Decision.**
+
+- **crates.io and Go like the others:** names, the list of malicious packages, lock files, and the registry with `--online`. The popular names are chosen by hand, since neither registry states a licence
+  for a list of downloads.
+- **In a Go path the owner counts.** Anybody may copy a project, so the same project under another owner is no sign; an owner whose name builds on the real one is.
+- **A Go module that is not found is asked about, not refused:** Go's proxy knows no private ones.
+- **A change of the way it was published is told, not a change as such.** Three versions in a row built in public and then one by hand; or a publisher who never published before. Only for 30 days: a bad
+  version is found within days, and later the note would only tire.
+- **PyPI says who may publish, not who did.** So these names are kept and compared with the next time. The first time says nothing.
+
+**Consequences.** One more request for each package on PyPI and up to six for a Go module. Whoever takes over the account and the public build together is not seen. Honest projects that change hands are told
+as well: one of 124 npm packages with a recent version when measured.

@@ -3,8 +3,9 @@
 """Can a lockfile be trusted to install the same files again (step 56a)? Offline.
 
 A lockfile protects only when every package in it has a hash and comes from where it should. Read
-here: ``uv.lock``, ``requirements*.txt`` (with ``--require-hashes`` style hashes) and npm's
-``package-lock.json`` or ``npm-shrinkwrap.json``. The files are only read; nothing is installed.
+here: ``uv.lock``, ``requirements*.txt`` (with ``--require-hashes`` style hashes), npm's
+``package-lock.json`` or ``npm-shrinkwrap.json``, Rust's ``Cargo.lock`` and Go's ``go.sum``. The
+files are only read; nothing is installed.
 
 Found: packages without a hash, plain ``http`` addresses, files from a host other than the public
 registry, packages that run code when they are installed, names that look like popular ones, and
@@ -29,6 +30,8 @@ MAX_BYTES = 64 * 1024 * 1024
 HOSTS = {
     Ecosystem.PYPI: frozenset({"files.pythonhosted.org", "pypi.org"}),
     Ecosystem.NPM: frozenset({"registry.npmjs.org", "registry.yarnpkg.com"}),
+    Ecosystem.CRATES: frozenset({"index.crates.io"}),
+    Ecosystem.GO: frozenset(),
 }
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
@@ -57,12 +60,16 @@ def check_lockfile(
             ecosystem, found = Ecosystem.PYPI, _uv(tomllib.loads(text))
         elif name in ("package-lock.json", "npm-shrinkwrap.json"):
             ecosystem, found = Ecosystem.NPM, _npm(json.loads(text))
+        elif name == "cargo.lock":
+            ecosystem, found = Ecosystem.CRATES, _cargo(tomllib.loads(text))
+        elif name == "go.sum":
+            ecosystem, found = Ecosystem.GO, _go(text)
         elif name.endswith(".txt"):
             ecosystem, found = Ecosystem.PYPI, _requirements(text)
         else:
             raise LockfileError(
                 f"{path.name} is not a lockfile Prohori reads (uv.lock, package-lock.json, "
-                "npm-shrinkwrap.json, requirements*.txt)"
+                "npm-shrinkwrap.json, requirements*.txt, Cargo.lock, go.sum)"
             )
         findings: list[Finding] = []
         packages: set[Package] = set()
@@ -129,6 +136,39 @@ def _uv(data: Mapping[str, Any]) -> Iterator[Entry]:
 
 
 _PYPI = Ecosystem.PYPI
+
+
+#: What Cargo writes for crates.io, instead of its present address.
+_CRATES_IO = "https://github.com/rust-lang/crates.io-index"
+
+
+def _cargo(data: Mapping[str, Any]) -> Iterator[Entry]:
+    for package in data.get("package") or []:
+        name, source = str(package["name"]), str(package.get("source") or "")
+        if not source:
+            continue  # the project itself, or a folder of the user's
+        kind, _, url = source.partition("+")
+        if kind == "git":
+            yield from _source(name, f"git+{url}", Ecosystem.CRATES)
+            continue  # pinned by its commit
+        yield Package(name, str(package.get("version") or ""))
+        if url != _CRATES_IO:
+            yield from _source(name, url, Ecosystem.CRATES)
+        if not package.get("checksum"):
+            yield _no_hash(name)
+
+
+def _go(text: str) -> Iterator[Entry]:
+    """``go.sum``: a line for each module and one for its ``go.mod``, both with a hash. Go checks
+    the hash against a public log, so only the names are looked at."""
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        path, version, digest = line.split()
+        if not digest.startswith("h1:"):
+            yield _no_hash(path)
+        if not version.endswith("/go.mod"):
+            yield Package(path, version)
 
 
 def _requirements(text: str) -> Iterator[Entry]:

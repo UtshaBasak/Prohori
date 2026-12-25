@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 from prohori.supply.findings import Level
 from prohori.supply.names import Ecosystem, check_name, closest, distance, popular, skeleton
 
-PYPI, NPM = Ecosystem.PYPI, Ecosystem.NPM
+PYPI, NPM, CRATES, GO = Ecosystem.PYPI, Ecosystem.NPM, Ecosystem.CRATES, Ecosystem.GO
 
 
 @pytest.mark.parametrize(
@@ -26,6 +26,13 @@ PYPI, NPM = Ecosystem.PYPI, Ecosystem.NPM
         ("@types/node", NPM),
         ("@babel/something-new", NPM),  # the scope belongs to Babel
         ("@my-team/button", NPM),
+        ("serde-json", CRATES),  # crates.io takes both separators for the same
+        ("my_own_tool", CRATES),
+        ("github.com/spf13/something-new", GO),  # the owner is Cobra's
+        ("github.com/spf13/viper/v2", GO),
+        ("golang.org/x/anything", GO),
+        ("github.com/somebody/cobra", GO),  # an ordinary fork
+        ("example.com/team/tool", GO),
     ],
 )
 def test_nothing_odd(name: str, ecosystem: Ecosystem) -> None:
@@ -45,6 +52,13 @@ def test_nothing_odd(name: str, ecosystem: Ecosystem) -> None:
         ("types-node", NPM, "confusable", Level.MEDIUM, "@types/node"),
         ("@bable/core", NPM, "look-alike", Level.MEDIUM, "@babel"),
         ("requ\u0435sts", PYPI, "confusable", Level.HIGH, "not plain Latin"),
+        ("serde_yml", CRATES, "look-alike", Level.MEDIUM, "serde-yaml"),
+        ("rustdecimal", CRATES, "confusable", Level.MEDIUM, "rust-decimal"),
+        ("a.b", CRATES, "invalid-name", Level.HIGH, "crates.io"),
+        ("github.com/spf14/cobra", GO, "look-alike", Level.MEDIUM, "github.com/spf13/cobra"),
+        ("github.com/logrus-sirupsen/logrus", GO, "look-alike", Level.MEDIUM, "sirupsen/logrus"),
+        ("golang.com/x/net", GO, "look-alike", Level.MEDIUM, "golang.org/x/net"),
+        ("fmt", GO, "invalid-name", Level.HIGH, "Go"),
         ("a b", PYPI, "invalid-name", Level.HIGH, "PyPI"),
         ("x" * 300, NPM, "invalid-name", Level.HIGH, "npm"),
     ],

@@ -10,7 +10,9 @@ A name that is not itself popular is compared with the popular names of its regi
   for long names. Short names are too close to each other for that and are not compared.
 
 An npm scope (``@babel/``) belongs to one owner, so a package in the scope of a popular one is not
-compared, and a package in another scope is compared by its scope.
+compared, and a package in another scope is compared by its scope. The same holds for the owner in
+a Go module's path (``github.com/spf13/``); there a popular project under an owner whose name only
+builds on the real one (``boltdb-go/bolt``) is a look-alike as well.
 
 A look-alike is a reason to look, not proof: many honest packages have names close to others.
 """
@@ -28,20 +30,33 @@ from prohori.supply.findings import Finding, Level
 class Ecosystem(StrEnum):
     PYPI = "pypi"
     NPM = "npm"
+    CRATES = "crates"
+    GO = "go"
 
 
-REGISTRY_NAMES = {Ecosystem.PYPI: "PyPI", Ecosystem.NPM: "npm"}
+REGISTRY_NAMES = {
+    Ecosystem.PYPI: "PyPI",
+    Ecosystem.NPM: "npm",
+    Ecosystem.CRATES: "crates.io",
+    Ecosystem.GO: "Go",
+}
 _VALID = {
     Ecosystem.PYPI: re.compile(r"[a-z0-9]([a-z0-9._-]*[a-z0-9])?", re.IGNORECASE),
     Ecosystem.NPM: re.compile(r"(@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~_-][a-z0-9._~-]*", re.I),
+    Ecosystem.CRATES: re.compile(r"[a-z0-9][a-z0-9_-]*", re.IGNORECASE),
+    Ecosystem.GO: re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+(/[a-z0-9._~!+-]+)*", re.IGNORECASE),
 }
+#: Where the first part of a path is only the host, and the second says who owns it.
+_CODE_HOSTS = frozenset({"github.com", "gitlab.com", "bitbucket.org", "codeberg.org", "gopkg.in"})
+_GO_VERSION = re.compile(r"/v\d+$|\.v\d+$")
 MAX_NAME = 214
 #: Names shorter than this are not compared by distance; longer than the second, two slips count.
 MIN_COMPARED = 5
 MIN_TWO_SLIPS = 12
+MIN_OWNER = 4
 
 
-@functools.lru_cache(maxsize=2)
+@functools.lru_cache(maxsize=4)
 def popular(ecosystem: Ecosystem) -> tuple[str, ...]:
     """The popular names of a registry, normalised."""
     text = (resources.files("prohori.supply.data") / f"popular-{ecosystem}.txt").read_text("utf-8")
@@ -50,9 +65,14 @@ def popular(ecosystem: Ecosystem) -> tuple[str, ...]:
 
 
 def normalise(name: str, ecosystem: Ecosystem) -> str:
-    """The name as the registry compares it: PyPI ignores case and the kind of separator."""
+    """The name as the registry compares it: PyPI and crates.io ignore case and the kind of
+    separator. A Go path is taken without its major version (``/v2``)."""
     name = name.strip().lower()
-    return re.sub(r"[-_.]+", "-", name) if ecosystem is Ecosystem.PYPI else name
+    if ecosystem is Ecosystem.PYPI:
+        return re.sub(r"[-_.]+", "-", name)
+    if ecosystem is Ecosystem.CRATES:
+        return name.replace("_", "-")
+    return _GO_VERSION.sub("", name.rstrip("/")) if ecosystem is Ecosystem.GO else name
 
 
 def skeleton(name: str) -> str:
@@ -62,7 +82,7 @@ def skeleton(name: str) -> str:
     return text.replace("rn", "m").replace("vv", "w")
 
 
-@functools.lru_cache(maxsize=2)
+@functools.lru_cache(maxsize=4)
 def _skeletons(ecosystem: Ecosystem) -> dict[str, str]:
     found: dict[str, str] = {}
     for name in popular(ecosystem):
@@ -70,7 +90,7 @@ def _skeletons(ecosystem: Ecosystem) -> dict[str, str]:
     return found
 
 
-@functools.lru_cache(maxsize=2)
+@functools.lru_cache(maxsize=4)
 def _by_length(ecosystem: Ecosystem) -> dict[int, tuple[str, ...]]:
     lengths: dict[int, list[str]] = {}
     for name in popular(ecosystem):
@@ -98,10 +118,45 @@ def distance(one: str, two: str, limit: int) -> int:
     return min(row[-1], limit + 1)
 
 
-@functools.lru_cache(maxsize=2)
+@functools.lru_cache(maxsize=4)
 def _scopes(ecosystem: Ecosystem) -> tuple[str, ...]:
+    if ecosystem is Ecosystem.GO:
+        return tuple(dict.fromkeys(_go_owner(n) for n in popular(ecosystem)))
     names = (n.split("/")[0] for n in popular(ecosystem) if n.startswith("@"))
     return tuple(dict.fromkeys(names))
+
+
+def _go_owner(path: str) -> str:
+    """Who can put modules there: ``github.com/spf13``, or the host when it is somebody's own."""
+    parts = path.split("/")
+    return "/".join(parts[:2]) if parts[0] in _CODE_HOSTS else parts[0]
+
+
+def _go_copy(path: str) -> str | None:
+    """The popular module whose project name this path has, under an owner whose name builds on
+    the real one's: ``github.com/boltdb-go/bolt``. Ordinary forks have unlike owners. Or one with
+    the same path on a host of the same name in another country."""
+    host, _, rest = path.partition("/")
+    for known in popular(Ecosystem.GO):  # golang.com/x/net
+        there, _, what = known.partition("/")
+        if what and what == rest and there != host and there.split(".")[0] == host.split(".")[0]:
+            return known
+    owner, _, project = rest.partition("/")
+    project = project.partition("/")[0]
+    if host not in _CODE_HOSTS or not project:
+        return None
+    for known in popular(Ecosystem.GO):
+        parts = known.split("/")
+        if len(parts) != 3 or parts[0] not in _CODE_HOSTS or parts[2] != project:
+            continue
+        real, this = skeleton(parts[1]), skeleton(owner)
+        if (
+            len(real) >= MIN_OWNER
+            and this != real
+            and (this.startswith(real) or this.endswith(real))
+        ):
+            return known
+    return None
 
 
 def _nearest(name: str, others: Iterable[str]) -> str | None:
@@ -121,6 +176,11 @@ def closest(name: str, ecosystem: Ecosystem) -> str | None:
         return None
     if name.startswith("@"):
         return _nearest(name.split("/")[0], _scopes(ecosystem))
+    if ecosystem is Ecosystem.GO:
+        # Only the owner counts: "x/text" and "x/test" are neighbours of one owner, no slip.
+        parts = name.split("/")
+        project = "/".join(parts[: 3 if parts[0] in _CODE_HOSTS else 2])
+        return _nearest(project, popular(ecosystem)) or _go_copy(name)
     lengths = _by_length(ecosystem)
     near = range(max(len(name) - 2, MIN_COMPARED), len(name) + 3)
     names = (n for length in near for n in lengths.get(length, ()) if not n.startswith("@"))
@@ -143,7 +203,8 @@ def check_name(name: str, ecosystem: Ecosystem, internal: Iterable[str] = ()) ->
                 f"your own registry and not from {registry}"
             )
             return [Finding(Level.HIGH, "internal-name", reason, name)]
-    if key in popular(ecosystem) or key.split("/")[0] in _scopes(ecosystem):
+    owner = _go_owner(key) if ecosystem is Ecosystem.GO else key.split("/")[0]
+    if key in popular(ecosystem) or owner in _scopes(ecosystem):
         return []
     twin = _skeletons(ecosystem).get(skeleton(key))
     if twin is not None:

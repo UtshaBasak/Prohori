@@ -3,17 +3,18 @@
 """``prohori pkg``: check package names and lockfiles before you install (steps 56a and 57b)."""
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.parsers import sanitize
-from prohori.supply import malicious, registry
+from prohori.supply import malicious, registry, remembered
 from prohori.supply.findings import Finding
 from prohori.supply.lockfiles import LockfileError, check_lockfile
 from prohori.supply.names import REGISTRY_NAMES, Ecosystem, check_name, normalise, popular
@@ -40,10 +41,10 @@ MAX_NOTES = 20
 def update_command(
     ecosystem: Annotated[
         list[Ecosystem] | None,
-        typer.Option("--ecosystem", "-e", help="Only this registry (default: PyPI and npm)."),
+        typer.Option("--ecosystem", "-e", help="Only this registry (default: all four)."),
     ] = None,
 ) -> None:
-    """Download the public list of malicious packages (OSV, about 270 MB, of which some 12 MB are
+    """Download the public list of malicious packages (OSV, about 290 MB, of which some 12 MB are
     kept). `pkg check`, `pkg lock` and the AI-agent guard then use it offline. Exit code 1 when a
     list could not be renewed; the earlier one is kept."""
     known = malicious.MaliciousList()
@@ -68,7 +69,7 @@ def update_command(
 def check_command(
     names: Annotated[list[str], typer.Argument(metavar="NAME...", help="Package names.")],
     ecosystem: Annotated[
-        Ecosystem, typer.Option("--ecosystem", "-e", help="pypi (Python) or npm (JavaScript).")
+        Ecosystem, typer.Option("--ecosystem", "-e", help="pypi, npm, crates (Rust) or go.")
     ] = Ecosystem.PYPI,
     online: Annotated[
         bool,
@@ -79,8 +80,8 @@ def check_command(
 ) -> None:
     """Is this package name what it seems? Offline, the name is compared with popular ones: a
     letter off, look-alike characters. With --online the public registry is asked whether it
-    exists, how old it is and whether installing it runs code. Exit code 3 when something needs
-    a closer look."""
+    exists, how old it is, who published the newest version and whether installing it runs code.
+    Exit code 3 when something needs a closer look."""
     results: dict[str, list[Finding]] = {}
     notes: dict[str, str] = {}
     known = malicious.MaliciousList()
@@ -91,7 +92,7 @@ def check_command(
             found += check_name(name, ecosystem, internal or ())
             if client is not None and not any(f.kind == "invalid-name" for f in found):
                 try:
-                    info = registry.look_up(name, ecosystem, client)
+                    info = _asked(name, ecosystem, client)
                     found += registry.judge(name, ecosystem, info, datetime.now(UTC))
                 except registry.RegistryError as error:
                     notes[name] = f"the registry could not be asked: {error}"
@@ -124,11 +125,20 @@ def check_command(
         raise typer.Exit(ExitCode.ALERTS_FOUND)
 
 
+def _asked(name: str, ecosystem: Ecosystem, client: httpx.Client) -> registry.PackageInfo:
+    """The registry's answer of now, with the owners that are new since the last time."""
+    info = registry.look_up(name, ecosystem, client)
+    new = remembered.Remembered().new_owners(name, ecosystem, info.owners)
+    return replace(info, new_owners=new)
+
+
 @pkg_app.command("lock")
 def lock_command(
     files: Annotated[
         list[Path],
-        typer.Argument(metavar="FILE...", help="uv.lock, package-lock.json or requirements.txt."),
+        typer.Argument(
+            metavar="FILE...", help="uv.lock, package-lock.json, Cargo.lock, go.sum, ..."
+        ),
     ],
     internal: InternalOption = None,
     output: FormatOption = OutputFormat.TABLE,
