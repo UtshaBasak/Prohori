@@ -150,7 +150,7 @@ The marts the jobs build show up in the Detection quality dashboard ([DASHBOARD.
 - **In the stack** (`tests/integration/test_airflow_stack.py`, the `Airflow in the Docker stack`
   job): it starts the stack with the orchestration profile from empty volumes and runs every DAG
   through the scheduler. It checks the data each job leaves behind: labels for every event,
-  ten attacks in `marts.attack_detection`, and a digest that counts every event.
+  the attack of every scenario in `marts.attack_detection`, and a digest that counts every event.
 
 ## Limitations
 

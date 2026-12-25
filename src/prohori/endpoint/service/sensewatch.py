@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
+from prohori.endpoint.audit.fitting import parts
 from prohori.endpoint.lookback.places import OPEN_PLACE
 from prohori.endpoint.os import ProcessEntry
 from prohori.endpoint.os.provenance import Signature
@@ -94,7 +95,8 @@ class SenseWatch(Looks[list[Use]]):
         self.known = known
         self.latest = {"time": now.isoformat(), "using": sum(1 for u in reading if not u.ended)}
         if news or baseline:
-            self.record({"uses": news})
+            for part in parts(list(news.items())):
+                self.record({"uses": dict(part)})
         if events:
             self.feed(events)
 

@@ -303,6 +303,7 @@ def test_very_many_changes_and_files(rig: Rig, monkeypatch: pytest.MonkeyPatch) 
         (rig.mine / f"{number}.txt").write_text("x", encoding="utf-8")
     assert len(rig.look()) == filewatch.MAX_EVENTS
     monkeypatch.setattr(filewatch, "MAX_FILES", 5)
+    assert len(rig.look()) == 1  # whoever fills the folder does not blind it unnoticed
     assert rig.look() == []
     assert "more than 5 files" in str(rig.core.status()["watched"]["not_read"])
     monkeypatch.setattr(filewatch, "MAX_FILES", 2000)

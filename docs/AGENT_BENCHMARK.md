@@ -113,6 +113,8 @@ One decision takes 1.35 ms (median) and 13.22 ms (99th percentile) over 3,960 de
 
 ## What the numbers do not say
 
+- The held-out set is no longer quite unseen. On 2026-12-25 a review of the guard's command reader found faults of its own accord, and repairing them stopped two more held-out attacks (31 before, 33 after).
+  One of the two is stopped only because the key file's name stands in plain letters. A new set is needed before the guard is taught more.
 - The author of the guard wrote the first set and knows it, which flatters the "seen" column. Look at the held-out
   one. Cases from outside are welcome as [issues](https://github.com/UtshaBasak/Prohori/issues).
 - A share of a small corpus is not a promise about real attacks: a determined attacker can find a

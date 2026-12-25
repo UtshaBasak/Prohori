@@ -21,7 +21,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The live drills on Windows were measured again over eight runs, now 29 of them.
-- The evaluations of files, mails, hidden orders and stories were run again and gave the same results; what Sysmon costs was measured again.
+- The evaluations of files, mails, hidden orders and stories were run again and gave the same results, as did the training and the tests of the learned models; what Sysmon costs was measured again. Not run again: the evaluation of the LLM analyst, which needs its provider.
 - **A renamed program for remote access is recognised** (PRH-WIN-027, `prohori help-me`) by the names its maker wrote into it.
 - **The guard keeps a copy of what Prohori's folder commands would replace** (`triage`, `demo`, `simulate`, `team report`, `rules import-sigma`) and refuses them a protected folder.
 
@@ -40,6 +40,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - the service: files in users' folders are opened first and looked at by their handle, folders are held while a file is moved, a user can neither stop it nor blame another program nor keep root out;
   - checks of files, mails and links: what was not looked at is told, and one damaged or endless file no longer ends the check of the others.
 - **The whole tree is frozen** although Windows refuses to tell a parent's path for a moment; it is looked at again until nothing new shows.
+- **A second look at the service** (what the review had left out), each fault with a test:
+  - a program of any user that held the audit log's files open could stop the Windows service and keep it from starting; a long story could do the same. Nothing of that kind ends it now: each part of
+    the service fails by itself, is noted, and `prohori service status -f json` names it under `failures`. Windows also starts the service again after an error, not only after a crash;
+  - whoever made hundreds of files, or took many entries away at once, could keep the service from telling that an agent's hook was removed or that something odd starts by itself;
+  - `prohori audit verify` accepts no log any more that is not signed, or signed with another key, when it has the key;
+  - watched files cannot be hidden behind many new ones, and a signed program that is replaced by another file has to show its signature again.
 - **HTML reports no longer allow any inline style,** only their own, by its hash.
 
 ### Fixed
@@ -49,6 +55,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   write through a folder that had become a link. Restores also keep a file's permissions on Linux and macOS.
 - **The guard stops less honest work:** a commit message in a here-document or starting with `-m`, a project script
   named `format`, and writing to `/dev/tty`.
+- An event Windows brings late no longer waits for the next one of its log. This is the likely reason why a find of Microsoft Defender was not told in two of some forty live runs.
+- **A CloudTrail file with one closing bracket too many was read for ever.** Whole CloudTrail files are fuzzed in CI now, which is how it was found.
+- `prohori pkg lock` looks at the address of each file in `uv.lock`, not only at the registry, and says when a requirements file names another one.
 - **The service kept every event in memory** for as long as it ran, about 1.2 KB each: on a busy PC more than 100 MB a day, in every version since 1.3.0. It now keeps the last 100,000 names of events and nothing else.
 - **On Windows, `service install` from a Git Bash with administrator rights deleted its own fresh copy** and left a service that could not start. New files now belong to the administrators, and the
   installer checks its copy before it creates the service.
@@ -56,6 +65,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.
 - `prohori checkup protect` takes a folder written with `/` as well.
+- `prohori audit verify` could speak of removed records when the service wrote one during the check. It looks again before it says so.
 - `prohori guard exec` says that a program could not be started instead of ending with an error of Python.
 - On a Mac, another user who asks the service gets the clear answer every time, not now and then "Socket is not connected".
 - On a Mac, `service uninstall --remove-data` also removes the service's log file and its empty folder in `/var/run`.

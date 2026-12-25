@@ -58,6 +58,7 @@ class CommonControl(ABC):
             clock=machine.now,
             keys=FileKeyStore(self.layout.key_file),
             copy_dir=self.layout.checkpoint_dir,
+            lock_file=self.layout.audit_lock,
         ) as audit:
             engine = ResponseEngine(
                 machine,

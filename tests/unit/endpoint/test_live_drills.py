@@ -27,16 +27,22 @@ def test_a_measurement_is_noted_and_the_limit_holds(
         ("decoy", 1.23, "7"),
         ("decoy", 11, "7"),
     ]
+    live_drills.lost("decoy", 12, 300)
+    last = json.loads(target.read_text(encoding="utf-8").splitlines()[-1])
+    assert (last["drill"], last["lost"], last["of"], last["run"]) == ("decoy", 12, 300, "7")
     monkeypatch.delenv("PROHORI_MEASURED")
     live_drills.measured("decoy", 1)
-    assert len(target.read_text(encoding="utf-8").splitlines()) == 2
+    assert len(target.read_text(encoding="utf-8").splitlines()) == 3
 
 
 def test_runs_are_put_together_and_shown(tmp_path: Path) -> None:
     files = []
     for run, seconds in (("1", 2.0), ("2", 4.0)):
         file = tmp_path / f"{run}.jsonl"
-        rows = [{"drill": d, "seconds": seconds, "run": run} for d in live_drills.DRILLS]
+        rows: list[dict[str, object]] = [
+            {"drill": d, "seconds": seconds, "run": run} for d in live_drills.DRILLS
+        ]
+        rows.append({"drill": "decoy", "lost": 10 * int(run), "of": 300, "run": run})
         file.write_text("\n".join(map(json.dumps, rows)) + "\n", encoding="utf-8")
         files.append(file)
     out = tmp_path / "out.json"
@@ -46,6 +52,7 @@ def test_runs_are_put_together_and_shown(tmp_path: Path) -> None:
     assert results["drills"]["decoy"]["median"] == 3.0
     table = generate_results_table.render_drills(results)
     assert "| S1.3 | Program that rewrites a folder | frozen | 3.0 s | 4.0 s | 10 s | 2 |" in table
+    assert "| Program that rewrites a folder | 300 | 15 | 20 | 2 |" in table
     assert "No results" in generate_results_table.render_drills(None)
     files[0].write_text("", encoding="utf-8")
     files[1].write_text(json.dumps(rows[0]), encoding="utf-8")

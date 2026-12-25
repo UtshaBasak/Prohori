@@ -2,11 +2,11 @@
 # Copyright (c) 2026 Utsha Basak
 """Ordinary work with real programs, while Prohori protects the PC (step 96, ADR-0188).
 
-    python scripts/ordinary_work.py path/to/prohori --build DIR --minutes 25 --out work.json
+    python scripts/ordinary_work.py path/to/prohori --build DIR --minutes 60 --out work.json
 
 It installs the service and Sysmon's settings, puts the level ``protect`` into force and then does
 what people do all day: clones and builds software in five languages, installs packages and a
-program, browses, writes and packs documents, runs PowerShell scripts, cleans up. Nobody attacks,
+program, browses, turns photos, packs documents, runs PowerShell scripts, cleans up. Nobody attacks,
 so every alert is a false one, and every program held was an honest one. It changes the computer
 it runs on, so it runs on GitHub's throw-away Windows only.
 """
@@ -72,6 +72,11 @@ WORK: dict[str, list[tuple[str, ...]]] = {
         ("7z", "x", "-bso0", "-ounpacked", "photos.7z"),
         ("cmd", "/c", "rmdir", "/s", "/q", "unpacked"),
         ("robocopy", "photos", "copy-of-photos", "/e", "/njh", "/njs", "/nfl", "/ndl"),
+    ],
+    "photos": [
+        ("magick", "-size", "900x600", "plasma:", "-duplicate", "39", "photo-%02d.jpg"),
+        ("magick", "mogrify", "-rotate", "90", "photo-*.jpg"),  # each file written over
+        ("magick", "montage", "photo-*.jpg", "-geometry", "150x150", "sheet.png"),
     ],
     "installing": [("cmd", "/c", "choco", "install", "-y", "--no-progress", "notepadplusplus")],
     "tidying": [
@@ -152,7 +157,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("program")
     parser.add_argument("--build", required=True)
-    parser.add_argument("--minutes", type=float, default=25)
+    parser.add_argument("--minutes", type=float, default=60)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if os.environ.get("GITHUB_ACTIONS") != "true" or platform.system() != "Windows":

@@ -67,7 +67,7 @@ are telling them. It has two halves that share one rule engine:
   grouped into incidents with a score you can read line by line, enrichment, MITRE ATT&CK
   techniques and a Markdown, HTML or PDF report. Offline by default; free tools only.
 - **Guard your Windows PC.** A background service reads Windows and Sysmon events as they
-  happen, raises an alert within about a second, checks 33 Windows protections every day and
+  happen, raises an alert within about a second, checks 34 Windows protections every day and
   tells you when one is switched off. It starts in observe mode: it acts only when your policy
   says so, and what it does can be undone. It also [watches a Linux PC](#linux-and-macos),
   and the checkup reads Macs too.
@@ -245,7 +245,7 @@ flowchart LR
     B --> C[same rule engine<br>alert in about a second]
     C --> D[policy<br>observe by default]
     D --> E[response with undo<br>suspend, block, isolate, quarantine]
-    F[daily checkup<br>33 protections] --> C
+    F[daily checkup<br>34 protections] --> C
     C --> G[tamper-evident<br>audit log]
     D --> G
     E --> G
@@ -259,7 +259,7 @@ flowchart LR
 | **Messages** | A window on your screen, or a desktop notification on Linux, says what Prohori froze or blocked, what it asks you, and critical alerts: [one at a time, and none asks for anything](docs/ENDPOINT.md#messages-on-your-screen). The service can also send them to a [webhook, Slack or by mail](docs/NOTIFY.md#from-the-service-on-your-pc). |
 | **Audit log** | Every alert, decision and action, chained by hash and signed with a key only the service can read; `prohori audit verify` shows where a changed or removed record breaks the chain, and the service checks itself daily. |
 | **AI-agent guard** | A Claude Code hook that reads each command and file change before it runs, in bash, PowerShell or cmd, and asks you or refuses: deletes in system, key, `.git` and personal folders, force pushes, turning Defender or the firewall off, elevation and clearing logs are refused; pushes, pull requests, uploads and email wait for your approval. A large or wide delete you allow goes to a staging folder that `prohori guard restore` puts back, and an agent making changes too fast is paused until you resume it. Before a change, the files, folders, registry keys, environment variables and git state it touches are copied into a snapshot that `prohori guard rollback` puts back, and the service's audit log records each change with its hashes. Commands that would send a password or key out are refused, and reading secret files or writing keys into code is asked about. Commands that connect to a host outside the agent's network allow-list (model services, package registries and code hosts, plus your own) are asked about or refused, as the policy says, and every host is logged per session (`prohori guard destinations`). `prohori agents session` tells afterwards what a session did, step by step, and `prohori agents rollback` undoes the whole session without overwriting your own later changes. Writes and deletes outside the agent's project folder (other than temporary folders and package caches) are asked about. For scripts an agent starts and agents without hooks, the service raises an alert when the agent's processes reach a host off the allow-list or delete files outside the project (PRH-WIN-015, PRH-WIN-016); in the allow-list mode, an agent with its own program is also limited by Windows Firewall rules while it runs. Instructions hidden in the agent's memory and instruction files are caught, and those files can be put back from approved copies; the service checks them every half hour too and alerts when the hook is removed from settings. Results of web fetches, shell commands and MCP tools are read for hidden instructions, and the agent is told to treat them as data when signs are found. MCP servers can run behind a proxy that pins their tools, suspends a server whose tools change and refuses calls that carry a key. Cursor, Gemini CLI, Codex CLI and Cline get the same checks through their own hooks; `prohori guard exec` and the guarded shell `prohori-shell` bring them to agents without hooks. The service follows each known agent's process tree, so a script an agent starts that deletes many files or changes a key folder (`.ssh`, `.aws`, ...) raises an alert, and a policy can freeze the whole tree and put the files back from a copy of the agent's folder. |
-| **Security checkup** | `prohori checkup` explains 33 Windows protections (antivirus, SmartScreen, firewall, memory integrity, Secure Boot, drive encryption, sign-in after sleep, updates, UAC, SMBv1, Remote Desktop, logging) and what to do about each one that is off. 22 of them have a fix with an undo (`prohori checkup fix ID`). The service runs it every day and alerts when a protection got weaker. |
+| **Security checkup** | `prohori checkup` explains 34 Windows protections (antivirus, SmartScreen, firewall, memory integrity, Secure Boot, drive encryption, sign-in after sleep, updates, UAC, SMBv1, Remote Desktop, logging) and what to do about each one that is off. 22 of them have a fix with an undo (`prohori checkup fix ID`). The service runs it every day and alerts when a protection got weaker. |
 | **Before you trust it** | Links, messages, downloaded programs, browser extensions, packages and AI model files are checked offline by `prohori url`, `downloads`, `extensions`, `pkg` and `model`. |
 | **When something is wrong** | `prohori check-pc` looks back for signs of an attack, and `prohori help-me` says what to do and whom to call. |
 
@@ -370,7 +370,7 @@ What it cannot do yet, and how to take everything back without Prohori: [Linux](
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |
 | `prohori rules import-sigma PATH --out DIR` | Convert your copy of Sigma rules for the subset Prohori supports; every rule not converted is listed with the reason | [RULES.md](docs/RULES.md#importing-sigma-rules) |
 | `prohori enrich IP...` | Geolocation and reputation; `--offline` never uses the network | [ENRICHMENT.md](docs/ENRICHMENT.md) |
-| `prohori intel update` / `list` / `lookup` / `import` | Download free threat-intel blocklists (the only step that uses the network), then look up IPs, domains and URLs offline; enrichment and incidents use them automatically | [ENRICHMENT.md](docs/ENRICHMENT.md#threat-intel-blocklists) |
+| `prohori intel update` / `list` / `lookup` / `import` | Download free threat-intel blocklists (the only `intel` command that uses the network), then look up IPs, domains and URLs offline; enrichment and incidents use them automatically | [ENRICHMENT.md](docs/ENRICHMENT.md#threat-intel-blocklists) |
 | `prohori incidents FILE` | Parse, detect and group alerts into scored incidents; offline enrichment unless `--online` | [INCIDENTS.md](docs/INCIDENTS.md) |
 | `prohori notify INCIDENT` | Send incidents to a signed webhook, Slack or email; redacted, once per incident, rate-limited; `--notify` on `triage` and the pipeline | [NOTIFY.md](docs/NOTIFY.md) |
 | `prohori report INCIDENT` | Render an incident as `md`, `html`, `json`, `csv` or `pdf` (Bangla shaped; `pdf` extra); `--redact`, `--redact-ips` | [REPORTS.md](docs/REPORTS.md) |
@@ -437,8 +437,8 @@ What it cannot do yet, and how to take everything back without Prohori: [Linux](
 
 Commands that take a file also read standard input with `-`, and every command has `--help`.
 Exit codes are the same everywhere: `0` nothing found, `3` alerts or incidents found
-(`--exit-zero` turns this off for CI pipelines), `1` nothing could be processed and `2` invalid
-usage. The full reference is [docs/CLI.md](docs/CLI.md).
+(`--exit-zero` turns this off for CI pipelines), `1` nothing could be processed, `2` invalid
+usage and `4` refused by the guard, or not approved at the terminal. The full reference is [docs/CLI.md](docs/CLI.md).
 
 ## Built-in detection rules
 
@@ -1034,8 +1034,11 @@ How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORM
 
 ## Privacy and safety
 
-- **Offline by default.** Nothing leaves the machine unless you configure API keys and, for
-  incidents, pass `--online`. The LLM analyst (`prohori explain`) is off unless you set
+- **Offline by default.** The log commands send nothing unless you ask: `enrich` without
+  `--offline`, or `--online` on `incidents`, `triage` and `pipeline replay` / `tail`, with your API
+  keys. These also use the network, each only when you run or set it up: `intel update`,
+  `pkg update`, `pkg check --online`, `outdated --update`, `password check --online` and `notify`.
+  The LLM analyst (`prohori explain`, `ask`) is off unless you set
   `PROHORI_LLM_PROVIDER`; when on, it gives a redacted summary of one incident to the model
   (with `ollama` on this machine, nothing leaves it), and on Gemini's free tier Google may use
   what is sent ([docs/LLM_ANALYST.md](docs/LLM_ANALYST.md)). Notifications are sent only to

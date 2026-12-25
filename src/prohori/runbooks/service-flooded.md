@@ -15,7 +15,7 @@ passwords by the hundred, or wants to keep the service busy.
 
 ## Recommended actions
 
-- Block the address for a while: a playbook with `block_address`, or `prohori contain`.
+- Block the address for a while: a playbook with `block_address`.
 - If you do not need the service from outside, close it: `prohori checkup fix remote-desktop`, `prohori neighbours refuse`.
 - Use a long password for every account of this PC.
 

@@ -535,7 +535,7 @@ class SensorHub:
         stats = self.stats[item.channel]
         try:
             event = self._parse(item)
-        except ParseError as error:
+        except Exception as error:  # not only ParseError: one odd event must not hold up the rest
             with self._lock:
                 stats.errors += 1
                 stats.note = f"unreadable event {item.record_id}: {error}"[:200]
