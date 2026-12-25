@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori check-pc``: has my PC been hacked? Looks back over Windows' own logs (step 60a)."""
+"""``prohori check-pc``: has my PC been hacked? Looks back over the system's own logs (step 60a; on
+Linux step 91c)."""
 
 import io
 import json
@@ -35,7 +36,7 @@ LOOKED_AT = (
 def open_history() -> History:
     """The logs of this PC."""
     if os.name != "nt":
-        typer.echo("error: this looks at Windows' own logs, so it runs on Windows only", err=True)
+        typer.echo("error: this runs on Windows and Linux only", err=True)
         raise typer.Exit(ExitCode.USAGE)
     from prohori.endpoint.sensors import winevent
 
@@ -61,10 +62,31 @@ def refuse_existing(*paths: Path | None) -> None:
             raise typer.Exit(ExitCode.USAGE)
 
 
+def on_linux() -> bool:
+    """Replaced in tests."""
+    return sys.platform == "linux"
+
+
+def _read_linux(days: int) -> tuple[Report, Places]:
+    from prohori.endpoint.lookback import linux
+    from prohori.endpoint.scenario import builtin
+
+    typer.echo("Reading this PC's logs; this can take a minute ...", err=True)
+    report = linux.look_back(builtin(), datetime.now(UTC), days)
+    places, tree = linux.read_places()
+    report.findings += linux.judge(places, tree)
+    report.places = linux.LOOKED_AT
+    report.not_read = linux.not_read(places)
+    report.sort()
+    return report, places
+
+
 def read_report(days: int) -> tuple[Report, Places]:
     """Look back over this PC's logs, and at the places where attackers hide."""
     from prohori.endpoint.scenario import builtin
 
+    if on_linux():
+        return _read_linux(days)
     history = open_history()
     typer.echo("Reading Windows' logs; this can take a minute ...", err=True)
     report = look_back(history, builtin(), datetime.now(UTC), days)
@@ -94,10 +116,10 @@ def check_pc_command(
         typer.Option("--bundle", help="Save a ZIP file for somebody who helps you."),
     ] = None,
 ) -> None:
-    """Has my PC been hacked? Looks back over what Windows itself recorded, and at the places where
-    attackers hide, and says in plain words what is suspicious and what to do. Only reads; nothing
-    leaves the PC. Run it in an administrator prompt to include the security log. Exit code 3 when
-    something was found."""
+    """Has my PC been hacked? Looks back over what Windows or Linux itself recorded, and at the
+    places where attackers hide, and says in plain words what is suspicious and what to do. Only
+    reads; nothing leaves the PC. Run it in an administrator prompt (on Linux with sudo) to see
+    everything. Exit code 3 when something was found."""
     refuse_existing(page, bundle)
     report, _places = read_report(days)
     if output is OutputFormat.JSON:

@@ -20,7 +20,7 @@ from prohori.cli import app, check_pc, checkup, help_me
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.checkup.model import Area, Result, Risk, Status
 from prohori.endpoint.guard import Shell, Verdict, check_command
-from prohori.endpoint.helpme import words
+from prohori.endpoint.helpme import linux, words
 from prohori.endpoint.helpme.plans import (
     ABROAD,
     CONTACTS,
@@ -72,6 +72,7 @@ def test_every_step_names_public_guidance_and_every_source_is_used() -> None:
             assert step.sources
             assert set(step.only_if) & set(plan.questions) or not step.only_if
             named |= set(step.sources)
+    named |= {source for sources in linux.SOURCES.values() for source in sources}
     assert named == set(SOURCES)
     assert all(s.url.startswith("https://") for s in SOURCES.values())
     assert date.fromisoformat(REVIEWED)
@@ -345,3 +346,9 @@ def test_a_page_that_is_gone_fails_the_check(monkeypatch: pytest.MonkeyPatch) ->
     assert checker.main() == 0
     monkeypatch.setattr(checker, "look", lambda _url: ("gone", "404"))
     assert checker.main() == 1
+
+
+@pytest.fixture(autouse=True)
+def _on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These are about Windows, wherever the tests run; Linux has its own."""
+    monkeypatch.setattr("prohori.cli.check_pc.on_linux", lambda: False)

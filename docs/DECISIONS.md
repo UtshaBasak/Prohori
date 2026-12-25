@@ -6370,3 +6370,18 @@ an editor's task, a package's own script) is not read. The other half has to be 
 
 **Consequences.** Measured in a container: 3,000 documents written over and renamed cost 0.33 seconds of processor time, and nothing was lost. Folders outside the usual ones are not watched. Kernels before 5.17, such as those of Debian 11
 and Ubuntu 20.04, have no shield.
+
+## ADR-0181: Has my Linux PC been hacked? (step 91, part C)
+
+**Context.** `check-pc` refused to run on Linux, and `help-me` told people with a Linux PC to open Windows Security.
+
+**Decision.**
+
+- **The same three answers, and always how far back.** Who looks at both systems reads one kind of answer.
+- **The journal first, the log files only when it does not go back far enough,** and never both: they hold the same entries, and guesses at a password would count twice.
+- **Keys, administrators and sign-ins over SSH are "worth a look", not signs.** Only their owner knows whether they are theirs. A library loaded into every program is a sign: hardly any honest program does it.
+- **Steps are replaced one by one, not a second set of plans.** Most advice, such as calling the bank first, is the same everywhere. A test makes sure that no step on Linux names a menu of Windows.
+- **Every changed step names a public page** of Ubuntu, Debian or Red Hat, as the others do. ClamAV is named with its limit: it finds what it knows.
+- **The steps about a lost laptop stay:** nobody runs the command on the laptop that is gone.
+
+**Consequences.** Without `sudo` an ordinary user sees part of it, and the answer says which. The menus are Ubuntu's; others find the same under other names. A Mac still gets `help-me` with words for Windows.

@@ -28,6 +28,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `prohori startup` lists it, switches one line or unit off and puts it back exactly. Two new rules, PRH-LNX-010 and PRH-LNX-011.
 - **Decoys and the ransomware shield on Linux** (ADR-0180): the kernel tells which program changes, renames or deletes documents. `prohori decoys` works there, and a program that makes documents unreadable is
   noticed also when it writes over them in place.
+- **`prohori check-pc` and `prohori help-me` on Linux** (ADR-0181): the journal, what starts by itself, keys, accounts and libraries, in English and Bangla; and steps that fit a Linux PC, from public pages of
+  Ubuntu, Debian and Red Hat.
 
 ### Fixed
 

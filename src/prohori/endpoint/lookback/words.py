@@ -8,15 +8,10 @@ them in English. A test makes sure that nothing is missing in either language.
 """
 
 from datetime import datetime
-from enum import StrEnum
 
+from prohori.endpoint.lookback import words_linux
+from prohori.endpoint.lookback.language import Language as Language
 from prohori.endpoint.lookback.logs import Finding
-
-
-class Language(StrEnum):
-    EN = "en"
-    BN = "bn"
-
 
 WORDS: dict[Language, dict[str, str]] = {
     Language.EN: {
@@ -261,5 +256,6 @@ def day(moment: datetime, language: Language) -> str:
 def finding_words(finding: Finding, language: Language) -> tuple[str, str]:
     """What was found and what to do; in English when it has no Bangla."""
     if language is Language.BN:
-        return BANGLA.get(finding.kind, (finding.what, finding.advice))
+        known = BANGLA | words_linux.BANGLA
+        return known.get(finding.kind, (finding.what, finding.advice))
     return finding.what, finding.advice

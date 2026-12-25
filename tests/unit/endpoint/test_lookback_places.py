@@ -243,3 +243,9 @@ if sys.platform == "win32":
     def test_tests_cannot_read_the_pc() -> None:
         with pytest.raises(AssertionError, match="made-up"):
             places_windows.read()
+
+
+@pytest.fixture(autouse=True)
+def _on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These are about Windows, wherever the tests run; Linux has its own."""
+    monkeypatch.setattr("prohori.cli.check_pc.on_linux", lambda: False)

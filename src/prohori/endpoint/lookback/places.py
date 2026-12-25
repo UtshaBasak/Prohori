@@ -249,17 +249,7 @@ def judge(places: Places, signature: Callable[[str], Signature]) -> list[Finding
                 [],
             )
         )
-    moved = list(_moved_sites(places.hosts or ""))
-    if moved:
-        findings.append(
-            _finding(
-                "hosts-file",
-                "A known site is sent to another address on this PC",
-                "The hosts file can lead you to a copy of a site, or keep security programs from "
-                "updating. Developers and some companies change it on purpose.",
-                moved,
-            )
-        )
+    findings += moved(places)
     if places.exclusions:
         findings.append(
             _finding(
@@ -271,6 +261,22 @@ def judge(places: Places, signature: Callable[[str], Signature]) -> list[Finding
             )
         )
     return findings
+
+
+def moved(places: Places) -> list[Finding]:
+    """Known sites that the hosts file sends elsewhere."""
+    sites = list(_moved_sites(places.hosts or ""))
+    if not sites:
+        return []
+    return [
+        _finding(
+            "hosts-file",
+            "A known site is sent to another address on this PC",
+            "The hosts file can lead you to a copy of a site, or keep security programs from "
+            "updating. Developers and some companies change it on purpose.",
+            sites,
+        )
+    ]
 
 
 def _finding(kind: str, what: str, advice: str, examples: list[str]) -> Finding:

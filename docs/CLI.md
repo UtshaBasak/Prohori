@@ -57,7 +57,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori story`](#prohori-story) | Alerts that belong together, and what was touched |
 | [`prohori team`](#prohori-team) | Several PCs together, without a server |
 | [`prohori vault status` / `list` / `restore`](#prohori-vault) | Protected older versions of your folders |
-| [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over Windows' own logs, in plain words |
+| [`prohori check-pc`](#prohori-check-pc) | Has my PC been hacked? A look back over the own logs of Windows or Linux, in plain words |
 | [`prohori help-me`](#prohori-help-me) | I think I've been hacked: what to do now, in order, and whom to call |
 | [`prohori drill agents`](#prohori-drill) | Test that the AI-agent guard on this PC answers, with harmless descriptions of attacks; nothing is carried out |
 | [`prohori drill pc`](#prohori-drill) | Test that the service on this PC alerts, with three harmless things |
@@ -869,7 +869,8 @@ prohori check-pc [--days N] [-l en|bn] [-o PAGE.html] [--bundle FILE.zip] [-f ta
 
 Looks back over what Windows itself recorded (30 days, or as far as Windows kept it) and at the places where attackers
 hide, and answers in plain words. `-l bn` answers in Bangla. `-o` also saves the answer as a page, and `--bundle` a ZIP
-file for somebody who helps you; neither replaces a file that exists. Only reads your PC, and sends nothing anywhere. In an administrator prompt it also reads the security log. Exit codes: `0` nothing
+file for somebody who helps you; neither replaces a file that exists. Only reads your PC, and sends nothing anywhere. In an administrator prompt it also reads the security log. On Linux it reads the journal
+and asks for `sudo` to see everything; it does not run on macOS. Exit codes: `0` nothing
 suspicious, `3` something was found. See [ENDPOINT.md](ENDPOINT.md#has-my-pc-been-hacked).
 
 ## `prohori help-me`

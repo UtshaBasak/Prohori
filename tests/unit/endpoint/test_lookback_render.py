@@ -55,14 +55,14 @@ def _kinds() -> set[str]:
         tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
         for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
             name = getattr(call.func, "id", "")
-            position = {"_finding": 0, "_group": 1}.get(name)
+            position = {"_finding": 0, "grouped": 1}.get(name)
             if position is not None and isinstance(call.args[position], ast.Constant):
                 found.add(str(call.args[position].value))  # type: ignore[attr-defined]
     return found
 
 
 def test_nothing_is_missing_in_either_language() -> None:
-    assert _kinds() == set(BANGLA)
+    assert {kind for kind in _kinds() if not kind.startswith("linux-")} == set(BANGLA)
     english, bangla = WORDS[Language.EN], WORDS[Language.BN]
     assert set(english) == set(bangla)
 
@@ -150,3 +150,9 @@ def test_an_agent_cannot_write_it_over_a_protected_file(flag: str) -> None:
     decision = check_command(f"prohori check-pc {flag} C:/Windows/x.html", Shell.BASH, ENV)
     assert decision.verdict is Verdict.DENY
     assert check_command("prohori check-pc --days 7", Shell.BASH, ENV).verdict is Verdict.ALLOW
+
+
+@pytest.fixture(autouse=True)
+def _on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These are about Windows, wherever the tests run; Linux has its own."""
+    monkeypatch.setattr("prohori.cli.check_pc.on_linux", lambda: False)
