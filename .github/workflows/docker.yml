@@ -60,7 +60,7 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --no-build --no-install-project --group dbt
+      - run: sh scripts/install_dbt.sh
       - name: Smoke test
         env:
           PROHORI_DOCKER_TESTS: "1"
