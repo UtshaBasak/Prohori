@@ -2,7 +2,9 @@
 # Copyright (c) 2026 Utsha Basak
 """Report rendering: golden files, injection resistance and self-contained HTML."""
 
+import base64
 import csv
+import hashlib
 import io
 import json
 import os
@@ -107,6 +109,15 @@ def test_html_escapes_everything(hostile: Incident) -> None:
     assert "Content-Security-Policy" in text
     assert "default-src 'none'" in text
     assert "<a " not in text
+
+
+def test_only_the_pages_own_style_is_allowed(sample: Incident) -> None:
+    text = render(sample, ReportFormat.HTML)
+    style = text.split("<style>")[1].split("</style>")[0]
+    digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+    assert f"style-src 'sha256-{digest}';" in text
+    assert "unsafe-inline" not in text
+    assert "style=" not in text  # an attribute would be blocked
 
 
 def test_markdown_neutralises_links_html_and_tables(hostile: Incident) -> None:

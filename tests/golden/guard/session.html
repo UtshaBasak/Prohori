@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-+VG7TfEg66hJ88GK8GSBukiETWvudI5QZ3cWkY31OMo='; img-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="generator" content="prohori VERSION">
 <title>Agent session 8c1f6a52-2f0e-4c5e-9a4b-0000000054a1</title>
@@ -35,6 +35,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 .kind-alert td { font-weight: 600; }
 .muted { color: var(--muted); }
 .table-wrap { overflow-x: auto; }
+
 </style>
 </head>
 <body>
@@ -58,7 +59,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h2>Hosts its commands named</h2>
 <table>
-<thead><tr><th>Host</th><th class="num">Calls</th></tr></thead>
+<thead><tr><th scope="col">Host</th><th scope="col" class="num">Calls</th></tr></thead>
 <tbody>
 <tr><td><code>pay.example.com</code></td><td class="num">1</td></tr>
 </tbody>
@@ -67,7 +68,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 <h2>What happened</h2>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Time</th><th>Result</th><th>What</th></tr></thead>
+<thead><tr><th scope="col">Time</th><th scope="col">Result</th><th scope="col">What</th></tr></thead>
 <tbody>
 <tr><td class="mono">2026-12-24 10:02:00</td><td>ran</td><td><code>git status</code></td></tr>
 <tr><td class="mono">2026-12-24 10:02:20</td><td>ran</td><td><code>Edit src\cart.py</code><br><span class="muted">put it back: prohori guard rollback 20261224T080201Z-000001</span><br><span class="muted">audit record 41</span></td></tr>

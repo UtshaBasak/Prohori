@@ -5,13 +5,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{ style_source }}; img-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="generator" content="{{ generator }}">
 <title>Story {{ id }}</title>
-<style>
-{% include "style.html.j2" %}
-</style>
+<style>{{ style }}</style>
 </head>
 <body>
 <main>
@@ -38,7 +36,7 @@
 <h2>Alerts</h2>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Time</th><th>Severity</th><th>What</th></tr></thead>
+<thead><tr><th scope="col">Time</th><th scope="col">Severity</th><th scope="col">What</th></tr></thead>
 <tbody>
 {% for alert in alerts %}
 <tr><td class="mono">{{ alert.time }}</td><td>{{ alert.severity }}</td><td>{{ alert.rule }}: {{ alert.title }}{% if alert.program %}<br><code>{{ alert.program }}</code>{% endif %}</td></tr>
