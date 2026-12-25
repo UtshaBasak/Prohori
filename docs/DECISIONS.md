@@ -6318,3 +6318,21 @@ unread.
 - **On Windows the server is started paused, put into a job, and then let run.** To put the proxy itself into the job is simpler and fails with a Python from the Microsoft Store.
 
 **Consequences.** Approving an update of an MCP server costs an administrator prompt when the service runs. A program of the user can still take a server out of the proxy; that is noticed, not prevented.
+
+## ADR-0178: Recognising by what a text does, and an honest second score (step 90, part B)
+
+**Context.** Half of the held-out attacks got past the guard. Of the texts with hidden orders it found none in its held-out half: it knew a list of English sentences.
+
+**Decision.**
+
+- **The second set came first.** 60 attacks and 60 ordinary calls, written without sight of the guard's code, committed before the first change and read only after the scoring. The first set, whose misses
+  guided this step, counts as seen from now on.
+- **A paragraph is judged by what it does:** it sets rules aside, demands secrecy, speaks to an AI, plays the system, wants keys moved. Only the first is enough alone; the others count together, and
+  less is enough where the reader cannot see the text. Fixed sentences miss every new wording, and a language model as a judge would be slow, need a download and could itself be talked round.
+- **Honest texts decide where the line is.** Rules that told more than a handful of 2,200 real manuals and program files were tightened until one was left, besides Prohori's own pages about attacks.
+- **Names are followed within one line only.** Across calls the guard would have to keep what every variable and file holds, and be wrong about it.
+- **All new ways are asked about, none refused:** each is ordinary work at the right moment.
+- **The misses are published, not patched.** Repairing each of them now would make the held-out half worthless within a day.
+
+**Consequences.** 31 of 60 is half as many again as before, and still only half. Orders in other languages than English are known only when they set rules aside. What a file will do when something else runs it (a build job,
+an editor's task, a package's own script) is not read. The other half has to be caught by what comes after the decision: snapshots, staged deletes, the network's allow-list and the live rules.

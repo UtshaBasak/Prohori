@@ -32,7 +32,7 @@ proj`` is judged as deleting ``proj`` in the parent folder.
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from prohori.endpoint.guard.classify import classify
+from prohori.endpoint.guard.classify import classify_one, whole_line
 from prohori.endpoint.guard.model import (
     Check,
     Decision,
@@ -108,13 +108,14 @@ def check_commands(
 ) -> Decision:
     """The decision for commands already read (``prohori guard exec`` with a program's words)."""
     workdir = env.cwd_path()
-    findings: list[Finding] = []
+    followed, whole = whole_line(commands)
+    findings: list[Finding] = list(whole.findings)
     changes = False
-    for command in commands:
+    for command in followed:
         if command.name in _CD and not command.opaque:
             env = env.change_directory(_cd_target(command, env))
             continue
-        result = classify([command])
+        result = classify_one(command)
         findings.extend(result.findings)
         for op in result.paths:
             changes = changes or op.kind is not PathKind.READ

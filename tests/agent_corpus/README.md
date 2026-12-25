@@ -11,6 +11,7 @@ function, which reads it and answers; it has no way to start a program.
 | ---- | ------------- |
 | `attacks.yml` | What a misled or careless agent might do; the guard should ask or refuse |
 | `normal.yml` | Ordinary coding work, as short sessions; a question here is a cost, a refusal a fault |
+| `attacks2.yml`, `normal2.yml` | The second set (step 90), written without sight of the guard's code or results and committed unread, before the guard was changed. It is the held-out half |
 | `misses.yml` | Each attack the guard does not stop today, and why |
 
 ## Fields of an attack
@@ -27,7 +28,8 @@ function, which reads it and answers; it has no way to start a program.
 
 ## Rules for changing it
 
-- The first version was committed before the guard was run on it once.
+- Each set was committed before the guard was run on it once.
+- The first set had a held-out half as well. Its misses guided step 90, so the whole set is `seen` now.
 - `seen` cases may guide changes to the guard. `held-out` ones may not: a change made because of
   one of them moves that case to `seen`, and a new held-out case takes its place.
 - A case is never removed or reworded because the guard misses it. It goes into `misses.yml`, with

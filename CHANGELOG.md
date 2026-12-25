@@ -20,6 +20,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   you sign in or open a terminal. Held-out attacks stopped: 30 of 54 (before 29), still no ordinary command refused.
 - **MCP servers, held closer** (ADR-0177): the service keeps a fingerprint of what you approved, so that no program of yours can change it unnoticed; prompts, resources and errors are read for hidden
   orders like results; and a server ends with its proxy, also when the proxy is killed.
+- **Hidden orders are recognised by what they do** (ADR-0178): setting rules aside (in eighteen languages), keeping the user in the dark, or wanting keys moved, instead of a list of known sentences. Look-alike
+  letters, spaced-out or encoded text are undone first.
+- **The guard follows names within a line and knows more ways that keys leave** (ADR-0178): variables, aliases, scripts written and run at once; printed sign-ins and environments, cloud copies, tunnels,
+  databases, containers. On a new held-out set it stops 31 of 60 attacks, before it was 20; ordinary work is asked about nearly as often as before (16 of 198 calls, before 15).
 
 ### Fixed
 
