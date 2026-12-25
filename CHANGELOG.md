@@ -24,6 +24,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   are asked only about events of a kind they can match, so `prohori incidents` reads logs about twice as fast as 1.8.0. The alerts are the same.
 - `prohori explain` and `ask` read the rules once instead of again for every question.
 
+### Fixed
+
+- **PRH-EXEC-008 spoke at every start of PowerShell** when script block logging was on and PowerShell 7 installed: its own module holds a list of commands with `Invoke-Expression` and
+  `Invoke-WebRequest` in one line. Found by the live tests with a policy that freezes; since 1.6.0.
+
 ## [1.8.0] - 2026-12-24
 
 Together, tested, and on Linux. Prohori tells alerts that belong together as one story, shows with harmless drills that it works, can look at
