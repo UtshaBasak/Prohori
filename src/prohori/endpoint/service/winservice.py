@@ -48,7 +48,7 @@ from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
 from prohori.endpoint.sensors.winevent import WinEventSource, WinProbe
-from prohori.endpoint.service import acl, extensionwatch, startupwatch
+from prohori.endpoint.service import acl, extensionwatch, screen_windows, startupwatch
 from prohori.endpoint.service.agentwatch import Profile, Reading, read_profile
 from prohori.endpoint.service.core import ServiceCore
 from prohori.endpoint.service.layout import (
@@ -222,6 +222,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             devices=devices.read,
             startup_signature=provenance.check_signature,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
+            screen=screen_windows.for_user(installing_user()),
         )
 
     def open_server(core: ServiceCore) -> PipeServer:

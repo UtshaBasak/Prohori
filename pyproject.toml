@@ -212,6 +212,7 @@ select = [
 "src/prohori/endpoint/service/elevate.py" = ["E402"]
 "src/prohori/endpoint/service/installer.py" = ["E402"]
 "src/prohori/endpoint/service/winservice.py" = ["E402"]
+"src/prohori/endpoint/service/screen_windows.py" = ["E402"]
 "src/prohori/endpoint/sensors/winevent.py" = ["E402"]
 "src/prohori/endpoint/sensors/sysmon_windows.py" = ["E402"]
 "src/prohori/endpoint/checkup/windows.py" = ["E402"]
@@ -228,6 +229,7 @@ select = [
 "tests_live/test_checkup_fix_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 "tests_live/test_checkup_service_live.py" = ["S101", "ANN", "T201", "E402"]
 "tests_live/test_guard_registry_live.py" = ["S101", "ANN", "E402"]
+"tests_live/screen.py" = ["S101", "ANN", "E402"]
 "tests_live/test_agents_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 
 [tool.ruff.lint.isort]

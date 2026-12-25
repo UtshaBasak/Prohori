@@ -20,6 +20,7 @@ from prohori.endpoint.policy.model import (
     Action,
     AllowDocument,
     AllowEntry,
+    MessageSettings,
     Mode,
     Playbook,
     PlaybookDocument,
@@ -32,6 +33,7 @@ from prohori.endpoint.policy.model import (
 from prohori.endpoint.vault import Settings as VaultSettings
 from prohori.rules.loader import LocatedError, RuleLoadError, locate, read_yaml_file
 from prohori.rules.matching import RuleError
+from prohori.schema import Severity
 from prohori.suppress import ANY_RULE
 from prohori.suppress.entries import compile_entry
 from prohori.suppress.loader import utc_today
@@ -179,6 +181,11 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
             keep_days=top.vault.keep_days,
             max_bytes=top.vault.max_total_gb * 1024**3,
             max_file_bytes=top.vault.max_file_mb * 1024**2,
+        ),
+        messages=MessageSettings(
+            screen=top.messages.screen,
+            alerts=None if top.messages.alerts == "none" else Severity(top.messages.alerts),
+            per_hour=top.messages.per_hour,
         ),
     )
     return policy, []

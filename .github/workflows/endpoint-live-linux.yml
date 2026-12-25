@@ -68,11 +68,13 @@ jobs:
           sudo env UV_CACHE_DIR=/root/uv-cache "$(command -v uv)" venv --quiet --python /usr/bin/python3 /srv/prohori
           sudo env UV_CACHE_DIR=/root/uv-cache "$(command -v uv)" pip install --quiet --only-binary :all: \
             --python /srv/prohori/bin/python "$(ls "$RUNNER_TEMP"/wheel/*.whl)[endpoint]"
+      # The tests stand in for a desktop on the user's message bus.
+      - run: sudo apt-get install --yes --no-install-recommends dbus-user-session python3-dbus python3-gi
       # GitHub cannot end a process of root, so the tests end themselves.
       - name: Live tests
         run: >
           sudo env PROHORI_ROOT_COMMAND=/srv/prohori/bin/prohori PYTHONPATH=src PROHORI_LIVE_OS_TESTS=1 GITHUB_ACTIONS=true RUNNER_OS=Linux PYTHONUTF8=1
-          timeout --kill-after=10 240
+          timeout --kill-after=10 300
           .venv/bin/python -X faulthandler -m pytest tests_live/linux -v -s -x -p no:cacheprovider
           -o faulthandler_timeout=60
       - name: Nothing of Prohori is left behind

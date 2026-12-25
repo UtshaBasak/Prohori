@@ -5884,3 +5884,22 @@ rules instead of 15 the batch commands had become slower than in 1.0.
 
 **Consequences.** The alerts are the same, byte for byte: tests compare with an engine that asks every rule, on the examples of all rules and on
 made-up events. The way of a stand-alone build has to name the commands' modules itself, since it cannot see them being imported (step 99).
+
+## ADR-0154: A window that only tells (step 80, part A)
+
+**Context.** A frozen program, or a question under `mode: ask`, was only seen by somebody who opened a terminal. Most people never do.
+
+**Decision.**
+
+- **Windows opens the window itself** (`WTSSendMessage`), in the session of the user who installed Prohori. No program of Prohori runs in the
+  user's session for it, so there is nothing there that malware could end or imitate from inside. On Linux systemd's `busctl` sends a desktop
+  notification as the user, without rights of root.
+- **No button answers.** Any program of the user can click a button. Approving stays behind the administrator prompt (ADR-0152).
+- **On by default,** for what Prohori did, what it asks and critical alerts. A protection that acts in silence looks like a broken PC. High alerts
+  are left out: how often they are wrong on ordinary PCs is not known yet.
+- **One window at a time,** and six an hour. An attacker who causes a thousand alerts must not hide the important one behind a thousand windows; so the
+  next window counts what it cannot write out, and questions come first.
+- **Kept while nobody looks,** for a day, in memory. A restart forgets them; the audit log does not.
+- **Off the event path.** The core only keeps a note; a thread shows it. A window that stays open for minutes holds up no event.
+
+**Consequences.** The window looks plain and speaks English only. Somebody who is signed in under another account is not told. A program in full screen may hide it.

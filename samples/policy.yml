@@ -35,6 +35,10 @@ vault:                          # protected copies of folders; none are copied u
   keep_days: 14
   max_total_gb: 5
   max_file_mb: 100
+messages:                       # windows on your screen (these are the defaults)
+  screen: true
+  alerts: critical              # lowest severity told when nothing was done, or none
+  per_hour: 6
 guard:                          # the AI-agent guard's limits (these are the defaults)
   bulk_delete_files: 100        # a recursive delete of more files is asked about and staged
   velocity: {actions: 40, per: 1m}   # more changing calls than this pause the agent session

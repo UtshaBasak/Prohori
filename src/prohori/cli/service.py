@@ -227,7 +227,25 @@ def status_command(
     _echo_agent_files(status)
     _echo_extensions(status)
     _echo_agents(status)
+    _echo_messages(status)
     _echo_sensors(status)
+
+
+def _echo_messages(status: dict[str, Any]) -> None:
+    """The windows on the user's screen."""
+    messages = status.get("messages")
+    if not isinstance(messages, dict):
+        return
+    if not messages.get("screen"):
+        typer.echo("  Messages on the screen: off (policy)")
+        return
+    notes = [f"{messages.get('shown')} shown"]
+    if messages.get("waiting"):
+        why = {"nobody": "nobody signed in", "failed": "no window could be opened"}
+        notes.append(f"{messages['waiting']} waiting")
+        if reason := why.get(str(messages.get("last"))):
+            notes.append(reason)
+    typer.echo(f"  Messages on the screen: {', '.join(notes)}")
 
 
 def _echo_checkup(status: dict[str, Any]) -> None:

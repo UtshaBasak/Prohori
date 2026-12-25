@@ -10,6 +10,7 @@ import os
 import statistics
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -170,6 +171,47 @@ def test_a_program_is_frozen_under_a_policy_and_let_go() -> None:
             assert not frozen()
     print(f"start to frozen: median {statistics.median(took):.3f} s, max {max(took):.3f} s, n 5")
     assert max(took) < P95_LIMIT
+
+
+def _bus() -> Path:
+    import pwd
+
+    return Path(f"/run/user/{pwd.getpwnam(USER).pw_uid}/bus")  # type: ignore[attr-defined,unused-ignore]
+
+
+def test_the_user_is_told_on_the_desktop() -> None:
+    """The service runs as root; the message arrives on the user's own bus, sent as the user."""
+    _run("loginctl", "enable-linger", USER)  # a session without a screen, removed below
+    _wait(lambda: _bus().is_socket(), "the user has no message bus")
+    desktop = subprocess.Popen(
+        [
+            *("sudo", "-u", USER, "env", f"DBUS_SESSION_BUS_ADDRESS=unix:path={_bus()}"),
+            *("/usr/bin/python3", str(Path(__file__).with_name("desktop.py"))),
+        ],
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
+    )
+    told: list[str] = []
+    stream = desktop.stdout
+    assert stream is not None
+    reader = threading.Thread(target=lambda: told.extend(iter(stream.readline, "")), daemon=True)
+    try:
+        assert stream.readline() == "ready\n"
+        reader.start()
+        with _harmless_match():
+            begun = time.monotonic()
+            _wait(lambda: "respond undo act-" in "".join(told), "no message came")
+            print(f"start to message: {time.monotonic() - begun:.2f} s")
+            assert "Prohori froze a program: " in "".join(told)
+            _wait(lambda: SocketClient().send("status").result["messages"]["shown"] >= 1, "count")
+            _run(PROHORI, "respond", "undo", _actions()[0]["id"])
+    finally:
+        desktop.terminate()
+        desktop.wait(timeout=10)
+        if reader.is_alive():
+            reader.join(timeout=10)
+        stream.close()
+        _run("loginctl", "disable-linger", USER)
 
 
 def test_a_question_is_answered_by_root_only() -> None:

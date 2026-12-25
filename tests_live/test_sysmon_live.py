@@ -633,6 +633,7 @@ def test_an_agent_in_allowlist_mode_gets_firewall_rules_while_it_runs(
 
 
 ASK_POLICY = """version: 1
+messages: {per_hour: 60}
 mode: enforce
 playbooks:
   - id: suspend-and-ask
@@ -659,6 +660,34 @@ def test_the_drills_for_this_pc_are_alerted_in_time(with_sysmon: Setup) -> None:
         for result in found:
             print(result.drill.id, result.alerted, result.actions, result.error)
         assert all(result.ok for result in found)
+
+
+def _the_user_was_told(action: str) -> None:
+    """Step 80a: the installed service opened a window about it, if somebody is at the screen."""
+    from tests_live import screen
+
+    print(screen.sessions())
+    if _status()["messages"]["last"] == "nobody":
+        assert _status()["messages"]["waiting"] >= 1  # kept until the user signs in
+        return
+    # One window at a time: those of the tests before are closed, and the next one opens.
+    seen: list[str] = []
+
+    def told() -> bool:
+        for window in screen.windows():
+            text = screen.text_of(window)
+            seen.append(text)
+            if f"respond undo {action}" in text:
+                return True
+            screen.close(window)
+        return False
+
+    try:
+        _wait_for(told, seconds=30)
+    finally:
+        print(_status()["messages"], seen)
+        screen.close_all()
+    assert "froze a program" in seen[-1]
 
 
 @pytest.mark.parametrize("way", ["hidden command", "script"])
@@ -714,6 +743,7 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
         print(json.dumps(holds(), default=str)[:800])
         time.sleep(25)
         assert not done.exists(), "it ran on although it was frozen"
+        _the_user_was_told(holds()[0]["id"])
         answer = pipe.PipeClient().send("undo", id=holds()[0]["id"])
         assert answer.ok, answer.message
         _wait_for(lambda: not frozen(), seconds=30)
