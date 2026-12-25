@@ -1302,16 +1302,17 @@ def render_sysmon_load(results: dict[str, Any] | None) -> str:
         return "No measurement of Sysmon's settings yet."
     renames = results["renames"]
     seen = sum(renames["events"].values())
-    lines = [
+    intro = (
         f"Generated from `results/sysmon_load.json`, written by a live test on GitHub's Windows "
         f"({results['measured']}, commit `{results['commit']}`). The same work each time: 60 "
         "short programs, 300 files written and deleted, a browser started three times, and every "
-        "process listed three times. Do not edit by hand.",
-        "",
+        "process listed three times. Do not edit by hand."
+    )
+    heading = (
         "| Settings | Events | of those: libraries (7) | opened processes (10) | "
-        "Processor time of Sysmon | of Prohori | The work took |",
-        "|---|---:|---:|---:|---:|---:|---:|",
-    ]
+        "Processor time of Sysmon | of Prohori | The work took |"
+    )
+    lines = [intro, "", heading, "|---|---:|---:|---:|---:|---:|---:|"]
     for key, words in LOAD_ROWS.items():
         row = results[key]
         events, used = row["events"], row["processor_seconds"]

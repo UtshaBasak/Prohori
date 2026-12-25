@@ -227,7 +227,7 @@ def test_the_service_judges_real_files(tmp_path: Path) -> None:
     )
     core = ServiceCore(machine, log, builtin())
     core.start()
-    try:
+    with log:
         core.scramble_watch._look = lambda _folders, _now: look_at(
             [str(folder)], datetime.now(UTC).timestamp()
         )
@@ -236,8 +236,6 @@ def test_the_service_judges_real_files(tmp_path: Path) -> None:
         assert [a["rule"] for a in core.recent] == ["PRH-RANSOM-005"]
         assert core.recent[0]["entities"]["process.pid"] == "7"
         assert threading.active_count() < 50
-    finally:
-        log.close()
 
 
 # ---------------------------------------------------------------------- closed folders
