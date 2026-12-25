@@ -56,7 +56,10 @@ def watch() -> Iterator[Watch]:
     started = Watch()
     started.hub.start()
     deadline = time.monotonic() + 15
-    while any(c["state"] == "starting" for c in started.hub.status()["channels"][:2]):
+    names = {c.name for c in sensors.LINUX_CHANNELS}
+    while any(
+        c["state"] == "starting" for c in started.hub.status()["channels"] if c["name"] in names
+    ):
         assert time.monotonic() < deadline
         time.sleep(0.1)
     channels = {c["name"]: c for c in started.hub.status()["channels"]}
