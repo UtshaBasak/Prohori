@@ -11,7 +11,8 @@ ADR-0164). Both come from Sysmon; what a rule cannot know is added to the event 
   of those were not signed: all ``vulkan-1.dll``, which many programs bring along.
 - **A browser's memory** holds what is signed in and typed at the moment. Many honest programs
   open other programs to list them. Told (``extra.reads_browser``) is one that may read the memory
-  and that nobody vouches for, or that runs what somebody else wrote, such as PowerShell.
+  and that nobody vouches for, or that runs what somebody else wrote, such as PowerShell. Whoever
+  starts a program gets every right to it from Windows, so a browser's own starter is left out.
 """
 
 import ntpath
@@ -62,12 +63,16 @@ class LoadWatch:
         names: Callable[[], Collection[str]],
         signature: Callable[[str], Signature],
         clock: Callable[[], datetime],
+        parent_of: Callable[[int], int | None] = lambda _pid: None,
     ) -> None:
         #: The libraries and programs in Windows' own folder, lower case. Read when first needed.
         self._read = names
         self._names: Collection[str] | None = None
         self.signature = signature
         self.clock = clock
+        #: Who started a process that still runs.
+        self._parent_of = parent_of
+        self._started: OrderedDict[int, int] = OrderedDict()
         self._told: OrderedDict[tuple[int | None, str], datetime] = OrderedDict()
         self._signed: OrderedDict[str, tuple[datetime, Signature]] = OrderedDict()
 
@@ -75,6 +80,9 @@ class LoadWatch:
         return [self._judge(event) for event in events]
 
     def _judge(self, event: Event) -> Event:
+        if event.event.action == "process.created":
+            self._note_start(event)
+            return event
         if event.event.action == "process.image_loaded":
             field, why = SIDE_LOADED, self._side_loaded(event)
             about = event.file.path if event.file else None
@@ -120,11 +128,31 @@ class LoadWatch:
         rights = _number(event.extra.get("granted_access"))
         if target not in BROWSERS or not program or name == target or not rights & MAY_READ:
             return ""
+        if self._is_starter(event):
+            return ""
         if name in RUNNERS or (name in LANGUAGES and rights not in LISTING):
             return "a program that runs what somebody else wrote"
         if name in LANGUAGES or installed(program):
             return ""
         return "" if self._signature(program) is Signature.VALID else "nobody vouches for it"
+
+    def _note_start(self, event: Event) -> None:
+        process = event.process
+        parent = process.parent.pid if process is not None and process.parent is not None else None
+        if process is None or process.pid is None or parent is None:
+            return
+        self._started[process.pid] = parent
+        self._started.move_to_end(process.pid)
+        while len(self._started) > MAX_SEEN:
+            self._started.popitem(last=False)
+
+    def _is_starter(self, event: Event) -> bool:
+        """Whether the program opened a process it started itself."""
+        source = event.process.pid if event.process is not None else None
+        target = event.extra.get("target_pid")
+        if source is None or not isinstance(target, int):
+            return False
+        return source in {self._started.get(target), self._parent_of(target)}
 
     def _signature(self, program: str) -> Signature:
         """Kept for a while: a program that lists processes opens dozens at once."""
