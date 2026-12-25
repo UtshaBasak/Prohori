@@ -709,6 +709,18 @@ def _script_blocks() -> str:
     return "\n".join(line[:300] for line in done.stdout.splitlines() if " pid " in line)[:6000]
 
 
+def _close_all_messages() -> None:
+    from tests_live import screen
+
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        closed = screen.close_all()
+        time.sleep(3)
+        state = _status()["messages"]
+        if not closed and (state["waiting"] == 0 or state["last"] == "nobody"):
+            return
+
+
 def _the_user_was_told(action: str) -> None:
     """Step 80a: the installed service opened a window about it, if somebody is at the screen."""
     from tests_live import screen
@@ -767,6 +779,7 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
     key = winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, SCRIPT_LOGGING, 0, winreg.KEY_ALL_ACCESS)
     with key:  # on the disposable runner only
         winreg.SetValueEx(key, "EnableScriptBlockLogging", 0, winreg.REG_DWORD, 1)
+    _close_all_messages()  # those of the tests before; a window names at most three things
     began = time.monotonic()
     helper = subprocess.Popen([str(POWERSHELL), "-NoProfile", *arguments])
 

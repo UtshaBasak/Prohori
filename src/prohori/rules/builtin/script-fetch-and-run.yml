@@ -18,8 +18,9 @@ detection:
     event.action: powershell.script_block
   piped:
     script.text|re: '\b(irm|iwr|curl|wget|invoke-restmethod|invoke-webrequest)\b[^|\r\n]*\|\s*(iex|invoke-expression)\b'
+  # Not the name in a list of names: PowerShell's own modules hold such lists, and are logged too.
   nested:
-    script.text|re: '\b(iex|invoke-expression)\b[^\r\n;|]*(\b(irm|iwr|invoke-restmethod|invoke-webrequest)\b|download(string|data))'
+    script.text|re: '\b(iex|invoke-expression)\b([^\r\n;|,"'']|["'']\s*[^\r\n;|,\s])[^\r\n;|]*(\b(irm|iwr|invoke-restmethod|invoke-webrequest)\b|download(string|data))'
   known_installer:
     script.text|re: '^\s*(irm|invoke-restmethod)\s+https://(astral\.sh|claude\.ai|bun\.sh|get\.pnpm\.io)/([\w-]+/)*install\.ps1\s*\|\s*iex\s*$'
   condition: script and (piped or nested) and not known_installer
