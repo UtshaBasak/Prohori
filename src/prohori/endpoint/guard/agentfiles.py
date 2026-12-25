@@ -228,6 +228,18 @@ def _too_big(data: bytes) -> bool:
     return len(data) >= MAX_BYTES
 
 
+def _marker(path: str, data: bytes) -> str:
+    """What tells one version of a file from another, to raise each once. A file too large to
+    read whole is also told by its size and time, for a change after what is read."""
+    if not _too_big(data):
+        return _sha(data)
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return _sha(data)
+    return f"{_sha(data)}:{info.st_size}:{info.st_mtime_ns}"
+
+
 def read_agent_file(path: str) -> bytes | None:
     """What an agent file holds now, for :func:`check_write` (only agent files are read)."""
     return _read(path) if kind_of(path) is not None else None
@@ -688,9 +700,7 @@ class IntegrityStore:
             if state.state not in ("changed", "missing") or not state.problems:
                 continue
             current = _read(key)
-            marker = _sha(current) if current is not None else "missing"
-            if current is not None and _too_big(current):
-                marker += f":{stamp[0]}:{stamp[1]}"  # a change after what is read
+            marker = _marker(key, current) if current is not None else "missing"
             if entry.raised != marker:
                 entry.raised = marker
                 raised.append(state)
@@ -714,9 +724,10 @@ class IntegrityStore:
             return None
         found = problems(kind, content)
         key = self.key(path)
-        if not found or self._load().raised_new.get(key) == _sha(content):
+        marker = _marker(path, content)
+        if not found or self._load().raised_new.get(key) == marker:
             return None
-        self._load().raised_new[key] = _sha(content)
+        self._load().raised_new[key] = marker
         return State(path, kind, "new", found)
 
     def first_seen(self) -> list[State]:

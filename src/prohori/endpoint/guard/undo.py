@@ -296,7 +296,8 @@ class _Planner:
             for name in names:
                 folder = os.path.normpath(os.path.join(item.target, name))
                 below = PurePath(folder).relative_to(PurePath(item.target).parent).parent
-                self.result.parents[folder] = str(PurePath(recorded, below))
+                # The first record counts: a later one may have been taken through a link.
+                self.result.parents.setdefault(folder, str(PurePath(recorded, below)))
         after: Mapping[str, str] | None = data.get("left_files")
         if left == MISSING:
             after = {}

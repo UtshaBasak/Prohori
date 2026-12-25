@@ -1493,7 +1493,7 @@ _BASH_VALUES = frozenset({"--rcfile", "--init-file"})
 def _bash(call: Call, out: Result) -> None:
     """With ``-c`` the first word that is no option is the command; every option is read first,
     since ``-o pipefail`` takes the next word and more options may follow ``-c``."""
-    args, i, command = call.args, 0, False
+    args, i, command, stdin = call.args, 0, False, False
     while i < len(args) and len(args[i]) > 1 and args[i][0] in "-+":
         arg = args[i]
         i += 1
@@ -1503,13 +1503,15 @@ def _bash(call: Call, out: Result) -> None:
             i += arg in _BASH_VALUES
         else:
             command = command or (arg[0] == "-" and "c" in arg)
+            stdin = stdin or (arg[0] == "-" and "s" in arg)
             i += arg.count("o") + arg.count("O")  # the names of the options they set
     else:
         i += args[i : i + 1] == ["-"]
     if command:
         if i < len(args):
             call.text(args[i], Shell.BASH, out)
-    elif i >= len(args):  # with a script file, what it does is not on the command line
+    elif stdin or all(a.startswith("-") for a in args[i:]):  # -s: later words are the script's
+        # (with a script file instead, what it does is not on the command line)
         _piped_in(call, out)
 
 

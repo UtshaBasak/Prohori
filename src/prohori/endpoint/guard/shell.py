@@ -538,7 +538,15 @@ class _Bash:
         if two == "|&":
             b.end_command(pipe=True)
             return i + 2
+        # A cd in a pipeline or in the background runs in a subshell of its own.
+        alone = b.words[:1] in (["cd"], ["pushd"], ["popd"]) and (
+            text[i] in "|&" or bool(b.piped_from)
+        )
+        if alone:
+            b.open_group()
         b.end_command(pipe=text[i] == "|")
+        if alone:
+            b.close_group()
         if text[i] == "(":
             b.open_group()
         elif text[i] == ")":
