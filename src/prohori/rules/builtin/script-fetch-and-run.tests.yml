@@ -22,6 +22,12 @@ cases:
       - {script.text: '$news = Invoke-RestMethod https://www.example.com/news.json; $news | ConvertTo-Json'}
       - {script.text: "# wget and curl are aliases here\nGet-Command curl | Format-List\nInvoke-Expression 'Get-Date'"}
 
+  - name: the list of commands in PowerShell's own module does not alert
+    expect: {alerts: 0}
+    events:
+      - {script.text: "CmdletsToExport = @('Get-Event', 'Invoke-Expression', 'Out-File', 'Invoke-WebRequest', 'Invoke-RestMethod')"}
+      - {script.text: 'CmdletsToExport= "Invoke-Expression", "Invoke-RestMethod"'}
+
   - name: the official installers of developer tools do not alert
     expect: {alerts: 0}
     events:
