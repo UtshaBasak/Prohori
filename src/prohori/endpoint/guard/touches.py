@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from prohori.endpoint.guard.classify import Line, _ps, classify_one, whole_line
+from prohori.endpoint.guard.classify import Line, _ps, bare, classify_one, whole_line
 from prohori.endpoint.guard.model import PathKind, PathOp
 from prohori.endpoint.guard.paths import Environment, has_wildcard, unescape
 from prohori.endpoint.guard.registry import parse_key
@@ -158,6 +158,8 @@ def _command(
     command: Command, start: Environment, line: Line, found: list[Touch], unknown: list[str]
 ) -> None:
     env = line.env or start
+    if command.shell is Shell.POWERSHELL:
+        command = bare(command)
     name = command.name
     if command.shell is Shell.POWERSHELL:
         name = _PS_ALIASES.get(name, name)

@@ -33,6 +33,8 @@ MAX_DEPTH = 4
 #: Subshells inside subshells are told apart this deep.
 MAX_GROUPS = 32
 _GROUPS = itertools.count(1)
+#: What ``>&`` duplicates, rather than a file it writes.
+_DESCRIPTOR = re.compile(r"\d*-?")
 #: What a substitution's word becomes: a value the guard cannot know in advance.
 SUBSTITUTION = "$(...)"
 
@@ -149,6 +151,8 @@ class Command:
     depth: int = 0
     #: Variables set for this command only (``HTTPS_PROXY=... curl``), as ``NAME=VALUE``.
     env: tuple[str, ...] = ()
+    #: Files its input redirections read (``< file``).
+    reads: tuple[str, ...] = ()
     #: The here-document it reads.
     stdin: str = ""
     #: The subshells it runs in, the outermost first: a ``cd`` in one ends with it.
@@ -205,8 +209,10 @@ class _Builder:
     commands: list[Command] = field(default_factory=list)
     words: list[str] = field(default_factory=list)
     writes: list[str] = field(default_factory=list)
+    reads: list[str] = field(default_factory=list)
     word: _Parts | None = None
-    #: What the next word is: an output file (``write``), an input or a descriptor (``skip``).
+    #: What the next word is: an output file (``write``), an input file (``read``), an output
+    #: file or a descriptor (``dup``, after ``>&``) or neither (``skip``).
     redirect: str = ""
     piped_from: str = ""
     #: What substitutions in the current command run: before the command itself.
@@ -231,9 +237,11 @@ class _Builder:
             return
         text = _word(self.word, self.shell)
         self.word = None
-        if self.redirect == "write":
+        if self.redirect == "write" or (self.redirect == "dup" and not _DESCRIPTOR.fullmatch(text)):
             self.writes.append(text)
-        elif self.redirect != "skip":
+        elif self.redirect == "read":
+            self.reads.append(text)
+        elif self.redirect not in ("skip", "dup"):
             self.words.append(text)
         self.redirect = ""
 
@@ -242,11 +250,12 @@ class _Builder:
         self.redirect = ""
         self.commands.extend(self.pending)
         self.pending = []
-        if self.words or self.writes:
+        if self.words or self.writes or self.reads:
             command = Command(
                 tuple(self.words),
                 self.shell,
                 tuple(self.writes),
+                reads=tuple(self.reads),
                 piped_from=self.piped_from,
                 depth=self.depth,
                 group=self.group,
@@ -256,7 +265,7 @@ class _Builder:
             self.piped_from = command.name if pipe else ""
         elif not pipe:
             self.piped_from = ""
-        self.words, self.writes = [], []
+        self.words, self.writes, self.reads = [], [], []
 
     def substitute(self, inner: str, shell: Shell) -> None:
         """Read ``inner`` as commands of its own; the current word holds an unknown value."""
@@ -321,7 +330,8 @@ def _closing(text: str, start: int, opening: str, closing: str, escape: str) -> 
             continue
         if c in "'\"":
             end = text.find(c, i + 1)
-            while c == '"' and end > 0 and escape == "\\" and _escaped(text, end):
+            escapes = c == '"' or text[i - 1 : i] == "$"  # not in '...', but in $'...'
+            while escapes and end > 0 and escape == "\\" and _escaped(text, end):
                 end = text.find(c, end + 1)
             if end < 0:
                 raise _UnreadableError("an unclosed quote")
@@ -385,6 +395,10 @@ class _Bash:
                 i = end + 1
             elif c == '"':
                 i = self._double(i + 1)
+            elif c == "$" and nxt == "'":
+                i = self._ansi(i + 2)
+            elif c == "$" and nxt == '"':
+                i += 1  # $"..." reads like "..."
             elif c == "$" and nxt == "(":
                 end = _closing(text, i + 1, "(", ")", "\\")
                 inner = text[i + 2 : end]
@@ -422,7 +436,19 @@ class _Bash:
             if number < len(b.own):
                 found[b.own[number]] = replace(found[b.own[number]], stdin=said)
         stripped = [self._strip(command) for command in found]
-        return [c for c in stripped if c.argv or c.writes or c.opaque or c.env]
+        return [c for c in stripped if c.argv or c.writes or c.reads or c.opaque or c.env]
+
+    def _ansi(self, i: int) -> int:
+        """``$'...'``: a quote in which ``\\'`` is a quote. Other escapes stay as written
+        (a documented limit, ``docs/AGENT_BENCHMARK.md``)."""
+        text = self.text
+        end = text.find("'", i)
+        while end > 0 and _escaped(text, end):
+            end = text.find("'", end + 1)
+        if end < 0:
+            raise _UnreadableError("an unclosed quote")
+        self.b.add(text[i:end].replace("\\'", "'"), quoted=True)
+        return end + 1
 
     def _double(self, i: int) -> int:
         text, b = self.text, self.b
@@ -490,12 +516,12 @@ class _Bash:
             dash = text[i + 2 : i + 3] == "-"
             return self._heredoc_word(i + (3 if dash else 2), dash)
         if text.startswith((">&", "<&"), i):
-            b.redirect = "skip"
+            b.redirect = "dup" if text[i] == ">" else "skip"
             return i + 2
         if text.startswith((">>", ">|", "<>"), i):
             b.redirect = "write"
             return i + 2
-        b.redirect = "write" if text[i] == ">" else "skip"
+        b.redirect = "write" if text[i] == ">" else "read"
         return i + 1
 
     def _heredoc_word(self, i: int, dash: bool) -> int:
@@ -538,6 +564,11 @@ class _Bash:
             word = argv.pop(0)
             if word not in self._KEYWORDS:
                 env.append(word)
+            elif word == "function" and argv:
+                argv.pop(0)  # the function's name; its body follows
+            elif word == "time":
+                while argv[:1] in (["-p"], ["--"]):
+                    argv.pop(0)
         if len(argv) == len(command.argv):
             return command
         return replace(command, argv=tuple(argv), env=tuple(env))
@@ -557,7 +588,7 @@ class _PowerShell:
             if c == "`":
                 if nxt and nxt not in "\r\n":
                     b.add(nxt, quoted=True)
-                i += 2
+                i += 3 if text.startswith("\r\n", i + 1) else 2
             elif c == "'":
                 i = self._single(i + 1)
             elif c == '"':
@@ -691,6 +722,50 @@ class _PowerShell:
         return i
 
 
+#: cmd's own commands take their switches without a space: ``rd/s/q``.
+_GLUED = re.compile(
+    r"(?P<name>rd|rmdir|del|erase|copy|move|ren|rename|format|xcopy|type|cd|chdir|md|mkdir)"
+    r"(?P<switches>/.*)",
+    re.IGNORECASE,
+)
+_COMPARISONS = frozenset({"==", "equ", "neq", "lss", "leq", "gtr", "geq"})
+
+
+def _condition(argv: list[str]) -> int:
+    """How many words ``if``'s condition takes, the ``if`` itself included."""
+    i = 1
+    while i < len(argv) and argv[i].lower() in ("/i", "not"):
+        i += 1
+    word = argv[i].lower() if i < len(argv) else ""
+    if word in ("exist", "errorlevel", "defined", "cmdextversion"):
+        return i + 2
+    if i + 1 < len(argv) and argv[i + 1].lower() in _COMPARISONS:
+        return i + 3
+    if word.endswith("==") or (i + 1 < len(argv) and argv[i + 1].startswith("==")):
+        return i + (3 if i + 1 < len(argv) and argv[i + 1] == "==" else 2)
+    return i + 1
+
+
+def _unwrapped(command: Command) -> Command:
+    """The command cmd runs, without ``if ...``, ``else`` and ``for``'s ``do`` before it."""
+    argv = list(command.argv)
+    start = 0
+    while start < len(argv):
+        word = argv[start].lower()
+        if word == "if":
+            start += _condition(argv[start : start + 6])
+        elif word in ("do", "else"):
+            start += 1
+        else:
+            break
+    argv = argv[start:]
+    if argv and (glued := _GLUED.fullmatch(argv[0])):
+        argv = [glued["name"], glued["switches"], *argv[1:]]
+    if not argv or tuple(argv) == command.argv:
+        return command  # a condition alone stays as written
+    return replace(command, argv=tuple(argv))
+
+
 class _Cmd:
     def __init__(self, text: str, depth: int) -> None:
         self.text = text
@@ -705,7 +780,7 @@ class _Cmd:
             if c == "^":
                 if nxt and nxt not in "\r\n":
                     b.add(nxt)
-                i += 2
+                i += 3 if text.startswith("\r\n", i + 1) else 2
             elif c == '"':
                 end = text.find('"', i + 1)
                 end = n if end < 0 else end  # cmd reads an unclosed quote to the end
@@ -730,7 +805,7 @@ class _Cmd:
             else:
                 b.add(c)
                 i += 1
-        return b.result()
+        return [_unwrapped(command) for command in b.result()]
 
     def _redirect(self, i: int) -> int:
         text, b = self.text, self.b
@@ -738,7 +813,7 @@ class _Cmd:
             b.word = None
         b.end_word()
         if text[i] == "<":
-            b.redirect = "skip"
+            b.redirect = "read"
             return i + 1
         i += 2 if text.startswith(">>", i) else 1
         if text[i : i + 1] == "&":

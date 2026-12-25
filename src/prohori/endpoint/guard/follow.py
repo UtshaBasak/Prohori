@@ -159,12 +159,20 @@ def _instead(command: Command, known: _Known) -> list[Command]:
     if alias is not None and command.name != "alias":
         return _again(alias, rest, command, known)
     found = _VARIABLE.match(first)
-    if found is None:
+    if found is None or _assigns(command):
         return []
     value = known.values.get(next(g for g in found.groups()[:3] if g).lower())
     if value is None or SUBSTITUTION in value or first.startswith(("$" + value, "%" + value)):
         return []
     return _again(value + found.group("rest"), rest, command, known)
+
+
+def _assigns(command: Command) -> bool:
+    """PowerShell's ``$x = ...`` sets the variable; it does not run what is in it."""
+    if command.shell is not Shell.POWERSHELL:
+        return False
+    after = command.argv[1:2]
+    return bool(_ASSIGNED.match(command.argv[0])) or (bool(after) and after[0].startswith("="))
 
 
 def _again(text: str, rest: tuple[str, ...], command: Command, known: _Known) -> list[Command]:

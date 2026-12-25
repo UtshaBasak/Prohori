@@ -210,6 +210,32 @@ def classify_one(command: Command, line: Line | None = None) -> Result:
     return result
 
 
+_PS_ASSIGNED = re.compile(r"\$[\w:]+(?:\.\w+)*\s*[-+*/]?=(?P<value>.*)", re.S)
+
+
+def bare(command: Command) -> Command:
+    """A PowerShell command without what only stands before it: ``. ``, ``& `` and ``$x =``."""
+    argv = list(command.argv)
+    while argv:
+        if argv[0] in (".", "&"):
+            del argv[0]
+            continue
+        if not argv[0].startswith("$"):
+            break
+        if (assigned := _PS_ASSIGNED.fullmatch(argv[0])) is not None:
+            value, rest = assigned["value"], argv[1:]
+        elif argv[1:] and argv[1].startswith(("=", "+=", "-=")):
+            value, rest = argv[1].split("=", 1)[1], argv[2:]
+        else:
+            break
+        words = [value, *rest] if value else rest
+        # "$x = 'format'" is a text; with words after it, or a cmdlet's name, it is run.
+        if not words or (len(words) == 1 and "-" not in words[0]):
+            break
+        argv = words
+    return command if tuple(argv) == command.argv else replace(command, argv=tuple(argv))
+
+
 def _whole_environment(commands: list[Command], out: Result) -> None:
     following: list[Command | None] = []
     last: dict[int, Command] = {}  # substitutions come between a command and its pipe
@@ -231,6 +257,9 @@ def _classify(command: Command, out: Result) -> None:
         out.ask(Check.HIDDEN, f"Prohori cannot read this command ({command.opaque})")
         return
     out.path(PathKind.WRITE, command.writes, "a redirection")
+    out.path(PathKind.READ, command.reads, "a redirection")
+    if command.shell is Shell.POWERSHELL:
+        command = bare(command)
     if not command.argv:
         out.destinations.extend(destinations("", [], command))
         return
@@ -272,7 +301,12 @@ def _program(command: Command) -> tuple[str, list[str]]:
     args = list(command.argv[1:])
     if command.shell is Shell.BASH and name in _WINDOWS_PROGRAMS:
         args = [_WINDOWS_SWITCH.sub("/", a) for a in args]
+    if (versioned := _VERSIONED.fullmatch(name)) is not None:  # python3.12 is python3
+        name = versioned["name"] + ("3" if name.startswith("python3") else "")
     return name, args
+
+
+_VERSIONED = re.compile(r"(?P<name>python|pythonw|node|perl|ruby|php)\d+(?:\.\d+)*t?")
 
 
 #: Windows' own programs: Git Bash wants their switches as ``//c``, since it takes ``/c`` for a
@@ -423,6 +457,7 @@ _PS_SHORT_PARAMETERS = {
     "db": "debug",
     "wi": "whatif",
     "cf": "confirm",
+    "args": "argumentlist",
     "lp": "literalpath",
     "pspath": "literalpath",
 }
@@ -436,6 +471,11 @@ def _match(given: str, known: tuple[str, ...]) -> str:
         return given
     matches = [k for k in known if k.startswith(given)]
     return matches[0] if matches else given
+
+
+def _only_shows(named: dict[str, str]) -> bool:
+    """``-WhatIf``: nothing happens. Only the bare switch and ``:$true`` say so for certain."""
+    return named.get("whatif", "").lower() in ("true", "$true")
 
 
 def _truthy(value: str) -> bool:
@@ -572,7 +612,7 @@ def _remove_item(call: Call, out: Result) -> None:
         ("path", "literalpath", "filter", "include", "exclude", "credential", "stream"),
         ("recurse", "force", "whatif", "confirm"),
     )
-    if _truthy(named.get("whatif", "")):
+    if _only_shows(named):
         return
     targets = [named[k] for k in ("path", "literalpath") if k in named] + positional
     if _registry_protection(targets):
@@ -614,7 +654,7 @@ def takes_part(command: Command) -> bool:
 def _ps_writer(*values: str, first: str = "path") -> Callable[[Call, Result], None]:
     def handler(call: Call, out: Result) -> None:
         named, positional = _ps(call.args, (first, "literalpath", *values), ("whatif", "force"))
-        if _truthy(named.get("whatif", "")):
+        if _only_shows(named):
             return
         targets = [named[k] for k in (first, "literalpath") if k in named] or positional[:1]
         out.path(PathKind.WRITE, targets, call.name)
@@ -628,7 +668,7 @@ def _ps_copy(call: Call, out: Result, move: bool) -> None:
         ("path", "literalpath", "destination", "filter", "include", "exclude"),
         ("recurse", "force", "whatif", "container"),
     )
-    if _truthy(named.get("whatif", "")):
+    if _only_shows(named):
         return
     sources = [named[k] for k in ("path", "literalpath") if k in named] or positional[:1]
     dest = [named["destination"]] if "destination" in named else positional[1:2]
@@ -1069,7 +1109,7 @@ def _ps_service(call: Call, out: Result) -> None:
         ("name", "displayname", "startuptype", "status", "inputobject"),
         ("force", "nowait", "passthru", "whatif"),
     )
-    names = [n.lower() for n in _split_list(named.get("name", "")) + positional if n]
+    names = [n.lower() for word in (named.get("name", ""), *positional) for n, _ in _named(word)]
     if not any(n in PROTECTED_SERVICES for n in names):
         return
     lower = call.name
@@ -1086,7 +1126,8 @@ def _kill_by_name(call: Call, out: Result) -> None:
         names = [call.args[i + 1] for i, a in enumerate(call.args[:-1]) if a.lower() == "/im"]
     elif call.name == "stop-process":
         named, positional = _ps(call.args, ("name", "id", "inputobject"), ("force",))
-        names = _split_list(named.get("name", "")) + ([] if "id" in named else positional)
+        words = (named.get("name", ""), *([] if "id" in named else positional))
+        names = [n for word in words for n, _ in _named(word)]
     else:  # pkill, killall
         _flags, names = _posix(call.args)
     if any(command_name(n) in PROTECTED_PROCESSES for n in names if n):
@@ -1612,22 +1653,50 @@ _INLINE = {
 }
 
 
+_PYTHONS = frozenset({"python", "python3", "py", "pythonw"})
+#: Python's ``-c`` and ``-m``, alone, after other flags (``-Bc``) or with the value attached.
+_PY_RUNS = re.compile(r"-[bBdEhiIOPqRsSuvVx]*(?P<what>[cm])(?P<value>.*)", re.S)
+_PY_VALUES = frozenset({"-X", "-W", "--check-hash-based-pycs"})
+
+
+def _inline_code(call: Call, code: str, out: Result) -> None:
+    if _RISKY_CODE.search(code):
+        out.ask(
+            Check.HIDDEN,
+            f"{call.display} runs inline code that deletes, writes, starts programs or sends data",
+        )
+    if _KEY_NAMES.search(code):
+        out.ask(Check.READ_KEYS, f"{call.display} runs inline code that names a key file")
+
+
+def _python(call: Call, out: Result) -> None:
+    args, i = call.args, 0
+    while i < len(args) and args[i] != "-":
+        arg = args[i]
+        if (found := _PY_RUNS.fullmatch(arg)) is not None:
+            values = [found["value"]] if found["value"] else args[i + 1 : i + 2]
+            rest = args[i + (1 if found["value"] else 2) :]
+            if not values:
+                break
+            if found["what"] == "c":
+                _inline_code(call, values[0], out)
+            elif values[0] == "prohori":
+                call.again(["prohori", *rest], out)
+            return
+        if not arg.startswith("-"):
+            return  # a script file
+        i += 2 if arg in _PY_VALUES else 1
+    _piped_in(call, out)
+
+
 def _interpreter(call: Call, out: Result) -> None:
-    args = call.args
-    if call.name.startswith("py") and args[:2] == ["-m", "prohori"]:
-        call.again(["prohori", *args[2:]], out)
+    if call.name in _PYTHONS:
+        _python(call, out)
         return
+    args = call.args
     for index, arg in enumerate(args):
         if arg in _INLINE.get(call.name, ()) and index + 1 < len(args):
-            code = args[index + 1]
-            if _RISKY_CODE.search(code):
-                out.ask(
-                    Check.HIDDEN,
-                    f"{call.display} runs inline code that deletes, writes, starts programs or "
-                    "sends data",
-                )
-            if _KEY_NAMES.search(code):
-                out.ask(Check.READ_KEYS, f"{call.display} runs inline code that names a key file")
+            _inline_code(call, args[index + 1], out)
             return
         if not arg.startswith("-"):
             return  # a script file
@@ -1668,7 +1737,7 @@ def _runner(call: Call, out: Result) -> None:
 
 #: Programs that only start another one, with the options whose next word belongs to them.
 _WRAPPERS: dict[str, frozenset[str]] = {
-    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S"}),
+    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
     "nohup": frozenset(),
     "nice": frozenset({"-n"}),
     "ionice": frozenset({"-c", "-n"}),
@@ -1694,6 +1763,17 @@ def _inner_start(name: str, args: list[str], i: int, skip_values: frozenset[str]
     return i
 
 
+_SPLIT_STRING = re.compile(r"(?:-[i0v]*S|--split-string=?)(?P<value>.*)", re.S)
+
+
+def _split_string(options: list[str]) -> str | None:
+    """The command line ``env -S`` is given, if it is given one."""
+    for index, option in enumerate(options):
+        if (found := _SPLIT_STRING.fullmatch(option)) is not None:
+            return found["value"] or " ".join(options[index + 1 : index + 2])
+    return None
+
+
 def _wrapper(skip_values: frozenset[str] = frozenset()) -> Callable[[Call, Result], None]:
     """``env``, ``nohup``, ``nice``, ``timeout``, ``command``: classify the inner command."""
 
@@ -1701,6 +1781,9 @@ def _wrapper(skip_values: frozenset[str] = frozenset()) -> Callable[[Call, Resul
         known = _WRAPPERS | (_BASH_WRAPPERS if call.shell is Shell.BASH else {})
         name, args = call.name, call.args
         i = _inner_start(name, args, 0, skip_values)
+        if name == "env" and (split := _split_string(args[:i])) is not None:
+            call.text(" ".join([split, *args[i:]]), Shell.BASH, out)
+            return
         while i < len(args) and (name := command_name(args[i])) in known:
             i = _inner_start(name, args, i + 1, known[name])  # "nohup nice env ..." in one go
         call.again(args[i:], out)
