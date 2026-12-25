@@ -11,13 +11,15 @@ from prohori.endpoint import decoys
 from prohori.endpoint.guard.destinations import host_of
 from prohori.endpoint.guard.installs import installs
 from prohori.endpoint.os import NotPermittedError, ProcessRef
+from prohori.endpoint.os.cages import SHARED
 from prohori.endpoint.os.provenance import Signature
-from prohori.endpoint.policy import Action
+from prohori.endpoint.policy import Action, never_touch_reason
+from prohori.endpoint.response import engine as engine_module
 from prohori.endpoint.response.engine import Status
 from prohori.endpoint.service.decoywatch import DecoyWatch
 from prohori.rules import builtin_rules_dir, load_rules
 from prohori.rules.engine import RuleEngine
-from prohori.schema import Event
+from prohori.schema import Event, Severity
 from tests.unit.endpoint.test_no_harm import Rig, rig
 
 __all__ = ["rig"]  # the fixture
@@ -175,3 +177,33 @@ def test_corepack_and_other_modules() -> None:
 def test_a_backslash_does_not_hide_the_host() -> None:
     assert host_of("https://collector.example\\@github.com/x") == "collector.example"
     assert host_of("https://github.com/x") == "github.com"
+
+
+def test_many_small_questions_do_not_push_out_the_one_that_counts(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engine_module, "MAX_PROPOSALS", 5)
+    rig.signatures[MAIL] = Signature.VALID
+    serious = rig.alert(rig.machine.start_process(MAIL), "PRH-SPY-005").results[0].id
+    for number in range(20):
+        small = rig.machine.start_process(rf"C:\Tools\{number}.exe")
+        rig.alert(small, "PRH-EXEC-003", Severity.MEDIUM)
+    assert serious in rig.engine.proposals
+    assert len(rig.engine.proposals) == 5
+
+
+@pytest.mark.parametrize("name", ["sysmon.exe", "WUDFHost.exe", "ctfmon.exe"])
+def test_vital_parts_are_known_by_name_where_their_place_is_not(name: str) -> None:
+    assert never_touch_reason({"process.name": name}) is not None
+
+
+@pytest.mark.parametrize("program", ["/usr/sbin/dnsmasq", "/usr/bin/pihole-FTL"])
+def test_what_looks_names_up_for_others_is_not_cut_off(program: str) -> None:
+    assert SHARED.match(program)
+
+
+def test_an_unsigned_ftp_client_is_only_cut_off(rig: Rig) -> None:
+    client = rig.machine.start_process(r"C:\Tools\ftp-client.exe")
+    results = rig.alert(client, "PRH-SPREAD-002").results
+    assert [r.action for r in results] == [Action.BLOCK_PROCESS_NETWORK]
+    assert rig.frozen() == []

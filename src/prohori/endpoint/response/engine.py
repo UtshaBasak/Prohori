@@ -66,6 +66,7 @@ DEFAULT_BREAKER_WINDOW = timedelta(minutes=1)
 BREAKER_RULE = "PRH-SELF-001"
 #: How long an approved proposal's timed action lasts when its playbook is unknown.
 DEFAULT_TTL = timedelta(minutes=15)
+_RANK = {severity: rank for rank, severity in enumerate(Severity)}
 #: Actions that make a program stand still.
 FREEZES = frozenset(
     {Action.SUSPEND_PROCESS, Action.SUSPEND_PROCESS_TREE, Action.SUSPEND_AGENT_TREE}
@@ -84,7 +85,7 @@ STANDS_STILL = "the PC stood still after it, so it was let go again at once"
 #: How long a question waits. Later the program has mostly ended, and cutting the PC off for
 #: something of yesterday helps nobody.
 PROPOSAL_LIFE = timedelta(hours=12)
-#: Most questions kept; the oldest go first.
+#: Most questions kept; the least serious go first.
 MAX_PROPOSALS = 100
 #: What a question is about, the first an alert names.
 _SHOWN = ("process.executable", "process.name", "file.path", "destination.ip", "source.ip")
@@ -202,7 +203,8 @@ class ResponseEngine:
         self.signature = signature
         #: Programs the PC turned out to wait for, as :func:`path_key` writes them.
         self.waited_for: set[str] = set()
-        #: What the user let go: rule, process number and start.
+        #: The process each action was about; and what the user let go: rule, number and start.
+        self._about: dict[str, tuple[tuple[str, str], ...]] = {}
         self._let_go: set[tuple[str, str, str]] = set()
         #: (action, agent tree) -> (journal id, files the tree had deleted then)
         self._agent_done: dict[tuple[Action, str], tuple[str, int]] = {}
@@ -235,6 +237,7 @@ class ResponseEngine:
             if (
                 decision.outcome is Outcome.ASK
                 or self.breaker.tripped
+                or (action in FREEZES and self._program(alert) in self.waited_for)
                 or (action in HOLDS and (self._was_let_go(alert) or self._vouched_for(alert)))
             ):
                 results.append(self._propose(alert, action, ttl))
@@ -251,6 +254,10 @@ class ResponseEngine:
             self._note_agent_action(alert, action, result, ttl)
             results.append(result)
         return Handled(tuple(results), tuple(raised))
+
+    @staticmethod
+    def _program(alert: Alert) -> str:
+        return path_key(alert.entities.get("process.executable", ""))
 
     def _was_let_go(self, alert: Alert) -> bool:
         """The user already let this very process go after the same rule: holding it again at its
@@ -278,7 +285,8 @@ class ResponseEngine:
                 return False
             service = above is not None and above.name.casefold() == "services.exe"
             sure = alert.detector_id in SURE or level_of(self.context.policy) is None
-            if not service and (sure or runs_what_others_wrote(entry.executable)):
+            names = (entry.executable, *self.machine.made_as(entry.executable))  # renamed, too
+            if not service and (sure or any(map(runs_what_others_wrote, names))):
                 return False
             return self.signature(entry.executable) is Signature.VALID
         except (OSError, OSActionError):
@@ -380,7 +388,10 @@ class ResponseEngine:
             f"prop-{self.audit.seq + 1}", alert, action, ttl, asked=self.machine.now()
         )
         while len(self.proposals) >= MAX_PROPOSALS:
-            self._close(next(iter(self.proposals)), "dropped")
+            # The least serious goes first, then the oldest: many small ones that somebody brought
+            # about must not push out the one that counts.
+            least = min(self.proposals.values(), key=lambda p: (_RANK[p.alert.severity], p.asked))
+            self._close(least.id, "dropped")
         self.proposals[proposal.id] = proposal
         self._record_proposal(proposal, "asked")
         return Result(action, Status.PROPOSED, proposal.id, "waiting for approval")
@@ -424,11 +435,8 @@ class ResponseEngine:
         id_ = f"act-{self.audit.seq + 1}"
         expires = now + ttl if action in TIMED else None
         base = {"id": id_, "action": action.value, "alert": alert.id, "rule": alert.detector_id}
-        program = path_key(alert.entities.get("process.executable", ""))
+        program = self._program(alert)
         try:
-            if action in FREEZES and program in self.waited_for:
-                msg = f"{program} was frozen before, and the PC stood still"
-                raise RefusedError(msg)
             plan = PLANS[action](self.context, alert, id_, now + ttl)
             if (held := self._held_by(plan.undo)) is not None:
                 return Result(
@@ -472,10 +480,13 @@ class ResponseEngine:
             approved=approved,
         )
         self.actions[id_] = record
+        self._about[id_] = self._process_of(alert)
         try:
             plan.run()
             if action in FREEZES and not self.machine.starts_programs(WELL_WITHIN):
-                self.waited_for.add(program)
+                # Not for what runs the scripts of others: the next one is another script.
+                if program and not runs_what_others_wrote(program):
+                    self.waited_for.add(program)
                 raise OSActionError(STANDS_STILL)
         except Exception as error:
             cleanup = self._clean_up(record)
@@ -550,6 +561,11 @@ class ResponseEngine:
             return UndoResult(record, ok=True, detail="nothing to undo")
         base = {"id": action_id, "reason": reason.value}
         self._note_undo(base | {"phase": Phase.INTENT.value})
+        held = [
+            (str(item["pid"]), str(item["started"]))
+            for item in (record.undo, *frozen_refs(self.context, record.undo))
+            if "pid" in item
+        ]
         try:
             detail = UNDO[str(record.undo["kind"])](self.context, record.undo)
         except Exception as error:  # the others in effect must not wait for this one
@@ -560,10 +576,17 @@ class ResponseEngine:
         record.state = State.UNDONE
         record.error = None
         if reason in (UndoReason.USER, UndoReason.RELEASE):
-            for held in (record.undo, *record.undo.get("processes", ())):
-                if "pid" in held:
-                    self._let_go.add((record.rule, str(held["pid"]), str(held["started"])))
+            for pid, started in (*self._about.get(action_id, ()), *held):
+                self._let_go.add((record.rule, pid, started))
         return UndoResult(record, ok=True, detail=detail)
+
+    def _process_of(self, alert: Alert) -> tuple[tuple[str, str], ...]:
+        pid = alert.entities.get("process.pid", "").strip()
+        try:
+            entry = self.machine.process(int(pid)) if pid.isdigit() else None
+        except (OSError, OSActionError):
+            entry = None
+        return ((pid, entry.ref.started.isoformat()),) if entry is not None else ()
 
     def _note_undo(self, data: dict[str, Any]) -> None:
         """The way back must work when nothing can be written any more, as on a full disk."""
@@ -590,17 +613,27 @@ class ResponseEngine:
 
     def _swept(self) -> list[UndoResult]:
         """After a release nothing of Prohori may block anything, whatever the journal knows."""
-        record = ActionRecord(
-            "firewall", "firewall", "", "", "Prohori's firewall rules",
-            format_time(self.machine.now()) or "", None, None, State.UNDONE,
-        )  # fmt: skip
+
+        def about(what: str, target: str) -> ActionRecord:
+            at = format_time(self.machine.now()) or ""
+            return ActionRecord(what, what, "", "", target, at, None, None, State.UNDONE)
+
+        found = []
+        if self.journal_problems:
+            detail = (
+                "the audit log does not check out, so it cannot be told what is frozen: restart "
+                "the PC to let every program go"
+            )
+            found.append(UndoResult(about("journal", "the audit log"), ok=False, detail=detail))
+        rules = about("firewall", "Prohori's firewall rules")
         try:
-            removed = self.sweep(every=True)
+            if removed := self.sweep(every=True):
+                detail = f"removed {removed} rules nobody knew of"
+                found.append(UndoResult(rules, ok=True, detail=detail))
         except Exception as error:
-            return [UndoResult(record, ok=False, detail=str(error) or type(error).__name__)]
-        if not removed:
-            return []
-        return [UndoResult(record, ok=True, detail=f"removed {removed} rules nobody knew of")]
+            detail = str(error) or type(error).__name__
+            found.append(UndoResult(rules, ok=False, detail=detail))
+        return found
 
     def expire(self) -> list[UndoResult]:
         """Undo every timed action whose time is up, and close questions nobody answered."""

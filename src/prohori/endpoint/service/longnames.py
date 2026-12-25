@@ -8,14 +8,11 @@ as the one of what is never touched, do not know it. So the path is written out 
 sees it.
 """
 
-import re
 import sys
 from collections.abc import Callable, Iterable
 
+from prohori.endpoint.pathstyle import SHORT_NAME
 from prohori.schema import Event
-
-#: On a drive of this PC only: looking up a path on another computer would sign in to it.
-_SHORT = re.compile(r"[A-Za-z]:\\.*~\d")
 
 
 def long_path(path: str) -> str:
@@ -36,7 +33,7 @@ def full_names(events: Iterable[Event], look: Callable[[str], str] = long_path) 
     for event in events:
         process = event.process
         path = process.executable if process is not None else None
-        if process is not None and path and _SHORT.match(path):
+        if process is not None and path and SHORT_NAME.match(path):
             long = look(path)
             if long != path:
                 known = process.model_copy(update={"executable": long})

@@ -74,7 +74,11 @@ _EVERYBODY = SHARED_PRINCIPALS | {
 _COMMON_SID = re.compile(r"S-1-(?:[0-4]|5-(?:\d{1,2}|32-\d+))(?:-0)?$", re.IGNORECASE)
 _SID = re.compile(r"S-1-5-21(?:-\d{1,10}){3,}")
 _EMAIL = re.compile(r"[\w.%+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
-_HOME = re.compile(r"[\\/](?:Users|home)[\\/]([^\\/\"':*?<>|\s]+)", re.IGNORECASE)
+#: A name with a blank in it is only sure when the path goes on.
+_HOME = re.compile(
+    r"[\\/](?:Users|home)[\\/]([^\\/\"':*?<>|\r\n]{1,64}(?=[\\/])|[^\\/\"':*?<>|\s]+)",
+    re.IGNORECASE,
+)
 _NOBODYS_HOME = frozenset({"public", "default", "all", "default user", "all users"})
 #: Extra fields that name an account or a PC.
 _ACCOUNT_KEYS = re.compile(r"(?:^|_)(?:user|account|member|owner|subject)(?:_name)?$")
@@ -186,7 +190,11 @@ class Names:
                 self.learn("user", extra)
             elif key in _PC_KEYS:
                 self.learn("pc", extra)
-        for text in _strings(event.model_dump(mode="json", exclude={"raw"})):
+        self.learn_texts(event.model_dump(mode="json", exclude={"raw"}))
+
+    def learn_texts(self, value: object) -> None:
+        """The names in paths, the numbers of accounts and the addresses in any text."""
+        for text in _strings(value):
             for match in _SID.finditer(text):
                 self.learn("user", match.group())
             for match in _EMAIL.finditer(text):
@@ -282,6 +290,8 @@ def seal(
     names.learn("pc", records.host)
     for event in records.events:
         names.learn_event(event)
+    names.learn_texts(records.findings)
+    names.learn_texts(records.logs)
     change, tried = names.replacer(), names.for_claimed().replacer()
     pc = names.words.get(records.host.casefold(), key.word("pc", records.host))
     # Read back as an event, so that a bundle never holds what cannot be opened.
@@ -305,7 +315,7 @@ def seal(
         "until": records.until.isoformat(),
         "events": len(records.events),
         "names_replaced": len(names.words),
-        "logs": records.logs,
+        "logs": _walk(records.logs, tried),
         "files": {
             name: {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
             for name, data in parts.items()

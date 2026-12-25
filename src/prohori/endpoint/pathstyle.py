@@ -9,7 +9,11 @@ and a backslash is an ordinary letter; in Windows' style neither is so.
 
 import ntpath
 import posixpath
+import re
 
+#: A path with a short name (``RUNNER~1``) in it, on a drive of this PC only: looking up a path on
+#: another computer would sign in to it.
+SHORT_NAME = re.compile(r"[A-Za-z]:\\.*~\d")
 _PREFIXES = ("\\\\?\\", "\\??\\", "\\\\.\\")
 
 

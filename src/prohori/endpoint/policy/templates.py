@@ -76,12 +76,22 @@ BOOKS: tuple[Book, ...] = (
         (_FREEZE_ALL, _OFFLINE),
         ttl="1h",
     ),
-    # A clean-up script does that too, so nothing but the program that deletes is held.
+    # Every build and clean-up script does that too. What scrambles files is held above.
     Book(
         "many-deleted",
         "one program that deletes a hundred documents within a minute",
         ("PRH-RANSOM-003",),
         (_FREEZE,),
+        mode=Mode.ASK,
+    ),
+    # So does an unsigned tool that shows what runs.
+    Book(
+        "reads-the-browser",
+        "programs that may read the memory of your browser",
+        ("PRH-SPY-006",),
+        (_FREEZE, _OFFLINE),
+        mode=Mode.ASK,
+        ttl="1h",
     ),
     # The name of a pool in a mail's picture is enough for this one, so it only costs time.
     Book(
@@ -133,7 +143,7 @@ BOOKS: tuple[Book, ...] = (
     Book(
         "spies",
         "programs that read saved or false passwords, or listen",
-        ("PRH-SPY-001", "PRH-SPY-003", "PRH-SPY-005", "PRH-SPY-006"),
+        ("PRH-SPY-001", "PRH-SPY-003", "PRH-SPY-005"),
         (_FREEZE, _OFFLINE),
         ttl="1h",
     ),

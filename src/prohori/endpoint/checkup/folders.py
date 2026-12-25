@@ -13,7 +13,7 @@ from prohori.endpoint.checkup.fixes import Fix, Kind, Setting
 
 PREFIX = "protect-folder:"
 #: A whole path below a drive, not the drive itself, without what a shell reads otherwise.
-_FOLDER = re.compile(r"[A-Za-z]:(?:\\[^\\/:*?\"<>|%\x00-\x1f`$;]{1,200}){1,20}")
+_FOLDER = re.compile(r"[A-Za-z]:(?:\\[^\\/:*?\"<>|%\x00-\x1f`$;\u2018-\u201f]{1,200}){1,20}")
 _SYSTEM = frozenset({"windows", "program files", "program files (x86)", "programdata"})
 
 

@@ -75,6 +75,18 @@ def is_on(state: object) -> bool:
     )
 
 
+def still_ours(now: object, before: object) -> dict[str, Any]:
+    """Of the adapters known before, those that still ask Quad9: the undo is about them. Another may
+    have come since, and one the user set anew is the user's."""
+    if not isinstance(now, dict) or not isinstance(before, dict):
+        return {}
+    return {
+        guid: row
+        for guid, row in before.items()
+        if guid in now and (is_on({guid: now[guid]}) or now[guid] == row)
+    }
+
+
 def same(now: object, before: object) -> bool:
     """Whether the adapters known before are as they were; one may have come since."""
     if not isinstance(now, dict) or not isinstance(before, dict):

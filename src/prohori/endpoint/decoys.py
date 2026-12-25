@@ -33,6 +33,7 @@ from pathlib import Path
 from prohori.endpoint.checkup import fixes as checkup
 from prohori.endpoint.checkup.fixes import Fix, Setting
 from prohori.endpoint.credentials import FILE_SYSTEM_GUID
+from prohori.endpoint.plainly import read_plain
 
 MARKER = "prohori-decoy"
 #: Programs go through a folder by name from either end, so one is first and one is last.
@@ -161,7 +162,7 @@ def user_documents() -> Path | None:
 
 def state(path: Path) -> State:
     try:
-        found = path.read_bytes() if path.stat().st_size == SIZE else b""
+        found = read_plain(str(path), SIZE + 1)  # as the service: no link, no pipe, no more
     except FileNotFoundError:
         return State.MISSING
     except OSError:

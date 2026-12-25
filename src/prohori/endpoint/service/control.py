@@ -67,8 +67,6 @@ class CommonControl(ABC):
                 snapshot_dir=str(self.layout.snapshot_dir),
             )
             left = _agent_rules_removed(machine)
-            if engine.journal_problems:
-                return [{"id": "journal", "ok": False, "detail": engine.journal_problems[0]}, *left]
             return [
                 {"id": r.record.id, "action": r.record.action, "ok": r.ok, "detail": r.detail}
                 for r in engine.release_containment()

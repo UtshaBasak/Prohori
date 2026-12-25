@@ -732,3 +732,13 @@ def test_one_refused_fact_does_not_hide_a_process(
 
     monkeypatch.setattr(FakeProc, fact, refuse)
     assert [p.pid for p in _machine(processes=ps).processes()] == [42]
+
+
+def test_a_running_program_is_known_by_its_full_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Alerts write the names out, so a program started as RUNNER~1 passed for another one."""
+    monkeypatch.setattr(w, "long_path", lambda path: path.replace("ME~1", "me and you"))
+    ps = FakePs()
+    ps.table[7] = FakeProc(ps, 7, 1_000_000.0, exe_path="C:\\Users\\ME~1\\x.exe")
+    entry = _machine(processes=ps).process(7)
+    assert entry is not None
+    assert entry.executable == "C:\\Users\\me and you\\x.exe"

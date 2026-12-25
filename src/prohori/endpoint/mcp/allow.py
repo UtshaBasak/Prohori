@@ -23,12 +23,14 @@ from collections.abc import Iterable, Iterator
 from urllib.parse import unquote, urlsplit
 
 from prohori.endpoint.guard.destinations import allowed as host_allowed
+from prohori.endpoint.guard.destinations import host_of
 from prohori.endpoint.guard.settings import McpRule
 
 _URL = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,20}://")
 _WINDOWS = re.compile(r"^(?:[a-zA-Z]:[\\/]|\\\\)")
 #: At most this many argument strings are read per call.
 MAX_STRINGS = 2000
+MAX_DEPTH = 20
 
 
 def rules_for(rules: Iterable[McpRule], server: str, tool: str) -> list[McpRule]:
@@ -39,9 +41,24 @@ def rules_for(rules: Iterable[McpRule], server: str, tool: str) -> list[McpRule]
 PLACE_KEY = re.compile(r"(?i)path|file|dir|folder|source|src|dest|target|root|cwd|location|uri")
 
 
+def _readable(value: object) -> bool:
+    """Whether :func:`strings` gives every string: what it leaves out must not pass unseen."""
+    waiting, seen = [(value, 0)], 0
+    while waiting:
+        item, depth = waiting.pop()
+        seen += 1
+        if depth > MAX_DEPTH or seen > 4 * MAX_STRINGS:
+            return False
+        if isinstance(item, dict):
+            waiting.extend((part, depth + 1) for part in item.values())
+        elif isinstance(item, list):
+            waiting.extend((part, depth + 1) for part in item)
+    return True
+
+
 def strings(value: object, key: str = "", depth: int = 0) -> Iterator[tuple[str, str]]:
     """Each string in the arguments, with the name of the argument it is under."""
-    if depth > 20:
+    if depth > MAX_DEPTH:
         return
     if isinstance(value, str):
         yield key, value
@@ -98,7 +115,11 @@ def refusal(
         return None
     if any(r.deny for r in applying):
         return f"the policy does not allow the MCP tool {tool!r} of {server!r}"
-    texts = list(strings(arguments))[:MAX_STRINGS]
+    if not _readable(arguments):
+        return (
+            f"the call to {tool!r} of {server!r} holds more than Prohori can check for the policy"
+        )
+    texts = list(strings(arguments))
     for rule in applying:
         if rule.paths is not None:
             for key, text in texts:
@@ -109,7 +130,7 @@ def refusal(
             for _key, text in texts:
                 if not _URL.match(text) or text.lower().startswith("file:"):
                     continue
-                host = urlsplit(text).hostname or ""
+                host = host_of(text.strip()) or ""
                 if not host_allowed(host, rule.hosts):
                     return f"{tool!r} of {server!r} may not reach {host!r} (policy hosts)"
     return None

@@ -67,6 +67,11 @@ NEVER_TOUCH_NAMES: frozenset[str] = frozenset(
 #: with it the whole PC. A list of what is vital would always miss something.
 HOLDABLE_IN_WINDOWS: frozenset[str] = frozenset(
     {
+        "aspnet_compiler", "aspnet_regbrowsers", "addinprocess", "addinprocess32", "addinutil",
+        "microsoft.workflow.compiler", "ilasm", "manage-bde", "diskpart", "msdt", "winrs",
+        "pnputil", "rasautou", "tttracer", "verclsid", "workfolders", "xwizard", "runonce",
+        "fltmc", "te",
+        "desktopimgdownldr", "scriptrunner", "stordiag", "ttdinject", "pktmon", "dnscmd", "ntsd",
         "powershell", "powershell_ise", "pwsh", "cmd", "wscript", "cscript", "mshta", "rundll32",
         "regsvr32", "regasm", "regsvcs", "installutil", "msbuild", "csc", "vbc", "jsc", "msiexec",
         "bitsadmin", "certutil", "certreq", "curl", "ftp", "tar", "expand", "extrac32", "makecab",
@@ -143,6 +148,8 @@ _SECURITY_DIRS = re.compile(
 def _elsewhere(executable: str) -> bool:
     """Whether a program certainly lies in a place where Windows keeps none of its own."""
     path = _path_key(executable)
+    if path.startswith("\\\\"):
+        return True  # on another computer
     if re.match(r"[a-z]:\\", path) is None or "\\..\\" in path:
         return False  # no place, or one written in another way: the name counts
     return not (WINDOWS_DIR.match(path) or _SECURITY_DIRS.match(path))
