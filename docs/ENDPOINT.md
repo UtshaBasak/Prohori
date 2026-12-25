@@ -3161,12 +3161,14 @@ How far back this looks (30 days were asked for)
 | Answer | From |
 | ------ | ---- |
 | Signs of an attack | A sign-in that succeeded after many wrong passwords from one place; a program reading Windows' password store (needs Sysmon) |
-| Worth a look | Many wrong passwords, new administrators, an emptied security log, Defender detections, Defender turned off, services running from odd places; with Sysmon or process logging also hidden commands and Office starting a shell |
+| Worth a look | Many wrong passwords, new administrators, an emptied security log, Defender detections, Defender turned off, services running from odd places; scripts that fetch and run something, hide their text or switch protection off; tasks that lived for minutes only; commands bound to an event of Windows (WMI); sessions through Remote Desktop from another machine; with Sysmon or process logging also hidden commands and Office starting a shell |
 
 - **"Nothing suspicious" does not prove that a PC is clean.** Attackers can empty logs, Windows overwrites old records,
   and it does not record everything. The answer always says how far back each log went.
 - **Honest causes are named,** and only what ordinary use hardly ever causes is called a sign of an attack.
-- It only reads, and nothing leaves your PC. On a development PC it took about 2 seconds without administrator rights.
+- **Four more logs since 1.10** (ADR-0163): PowerShell (also version 7), Task Scheduler, WMI and Remote Desktop. The one of the Task Scheduler is switched off on
+  most PCs, and the answer says so.
+- It only reads, and nothing leaves your PC. On a development PC it took about 3 seconds without administrator rights.
 
 **In Bangla, and for a helper** (step 60c, ADR-0113). `-l bn` gives the answer in Bangla; names of menus and programs stay
 as Windows writes them. `-o` saves it as a page that needs no internet. `--bundle` makes a ZIP file for somebody who
@@ -3187,10 +3189,9 @@ helps you: the report in both languages, the same as JSON, and only the Windows 
 | Microsoft Defender | Folders, programs or file types it was told to ignore (needs an administrator prompt) |
 
 None of these is called a sign of an attack, since each has honest causes. On a development PC with 435 programs that start by
-themselves, none was worth a look. What a shortcut in the Startup folder starts, drivers, and rarer places
-(`AppInit_DLLs`, WMI subscriptions) are not looked at, and administrators are not listed. Browser start pages and proxies are watched for changes by the
-service ([what starts by itself](#what-starts-by-itself)), and not judged here. The logs of PowerShell, the Task Scheduler,
-WMI and Remote Desktop are not read yet.
+themselves, none was worth a look. `AppInit_DLLs`, WMI subscriptions and the administrators are looked at since 1.9. What a shortcut in the Startup folder
+starts and drivers are not. Browser start pages and proxies are watched for changes by the service ([what starts by itself](#what-starts-by-itself)), and not
+judged here.
 
 ## I think I've been hacked
 

@@ -7,6 +7,7 @@ checks that the ``Prohori`` firewall group is empty afterwards."""
 import importlib
 import json
 import os
+import re
 import secrets
 import statistics
 import subprocess
@@ -687,6 +688,73 @@ def test_subscriptions_and_administrators_are_read(tmp_path: Path) -> None:
             a.name: a for a in places_windows.read().autostarts if a.place.value == "on-an-event"
         }
         assert "whoami.exe /never" in found[name].command
+        # Step 84b: Windows wrote it down as well, and the look back finds it there.
+        told = _until_told("wmi-subscription", name)
+        assert "whoami.exe /never" in told, told
     finally:
         subscribe("remove")
     assert name not in {a.name for a in places_windows.read().autostarts}
+
+
+def _until_told(kind: str, name: str) -> str:
+    """The example of a finding of the look back that holds ``name``; waits for the log."""
+    from prohori.endpoint.lookback.logs import look_back
+    from prohori.endpoint.scenario import builtin
+    from prohori.endpoint.sensors import winevent
+
+    history = winevent.WinHistory()  # type: ignore[attr-defined,unused-ignore]
+    deadline = time.monotonic() + 60
+    while True:
+        report = look_back(history, builtin(), datetime.now(UTC), days=1)
+        texts = [t for f in report.findings if f.kind == kind for t in f.examples if name in t]
+        if texts:
+            return texts[0]
+        states = {c.log: (c.state.value, c.records) for c in report.coverage}
+        assert time.monotonic() < deadline, (states, report.findings)
+        time.sleep(2)
+
+
+def test_a_task_that_lives_for_a_moment_is_found_afterwards() -> None:
+    """Step 84b. The log of the Task Scheduler is off by default; the test turns it on."""
+    log = "Microsoft-Windows-TaskScheduler/Operational"
+    was_on = "enabled: true" in _tool("wevtutil.exe", "gl", log)
+    _tool("wevtutil.exe", "sl", log, "/e:true")
+    name = f"prohori-test-{secrets.token_hex(4)}"
+    try:
+        program = ("/tr", "whoami.exe", "/sc", "once", "/st", "23:59")
+        _tool("schtasks.exe", "/create", "/tn", name, *program)
+        _tool("schtasks.exe", "/delete", "/tn", name, "/f")
+        assert _until_told("short-lived-task", name) == f"\\{name}"
+    finally:
+        if not was_on:
+            _tool("wevtutil.exe", "sl", log, "/e:false")
+
+
+def test_which_ordinary_scripts_the_rules_speak_about() -> None:
+    """Nothing in these tests fetches a script and runs it. What the rules for scripts say about
+    this machine's PowerShell log is shown with the lines that made them speak."""
+    from prohori.endpoint.scenario import builtin
+    from prohori.endpoint.sensors import winevent
+    from prohori.endpoint.sensors.channels import CHANNELS
+    from prohori.parsers.windows_security import WindowsSecurityParser
+    from prohori.rules import RuleEngine
+
+    history = winevent.WinHistory()  # type: ignore[attr-defined,unused-ignore]
+    rules = [r for r in builtin() if r.id.startswith("PRH-EXEC")]
+    parser, since = WindowsSecurityParser(), datetime.now(UTC) - timedelta(hours=2)
+    (channel,) = [c for c in CHANNELS if c.name == "Microsoft-Windows-PowerShell/Operational"]
+    told: dict[str, int] = {}
+    for record in reversed(history.read(channel, since, 5000)):
+        event = parser.parse_rendered(record.xml, str(record.record_id))
+        if event is None or event.script is None or not event.script.text:
+            continue
+        for alert in RuleEngine(rules).run([event]):
+            told[alert.detector_id] = told.get(alert.detector_id, 0) + 1
+            if told[alert.detector_id] > 3:
+                continue
+            text = event.script.text
+            words = r"(?i)iex|invoke-expression|downloadstring|frombase64|add-type|::load"
+            near = [text[max(m.start() - 200, 0) : m.end() + 200] for m in re.finditer(words, text)]
+            print(alert.detector_id, event.script.path, event.script.part, near[:3] or text[:400])
+    print("spoken:", told)
+    assert "PRH-EXEC-008" not in told  # PowerShell's own list of commands made it speak before

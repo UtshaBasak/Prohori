@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (PRH-WIN-025), a new account (PRH-WIN-026), the first start of a program for remote access (PRH-WIN-027), and a command that a false "I am not a robot"
   page had you put into the Run window (PRH-WIN-028).
 - PowerShell 7's own log is read like that of Windows PowerShell, so all rules for scripts see both.
+- **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
+  lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 
 ## [1.9.0] - 2026-12-25
 

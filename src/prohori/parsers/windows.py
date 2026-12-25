@@ -57,6 +57,15 @@ From 1.3 too, for the live readers of step 46:
 * **Power, in the System log**: 42 from ``Microsoft-Windows-Kernel-Power`` (``host.sleep``),
   107 from the same provider (``host.wake``), 12 and 13 from ``Microsoft-Windows-Kernel-General``
   (``host.startup``, ``host.shutdown``); category ``host``, with ``power.state``.
+
+From 1.10, for ``prohori check-pc`` only (no live reader):
+
+* **WMI** (provider ``Microsoft-Windows-WMI-Activity``, log source ``windows-wmi``): 5861, a command
+  was bound to an event of Windows for good (``windows.wmi.subscribed``, category ``process``).
+* **Remote Desktop** (provider ``Microsoft-Windows-TerminalServices-LocalSessionManager``, log
+  source ``windows-remote-desktop``): 21 a session began and 25 it was taken up again
+  (``windows.session.started``, ``.resumed``, category ``session``), with ``source.ip`` when it
+  came from another machine.
 """
 
 import re
@@ -87,8 +96,12 @@ TASK_PROVIDER = "Microsoft-Windows-TaskScheduler"
 DEFENDER_PROVIDER = "Microsoft-Windows-Windows Defender"
 KERNEL_POWER_PROVIDER = "Microsoft-Windows-Kernel-Power"
 KERNEL_GENERAL_PROVIDER = "Microsoft-Windows-Kernel-General"
+WMI_PROVIDER = "Microsoft-Windows-WMI-Activity"
+SESSION_PROVIDER = "Microsoft-Windows-TerminalServices-LocalSessionManager"
 
 SYSTEM_CHANNEL = "System"
+WMI_CHANNEL = f"{WMI_PROVIDER}/Operational"
+SESSION_CHANNEL = f"{SESSION_PROVIDER}/Operational"
 TASK_CHANNEL = "Microsoft-Windows-TaskScheduler/Operational"
 DEFENDER_CHANNEL = "Microsoft-Windows-Windows Defender/Operational"
 POWERSHELL_CHANNEL = "Microsoft-Windows-PowerShell/Operational"
@@ -111,6 +124,9 @@ OTHER_EVENTS: Mapping[tuple[str, int], tuple[str, str]] = {
     (DEFENDER_PROVIDER, 5007): ("defender.setting.changed", "admin"),
     (DEFENDER_PROVIDER, 5010): ("defender.scanning.disabled", "admin"),
     (DEFENDER_PROVIDER, 5012): ("defender.scanning.disabled", "admin"),
+    (WMI_PROVIDER, 5861): ("windows.wmi.subscribed", "process"),
+    (SESSION_PROVIDER, 21): ("windows.session.started", "session"),
+    (SESSION_PROVIDER, 25): ("windows.session.resumed", "session"),
     (KERNEL_POWER_PROVIDER, 42): ("host.sleep", "host"),
     (KERNEL_POWER_PROVIDER, 107): ("host.wake", "host"),
     (KERNEL_GENERAL_PROVIDER, 12): ("host.startup", "host"),
@@ -127,6 +143,8 @@ PROVIDER_CHANNELS: Mapping[str, str] = {
     EVENTLOG_PROVIDER: SYSTEM_CHANNEL.lower(),
     TASK_PROVIDER: TASK_CHANNEL.lower(),
     DEFENDER_PROVIDER: DEFENDER_CHANNEL.lower(),
+    WMI_PROVIDER: WMI_CHANNEL.lower(),
+    SESSION_PROVIDER: SESSION_CHANNEL.lower(),
     KERNEL_POWER_PROVIDER: SYSTEM_CHANNEL.lower(),
     KERNEL_GENERAL_PROVIDER: SYSTEM_CHANNEL.lower(),
 }
@@ -138,6 +156,8 @@ PROVIDER_LOG_SOURCES: Mapping[str, str] = {
     EVENTLOG_PROVIDER: "windows-system",
     TASK_PROVIDER: "windows-taskscheduler",
     DEFENDER_PROVIDER: "windows-defender",
+    WMI_PROVIDER: "windows-wmi",
+    SESSION_PROVIDER: "windows-remote-desktop",
     KERNEL_POWER_PROVIDER: "windows-system",
     KERNEL_GENERAL_PROVIDER: "windows-system",
 }
@@ -653,6 +673,12 @@ def _file(path: str | None) -> dict[str, object]:
 MAX_SCRIPT = 8192
 
 
+#: What a WMI subscription does, among the many values Windows writes down with it.
+_WMI_COMMAND = re.compile(
+    r'\b(?:CommandLineTemplate|ExecutablePath|ScriptText|ScriptFileName) = "((?:[^"\\]|\\.)+)"'
+)
+
+
 def _other_event(
     record: WindowsRecord,
     mapping: tuple[str, str, str],
@@ -705,6 +731,23 @@ def _other_event(
     elif provider == DEFENDER_PROVIDER:
         user, more = _defender(record.event_id, data, fields)
         extra.update(more)
+    elif provider == WMI_PROVIDER:
+        cause = " ".join((data.get("PossibleCause") or "").split())
+        command = _WMI_COMMAND.search(cause)
+        extra.update(
+            {
+                "wmi_filter": _value(data, "ESS"),
+                "wmi_consumer": _value(data, "CONSUMER"),
+                "wmi_command": command[1][:512] if command else None,
+                "wmi_binding": cause[:2048] or None,
+            }
+        )
+    elif provider == SESSION_PROVIDER:
+        user = {"name": _value(data, "User")}
+        extra["session_id"] = _value(data, "SessionID")
+        address = _value(data, "Address")
+        if address and address.upper() != "LOCAL":  # "LOCAL" is somebody at the PC itself
+            fields["source"] = {"ip": normalise_ip(address)}
     elif category == "host":
         state = action.removeprefix("host.")
         fields["power"] = {"state": state}

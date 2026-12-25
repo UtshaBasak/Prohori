@@ -29,6 +29,7 @@ import uuid
 import winreg
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import quoteattr
 
@@ -214,7 +215,11 @@ class WinEventSource:
 
 
 class WinHistory:
-    """Reads past records of real Windows event logs (step 60a)."""
+    """Reads past records of real Windows event logs (step 60a), or of saved ``.evtx`` files."""
+
+    def __init__(self, files: Mapping[str, Path] | None = None) -> None:
+        #: Saved logs read instead of this PC's, by the name of their channel.
+        self.files = files
 
     def oldest(self, channel: Channel) -> datetime | None:
         """When the log's oldest record was written, or ``None`` when it is empty."""
@@ -229,15 +234,19 @@ class WinHistory:
         query = f"*[System[{when}]]" if chosen == "*" else f"*[System[{chosen} and {when}]]"
         return self._records(channel, query, win32evtlog.EvtQueryReverseDirection, limit)
 
-    @staticmethod
-    def _records(channel: Channel, query: str, order: int, limit: int) -> list[RenderedEvent]:
-        if not channel_enabled(channel.name):
+    def _records(self, channel: Channel, query: str, order: int, limit: int) -> list[RenderedEvent]:
+        name, kind = channel.name, win32evtlog.EvtQueryChannelPath
+        if self.files is not None:
+            if name not in self.files:
+                raise SubscribeError(ChannelState.MISSING, "no file of this log")
+            name, kind = str(self.files[name]), win32evtlog.EvtQueryFilePath
+        elif not channel_enabled(name):
             msg = "the channel is turned off in Windows"
             raise SubscribeError(ChannelState.DISABLED, msg)
-        flags = win32evtlog.EvtQueryChannelPath | order
+        flags = kind | order
         found: list[RenderedEvent] = []
         try:
-            handle = win32evtlog.EvtQuery(channel.name, flags, query, None)
+            handle = win32evtlog.EvtQuery(name, flags, query, None)
             try:
                 while len(found) < limit:
                     wanted = min(_PER_CALL, limit - len(found))
