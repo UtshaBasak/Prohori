@@ -84,18 +84,18 @@ def answer(payload: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def run(stdin: TextIO, stdout: TextIO) -> int:
+def run(stdin: TextIO, stdout: TextIO) -> None:
+    """Write the warning, if there is one. It never stops the agent."""
     try:
         payload = json.loads(stdin.read())
         if isinstance(payload, dict):
             with contextlib.suppress(Exception):  # a note lost never costs the warning
                 after.note(payload)
         reply = answer(payload) if isinstance(payload, dict) else None
-    except Exception:  # a warning hook never stops the agent: no answer, exit 0
-        return 0
+    except Exception:  # no answer, and the exit code stays 0
+        return
     if reply is not None:
         stdout.write(json.dumps(reply))
-    return 0
 
 
 def main() -> None:
@@ -104,7 +104,7 @@ def main() -> None:
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(encoding=encoding)
-    raise SystemExit(run(sys.stdin, sys.stdout))
+    run(sys.stdin, sys.stdout)
 
 
 if __name__ == "__main__":

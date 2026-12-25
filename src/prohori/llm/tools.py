@@ -20,7 +20,7 @@ from prohori.llm.guard import fence
 from prohori.llm.knowledge import Document, Index
 from prohori.llm.provider import Provider, ProviderError, Request, Response
 
-_CALL = re.compile(r"^\s*CALL\s+([a-z_]{1,40})\s*(\{.*\})?\s*$", re.DOTALL)
+_CALL = re.compile(r"CALL\s++([a-z_]{1,40}+)\s*+(\{.*\})?", re.DOTALL)
 MAX_ARGUMENT = 200
 MAX_RESULT = 4000
 
@@ -81,7 +81,7 @@ class Toolbox:
 
 def parse_call(text: str) -> tuple[str, dict[str, Any]] | None:
     """``(tool, arguments)`` if ``text`` is a tool call, else None."""
-    match = _CALL.match(text)
+    match = _CALL.fullmatch(text.strip())
     if match is None:
         return None
     try:

@@ -19,8 +19,8 @@ MAX_RUNBOOK_BYTES = 64 * 1024
 #: Most actions taken from one runbook.
 MAX_ACTIONS_PER_RUNBOOK = 20
 
-_HEADING = re.compile(r"^#{1,6}\s+(?P<title>.+?)\s*#*\s*$")
-_BULLET = re.compile(r"^(?:[-*+]|\d{1,3}[.)])\s+(?P<text>.*)$")
+_HEADING = re.compile(r"^#{1,6}\s++(?P<title>.+)$")
+_BULLET = re.compile(r"^(?:[-*+]|\d{1,3}[.)])\s++(?P<text>.*)$")
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,9 @@ def extract_actions(markdown: str) -> tuple[str, ...]:
     for line in markdown.splitlines():
         heading = _HEADING.match(line)
         if heading:
-            in_section = heading["title"].strip().lower() == "recommended actions"
+            in_section = (
+                heading["title"].rstrip().rstrip("#").strip().lower() == "recommended actions"
+            )
             continue
         if not in_section:
             continue

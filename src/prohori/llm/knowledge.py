@@ -24,7 +24,7 @@ from pathlib import Path
 from prohori.incidents.runbooks import MAX_RUNBOOK_BYTES
 
 _TOKEN = re.compile(r"[a-z0-9]+(?:\.[0-9]{3})?")
-_HEADING = re.compile(r"^(#{1,3})\s+(.+?)\s*$", re.MULTILINE)
+_HEADING = re.compile(r"^(#{1,3})[ \t]++(\S.*)$", re.MULTILINE)
 _STOP = frozenset(
     "a an and are as at be by can for from has have how i if in into is it its may of on or "  # noqa: SIM905
     "that the their this to was what when which who why will with you your does do should".split()
@@ -73,7 +73,7 @@ def runbook_documents(directory: Path | None = None) -> list[Document]:
             continue
         text = path.read_bytes()[:MAX_RUNBOOK_BYTES].decode("utf-8", errors="replace")
         headings = list(_HEADING.finditer(text))
-        title = headings[0].group(2) if headings else path.stem
+        title = headings[0].group(2).rstrip() if headings else path.stem
         for index, heading in enumerate(headings):
             if len(heading.group(1)) != 2 or heading.group(2).strip() == "ATT&CK":
                 continue  # "##" sections only; the technique list duplicates the ATT&CK corpus

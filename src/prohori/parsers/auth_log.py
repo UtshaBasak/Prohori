@@ -118,8 +118,9 @@ _PAM_AUTH_FAILURE_RE = re.compile(
 )
 _PAM_SESSION_RE = re.compile(
     r"^pam_unix\((?P<service>[^:)]+):session\): session (?P<state>opened|closed) "
-    r"for user (?P<user>[^(\s]+)(?:\(uid=\d+\))?(?: by (?P<by>\S*?)(?:\(uid=\d+\))?)?$"
+    r"for user (?P<user>[^(\s]+)(?:\(uid=\d+\))?(?: by (?P<by>\S*+))?$"
 )
+_PAM_UID_RE = re.compile(r"\(uid=\d++\)$")
 _PAM_FIELD_RE = re.compile(r"(\w+)=(\S*)")
 
 # sudo: "alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id"
@@ -463,8 +464,9 @@ def _parse_pam(message: str, b: _EventBuilder) -> Event | None:
         )
     if match := _PAM_SESSION_RE.match(message):
         extra = {"pam_service": match["service"]}
-        if match["by"]:
-            extra["by_user"] = match["by"]
+        by_user = _PAM_UID_RE.sub("", match["by"] or "")
+        if by_user:
+            extra["by_user"] = by_user
         return b.build(
             f"session.{match['state']}",
             EventCategory.SESSION,

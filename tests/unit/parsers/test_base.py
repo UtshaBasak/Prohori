@@ -69,8 +69,8 @@ class TestSanitize:
             ("title\x1b]0;evil\x07 after", "title after"),
             ("nul\x00byte\x7fdel", "nulbytedel"),
             ("tab\there", "tab here"),
-            ("user‮NIMDA", "userNIMDA"),
-            ("zero​width﻿", "zerowidth"),
+            ("user\u202eNIMDA", "userNIMDA"),
+            ("zero\u200bwidth\ufeff", "zerowidth"),
             ("ünïcödé ✓", "ünïcödé ✓"),
         ],
     )

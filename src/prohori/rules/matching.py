@@ -225,7 +225,7 @@ def _glob_tokens(pattern: str) -> list[str | _Wildcard]:
     return tokens
 
 
-_WILDCARD_RE = re.compile(r"(?<!\\)(?:\\\\)*[*?]")
+_WILDCARD_RE = re.compile(r"(?<!\\)(?:\\\\)*+[*?]")
 
 
 def has_wildcards(value: str) -> bool:

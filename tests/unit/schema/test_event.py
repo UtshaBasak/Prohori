@@ -67,7 +67,8 @@ class TestDefaults:
         assert event.id.startswith("evt-")
 
     def test_same_content_same_id(self) -> None:
-        assert make().id == make().id
+        first, second = make(), make()
+        assert first.id == second.id
 
     def test_different_raw_different_id(self) -> None:
         assert make(raw="a").id != make(raw="b").id

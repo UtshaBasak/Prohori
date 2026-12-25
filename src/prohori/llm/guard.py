@@ -34,7 +34,8 @@ _IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]?\d)")
 # Any run of hex digits and colons with at least two colons: compressed forms (2001:db8::1, ::1)
 # included. Candidates are kept only if ipaddress parses them.
 _IPV6 = re.compile(r"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?![\w:])")
-_EMAIL = re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}")
+# With the lengths a mail address can have, so that a long text costs no more than its length.
+_EMAIL = re.compile(r"[\w.%+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){0,8}\.[^\W\d_]{2,63}")
 _PSEUDONYM = re.compile(r"\[(?:user|email|ip|host):[0-9a-f]{10}\]")
 _INCIDENT = re.compile(r"\bINC-[A-Za-z0-9]{6,40}\b")
 # Rule ids such as PRH-AUTH-001, and Prohori's detector ids (PRH-ML-ZSCORE) in any case.
