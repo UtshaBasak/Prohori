@@ -340,6 +340,9 @@ class LocalOS(ABC):
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(target.name + ".tmp")
+        if target.exists():  # a file only its owner may read stays one
+            temporary.touch(mode=0o600)
+            temporary.chmod(target.stat().st_mode)
         temporary.write_text(text, encoding="utf-8", newline="\n")
         temporary.replace(target)
 

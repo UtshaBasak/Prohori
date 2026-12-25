@@ -9,9 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`prohori agents fix` can do more** (ADR-0175): have an agent ask again, take entries that allow anything out of an allow-list, keep other users from changing agent files, and pin a server from a git
+  repository to a commit. Now also in JSON with comments, TOML and YAML: only the one value changes, comments stay. Each fix can be undone.
+- **npm and pip install with care** (ADR-0175): `prohori agents check` tells when a package may run its own scripts or a version of today is taken, and `agents fix` sets it.
 - **Rust and Go packages** (ADR-0174): `prohori pkg check -e crates` and `-e go`, `Cargo.lock` and `go.sum` in `pkg lock`, both in the list of malicious packages, and the guard reads `cargo add` and
   `go get`.
 - **Who published the newest version** (ADR-0174): with `--online` Prohori tells when it came from somebody new, or was put up by hand after versions that were built in public, as after a stolen account.
+
+### Fixed
+
+- **On Linux and macOS a settings file that only you may read could be read by others** after Prohori had written it. It keeps its rights now.
 
 ## [1.10.0] - 2026-12-25
 

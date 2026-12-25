@@ -18,11 +18,12 @@ import os
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from prohori.endpoint.agents import exposure, launch, read, secrets
+from prohori.endpoint.agents import exposure, installers, launch, read, secrets
 from prohori.endpoint.agents.context import MAX_PROJECTS, Context, Places
 from prohori.endpoint.agents.exposure import USER_ENVIRONMENT
 from prohori.endpoint.agents.model import (
     Agent,
+    Change,
     FileStatus,
     Finding,
     Inventory,
@@ -70,10 +71,25 @@ def _f(
     *,
     fix_kind: str = "",
     target: tuple[str | int, ...] = (),
+    changes: tuple[Change, ...] = (),
 ) -> None:
+    if changes:
+        fix_kind = "ask" if kind is Kind.AUTO_APPROVE else "narrow"
     ctx.findings.append(
         Finding(
-            kind, ctx.agent, risk, title, path, where, detail, why, fix, command, fix_kind, target
+            kind,
+            ctx.agent,
+            risk,
+            title,
+            path,
+            where,
+            detail,
+            why,
+            fix,
+            command,
+            fix_kind,
+            target,
+            changes,
         )
     )
 
@@ -136,12 +152,13 @@ def _secrets(
         )
 
 
-def _server_entries(node: object) -> list[tuple[str, dict[str, Any]]]:
-    """Server entries from a ``{name: entry}`` mapping or a ``[{name: ...}]`` list."""
+def _server_entries(node: object) -> list[tuple[str, str | int, dict[str, Any]]]:
+    """Server entries from a ``{name: entry}`` mapping or a ``[{name: ...}]`` list: the name, the
+    key or place it stands under, and the entry."""
     if isinstance(node, dict):
-        return [(str(k), v) for k, v in node.items() if isinstance(v, dict)]
+        return [(str(k), str(k), v) for k, v in node.items() if isinstance(v, dict)]
     return [
-        (str(item.get("name", f"#{index}")), item)
+        (str(item.get("name", f"#{index}")), index, item)
         for index, item in enumerate(_list(node))
         if isinstance(item, dict)
     ]
@@ -159,10 +176,10 @@ def _servers(
 ) -> None:
     """Check the MCP server entries under ``node``: where each comes from, per-server
     auto-approval, secrets, and whether it runs behind Prohori's proxy. ``pointer`` is where
-    ``node`` is in a strict JSON file that ``prohori agents fix`` may change."""
+    ``node`` is in the file."""
     fixable = pointer is not None and isinstance(node, dict)
     unwrapped: list[str] = []
-    for name, entry in _server_entries(node):
+    for name, key, entry in _server_entries(node):
         place = f"{where}.{name}"
         kind = str(entry.get("type") or entry.get("transport") or "").casefold()
         remote = kind in _REMOTE_TYPES or any(k in entry for k in ("url", "httpUrl", "serverUrl"))
@@ -182,6 +199,8 @@ def _servers(
         command = str(inner.get("command", ""))
         args = [str(a) for a in _list(inner.get("args"))]
         found = launch.package(command, args)
+        # Behind the proxy the server's own words begin later.
+        before = _list(entry.get("args")).index("--") + 2 if wrapped else 0
         ctx.servers.append(
             McpServer(
                 ctx.agent,
@@ -195,7 +214,8 @@ def _servers(
         )
         if not wrapped and not entry.get("disabled"):
             unwrapped.append(name)
-        if found and found.remote:
+        if found and found.remote and not found.pinned:
+            by_commit = found.index is not None and pointer is not None and found.git
             _f(
                 ctx,
                 Kind.UNKNOWN_SOURCE,
@@ -207,13 +227,16 @@ def _servers(
                 "Whoever controls that address decides what code runs on this PC each time "
                 "the agent starts the server; nothing checks it.",
                 "Install the server from a package registry at a fixed version, or from a "
-                "copy you checked, and start that.",
+                "copy you checked, and start that."
+                + (" Or name the commit you checked." if by_commit else ""),
+                fix_kind="pin" if by_commit else "",
+                target=(*(pointer or ()), key, "args", (found.index or 0) + before)
+                if by_commit
+                else (),
             )
         elif found and not found.pinned:
-            index = found.index
-            if index is not None and wrapped:
-                index += _list(entry.get("args")).index("--") + 2
-            can_pin = fixable and index is not None and pointer is not None
+            index = None if found.index is None else found.index + before
+            can_pin = index is not None and pointer is not None
             _f(
                 ctx,
                 Kind.UNPINNED_PACKAGE,
@@ -228,9 +251,9 @@ def _servers(
                 "Pin an exact version you trust (for example name@1.2.3 for npm or "
                 "name==1.2.3 for Python) and update it on purpose.",
                 fix_kind="pin" if can_pin else "",
-                target=(*(pointer or ()), name, "args", index or 0) if can_pin else (),
+                target=(*(pointer or ()), key, "args", index or 0) if can_pin else (),
             )
-        _per_server_approval(ctx, path, place, entry)
+        _per_server_approval(ctx, path, place, entry, pointer and (*pointer, key))
     if unwrapped:
         names = ", ".join(sorted(unwrapped)[:10]) + (" ..." if len(unwrapped) > 10 else "")
         _f(
@@ -251,7 +274,13 @@ def _servers(
         )
 
 
-def _per_server_approval(ctx: Context, path: str, place: str, entry: Mapping[str, Any]) -> None:
+def _per_server_approval(
+    ctx: Context,
+    path: str,
+    place: str,
+    entry: Mapping[str, Any],
+    pointer: tuple[str | int, ...] | None,
+) -> None:
     """``autoApprove`` (Cline), ``alwaysAllow`` (Roo Code) and ``trust`` (Gemini CLI)."""
     for key in ("autoApprove", "alwaysAllow"):
         tools = [str(t) for t in _list(entry.get(key))]
@@ -268,6 +297,7 @@ def _per_server_approval(ctx: Context, path: str, place: str, entry: Mapping[str
                 "The agent calls these tools without showing you the call first, so a "
                 "prompt hidden in a web page or file can use them.",
                 "Remove the tools that change things (write, delete, send, run) from the list.",
+                changes=tuple(Change((*pointer, key), t) for t in tools) if pointer else (),
             )
     if entry.get("trust") is True:
         _f(
@@ -280,6 +310,7 @@ def _per_server_approval(ctx: Context, path: str, place: str, entry: Mapping[str
             "true",
             "Every tool of this server runs without asking, whatever the agent was told to do.",
             'Remove "trust": true, or allow only read-only tools with includeTools.',
+            changes=(Change((*pointer, "trust"), True, False),) if pointer else (),
         )
 
 
@@ -298,14 +329,13 @@ def _mcp_file(
     if parsed is not None:
         strict = _strict_json(parsed)
         wrap = offer_wrap and key == "mcpServers" and strict
-        pointer = (key,) if strict else None
         _servers(
-            ctx, path, parsed.data.get(key), key, shared=shared, wrap_command=wrap, pointer=pointer
+            ctx, path, parsed.data.get(key), key, shared=shared, wrap_command=wrap, pointer=(key,)
         )
     return parsed
 
 
-def _any_shell(ctx: Context, path: str, where: str, shown: str, fix: str) -> None:
+def _any_shell(ctx: Context, path: str, where: str, shown: str, fix: str, change: Change) -> None:
     _f(
         ctx,
         Kind.BROAD_ALLOW,
@@ -317,11 +347,13 @@ def _any_shell(ctx: Context, path: str, where: str, shown: str, fix: str) -> Non
         "The agent can run any program, delete files or send data out without you seeing "
         "the command first; one hidden instruction in a web page or file is enough.",
         fix,
+        changes=(change,),
     )
 
 
-def _allow_list(ctx: Context, path: str, where: str, rules: Iterable[object]) -> None:
+def _allow_list(ctx: Context, path: str, pointer: tuple[str, ...], rules: Iterable[object]) -> None:
     """Allow-list entries that mean any shell command, or any MCP tool."""
+    where = ".".join(pointer)
     for index, rule in enumerate(rules):
         if not isinstance(rule, str):
             continue
@@ -334,6 +366,7 @@ def _allow_list(ctx: Context, path: str, where: str, rules: Iterable[object]) ->
                 rule,
                 f"Remove {rule!r} and allow only the commands you need "
                 "(for example Bash(npm run test *)).",
+                Change(pointer, rule),
             )
         elif word in _ANY_MCP:
             _f(
@@ -346,12 +379,13 @@ def _allow_list(ctx: Context, path: str, where: str, rules: Iterable[object]) ->
                 rule,
                 "Any tool of any MCP server, including ones added later, runs without a prompt.",
                 f"Remove {rule!r} and allow the read-only tools you use by name.",
+                changes=(Change(pointer, rule),),
             )
 
 
 def _permissions_allow(ctx: Context, path: str, parsed: Parsed) -> None:
     allow = _list(_dict(parsed.data.get("permissions")).get("allow"))
-    _allow_list(ctx, path, "permissions.allow", allow)
+    _allow_list(ctx, path, ("permissions", "allow"), allow)
 
 
 # ---------------------------------------------------------------- Claude Code
@@ -364,6 +398,7 @@ def _claude_mode(ctx: Context, path: str, mode: object, *, in_project: bool) -> 
         if in_project
         else ""
     )
+    mode_change = (Change(("permissions", "defaultMode"), mode, "default"),)
     if mode == "bypassPermissions":
         _f(
             ctx,
@@ -377,6 +412,7 @@ def _claude_mode(ctx: Context, path: str, mode: object, *, in_project: bool) -> 
             "if set up, still checks them." + ignored,
             'Set "defaultMode" to "default" (or remove it), and add '
             '"disableBypassPermissionsMode": "disable" to keep it off.',
+            changes=mode_change,
         )
     elif mode == "auto":
         _f(
@@ -389,6 +425,7 @@ def _claude_mode(ctx: Context, path: str, mode: object, *, in_project: bool) -> 
             mode,
             "In auto mode a classifier, not you, decides which actions run." + ignored,
             'Use "default" when the agent works on code or content you have not checked.',
+            changes=mode_change,
         )
     elif mode == "acceptEdits":
         _f(
@@ -401,6 +438,7 @@ def _claude_mode(ctx: Context, path: str, mode: object, *, in_project: bool) -> 
             mode,
             "File edits are made without showing them first (commands still ask).",
             'Use "default" when the agent works on content you have not checked.',
+            changes=mode_change,
         )
 
 
@@ -425,6 +463,7 @@ def _claude_settings(ctx: Context, path: str, scope: str) -> Parsed | None:
             "true",
             "Starting with --dangerously-skip-permissions no longer shows its warning.",
             "Remove skipDangerousModePermissionPrompt.",
+            changes=(Change(("skipDangerousModePermissionPrompt",), True, False),),
         )
     if _dict(data.get("sandbox")).get("autoAllowBashIfSandboxed") is True:
         _f(
@@ -437,6 +476,7 @@ def _claude_settings(ctx: Context, path: str, scope: str) -> Parsed | None:
             "true",
             "Commands are limited by the sandbox but not shown to you first.",
             "Turn it off if the agent works on content you have not checked.",
+            changes=(Change(("sandbox", "autoAllowBashIfSandboxed"), True, False),),
         )
     if data.get("enableAllProjectMcpServers") is True:
         _f(
@@ -450,6 +490,7 @@ def _claude_settings(ctx: Context, path: str, scope: str) -> Parsed | None:
             "A cloned repository's .mcp.json can start any program as you as soon as Claude "
             "Code opens it.",
             "Remove it and approve project servers by name (enabledMcpjsonServers).",
+            changes=(Change(("enableAllProjectMcpServers",), True, False),),
         )
     _secrets(ctx, path, data.get("env"), "env", shared=in_project)
     return parsed
@@ -614,8 +655,9 @@ def _cursor_permissions(ctx: Context, path: str) -> None:
                 f"terminalAllowlist[{index}]",
                 entry or '""',
                 "Remove the entry and list only the commands you need.",
+                Change(("terminalAllowlist",), entry),
             )
-    _allow_list(ctx, path, "mcpAllowlist", _list(parsed.data.get("mcpAllowlist")))
+    _allow_list(ctx, path, ("mcpAllowlist",), _list(parsed.data.get("mcpAllowlist")))
 
 
 def cursor(ctx: Context) -> list[str]:
@@ -665,7 +707,14 @@ def _devin_config(ctx: Context, path: str, *, shared: bool) -> None:
             "In this mode commands that no rule covers run without a prompt.",
             'Use the default mode, or "smart" with a short allow-list.',
         )
-    _servers(ctx, path, parsed.data.get("mcpServers"), "mcpServers", shared=shared)
+    _servers(
+        ctx,
+        path,
+        parsed.data.get("mcpServers"),
+        "mcpServers",
+        shared=shared,
+        pointer=("mcpServers",),
+    )
 
 
 def windsurf(ctx: Context) -> list[str]:
@@ -741,12 +790,14 @@ def _vscode_settings(ctx: Context, path: str) -> None:
             "Commands, edits and MCP tools all run without a prompt, so a hidden instruction "
             "in a file or web page is carried out.",
             "Set chat.tools.global.autoApprove to false.",
+            changes=(Change(("chat.tools.global.autoApprove",), True, False),),
         )
     rules = data.get("chat.tools.terminal.autoApprove")
     if not isinstance(rules, dict) or data.get("chat.tools.terminal.enableAutoApprove") is False:
         return
     for pattern, value in rules.items():
         approve = value.get("approve") if isinstance(value, dict) else value
+        rule = ("chat.tools.terminal.autoApprove", str(pattern))
         if approve is True and str(pattern).strip() in _ANY_PATTERN:
             _any_shell(
                 ctx,
@@ -754,6 +805,7 @@ def _vscode_settings(ctx: Context, path: str) -> None:
                 f"chat.tools.terminal.autoApprove[{pattern}]",
                 str(pattern),
                 "Remove this rule and approve only commands you name.",
+                Change((*rule, "approve") if isinstance(value, dict) else rule, True, False),
             )
 
 
@@ -840,7 +892,14 @@ def continue_dev(ctx: Context) -> list[str]:
         parsed = ctx.load(path, fmt, "settings")
         if parsed is None:
             continue
-        _servers(ctx, path, parsed.data.get("mcpServers"), "mcpServers", shared=False)
+        _servers(
+            ctx,
+            path,
+            parsed.data.get("mcpServers"),
+            "mcpServers",
+            shared=False,
+            pointer=("mcpServers",),
+        )
         for index, model in enumerate(_list(parsed.data.get("models"))):
             where = f"models[{index}]"
             _secrets(ctx, path, {"apiKey": _dict(model).get("apiKey")}, where, shared=False)
@@ -855,16 +914,29 @@ def continue_dev(ctx: Context) -> list[str]:
                 continue
             parsed = ctx.load(path, fmt, "mcp")
             if parsed is not None:
-                _servers(ctx, path, parsed.data.get("mcpServers"), "mcpServers", shared=True)
+                _servers(
+                    ctx,
+                    path,
+                    parsed.data.get("mcpServers"),
+                    "mcpServers",
+                    shared=True,
+                    pointer=("mcpServers",),
+                )
     return evidence
 
 
 # ---------------------------------------------------------------- Codex CLI
 
 
-def _codex_policy(ctx: Context, path: str, table: Mapping[str, Any], where: str) -> None:
-    prefix = f"{where}." if where else ""
+def _codex_policy(
+    ctx: Context, path: str, table: Mapping[str, Any], pointer: tuple[str, ...]
+) -> None:
+    prefix = "".join(f"{part}." for part in pointer)
     approval = table.get("approval_policy")
+    ask = Change((*pointer, "approval_policy"), "never", "on-request")
+    sandbox: tuple[Change, ...] = ()
+    if table.get("sandbox_mode") == "danger-full-access":
+        sandbox = (Change((*pointer, "sandbox_mode"), "danger-full-access", "workspace-write"),)
     full = (
         table.get("sandbox_mode") == "danger-full-access"
         or table.get("default_permissions") == ":danger-full-access"
@@ -881,6 +953,7 @@ def _codex_policy(ctx: Context, path: str, table: Mapping[str, Any], where: str)
             "This is the same as --yolo: any command runs with full access to the PC and the "
             "network, with no prompt.",
             'Use approval_policy = "on-request" with sandbox_mode = "workspace-write".',
+            changes=(ask, *sandbox),
         )
     elif approval == "never":
         _f(
@@ -893,6 +966,7 @@ def _codex_policy(ctx: Context, path: str, table: Mapping[str, Any], where: str)
             "never",
             "Commands run without a prompt; only the sandbox limits them.",
             'Use approval_policy = "on-request".',
+            changes=(ask,),
         )
     elif full:
         _f(
@@ -905,15 +979,17 @@ def _codex_policy(ctx: Context, path: str, table: Mapping[str, Any], where: str)
             "danger-full-access",
             "The commands it runs can change anything you can change.",
             'Use sandbox_mode = "workspace-write".',
+            changes=sandbox,
         )
 
 
 def _codex_tools(ctx: Context, path: str, servers: Mapping[str, Any]) -> None:
     for name, server in servers.items():
         entry = _dict(server)
-        modes = {"default_tools_approval_mode": entry.get("default_tools_approval_mode")}
+        usual = "default_tools_approval_mode"
+        modes: dict[tuple[str, ...], object] = {(usual,): entry.get(usual)}
         for tool, setting in _dict(entry.get("tools")).items():
-            modes[f"tools.{tool}.approval_mode"] = _dict(setting).get("approval_mode")
+            modes["tools", tool, "approval_mode"] = _dict(setting).get("approval_mode")
         for key, mode in modes.items():
             if mode == "approve":
                 _f(
@@ -922,10 +998,11 @@ def _codex_tools(ctx: Context, path: str, servers: Mapping[str, Any]) -> None:
                     Risk.MEDIUM,
                     "An MCP server's tools run without asking",
                     path,
-                    f"mcp_servers.{name}.{key}",
+                    ".".join(("mcp_servers", name, *key)),
                     "approve",
                     "These tool calls are approved without showing them to you.",
                     'Use "prompt" for tools that change things.',
+                    changes=(Change(("mcp_servers", name, *key), "approve", "prompt"),),
                 )
 
 
@@ -947,11 +1024,11 @@ def codex(ctx: Context) -> list[str]:
             continue
         data = parsed.data
         hooked = hooked or agentfiles.has_hook(data)
-        _codex_policy(ctx, path, data, "")
+        _codex_policy(ctx, path, data, ())
         for name, profile in _dict(data.get("profiles")).items():
-            _codex_policy(ctx, path, _dict(profile), f"profiles.{name}")
+            _codex_policy(ctx, path, _dict(profile), ("profiles", name))
         servers = _dict(data.get("mcp_servers"))
-        _servers(ctx, path, servers, "mcp_servers", shared=shared)
+        _servers(ctx, path, servers, "mcp_servers", shared=shared, pointer=("mcp_servers",))
         _codex_tools(ctx, path, servers)
         _secrets(ctx, path, data.get("model_providers"), "model_providers", shared=shared)
     hooks = [
@@ -974,7 +1051,9 @@ def _gemini_settings(ctx: Context, path: str, *, shared: bool) -> bool:
     if parsed is None:
         return False
     data = parsed.data
-    _servers(ctx, path, data.get("mcpServers"), "mcpServers", shared=shared)
+    _servers(
+        ctx, path, data.get("mcpServers"), "mcpServers", shared=shared, pointer=("mcpServers",)
+    )
     for index, tool in enumerate(_list(_dict(data.get("tools")).get("allowed"))):
         if isinstance(tool, str) and tool.strip() in {"run_shell_command", "ShellTool"}:
             _any_shell(
@@ -983,6 +1062,7 @@ def _gemini_settings(ctx: Context, path: str, *, shared: bool) -> bool:
                 f"tools.allowed[{index}]",
                 tool,
                 "Remove it, or allow only named commands, such as run_shell_command(git status).",
+                Change(("tools", "allowed"), tool),
             )
     if _dict(data.get("general")).get("defaultApprovalMode") == "auto_edit":
         _f(
@@ -995,6 +1075,7 @@ def _gemini_settings(ctx: Context, path: str, *, shared: bool) -> bool:
             "auto_edit",
             "File edits are made without showing them first.",
             'Use "default" when the agent works on content you have not checked.',
+            changes=(Change(("general", "defaultApprovalMode"), "auto_edit", "default"),),
         )
     return agentfiles.has_hook(data)
 
@@ -1051,6 +1132,7 @@ def aider(ctx: Context) -> list[str]:
                 "true",
                 "Aider runs the commands it suggests and adds files without asking.",
                 "Remove yes-always.",
+                changes=(Change(("yes-always",), True, False),),
             )
         _secrets(ctx, path, parsed.data, "", shared=shared)
     return evidence
@@ -1190,6 +1272,8 @@ def _writable(places: Places, paths: Iterable[str]) -> list[Finding]:
                 "carries out as you. Folders on a second drive often allow this by default.",
                 "Remove these groups' write rights from the folder (Properties > Security), "
                 "or keep the project inside your user folder.",
+                fix_kind="private",
+                target=tuple(os.path.join(folder, name) for name in sorted(names)),
             )
         )
     return findings
@@ -1222,4 +1306,5 @@ def check(places: Places) -> Inventory:
             label = next((n for i, n, _l in TOOLS if i == finding.agent), finding.agent)
             agents.append(Agent(finding.agent, label, (f"listening on {finding.where}",)))
     findings += _writable(places, [*_agent_files(places), *read_files])
+    findings += installers.check(places)
     return Inventory(tuple(agents), tuple(findings), tuple(dict.fromkeys(unknown)))

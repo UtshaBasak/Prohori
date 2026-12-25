@@ -16,33 +16,40 @@ The fixes:
 - ``wrap``: run a settings file's local MCP servers behind Prohori's MCP proxy.
 - ``pin``: replace an MCP server's unpinned package with an exact version.
 - ``loopback``: make ``OLLAMA_HOST`` in the user's environment listen on this PC only.
+- ``credential``: move a key into the credential store (:mod:`.credentials`).
+- ``ask``: have the agent ask again, where approval was switched off (step 89b).
+- ``narrow``: take entries that allow anything out of an allow-list.
+- ``private``: take away other users' right to change an agent's files.
+- ``install``: have npm or pip install with care (:mod:`.installers`).
 
-Only strict JSON files are changed: comments in JSONC, TOML or YAML would be lost when the file
-is written again, so those findings get advice only. Each change is recorded as the keys it
-touches, with the value before and after (never a secret: a pin's package name, a hook's
-command, a server's name). An undo puts back exactly those keys, and only while they still hold
-what Prohori wrote; if the whole file is unchanged since the fix, the copy kept before it is put
-back byte for byte. Anything else changed in the file meanwhile (Claude Code rewrites
-``~/.claude.json`` often) is kept.
+``hook``, ``wrap`` and ``credential`` read a strict JSON file and write it again; comments would be
+lost, so other files get advice only. ``pin``, ``ask`` and ``narrow`` change the one value in the
+text (:mod:`.textedit`), in JSON with comments, TOML and YAML as well. Each change is recorded as
+the keys it touches, with the value before and after (never a secret: a pin's package name, a hook's
+command, a server's name). An undo puts back exactly those keys, and only while they still hold what
+Prohori wrote; if the whole file is unchanged since the fix, the copy kept before it is put back
+byte for byte. Anything else changed in the file meanwhile (Claude Code rewrites ``~/.claude.json``
+often) is kept.
 """
 
-# ruff: noqa: PTH118, PTH119, PTH207
+# ruff: noqa: PTH101, PTH116, PTH118, PTH119, PTH207
 import glob
 import hashlib
 import json
 import os
 import re
+import stat
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
-from prohori.endpoint.agents import credentials, launch
+from prohori.endpoint.agents import credentials, launch, textedit
 from prohori.endpoint.agents.context import Places
-from prohori.endpoint.agents.model import Finding
+from prohori.endpoint.agents.model import Change, Finding, Kind
 from prohori.endpoint.audit import AuditLog, read_records
 from prohori.endpoint.guard import agentfiles
 from prohori.endpoint.guard.registry import ENVIRONMENT_KEYS, REG_SZ, Registry, Value
@@ -50,7 +57,19 @@ from prohori.endpoint.mcp import config as mcp_config
 from prohori.endpoint.os.base import OperatingSystem, PathError
 from prohori.endpoint.response.journal import ActionRecord, JournalState, Phase, State, replay
 
-FIX_KINDS = ("hook", "wrap", "pin", "loopback", "credential")
+FIX_KINDS = (
+    "hook",
+    "wrap",
+    "pin",
+    "loopback",
+    "credential",
+    "ask",
+    "narrow",
+    "private",
+    "install",
+)
+#: Changed in the text; everything else stays byte for byte.
+_IN_TEXT = frozenset({"pin", "ask", "narrow"})
 _MISSING: Any = object()
 _INDENT = re.compile(r"^\{\s*\n([ \t]+)\S", re.S)
 
@@ -62,6 +81,32 @@ class FixError(Exception):
 def default_root() -> Path:
     """Where fixes are recorded: ``~/.prohori/agents`` (the tests point this elsewhere)."""
     return Path(agentfiles.default_home()) / ".prohori" / "agents"
+
+
+class Access(Protocol):
+    """Who may change a file. The real ones are :mod:`.windows` and :class:`ModeBits`."""
+
+    def read(self, path: str) -> str:
+        """Its access list as text, to be put back later."""
+
+    def restrict(self, path: str) -> None:
+        """Take away other people's right to change it; what else they may stays."""
+
+    def put_back(self, path: str, saved: str) -> None: ...
+
+
+class ModeBits:
+    """Linux and macOS: the write bits for the group and everyone."""
+
+    def read(self, path: str) -> str:
+        return oct(stat.S_IMODE(os.stat(path).st_mode))
+
+    def restrict(self, path: str) -> None:
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+        os.chmod(path, mode & ~(stat.S_IWGRP | stat.S_IWOTH))
+
+    def put_back(self, path: str, saved: str) -> None:
+        os.chmod(path, int(saved, 8))
 
 
 @dataclass(frozen=True)
@@ -212,8 +257,43 @@ def _reverse(
             _set(doc, pointer, secret_for(op["account"]))
 
 
-def _show(pointer: list[Any]) -> str:
-    return ".".join(f"[{p}]" if isinstance(p, int) else str(p) for p in pointer) or "(file)"
+_show = textedit.show
+
+
+def _edit(text: str, path: str, ops: Iterable[dict[str, Any]]) -> str:
+    """``text`` with the changes of ``pin``, ``ask`` and ``narrow`` made."""
+    fmt = textedit.format_of(path)
+    try:
+        for op in ops:
+            pointer = list(op["pointer"])
+            if op["op"] == "drop":
+                text = textedit.drop(text, fmt, pointer, op["old"])
+            else:
+                text = textedit.replace(text, fmt, pointer, op["old"], op["new"])
+    except textedit.EditError as error:
+        raise FixError(str(error)) from None
+    return text
+
+
+def _edit_back(text: str, path: str, ops: list[dict[str, Any]]) -> str:
+    """The changes taken back, newest first, in a file that somebody changed since."""
+    fmt = textedit.format_of(path)
+    try:
+        for op in reversed(ops):
+            if op["op"] == "line":
+                text = textedit.back(text, op["taken"], op["put"])
+                continue
+            pointer = list(op["pointer"])
+            if op["op"] == "drop":
+                text = textedit.insert(text, fmt, pointer, op["old"])
+            elif textedit.value_at(text, fmt, pointer) != op["new"]:
+                msg = f"{_show(pointer)} was changed after the fix; it is left as it is"
+                raise FixError(msg)
+            else:
+                text = textedit.replace(text, fmt, pointer, op["new"], op["old"])
+    except textedit.EditError as error:
+        raise FixError(str(error)) from None
+    return text
 
 
 # ---------------------------------------------------------------- versions on this PC
@@ -274,6 +354,7 @@ class Fixer:
         credential_store: credentials.Credentials | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         env_changed: Callable[[], None] = lambda: None,
+        access: Access | None = None,
     ) -> None:
         self.os = os_backend
         self.root = root
@@ -283,6 +364,7 @@ class Fixer:
         self.credentials = credential_store
         self.clock = clock
         self.env_changed = env_changed
+        self.access = access
 
     # ------------------------------------------------------------ planning
 
@@ -299,6 +381,12 @@ class Fixer:
             return self._plan_loopback(finding)
         if kind == "credential":
             return self._plan_credential(finding)
+        if kind in {"ask", "narrow"}:
+            return self._plan_changes(finding)
+        if kind == "private":
+            return self._plan_private(finding)
+        if kind == "install":
+            return self._plan_install(finding)
         msg = "Prohori has no fix for this finding; do what it says under What to do"
         raise FixError(msg)
 
@@ -369,13 +457,18 @@ class Fixer:
         return Plan("wrap", finding.id, finding.path, tuple(lines), tuple(ops))
 
     def _plan_pin(self, finding: Finding, places: Places, version: str | None) -> Plan:
-        doc = _parse(self._read(finding.path) or "")
+        text = self._read(finding.path) or ""
         pointer = list(finding.target)
-        old = _get(doc, pointer)
+        try:
+            old = textedit.value_at(text, textedit.format_of(finding.path), pointer)
+        except textedit.EditError as error:
+            raise FixError(str(error)) from None
         if not isinstance(old, str):
             msg = "the package is no longer where it was found; run the check again"
             raise FixError(msg)
         registry = "npm" if finding.detail.startswith("npm ") else "python"
+        if finding.kind is Kind.UNKNOWN_SOURCE:
+            return self._plan_commit(finding, registry, old, version)
         name = launch.bare_name(registry, old)
         if version is None:
             known = cached_versions(places, registry, name)
@@ -387,15 +480,71 @@ class Fixer:
         if not launch.valid_version(registry, version):
             msg = f"{version!r} is not an exact version"
             raise FixError(msg)
-        new = launch.pinned_spec(registry, name, version)
-        op = {"op": "set", "pointer": pointer, "old": old, "new": new}
+        return self._pin(finding, old, launch.pinned_spec(registry, name, version))
+
+    def _plan_commit(self, finding: Finding, registry: str, old: str, commit: str | None) -> Plan:
+        if commit is None or not launch.valid_commit(commit):
+            msg = (
+                "say which commit you checked with --version, its whole hash of 40 characters "
+                "(`git ls-remote ADDRESS HEAD` tells the newest)"
+            )
+            raise FixError(msg)
+        if launch.clean(old) != old:
+            msg = "a password or key stands in the address; take it out of the file first"
+            raise FixError(msg)
+        return self._pin(finding, old, launch.at_commit(registry, old, commit))
+
+    def _pin(self, finding: Finding, old: str, new: str) -> Plan:
+        change = Change(finding.target, old, new)
+        line = f"{_show(list(finding.target))}: {old} -> {new}"
+        return self._tried(Plan("pin", finding.id, finding.path, (line,), (change.as_dict(),)))
+
+    def _plan_changes(self, finding: Finding) -> Plan:
+        lines = []
+        for change in finding.changes:
+            where = _show(list(change.pointer))
+            if change.new is None:
+                lines.append(f"take {change.old!r} out of {where}")
+            else:
+                lines.append(f"{where}: {json.dumps(change.old)} -> {json.dumps(change.new)}")
+        ops = tuple(c.as_dict() for c in finding.changes)
+        after = "Restart the agent for this to apply." if finding.fix_kind == "ask" else ""
+        return self._tried(
+            Plan(finding.fix_kind, finding.id, finding.path, tuple(lines), ops, after=after)
+        )
+
+    def _tried(self, plan: Plan) -> Plan:
+        """``plan``, if its changes can be made in the file as it is now."""
+        _edit(self._read(plan.target) or "", plan.target, plan.ops)
+        return plan
+
+    def _plan_private(self, finding: Finding) -> Plan:
+        if self.access is None:
+            msg = "access lists cannot be changed here"
+            raise FixError(msg)
+        files = [str(p) for p in finding.target]
+        lines = [f"only you and administrators may change {os.path.basename(p)}" for p in files]
         return Plan(
-            "pin",
+            "private",
             finding.id,
             finding.path,
-            (f"{_show(pointer)}: {old} -> {new}",),
-            (op,),
+            tuple(lines),
+            tuple({"op": "access", "path": p} for p in files),
+            after="Other users can still read the files, and make new ones in this folder. A "
+            "program that replaces a file instead of changing it brings the old rights back.",
         )
+
+    def _plan_install(self, finding: Finding) -> Plan:
+        name, value, section = (str(p) for p in finding.target)
+        text = self._read(finding.path, missing_ok=True)
+        _new, taken, put = textedit.set_line(text or "", name, value, section)
+        lines = [f"add the line {line.strip()!r}" for line in put.split("\n") if line.strip()]
+        if taken:
+            lines = [f"{taken.strip()} -> {put.strip()}"]
+        if text is None:
+            lines.insert(0, "the file does not exist yet; it is created")
+        op = {"op": "line", "name": name, "value": value, "section": section}
+        return Plan("install", finding.id, finding.path, tuple(lines), (op,), after=finding.fix)
 
     def _plan_loopback(self, finding: Finding) -> Plan:
         if self.registry is None:
@@ -483,6 +632,10 @@ class Fixer:
                 self._intent(log, action_id, plan, undo)
                 self._run(log, action_id, lambda: self._set_env(plan.env["new"], plan.env))
             return action_id
+        if plan.kind == "private":
+            return self._apply_private(action_id, plan)
+        if plan.kind in _IN_TEXT or plan.kind == "install":
+            return self._apply_text(action_id, plan)
         before = self._read(plan.target, missing_ok=plan.kind == "hook")
         doc = _parse(before) if before is not None else {}
         moving = {
@@ -523,6 +676,70 @@ class Fixer:
             self._intent(log, action_id, plan, undo)
             self._run(log, action_id, write)
         return action_id
+
+    def _apply_text(self, action_id: str, plan: Plan) -> str:
+        """A change in the text of a file (pin, ask, narrow, install)."""
+        before = self._read(plan.target, missing_ok=plan.kind == "install")
+        ops, backup = list(plan.ops), ""
+        if plan.kind == "install":
+            op = ops[0]
+            after, taken, put = textedit.set_line(
+                before or "", op["name"], op["value"], op["section"]
+            )
+            # No copy of the file: npm keeps its sign-in there. The lines are enough.
+            ops = [{"op": "line", "taken": taken, "put": put}]
+        else:
+            after = _edit(before or "", plan.target, plan.ops)
+            backup = str(self.root / "backups" / f"{action_id}.txt")
+        undo = {
+            "kind": plan.kind,
+            "path": plan.target,
+            "ops": ops,
+            "existed": before is not None,
+            "before": _sha(before) if before is not None else "",
+            "after": _sha(after),
+            "backup": backup,
+        }
+
+        def write() -> None:
+            if backup:
+                self.os.write_text(backup, before or "")
+            self.os.write_text(plan.target, after)
+
+        with self._log() as log:
+            self._intent(log, action_id, plan, undo)
+            self._run(log, action_id, write)
+        return action_id
+
+    def _apply_private(self, action_id: str, plan: Plan) -> str:
+        access = self._access()
+        try:
+            saved = [(op["path"], access.read(op["path"])) for op in plan.ops]
+        except OSError as error:
+            raise FixError(str(error)) from None
+        undo = {"kind": "private", "path": plan.target, "files": [list(s) for s in saved]}
+
+        def restrict() -> None:
+            done: list[tuple[str, str]] = []
+            try:
+                for path, was in saved:
+                    access.restrict(path)
+                    done.append((path, was))
+            except OSError:
+                for path, was in done:  # all of them or none
+                    access.put_back(path, was)
+                raise
+
+        with self._log() as log:
+            self._intent(log, action_id, plan, undo)
+            self._run(log, action_id, restrict)
+        return action_id
+
+    def _access(self) -> Access:
+        if self.access is None:
+            msg = "access lists cannot be changed here"
+            raise FixError(msg)
+        return self.access
 
     def _intent(self, log: AuditLog, action_id: str, plan: Plan, undo: dict[str, Any]) -> None:
         log.append(
@@ -585,9 +802,12 @@ class Fixer:
         with self._log() as log:
             log.append("undo", {"id": action_id, "phase": Phase.INTENT.value, "reason": "user"})
             try:
-                detail = (
-                    self._undo_env(undo) if undo["kind"] == "loopback" else self._undo_file(undo)
-                )
+                if undo["kind"] == "loopback":
+                    detail = self._undo_env(undo)
+                elif undo["kind"] == "private":
+                    detail = self._undo_private(undo)
+                else:
+                    detail = self._undo_file(undo)
             except (OSError, PathError, FixError) as error:
                 log.append(
                     "undo",
@@ -611,6 +831,12 @@ class Fixer:
         self._set_env(undo["old"], undo)
         return f"{undo['name']} is {undo['old']} again; restart Ollama for it to apply"
 
+    def _undo_private(self, undo: dict[str, Any]) -> str:
+        there = [(p, s) for p, s in undo["files"] if self.os.file_exists(p)]
+        for path, saved in there:
+            self._access().put_back(path, saved)
+        return f"{len(there)} file(s) in {undo['path']} have their earlier access list again"
+
     def _undo_file(self, undo: dict[str, Any]) -> str:
         path = undo["path"]
         current = self._read(path, missing_ok=True)
@@ -627,6 +853,11 @@ class Fixer:
                 self.os.write_text(path, kept)
                 self.os.remove_file(backup)
                 return f"{path} is as it was before the fix"
+        if undo["kind"] in _IN_TEXT or undo["kind"] == "install":
+            self.os.write_text(path, _edit_back(current, path, undo["ops"]))
+            if backup:
+                self.os.remove_file(backup)
+            return f"Prohori's change to {path} was taken back; later changes were kept"
         doc = _parse(current)
         _reverse(doc, list(undo["ops"]), self._secret)
         self.os.write_text(path, _dump(doc, current))
