@@ -6501,3 +6501,20 @@ folder, and whether the vault of older file versions should be encrypted.
 **What it found.** The service kept every event in memory for as long as it ran, about 1.2 KB each; now it lets go of what all readers have taken.
 
 **Left out.** Installers of other systems (they come with v2.0.0), Windows in other languages, and a real person's months of use.
+
+## ADR-0189: What a review by strangers to the code found (step 96, part B)
+
+**Context.** The code written since 1.5.0, some 39,000 lines, was read by three readers who had not written it: one looked at what runs with the rights of the system, one at what reads files and mails of strangers, one at the guard
+for AI agents. They found 34 holes, several shown with a harmless call.
+
+**Decision.** All of them are closed, each with a test. What they have in common became rules for the code:
+
+- **A file that lies where a user's programs may write is opened first and looked at then** (`endpoint/plainly.py`): by its handle, without following a link of somebody's, without waiting for a pipe, never more than a limit.
+  While a file is moved with the rights of the system on Windows, every folder on the way is held open and its real place is looked at afterwards.
+- **What was not read is told.** A check that stopped at a limit, an attachment past the fiftieth, a link too long to be one: each is a finding or a remark, never silence.
+- **What the guard cannot read is refused or asked about,** and nothing that lies in the project folder takes part in the guard's own start: Python gets `-P`, programs are looked for in `PATH` only.
+- **One person's things do not use up what is there for all:** connections, watched folders and entries have a share for each.
+- **Time grows with the length, not with its square,** for every text of a stranger.
+
+**Left out.** Not read by anybody but their author: the shell reader, the store of approved agent files, undoing a session, the process tracker, the installer, the audit log's own code, and the changes in the log parsers. An
+end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.

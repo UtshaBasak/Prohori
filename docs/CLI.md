@@ -445,12 +445,12 @@ guard could not read. `--session` shows one session. JSON output is one object p
 `hook-config` prints the `PreToolUse` hook for Claude Code's settings: the Python Prohori runs
 in, started directly with `args` (no shell), for the shell, file, read and web fetch tools, with
 `onFailure: block` so a hook that cannot run stops the call. Merge it into
-`~/.claude/settings.json` yourself. The hook itself is `python -m prohori.endpoint.guard.hook`.
-It also prints a `PostToolUse` hook, `python -m prohori.endpoint.content.hook`, run after web
+`~/.claude/settings.json` yourself. The hook itself is `python -P -m prohori.endpoint.guard.hook`.
+It also prints a `PostToolUse` hook, `python -P -m prohori.endpoint.content.hook`, run after web
 fetches and searches, shell commands and MCP tools: it reads the result for hidden instructions
 and warns (it never stops a call). `--agent cursor`, `gemini` or `codex` prints that agent's
 hook settings instead, and `--agent cline` Cline's `PreToolUse` hook script; where each goes is
-printed to standard error. Each runs `python -m prohori.endpoint.guard.hook --agent NAME`. See
+printed to standard error. Each runs `python -P -m prohori.endpoint.guard.hook --agent NAME`. See
 [ENDPOINT.md](ENDPOINT.md#adding-it-to-other-agents).
 
 `shell` with no arguments prints where `prohori-shell` is (next to `prohori`) and how to point
@@ -525,7 +525,7 @@ your terminal (an answer piped in is refused, exit code `4`) and pins the tools 
 listed when the server was suspended; the agent sees them from its next session. With the service running it
 needs administrator rights; on Linux it prints the one command for `sudo` (`prohori mcp seal`), which nobody types
 by hand. The proxy itself is
-`python -m prohori.endpoint.mcp.run --name NAME -- COMMAND...`, which `wrap` writes. See
+`python -P -m prohori.endpoint.mcp.run --name NAME -- COMMAND...`, which `wrap` writes. See
 [ENDPOINT.md](ENDPOINT.md#mcp-servers).
 
 ## `prohori agents`
