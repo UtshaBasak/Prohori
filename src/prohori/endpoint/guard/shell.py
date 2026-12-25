@@ -249,7 +249,7 @@ class _Builder:
     group: tuple[int, ...] = ()
     #: Subshells beyond :data:`MAX_GROUPS`.
     deeper: int = 0
-    braces: _Braces = field(default_factory=lambda: _Braces())
+    braces: _Braces = field(default_factory=_Braces)
     #: How deep in subshells each open ``case`` is: a ``)`` there ends a pattern, no subshell.
     cases: list[int] = field(default_factory=list)
 
