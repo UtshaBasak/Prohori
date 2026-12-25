@@ -10,6 +10,7 @@ It watches and tells. Of the responses only freezing a program and putting a fil
 Mac so far (:mod:`prohori.endpoint.os.macos`).
 """
 
+import contextlib
 import os
 import plistlib
 import re
@@ -172,8 +173,12 @@ class MacControl(LinuxControl):  # pragma: no cover - acts as root; the live tes
 
         self.stop()
         PLIST.unlink(missing_ok=True)
-        if not keep_data and self.layout.data_dir.is_dir():
-            shutil.rmtree(self.layout.data_dir)
+        with contextlib.suppress(OSError):  # empty once the socket is gone
+            SOCKET_FILE.parent.rmdir()
+        if not keep_data:
+            LOG_FILE.unlink(missing_ok=True)
+            if self.layout.data_dir.is_dir():
+                shutil.rmtree(self.layout.data_dir)
 
 
 # ---------------------------------------------------------------------- the service itself
