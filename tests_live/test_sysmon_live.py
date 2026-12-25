@@ -1322,7 +1322,14 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
         took = time.monotonic() - began
         measured(WAYS[way][1], took)
         time.sleep(2)
-        changed = [p for p in mine if not p.exists() or p.read_text()[:5] != "dummy"]
+
+        def is_changed(path: Path) -> bool:
+            try:
+                return not path.exists() or path.read_text()[:5] != "dummy"
+            except PermissionError:  # the frozen program still holds the one it was deleting
+                return True
+
+        changed = [p for p in mine if is_changed(p)]
         print(f"{way}: {took:.1f} s, {len(tree)} processes, {len(changed)} of 200 files changed")
         assert len(changed) < 200
     finally:
