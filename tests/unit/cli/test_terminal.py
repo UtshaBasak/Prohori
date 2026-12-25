@@ -77,4 +77,5 @@ def test_nobody_reads_the_output_any_more(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(sys, "stdout", Closed())
     with pytest.raises(SystemExit) as ended:
         main()
+    sys.stdout.close()
     assert ended.value.code == 1
