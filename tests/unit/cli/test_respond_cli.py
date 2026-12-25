@@ -4,7 +4,6 @@
 
 import json
 import re
-import sys
 from pathlib import Path
 
 import keyring
@@ -200,12 +199,8 @@ def test_undo_never_creates_a_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_the_real_machine_is_never_reached_from_tests(tmp_path: Path) -> None:
     _journal(tmp_path)
-    if sys.platform in {"win32", "linux"}:
-        with pytest.raises(windows_backend.RealMachineBlockedError):
-            respond_cli.make_machine()
-    else:
-        result = runner.invoke(app, ["respond", "release", "--all", "--dir", str(tmp_path)])
-        assert result.exit_code == ExitCode.USAGE
+    with pytest.raises(windows_backend.RealMachineBlockedError):
+        respond_cli.make_machine()
 
 
 # ---------------------------------------------------------------------- the recovery script
