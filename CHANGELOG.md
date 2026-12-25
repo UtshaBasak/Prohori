@@ -7,6 +7,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-25
+
+Proof. Every rule says how it was tested, everything was tried once more the way a user installs it, and the code written since 1.5.0 was reviewed for security holes.
+
+### Highlights
+
+- **Security fixes: please update.** A review found 34 holes in the guard for AI agents, the MCP proxy, the service and the checks of files and mails; all are closed, each with a test (ADR-0189). **Afterwards print
+  `prohori guard hook-config` again and wrap your MCP servers again:** the commands changed.
+- **The service no longer grows in memory.** Every version since 1.3.0 kept each event it had seen, on a busy PC more than 100 MB a day.
+- **How each rule was tested** stands in [a table](docs/RULES.md#how-each-rule-was-tested), with the rules that have examples only (ADR-0186).
+- **Tried as a user gets it** (ADR-0188): every command on Windows, Linux and Macs, with a service, in the Docker image, after an update and after a removal. [The results](docs/AS_INSTALLED.md) are made from those runs.
+
+No new detection rules; it stays at 158. To get the fixes of the service on Windows, take it out and install the new build: `prohori service uninstall`, then `prohori service install`. The data stay.
+
 ### Added
 
 - **How each rule was tested** (ADR-0186): [a table](docs/RULES.md#how-each-rule-was-tested) says for each of the 158 rules whether it was scored on simulated attacks, measured in a live drill, raised in a live test, or has
@@ -1924,7 +1938,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/UtshaBasak/Prohori/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/UtshaBasak/Prohori/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/UtshaBasak/Prohori/compare/v1.8.0...v1.9.0
