@@ -16,6 +16,7 @@ delivered again after a restart.
 
 import json
 import logging
+import time
 from abc import abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -39,16 +40,28 @@ logger = logging.getLogger(__name__)
 SCHEMA = ddl("duckdb")
 
 TABLES = STREAM_TABLES
+#: How long a database that is in use is waited for.
+WAIT_SECONDS = 3.0
 
 
 def connect(path: Path) -> "duckdb.DuckDBPyConnection":
-    """Open (or create) the database at ``path`` with the tables in place."""
+    """Open (or create) the database at ``path`` with the tables in place. Windows refuses it while
+    another program looks at the file, as a virus scanner does for a moment after it was written, so
+    that is tried again for a while."""
     try:
         import duckdb
     except ImportError as exc:
         raise MissingExtraError("the DuckDB sink") from exc
     path.parent.mkdir(parents=True, exist_ok=True)
-    connection = duckdb.connect(str(path))
+    until = time.monotonic() + WAIT_SECONDS
+    while True:
+        try:
+            connection = duckdb.connect(str(path))
+            break
+        except duckdb.IOException as error:
+            if "used by another process" not in str(error) or time.monotonic() > until:
+                raise
+            time.sleep(0.05)
     connection.execute(SCHEMA)
     return connection
 
