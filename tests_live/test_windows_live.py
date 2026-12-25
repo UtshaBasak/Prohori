@@ -7,6 +7,7 @@ checks that the ``Prohori`` firewall group is empty afterwards."""
 import importlib
 import json
 import os
+import re
 import secrets
 import statistics
 import subprocess
@@ -727,3 +728,32 @@ def test_a_task_that_lives_for_a_moment_is_found_afterwards() -> None:
     finally:
         if not was_on:
             _tool("wevtutil.exe", "sl", log, "/e:false")
+
+
+def test_which_ordinary_scripts_the_rules_speak_about() -> None:
+    """Nothing in these tests fetches a script and runs it. What the rules for scripts say about
+    this machine's PowerShell log is shown with the lines that made them speak."""
+    from prohori.endpoint.scenario import builtin
+    from prohori.endpoint.sensors import winevent
+    from prohori.endpoint.sensors.channels import CHANNELS
+    from prohori.parsers.windows_security import WindowsSecurityParser
+    from prohori.rules import RuleEngine
+
+    history = winevent.WinHistory()  # type: ignore[attr-defined,unused-ignore]
+    rules = [r for r in builtin() if r.id.startswith("PRH-EXEC")]
+    parser, since = WindowsSecurityParser(), datetime.now(UTC) - timedelta(hours=2)
+    (channel,) = [c for c in CHANNELS if c.name == "Microsoft-Windows-PowerShell/Operational"]
+    told: dict[str, int] = {}
+    for record in reversed(history.read(channel, since, 5000)):
+        event = parser.parse_rendered(record.xml, str(record.record_id))
+        if event is None or event.script is None or not event.script.text:
+            continue
+        for alert in RuleEngine(rules).run([event]):
+            told[alert.detector_id] = told.get(alert.detector_id, 0) + 1
+            if told[alert.detector_id] > 3:
+                continue
+            text = event.script.text
+            words = r"(?i)iex|invoke-expression|downloadstring|frombase64|add-type|::load"
+            near = [text[max(m.start() - 200, 0) : m.end() + 200] for m in re.finditer(words, text)]
+            print(alert.detector_id, event.script.path, event.script.part, near[:3] or text[:400])
+    print("spoken:", told)
