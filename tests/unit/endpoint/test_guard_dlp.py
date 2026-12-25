@@ -8,6 +8,7 @@ holds no string a secret scanner (gitleaks, GitGuardian) would report.
 """
 
 import random
+import time
 from pathlib import Path
 from typing import Any
 
@@ -436,3 +437,18 @@ def test_the_policy_names_allowed_paths(tmp_path: Path) -> None:
         "version: 1\nguard: {secrets: {allow_paths: ['*/tests/fixtures/*']}}\n", encoding="utf-8"
     )
     assert installed_settings(policy).secret_allow_paths == ("*/tests/fixtures/*",)
+
+
+@pytest.mark.parametrize(
+    "piece", ["sk-", "-eyJ", "<", "password=<<<", _join("password", "=", rnd(16)), "a://b:c"]
+)
+def test_a_text_made_to_be_slow_is_scanned_soon(piece: str) -> None:
+    """An agent does not wait long for its guard, and goes on without it."""
+    began = time.monotonic()
+    find_secrets("password=" + piece * (300_000 // len(piece)))
+    assert time.monotonic() - began < 15
+
+
+def test_a_value_is_told_once() -> None:
+    text = f"Authorization: Bearer {GITHUB}"
+    assert [h.kind for h in find_secrets(text)] == ["github-token"]

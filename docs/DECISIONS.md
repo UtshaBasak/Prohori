@@ -6198,3 +6198,21 @@ that calls itself a picture.
 - **Bad samples are made in memory by the tests,** from pieces, and do nothing. So no scanner of anybody finds one in the repository.
 
 **Consequences.** A document that uses a hole in Word without any of these signs passes. Honest archives with programs in them are told; the person decides.
+
+## ADR-0171: Saved mails, and keys lying in files (step 87, part B)
+
+**Context.** `prohori url message` judges a mail by its text. A saved mail holds more: the way it took and what the receiver's own service found out about the sender. And attachments were judged by
+their names only. Separately, what a thief takes first are keys and password lists that people left lying in files.
+
+**Decision.**
+
+- **Only the topmost lines of a mail count.** Each server puts its line on top, so what a sender made up stands below those of your own mail service.
+- **Attachments go through the file check,** in memory.
+- **A mail without notes is not suspicious,** only unconfirmed: one saved from the sent folder has none.
+- **The scan for keys uses the patterns of the agents' guard,** which are measured, and by default only those known by their shape. What merely stands behind the word "password" comes with `--all`,
+  since code and settings are full of it.
+- **No value is ever shown,** not in part and not in JSON. A report that holds the keys would be one more file with keys in it.
+- **Files only in the cloud are left alone:** reading them would fetch them.
+
+**Consequences.** Two more commands that answer one question each. Passwords in pictures and PDF files are not found. A thief who sends from an account that was broken into passes all three notes of
+the mail service.

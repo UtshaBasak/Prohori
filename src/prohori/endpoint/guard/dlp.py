@@ -68,7 +68,9 @@ def _p(kind: str, words: str, regex: str, group: int = 0, flags: int = 0) -> Pat
     return Pattern(kind, words, re.compile(regex, flags), group)
 
 
-#: Credentials recognised by their shape. Each kind has a test built from fake values.
+#: Credentials recognised by their shape. Each kind has a test built from fake values. A part that
+#: can hold the beginning of its own pattern has an end: without one, a text made for it takes
+#: minutes, and an agent does not wait that long for its guard.
 PATTERNS: tuple[Pattern, ...] = (
     _p("aws-access-key", "an AWS access key", r"\b(?:AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}\b"),
     _p(
@@ -102,7 +104,7 @@ PATTERNS: tuple[Pattern, ...] = (
     _p(
         "openai-key",
         "an OpenAI API key",
-        r"\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}",
+        r"\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,300}T3BlbkFJ[A-Za-z0-9_-]{20,}",
     ),
     _p("huggingface-token", "a Hugging Face token", r"\bhf_[A-Za-z0-9]{34}\b"),
     _p("npm-token", "an npm token", r"\bnpm_[A-Za-z0-9]{36}\b"),
@@ -164,7 +166,7 @@ PATTERNS: tuple[Pattern, ...] = (
     _p(
         "jwt",
         "a signed token (JWT)",
-        r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
+        r"\beyJ[A-Za-z0-9_-]{10,1000}\.eyJ[A-Za-z0-9_-]{10,16000}\.[A-Za-z0-9_-]{10,}",
     ),
     _p(
         "url-password",
@@ -181,7 +183,7 @@ _GENERIC = re.compile(
     r"([^\s\"',;`)]{" + str(MIN_GENERIC_LENGTH) + r",})"
 )
 _PLACEHOLDER = re.compile(
-    r"(?i)example|dummy|fake|sample|placeholder|your[_-]|changeme|redacted|xxxx|\*\*\*|<[^>]*>"
+    r"(?i)example|dummy|fake|sample|placeholder|your[_-]|changeme|redacted|xxxx|\*\*\*|<[^<>]*>"
     r"|\$\{|\$\(|\{\{|%[a-z_]+%|\.\.\.|^\$\w|^@"
 )
 #: Kinds known by where they stand (a header, an option), not by their own shape: a value
@@ -236,6 +238,12 @@ def find_secrets(text: str, only: frozenset[str] | None = None) -> list[Hit]:
     limits the search to those kinds."""
     text = text[:MAX_TEXT]
     hits: list[Hit] = []
+    taken = bytearray(len(text))
+
+    def add(hit: Hit) -> None:
+        hits.append(hit)
+        taken[hit.start : hit.end] = b"\1" * (hit.end - hit.start)
+
     for pattern in PATTERNS:
         if only is not None and pattern.kind not in only:
             continue
@@ -246,22 +254,18 @@ def find_secrets(text: str, only: frozenset[str] | None = None) -> list[Hit]:
             if pattern.kind == "url-password" and entropy(value) < 2.5:
                 continue  # user:pass@ in examples and local test databases
             start, end = match.span(pattern.group)
-            if pattern.kind in _BY_PLACE and _overlaps(hits, start, end):
+            if pattern.kind in _BY_PLACE and taken.find(1, start, end) >= 0:
                 continue  # a token already known by its shape (a GitHub token in a header)
-            hits.append(Hit(pattern.kind, pattern.words, start, end))
+            add(Hit(pattern.kind, pattern.words, start, end))
     for match in _GENERIC.finditer(text) if only is None or "generic-secret" in only else ():
         value = match.group(1)
         start, end = match.span(1)
-        if _overlaps(hits, start, end):
+        if taken.find(1, start, end) >= 0:
             continue
         if _PLACEHOLDER.search(value) or entropy(value) < MIN_GENERIC_ENTROPY:
             continue
-        hits.append(Hit("generic-secret", "a password or key", start, end))
+        add(Hit("generic-secret", "a password or key", start, end))
     return sorted(hits, key=lambda h: h.start)
-
-
-def _overlaps(hits: list[Hit], start: int, end: int) -> bool:
-    return any(h.start < end and start < h.end for h in hits)
 
 
 def redact(text: str) -> str:

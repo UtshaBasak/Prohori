@@ -1301,24 +1301,23 @@ LOAD_ROWS = {
 
 
 def render_file_check(results: dict[str, Any] | None) -> str:
-    """How many of the made-up files are told, for docs/ENDPOINT.md."""
+    """How many of the made-up files and mails are told, for docs/ENDPOINT.md."""
     if results is None:
         return "No results of the file check yet."
-    missed = ", ".join(f"`{name}`" for name in results["missed"]) or "none"
     intro = (
         "Generated from `results/file_check.json` by `scripts/evaluate_files.py`, over the "
-        "made-up files in `tests/unit/endpoint/file_samples.py`. Do not edit by hand."
+        "made-up files and mails in `tests/unit/endpoint/`. Do not edit by hand."
     )
-    return "\n".join(
-        [
-            intro,
-            "",
-            "| Bad files | of those told | Honest files | of those told | Missed |",
-            "|---:|---:|---:|---:|---|",
-            f"| {results['bad']} | {results['found']} | {results['good']} | "
-            f"{results['wrongly_told']} | {missed} |",
-        ]
-    )
+    lines = [intro, "", "| | Bad ones | of those told | Honest ones | of those told | Missed |"]
+    lines.append("|---|---:|---:|---:|---:|---|")
+    for kind, words in (("files", "Files"), ("mails", "Mails")):
+        row = results[kind]
+        missed = ", ".join(f"`{name}`" for name in row["missed"]) or "none"
+        lines.append(
+            f"| {words} | {row['bad']} | {row['found']} | {row['good']} | {row['wrongly_told']} | "
+            f"{missed} |"
+        )
+    return "\n".join(lines)
 
 
 def render_sysmon_load(results: dict[str, Any] | None) -> str:

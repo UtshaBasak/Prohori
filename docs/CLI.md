@@ -46,6 +46,8 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori connections`](#prohori-connections) | Who talks to whom, by program (read-only) |
 | [`prohori router`](#prohori-router) | Which doors your router holds open for the internet |
 | [`prohori file check`](#prohori-file) | May I open this file? Looks into it without opening it |
+| [`prohori mail check`](#prohori-mail) | Is this mail what it seems? |
+| [`prohori secrets scan`](#prohori-secrets) | Which files hold keys or passwords in the open |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list` / `disable` / `restore`](#prohori-startup) | What starts by itself, what is new; switch one off, and put it back |
@@ -787,6 +789,26 @@ prohori file check FILE -f json
 
 Looks into files without opening, running or unpacking them ([what is looked at](ENDPOINT.md#may-i-open-this-file)). It names what is inside an archive or disk image, what is odd, and the
 SHA-256. Files up to 256 MB are read. Exit code 3 when something needs a closer look.
+
+## `prohori mail`
+
+```bash
+prohori mail check FILE.eml...
+prohori mail check - < mail.eml
+```
+
+Reads saved mails and says who really sent them, where the links go, what the attachments are and which words press you ([what is looked at](ENDPOINT.md#is-this-mail-what-it-seems)). Works offline; nothing is
+opened or saved. Exit code 3 when something needs a closer look.
+
+## `prohori secrets`
+
+```bash
+prohori secrets scan FOLDER...
+prohori secrets scan FOLDER --all
+```
+
+Finds keys and passwords that lie in your files ([what is found](ENDPOINT.md#keys-and-passwords-lying-in-files)). The values are never shown, also not in the JSON output. Exit code 3 when something
+was found.
 
 ## `prohori neighbours`
 
