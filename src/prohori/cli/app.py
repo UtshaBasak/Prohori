@@ -58,6 +58,7 @@ PLACES = {
     "credentials": "prohori.cli.credentials:credentials_app",
     "neighbours": "prohori.cli.neighbours:neighbours_app",
     "connections": "prohori.cli.connections:connections_command",
+    "router": "prohori.cli.router:router_command",
 }
 
 app = typer.Typer(

@@ -44,6 +44,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori decoys place` / `list` / `refresh` / `remove`](#prohori-decoys) | Hidden decoy files and false passwords that give an attacker away |
 | [`prohori neighbours refuse` / `allow` / `status`](#prohori-neighbours) | Refuse unasked connections from your local network |
 | [`prohori connections`](#prohori-connections) | Who talks to whom, by program (read-only) |
+| [`prohori router`](#prohori-router) | Which doors your router holds open for the internet |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list` / `disable` / `restore`](#prohori-startup) | What starts by itself, what is new; switch one off, and put it back |
@@ -765,6 +766,16 @@ prohori connections -f json
 
 For each program: whether it is signed, the ports it waits at, and the addresses it is connected to now. An address on one of the lists of `prohori intel update` stands first and
 is marked. Without administrator rights some programs of other users cannot be named. It reads only and sends nothing.
+
+## `prohori router`
+
+```bash
+prohori router
+prohori router -f json
+```
+
+Asks your router over UPnP which calls from the internet it passes on, and to which device. One call goes into your own network, then questions to the router; nothing is changed and
+nothing goes to the internet. Exit code 3 when there are doors. A router with UPnP switched off does not answer, which is good.
 
 ## `prohori neighbours`
 

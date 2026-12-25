@@ -23,11 +23,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori connections`** (ADR-0168): who talks to whom, by program, with signature and blocklists. PRH-NET-004 when a program nobody vouches for begins to wait for calls.
 - **More of the local network** (ADR-0168): a Wi-Fi without a password (PRH-LAN-004), an added certificate authority that is gone (PRH-LAN-005), the name of the program that added one, and a
   computer that floods a service of this PC (PRH-SPREAD-008). 154 rules in all.
+- **Names, encrypted and filtered** (ADR-0169): `prohori checkup fix encrypted-dns` has Windows 11 ask Quad9, which answers nothing for names of malware and false sites. With an exact undo.
+- **`prohori router`** (ADR-0169): which doors your router holds open for the internet, and to which device each leads.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 
 ### Fixed
 
+- **The checkup called encrypted names off although they were on,** on Windows builds that keep the setting elsewhere. It asks Windows itself now.
 - **A program could not be cut off the network when Windows named it by a short path** (`C:\Users\LONGNA~1\...`). The service writes the full path out before any rule sees it, so lists of paths know it too.
 - **An AI agent's process could run on although its tree was frozen,** when Windows left it out of the one list that was taken. The tree is listed again after freezing, and the undo knows those
   found late. Seen in one of about twenty live runs.

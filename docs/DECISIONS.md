@@ -6162,3 +6162,22 @@ noticed and not said, or not at all.
 
 **Consequences.** On one developer's PC none of the programs that wait for calls would be told. The rule for floods counts connections that the firewall let through; those it refused are
 PRH-SPREAD-004.
+
+## ADR-0169: Filtered names, and the doors of the router (step 86, part C)
+
+**Context.** The checkup said that names are looked up unencrypted and could not change it. And no part of Prohori looked at the one device between a home and the internet.
+
+**Decision.**
+
+- **Quad9 for the fix.** It filters names of malware and false sites, keeps no addresses of those who ask by its own statement, is run by a foundation, and Windows 11 knows its encrypted
+  address already. The fix says whom the user trusts from then on. It is never made without being asked for, and no level of the policy contains it.
+- **For every adapter, and tried at once.** A filter for the cable only would be gone in a cafe. If no name is found after the change, it is put back.
+- **What was there is kept for each adapter,** also whether Windows asked encrypted, and put back exactly. An adapter that came later is left as it is.
+- **Through Windows' documented interface** (`SetInterfaceDnsSettings`), not the registry. The first form wrote the registry entries that guides on the web name; a live run on Windows Server 2025 showed that
+  Windows did not keep them there. The checkup reads the same way now.
+- **The router is asked, not scanned.** UPnP is how programs open doors, and the same way shows them. Only an answer from the router Windows uses counts, only its own address is asked further, and
+  nothing is followed elsewhere.
+- **No closing of doors.** A door may belong to a device that needs it, and the router's own settings are the place for that. The answer says so.
+
+**Consequences.** Names of the local network that only the router knows may not be found while the fix is on. Most routers do not list doors opened by hand. Whether a door can really be reached from
+outside is not tried, since that would need a machine outside.

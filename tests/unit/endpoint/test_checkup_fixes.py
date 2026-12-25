@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from prohori.endpoint.checkup import Status, WindowsVersion
+from prohori.endpoint.checkup import Status, WindowsVersion, filtered_dns
 from prohori.endpoint.checkup import checks as c
 from prohori.endpoint.checkup.fixes import (
     FIX_IDS,
@@ -51,6 +51,8 @@ class FakeHardener:
         self.writes.append((setting.target, value))
         if setting.target in self.ignore:
             return
+        if value == filtered_dns.QUAD9:
+            value = filtered_dns.wished(self.values[setting.target])
         if value is None:
             self.values.pop(setting.target, None)
         else:
@@ -75,6 +77,9 @@ def weak_pc() -> dict[str, Any]:
         "MicrosoftWindowsPowerShellV2Root": "Enabled",
         "{0CCE922B-69AE-11D9-BED3-505054503030}": {"success": False, "failure": True},
         "Security": 20 * 1024 * 1024,
+        "every network adapter": {
+            "{CARD}": {"v4": {"servers": ["192.0.2.53"], "doh": {}}, "v6": None}
+        },
         sorted(c.STANDARD_ASR_RULES)[0]: 2,  # audit mode before
     }
     for profile in ("Domain", "Private", "Public"):
@@ -141,7 +146,6 @@ def test_fixes_cover_only_undoable_hklm_changes() -> None:
         "secure-boot",
         "tpm",
         "kernel-dma",
-        "encrypted-dns",
         "device-encryption",
         "sign-in-after-sleep",
         "local-admin",
