@@ -6179,3 +6179,20 @@ PRH-SPREAD-004.
 
 **Consequences.** Names of the local network that only the router knows may not be found while the fix is on. Most routers do not list doors opened by hand. Whether a door can really be reached from
 outside is not tried, since that would need a machine outside.
+
+## ADR-0170: Looking into a file without opening it (step 87, part A)
+
+**Context.** "May I open this?" is the question before most break-ins at home. The answer so far was a virus scanner's yes or no, which says nothing about an archive with a password, a macro or a program
+that calls itself a picture.
+
+**Decision.**
+
+- **What it holds, not whether it is known.** No list of bad files is kept or asked. Each thing told is something a person can judge: "it holds macros", "it calls itself .jpg, but is a program".
+- **Bytes in memory only.** Nothing is written to disk, no program that belongs to the file is started, and nothing is sent. What is unpacked, how deep and how many entries are looked at has a
+  limit, so that a hostile file costs a few seconds.
+- **Python's own readers for zip, tar and compression,** a small one of our own for disk images, and marks in the bytes for the rest. No new dependency.
+- **What cannot be read is told as that:** 7z, RAR and CAB archives, archives with a password, damaged ones. Silence would look like an all-clear.
+- **A script in a PDF is only a remark.** Measured on 174 honest ones, nine hold one, and today's viewers keep it in.
+- **Bad samples are made in memory by the tests,** from pieces, and do nothing. So no scanner of anybody finds one in the repository.
+
+**Consequences.** A document that uses a hole in Word without any of these signs passes. Honest archives with programs in them are told; the person decides.

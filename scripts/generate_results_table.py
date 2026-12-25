@@ -20,6 +20,8 @@
   ``<!-- live-drills:start -->`` and ``<!-- live-drills:end -->``.
 * ``results/sysmon_load.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- sysmon-load:start -->`` and ``<!-- sysmon-load:end -->``.
+* ``results/file_check.json`` into ``docs/ENDPOINT.md``, between
+  ``<!-- file-check:start -->`` and ``<!-- file-check:end -->``.
 * ``results/injection_eval.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- injection-eval:start -->`` and ``<!-- injection-eval:end -->``.
 * ``results/agent_guard.json`` (and the first measurement, ``agent_guard_first.json``): full
@@ -80,6 +82,8 @@ LATENCY_START = "<!-- endpoint-latency:start -->"
 LATENCY_END = "<!-- endpoint-latency:end -->"
 DRILLS_START = "<!-- live-drills:start -->"
 DRILLS_END = "<!-- live-drills:end -->"
+FILES_START = "<!-- file-check:start -->"
+FILES_END = "<!-- file-check:end -->"
 LOAD_START = "<!-- sysmon-load:start -->"
 LOAD_END = "<!-- sysmon-load:end -->"
 INJECTION_START = "<!-- injection-eval:start -->"
@@ -1296,6 +1300,24 @@ LOAD_ROWS = {
 }
 
 
+def render_file_check(results: dict[str, Any] | None) -> str:
+    """How many of the made-up files are told, for docs/ENDPOINT.md."""
+    if results is None:
+        return "No results of the file check yet."
+    missed = ", ".join(f"`{name}`" for name in results["missed"]) or "none"
+    return "\n".join(
+        [
+            "Generated from `results/file_check.json` by `scripts/evaluate_files.py`, over the "
+            "made-up files in `tests/unit/endpoint/file_samples.py`. Do not edit by hand.",
+            "",
+            "| Bad files | of those told | Honest files | of those told | Missed |",
+            "|---:|---:|---:|---:|---|",
+            f"| {results['bad']} | {results['found']} | {results['good']} | "
+            f"{results['wrongly_told']} | {missed} |",
+        ]
+    )
+
+
 def render_sysmon_load(results: dict[str, Any] | None) -> str:
     """What Sysmon's settings cost, for docs/ENDPOINT.md."""
     if results is None:
@@ -1568,6 +1590,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     drills_path = RESULTS.parent / "live_drills.json"
     drills = json.loads(drills_path.read_text(encoding="utf-8")) if drills_path.is_file() else None
+    files_path = RESULTS.parent / "file_check.json"
+    checked = json.loads(files_path.read_text(encoding="utf-8")) if files_path.is_file() else None
     load_path = RESULTS.parent / "sysmon_load.json"
     load = json.loads(load_path.read_text(encoding="utf-8")) if load_path.is_file() else None
     injection_path = RESULTS.parent / "injection_eval.json"
@@ -1622,6 +1646,7 @@ def main(argv: list[str] | None = None) -> int:
         (ENDPOINT_DOCUMENT, render_latency(latency), LATENCY_START, LATENCY_END),
         (ENDPOINT_DOCUMENT, render_drills(drills), DRILLS_START, DRILLS_END),
         (ENDPOINT_DOCUMENT, render_sysmon_load(load), LOAD_START, LOAD_END),
+        (ENDPOINT_DOCUMENT, render_file_check(checked), FILES_START, FILES_END),
         (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
     )
     stale: list[str] = []

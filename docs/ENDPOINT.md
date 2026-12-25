@@ -3121,6 +3121,39 @@ PRH-DRV-001 tells when a driver without a signature was loaded; these rules need
   file replaced with the same size and times.
 - **Prohori removes no driver.** Taking away the wrong one can keep the PC from starting.
 
+## May I open this file?
+
+`prohori file check FILE` (from 1.10, ADR-0170) looks into a file before you open it. It reads the bytes and nothing else: nothing is opened, run, unpacked to disk or sent.
+
+```bash
+prohori file check invoice.zip
+prohori file check *.pdf letter.docx -f json
+```
+
+| Looked at | Told |
+| --------- | ---- |
+| The name and what the file really is | a program that calls itself a picture or document, names written to be read wrongly, an ending pushed out of sight |
+| Archives: zip, tar, gzip, bzip2, xz, also in each other | programs, scripts and shortcuts inside, places that lead out of the folder, a password that keeps scanners out, archives made to blow up |
+| Disk images: ISO; VHD only by its kind | the same, and files hidden from you |
+| Office files, old and new, RTF | macros, programs and files put inside, fields that start something, templates fetched from elsewhere |
+| PDF, OneNote | starting another program, files and scripts put inside |
+| Web pages, shortcuts | pages that build a file by themselves or ask for a password; what a shortcut starts |
+
+<!-- file-check:start -->
+Generated from `results/file_check.json` by `scripts/evaluate_files.py`, over the made-up files in `tests/unit/endpoint/file_samples.py`. Do not edit by hand.
+
+| Bad files | of those told | Honest files | of those told | Missed |
+| ---: | ---: | ---: | ---: | --- |
+| 43 | 43 | 28 | 0 | none |
+<!-- file-check:end -->
+
+The samples and the check were made by the same person, so this shows that each kind is recognised, not how many bad files of the world are. On one developer's PC, of about 1,000 pictures, texts and
+web pages none was told; of 174 PDFs, 2 hold another file and are told.
+
+- **"Nothing odd found" does not mean that a file is safe.** A document can use a hole in the program that opens it. Keep Microsoft Defender on.
+- **7z, RAR and CAB archives are not looked into;** the answer says so.
+- **A program is told although it may be honest,** such as the one in an archive you wanted. `prohori downloads check` says whether it is signed.
+
 ## Programs on sticks and disk images
 
 From 1.10 (ADR-0165) the service knows which drive letters are sticks, cards, USB disks and mounted images (`.iso`, `.vhd`):
