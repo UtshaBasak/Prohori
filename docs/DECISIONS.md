@@ -6498,7 +6498,8 @@ folder, and whether the vault of older file versions should be encrypted.
 - **Removal is compared, not believed:** names of services, tasks, folders, rules and audit settings before and afterwards.
 - **Ordinary work with real programs** under the level `protect` for half an hour, and a made-up week for memory. Both results are published, false alerts included.
 
-**What it found.** The service kept every event in memory for as long as it ran, about 1.2 KB each; now it lets go of what all readers have taken.
+**What it found.** The service kept every event in memory for as long as it ran, about 1.2 KB each; now it lets go of what all readers have taken. On Windows, installing from a Git Bash with administrator rights
+deleted the fresh copy, because files made from there belong to the user and the installer trusts only what administrators own.
 
 **Left out.** Installers of other systems (they come with v2.0.0), Windows in other languages, and a real person's months of use.
 

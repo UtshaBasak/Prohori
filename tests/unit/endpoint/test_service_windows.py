@@ -16,11 +16,13 @@ assert sys.platform == "win32"  # collected on Windows only (tests/conftest.py)
 
 import winreg
 
+import win32api
+import win32security
 import win32service
 
-from prohori.endpoint.service import elevate, installer, winservice
+from prohori.endpoint.service import acl, elevate, installer, winservice
 from prohori.endpoint.service.admin import AdminExit
-from prohori.endpoint.service.layout import ServiceState
+from prohori.endpoint.service.layout import EXE_NAME, Layout, ServiceState
 from prohori.endpoint.service.runner import (
     PBT_APMSUSPEND,
     SERVICE_CONTROL_POWEREVENT,
@@ -137,6 +139,49 @@ def test_the_installer_is_blocked_in_tests(tmp_path: Path) -> None:
         installer.stop()
     with pytest.raises(installer.RealServiceManagerBlockedError):
         installer.uninstall()
+
+
+def test_new_files_belong_to_the_administrators_even_from_git_bash(tmp_path: Path) -> None:
+    """Git Bash hands its programs a token whose new files belong to the user. As an administrator
+    (on GitHub's runners) that is put right; without administrator rights nothing changes."""
+    token = win32security.OpenProcessToken(
+        win32api.GetCurrentProcess(),
+        win32security.TOKEN_ADJUST_DEFAULT | win32security.TOKEN_QUERY,
+    )
+    before = win32security.GetTokenInformation(token, win32security.TokenOwner)
+    user = win32security.GetTokenInformation(token, win32security.TokenUser)[0]
+    try:
+        win32security.SetTokenInformation(token, win32security.TokenOwner, user)
+        (tmp_path / "first").touch()
+        assert not acl.trusted_owner(tmp_path / "first")
+        worked = acl.own_as_administrators()
+        assert worked == elevate.is_elevated()
+        (tmp_path / "second").touch()
+        assert acl.trusted_owner(tmp_path / "second") == worked
+    finally:
+        win32security.SetTokenInformation(token, win32security.TokenOwner, before)
+
+
+def test_a_copy_that_vanished_is_noticed_before_a_service_is_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "build"
+    source.mkdir()
+    (source / EXE_NAME).touch()
+    layout = Layout(tmp_path / "installed", tmp_path / "data")
+    monkeypatch.setattr(acl, "own_as_administrators", lambda: True)
+    monkeypatch.setattr(acl, "secure_folder", lambda path, _sddl: path.mkdir(exist_ok=True))
+    monkeypatch.setattr(acl, "reset_children", lambda _root: None)
+    assert installer._copy_build(source, layout).is_file()
+
+    def deletes(root: Path) -> None:
+        for program in root.rglob(EXE_NAME):
+            program.unlink()
+
+    monkeypatch.setattr(acl, "reset_children", deletes)
+    monkeypatch.setattr(acl, "delete_tree", lambda _path: None)
+    with pytest.raises(installer.InstallError, match="missing after the copy"):
+        installer._copy_build(source, layout)
 
 
 def test_no_prohori_service_is_installed_where_tests_run() -> None:

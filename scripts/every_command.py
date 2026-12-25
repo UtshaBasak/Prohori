@@ -409,7 +409,7 @@ def run(
         listed = subprocess.run(  # noqa: S603 - the program under test
             [program, "version"], capture_output=True, encoding="utf-8", env=env, check=True
         )
-    version = re.search(r"\d+\.\d+\.\d+", listed.stdout)
+    version = re.search(r"\d{1,4}\.\d{1,4}\.\d{1,4}", listed.stdout)
     return {
         "system": system,
         "variant": "with a service" if service else "without extras" if bare else "with extras",
