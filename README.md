@@ -954,7 +954,7 @@ them without a login, as in 1.0):
   performance, from the dbt marts.
 - **Pipeline health**: time since the last stored event, rows per minute and dead letters.
 
-![Overview dashboard after replaying the eight simulator scenarios one day apart](docs/images/dashboard-overview.png)
+![Overview dashboard after replaying all simulated attacks one day apart](docs/images/dashboard-overview.png)
 
 Grafana reads through its own database role, which can only `SELECT`. The smoke test runs every
 panel's query through Grafana after a replay. Details: [docs/DASHBOARD.md](docs/DASHBOARD.md).
