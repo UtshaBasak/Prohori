@@ -131,9 +131,10 @@ def _command(node: object) -> str:
 
 
 def _through_shell(line: str) -> tuple[str, ...]:
+    words = ["/bin/sh", "-c", line]
     if _windows():
-        return (_powershell(), "-NoProfile", "-NonInteractive", "-Command", line)
-    return ("/bin/sh", "-c", line)
+        words = [_powershell(), "-NoProfile", "-NonInteractive", "-Command", line]
+    return tuple(words)
 
 
 def _script(path: Path) -> tuple[str, ...]:
