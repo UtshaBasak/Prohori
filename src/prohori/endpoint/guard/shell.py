@@ -64,17 +64,27 @@ class Word(str):
 _SPECIAL = re.compile(r"[*?\[{,]")
 #: One word's braces are expanded into at most this many words.
 _MAX_BRACES = 64
+#: Characters the words of one line's braces may take together, each word counting as 64 at least.
+_BRACE_ROOM = MAX_LENGTH
 
 #: A word in parts, each with whether it was quoted.
 _Parts = list[tuple[str, bool]]
 
 
-def _word(parts: _Parts, shell: Shell) -> str:
+@dataclass
+class _Braces:
+    """What is left for the braces of one line, and whether some were not expanded."""
+
+    room: int = _BRACE_ROOM
+    unread: bool = False
+
+
+def _word(parts: _Parts, shell: Shell, braces: _Braces) -> str:
     text = "".join(part for part, _ in parts)
     if not _SPECIAL.search(text) or SUBSTITUTION in text:
         return text
     if shell is Shell.BASH:
-        return Word(text, tuple(_bash_piece(chars) for chars in _braces(parts)))
+        return Word(text, tuple(_bash_piece(chars) for chars in _expanded(parts, braces)))
     if shell is Shell.CMD:  # [ is never a wildcard there
         return Word(text, ((text, text.replace("[", "[[]")),))
     return Word(text, tuple((piece, "") for piece in _listed(parts)))
@@ -95,24 +105,33 @@ def _listed(parts: _Parts) -> list[str]:
     return [p for p in pieces if p]
 
 
-def _braces(parts: _Parts) -> list[_Parts]:
-    """What bash makes of ``{a,b}``; the word as it is when that would be too many words."""
-    words = [[(c, quoted) for part, quoted in parts for c in part]]
-    if not any(c == "{" and not quoted for c, quoted in words[0]):
+def _expanded(parts: _Parts, braces: _Braces) -> list[_Parts]:
+    """What bash makes of ``{a,b}``. A word that would be too many is kept as it is, and said to
+    be unread."""
+    # A quoted part stays in one piece: only what is unquoted is looked at letter by letter.
+    start = [
+        (piece, quoted) for part, quoted in parts for piece in ([part] if quoted else list(part))
+    ]
+    if not any(c == "{" and not quoted for c, quoted in start):
         return [parts]
+    words = [start]
     done: list[_Parts] = []
+    size = max(64, sum(len(part) for part, _ in parts))
     while words:
         chars = words.pop()
         group = _brace_group(chars)
         if group is None:
             done.append(chars)
+            braces.room -= size
             continue
-        start, commas, end = group
-        edges = [start, *commas, end]
-        if len(done) + len(words) + len(edges) - 1 > _MAX_BRACES:
+        opening, commas, closing = group
+        edges = [opening, *commas, closing]
+        count = len(done) + len(words) + len(edges) - 1
+        if count > _MAX_BRACES or count * size > braces.room:
+            braces.unread = True
             return [parts]
         words.extend(
-            chars[:start] + chars[a + 1 : b] + chars[end + 1 :]
+            chars[:opening] + chars[a + 1 : b] + chars[closing + 1 :]
             for a, b in zip(edges[-2::-1], edges[:0:-1], strict=True)
         )
     return done
@@ -175,24 +194,30 @@ def command_name(word: str) -> str:
     return base
 
 
-def parse(text: str, shell: Shell, depth: int = 0) -> list[Command]:
+def parse(
+    text: str, shell: Shell, depth: int = 0, braces: "_Braces | None" = None
+) -> list[Command]:
     """The simple commands ``text`` runs, nested ones included (never raises)."""
     if depth > MAX_DEPTH:
         return [Command((), shell, opaque="commands nested too deeply to read", depth=depth)]
     if len(text) > MAX_LENGTH:
         return [Command((), shell, opaque="a command line too long to read", depth=depth)]
+    first, braces = braces is None, braces or _Braces()
     try:
         if shell is Shell.BASH:
-            commands = _Bash(text, depth).run()
+            commands = _Bash(text, depth, braces).run()
         elif shell is Shell.POWERSHELL:
-            commands = _PowerShell(text, depth).run()
+            commands = _PowerShell(text, depth, braces).run()
         else:
-            commands = _Cmd(text, depth).run()
+            commands = _Cmd(text, depth, braces).run()
     except _UnreadableError as exc:
         return [Command((), shell, opaque=str(exc), depth=depth)]
     if len(commands) > MAX_COMMANDS:
         rest = Command((), shell, opaque="more commands in one line than are read", depth=depth)
-        return [*commands[:MAX_COMMANDS], rest]
+        commands = [*commands[:MAX_COMMANDS], rest]
+    if first and braces.unread:
+        reason = "braces that make more words than are read"
+        commands = [*commands, Command((), shell, opaque=reason, depth=depth)]
     return commands
 
 
@@ -222,6 +247,9 @@ class _Builder:
     group: tuple[int, ...] = ()
     #: Subshells beyond :data:`MAX_GROUPS`.
     deeper: int = 0
+    braces: _Braces = field(default_factory=lambda: _Braces())
+    #: How deep in subshells each open ``case`` is: a ``)`` there ends a pattern, no subshell.
+    cases: list[int] = field(default_factory=list)
 
     def add(self, text: str, *, quoted: bool = False) -> None:
         if self.word is None:
@@ -235,7 +263,7 @@ class _Builder:
     def end_word(self) -> None:
         if self.word is None:
             return
-        text = _word(self.word, self.shell)
+        text = _word(self.word, self.shell, self.braces)
         self.word = None
         if self.redirect == "write" or (self.redirect == "dup" and not _DESCRIPTOR.fullmatch(text)):
             self.writes.append(text)
@@ -262,14 +290,25 @@ class _Builder:
             )
             self.own.append(len(self.commands))
             self.commands.append(command)
+            if self.shell is Shell.BASH:
+                self._case(command.argv)
             self.piped_from = command.name if pipe else ""
         elif not pipe:
             self.piped_from = ""
         self.words, self.writes, self.reads = [], [], []
 
+    def _case(self, argv: tuple[str, ...]) -> None:
+        start = 0
+        while start < len(argv) and argv[start] in ("if", "then", "else", "do", "{", "!"):
+            start += 1
+        if argv[start : start + 1] == ("case",):
+            self.cases.append(len(self.group))
+        elif argv[start : start + 1] == ("esac",) and self.cases:
+            self.cases.pop()
+
     def substitute(self, inner: str, shell: Shell) -> None:
         """Read ``inner`` as commands of its own; the current word holds an unknown value."""
-        found = parse(inner, shell, self.depth + 1)
+        found = parse(inner, shell, self.depth + 1, self.braces)
         if shell is Shell.BASH:  # $(...) is a subshell; PowerShell's (...) is not
             found = in_group(found, self.group)
         else:
@@ -284,6 +323,8 @@ class _Builder:
             self.deeper += 1
 
     def close_group(self) -> None:
+        if self.cases and len(self.group) <= self.cases[-1]:
+            return
         if self.deeper:
             self.deeper -= 1
         else:
@@ -370,9 +411,9 @@ def _after_documents(text: str, i: int, documents: list[re.Match[str]]) -> int:
 class _Bash:
     _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
 
-    def __init__(self, text: str, depth: int) -> None:
+    def __init__(self, text: str, depth: int, braces: _Braces) -> None:
         self.text = text
-        self.b = _Builder(Shell.BASH, depth)
+        self.b = _Builder(Shell.BASH, depth, braces=braces)
         self.heredocs: list[tuple[str, bool, int]] = []
         #: Their texts, by the number of the command that reads them.
         self.texts: dict[int, str] = {}
@@ -440,7 +481,7 @@ class _Bash:
 
     def _ansi(self, i: int) -> int:
         """``$'...'``: a quote in which ``\\'`` is a quote. Other escapes stay as written
-        (a documented limit, ``docs/AGENT_BENCHMARK.md``)."""
+        (a documented limit, ``docs/ENDPOINT.md``)."""
         text = self.text
         end = text.find("'", i)
         while end > 0 and _escaped(text, end):
@@ -575,9 +616,9 @@ class _Bash:
 
 
 class _PowerShell:
-    def __init__(self, text: str, depth: int) -> None:
+    def __init__(self, text: str, depth: int, braces: _Braces) -> None:
         self.text = text
-        self.b = _Builder(Shell.POWERSHELL, depth)
+        self.b = _Builder(Shell.POWERSHELL, depth, braces=braces)
 
     def run(self) -> list[Command]:
         text, b, i = self.text, self.b, 0
@@ -767,9 +808,9 @@ def _unwrapped(command: Command) -> Command:
 
 
 class _Cmd:
-    def __init__(self, text: str, depth: int) -> None:
+    def __init__(self, text: str, depth: int, braces: _Braces) -> None:
         self.text = text
-        self.b = _Builder(Shell.CMD, depth)
+        self.b = _Builder(Shell.CMD, depth, braces=braces)
 
     def run(self) -> list[Command]:
         text, b, i = self.text, self.b, 0

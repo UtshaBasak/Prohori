@@ -23,9 +23,11 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from pathlib import PurePath
+from pathlib import Path, PurePath
+from typing import Any
 
 from prohori.endpoint.guard import gitstate, sessions, staging
+from prohori.endpoint.guard.paths import redirected
 from prohori.endpoint.guard.registry import announce_environment_change
 from prohori.endpoint.guard.snapshot import (
     MISSING,
@@ -140,6 +142,8 @@ class Plan:
     folders: list[str] = field(default_factory=list)
     made: list[str] = field(default_factory=list)
     already: int = 0
+    #: For those folders, the folder each was in, links followed, when it was copied.
+    parents: dict[str, str] = field(default_factory=dict)
 
     @property
     def empty(self) -> bool:
@@ -286,6 +290,13 @@ class _Planner:
         data = item.data
         left = data.get("left")
         before = {e["path"]: e["sha256"] for e in data.get("entries", [])}
+        modes = {e["path"]: e.get("mode") for e in data.get("entries", [])}
+        if recorded := data.get("parent"):
+            names = ("", *data.get("folders", ()), *data.get("left_folders", ()))
+            for name in names:
+                folder = os.path.normpath(os.path.join(item.target, name))
+                below = PurePath(folder).relative_to(PurePath(item.target).parent).parent
+                self.result.parents[folder] = str(PurePath(recorded, below))
         after: Mapping[str, str] | None = data.get("left_files")
         if left == MISSING:
             after = {}
@@ -304,7 +315,9 @@ class _Planner:
         for name in sorted({*before, *(after or {})}):
             old = before.get(name)
             path = os.path.join(item.target, name)
-            content = {"type": "file", "sha256": old} if old else {"type": MISSING}
+            content: dict[str, Any] = {"type": MISSING}
+            if old:
+                content = {"type": "file", "sha256": old, "mode": modes.get(name)}
             if recorded := data.get("parent"):
                 inside = PurePath(item.target).name, PurePath(name).parent
                 content["parent"] = str(PurePath(recorded, *inside))
@@ -517,6 +530,9 @@ def apply(todo: Plan, snapshots: SnapshotStore, store: staging.Store) -> Result:
     for move in todo.moves:
         result.outcomes.append(_move_back(move, store))
     for folder in todo.folders:
+        if redirected(folder, todo.parents.get(folder, "")):
+            result.outcomes.append(Outcome(folder, "folder", "failed", LINKED))
+            continue
         try:
             os.makedirs(folder, exist_ok=True)  # noqa: PTH103
         except OSError as exc:
@@ -559,8 +575,19 @@ def apply(todo: Plan, snapshots: SnapshotStore, store: staging.Store) -> Result:
     return result
 
 
+LINKED = "it or a folder on the way is now a link to another place; left as it is"
+
+
+def _is_a_link(folder: str) -> bool:
+    isjunction = getattr(os.path, "isjunction", None)  # Python 3.12+
+    return Path(folder).is_symlink() or bool(isjunction and isjunction(folder))
+
+
 def _remove_made(todo: Plan, result: Result) -> None:
     for folder in todo.made:  # the innermost first
+        if _is_a_link(folder) or redirected(folder, todo.parents.get(folder, "")):
+            result.outcomes.append(Outcome(folder, "folder", "conflict", LINKED))
+            continue
         try:
             os.rmdir(folder)  # noqa: PTH106 - only ever removes an empty folder
         except OSError as exc:

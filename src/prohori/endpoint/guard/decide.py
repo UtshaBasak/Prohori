@@ -116,7 +116,7 @@ def check_commands(
         findings.extend(result.findings)
         for op in result.paths:
             changes = changes or op.kind is not PathKind.READ
-            at = env.at(op.folder, op.folder_known)
+            at = env.at(op.folder, op.folder_known, op.folder_pattern)
             findings.extend(judge_path(op, at, workdir, counter))
     return combine(findings, changes)
 
@@ -134,7 +134,7 @@ def judge_path(
 
     ``workdir`` is the agent's working folder (before any ``cd`` in the command line).
     """
-    path = env.resolve(op.pattern or op.target)
+    path = env.pattern(op.pattern or op.target)
     by = f"{op.by} " if op.by else ""
     if path is None:
         if op.kind is PathKind.DELETE and op.recursive:

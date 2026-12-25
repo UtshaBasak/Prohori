@@ -464,7 +464,7 @@ class SnapshotStore:
         kinds = {i.target: i.kind for i in kept}
         outcomes = [Outcome(t, kinds[t], "conflict", d) for t, d in conflicts.items()]
         if undo is not None and not force:
-            uncovered = {i.target: i.reason for i in undo.items if i.asks}
+            uncovered = {i.target: i.reason for i in undo.items if not i.kept}
             outcomes += [
                 Outcome(
                     t,

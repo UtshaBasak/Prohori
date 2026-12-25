@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **The guard for AI agents reads more lines as the shells do.** It follows `cd` into shells inside shells, reads
+  quoted and glued spellings in bash, cmd, PowerShell and Python that it took for something harmless before, and asks
+  about a line that names more than it reads. An agent file of 1 MB or more is reported instead of read in part.
 - **The guard could be kept busy until the agent went on without it.** A patch with some ten thousand blanks in a file name, or a Cline edit made of separators, took it seconds, growing with the square of the length; agents
   wait 30 seconds. Both now take milliseconds. A command line with more than 2,000 commands is judged up to there, and you are asked about the rest. The same kind of slow pattern is gone from the story analyst, runbooks and the
   masking of mail addresses.
@@ -41,6 +44,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The guard could move or overwrite more of your files than the command would.** A staged delete of a link moved what
+  it pointed to, filtered deletes and quoted names such as `app/[id]` took other files, and a rollback or restore could
+  write through a folder that had become a link. Restores also keep a file's permissions on Linux and macOS.
+- **The guard stops less honest work:** a commit message in a here-document or starting with `-m`, a project script
+  named `format`, and writing to `/dev/tty`.
 - **The service kept every event in memory** for as long as it ran, about 1.2 KB each: on a busy PC more than 100 MB a day, in every version since 1.3.0. It now keeps the last 100,000 names of events and nothing else.
 - **On Windows, `service install` from a Git Bash with administrator rights deleted its own fresh copy** and left a service that could not start. New files now belong to the administrators, and the
   installer checks its copy before it creates the service.

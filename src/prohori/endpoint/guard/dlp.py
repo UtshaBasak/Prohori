@@ -475,8 +475,8 @@ def check_command(
             continue
         for op in classify_one(command, line).paths:
             if op.kind is PathKind.READ:
-                at = env.at(op.folder, op.folder_known)
-                path = at.resolve(op.pattern or op.target)
+                at = env.at(op.folder, op.folder_known, op.folder_pattern)
+                path = at.pattern(op.pattern or op.target)
                 if path is not None and not has_wildcard(path):
                     path = unescape(path)
                     verdict = Verdict.DENY if sends else Verdict.ASK

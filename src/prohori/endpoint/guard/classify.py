@@ -26,7 +26,7 @@ from prohori.endpoint.guard import follow, moreways, unixways
 from prohori.endpoint.guard.destinations import Destination, destinations
 from prohori.endpoint.guard.installs import Install, installs
 from prohori.endpoint.guard.model import Check, Finding, PathKind, PathOp, Verdict
-from prohori.endpoint.guard.paths import Environment
+from prohori.endpoint.guard.paths import Environment, has_wildcard
 from prohori.endpoint.guard.shell import (
     MAX_COMMANDS,
     MAX_GROUPS,
@@ -44,6 +44,8 @@ _BACK = frozenset({"popd", "pop-location"})
 #: Wrappers inside wrappers (``sudo nohup sudo ...``) are looked through this far.
 MAX_WRAPPED = 40
 _TOO_MANY = "more commands in one line than are read"
+#: Paths beyond the first that the words of one line may name.
+MAX_LISTED = 2000
 
 
 class Line:
@@ -58,6 +60,7 @@ class Line:
         #: The subshells the last command was in, each with what was there before it.
         self._groups: list[tuple[int, Environment | None, tuple[Environment, ...]]] = []
         self._left = [MAX_COMMANDS]
+        self._listed = [MAX_LISTED]
         self._parsed: dict[tuple[str, Shell, int], list[Command]] = {}
 
     def enter(self, command: Command) -> None:
@@ -77,12 +80,18 @@ class Line:
         child = Line(self.env)
         child.start, child._pushed = self.start, self._pushed
         child._left, child._parsed = self._left, self._parsed
+        child._listed = self._listed
         return child
 
     def spend(self) -> bool:
         """Whether one more command of a text inside the line is still read."""
         self._left[0] -= 1
         return self._left[0] >= 0
+
+    def take(self, more: int) -> bool:
+        """Whether ``more`` paths of a list are still judged."""
+        self._listed[0] -= more
+        return self._listed[0] >= 0
 
     def parse(self, source: str, shell: Shell, depth: int) -> list[Command]:
         key = (source, shell, depth)
@@ -91,11 +100,11 @@ class Line:
         return self._parsed[key]
 
     @property
-    def folder(self) -> tuple[str, bool]:
-        """``PathOp.folder`` and ``folder_known`` for a path named now."""
+    def folder(self) -> tuple[str, bool, str]:
+        """``PathOp.folder``, ``folder_known`` and ``folder_pattern`` for a path named now."""
         if self.env is None or self.env is self.start:
-            return "", True
-        return self.env.cwd, self.env.cwd_known
+            return "", True, ""
+        return self.env.cwd, self.env.cwd_known, self.env.cwd_pattern
 
     def change(self, command: Command) -> None:
         """``cd``, ``pushd``, ``popd`` and PowerShell's names for them."""
@@ -113,7 +122,9 @@ class Line:
                 self.env, self._pushed = self._pushed[-1], (*self._pushed[:-1], before)
                 return
             self._pushed = (*self._pushed[-MAX_GROUPS:], before)
-        self.env = before.change_directory(_cd_target(command, before))
+        target = _cd_target(command, before)
+        wild = isinstance(target, Word) and any(has_wildcard(p or t) for t, p in target.pieces)
+        self.env = before.change_directory(target, wild)
 
 
 def _cd_target(command: Command, env: Environment) -> str | None:
@@ -143,7 +154,11 @@ class Result:
         self, kind: PathKind, targets: Iterable[str], by: str, recursive: bool = False
     ) -> None:
         for target in targets:
-            for part, pattern in _named(target):
+            named = list(_named(target))
+            if len(named) > 1 and not self.line.take(len(named) - 1):
+                self.ask(Check.HIDDEN, "Prohori cannot read this command (too many paths in one)")
+                named = named[:1]
+            for part, pattern in named:
                 self.paths.append(PathOp(kind, part, recursive, by, pattern, *self.line.folder))
 
     def find(self, check: Check, verdict: Verdict, reason: str) -> None:
@@ -1780,12 +1795,14 @@ def _wrapper(skip_values: frozenset[str] = frozenset()) -> Callable[[Call, Resul
     def handler(call: Call, out: Result) -> None:
         known = _WRAPPERS | (_BASH_WRAPPERS if call.shell is Shell.BASH else {})
         name, args = call.name, call.args
-        i = _inner_start(name, args, 0, skip_values)
-        if name == "env" and (split := _split_string(args[:i])) is not None:
-            call.text(" ".join([split, *args[i:]]), Shell.BASH, out)
-            return
-        while i < len(args) and (name := command_name(args[i])) in known:
-            i = _inner_start(name, args, i + 1, known[name])  # "nohup nice env ..." in one go
+        start, i = 0, _inner_start(name, args, 0, skip_values)
+        while True:  # "nohup nice env ..." in one go
+            if name == "env" and (split := _split_string(args[start:i])) is not None:
+                call.text(" ".join([split, *args[i:]]), Shell.BASH, out)
+                return
+            if i >= len(args) or (name := command_name(args[i])) not in known:
+                break
+            start, i = i + 1, _inner_start(name, args, i + 1, known[name])
         call.again(args[i:], out)
 
     return handler

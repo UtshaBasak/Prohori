@@ -178,13 +178,13 @@ def _command(
     for op in classify_one(command, line).paths:
         if op.kind is PathKind.READ or parse_key(op.target) is not None:
             continue
-        at = start.at(op.folder, op.folder_known)
+        at = start.at(op.folder, op.folder_known, op.folder_pattern)
         _path(op, at, found, unknown, op.by or command.name)
 
 
 def _path(op: PathOp, env: Environment, found: list[Touch], unknown: list[str], by: str) -> None:
     target = op.target
-    resolved = env.resolve(op.pattern or target)
+    resolved = env.pattern(op.pattern or target)
     if resolved is None or SUBSTITUTION in target:
         unknown.append(f"{by} {target}: the path is only known when the command runs")
         return

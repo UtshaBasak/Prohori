@@ -13,6 +13,7 @@ as unknown rather than guessing.
 # The guard's paths stay strings: nothing may follow a link by itself (Path.resolve does).
 # ruff: noqa: PTH100, PTH118, PTH120, PTH208
 
+import glob
 import ntpath
 import os
 import posixpath
@@ -147,6 +148,8 @@ class Environment:
     #: False after a ``cd`` to a folder only known when the command runs: relative paths are
     #: then unknown too.
     cwd_known: bool = True
+    #: ``cwd`` where a wildcard led to it, to be matched; empty: a name, whatever it holds.
+    cwd_pattern: str = ""
     #: The agent's project folder (step 53b); empty: no boundary.
     project: str = ""
     #: ``ask`` or ``deny`` for a write or delete outside the project folder (``off``: none).
@@ -283,20 +286,29 @@ class Environment:
     def cwd_path(self) -> str:
         return self._normalise(self.cwd, self.home) or self.cwd
 
-    def change_directory(self, target: str | None) -> "Environment":
+    def change_directory(self, target: str | None, wild: bool = False) -> "Environment":
         """The environment after ``cd target``; ``None`` (unknown target) makes the cwd unknown."""
         if target is None:
             return replace(self, cwd_known=False)
         path = self.resolve(target)
         if path is None:
             return replace(self, cwd_known=False)
-        return replace(self, cwd=path, cwd_known=True)
+        pattern = path if wild or self.cwd_pattern else ""
+        return replace(self, cwd=path, cwd_known=True, cwd_pattern=pattern)
 
-    def at(self, folder: str, known: bool) -> "Environment":
+    def at(self, folder: str, known: bool, pattern: str = "") -> "Environment":
         """The environment a path of a command line is read in (``PathOp.folder``)."""
         if not folder and known:
             return self
-        return replace(self, cwd=folder or self.cwd, cwd_known=known)
+        return replace(self, cwd=folder or self.cwd, cwd_known=known, cwd_pattern=pattern)
+
+    def pattern(self, text: str) -> str | None:
+        """:meth:`resolve` for a pattern: what the folder and the home folder bring to it is a
+        name, so ``app/[id]`` as the working folder matches nothing else."""
+        if not (_GLOB.search(self.cwd) or _GLOB.search(self.home)):
+            return self.resolve(text)
+        cwd = self.cwd_pattern or glob.escape(self.cwd)
+        return replace(self, cwd=cwd, home=glob.escape(self.home)).resolve(text)
 
     def temp_paths(self) -> list[str]:
         """The user's temporary folders (``TEMP``, ``TMP``, ``TMPDIR``)."""

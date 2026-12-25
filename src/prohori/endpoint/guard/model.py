@@ -79,6 +79,8 @@ class PathOp:
     folder: str = ""
     #: False after a ``cd`` to a folder only known when the command runs.
     folder_known: bool = True
+    #: The folder again where a wildcard led there (``cd Doc*``); empty: its name is no pattern.
+    folder_pattern: str = ""
 
 
 @dataclass(frozen=True)

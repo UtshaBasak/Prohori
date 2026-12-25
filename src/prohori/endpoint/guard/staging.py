@@ -186,7 +186,7 @@ def plan(text: str, shell: Shell, env: Environment) -> Plan | None:
         return None  # staging its targets would move more than it deletes
     paths: list[str] = []
     for op in result.paths:
-        resolved = env.resolve(op.pattern or op.target)
+        resolved = env.pattern(op.pattern or op.target)
         if resolved is None:
             return None
         if has_wildcard(resolved) and shell is Shell.CMD:
