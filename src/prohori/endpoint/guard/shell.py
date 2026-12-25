@@ -17,6 +17,7 @@ becomes an *opaque* command, which the guard asks about.
 """
 
 import glob
+import itertools
 import re
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -29,6 +30,9 @@ MAX_COMMANDS = 2000
 #: Shells inside shells (``bash -c``, ``powershell -Command``, ``cmd /c``) and substitutions are
 #: read this many levels deep; deeper is opaque.
 MAX_DEPTH = 4
+#: Subshells inside subshells are told apart this deep.
+MAX_GROUPS = 32
+_GROUPS = itertools.count(1)
 #: What a substitution's word becomes: a value the guard cannot know in advance.
 SUBSTITUTION = "$(...)"
 
@@ -147,6 +151,8 @@ class Command:
     env: tuple[str, ...] = ()
     #: The here-document it reads.
     stdin: str = ""
+    #: The subshells it runs in, the outermost first: a ``cd`` in one ends with it.
+    group: tuple[int, ...] = ()
 
     @property
     def name(self) -> str:
@@ -203,7 +209,13 @@ class _Builder:
     #: What the next word is: an output file (``write``), an input or a descriptor (``skip``).
     redirect: str = ""
     piped_from: str = ""
-    nested: list[Command] = field(default_factory=list)
+    #: What substitutions in the current command run: before the command itself.
+    pending: list[Command] = field(default_factory=list)
+    #: Where each command of this text is in ``commands``, substitutions left out.
+    own: list[int] = field(default_factory=list)
+    group: tuple[int, ...] = ()
+    #: Subshells beyond :data:`MAX_GROUPS`.
+    deeper: int = 0
 
     def add(self, text: str, *, quoted: bool = False) -> None:
         if self.word is None:
@@ -228,6 +240,8 @@ class _Builder:
     def end_command(self, pipe: bool = False) -> None:
         self.end_word()
         self.redirect = ""
+        self.commands.extend(self.pending)
+        self.pending = []
         if self.words or self.writes:
             command = Command(
                 tuple(self.words),
@@ -235,7 +249,9 @@ class _Builder:
                 tuple(self.writes),
                 piped_from=self.piped_from,
                 depth=self.depth,
+                group=self.group,
             )
+            self.own.append(len(self.commands))
             self.commands.append(command)
             self.piped_from = command.name if pipe else ""
         elif not pipe:
@@ -244,12 +260,35 @@ class _Builder:
 
     def substitute(self, inner: str, shell: Shell) -> None:
         """Read ``inner`` as commands of its own; the current word holds an unknown value."""
-        self.nested.extend(parse(inner, shell, self.depth + 1))
+        found = parse(inner, shell, self.depth + 1)
+        if shell is Shell.BASH:  # $(...) is a subshell; PowerShell's (...) is not
+            found = in_group(found, self.group)
+        else:
+            found = [replace(c, group=self.group) for c in found]
+        self.pending.extend(found)
         self.add(SUBSTITUTION)
+
+    def open_group(self) -> None:
+        if len(self.group) < MAX_GROUPS:
+            self.group = (*self.group, next(_GROUPS))
+        else:
+            self.deeper += 1
+
+    def close_group(self) -> None:
+        if self.deeper:
+            self.deeper -= 1
+        else:
+            self.group = self.group[:-1]
 
     def result(self) -> list[Command]:
         self.end_command()
-        return self.commands + self.nested
+        return self.commands
+
+
+def in_group(commands: list[Command], outer: tuple[int, ...]) -> list[Command]:
+    """The commands as a subshell of their own inside ``outer``."""
+    group = (*outer, next(_GROUPS))
+    return [replace(c, group=(*group, *c.group)[:MAX_GROUPS]) for c in commands]
 
 
 def _closing(text: str, start: int, opening: str, closing: str, escape: str) -> int:
@@ -339,8 +378,8 @@ class _Bash:
                 i += 1
         found = b.result()
         for number, said in self.texts.items():
-            if number < len(found):
-                found[number] = replace(found[number], stdin=said)
+            if number < len(b.own):
+                found[b.own[number]] = replace(found[b.own[number]], stdin=said)
         stripped = [self._strip(command) for command in found]
         return [c for c in stripped if c.argv or c.writes or c.opaque or c.env]
 
@@ -392,6 +431,10 @@ class _Bash:
             b.end_command(pipe=True)
             return i + 2
         b.end_command(pipe=text[i] == "|")
+        if text[i] == "(":
+            b.open_group()
+        elif text[i] == ")":
+            b.close_group()
         return i + 1
 
     def _redirect(self, i: int) -> int:
@@ -424,7 +467,7 @@ class _Bash:
         delimiter = re.sub(r"[\"'\\]", "", text[start:i])
         if not delimiter:
             raise _UnreadableError("a here-document without a delimiter")
-        self.heredocs.append((delimiter, dash, len(self.b.commands)))
+        self.heredocs.append((delimiter, dash, len(self.b.own)))
         return i
 
     def _skip_heredocs(self, i: int) -> int:
@@ -456,16 +499,7 @@ class _Bash:
                 env.append(word)
         if len(argv) == len(command.argv):
             return command
-        return Command(
-            tuple(argv),
-            command.shell,
-            command.writes,
-            command.piped_from,
-            command.opaque,
-            command.depth,
-            tuple(env),
-            command.stdin,
-        )
+        return replace(command, argv=tuple(argv), env=tuple(env))
 
 
 class _PowerShell:

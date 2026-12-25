@@ -39,8 +39,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from prohori.endpoint.guard.classify import _option, _ps, _remote, classify_one, whole_line
-from prohori.endpoint.guard.decide import _CD, _cd_target
+from prohori.endpoint.guard.classify import Line, _option, _ps, _remote, classify_one, whole_line
 from prohori.endpoint.guard.model import Check, Decision, Finding, PathKind, Verdict
 from prohori.endpoint.guard.paths import Area, Environment, has_wildcard, unescape
 from prohori.endpoint.guard.shell import Command, Shell, parse
@@ -470,22 +469,21 @@ def check_command(
         if hits:
             reason = f"the command would send what looks like {kinds(hits)}"
             findings.append(Finding(Check.SECRET, Verdict.DENY, reason))
+    line = Line(env)
     for command in whole_line(parse(text, shell))[0]:
         if command.opaque:
             continue
-        if command.name in _CD:
-            env = env.change_directory(_cd_target(command, env))
-            continue
-        for op in classify_one(command).paths:
+        for op in classify_one(command, line).paths:
             if op.kind is PathKind.READ:
-                path = env.resolve(op.pattern or op.target)
+                at = env.at(op.folder, op.folder_known)
+                path = at.resolve(op.pattern or op.target)
                 if path is not None and not has_wildcard(path):
                     path = unescape(path)
                     verdict = Verdict.DENY if sends else Verdict.ASK
                     by = op.by or command.name
-                    findings.extend(_read(path, by, allow_paths, verdict, env))
+                    findings.extend(_read(path, by, allow_paths, verdict, at))
         if sends:
-            findings.extend(_sent(command, env, allow_paths))
+            findings.extend(_sent(command, line.env or env, allow_paths))
     return findings
 
 

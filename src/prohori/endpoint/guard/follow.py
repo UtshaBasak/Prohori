@@ -15,7 +15,15 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
-from prohori.endpoint.guard.shell import SUBSTITUTION, Command, Shell, parse
+from prohori.endpoint.guard.shell import (
+    MAX_COMMANDS,
+    MAX_LENGTH,
+    SUBSTITUTION,
+    Command,
+    Shell,
+    in_group,
+    parse,
+)
 
 #: Programs that only tell where a program is: a name taken from them is no secret.
 _FINDERS = frozenset(
@@ -43,6 +51,14 @@ class _Known:
     aliases: dict[str, str] = field(default_factory=dict)
     #: Files it wrote, with what is in them.
     files: dict[str, str] = field(default_factory=dict)
+    #: Texts read already: the same one is used over and over.
+    parsed: dict[tuple[str, Shell, int], list[Command]] = field(default_factory=dict)
+
+    def parse(self, text: str, shell: Shell, depth: int) -> list[Command]:
+        key = (text, shell, depth)
+        if key not in self.parsed:
+            self.parsed[key] = parse(text, shell, depth)
+        return list(self.parsed[key])
 
 
 @dataclass(frozen=True)
@@ -52,13 +68,18 @@ class Followed:
     code: list[str]
     #: Whether a program's name is only made when the line runs.
     made_up: bool
+    #: Whether names stand for more than is read: the rest is judged as written.
+    more: bool = False
 
 
 def follow(commands: Iterable[Command]) -> Followed:
     """The commands with every name put in its place."""
     given = list(commands)
-    known, out, code = _Known(), [], []
+    known, out = _Known(), []
+    code: dict[str, None] = {}
     made_up = False
+    # What names may still stand for: commands, and characters of scripts in other languages.
+    left, room = MAX_COMMANDS, 4 * MAX_LENGTH
     for index, command in enumerate(given):
         _learn(command, known)
         if not command.argv:
@@ -70,20 +91,27 @@ def follow(commands: Iterable[Command]) -> Followed:
                 made_up = True
             out.append(command)
             continue
-        inner = _instead(command, known)
+        inner = _instead(command, known) if left >= 0 else []
+        left -= len(inner)
         # An alias may not count (bash: in the line that sets it, or in a script), so the command is
         # judged under both names. A variable always stands for its value.
         both = [*inner, command] if inner and first.lower() in known.aliases else inner or [command]
         out += both
         for one in both:
             script, shell = _script(one, known)
-            if script is None:
+            if script is None or left < 0 or room < 0:
                 continue
             if shell is None:
-                code.append(script)
-            else:
-                out += parse(script, shell, command.depth + 1)
-    return Followed(out, code, made_up)
+                room -= 0 if script in code else len(script)
+                code[script] = None
+                continue
+            found = known.parse(script, shell, command.depth + 1)
+            left -= max(len(found), 1)
+            if one.name in ("source", "."):
+                out += [replace(c, group=(*one.group, *c.group)) for c in found]
+            else:  # a shell of its own
+                out += in_group(found, one.group)
+    return Followed(out, list(code), made_up, left < 0 or room < 0)
 
 
 def _learn(command: Command, known: _Known) -> None:
@@ -129,20 +157,21 @@ def _instead(command: Command, known: _Known) -> list[Command]:
         first, rest = rest[0], rest[1:]
     alias = known.aliases.get(first.lower())
     if alias is not None and command.name != "alias":
-        return _again(alias, rest, command)
+        return _again(alias, rest, command, known)
     found = _VARIABLE.match(first)
     if found is None:
         return []
     value = known.values.get(next(g for g in found.groups()[:3] if g).lower())
     if value is None or SUBSTITUTION in value or first.startswith(("$" + value, "%" + value)):
         return []
-    return _again(value + found.group("rest"), rest, command)
+    return _again(value + found.group("rest"), rest, command, known)
 
 
-def _again(text: str, rest: tuple[str, ...], command: Command) -> list[Command]:
-    inner = parse(text, command.shell, command.depth + 1)
+def _again(text: str, rest: tuple[str, ...], command: Command, known: _Known) -> list[Command]:
+    inner = known.parse(text, command.shell, command.depth + 1)
     if not inner or not inner[-1].argv:
         return []
+    inner = [replace(c, group=(*command.group, *c.group)) for c in inner]
     last = inner[-1]
     # The words after the name belong to the last command of what it stands for.
     inner[-1] = replace(last, argv=(*last.argv, *rest), writes=(*last.writes, *command.writes))

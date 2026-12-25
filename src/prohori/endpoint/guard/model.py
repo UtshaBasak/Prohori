@@ -75,6 +75,10 @@ class PathOp:
     #: ``target`` with what was quoted escaped (:class:`~prohori.endpoint.guard.shell.Word`);
     #: empty when the target is its own pattern.
     pattern: str = ""
+    #: The folder it runs in, where the line changed it (``cd``); empty: the agent's own.
+    folder: str = ""
+    #: False after a ``cd`` to a folder only known when the command runs.
+    folder_known: bool = True
 
 
 @dataclass(frozen=True)

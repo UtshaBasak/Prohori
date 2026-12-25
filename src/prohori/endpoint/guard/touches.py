@@ -19,8 +19,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from prohori.endpoint.guard.classify import _ps, classify
-from prohori.endpoint.guard.decide import _CD, _cd_target
+from prohori.endpoint.guard.classify import Line, _ps, classify_one, whole_line
 from prohori.endpoint.guard.model import PathKind, PathOp
 from prohori.endpoint.guard.paths import Environment, has_wildcard, unescape
 from prohori.endpoint.guard.registry import parse_key
@@ -144,19 +143,21 @@ def shell_touches(text: str, shell: Shell, env: Environment) -> Touches:
     unknown: list[str] = []
     if shell is Shell.POWERSHELL:
         found.extend(_environment_calls(text))
-    for command in parse(text, shell):
+    line = Line(env)
+    for command in whole_line(parse(text, shell))[0]:
         if command.opaque:
             unknown.append(f"a command Prohori cannot read ({command.opaque})")
             continue
-        if command.name in _CD:
-            env = env.change_directory(_cd_target(command, env))
-            continue
-        _command(command, env, found, unknown)
+        line.enter(command)
+        _command(command, env, line, found, unknown)
     unique = {(t.kind, t.target): t for t in reversed(found)}  # the first mention wins
     return Touches(tuple(reversed(unique.values())), tuple(dict.fromkeys(unknown)))
 
 
-def _command(command: Command, env: Environment, found: list[Touch], unknown: list[str]) -> None:
+def _command(
+    command: Command, start: Environment, line: Line, found: list[Touch], unknown: list[str]
+) -> None:
+    env = line.env or start
     name = command.name
     if command.shell is Shell.POWERSHELL:
         name = _PS_ALIASES.get(name, name)
@@ -172,10 +173,11 @@ def _command(command: Command, env: Environment, found: list[Touch], unknown: li
         found.extend(_setx(args))
     if name == "git":
         found.extend(_git(args, env))
-    for op in classify([command]).paths:
+    for op in classify_one(command, line).paths:
         if op.kind is PathKind.READ or parse_key(op.target) is not None:
             continue
-        _path(op, env, found, unknown, op.by or command.name)
+        at = start.at(op.folder, op.folder_known)
+        _path(op, at, found, unknown, op.by or command.name)
 
 
 def _path(op: PathOp, env: Environment, found: list[Touch], unknown: list[str], by: str) -> None:

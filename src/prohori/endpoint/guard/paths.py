@@ -290,6 +290,12 @@ class Environment:
             return replace(self, cwd_known=False)
         return replace(self, cwd=path, cwd_known=True)
 
+    def at(self, folder: str, known: bool) -> "Environment":
+        """The environment a path of a command line is read in (``PathOp.folder``)."""
+        if not folder and known:
+            return self
+        return replace(self, cwd=folder or self.cwd, cwd_known=known)
+
     def temp_paths(self) -> list[str]:
         """The user's temporary folders (``TEMP``, ``TMP``, ``TMPDIR``)."""
         found = [self.variable(n) for n in ("TEMP", "TMP", "TMPDIR")]
