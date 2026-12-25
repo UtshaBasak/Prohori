@@ -110,7 +110,7 @@ def run_admin(executable: Path, args: list[str]) -> int:
         if elevate.is_elevated() and os.environ.get(ALWAYS_PROMPT) != "1":
             from prohori.endpoint.service import installer
 
-            return admin.run(args[1:], installer.SystemControl())
+            return admin.run(args[1:], installer.SystemControl(), report=_to_stderr)
         return elevate.relaunch(executable, args)
     elif sys.platform == "linux":
         from prohori.endpoint.service import linux
