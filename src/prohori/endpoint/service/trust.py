@@ -38,7 +38,9 @@ MAX_KNOWN = 20_000
 MAX_PATH = 400
 _LOCAL = re.compile(r"[A-Za-z]:\\")
 _INSTALLED = re.compile(
-    r"^[a-z]:\\(?:windows|program files|program files \(x86\))\\", re.IGNORECASE
+    r"^[a-z]:\\(?:windows|program files|program files \(x86\))\\"
+    r"|^/(?:usr|bin|sbin|lib(?:32|64)?|opt|snap|nix/store|var/lib/(?:flatpak|snapd))/",
+    re.IGNORECASE,
 )
 _NOBODY = frozenset({Signature.NONE, Signature.BROKEN, Signature.UNTRUSTED})
 #: Programs of Windows that malware likes to be mistaken for. They have no business elsewhere.

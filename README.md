@@ -297,7 +297,7 @@ sudo /opt/prohori/bin/prohori service install
 
 | What | On Linux | On macOS |
 | ---- | -------- | -------- |
-| Watch live events | program starts, sign-ins, `sudo`, changes to documents | no: needs an entitlement from Apple |
+| Watch live events | program starts, sign-ins, `sudo`, changes to documents, connections by program, names that are looked up | no: needs an entitlement from Apple |
 | Compare every half hour | what starts by itself, keys and accounts to sign in with, administrators | no |
 | Rules of its own | 11 (PRH-LNX-001 to PRH-LNX-011) | none |
 | Act, with an undo | freeze a program, block an address, put a file aside, switch off what starts by itself | no |
@@ -1042,8 +1042,8 @@ Prohori is honest about what it does not do:
 - **The endpoint defender is young, and on Linux it does less.** It runs in user mode and reacts after an
   event, so it cannot stop what happens in the first second; it sees little on a home PC
   without Sysmon; its response rules are tested on simulated scenarios and GitHub's Windows and Ubuntu
-  machines, not yet across many real PCs. Keep Microsoft Defender on. Linux has no network, DNS or file
-  events yet, and a Mac gets the checkup only.
+  machines, not yet across many real PCs. Keep Microsoft Defender on. On Linux it sees
+  no UDP traffic, and files in the usual folders for documents only; a Mac gets the checkup only.
 - **Rules see only what the logs say.** Request bodies, headers and encrypted traffic are not
   inspected; the web rules use the request line only.
 - **Thresholds can be evaded.** Since 1.1 slow and distributed credential stuffing and SSH

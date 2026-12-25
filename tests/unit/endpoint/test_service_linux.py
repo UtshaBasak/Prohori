@@ -86,6 +86,9 @@ def test_the_place_of_the_code_is_looked_at() -> None:
 def test_the_unit_runs_an_isolated_python() -> None:
     text = x.unit_text("/opt/prohori/bin/python3.13")
     assert f"ExecStart=/opt/prohori/bin/python3.13 -I -m {x.MODULE}\n" in text
+    before = "/opt/prohori/bin/python3.13 -I -m prohori.endpoint.sensors.linux_network"
+    assert f"ExecStartPre=-+{before} on\n" in text
+    assert f"ExecStopPost=-+{before} off\n" in text
     assert "NoNewPrivileges=yes" in text
     assert "RuntimeDirectory=prohori" in text
     for odd in ("/opt/my env/bin/python", "/opt/%h/python", "python3", "/opt/a\nUser=x"):

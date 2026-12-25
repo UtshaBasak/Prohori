@@ -3641,6 +3641,30 @@ Downloads, Templates and Public of everybody who can sign in, whatever your desk
 - **Some files are lost** before a program is frozen, as on Windows. There are no shadow copies on Linux; `prohori vault` has been tried on Windows only. Keep a backup that is not connected.
 - **A program that ran as root** could stop the service first. That is told (PRH-SELF-005), not prevented.
 
+### Who connects to whom on Linux
+
+> New in v1.11.0 (step 92a, ADR-0182).
+
+The kernel's own trace tells the service which program begins a TCP connection, and to whom. Nothing is loaded into the kernel. `systemd-resolved` (version 252 or later) tells which names were looked up; a name is given to the
+program that then connects to one of its addresses. The same rules as on Windows read both:
+
+| Rule | What it notices |
+| ---- | --------------- |
+| PRH-SPREAD-001, PRH-SPREAD-002 | One program connects to several computers of your network, or to many ports of one |
+| PRH-SPREAD-008 | Very many connections to a service of this PC |
+| PRH-C2-001 | A program nobody vouches for reports at regular times |
+| PRH-C2-002, PRH-C2-007 | The name of a mining pool, or many names a machine made up |
+| PRH-C2-004 | A flood of connections to one address |
+| PRH-C2-005, PRH-C2-006 | An address or name on the lists you downloaded with `prohori intel update` |
+| PRH-NET-004 | A shell, or a program nobody vouches for, begins to wait for calls from the network |
+
+**Who vouches.** Programs of Linux carry no signature. A program in `/usr`, `/opt`, `/snap` and the like was put there by root and counts as vouched for; one in a home folder, `/tmp`, `/var/tmp`, `/dev/shm` or `/var/www` does not. Python,
+Node.js, Go, Java and similar tools in a home folder do count, since developers install them there and they are busy all day; malware that calls itself `node` in your home folder is missed by these rules.
+
+- **Not seen:** UDP, and with it HTTP/3; programs that ask a name server of their own, as some browsers do; connections inside the PC. A name that does not exist is not tied to a program, so PRH-C2-003 does not work on Linux.
+- **Not in WSL and containers:** programs have other numbers there than the kernel knows. The service tries it out when it starts, and says so instead of naming the wrong program.
+- `prohori service status` shows both under `connections` and `names`.
+
 ### The checkup on Linux and macOS
 
 `prohori checkup` also reads a Linux PC and a Mac (ADR-0150): which protections are on, what each is for and what to do. It only reads, and
@@ -3709,7 +3733,7 @@ What is read (ADR-0148), as root and without changing a setting:
 - **Sign-ins and `sudo`,** from the systemd journal. Entries that anybody could have written under a false name do not count.
 - **What starts by itself, keys and accounts,** compared every half hour: see [below](#what-starts-by-itself-on-linux).
 - **Changes to documents,** from the kernel: see [below](#decoys-and-the-ransomware-shield-on-linux).
-- **Not yet:** network connections and DNS lookups.
+- **Connections and names,** from the kernel and `systemd-resolved`: see [below](#who-connects-to-whom-on-linux).
 
 The rules for Linux are PRH-LNX-001 to PRH-LNX-011 ([RULES.md](RULES.md)): shells started by servers or tied to a network, scripts run straight
 from the internet, programs in hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, the

@@ -6385,3 +6385,20 @@ and Ubuntu 20.04, have no shield.
 - **The steps about a lost laptop stay:** nobody runs the command on the laptop that is gone.
 
 **Consequences.** Without `sudo` an ordinary user sees part of it, and the answer says which. The menus are Ubuntu's; others find the same under other names. A Mac still gets `help-me` with words for Windows.
+
+## ADR-0182: Which program connects to whom on Linux (step 92, part A)
+
+**Context.** On Windows Sysmon names the program behind each connection and each name. On Linux nothing did, so eight rules had nothing to read.
+
+**Decision.**
+
+- **The kernel's trace of TCP states.** It writes a line when a program begins to connect, in the name of that program. Listing the connections every second misses short ones; the connection tracker of the firewall
+  does not say who; eBPF needs a compiler or a program for each kernel. Prohori has an instance of its own and lets the kernel drop every other line.
+- **The unit sets it up, outside the service's cage.** The service itself may not write to the kernel's settings, and that stays so.
+- **It tests itself.** In WSL and in containers the kernel numbers programs differently. Prohori opens one connection inside the PC and compares. A wrong number would freeze the wrong program.
+- **Names from `systemd-resolved`, given to who uses them.** The resolver does not say who asked. A probe in the C library would, but it would put a break into every program of the PC.
+- **A folder instead of a signature.** What only root can write counts as vouched for. Tools for developers in a home folder count too: they wait for calls and visit servers at regular times by design, and telling them
+  every day would teach people to look away.
+
+**Consequences.** Measured in a container: 20,000 connections within two seconds cost 1.4 seconds of processor time and none was lost. UDP is not seen. Names that do not exist have no program, so the rule about
+them stays silent on Linux.
