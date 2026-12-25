@@ -18,3 +18,9 @@ secret:
     # puts a random value together while it runs.
     - name: speed test of the key search (made up, not a secret)
       match: 6d10b5b1b6db7b4ee7c80ebfcf18341ee634fa6438194b1b0c308e9f366a6a73
+    # Not secrets: the numbers of the rules PRH-SPY-005 and PRH-SPY-001, which stand behind the
+    # names of the drills "false-passwords" and "password-reader" in scripts/proof.py (step 94a).
+    - name: rule number behind the drill false-passwords
+      match: 4149b7483a1ee95586d367107adcd4a4b7ac559ea7f3adc99d3852f36a005390
+    - name: rule number behind the drill password-reader
+      match: 82512d80591fe4890def7fbf08721ec834c462b7a881a8205b262b29874e95a8
