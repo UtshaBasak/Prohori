@@ -123,7 +123,7 @@ LINUX_NEVER_TOUCH: frozenset[str] = frozenset(
 LINUX_SYSTEM_DIRS = ("/bin", "/sbin", "/lib", "/lib64", "/usr")
 #: What belongs to macOS: its own programs lie on a volume nobody can write to. Shells, scripts and
 #: the tools for administration lie in /bin and /usr/bin and are not meant.
-MACOS_OWN = re.compile(r"(?:/system/|/usr/libexec/|/sbin/launchd$)", re.IGNORECASE)
+MACOS_OWN = ("/system/", "/usr/libexec/", "/sbin/launchd/")
 #: Where Prohori lies on Linux.
 PROHORI_LINUX_DIR = "/opt/prohori"
 
@@ -207,7 +207,7 @@ def _linux_reason(executable: str) -> str | None:
     key = path_key(executable)
     if is_under(key, PROHORI_LINUX_DIR):
         return f"process.executable '{executable}' is Prohori itself"
-    if MACOS_OWN.match(key):
+    if f"{key.casefold()}/".startswith(MACOS_OWN):
         return f"process.executable '{executable}' is a part of macOS"
     name = key.rsplit("/", 1)[-1].casefold()
     if name in LINUX_NEVER_TOUCH and any(is_under(key, d) for d in LINUX_SYSTEM_DIRS):
