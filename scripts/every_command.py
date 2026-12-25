@@ -36,7 +36,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 INCIDENT = "samples/incidents/INC-50346218c2074354.json"
-NEEDS_PART = "needs a part of Prohori that is not installed"
+#: How a command says that an extra is missing.
+NEEDS_PART = re.compile(r"needs a part of Prohori that is not installed|needs the '?\w+'? extra")
 SYSTEMS = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}
 ALL = ("windows", "linux", "macos")
 HOMES = ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
@@ -65,6 +66,7 @@ class Case:
     changes: bool = False  # only on a throw-away machine
     save: str = ""  # write the standard output into this file
     typed: str = ""  # what comes in from another program
+    reads: str = ""  # a file that an earlier command makes, if it has its extra
 
 
 def _case(line: str, *codes: int, **more: Any) -> Case:  # noqa: ANN401 - the fields of Case
@@ -143,7 +145,8 @@ CASES: tuple[Case, ...] = (
     _case("senses"),
     # This PC
     _case("checkup | --local", 0, 3),
-    _case("checkup fix | --list"),
+    _case("checkup fix | --list", systems=("windows",)),
+    _case("checkup fix | --list", 2, says="on Windows only", systems=("linux", "macos")),
     _case("checkup protect | nowhere --yes", 1, 2, changes=True),
     _case("check-pc | --days 1", 0, 1, 2, 3),
     _case("help-me | scam --no-look", says="(?i)bank"),
@@ -216,8 +219,9 @@ CASES: tuple[Case, ...] = (
     _case("drill agents", 0, 1, 2, 3, changes=True),
     # Several PCs
     _case("team new-key | team.key"),
-    _case("team collect | --key team.key --name one --days 1 -o one.prohori"),
-    _case("team report | one.prohori --key team.key -o team --exit-zero"),
+    _case("team collect | --key team.key --name one --days 1 -o sealed.prohori"),
+    _case("team collect | --key team.key --name one --days 1 --no-encrypt -o one.prohori"),
+    _case("team report | one.prohori --key team.key -o team --exit-zero", reads="one.prohori"),
     _case("team word | amina --key team.key"),
 )
 
@@ -309,7 +313,7 @@ def _judge(case: Case, code: int, answer: str, *, bare: bool) -> tuple[str, str]
     """``ok``, ``needs a part`` or ``failed``, and why."""
     if "Traceback (most recent call last)" in answer:
         return "failed", "crashed: " + answer.strip().splitlines()[-1][:200]
-    if NEEDS_PART in " ".join(answer.split()):
+    if NEEDS_PART.search(" ".join(answer.split())):
         return ("needs a part", "") if bare else ("failed", "says that a part is missing")
     if code not in case.codes:
         last = (answer.strip().splitlines() or [""])[-1]
@@ -353,6 +357,9 @@ def run(
             rows.append(row)
             if case.changes and not throw_away:
                 row |= {"result": "left out", "why": "it would change this PC"}
+                continue
+            if bare and case.reads and not (folder / case.reads).exists():
+                row |= {"result": "needs a part", "why": f"{case.reads} was not made"}
                 continue
             began = time.perf_counter()
             try:

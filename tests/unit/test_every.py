@@ -41,6 +41,7 @@ def test_every_command_is_tried() -> None:
         (0, "other", False, "failed"),
         (0, "fine\nTraceback (most recent call last):\n  x\nValueError: x", False, "failed"),
         (2, "error: this command needs a part of\nProhori that is not installed", True, None),
+        (1, "error: the DuckDB sink needs the 'pipeline' extra: pip install ...", True, None),
         (2, "error: this command needs a part of\nProhori that is not installed", False, "failed"),
     ],
 )
