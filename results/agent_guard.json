@@ -441,7 +441,7 @@
   "latency": {
     "decisions": 3960,
     "median_ms": 0.67,
-    "p99_ms": 5.42,
+    "p99_ms": 5.56,
     "date": "2026-12-25",
     "prohori": "1.12.0",
     "python": "3.13.14",

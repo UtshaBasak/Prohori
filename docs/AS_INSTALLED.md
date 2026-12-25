@@ -33,11 +33,11 @@ Generated from `results/ordinary_week.json`: 7 days of surfing, writing, buildin
 
 | Day | Events | Memory of the service's core |
 | ---: | ---: | ---: |
-| 1 | 9,124 | 2.3 MB |
+| 1 | 9,124 | 2.2 MB |
 | 2 | 9,365 | 3.5 MB |
 | 3 | 9,568 | 5.2 MB |
-| 4 | 9,628 | 6.2 MB |
-| 5 | 9,006 | 8.5 MB |
+| 4 | 9,628 | 6.1 MB |
+| 5 | 9,006 | 8.4 MB |
 | 6 | 9,076 | 9.3 MB |
 | 7 | 9,606 | 12.1 MB |
 
