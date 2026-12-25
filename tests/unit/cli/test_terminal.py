@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """A command without any input does not wait for somebody to type."""
 
+import io
 import os
 import subprocess
 import sys
@@ -53,6 +54,27 @@ def test_a_folder_the_user_may_not_read_is_left(monkeypatch: pytest.MonkeyPatch)
     went: list[object] = []
     monkeypatch.setattr(Path, "cwd", classmethod(refuse))
     monkeypatch.setattr(os, "chdir", went.append)
-    monkeypatch.setitem(main.__globals__, "app", lambda: None)
+    monkeypatch.setitem(main.__globals__, "app", lambda **_options: None)
     main()
     assert went == [Path(sys.executable).anchor]
+
+
+def test_nobody_reads_the_output_any_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``prohori rules list | head`` on Windows: the pipe is closed, and that is no crash."""
+
+    class Closed(io.StringIO):
+        def flush(self) -> None:
+            raise OSError(22, "Invalid argument")
+
+    def app(**_options: object) -> None:
+        raise OSError(22, "Invalid argument")
+
+    monkeypatch.setitem(main.__globals__, "app", app)
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    with pytest.raises(OSError, match="Invalid argument"):  # any other fault is still told
+        main()
+    monkeypatch.setattr(sys, "stdout", Closed())
+    with pytest.raises(SystemExit) as ended:
+        main()
+    assert ended.value.code == 1

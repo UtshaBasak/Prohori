@@ -63,6 +63,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   installer checks its copy before it creates the service.
 - Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
 - **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
+- `prohori ... | head` on Windows ended in a long error report when the other program stopped reading.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.
 - `prohori checkup protect` takes a folder written with `/` as well.
 - `prohori audit verify` could speak of removed records when the service wrote one during the check. It looks again before it says so.
