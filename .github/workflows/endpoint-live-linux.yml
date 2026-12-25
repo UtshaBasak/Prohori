@@ -183,7 +183,7 @@ jobs:
         run: |
           sudo /usr/bin/eslogger --list-events | tr '\n' ' '
           # It has no end of its own; what matters is whether it may run at all.
-          sudo /usr/bin/eslogger exec > es.txt 2> es-errors.txt &
+          sudo sh -c "exec /usr/bin/eslogger exec > es.txt 2> es-errors.txt" &
           sleep 3
           sudo pkill eslogger || true
           head -c 1500 es.txt
