@@ -13,11 +13,13 @@ it runs on, so it runs on GitHub's throw-away Windows only.
     python scripts/ordinary_work.py path/to/prohori --answer --out answers.json
 
 Somebody sits at a real PC and lets go what was held for nothing. That is this second form: started
-on its own beforehand (what is held takes its own programs with it), it looks every few seconds,
-waits :data:`THINKS` seconds, undoes the action and writes down which it was.
+on its own beforehand, by Windows itself (what is held takes its own programs with it, and GitHub
+ends what a step leaves behind). It looks every few seconds, waits :data:`THINKS` seconds, undoes
+the action and writes down which it was.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -26,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from collections import Counter
 from pathlib import Path
 from typing import Any, NoReturn
@@ -211,7 +214,13 @@ def main() -> int:
         raise SystemExit("this changes the computer; it runs on GitHub's throw-away Windows only")
     program = str(Path(args.program).absolute())
     if args.answer:
-        answer(program, args.out)
+        log = args.out.with_suffix(".log").open("w", encoding="utf-8")
+        with log, contextlib.redirect_stdout(log):
+            try:
+                answer(program, args.out)
+            except Exception:
+                print(traceback.format_exc(), flush=True)
+                raise
     _call(program, "service", "install", "--from", args.build, "--yes")
     _call(program, "service", "sysmon", "--install", "--yes")
     _call(program, "policy", "init", "--level", "protect", "--yes")

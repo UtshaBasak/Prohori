@@ -279,8 +279,19 @@ jobs:
       - name: Somebody at the PC, who lets go what is held for nothing
         shell: pwsh
         run: |
-          Start-Process python -WindowStyle Hidden -RedirectStandardOutput answers.log -RedirectStandardError answers.err -ArgumentList `
-            "-u", "scripts/ordinary_work.py", "installed/Scripts/prohori", "--answer", "--out", "answers.json"
+          $started = New-CimInstance -ClientOnly -Namespace root/cimv2 -ClassName Win32_ProcessStartup -Property @{
+            ShowWindow = [uint16]0
+            EnvironmentVariables = [string[]](Get-ChildItem env: | ForEach-Object { "$($_.Name)=$($_.Value)" })
+          }
+          $python = (Get-Command python).Source
+          $made = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = "`"$python`" -u scripts/ordinary_work.py installed/Scripts/prohori --answer --out answers.json"
+            CurrentDirectory = "$PWD"
+            ProcessStartupInformation = $started
+          }
+          if ($made.ReturnValue) { throw "not started: $($made.ReturnValue)" }
+          Start-Sleep 8
+          Get-Content answers.log
       - name: Real programs, an hour
         shell: pwsh
         run: |
@@ -289,7 +300,7 @@ jobs:
       - name: What was held
         if: always()
         shell: pwsh
-        run: Get-Content answers.log, answers.err -ErrorAction SilentlyContinue
+        run: Get-Content answers.log -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
