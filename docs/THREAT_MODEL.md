@@ -182,6 +182,8 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | The service names, freezes or blocks the wrong program because numbers differ | On Linux it opens one connection of its own and compares; in WSL and containers the channel stays off (`endpoint/sensors/linux_network.py`) |
 | A path or name becomes a command of the firewall | Groups are named by a fingerprint, comments are checked letter by letter, everything else goes in as JSON (`endpoint/os/cages.py`) |
 | Somebody changes the code that runs as root on Linux or a Mac | Every file and folder of the Python environment has to belong to root; checked at the install and at every start (`endpoint/service/linux.py`) |
+| A program holds the audit log open to stop the service | The head and the rotation wait, records go on, a signed checkpoint covers the gap; the lock lies where users cannot open it (`endpoint/audit/log.py`) |
+| Many files or long names keep the service from telling something | Records are split by their size, and an alert never waits for its record (`endpoint/audit/fitting.py`) |
 | Prohori itself is ended, blinded or loosened | The next start tells that the service was ended, a silent log is told after 30 seconds, and a policy that lets more through is told when it is read (`endpoint/service/selfwatch.py`) |
 | A file with the records of a PC gets into wrong hands | Files for `prohori team` are encrypted and signed, and hold code words instead of names (`team/`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |

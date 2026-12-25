@@ -6521,5 +6521,10 @@ The review found 34 holes, several shown with a harmless call. It was an automat
 - **One person's things do not use up what is there for all:** connections, watched folders and entries have a share for each.
 - **Time grows with the length, not with its square,** for every text of a stranger.
 
-**Left out.** Not reviewed: the shell reader, the store of approved agent files, undoing a session, the process tracker, the installer, the audit log's own code, and the changes in the log parsers. An
-end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.
+**The second round (2026-12-25).** What the first had left out was read before the release: the guard's command reader, undoing a session, the approved agent files, the process tracker, the installer, the audit
+log, every watcher of the service and the changes in the log parsers. It found more than the first round had in its areas, among it that a program of any user could stop the service by holding one file
+open. So one more rule: **nothing a user's program does may end a part of the service that others depend on.** Each part of its loop fails by itself, a record that does not fit is split or shortened, and an
+alert never waits for its record.
+
+**Left out.** Not read a second time: the text of `help-me` and `check-pc`, the LLM analyst, and the readers of downloaded blocklists beyond their limits. Both rounds were automated reviews with every finding
+checked by hand or by a test; no outside expert has looked at Prohori. An end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.
