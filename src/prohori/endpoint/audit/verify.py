@@ -15,6 +15,7 @@ tampering: it is reported as a warning (the writer removes it, recorded, when it
 
 import hmac
 import json
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,10 @@ from prohori.endpoint.audit.log import (
     line_hash,
     log_files,
 )
+
+#: How often a log that may be written to is read before its end counts as missing.
+LOOKS = 3
+PAUSE_SECONDS = 0.2
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,8 @@ class Report:
     checkpoints_verified: int = 0
     #: The last record a checkpoint covers.
     signed_to: int = 0
+    #: The log and its head do not end at the same place.
+    behind: bool = False
     problems: list[Problem] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -136,7 +143,25 @@ def _check_mac(expected: str, given: object) -> bool:
 
 
 def verify(directory: Path, *, key: bytes | None = None, copy_dir: Path | None = None) -> Report:
-    """Check every file in ``directory``; with ``key``, also every signature."""
+    """Check every file in ``directory``; with ``key``, also every signature.
+
+    The service may write while its log is read: then the head, read last, is ahead of what was
+    read before. So where the two do not meet, everything is read again; what was really removed is
+    missing every time.
+    """
+    for _ in range(LOOKS - 1):
+        try:
+            report = _verify(directory, key, copy_dir)
+        except FileNotFoundError:
+            pass  # rotated at this moment
+        else:
+            if not report.behind:
+                return report
+        time.sleep(PAUSE_SECONDS)
+    return _verify(directory, key, copy_dir)
+
+
+def _verify(directory: Path, key: bytes | None, copy_dir: Path | None) -> Report:
     report = Report()
     files = log_files(directory)
     if not files:
@@ -259,6 +284,7 @@ def _finish(
     head = _load_head(head_path) if head_path.exists() else None
     last = report.last_seq
     if head is None:
+        report.behind = True  # it may just be replaced
         report.problems.append(
             Problem(
                 f"{HEAD} is missing or unreadable: without it, records removed from the end "
@@ -275,6 +301,7 @@ def _finish(
             report.warnings.append(f"no checkpoint copy in {copy_dir}")
         elif _head_signed(copy, key, report, f"copy {HEAD}"):
             if copy["seq"] > last:
+                report.behind = True
                 report.problems.append(
                     Problem(
                         f"the checkpoint copy covers seq {copy['seq']}, but the log ends at seq "
@@ -298,6 +325,7 @@ def _compare(
     report: Report, head: dict[str, Any], hashes: dict[int, str], last: int, name: str
 ) -> None:
     seq = head["seq"]
+    report.behind = seq != last
     if seq > last:
         report.problems.append(
             Problem(
