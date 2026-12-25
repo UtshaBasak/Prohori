@@ -39,6 +39,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **On Windows a command that was started without any input could wait for ever** for a password or an answer, such as `prohori password check` in a script. It says so now, or goes on without.
 - **A program could escape being frozen with its tree** when the system refused one fact about it, such as its command line: it was missing from the list altogether. Now only that fact is.
 - **Fedora: updates that are only fetched no longer count as automatic updates.** That is what Fedora's own settings do; `prohori checkup` says so now, and names today's timers.
 - **On Linux and macOS a settings file that only you may read could be read by others** after Prohori had written it. It keeps its rights now.

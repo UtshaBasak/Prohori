@@ -12,6 +12,7 @@ import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
+from prohori.cli.terminal import asks_somebody
 from prohori.endpoint import leaks
 from prohori.parsers import sanitize
 
@@ -85,7 +86,7 @@ def check_command(
 
 
 def _typed() -> str:
-    if sys.stdin.isatty():
+    if asks_somebody():
         return str(typer.prompt("Password (it is not shown)", hide_input=True, err=True))
     typed = sys.stdin.readline().rstrip("\r\n")  # from another program
     if not typed:
