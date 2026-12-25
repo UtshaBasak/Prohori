@@ -3,6 +3,7 @@
 """``prohori password``: is a password known from a leak (step 88b)? It is never shown or sent."""
 
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Annotated, Any
@@ -62,11 +63,7 @@ def check_command(
     """Is this password weak, or known from a leak? Asks for it without showing it; it is never
     written down, shown or sent. With --list a whole list from your browser is checked: then
     delete that file. Exit code 3 when one is weak or known."""
-    if listed is not None:
-        entries = _entries(listed)
-    else:
-        typed = typer.prompt("Password (it is not shown)", hide_input=True, err=True)
-        entries = [leaks.Entry("", str(typed))]
+    entries = _entries(listed) if listed is not None else [leaks.Entry("", _typed())]
     seen = _seen([e.value for e in entries]) if online else {}
     uses = Counter(e.value for e in entries)
     rows = []
@@ -85,6 +82,16 @@ def check_command(
         _show_list(bad, len(rows), online=online)
     if bad:
         raise typer.Exit(ExitCode.ALERTS_FOUND)
+
+
+def _typed() -> str:
+    if sys.stdin.isatty():
+        return str(typer.prompt("Password (it is not shown)", hide_input=True, err=True))
+    typed = sys.stdin.readline().rstrip("\r\n")  # from another program
+    if not typed:
+        typer.echo("error: there is no terminal to ask for the password at", err=True)
+        raise typer.Exit(ExitCode.USAGE)
+    return typed
 
 
 def _entries(path: Path) -> list[leaks.Entry]:
