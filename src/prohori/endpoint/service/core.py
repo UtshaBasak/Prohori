@@ -418,7 +418,9 @@ class ServiceCore:
         #: Libraries put under honest programs, and readers of a browser's memory (step 85a).
         self.load_watch: LoadWatch | None = None
         if windows_names is not None and programs is not None:
-            self.load_watch = LoadWatch(windows_names, programs.signature, machine.now)
+            self.load_watch = LoadWatch(
+                windows_names, programs.signature, machine.now, self._parent_of
+            )
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
         #: Alerts that belong together (step 74a).
@@ -566,6 +568,13 @@ class ServiceCore:
 
     def _record_self(self, data: dict[str, Any]) -> str:
         return self.audit.append(selfwatch.RECORD_KIND, data).time
+
+    def _parent_of(self, pid: int) -> int | None:
+        try:
+            entry = self.machine.process(pid)
+        except (OSError, OSActionError):
+            return None
+        return entry.parent_pid if entry is not None else None
 
     def _record_remote(self, data: dict[str, Any]) -> str:
         return self.audit.append(remotewatch.RECORD_KIND, data).time
