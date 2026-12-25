@@ -38,6 +38,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **On Windows, `service install` from a Git Bash with administrator rights deleted its own fresh copy** and left a service that could not start. New files now belong to the administrators, and the
   installer checks its copy before it creates the service.
 - Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
+- **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
+- `prohori drill pc` says what to switch on when Windows does not write down which programs start.
+- `prohori checkup protect` takes a folder written with `/` as well.
 - `prohori guard exec` says that a program could not be started instead of ending with an error of Python.
 - On a Mac, another user who asks the service gets the clear answer every time, not now and then "Socket is not connected".
 - On a Mac, `service uninstall --remove-data` also removes the service's log file and its empty folder in `/var/run`.

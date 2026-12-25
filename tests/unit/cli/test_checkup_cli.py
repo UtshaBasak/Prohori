@@ -16,6 +16,7 @@ from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint.checkup import CHECK_IDS, Facts, System, run_checks
 from prohori.endpoint.checkup import checks as c
+from prohori.endpoint.checkup.folders import PREFIX
 from prohori.endpoint.service import LoopbackClient
 from prohori.endpoint.service.layout import ServiceState
 from tests.unit.cli.test_service_cli import INSTALLED
@@ -341,3 +342,14 @@ def test_a_service_without_the_checkup_is_not_asked(
 )
 def test_an_odd_service_answer_is_not_used(latest: dict[str, object]) -> None:
     assert checkup_cli._reading_of(latest) is None
+
+
+@pytest.mark.parametrize("written", ["D:\\Work", "D:/Work/", "D:\\Work\\"])
+def test_protect_takes_a_folder_as_people_write_it(
+    monkeypatch: pytest.MonkeyPatch, written: str
+) -> None:
+    made: list[str] = []
+    monkeypatch.setattr(checkup_cli, "this_system", lambda: System.WINDOWS)
+    monkeypatch.setattr(checkup_cli, "make_fix", lambda fix, **_: made.append(fix.id))
+    assert runner.invoke(app, ["checkup", "protect", written, "--yes"]).exit_code == 0
+    assert made == [f"{PREFIX}D:\\Work"]
