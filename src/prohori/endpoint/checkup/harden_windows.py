@@ -22,7 +22,6 @@ PowerShell and the tools run from System32. Unit tests cannot reach any of this:
 """
 
 import contextlib
-import html
 import itertools
 import json
 import os
@@ -41,7 +40,12 @@ import win32api
 import win32security
 
 from prohori.endpoint.checkup import filtered_dns
-from prohori.endpoint.checkup.collect import VERSION_VALUES, encoded_command, split_registry_path
+from prohori.endpoint.checkup.collect import (
+    VERSION_VALUES,
+    encoded_command,
+    plain_error,
+    split_registry_path,
+)
 from prohori.endpoint.checkup.collect import windows_version as version_from
 from prohori.endpoint.checkup.fixes import CHANGE_MARK, READ_MARKS, Kind, Setting
 from prohori.endpoint.checkup.folders import valid_folder
@@ -91,17 +95,9 @@ def _run(args: list[str], timeout: float = _TIMEOUT) -> str:
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
     if done.returncode != 0:
-        said = _plain(done.stderr) or done.stdout or f"exit code {done.returncode}"
+        said = plain_error(done.stderr) or done.stdout or f"exit code {done.returncode}"
         raise HardenError(said.strip()[:300])
     return done.stdout
-
-
-def _plain(error: str) -> str:
-    """PowerShell writes its errors as XML when another program reads them: the words of it."""
-    if not error.startswith("#< CLIXML"):
-        return error
-    words = "".join(re.findall(r'<S S="Error">([^<]*)</S>', error))
-    return html.unescape(words.replace("_x000D_", "").replace("_x000A_", "\n"))
 
 
 #: PowerShell ends with 1 when the last thing it looked for is not there, even if it was told not to
