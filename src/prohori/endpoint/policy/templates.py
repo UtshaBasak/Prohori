@@ -72,9 +72,16 @@ BOOKS: tuple[Book, ...] = (
     Book(
         "ransomware",
         "a program that destroys files or backups",
-        ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-003", "PRH-RANSOM-005"),
+        ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-005"),
         (_FREEZE_ALL, _OFFLINE),
         ttl="1h",
+    ),
+    # A clean-up script does that too, so nothing but the program that deletes is held.
+    Book(
+        "many-deleted",
+        "one program that deletes a hundred documents within a minute",
+        ("PRH-RANSOM-003",),
+        (_FREEZE,),
     ),
     Book(
         "takes-orders",

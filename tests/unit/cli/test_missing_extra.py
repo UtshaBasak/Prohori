@@ -13,7 +13,7 @@ PROJECT = Path(__file__).parents[3] / "pyproject.toml"
 
 
 def _run_with(monkeypatch: pytest.MonkeyPatch, missing: str) -> None:
-    def app() -> None:
+    def app(**_options: object) -> None:
         raise ModuleNotFoundError(f"No module named {missing!r}", name=missing)
 
     monkeypatch.setitem(main.__globals__, "app", app)

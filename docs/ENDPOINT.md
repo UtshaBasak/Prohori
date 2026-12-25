@@ -295,7 +295,7 @@ several-signs: Several different signs of an attack belong together
 
 - **Begin with `watch`,** look at `prohori story list` and `prohori summary` for some days, then go up. The three differ in their modes only, so you see
   beforehand what `protect` would have done.
-- **`protect` can stop an honest program,** most likely a downloaded one without a signature, or an administrator's own scripts. It stands still until
+- **`protect` can stop an honest program,** most likely a downloaded one without a signature, an administrator's own scripts, or a clean-up that deletes a hundred documents or pictures in one go. It stands still until
   `prohori respond undo ID`; the [window](#messages-on-your-screen) says so. An `allow` entry keeps it from happening again.
 - **The policy before it is kept** beside it as `policy.before-<time>.yml`. A policy you wrote by hand is only put aside with `--replace`. If you add folders,
   exceptions or limits to a level, it stays that level.
@@ -2875,6 +2875,7 @@ Sysmon with Prohori's configuration, so run `prohori service sysmon --install` a
   those folders. If most are as random as encrypted ones and begin like no known kind of file, that is PRH-RANSOM-005 (critical). It reads the first 64 KB of
   at most 12 files and keeps nothing. Builds, archives and photo programs also replace many files, but leave files that begin as such files do.
 - **Many deleted originals.** One program that deletes 100 documents or pictures within a minute is PRH-RANSOM-003 (high).
+  A clean-up does that too, so under the level `protect` only that program stands still, not what started it, and it stays on the network.
 - **Vanished shadow copies.** The service looks every 15 minutes which older versions Windows keeps. When there were some and now there are none, that is
   PRH-RANSOM-006 (high), in whatever way they were removed.
 - **Documents with strange endings** (from 1.10, ADR-0165). Much ransomware writes over a document in place and then renames it, so that nothing is deleted. The drive itself keeps a journal
