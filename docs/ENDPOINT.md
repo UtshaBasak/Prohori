@@ -933,7 +933,7 @@ prohori service sysmon --install    # set it up for Prohori (administrator promp
   asks first.
 - **Prohori's configuration** comes from the install folder (only administrators can change
   it). It logs every process start, network connection and DNS lookup; unsigned libraries;
-  remote threads; access to `lsass.exe`; programs, scripts and startup items written; changes to
+  remote threads; access to `lsass.exe` and, from 1.10, to browsers; programs, scripts and startup items written; changes to
   autostart, service, Winlogon, Defender and LSA registry keys; files written in key and
   credential folders (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`,
   `.docker`); programs and scripts deleted anywhere; and, since step 52d, any file deleted in a
@@ -942,7 +942,25 @@ prohori service sysmon --install    # set it up for Prohori (administrator promp
   clipboard capture, copies of deleted files (which can fill a disk) and Sysmon's blocking
   features: Prohori only watches. A Sysmon set up before step 52d keeps the old configuration
   until `prohori service sysmon --install` is run again.
+- **From 1.10** the configuration also names who may read a browser's memory (PRH-SPY-006). Run `prohori service sysmon --install` once more to get it.
 - **The service picks Sysmon up within a minute**, without a restart.
+
+What the settings cost:
+
+<!-- sysmon-load:start -->
+Generated from `results/sysmon_load.json`, written by a live test on GitHub's Windows (2026-12-25, commit `85c39a0`). The same work each time: 60 short programs, 300 files written and deleted, a browser started three times, and every process listed three times. Do not edit by hand.
+
+| Settings | Events | of those: libraries (7) | opened processes (10) | Processor time of Sysmon | of Prohori | The work took |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Settings before 1.10 | 571 | 0 | 11 | 2.1 s | 1.1 s | 16.4 s |
+| Settings of today | 721 | 0 | 196 | 1.0 s | 0.8 s | 12.4 s |
+| With every library logged (not done) | 2,563 | 1,851 | 194 | 1.1 s | 2.2 s | 12.4 s |
+
+Of 30 renamed files Sysmon wrote 0 events, even with every file event switched on.
+<!-- sysmon-load:end -->
+
+The first run also starts the browser for the first time, so its longer time says nothing about the settings.
+
 - **Removing Sysmon** is yours to decide: `prohori service uninstall` leaves it. To remove it,
   run `sysmon -u` from an administrator prompt (built-in: then turn the feature off in *Windows
   features*).

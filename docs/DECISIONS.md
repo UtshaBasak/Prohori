@@ -6075,3 +6075,21 @@ Windows' log files.
 
 **Consequences.** The log of the Task Scheduler is off on most PCs; the answer says so. Sessions from another machine cannot be made on GitHub's machines, so that
 finding is only tested with made-up files.
+
+## ADR-0164: Libraries put under honest programs, and the memory of browsers (step 85, part A)
+
+**Context.** Two things Sysmon can show went unused. An honest, signed program loads the library that lies beside it, whoever put it there. And password thieves read a browser's memory
+instead of its files, so that the rule for the files does not see them.
+
+**Decision.**
+
+- **The name decides, not the missing signature.** Unsigned libraries are ordinary. An unsigned one that calls itself like a library of Windows and lies where any program may write is not;
+  measured on one PC, none of 1,937 was left after one exception. The list of names is read from the PC's own Windows folder, so it always fits.
+- **A copy of a program of Windows** outside its folder that loads an unsigned library from beside it is told as well, whatever the library's name.
+- **Only who may read, and only if nobody vouches for it.** Sysmon logs who opened a browser, with which rights. Its settings leave out the rights that merely ask whether a program runs, since every
+  list of processes takes those. The service then looks at the signature. Programs that run what somebody else wrote are told although they are signed.
+- **All changes of Sysmon's settings of this version in one step,** so that a person installs them once.
+- **Their cost is measured,** by the same work under the old settings, the new ones, and with every library logged.
+
+**Consequences.** A program with a stolen signature that reads a browser's memory is not told. The same program and library are told again after ten minutes. On the developer's
+PC there is no Sysmon, so how often the two rules speak falsely in daily use is not known.

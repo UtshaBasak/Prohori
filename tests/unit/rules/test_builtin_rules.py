@@ -80,6 +80,8 @@ GENERATED_IDS = {
     "PRH-SPY-003",
     "PRH-SPY-004",
     "PRH-SPY-005",
+    "PRH-SPY-006",
+    "PRH-INJ-002",
     "PRH-LAN-001",
     "PRH-LAN-002",
     "PRH-LAN-003",

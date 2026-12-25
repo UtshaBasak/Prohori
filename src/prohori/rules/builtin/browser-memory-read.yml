@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPY-006
+title: A program may read the memory of your browser
+status: experimental
+severity: high
+description: >-
+  A program that nobody vouches for, or one that runs what somebody else wrote, opened a browser
+  with the right to read its memory (Sysmon event 10). What you are signed in to and what you just
+  typed is there.
+author: Prohori
+tags: [attack.credential_access, attack.t1555.003]
+logsource: {category: process}
+names_process: true
+detection:
+  opened:
+    event.action: process.accessed
+    extra.reads_browser|exists: true
+  condition: opened
+falsepositives:
+  - Unsigned tools that show what runs on the PC
+  - Tools for web developers that you built yourself
+response: runbooks/browser-memory-read.md

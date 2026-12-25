@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-INJ-002
+title: A program loaded a library that may have been put under it
+status: experimental
+severity: high
+description: >-
+  A program loaded an unsigned library with the name of one of Windows' own from a folder where any
+  program may write, or a copy of a program of Windows loaded one that lies beside it. Malware lays
+  its library beside an honest program, which then runs it (side-loading).
+author: Prohori
+tags: [attack.stealth, attack.execution, attack.t1574.001]
+logsource: {category: process}
+names_process: true
+detection:
+  loaded:
+    event.action: process.image_loaded
+    extra.side_loaded|exists: true
+  condition: loaded
+falsepositives:
+  - Mods of games and other changes you made to a program on purpose
+  - Your own unsigned builds that use such a name
+response: runbooks/library-side-loaded.md

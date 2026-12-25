@@ -1,0 +1,53 @@
+{
+  "measured": "2026-12-25",
+  "commit": "85c39a0",
+  "runner": "windows-latest",
+  "sysmon": "built-in",
+  "before": {
+    "seconds": 16.4,
+    "events": {
+      "1": 114,
+      "3": 58,
+      "10": 11,
+      "22": 13,
+      "26": 375
+    },
+    "processor_seconds": {
+      "sysmon": 2.14,
+      "prohori": 1.05
+    }
+  },
+  "now": {
+    "seconds": 12.4,
+    "events": {
+      "1": 108,
+      "3": 40,
+      "10": 196,
+      "22": 8,
+      "26": 369
+    },
+    "processor_seconds": {
+      "sysmon": 0.98,
+      "prohori": 0.78
+    }
+  },
+  "every_library": {
+    "seconds": 12.4,
+    "events": {
+      "1": 108,
+      "3": 36,
+      "7": 1851,
+      "10": 194,
+      "22": 5,
+      "26": 369
+    },
+    "processor_seconds": {
+      "sysmon": 1.11,
+      "prohori": 2.16
+    }
+  },
+  "renames": {
+    "made": 30,
+    "events": {}
+  }
+}

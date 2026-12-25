@@ -223,6 +223,12 @@ def read_typed() -> dict[str, str]:
     return found
 
 
+def read_windows_names() -> list[str]:
+    """The libraries and programs in Windows' own folder, by name."""
+    names = (file.name.lower() for file in Path(win32api.GetSystemDirectory()).iterdir())
+    return [name for name in names if name.endswith((".dll", ".exe"))]
+
+
 _SHADOWS = "Get-CimInstance Win32_ShadowCopy | ForEach-Object { $_.ID }"
 
 
@@ -294,6 +300,7 @@ def make_runner(layout: Layout = DEFAULT_LAYOUT) -> ServiceRunner:
             decoys=find_decoys,
             shadows=read_shadows,
             pasted=read_typed,
+            windows_names=read_windows_names,
             blocked_log=Path(win32api.GetSystemDirectory()) / "LogFiles/Firewall/pfirewall.log",
             screen=screen_windows.for_user(installing_user()),
         )

@@ -47,9 +47,25 @@
     <RuleGroup name="off (9)" groupRelation="or">
       <RawAccessRead onmatch="include" />
     </RuleGroup>
-    <RuleGroup name="access to lsass (10)" groupRelation="or">
+    <RuleGroup name="access to lsass and to browsers (10)" groupRelation="or">
       <ProcessAccess onmatch="include">
         <TargetImage condition="end with">\lsass.exe</TargetImage>
+        <!-- Step 85a: who may read a browser's memory (PRH-SPY-006). Left out are the browsers
+             themselves, Windows' own helpers, Defender, Prohori, and rights that only ask
+             whether a program runs, which every list of processes takes all day. -->
+        <Rule name="a browser's memory" groupRelation="and">
+          <TargetImage condition="contains any">\chrome.exe;\msedge.exe;\firefox.exe;\brave.exe;\opera.exe</TargetImage>
+          <SourceImage condition="excludes all">\chrome.exe;\msedge.exe;\firefox.exe;\brave.exe;\opera.exe;\Windows Defender\;C:\Program Files\Prohori\;\System32\svchost.exe;\System32\csrss.exe;\System32\lsass.exe;\System32\services.exe;\System32\wbem\;\System32\Taskmgr.exe;C:\Windows\explorer.exe</SourceImage>
+          <GrantedAccess condition="is not">0x1000</GrantedAccess>
+          <GrantedAccess condition="is not">0x400</GrantedAccess>
+          <GrantedAccess condition="is not">0x1400</GrantedAccess>
+          <GrantedAccess condition="is not">0x100000</GrantedAccess>
+          <GrantedAccess condition="is not">0x101000</GrantedAccess>
+          <GrantedAccess condition="is not">0x1</GrantedAccess>
+          <GrantedAccess condition="is not">0x40</GrantedAccess>
+          <GrantedAccess condition="is not">0x1040</GrantedAccess>
+          <GrantedAccess condition="is not">0x1200</GrantedAccess>
+        </Rule>
       </ProcessAccess>
     </RuleGroup>
     <RuleGroup name="programs, scripts and startup items written (11)" groupRelation="or">

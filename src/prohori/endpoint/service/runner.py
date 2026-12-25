@@ -20,7 +20,7 @@ are here, in plain Python, so they are tested on every OS.
 import os
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -235,6 +235,7 @@ def open_core(
     decoys: Callable[[], Mapping[str, DecoyKind]] | None = None,
     shadows: ShadowReader | None = None,
     pasted: Callable[[], Mapping[str, str]] | None = None,
+    windows_names: Callable[[], Collection[str]] | None = None,
 ) -> ServiceCore:
     """The core of the installed service: its audit log, signed with the key file, its policy
     file and its quarantine folders, all in ``layout``. ``outside_code`` lists modules the
@@ -278,6 +279,7 @@ def open_core(
             decoys=decoys,
             shadows=shadows,
             pasted=pasted,
+            windows_names=windows_names,
             notify_file=layout.notify_file,
         )
     except BaseException:

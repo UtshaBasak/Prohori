@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up programs. The service adds extra.reads_browser.
+rule: PRH-SPY-006
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.accessed
+  process.name: tool.exe
+  process.executable: 'C:\Users\me\Downloads\tool.exe'
+  extra.target_name: chrome.exe
+  extra.granted_access: '0x1010'
+  host: ws01.corp.example
+cases:
+  - name: a tagged access alerts and names the program
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: tool.exe}]}
+    events:
+      - {process.pid: 4242, extra.reads_browser: nobody vouches for it}
+
+  - name: an access the service did not tag does not alert
+    expect: {alerts: 0}
+    events:
+      - {process.name: chrome.exe, process.executable: 'C:\Program Files\Google\Chrome\Application\chrome.exe'}

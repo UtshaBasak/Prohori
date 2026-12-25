@@ -65,6 +65,11 @@ WINDOWS_NAMES = frozenset(
 )
 
 
+def installed(path: str) -> bool:
+    """Whether an ordinary program could not have put it there."""
+    return _INSTALLED.match(path) is not None and OPEN_PLACE.match(path) is None
+
+
 @dataclass(frozen=True)
 class Trust:
     """What is known about a program, as points and the reasons for them."""

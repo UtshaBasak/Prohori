@@ -49,7 +49,7 @@ import json
 import os
 import threading
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -121,6 +121,7 @@ from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.driverwatch import DriverWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
+from prohori.endpoint.service.loadwatch import LoadWatch
 from prohori.endpoint.service.looks import BusyError as LookBusyError
 from prohori.endpoint.service.messages import Show, Teller
 from prohori.endpoint.service.netwatch import NetWatch
@@ -272,6 +273,7 @@ class ServiceCore:
         decoys: Callable[[], Mapping[str, DecoyKind]] | None = None,
         shadows: ShadowReader | None = None,
         pasted: Callable[[], Mapping[str, str]] | None = None,
+        windows_names: Callable[[], Collection[str]] | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -413,6 +415,12 @@ class ServiceCore:
         self.paste_watch: PasteWatch | None = None
         if pasted is not None:
             self.paste_watch = PasteWatch(pasted, machine.now)
+        #: Libraries put under honest programs, and readers of a browser's memory (step 85a).
+        self.load_watch: LoadWatch | None = None
+        if windows_names is not None and programs is not None:
+            self.load_watch = LoadWatch(
+                windows_names, programs.signature, machine.now, self._parent_of
+            )
         #: What Windows Firewall turned away (step 66b); ``None`` turns it off.
         self.blocked_log = blocked_log
         #: Alerts that belong together (step 74a).
@@ -560,6 +568,13 @@ class ServiceCore:
 
     def _record_self(self, data: dict[str, Any]) -> str:
         return self.audit.append(selfwatch.RECORD_KIND, data).time
+
+    def _parent_of(self, pid: int) -> int | None:
+        try:
+            entry = self.machine.process(pid)
+        except (OSError, OSActionError):
+            return None
+        return entry.parent_pid if entry is not None else None
 
     def _record_remote(self, data: dict[str, Any]) -> str:
         return self.audit.append(remotewatch.RECORD_KIND, data).time
@@ -831,6 +846,8 @@ class ServiceCore:
         if self.beacons is not None:
             events = self.beacons.feed(events)
         events = self.remote_watch.feed(events)
+        if self.load_watch is not None:
+            events = self.load_watch.feed(events)
         self.stories.observe(events)
         self.scramble_watch.observe(events)
         alerted = False

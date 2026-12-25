@@ -18,6 +18,8 @@
   ``<!-- endpoint-latency:start -->`` and ``<!-- endpoint-latency:end -->``.
 * ``results/live_drills.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- live-drills:start -->`` and ``<!-- live-drills:end -->``.
+* ``results/sysmon_load.json`` into ``docs/ENDPOINT.md``, between
+  ``<!-- sysmon-load:start -->`` and ``<!-- sysmon-load:end -->``.
 * ``results/injection_eval.json`` into ``docs/ENDPOINT.md``, between
   ``<!-- injection-eval:start -->`` and ``<!-- injection-eval:end -->``.
 * ``results/agent_guard.json`` (and the first measurement, ``agent_guard_first.json``): full
@@ -78,6 +80,8 @@ LATENCY_START = "<!-- endpoint-latency:start -->"
 LATENCY_END = "<!-- endpoint-latency:end -->"
 DRILLS_START = "<!-- live-drills:start -->"
 DRILLS_END = "<!-- live-drills:end -->"
+LOAD_START = "<!-- sysmon-load:start -->"
+LOAD_END = "<!-- sysmon-load:end -->"
 INJECTION_START = "<!-- injection-eval:start -->"
 INJECTION_END = "<!-- injection-eval:end -->"
 AGENT_DOCUMENT = ROOT / "docs" / "AGENT_BENCHMARK.md"
@@ -1285,6 +1289,46 @@ def render_drills(results: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+LOAD_ROWS = {
+    "before": "Settings before 1.10",
+    "now": "Settings of today",
+    "every_library": "With every library logged (not done)",
+}
+
+
+def render_sysmon_load(results: dict[str, Any] | None) -> str:
+    """What Sysmon's settings cost, for docs/ENDPOINT.md."""
+    if results is None:
+        return "No measurement of Sysmon's settings yet."
+    renames = results["renames"]
+    seen = sum(renames["events"].values())
+    intro = (
+        f"Generated from `results/sysmon_load.json`, written by a live test on GitHub's Windows "
+        f"({results['measured']}, commit `{results['commit']}`). The same work each time: 60 "
+        "short programs, 300 files written and deleted, a browser started three times, and every "
+        "process listed three times. Do not edit by hand."
+    )
+    heading = (
+        "| Settings | Events | of those: libraries (7) | opened processes (10) | "
+        "Processor time of Sysmon | of Prohori | The work took |"
+    )
+    lines = [intro, "", heading, "|---|---:|---:|---:|---:|---:|---:|"]
+    for key, words in LOAD_ROWS.items():
+        row = results[key]
+        events, used = row["events"], row["processor_seconds"]
+        lines.append(
+            f"| {words} | {sum(events.values()):,} | {events.get('7', 0):,} | "
+            f"{events.get('10', 0):,} | {used['sysmon']:.1f} s | {used['prohori']:.1f} s | "
+            f"{row['seconds']:.1f} s |"
+        )
+    lines += [
+        "",
+        f"Of {renames['made']} renamed files Sysmon wrote {seen} events, even with every file "
+        "event switched on.",
+    ]
+    return "\n".join(lines)
+
+
 def render_performance(results: dict[str, Any]) -> str:
     """The tables for docs/PERFORMANCE.md."""
     machine = results["machine"]
@@ -1525,6 +1569,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     drills_path = RESULTS.parent / "live_drills.json"
     drills = json.loads(drills_path.read_text(encoding="utf-8")) if drills_path.is_file() else None
+    load_path = RESULTS.parent / "sysmon_load.json"
+    load = json.loads(load_path.read_text(encoding="utf-8")) if load_path.is_file() else None
     injection_path = RESULTS.parent / "injection_eval.json"
     injection = (
         json.loads(injection_path.read_text(encoding="utf-8")) if injection_path.is_file() else None
@@ -1576,6 +1622,7 @@ def main(argv: list[str] | None = None) -> int:
         (README, render_agent_guard_summary(agent, agent_first), AGENT_START, AGENT_END),
         (ENDPOINT_DOCUMENT, render_latency(latency), LATENCY_START, LATENCY_END),
         (ENDPOINT_DOCUMENT, render_drills(drills), DRILLS_START, DRILLS_END),
+        (ENDPOINT_DOCUMENT, render_sysmon_load(load), LOAD_START, LOAD_END),
         (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
     )
     stale: list[str] = []
