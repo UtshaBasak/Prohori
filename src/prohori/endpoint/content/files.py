@@ -45,9 +45,10 @@ MAX_FINDINGS = 40
 #: So many times larger than packed, and larger than this, and it was made to blow up.
 BOMB_RATIO = 200
 BOMB_BYTES = 512 * 1024 * 1024
+#: So many spaces before the ending push it out of sight.
+PUSHED = 8
 #: Characters that turn the direction of the text, so that ``gpj.exe`` reads ``exe.jpg``.
 _TURNING = re.compile("[\u202a-\u202e\u2066-\u2069]")
-_PUSHED = re.compile(r"\s{8,}\.\w{1,8}$")
 #: Runs on a double click. In a large archive it is part of some program's source.
 _SCRIPT = re.compile(r"\.js$", re.IGNORECASE)
 FEW = 3
@@ -136,9 +137,24 @@ def look(name: str, data: bytes) -> Look:
     return found
 
 
-_PAGE_START = re.compile(
-    rb"\s*(?:<!--.*?-->\s*)*<(?:!doctype html|html|script|body|svg)\b", re.IGNORECASE | re.DOTALL
-)
+_PAGE_START = re.compile(rb"<(?:!doctype html|html|script|body|svg)\b", re.IGNORECASE)
+_SPACE = re.compile(rb"\s*")
+
+
+def _is_page(data: bytes) -> bool:
+    """Whether it is a web page; comments may stand before its first tag."""
+    at = _past_space(data, 0)
+    while data.startswith(b"<!--", at):
+        end = data.find(b"-->", at + 4)
+        if end < 0:
+            return False
+        at = _past_space(data, end + 3)
+    return _PAGE_START.match(data, at) is not None
+
+
+def _past_space(data: bytes, at: int) -> int:
+    found = _SPACE.match(data, at)
+    return found.end() if found else at
 
 
 def kind_of(data: bytes) -> str:
@@ -149,9 +165,7 @@ def kind_of(data: bytes) -> str:
         return "disk image"
     if data[257:262] == b"ustar":
         return "tar"
-    if re.match(
-        rb"\s*(?:<!--.*?-->\s*)*<(?:!doctype html|html|script|body|svg)\b", data[:4096], re.I | re.S
-    ):
+    if _is_page(data):
         return "page"
     return ""
 
@@ -233,7 +247,8 @@ def _judge_name(say: _Teller, name: str) -> None:
             f"its name is written to be read wrongly; it is {shown[-60:]}",
         )
         name = shown
-    if _PUSHED.search(name):
+    stem, _dot, ending = name.rpartition(".")
+    if len(stem) - len(stem.rstrip()) >= PUSHED and ending.isalnum():
         say(Level.HIGH, "hidden-ending", "spaces push the end of its name out of sight")
         name = re.sub(r"\s{2,}", " ", name).replace(" .", ".")
     judged = links.file_finding(name)
@@ -475,7 +490,7 @@ def _new_office(task: _Task, archive: zipfile.ZipFile, names: set[str]) -> None:
 
 
 def _judge_relations(say: _Teller, data: bytes) -> None:
-    for row in re.findall(rb"<Relationship\b[^>]*>", data):
+    for row in re.findall(rb"<Relationship\b[^<>]*>", data):
         target = _OUTSIDE.search(row)
         if target is None or b'"External"' not in row or not _FETCHED.search(row):
             continue
@@ -581,7 +596,7 @@ def _onenote(task: _Task) -> None:
 
 _BUILDS = re.compile(rb"\b(?:new\s+Blob|createObjectURL|msSaveOrOpenBlob|msSaveBlob)\b")
 _BRINGS = re.compile(rb"\batob\s*\(|\.download\s*=|\bdownload\s*=|fromCharCode|Uint8Array")
-_PASSWORD = re.compile(rb"<input\b[^>]*type\s*=\s*[\"']?password", re.IGNORECASE)
+_PASSWORD = re.compile(rb"<input\b[^<>]{0,4000}type\s*=\s*[\"']?password", re.IGNORECASE)
 
 
 def _page(task: _Task) -> None:
