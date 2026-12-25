@@ -159,9 +159,11 @@ def test_suspend_is_fast_and_resume_works(
             assert not helper.running(), "the helper kept writing while suspended"
             assert engine.undo(handled.results[0].id).ok
             assert helper.running(within=5), "the helper did not continue after resume"
-    p95 = statistics.quantiles(timings, n=20)[-1]
+    # "inclusive": never beyond the slowest one measured, whatever the disk did once.
+    p95 = statistics.quantiles(timings, n=20, method="inclusive")[-1]
     print(json.dumps({"suspend_p95_seconds": p95, "max": max(timings)}))
     assert p95 < P95_LIMIT
+    assert statistics.median(timings) < P95_LIMIT / 2
 
 
 def test_a_process_block_is_in_windows_and_release_all_removes_it(
