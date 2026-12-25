@@ -92,7 +92,8 @@ class Access(Protocol):
     def restrict(self, path: str) -> None:
         """Take away other people's right to change it; what else they may stays."""
 
-    def put_back(self, path: str, saved: str) -> None: ...
+    def put_back(self, path: str, saved: str) -> None:
+        """Give a file the access list that :meth:`read` told."""
 
 
 class ModeBits:

@@ -8,9 +8,9 @@ not documented and has moved between builds, so the registry is left alone.
 """
 
 import ctypes
+import ctypes.wintypes
 import sys
 import uuid
-from ctypes import wintypes
 from typing import Any
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
@@ -23,13 +23,13 @@ ENCRYPTED = 0x1 | 0x2
 
 
 class _Doh(ctypes.Structure):
-    _fields_ = (("Template", wintypes.LPWSTR), ("Flags", ctypes.c_ulonglong))
+    _fields_ = (("Template", ctypes.wintypes.LPWSTR), ("Flags", ctypes.c_ulonglong))
 
 
 class _Property(ctypes.Structure):
     _fields_ = (
-        ("Version", wintypes.ULONG),
-        ("ServerIndex", wintypes.ULONG),
+        ("Version", ctypes.wintypes.ULONG),
+        ("ServerIndex", ctypes.wintypes.ULONG),
         ("Type", ctypes.c_int),
         ("Doh", ctypes.POINTER(_Doh)),
     )
@@ -39,21 +39,21 @@ class _Settings(ctypes.Structure):
     """``DNS_INTERFACE_SETTINGS3``."""
 
     _fields_ = (
-        ("Version", wintypes.ULONG),
+        ("Version", ctypes.wintypes.ULONG),
         ("Flags", ctypes.c_ulonglong),
-        ("Domain", wintypes.LPWSTR),
-        ("NameServer", wintypes.LPWSTR),
-        ("SearchList", wintypes.LPWSTR),
-        ("RegistrationEnabled", wintypes.ULONG),
-        ("RegisterAdapterName", wintypes.ULONG),
-        ("EnableLLMNR", wintypes.ULONG),
-        ("QueryAdapterName", wintypes.ULONG),
-        ("ProfileNameServer", wintypes.LPWSTR),
-        ("DisableUnconstrainedQueries", wintypes.ULONG),
-        ("SupplementalSearchList", wintypes.LPWSTR),
-        ("cServerProperties", wintypes.ULONG),
+        ("Domain", ctypes.wintypes.LPWSTR),
+        ("NameServer", ctypes.wintypes.LPWSTR),
+        ("SearchList", ctypes.wintypes.LPWSTR),
+        ("RegistrationEnabled", ctypes.wintypes.ULONG),
+        ("RegisterAdapterName", ctypes.wintypes.ULONG),
+        ("EnableLLMNR", ctypes.wintypes.ULONG),
+        ("QueryAdapterName", ctypes.wintypes.ULONG),
+        ("ProfileNameServer", ctypes.wintypes.LPWSTR),
+        ("DisableUnconstrainedQueries", ctypes.wintypes.ULONG),
+        ("SupplementalSearchList", ctypes.wintypes.LPWSTR),
+        ("cServerProperties", ctypes.wintypes.ULONG),
         ("ServerProperties", ctypes.POINTER(_Property)),
-        ("cProfileServerProperties", wintypes.ULONG),
+        ("cProfileServerProperties", ctypes.wintypes.ULONG),
         ("ProfileServerProperties", ctypes.POINTER(_Property)),
     )
 
@@ -66,7 +66,7 @@ _api = ctypes.WinDLL("iphlpapi.dll")
 for _name in ("GetInterfaceDnsSettings", "SetInterfaceDnsSettings"):
     _function = getattr(_api, _name)
     _function.argtypes = (_Guid, ctypes.POINTER(_Settings))
-    _function.restype = wintypes.DWORD
+    _function.restype = ctypes.wintypes.DWORD
 _api.FreeInterfaceDnsSettings.argtypes = (ctypes.POINTER(_Settings),)
 _api.FreeInterfaceDnsSettings.restype = None
 
