@@ -164,7 +164,9 @@ def test_each_of_the_four_logs_has_something_to_tell(files: Files) -> None:
     _session(files, "2001:db8::7", 2 * day, 25)
     _script(files, f"Write-Output ({PIECES})", day)
     bound = {"ESS": "Odd", "CONSUMER": 'CommandLineEventConsumer="Odd"'}
-    bound["PossibleCause"] = "Binding EventFilter:\n instance of __EventFilter  { Name = Odd }"
+    cause = "Binding EventFilter:\n instance of __EventFilter\n{\n\tCreatorSID = {1, 5, 0};"
+    cause += '\n\tName = "Odd";\n};\nPerm. Consumer:\n instance of CommandLineEventConsumer\n{\n'
+    bound["PossibleCause"] = cause + '\tCommandLineTemplate = "tool.exe \\"a b\\" /x";\n};'
     files.add(WMI_CHANNEL, WMI_PROVIDER, 5861, day, bound)
     for report in _reports(files):
         found = {f.kind: f for f in report.findings}
@@ -179,7 +181,9 @@ def test_each_of_the_four_logs_has_something_to_tell(files: Files) -> None:
             "PC01\\rahim from 203.0.113.9",
             "PC01\\rahim from 2001:db8::7",
         }
-        assert "instance of __EventFilter { Name = Odd }" in found["wmi-subscription"].examples[0]
+        assert found["wmi-subscription"].examples == (
+            'CommandLineEventConsumer="Odd": tool.exe \\"a b\\" /x',
+        )
         assert report.verdict is Verdict.LOOK
         assert all(report.records[kind] for kind in found)
         assert "Remote Desktop: back to" in as_text(report, 30, Language.EN)

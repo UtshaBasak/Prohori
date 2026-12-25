@@ -331,7 +331,8 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
         elif event.event.action == "windows.wmi.subscribed":
             consumer = str(event.extra.get("wmi_consumer") or "?")
             if _OWN_SUBSCRIPTION not in consumer:
-                bound.append((event, str(event.extra.get("wmi_binding") or consumer)))
+                command = event.extra.get("wmi_command") or event.extra.get("wmi_binding") or "?"
+                bound.append((event, f"{consumer}: {command}"))
         elif event.event.action == "windows.task.created":
             if not task.lower().startswith("\\microsoft\\"):
                 made[task] = event

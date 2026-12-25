@@ -673,6 +673,12 @@ def _file(path: str | None) -> dict[str, object]:
 MAX_SCRIPT = 8192
 
 
+#: What a WMI subscription does, among the many values Windows writes down with it.
+_WMI_COMMAND = re.compile(
+    r'\b(?:CommandLineTemplate|ExecutablePath|ScriptText|ScriptFileName) = "((?:[^"\\]|\\.)+)"'
+)
+
+
 def _other_event(
     record: WindowsRecord,
     mapping: tuple[str, str, str],
@@ -726,11 +732,14 @@ def _other_event(
         user, more = _defender(record.event_id, data, fields)
         extra.update(more)
     elif provider == WMI_PROVIDER:
+        cause = " ".join((data.get("PossibleCause") or "").split())
+        command = _WMI_COMMAND.search(cause)
         extra.update(
             {
                 "wmi_filter": _value(data, "ESS"),
                 "wmi_consumer": _value(data, "CONSUMER"),
-                "wmi_binding": " ".join((data.get("PossibleCause") or "").split())[:1024] or None,
+                "wmi_command": command[1][:512] if command else None,
+                "wmi_binding": cause[:2048] or None,
             }
         )
     elif provider == SESSION_PROVIDER:
