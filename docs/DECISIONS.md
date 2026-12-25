@@ -6462,3 +6462,25 @@ Names that macOS hides stay hidden in the bundle.
 - **`source.asn` is offered, not used.** Step 28b wanted a rule on it. Without logs of real sites there is no number that would be right for more than one of them.
 
 **Consequences.** About half of the rules have examples only. That is now written where everybody can see it.
+
+## ADR-0187: Tidying up: old findings, renamed programs, folder commands, the vault (step 95)
+
+**Context.** SonarCloud listed 65 findings in old code, and four small gaps had been written down on the way: slow patterns, a renamed program for remote access, commands of Prohori that fill a
+folder, and whether the vault of older file versions should be encrypted.
+
+**Decision.**
+
+- **Findings are fixed, not hidden.** Two exceptions are in `sonar-project.properties` with their reasons: reserved address ranges written in the code, and Airflow's constraints file, which pins every version in a way the
+  scanner does not see.
+- **Text of any length costs the guard no more than its length.** Agents go on without a hook after 30 seconds, so a slow pattern is a way around the guard. Cline's edits are read line by line, and one line runs at most 2,000
+  commands before the user is asked. The whole hook was tried with some 90 repeated shapes in 13 places of a command.
+- **Dependencies are installed from wheels only** in the workflows for tests and releases and in the images, so none of them runs code of its own at that moment. The wheel test before a release uses the locked versions; the one
+  after it takes what a user gets.
+- **Pages allow their own style sheet by its hash,** and no other style.
+- **A renamed program for remote access is known by its maker's names** (product and original file name). Sysmon tells them, or they are read from the file, only from a drive of this PC: opening a path on another computer would
+  sign in there. The names are not proof: whoever changes them as well is missed.
+- **Folder commands: only files with the names they write are copied first,** not the folder. Nothing else in it can be replaced.
+- **The vault stays unencrypted.** A key would have to lie on the same PC for the service to use it, so it would not stop an administrator, and losing it would make every kept version worthless at the moment it is needed.
+  Against a stolen disk, Windows' own encryption covers the vault and everything else.
+
+**Left out.** The Windows jobs that build and try the service still install Prohori itself from source; their dependencies come from the lock file. Files that a folder command creates under names nobody can know beforehand.

@@ -200,7 +200,7 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 
 - **An administrator can defeat the service.** Whoever has administrator rights can stop it, change its policy or delete its
   log and key. It reacts within about a second of an event, not before it.
-- **The vault is not encrypted.** It protects against a user's programs, not against somebody who takes the disk or is administrator.
+- **The vault is not encrypted,** on purpose (ADR-0187). It protects against a user's programs, not against somebody who takes the disk or is administrator; against a stolen disk, `prohori checkup` recommends Windows' own encryption.
 - **The rules about malware, spyware, the network, the start, devices and Linux are new.** They were tried on GitHub's machines and on one PC; how
   often they are wrong elsewhere is not known. A new keyboard, a false Wi-Fi and a firmware update were never tried for real.
 - **What was there first counts as known.** A driver, boot program, device or router that was already bad when the service looked for the

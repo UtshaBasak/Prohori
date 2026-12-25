@@ -129,6 +129,8 @@ class FakeOS:
         self._free_pids: deque[int] = deque()
         self._next_pid = FIRST_PID
         self._files: dict[str, FakeFile] = {}
+        #: What :meth:`made_as` answers, by path in lower case.
+        self.makers_names: dict[str, tuple[str, ...]] = {}
         #: Working folders of the processes started with one.
         self._folders: dict[int, str] = {}
         #: Folders a test made into links (keys as :func:`_key` gives them).
@@ -303,6 +305,9 @@ class FakeOS:
     def file_exists(self, path: str) -> bool:
         self._record("file_exists", path)
         return _key(path) in self._files
+
+    def made_as(self, path: str) -> tuple[str, ...]:
+        return self.makers_names.get(_key(path), ())
 
     def file_sha256(self, path: str) -> str:
         self._record("file_sha256", path)

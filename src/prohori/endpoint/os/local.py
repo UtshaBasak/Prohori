@@ -324,6 +324,9 @@ class LocalOS(ABC):
         except OSError as error:
             raise PathError(str(error)) from None
 
+    def made_as(self, path: str) -> tuple[str, ...]:
+        return ()
+
     def file_exists(self, path: str) -> bool:
         return Path(path).is_file()
 

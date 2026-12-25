@@ -6,8 +6,11 @@ Programs from the Microsoft Store are not in it; Windows keeps those up to date 
 """
 
 import contextlib
+import functools
 import re
 import sys
+from pathlib import Path
+from typing import Any
 
 from prohori.endpoint.holes import Installed
 
@@ -82,3 +85,41 @@ def _file_version(icon: str) -> str:
             return ""
         high, low = info["FileVersionMS"], info["FileVersionLS"]
         return f"{high >> 16}.{high & 0xFFFF}.{low >> 16}.{low & 0xFFFF}"
+
+
+#: Only a file on a drive of this PC: a look at another computer's would sign in there.
+_ON_A_DRIVE = re.compile(r"^[A-Za-z]:\\")
+_NAMES = ("ProductName", "OriginalFilename", "InternalName", "FileDescription")
+
+
+def made_as(path: str) -> tuple[str, ...]:
+    """The names its maker wrote into a program. They stay when somebody renames the file."""
+    if not _ON_A_DRIVE.match(path):
+        return ()
+    try:
+        facts = Path(path).stat()
+    except OSError:
+        return ()
+    return _names_in(path, facts.st_mtime_ns, facts.st_size)
+
+
+@functools.lru_cache(maxsize=1024)
+def _names_in(path: str, _changed: int, _size: int) -> tuple[str, ...]:
+    if sys.platform != "win32":
+        return ()
+    else:
+        try:
+            import pywintypes
+            import win32api
+        except ImportError:  # without the endpoint extra
+            return ()
+        found: list[str] = []
+        with contextlib.suppress(pywintypes.error):
+            tables: Any = win32api.GetFileVersionInfo(path, "\\VarFileInfo\\Translation")
+            for language, page in tables:
+                for name in _NAMES:
+                    place = f"\\StringFileInfo\\{language:04X}{page:04X}\\{name}"
+                    with contextlib.suppress(pywintypes.error):
+                        text: Any = win32api.GetFileVersionInfo(path, place)
+                        found.append(str(text or "").strip())
+        return tuple(dict.fromkeys(name[:200] for name in found if name))

@@ -442,7 +442,7 @@ class ServiceCore:
             self.shadow_watch.load(read_records(audit.directory))
         #: The first start of a program for remote access, and commands pasted into Windows'
         #: Run window (step 84a).
-        self.remote_watch = RemoteWatch(self._record_remote, machine.now)
+        self.remote_watch = RemoteWatch(self._record_remote, machine.now, machine.made_as)
         self.remote_watch.load(read_records(audit.directory))
         self.paste_watch: PasteWatch | None = None
         if pasted is not None:

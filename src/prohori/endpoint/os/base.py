@@ -202,6 +202,10 @@ class OperatingSystem(Protocol):
     def file_exists(self, path: str) -> bool:
         """Whether a file exists at ``path``."""
 
+    def made_as(self, path: str) -> tuple[str, ...]:
+        """The names a program's maker wrote into it, which stay when the file is renamed; empty
+        when there are none or they cannot be read (and always on Linux and macOS)."""
+
     def file_sha256(self, path: str) -> str:
         """The SHA-256 of a file's content, in lower-case hex."""
 

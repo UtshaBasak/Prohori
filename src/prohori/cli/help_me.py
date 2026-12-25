@@ -80,7 +80,8 @@ def _ask(question: str, language: Language) -> bool | None:
 def look_at_this_pc() -> Report:
     """The look back of ``check-pc``, with programs that run now and protections that are off."""
     report, places = check_pc.read_report(DAYS)
-    processes = make_machine().processes()
+    machine = make_machine()
+    processes = machine.processes()
     if check_pc.on_linux():
         from prohori.endpoint.lookback.linux import running
 
@@ -89,7 +90,7 @@ def look_at_this_pc() -> Report:
         report.findings += protections_off(run_checks(checkup.collect_facts()), linux=True)
         report.sort()
         return report
-    report.findings += remote_access(processes, places.autostarts)
+    report.findings += remote_access(processes, places.autostarts, made_as=machine.made_as)
     report.findings += unsigned_running(unsigned_programs(processes, check_signature, os.getpid()))
     report.findings += protections_off(run_checks(checkup.collect_facts()))
     report.sort()
@@ -98,8 +99,9 @@ def look_at_this_pc() -> Report:
 
 def _offer_programs(client: Client, situation: Situation, language: Language) -> None:
     """Offer to freeze what may let a stranger in, or to set aside a program nobody knows."""
-    processes = make_machine().processes()  # read again: the look took a while
-    remote = remote_programs(processes)
+    machine = make_machine()
+    processes = machine.processes()  # read again: the look took a while
+    remote = remote_programs(processes, machine.made_as)
     contain.offer_programs(client, Contain.FREEZE, remote, _ask, language)
     if situation is Situation.PROGRAM and not check_pc.on_linux():
         unknown = unsigned_programs(processes, check_signature, os.getpid())

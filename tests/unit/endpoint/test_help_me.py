@@ -168,6 +168,16 @@ def test_remote_tools_that_run_or_start_by_themselves() -> None:
     assert found.examples == ("AnyDesk: running now", "TeamViewer: starts by itself")
 
 
+def test_a_renamed_remote_tool_is_told_with_both_names() -> None:
+    machine = FakeOS()
+    machine.start_process("C:\\x\\update.exe")
+    names = {"C:\\x\\update.exe": ("RustDesk", "rustdesk.exe")}
+    (found,) = remote_access(machine.processes(), [], made_as=lambda p: names.get(p, ()))
+    assert found.examples == ("RustDesk: running now, under the name update.exe",)
+    assert remote_tool("a.exe", ("GoToMeeting",)) is None  # a meeting, not a stranger's hand
+    assert remote_access(machine.processes(), []) == []
+
+
 def _result(title: str, status: Status) -> Result:
     return Result(title, next(iter(Area)), title, status, "off", next(iter(Risk)), "why")
 

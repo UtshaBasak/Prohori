@@ -115,6 +115,37 @@ def test_a_file_prohori_writes_for_an_agent_is_kept_first(tmp_path: Path) -> Non
     assert [Path(t.target).name for t in found.found] == ["app.py"]
 
 
+def test_files_a_folder_command_would_replace_are_kept_first(tmp_path: Path) -> None:
+    env = Environment.from_os(cwd=str(tmp_path))
+    for name in (
+        "out/summary.md",
+        "out/INC-1.html",
+        "out/notes.txt",
+        "triage/incidents.jsonl",
+        "out/manifest.json",
+        "out/logs/a/a.log",
+        "out/a/summary.md",
+        "out/rule.yml",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(b"mine")
+
+    def kept(command: str) -> list[str]:
+        found = shell_touches(command, Shell.BASH, env).found
+        there = [Path(t.target) for t in found if Path(t.target).exists()]
+        return sorted(path.relative_to(tmp_path).as_posix() for path in there)
+
+    assert kept("prohori triage a.log --out out") == ["out/INC-1.html", "out/summary.md"]
+    assert kept("prohori triage a.log") == ["triage/incidents.jsonl"]  # where it writes unasked
+    assert kept("prohori simulate ssh-bruteforce -o out/") == ["out/manifest.json"]
+    assert kept("prohori demo --out=out") == ["out/a/summary.md", "out/logs/a/a.log"]
+    assert kept("prohori team report a b -o out") == ["out/INC-1.html", "out/summary.md"]
+    assert kept("prohori rules import-sigma x --force -o out") == ["out/rule.yml"]
+    assert kept("prohori rules list") == []
+    refused = check_command("prohori triage a.log -o /c/Windows/x", Shell.BASH, env)
+    assert refused.verdict is Verdict.DENY
+
+
 def test_too_many_matches_and_hidden_commands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

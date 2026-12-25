@@ -4,7 +4,8 @@
 
 Remote-access tools are honest programs that support staff use every day, and scammers have their
 victims install the same ones. Prohori cannot tell who uses one, so it only says that it is there.
-They are known by the name of their program: a renamed one is missed.
+They are known by the name of their program and, on Windows, by the names their makers wrote into
+it, which stay when the file is renamed.
 """
 
 import re
@@ -49,25 +50,64 @@ REMOTE_TOOLS: dict[str, tuple[str, ...]] = {
 }
 
 
-def remote_tool(program: str) -> str | None:
-    """The remote-access product a program belongs to, by its file name."""
+#: Products whose own name says too little alone.
+_NOT_BY_PRODUCT = frozenset({"GoTo", "VNC"})
+
+#: Gives the names a program's maker wrote into it (:meth:`OperatingSystem.made_as`).
+MadeAs = Callable[[str], tuple[str, ...]]
+
+
+def _nothing(_path: str) -> tuple[str, ...]:
+    return ()
+
+
+def remote_tool(program: str, made_as: Iterable[str] = ()) -> str | None:
+    """The remote-access product a program belongs to, by its file name or its maker's names."""
     name = re.split(r"[\\/]", program)[-1].lower()
     for product, starts in REMOTE_TOOLS.items():
         if name.startswith(starts):
             return product
+    for made in made_as:
+        for product, starts in REMOTE_TOOLS.items():
+            named = () if product in _NOT_BY_PRODUCT else (product.lower(),)
+            if made.lower().startswith((*starts, *named)):
+                return product
     return None
 
 
+def renamed(program: str) -> str:
+    """How a program that goes by another name than its own is called here; empty for others."""
+    return "" if remote_tool(program) else re.split(r"[\\/]", program)[-1]
+
+
+def _product(entry: ProcessEntry, made_as: MadeAs) -> str | None:
+    program = entry.executable or entry.name
+    return remote_tool(program) or remote_tool(program, made_as(program))
+
+
 def remote_access(
-    processes: Iterable[ProcessEntry], autostarts: Iterable[Autostart], *, linux: bool = False
+    processes: Iterable[ProcessEntry],
+    autostarts: Iterable[Autostart],
+    *,
+    linux: bool = False,
+    made_as: MadeAs = _nothing,
 ) -> list[Finding]:
     """The remote-access tools that run now, or start by themselves."""
-    running = {p for e in processes if (p := remote_tool(e.executable or e.name))}
-    settled = {p for a in autostarts if (p := remote_tool(program_of(a.command)))}
+    names: dict[str, str] = {}
+
+    def product_of(program: str) -> str | None:
+        found = remote_tool(program) or remote_tool(program, made_as(program))
+        if found and (other := renamed(program)):
+            names[found] = f", under the name {other}"
+        return found
+
+    running = {p for e in processes if (p := product_of(e.executable or e.name))}
+    settled = {p for a in autostarts if (p := product_of(program_of(a.command)))}
     if not running | settled:
         return []
     lines = [
         f"{product}: {'running now' if product in running else 'starts by itself'}"
+        f"{names.get(product, '')}"
         for product in sorted(running | settled, key=lambda p: (p not in running, p))
     ]
     if linux:
@@ -93,11 +133,13 @@ def remote_access(
     ]
 
 
-def remote_programs(processes: Iterable[ProcessEntry]) -> list[tuple[str, list[ProcessEntry]]]:
+def remote_programs(
+    processes: Iterable[ProcessEntry], made_as: MadeAs = _nothing
+) -> list[tuple[str, list[ProcessEntry]]]:
     """The remote-access tools that run now, each with its processes."""
     found: dict[str, list[ProcessEntry]] = {}
     for entry in processes:
-        product = remote_tool(entry.executable or entry.name)
+        product = _product(entry, made_as)
         if product is not None:
             found.setdefault(product, []).append(entry)
     return sorted(found.items())

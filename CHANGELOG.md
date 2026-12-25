@@ -20,6 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The live drills on Windows were measured again over eight runs, now 29 of them.
 - The evaluations of files, mails, hidden orders and stories were run again and gave the same results; what Sysmon costs was measured again.
+- **A renamed program for remote access is recognised** (PRH-WIN-027, `prohori help-me`) by the names its maker wrote into it.
+- **The guard keeps a copy of what Prohori's folder commands would replace** (`triage`, `demo`, `simulate`, `team report`, `rules import-sigma`) and refuses them a protected folder.
 
 ### Security
 
