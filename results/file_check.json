@@ -1,7 +1,16 @@
 {
-  "bad": 43,
-  "good": 28,
-  "found": 43,
-  "wrongly_told": 0,
-  "missed": []
+  "files": {
+    "bad": 43,
+    "good": 28,
+    "found": 43,
+    "wrongly_told": 0,
+    "missed": []
+  },
+  "mails": {
+    "bad": 14,
+    "good": 10,
+    "found": 14,
+    "wrongly_told": 0,
+    "missed": []
+  }
 }

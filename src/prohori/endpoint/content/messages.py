@@ -38,7 +38,7 @@ _ADDRESS = re.compile(r"(?:https?://|www\.)[^\s<>\"'\u201c\u201d]+", re.IGNORECA
 _MARKDOWN = re.compile(r"\[([^\]\n]{1,300})\]\(\s*<?([^\s)>]+)")
 _SITE = re.compile(r"(?:https?://)?((?:[\w-]+\.)+[a-z]{2,24})(?=[/:?#\s]|$)", re.IGNORECASE)
 _HEADERS = frozenset({"from", "received", "return-path", "delivered-to", "date", "subject", "to"})
-_DOCUMENT_PAGE = re.compile(r"\.(?:html?|shtml|svg|xhtml)$", re.IGNORECASE)
+PAGE_NAME = re.compile(r"\.(?:html?|shtml|svg|xhtml)$", re.IGNORECASE)
 #: Tags whose text is not shown.
 _UNSHOWN = frozenset({"script", "style", "head", "title", "template"})
 
@@ -314,7 +314,7 @@ def _attachments(mail: EmailMessage) -> Iterator[Finding]:
             level = Level.HIGH if found.kind != "disk-image" else Level.MEDIUM
             reason = f"its attachment {name[:120]}: {found.reason}"
             yield Finding(level, "attachment", reason, name[:200])
-        elif _DOCUMENT_PAGE.search(name):
+        elif PAGE_NAME.search(name):
             reason = f"its attachment {name[:120]} is a web page, which can copy a sign-in page"
             yield Finding(Level.MEDIUM, "attachment", reason, name[:200])
 

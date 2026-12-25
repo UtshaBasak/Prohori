@@ -3140,19 +3140,47 @@ prohori file check *.pdf letter.docx -f json
 | Web pages, shortcuts | pages that build a file by themselves or ask for a password; what a shortcut starts |
 
 <!-- file-check:start -->
-Generated from `results/file_check.json` by `scripts/evaluate_files.py`, over the made-up files in `tests/unit/endpoint/file_samples.py`. Do not edit by hand.
+Generated from `results/file_check.json` by `scripts/evaluate_files.py`, over the made-up files and mails in `tests/unit/endpoint/`. Do not edit by hand.
 
-| Bad files | of those told | Honest files | of those told | Missed |
-| ---: | ---: | ---: | ---: | --- |
-| 43 | 43 | 28 | 0 | none |
+| | Bad ones | of those told | Honest ones | of those told | Missed |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Files | 43 | 43 | 28 | 0 | none |
+| Mails | 14 | 14 | 10 | 0 | none |
 <!-- file-check:end -->
 
-The samples and the check were made by the same person, so this shows that each kind is recognised, not how many bad files of the world are. On one developer's PC, of about 1,000 pictures, texts and
+The samples and the checks were made by the same person, so this shows that each kind is recognised, not how many bad files and mails of the world are. On one developer's PC, of about 1,000 pictures, texts and
 web pages none was told; of 174 PDFs, 2 hold another file and are told.
 
 - **"Nothing odd found" does not mean that a file is safe.** A document can use a hole in the program that opens it. Keep Microsoft Defender on.
 - **7z, RAR and CAB archives are not looked into;** the answer says so.
 - **A program is told although it may be honest,** such as the one in an archive you wanted. `prohori downloads check` says whether it is signed.
+
+### Is this mail what it seems?
+
+`prohori mail check FILE.eml` (from 1.10, ADR-0171) reads a saved mail. Gmail: Download message; Outlook and Thunderbird: Save as.
+
+```bash
+prohori mail check "Your invoice.eml"
+```
+
+- **Who really sent it:** the server that handed it to your mail service, and what your service noted (SPF, DKIM, DMARC). Lines further down in a mail can be made up, so only the topmost count.
+- **The name shown, the links and the words,** as [`prohori url message`](#a-whole-message) judges them.
+- **The attachments,** looked into like any file, without saving them.
+
+Outlook's own format (`.msg`) is not read; the answer says how to save the mail instead. Your mail service's notes are only there if you save the mail from the mailbox it arrived in.
+
+### Keys and passwords lying in files
+
+`prohori secrets scan FOLDER` (from 1.10, ADR-0171) looks for what a password thief looks for first: keys of about twenty services by their shape, private keys without a passphrase, password lists
+that browsers write out, and files named "passwords". It says where and what, **never the value**, and whether the folder is synced to somebody else's computer.
+
+```bash
+prohori secrets scan ~/Documents ~/Desktop
+prohori secrets scan . --all        # also weaker signs, such as password = ... in settings
+```
+
+- Text files up to 5 MB and the text of Word, Excel and PowerPoint files are read. Pictures, PDF and archives are not, and files that lie only in the cloud are not fetched.
+- A password on its own, without a word beside it that says so, is not recognised.
 
 ## Programs on sticks and disk images
 

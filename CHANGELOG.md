@@ -26,6 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Names, encrypted and filtered** (ADR-0169): `prohori checkup fix encrypted-dns` has Windows 11 ask Quad9, which answers nothing for names of malware and false sites. With an exact undo.
 - **`prohori router`** (ADR-0169): which doors your router holds open for the internet, and to which device each leads.
 - **`prohori file check`** (ADR-0170): may I open this file? Looks into archives, disk images, Office files, PDF, OneNote, web pages and shortcuts without opening them.
+- **`prohori mail check`** (ADR-0171): is this mail what it seems? Its real origin, what your mail service noted, its links, its words, and what is in its attachments.
+- **`prohori secrets scan`** (ADR-0171): which files hold keys or passwords in the open. It says where and what, never the value.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 
