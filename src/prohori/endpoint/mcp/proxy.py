@@ -84,6 +84,10 @@ def _read(value: object) -> str:
     return "\n".join(_texts(value))[:MAX_READ]
 
 
+def _tell_nobody(_why: str, _data: dict[str, Any]) -> None:
+    """Without a service there is nobody to tell."""
+
+
 @dataclass
 class Proxy:
     """One server's proxy for one session."""
@@ -92,7 +96,7 @@ class Proxy:
     pins: PinStore
     rules: tuple[McpRule, ...] = ()
     #: Called with what happened when a server is suspended (sent on to the service).
-    alert: Callable[[str, dict[str, Any]], None] = lambda _why, _data: None
+    alert: Callable[[str, dict[str, Any]], None] = field(default=_tell_nobody)
     #: The client's requests waiting for the server's answer: id -> method.
     pending: dict[str, str] = field(default_factory=dict)
     protocol: str = ""
