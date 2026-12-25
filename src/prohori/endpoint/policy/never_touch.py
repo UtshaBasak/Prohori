@@ -6,12 +6,13 @@ The list is part of the code, not of the policy file, so no policy can shrink it
 on it when any of its identities says so: its name, the file name of its executable, process
 id 0 or 4, or an executable under Prohori's own install folder.
 
-Matching by name is deliberately cautious: a program that copies a protected name (an
-``svchost.exe`` in a user folder) is also left alone by the response engine. It still raises
-its alerts; catching such look-alikes is the detection rules' job (step 63). The opposite
-mistake, suspending the real ``lsass.exe`` because its path looked odd, could break Windows.
+A name counts where Windows keeps such a program, and where the place is not known. A
+``svchost.exe`` in a user's folder is no part of Windows: up to 1.11 it was left alone like the
+real one, so whoever took such a name could not be held. The real ``lsass.exe`` is protected twice,
+by its name and by its place.
 """
 
+import os
 import re
 from collections.abc import Mapping
 
@@ -70,10 +71,17 @@ HOLDABLE_IN_WINDOWS: frozenset[str] = frozenset(
         "ping", "tracert", "arp", "ipconfig", "whoami", "systeminfo", "tasklist", "cmdkey",
     }
 )  # fmt: skip
-#: Windows' own folder, without the places in it where any program may put files.
-WINDOWS_DIR = re.compile(
-    r"[a-z]:\\windows\\(?!(?:temp|tasks|debug|tracing|system32\\tasks|system32\\spool\\drivers\\color)\\)"
+#: The drive Windows is on; any where that is not known (tests, another system). On another drive a
+#: user may make a folder called Windows.
+_DRIVE = re.escape(os.environ.get("SYSTEMDRIVE", "").casefold()) if os.name == "nt" else ""
+#: Places in Windows' own folder where any program may put files.
+_OPEN_TO_ALL = (
+    r"temp|tasks|debug|tracing|registration\\crmlog"
+    r"|sys(?:tem32|wow64)\\(?:tasks|com\\dmp|fxstmp|spool\\(?:drivers\\color|printers|servers)"
+    r"|microsoft\\crypto\\rsa\\machinekeys)"
 )
+#: Windows' own folder, without those.
+WINDOWS_DIR = re.compile(rf"{_DRIVE or '[a-z]:'}\\windows\\(?!(?:{_OPEN_TO_ALL})\\)")
 
 #: What a Linux PC needs to keep running, to show its desktop and to let its user in. On Linux a
 #: program can give itself any name, so these count only for a file in :data:`LINUX_SYSTEM_DIRS`,
@@ -105,6 +113,21 @@ PROHORI_INSTALL_DIR = "c:\\program files\\prohori\\"
 PROCESS_FIELDS = ("process.name", "process.executable", "process.pid")
 
 
+#: Where Microsoft Defender and Windows Security lie.
+_SECURITY_DIRS = re.compile(
+    r"[a-z]:\\(?:program files(?: \(x86\))?\\windows (?:defender|security)"
+    r"|programdata\\microsoft\\windows (?:defender|security health))\\"
+)
+
+
+def _elsewhere(executable: str) -> bool:
+    """Whether a program certainly lies in a place where Windows keeps none of its own."""
+    path = _path_key(executable)
+    if re.match(r"[a-z]:\\", path) is None or "\\..\\" in path:
+        return False  # no place, or one written in another way: the name counts
+    return not (WINDOWS_DIR.match(path) or _SECURITY_DIRS.match(path))
+
+
 def _path_key(value: str) -> str:
     text = value.strip().replace("/", "\\").casefold()
     for prefix in ("\\\\?\\", "\\??\\", "\\\\.\\"):
@@ -131,7 +154,7 @@ def never_touch_reason(entities: Mapping[str, str]) -> str | None:
         value = entities.get(field)
         if not value:
             continue
-        if process_key(value) in NEVER_TOUCH_NAMES:
+        if process_key(value) in NEVER_TOUCH_NAMES and not _elsewhere(executable):
             return f"{field} '{value}' is on the built-in never-touch list"
         if (
             field == "process.executable"

@@ -6528,3 +6528,24 @@ alert never waits for its record.
 
 **Left out.** Not read in either round: the wording of `help-me` and `check-pc`, and the LLM analyst. Both rounds were automated reviews with every finding
 checked by hand or by a test; no outside expert has looked at Prohori. An end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.
+
+## ADR-0190: What Prohori must not do to an honest PC (step 96, part E)
+
+**Context.** An hour of ordinary work at the level `protect` lost GitHub's machine three times. A rule had taken the lookups of Sysmon for those of malware, and Sysmon was frozen. Every program that starts waits for Sysmon's driver, and
+that waits for its service, so nothing started any more, not even what would have let it go. The rule was wrong, but rules will be wrong again. The never-touch list was a list of names, and Sysmon was not on it. The same list had the
+opposite fault: it protected a program by its name wherever it lay, so malware only had to be called like a part of Windows.
+
+**Decision.**
+
+- **The list is turned round for Windows' own folder.** Nothing there is held, except programs that run what somebody else wrote and the tools for administration that attackers use. Folders in it that any program may write to do not count.
+- **A name protects only where Windows keeps such a program,** or where the place is not known.
+- **Every freeze is tried out:** a program that does nothing is started and has to end within eight seconds, on a thread of its own, since a start that waits for a driver never returns. If it does not, the freeze is taken back at once,
+  written down as failed, and that program is refused from then on. This needs no knowledge of what a PC waits for.
+- **A signed program started by Windows as a service is asked about,** never frozen by itself: other security programs, backups and VPNs have drivers that wait for them too.
+- **Many deleted documents hold only the program that deletes,** not the scripts above it: a clean-up does the same.
+
+**Consequences.** Malware that works inside a program of Windows, or has got itself a valid signature and a service, is told and asked about, but not stopped by itself. A PC so busy that a small program needs more than eight seconds to
+start lets go of a program that should have been held; the alert stays. Each freeze starts one more program.
+
+**How it was tested.** On the made-up PC with a program everything waits for; the start of a program and its time limit for real; an hour of ordinary work at the level `protect` with a stand-in for the person at the PC
+([AS_INSTALLED.md](AS_INSTALLED.md#ordinary-work)).
