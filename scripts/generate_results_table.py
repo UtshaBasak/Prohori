@@ -1305,10 +1305,13 @@ def render_file_check(results: dict[str, Any] | None) -> str:
     if results is None:
         return "No results of the file check yet."
     missed = ", ".join(f"`{name}`" for name in results["missed"]) or "none"
+    intro = (
+        "Generated from `results/file_check.json` by `scripts/evaluate_files.py`, over the "
+        "made-up files in `tests/unit/endpoint/file_samples.py`. Do not edit by hand."
+    )
     return "\n".join(
         [
-            "Generated from `results/file_check.json` by `scripts/evaluate_files.py`, over the "
-            "made-up files in `tests/unit/endpoint/file_samples.py`. Do not edit by hand.",
+            intro,
             "",
             "| Bad files | of those told | Honest files | of those told | Missed |",
             "|---:|---:|---:|---:|---|",
