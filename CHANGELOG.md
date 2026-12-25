@@ -30,7 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The guard could be kept busy until the agent went on without it.** A patch with some ten thousand blanks in a file name, or a Cline edit made of separators, took it seconds, growing with the square of the length; agents
   wait 30 seconds. Both now take milliseconds. A command line with more than 2,000 commands is judged up to there, and you are asked about the rest. The same kind of slow pattern is gone from the story analyst, runbooks and the
   masking of mail addresses.
-- **A review of the code since 1.5.0** by three readers who had not written it (ADR-0189). What they found is fixed, each with a test:
+- **A security review of the code written since 1.5.0,** area by area (ADR-0189). What it found is fixed, each with a test:
   - the guard: nothing in the project folder stands in for the guard, git or a server any more; Claude Code's `Monitor` tool is checked; an alias in the same line hides nothing; a patch or command that cannot be read is refused;
     a record that fails never softens an answer. **Print `prohori guard hook-config` again**, and wrap MCP servers again: the commands changed;
   - the MCP proxy: answers are known by their id whatever its type, a list without end lets no tool change, and keys are found however deep they lie;
