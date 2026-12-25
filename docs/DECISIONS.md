@@ -6526,5 +6526,5 @@ log, every watcher of the service and the changes in the log parsers. It found m
 open. So one more rule: **nothing a user's program does may end a part of the service that others depend on.** Each part of its loop fails by itself, a record that does not fit is split or shortened, and an
 alert never waits for its record.
 
-**Left out.** Not read a second time: the text of `help-me` and `check-pc`, the LLM analyst, and the readers of downloaded blocklists beyond their limits. Both rounds were automated reviews with every finding
+**Left out.** Not read in either round: the wording of `help-me` and `check-pc`, and the LLM analyst. Both rounds were automated reviews with every finding
 checked by hand or by a test; no outside expert has looked at Prohori. An end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.
