@@ -312,6 +312,8 @@ def test_the_logs_are_read_as_check_pc_does(monkeypatch: pytest.MonkeyPatch) -> 
     from prohori.endpoint.lookback.places import Places
     from tests.unit.endpoint.test_lookback_logs import FakeHistory
 
+    monkeypatch.setattr(check_pc, "on_linux", lambda: False)
+    monkeypatch.setattr(team_cli, "on_mac", lambda: False)
     monkeypatch.setattr(check_pc, "open_history", FakeHistory)
     places = Places(remote_desktop=True, not_read={"scheduled tasks": "access is denied"})
     monkeypatch.setattr(check_pc, "read_places", lambda: places)
@@ -322,3 +324,32 @@ def test_the_logs_are_read_as_check_pc_does(monkeypatch: pytest.MonkeyPatch) -> 
     assert found.host
     assert found.logs
     assert found.events == []
+
+
+def test_a_linux_pc_and_a_mac_are_read_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    from prohori.cli import check_pc
+    from prohori.endpoint.lookback import linux, macos
+    from prohori.endpoint.lookback.logs import Coverage, Report, System
+    from prohori.endpoint.lookback.places import Places
+    from prohori.endpoint.lookback.places_linux import Tree
+    from prohori.endpoint.sensors.hub import ChannelState
+
+    places = Places(not_read={"/var/spool/cron/crontabs": "needs root"})
+    journal = Coverage("journal", "x", ChannelState.DENIED)
+
+    def back(_rules: object, now: datetime, days: int) -> Report:
+        since = now - timedelta(days=days)
+        return Report(since, now, coverage=[journal], system=System.LINUX)
+
+    monkeypatch.setattr(linux, "look_back", back)
+    monkeypatch.setattr(linux, "read_places", lambda: (places, Tree()))
+    monkeypatch.setattr(check_pc, "on_linux", lambda: True)
+    assert [log["log"] for log in team_cli.read_records(3).logs] == ["journal", linux.CRON]
+
+    monkeypatch.setattr(check_pc, "on_linux", lambda: False)
+    monkeypatch.setattr(team_cli, "on_mac", lambda: True)
+    seen = Coverage(macos.NAME, "x", ChannelState.READING, None, 0)
+    monkeypatch.setattr(macos, "read_log", lambda _since, _run: (seen, []))
+    assert [(log["log"], log["read"]) for log in team_cli.read_records(3).logs] == [
+        (macos.NAME, True)
+    ]

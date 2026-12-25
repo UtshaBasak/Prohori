@@ -1,6 +1,6 @@
 # Several PCs without a server
 
-For a small office or a family with a few Windows PCs and nobody who runs a security server. Each PC writes a sealed file with its
+For a small office or a family with a few PCs (Windows, Linux or Mac) and nobody who runs a security server. Each PC writes a sealed file with its
 security records; one laptop reads all of them and finds what belongs together. Files travel on a USB stick or through a shared
 folder. Prohori sends nothing.
 
@@ -32,6 +32,12 @@ You need Prohori with the `team` extra on each PC, for the encryption: `pip inst
    prohori team collect --key E:\team.key --name reception -o E:\reception.prohori
    ```
 
+   On Linux run it with `sudo` to read everything. On a Mac use an account that may administer it:
+
+   ```bash
+   sudo /opt/prohori/bin/prohori team collect --key /media/stick/team.key --name server -o server.prohori
+   ```
+
 3. **On the laptop,** put the files together:
 
    ```powershell
@@ -53,8 +59,8 @@ Once a week is a good rhythm. Two bundles of one PC may overlap; an event counts
 
 | Part | Content |
 | ---- | ------- |
-| `events.jsonl` | Sign-ins, new services and accounts, cleared logs, what Defender found, and with Sysmon programs and connections |
-| `findings.json` | What `prohori check-pc` says about this PC from its logs |
+| `events.jsonl` | On Windows: sign-ins, new services and accounts, cleared logs, what Defender found, and with Sysmon programs and connections. On Linux and a Mac: sign-ins over SSH and uses of `sudo` |
+| `findings.json` | What `prohori check-pc` says about this PC; for a Mac only what its log shows |
 | `manifest.json` | The PC's name for the report, the days, which logs were read, and the hash of the other parts |
 
 **Replaced by code words:** names of accounts, their numbers in Windows (SID), names of PCs, email addresses and account names in
@@ -75,7 +81,8 @@ folder is called.
 
 ## Limitations
 
-- **Windows only,** and only what Windows still keeps: a busy security log holds a few days.
+- **Only what the system still keeps:** a busy security log of Windows holds a few days, and macOS keeps such entries for some days to weeks.
+- **Linux and Mac tell less** (new in v1.11.0): no programs and no connections. On a Mac some names are hidden by the system, and what starts by itself is not looked at.
 - **The clocks are taken as they are.** PCs whose clocks differ by minutes can hide what belongs together.
 - **An account's name is replaced wherever it stands alone.** If an account is called like a program or folder, that word is
   replaced there as well, and a rule may miss it.
