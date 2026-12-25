@@ -9,8 +9,8 @@ targets, the policy file and how to recover.
 > **Status: v1.11.0.** The service watches live Windows
 > events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
 > checkup; the response engine acts only under a policy you write. The
-> [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Later
-> defenses arrive in v1.12.0 and v2.0.0 ([roadmap](../README.md#roadmap)).
+> [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Version
+> 1.12.0 (coming) is about proof and testing; v2.0.0 adds the end products ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -195,6 +195,9 @@ Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`,
 | 1.00 ms | 1.45 ms | 3.06 ms | 10.72 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
+This is measured on `FakeOS`, so it leaves out reading events from Windows; the
+[live drills](#measured-from-start-to-finish-live-drills) measure the whole chain on a real machine.
+
 ### Measured from start to finish: live drills
 
 GitHub's Windows runners play harmless versions of attacks against the installed service, with every change to Prohori's endpoint code
@@ -242,9 +245,6 @@ Generated from `results/live_drills.json` by `scripts/live_drills.py`: 8 runs of
   5 minutes, so there it can take that long.
 - **The rewritten folder** was missed twice in about 14 runs before the fix of the reused process numbers (1.6.0), and never since.
 - **What has no row** was not measured: network changes such as another router, a weaker Wi-Fi, a real new keyboard, firmware.
-
-This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills above
-measure the whole chain on a real machine.
 
 ## How it fits together
 
@@ -765,8 +765,8 @@ logons are refused, and so are clients on other machines.
 
 **Its own Python.** The service is frozen with PyInstaller into one folder,
 `prohori-service.exe` and its libraries, built by GitHub Actions (`scripts/build_service.py`).
-Builds of `main` carry a signed provenance record (`gh attestation verify`); releases will carry
-the build from v1.3.0. It never runs a Python installed for your user or a
+Builds of `main` carry a signed provenance record (`gh attestation verify`); releases attach the
+build as `prohori-service-windows-x64.zip`. It never runs a Python installed for your user or a
 development `.venv`, and it ignores `PYTHONPATH`, `PYTHONHOME` and `sitecustomize.py`.
 
 **Folders.**
@@ -1081,7 +1081,7 @@ first. Then the service:
 never set to 0. Only fixes that an undo truly reverses are offered: LSA protection is turned on
 without its firmware lock; SMBv1 and PowerShell 2.0 are disabled, never removed; attack surface
 reduction rules are added and removed one by one, so your other rules stay. Tamper Protection,
-Smart App Control, Secure Boot, the TPM, Kernel DMA protection, drive encryption, encrypted DNS
+Smart App Control, Secure Boot, the TPM, Kernel DMA protection, drive encryption
 and Windows Update stay advice only. A fix is refused where it does not apply (attack surface
 reduction rules and Remote Desktop on Home, LSA protection before Windows 11 22H2) or a Group
 Policy controls the setting, and turning Remote Desktop off from a Remote Desktop session needs
@@ -1281,7 +1281,7 @@ Not covered yet: none of these hooks has run inside a real session of the agent 
 tests use payloads written from the documentation); Cline's command-line hooks (`tool_call`),
 Cursor's MCP calls and Gemini CLI's `read_many_files` and `list_directory` are not checked; and
 Cursor's command-line agent with `--force` runs a call its hook asks about. An agent with no
-hook at all is covered by the process sensors in a later step.
+hook at all is covered only by the service, which follows the process tree of each agent it knows.
 
 ### What it checks
 
@@ -3754,9 +3754,9 @@ What is read (ADR-0148), as root and without changing a setting:
 
 - **Program starts,** from the kernel itself, with command line and parent. Programs that end within a moment are missed.
 - **Sign-ins and `sudo`,** from the systemd journal. Entries that anybody could have written under a false name do not count.
-- **What starts by itself, keys and accounts,** compared every half hour: see [below](#what-starts-by-itself-on-linux).
-- **Changes to documents,** from the kernel: see [below](#decoys-and-the-ransomware-shield-on-linux).
-- **Connections and names,** from the kernel and `systemd-resolved`: see [below](#who-connects-to-whom-on-linux).
+- **What starts by itself, keys and accounts,** compared every half hour: see [above](#what-starts-by-itself-on-linux).
+- **Changes to documents,** from the kernel: see [above](#decoys-and-the-ransomware-shield-on-linux).
+- **Connections and names,** from the kernel and `systemd-resolved`: see [above](#who-connects-to-whom-on-linux).
 
 The rules for Linux are PRH-LNX-001 to PRH-LNX-011 ([RULES.md](RULES.md)): shells started by servers or tied to a network, scripts run straight
 from the internet, programs in hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, the
@@ -3883,7 +3883,8 @@ Before you install the service or turn on `enforce`, create a System Restore poi
   dropped: the firewall does not filter loopback, and the tests do not use the network.
   Isolation is checked by adding its rule disabled, since enabling it would cut the test machine
   off.
-- A restored `Run` value is written back as a plain string (`REG_SZ`), whatever its type was.
+- `prohori respond undo` puts a start-up value back with its type. The recovery script restores text and numbers; a list
+  of texts would come back as one text.
 - Locking the screen from the service starts `rundll32 user32.dll,LockWorkStation` in the
   session of whoever is signed in at the PC's own screen; a Remote Desktop session is not
   locked, and with no one at the screen the action fails. This is tested with stand-ins, not on
@@ -3891,12 +3892,11 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 - A local program allowed to connect can hold the service's few pipe connections open for up to
   five seconds each; it slows other clients down but cannot make the service act.
 - `disable_persistence` does not stop a program that runs already, and leaves WMI subscriptions alone.
-- Questions (`ask`) are kept in memory, so a restart of the service drops them, and no window shows them yet.
+- Questions (`ask`) are kept in memory, so a restart of the service drops them.
 - Prohori's containment reacts after an event, not before it; up-front blocking comes from the
   Windows features it turns on.
 - The never-touch list matches by name, so malware that copies a protected name is left alone
   by the response engine (it still raises alerts).
-- Quotas are checked but not used until their feature arrives.
 - An attacker with administrator rights can stop Prohori; the audit log makes that visible but
   does not prevent it.
 - Run from an ordinary prompt, `prohori checkup` needs an administrator prompt to read a few

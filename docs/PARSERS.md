@@ -758,7 +758,7 @@ test checks this on the samples.
 | `_HOSTNAME` | `host` |
 | `MESSAGE` | the message; journalctl writes a message that is not valid UTF-8 as a list of byte values, which is decoded with replacement characters |
 
-Entries of other programs are counted as skipped. The Linux sensors of a later step read the
+Entries of other programs are counted as skipped. The Linux service reads the
 journal live with the same mapping.
 
 ## Testing and fuzzing

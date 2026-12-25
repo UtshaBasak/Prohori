@@ -24,7 +24,8 @@
 | [ORCHESTRATION.md](ORCHESTRATION.md) | The Airflow jobs: backfill, data quality, nightly evaluation, digest, enrichment refresh |
 | [LLM_ANALYST.md](LLM_ANALYST.md) | `prohori explain` and `ask`: what is sent, redaction, sources, injection defences, evaluation |
 | [PERFORMANCE.md](PERFORMANCE.md) | Throughput and peak memory on logs of a million lines |
-| [ENDPOINT.md](ENDPOINT.md) | Endpoint defense (planned): threats covered, safety rules, speed targets, the policy file, `prohori policy`, recovery |
+| [AS_INSTALLED.md](AS_INSTALLED.md) | Every command tried as a user installs it, ordinary work under protection, and what was not tried |
+| [ENDPOINT.md](ENDPOINT.md) | Endpoint defense: threats covered, safety rules, speed targets, the policy file, `prohori policy`, recovery |
 | [TEAM.md](TEAM.md) | Several PCs without a server: `prohori team`, what a bundle holds, how to keep it safe |
 | [AGENT_BENCHMARK.md](AGENT_BENCHMARK.md) | The AI-agent guard measured: attacks stopped and missed, questions on ordinary work |
 | [SUPPLY_CHAIN.md](SUPPLY_CHAIN.md) | `prohori pkg` and `prohori model scan`: package names that imitate others, registry checks, lockfiles, model files that run code |
