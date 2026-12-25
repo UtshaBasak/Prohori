@@ -142,7 +142,7 @@ def test_files_a_folder_command_would_replace_are_kept_first(tmp_path: Path) -> 
     assert kept("prohori team report a b -o out") == ["out/INC-1.html", "out/summary.md"]
     assert kept("prohori rules import-sigma x --force -o out") == ["out/rule.yml"]
     assert kept("prohori rules list") == []
-    refused = check_command("prohori triage a.log -o /c/Windows/x", Shell.BASH, env)
+    refused = check_command("prohori triage a.log -o /c/Windows/x", Shell.BASH, ENV)
     assert refused.verdict is Verdict.DENY
 
 
