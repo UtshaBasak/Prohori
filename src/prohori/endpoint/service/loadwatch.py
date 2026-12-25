@@ -45,9 +45,10 @@ RUNNERS = frozenset(
         "installutil.exe",
     }
 )
-#: The same, but tools written for them list processes all day with these rights.
+#: The same, but tools written for them list processes all day with these rights (measured with
+#: ``psutil``). A script that only asks for them is missed; one that asks for all rights is not.
 LANGUAGES = frozenset({"python.exe", "pythonw.exe", "node.exe"})
-LISTING = frozenset({0x410, 0x1410})
+LISTING = frozenset({0x410, 0x1010, 0x1410})
 #: ``PROCESS_VM_READ``.
 MAY_READ = 0x10
 #: The same program and library, or browser, are told again after this long.

@@ -343,7 +343,8 @@ but the driver rule name their process. They are `experimental`: their false ala
 - **PRH-INJ-002** is about names. On one developer's PC, of 1,937 libraries beside programs in open folders 143 had the name of a library of Windows; 5 of those were
   not signed, all `vulkan-1.dll`, which is left out. A library with a name of its own beside an honest program is not told, nor one outside `C:\Users`,
   `C:\ProgramData` and the folders for temporary files, such as a mod in `D:\Games`.
-- **PRH-SPY-006** leaves out signed programs, and Python and Node when they only list processes. That a program could read does not prove that it did.
+- **PRH-SPY-006** leaves out signed programs, and Python and Node with the rights that lists of processes take, which include reading. So a script in these languages that asks for no more is
+  missed. That a program could read does not prove that it did.
 - **PRH-INJ-001** leaves out Windows' own programs, Defender and a program's own processes. Reading the memory of a
   browser is not logged: browsers and their helpers do it all day.
 - **What they miss:** injection without a new thread, and holes that never start a program.
