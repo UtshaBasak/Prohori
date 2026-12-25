@@ -126,6 +126,7 @@ class FakeOS:
         self._processes: dict[int, ProcessEntry] = {}
         self._use: dict[ProcessRef, tuple[float, int]] = {}
         self._protected: set[int] = set()
+        self._held: dict[ProcessRef, int] = {}
         self._free_pids: deque[int] = deque()
         self._next_pid = FIRST_PID
         self._files: dict[str, FakeFile] = {}
@@ -205,7 +206,10 @@ class FakeOS:
         if ref.pid in self._protected:
             msg = f"Windows protects {entry.name} ({ref.pid}); access is denied"
             raise NotPermittedError(msg)
-        self._processes[ref.pid] = replace(entry, suspended=suspended)
+        # As Windows does it: suspended twice, it has to be resumed twice.
+        count = self._held.get(ref, 0) + (1 if suspended else -1)
+        self._held[ref] = max(0, count)
+        self._processes[ref.pid] = replace(entry, suspended=self._held[ref] > 0)
 
     def resource_use(self) -> list[ResourceUse]:
         self._record("resource_use")

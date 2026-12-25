@@ -96,17 +96,21 @@ class Runner(Protocol):
 
 def run_command(args: list[str], *, stdin: str | None = None) -> Completed:
     """Run a program with an argument list (never a shell) and capture its output."""
-    done = subprocess.run(  # noqa: S603 - fixed executables, argument list
-        args,
-        input=stdin if stdin is not None else "",
-        env={"LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"},
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=COMMAND_TIMEOUT,
-        check=False,
-    )
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed executables, argument list
+            args,
+            input=stdin if stdin is not None else "",
+            env={"LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"},
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=COMMAND_TIMEOUT,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        msg = f"{Path(args[0]).name} did not answer within {COMMAND_TIMEOUT:g} s"
+        raise OSActionError(msg) from None
     return Completed(done.returncode, done.stdout, done.stderr)
 
 

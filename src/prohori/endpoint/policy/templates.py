@@ -83,9 +83,34 @@ BOOKS: tuple[Book, ...] = (
         ("PRH-RANSOM-003",),
         (_FREEZE,),
     ),
+    # The name of a pool in a mail's picture is enough for this one, so it only costs time.
+    Book(
+        "miners",
+        "programs that dig for digital money",
+        ("PRH-C2-002",),
+        (Action.LOWER_PRIORITY,),
+        ttl="1h",
+    ),
+    # Programs of the user can write into the downloaded lists.
+    Book(
+        "listed",
+        "programs that reach an address on a list",
+        ("PRH-C2-005",),
+        (_FREEZE, _OFFLINE),
+        mode=Mode.ASK,
+        ttl="1h",
+    ),
+    # Frozen, it would make every key wait: Windows asks it first.
+    Book(
+        "follows-the-keyboard",
+        "programs that follow what you type",
+        ("PRH-SPY-007",),
+        (_OFFLINE,),
+        ttl="1h",
+    ),
     Book(
         "takes-orders",
-        "programs that report to a stranger, and miners",
+        "programs that report to a stranger",
         ("PRH-C2-*",),
         (_FREEZE, _OFFLINE),
         severity=">=high",
@@ -94,14 +119,21 @@ BOOKS: tuple[Book, ...] = (
     Book(
         "spreads",
         "a program that tries other computers",
-        ("PRH-SPREAD-001", "PRH-SPREAD-002", "PRH-SPREAD-007"),
+        ("PRH-SPREAD-001", "PRH-SPREAD-007"),
         (_FREEZE, _OFFLINE),
         ttl="1h",
+    ),
+    # FTP clients and tools for administration do that too: off the network, but not frozen.
+    Book(
+        "tries-many-doors",
+        "a program that tries one door of a computer after the other",
+        ("PRH-SPREAD-002",),
+        (_OFFLINE,),
     ),
     Book(
         "spies",
         "programs that read saved or false passwords, or listen",
-        ("PRH-SPY-001", "PRH-SPY-003", "PRH-SPY-005", "PRH-SPY-006", "PRH-SPY-007"),
+        ("PRH-SPY-001", "PRH-SPY-003", "PRH-SPY-005", "PRH-SPY-006"),
         (_FREEZE, _OFFLINE),
         ttl="1h",
     ),
@@ -160,7 +192,13 @@ BOOKS: tuple[Book, ...] = (
     Book(
         "unsure",
         "what honest programs do as well",
-        ("PRH-EXEC-*", "PRH-SPREAD-003", "PRH-C2-*", "PRH-SPY-002", "PRH-LNX-*"),
+        (
+            "PRH-EXEC-*",
+            "PRH-SPREAD-003",
+            "PRH-C2-*",
+            "PRH-SPY-002",
+            "PRH-LNX-*",
+        ),
         (_FREEZE,),
         severity=">=medium",
         mode=Mode.ASK,

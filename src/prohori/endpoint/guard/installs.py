@@ -298,9 +298,28 @@ _READERS: dict[str, Callable[[str, list[str]], list[Install]]] = {
 }
 
 
+_PY_VALUES = frozenset({"-X", "-W", "--check-hash-based-pycs"})
+
+
+def _module(args: list[str]) -> tuple[str, list[str]] | None:
+    """``pip`` or ``pipx`` started through Python, whatever options stand before ``-m``."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        found = re.fullmatch(r"-[A-Za-z]*?m(.*)", args[i])
+        if found is not None and not args[i].startswith("--"):
+            rest = [found[1], *args[i + 1 :]] if found[1] else args[i + 1 :]
+            return (rest[0], rest[1:]) if rest[:1] in (["pip"], ["pipx"]) else None
+        i += 2 if args[i] in _PY_VALUES else 1
+    return None
+
+
 def installs(name: str, args: list[str]) -> list[Install]:
     """The packages ``name`` with ``args`` would fetch from a public registry."""
-    if re.fullmatch(r"py(?:thon[\d.]*w?)?", name) and args[:2] in (["-m", "pip"], ["-m", "pipx"]):
-        name, args = args[1], args[2:]
+    if re.fullmatch(r"py(?:thon[\d.]*w?)?", name):
+        name, args = _module(args) or (name, args)
+    if name == "corepack" and args:
+        name, args = args[0].partition("@")[0], args[1:]
+    if re.fullmatch(r"pip[\d.]+", name):
+        name = "pip"
     reader = _READERS.get(name)
     return list(dict.fromkeys(reader(name, args))) if reader is not None else []

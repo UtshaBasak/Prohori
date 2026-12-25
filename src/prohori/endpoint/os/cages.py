@@ -30,7 +30,9 @@ PREFIX = "prohori-"
 SHARED = re.compile(
     r"^/(?:usr/)?(?:local/)?s?bin/"
     r"(?:python[\d.]*|perl[\d.]*|ruby[\d.]*|node|nodejs|php[\d.]*|(?:ba|da|z|k|fi|tc)?sh|busybox"
-    r"|env|java|systemd[\w-]*|dbus-[\w-]+|sudo|su)$"
+    r"|env|java|systemd[\w-]*|dbus-[\w-]+|sudo|su"
+    r"|dnsmasq|unbound|named|stubby|dnscrypt-proxy|pihole-ftl)$",
+    re.IGNORECASE,
 )
 MAX_CONNECTIONS = 500
 

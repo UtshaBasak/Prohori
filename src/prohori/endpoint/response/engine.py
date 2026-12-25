@@ -22,6 +22,7 @@
   :attr:`ResponseEngine.journal_problems` says why.
 """
 
+import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -29,12 +30,14 @@ from enum import StrEnum
 from typing import Any
 
 from prohori.endpoint.attribution import ROOT_FIELD, Attribution
-from prohori.endpoint.audit import AuditLog, read_records, verify
+from prohori.endpoint.audit import AuditError, AuditLog, read_records, verify
 from prohori.endpoint.os import OperatingSystem, OSActionError
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.pathstyle import path_key
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy, Target
+from prohori.endpoint.policy.never_touch import runs_what_others_wrote
+from prohori.endpoint.policy.templates import level_of
 from prohori.endpoint.response.actions import (
     CONTAINMENT,
     DEFAULT_QUARANTINE_DIR,
@@ -43,6 +46,7 @@ from prohori.endpoint.response.actions import (
     TIMED,
     UNDO,
     Context,
+    frozen_refs,
 )
 from prohori.endpoint.response.journal import (
     ActionRecord,
@@ -66,6 +70,12 @@ DEFAULT_TTL = timedelta(minutes=15)
 FREEZES = frozenset(
     {Action.SUSPEND_PROCESS, Action.SUSPEND_PROCESS_TREE, Action.SUSPEND_AGENT_TREE}
 )
+#: Actions that keep a program from working.
+HOLDS = frozenset(
+    {Action.SUSPEND_PROCESS, Action.SUSPEND_PROCESS_TREE, Action.BLOCK_PROCESS_NETWORK}
+)
+#: Signs that are enough also against a signed program.
+SURE = frozenset({"PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-005", "PRH-STORY-001"})
 #: Seconds in which a small program has to start and end after a freeze. It takes a tenth of one.
 WELL_WITHIN = 8.0
 STANDS_STILL = "the PC stood still after it, so it was let go again at once"
@@ -158,6 +168,11 @@ class Breaker:
         self.times.append(now)
         return True
 
+    def take_back(self) -> None:
+        """The last one admitted was not carried out."""
+        if self.times:
+            self.times.pop()
+
 
 class ResponseEngine:
     """Carries out decisions on ``machine`` and records everything in ``audit``."""
@@ -187,6 +202,8 @@ class ResponseEngine:
         self.signature = signature
         #: Programs the PC turned out to wait for, as :func:`path_key` writes them.
         self.waited_for: set[str] = set()
+        #: What the user let go: rule, process number and start.
+        self._let_go: set[tuple[str, str, str]] = set()
         #: (action, agent tree) -> (journal id, files the tree had deleted then)
         self._agent_done: dict[tuple[Action, str], tuple[str, int]] = {}
         #: The alert each tree's files were put back for, to put back late deletes too.
@@ -218,7 +235,7 @@ class ResponseEngine:
             if (
                 decision.outcome is Outcome.ASK
                 or self.breaker.tripped
-                or (action in FREEZES and self._serves_the_pc(alert))
+                or (action in HOLDS and (self._was_let_go(alert) or self._vouched_for(alert)))
             ):
                 results.append(self._propose(alert, action, ttl))
                 continue
@@ -227,26 +244,43 @@ class ResponseEngine:
                 results.append(self._propose(alert, action, ttl))
                 continue
             result = self._execute(alert, action, ttl, approved=False)
+            if result.status in (Status.REFUSED, Status.SKIPPED):
+                # Nothing was done. If that counted, programs that end at once could use up the
+                # limit, and with it switch Prohori's own answers off.
+                self.breaker.take_back()
             self._note_agent_action(alert, action, result, ttl)
             results.append(result)
         return Handled(tuple(results), tuple(raised))
 
-    def _serves_the_pc(self, alert: Alert) -> bool:
-        """Whether the program runs as a service of Windows and somebody vouches for it: another
-        antivirus, a backup, a VPN. Much may wait for one, so the user is asked first."""
+    def _was_let_go(self, alert: Alert) -> bool:
+        """The user already let this very process go after the same rule: holding it again at its
+        next event would be a fight against the user. Another start is judged anew."""
+        pid = alert.entities.get("process.pid", "").strip()
+        if not any((rule, number) == (alert.detector_id, pid) for rule, number, _ in self._let_go):
+            return False
+        entry = self.machine.process(int(pid))
+        return entry is not None and (
+            (alert.detector_id, pid, entry.ref.started.isoformat()) in self._let_go
+        )
+
+    def _vouched_for(self, alert: Alert) -> bool:
+        """Whether the user is asked first, because somebody vouches for the program with a
+        signature. Always for a service of Windows (another antivirus, a backup, a VPN: much may
+        wait for one). Under the ready-made levels for every other program too, unless it runs
+        what somebody else wrote or the signs are of the few that no honest program gives."""
         pid = alert.entities.get("process.pid", "").strip()
         if self.signature is None or not pid.isdigit():
             return False
         try:
             entry = self.machine.process(int(pid))
             above = self.machine.process(entry.parent_pid or 0) if entry is not None else None
-            return (
-                entry is not None
-                and above is not None
-                and entry.executable is not None
-                and above.name.casefold() == "services.exe"
-                and self.signature(entry.executable) is Signature.VALID
-            )
+            if entry is None or entry.executable is None:
+                return False
+            service = above is not None and above.name.casefold() == "services.exe"
+            sure = alert.detector_id in SURE or level_of(self.context.policy) is None
+            if not service and (sure or runs_what_others_wrote(entry.executable)):
+                return False
+            return self.signature(entry.executable) is Signature.VALID
         except (OSError, OSActionError):
             return False
 
@@ -284,8 +318,14 @@ class ResponseEngine:
         suspended, so holding it twice would keep it frozen after the user's undo."""
         if undo is None or undo.get("kind") != "resume":
             return None
+        wanted = (undo.get("pid"), undo.get("started"))
         for record in self.in_effect():
-            if record.undo == undo:
+            held = record.undo or {}
+            if held == undo:
+                return record.id
+            if held.get("kind") == "resume_tree" and any(
+                (p.get("pid"), p.get("started")) == wanted for p in frozen_refs(self.context, held)
+            ):
                 return record.id
         return None
 
@@ -509,17 +549,58 @@ class ResponseEngine:
             record.state = State.FAILED
             return UndoResult(record, ok=True, detail="nothing to undo")
         base = {"id": action_id, "reason": reason.value}
-        self.audit.append("undo", base | {"phase": Phase.INTENT.value})
+        self._note_undo(base | {"phase": Phase.INTENT.value})
         try:
             detail = UNDO[str(record.undo["kind"])](self.context, record.undo)
-        except (OSActionError, RefusedError) as error:
-            self.audit.append("undo", base | {"phase": Phase.FAILED.value, "error": str(error)})
+        except Exception as error:  # the others in effect must not wait for this one
+            self._note_undo(base | {"phase": Phase.FAILED.value, "error": str(error)[:500]})
             record.error = str(error)
-            return UndoResult(record, ok=False, detail=str(error))
-        self.audit.append("undo", base | {"phase": Phase.DONE.value, "detail": detail})
+            return UndoResult(record, ok=False, detail=str(error) or type(error).__name__)
+        self._note_undo(base | {"phase": Phase.DONE.value, "detail": detail})
         record.state = State.UNDONE
         record.error = None
+        if reason in (UndoReason.USER, UndoReason.RELEASE):
+            for held in (record.undo, *record.undo.get("processes", ())):
+                if "pid" in held:
+                    self._let_go.add((record.rule, str(held["pid"]), str(held["started"])))
         return UndoResult(record, ok=True, detail=detail)
+
+    def _note_undo(self, data: dict[str, Any]) -> None:
+        """The way back must work when nothing can be written any more, as on a full disk."""
+        with contextlib.suppress(OSError, AuditError):
+            self.audit.append("undo", data)
+
+    def sweep(self, *, every: bool = False) -> int:
+        """Remove Prohori's own firewall rules whose time is over, or ``every`` one, from what the
+        rules say of themselves. The journal may be lost or not to be trusted, and a block without
+        an end would cut a program or the whole PC off for ever."""
+        now = self.machine.now()
+        kept = {
+            str(name)
+            for record in self.in_effect()
+            if record.undo and record.undo.get("kind") == "firewall"
+            for name in record.undo.get("rules", ())
+        }
+        removed = 0
+        for rule in self.machine.firewall_rules():
+            if every or (rule.expires <= now and rule.name not in kept):
+                self.machine.remove_firewall_rule(rule.name)
+                removed += 1
+        return removed
+
+    def _swept(self) -> list[UndoResult]:
+        """After a release nothing of Prohori may block anything, whatever the journal knows."""
+        record = ActionRecord(
+            "firewall", "firewall", "", "", "Prohori's firewall rules",
+            format_time(self.machine.now()) or "", None, None, State.UNDONE,
+        )  # fmt: skip
+        try:
+            removed = self.sweep(every=True)
+        except Exception as error:
+            return [UndoResult(record, ok=False, detail=str(error) or type(error).__name__)]
+        if not removed:
+            return []
+        return [UndoResult(record, ok=True, detail=f"removed {removed} rules nobody knew of")]
 
     def expire(self) -> list[UndoResult]:
         """Undo every timed action whose time is up, and close questions nobody answered."""
@@ -538,15 +619,17 @@ class ResponseEngine:
         return [self.undo(r.id, UndoReason.RECOVERY) for r in pending]
 
     def release_all(self) -> list[UndoResult]:
-        """Undo everything still in effect."""
-        return [self.undo(r.id, UndoReason.RELEASE) for r in self.in_effect()]
+        """Undo everything still in effect that holds or blocks something. Files Prohori put back
+        stay: taking them away again would delete them (``undo ID`` does it)."""
+        held = [r for r in self.in_effect() if r.action != Action.RESTORE_AGENT_FILES]
+        return [self.undo(r.id, UndoReason.RELEASE) for r in held] + self._swept()
 
     def release_containment(self) -> list[UndoResult]:
         """Undo the temporary containment still in effect (frozen or slowed processes, network
         blocks, isolation); quarantined files and disabled startup entries stay as they are."""
         return [
             self.undo(r.id, UndoReason.RELEASE) for r in self.in_effect() if r.action in CONTAINMENT
-        ]
+        ] + self._swept()
 
     def in_effect(self) -> list[ActionRecord]:
         return [r for r in self.actions.values() if r.in_effect]

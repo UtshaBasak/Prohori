@@ -48,6 +48,16 @@ NEVER_TOUCH_NAMES: frozenset[str] = frozenset(
         "securityhealthservice",
         "securityhealthsystray",
         "smartscreen",
+        # What every program that starts waits for, or every key and every sound.
+        "sysmon",
+        "sysmon64",
+        "sysmon64a",
+        "wudfhost",
+        "audiodg",
+        "ctfmon",
+        "sihost",
+        "logonui",
+        "trustedinstaller",
     }
 )
 
@@ -71,6 +81,11 @@ HOLDABLE_IN_WINDOWS: frozenset[str] = frozenset(
         "ping", "tracert", "arp", "ipconfig", "whoami", "systeminfo", "tasklist", "cmdkey",
     }
 )  # fmt: skip
+#: Programs that run what somebody else wrote: their maker's signature says nothing about it.
+_INTERPRETERS = re.compile(
+    r"(?:python[\d.]*w?|pythonw[\d.]*|py|pyw|node|deno|bun|javaw?|ruby|perl|php|lua[\d.]*|rscript"
+    r"|autohotkey\w*|autoit3\w*|dotnet|bash|sh|zsh|busybox|electron|wine\w*)"
+)
 #: The drive Windows is on; any where that is not known (tests, another system). On another drive a
 #: user may make a folder called Windows.
 _DRIVE = re.escape(os.environ.get("SYSTEMDRIVE", "").casefold()) if os.name == "nt" else ""
@@ -95,10 +110,15 @@ LINUX_NEVER_TOUCH: frozenset[str] = frozenset(
         "sshd", "sshd-session", "login", "agetty", "sudo", "su", "nft", "loginctl",
         "xorg", "xwayland", "gdm3", "gdm", "gdm-session-worker", "gdm-wayland-session", "lightdm",
         "sddm", "gnome-shell", "gnome-session-binary", "kwin_wayland", "kwin_x11", "plasmashell",
-        "cinnamon", "mutter", "sway", "pipewire", "clamd",
+        "cinnamon", "mutter", "sway", "pipewire", "pipewire-pulse", "wireplumber", "pulseaudio",
+        "ibus-daemon", "fcitx5", "at-spi2-registryd", "orca", "dockerd", "containerd",
+        "clamd",
     }
 )  # fmt: skip
 LINUX_SYSTEM_DIRS = ("/bin", "/sbin", "/lib", "/lib64", "/usr")
+#: What belongs to macOS: its own programs lie on a volume nobody can write to. Shells, scripts and
+#: the tools for administration lie in /bin and /usr/bin and are not meant.
+MACOS_OWN = re.compile(r"/system/|/usr/libexec/|/sbin/launchd$", re.IGNORECASE)
 #: Where Prohori lies on Linux.
 PROHORI_LINUX_DIR = "/opt/prohori"
 
@@ -145,6 +165,12 @@ def process_key(value: str) -> str:
     return name.removesuffix(".exe").rstrip(". ")
 
 
+def runs_what_others_wrote(executable: str) -> bool:
+    """Script hosts, interpreters and the tools for administration in Windows' own folder."""
+    name = process_key(executable)
+    return name in HOLDABLE_IN_WINDOWS or _INTERPRETERS.fullmatch(name) is not None
+
+
 def never_touch_reason(entities: Mapping[str, str]) -> str | None:
     """Why the process named in ``entities`` must not be touched, or ``None`` if it may be."""
     executable = entities.get("process.executable", "")
@@ -174,6 +200,8 @@ def _linux_reason(executable: str) -> str | None:
     key = path_key(executable)
     if is_under(key, PROHORI_LINUX_DIR):
         return f"process.executable '{executable}' is Prohori itself"
+    if MACOS_OWN.match(key):
+        return f"process.executable '{executable}' is a part of macOS"
     name = key.rsplit("/", 1)[-1].casefold()
     if name in LINUX_NEVER_TOUCH and any(is_under(key, d) for d in LINUX_SYSTEM_DIRS):
         return f"process.executable '{executable}' is on the built-in never-touch list"

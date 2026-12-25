@@ -9,13 +9,14 @@ PC stood still. These tests are about the next program of that kind, whatever it
 import sys
 import time
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
-from prohori.endpoint.audit import AuditLog, MemoryKeyStore
+from prohori.endpoint.audit import AuditLog, MemoryKeyStore, verify
 from prohori.endpoint.os import FakeOS, ProcessEntry
 from prohori.endpoint.os.local import LocalOS
 from prohori.endpoint.os.provenance import Signature
@@ -24,6 +25,7 @@ from prohori.endpoint.policy import Action, decide, never_touch_reason, parse_po
 from prohori.endpoint.policy.templates import Level, document
 from prohori.endpoint.response import ResponseEngine
 from prohori.endpoint.response.engine import FREEZES, STANDS_STILL, Handled, Status
+from prohori.endpoint.response.journal import ActionRecord, State
 from prohori.schema import Alert, Severity
 
 WATCHER = r"C:\Program Files\Other\watcher.exe"
@@ -104,8 +106,8 @@ def test_a_signed_service_is_asked_about_first(rig: Rig) -> None:
     assert rig.engine.approve(asked.id).status is Status.DONE  # the user may still say yes
     unsigned = rig.machine.start_process(r"C:\Users\me\x.exe", parent=services.pid)
     assert rig.alert(unsigned).results[0].status is Status.DONE
-    by_hand = rig.machine.start_process(WATCHER)  # the same program, but not as a service
-    assert rig.alert(by_hand).results[0].status is Status.DONE
+    by_hand = rig.machine.start_process(WATCHER)  # signed, but not a service
+    assert rig.alert(by_hand).results[0].status is Status.PROPOSED
 
 
 @pytest.mark.parametrize(
@@ -168,3 +170,115 @@ def test_whether_the_pc_starts_programs_is_really_asked() -> None:
     began = time.monotonic()
     assert not Real(sys.executable, "-c", "import time; time.sleep(20)").starts_programs(1)
     assert time.monotonic() - began < 10
+
+
+# ---------------------------------------------------------------- the way back
+
+
+def _cut_off(rig: Rig) -> str:
+    now = rig.machine.now()
+    alert = Alert(
+        detector_id="PRH-LAN-001",
+        title="x",
+        severity=Severity.HIGH,
+        event_ids=("evt-1",),
+        entities={},
+        first_seen=now,
+        last_seen=now,
+    )
+    done = rig.engine.act_now(alert, Action.ISOLATE_HOST, timedelta(hours=1))
+    assert done.status is Status.DONE
+    return done.id
+
+
+def test_the_way_back_works_when_nothing_can_be_written(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    process = rig.machine.start_process(r"C:\Users\me\x.exe")
+    rig.alert(process)
+    _cut_off(rig)
+
+    def full(*_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(rig.log, "append", full)
+    assert all(r.ok for r in rig.engine.release_all())
+    assert rig.frozen() == []
+    assert rig.machine.firewall_rules() == []
+
+
+def test_a_block_ends_although_the_journal_is_lost(rig: Rig, tmp_path: Path) -> None:
+    _cut_off(rig)
+    with AuditLog(
+        tmp_path / "another", clock=rig.machine.now, keys=MemoryKeyStore(b"n" * 32), fsync=False
+    ) as log:
+        later = ResponseEngine(rig.machine, log, rig.policy)  # it knows nothing of the block
+        assert later.sweep() == 0  # its time is not over
+        rig.machine.advance(3700)
+        assert later.sweep() == 2
+        assert rig.machine.firewall_rules() == []
+        _cut_off(rig)
+        assert all(r.ok for r in later.release_containment())  # as `service uninstall` does
+        assert rig.machine.firewall_rules() == []
+
+
+def test_one_undo_that_fails_does_not_keep_the_others(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _cut_off(rig)
+    rig.alert(rig.machine.start_process(r"C:\Users\me\x.exe"))
+
+    def slow(_name: str) -> None:
+        raise RuntimeError("PowerShell did not answer")
+
+    monkeypatch.setattr(rig.machine, "remove_firewall_rule", slow)
+    results = rig.engine.release_all()
+    assert not all(r.ok for r in results)  # and `service uninstall` stops there
+    assert rig.frozen() == []
+
+
+def test_release_keeps_the_files_that_were_put_back(rig: Rig) -> None:
+    record = ActionRecord(
+        "act-9", Action.RESTORE_AGENT_FILES.value, "a", "PRH-WIN-013", "files", "", None,
+        {"kind": "remove_restored", "files": []}, State.ACTIVE,
+    )  # fmt: skip
+    rig.engine.actions["act-9"] = record
+    assert rig.engine.release_all() == []
+    assert record.state is State.ACTIVE
+
+
+def test_what_the_user_let_go_is_not_held_again_by_itself(rig: Rig) -> None:
+    process = rig.machine.start_process(r"C:\Users\me\x.exe")
+    first = rig.alert(process).results[0]
+    assert rig.engine.undo(first.id).ok
+    assert rig.alert(process).results[0].status is Status.PROPOSED
+    assert rig.frozen() == []
+    other = rig.machine.start_process(r"C:\Users\me\y.exe")
+    assert rig.alert(other).results[0].status is Status.DONE
+
+
+def test_the_log_opens_although_its_last_line_is_damaged(tmp_path: Path) -> None:
+    clock, keys = FakeOS().now, MemoryKeyStore(b"d" * 32)
+    with AuditLog(tmp_path, clock=clock, keys=keys, fsync=False) as log:
+        log.append("note", {"n": 1})
+    with (tmp_path / "audit.jsonl").open("ab") as file:
+        file.write(b"\x00\x00\x00\n{broken\n")
+    with AuditLog(tmp_path, clock=clock, keys=keys, fsync=False) as log:
+        log.append("note", {"n": 2})
+    assert verify(tmp_path, key=keys.get()).ok
+    (kept,) = tmp_path.glob("damaged-*.txt")
+    assert kept.read_bytes() == b"\x00\x00\x00\n{broken\n"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/sbin/launchd",
+        "/System/Library/CoreServices/WindowServer",
+        "/usr/libexec/opendirectoryd",
+        "/usr/bin/ibus-daemon",
+    ],
+)
+def test_nothing_of_macos_own_is_touched(path: str) -> None:
+    assert never_touch_reason({"process.executable": path}) is not None
+    assert never_touch_reason({"process.executable": "/Users/me/launchd"}) is None

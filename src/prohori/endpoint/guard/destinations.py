@@ -311,6 +311,8 @@ _INSTEAD_OF = re.compile(r"(?i)^url\.(.+)\.(?:push)?insteadof$")
 
 def host_of(text: str) -> str | None:
     """The host of an address or a bare host, lower case; ``None`` when it cannot be read."""
+    if re.match(r"(?i)https?:", text):
+        text = text.replace("\\", "/")  # as browsers and Node read it: the host ends there
     authority = text
     if "://" in text:
         authority = re.split(r"[/?#]", text.split("://", 1)[1], maxsplit=1)[0]

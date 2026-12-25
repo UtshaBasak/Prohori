@@ -12,8 +12,11 @@ import re
 import threading
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from pathlib import Path
 
-from prohori.endpoint.decoys import Kind
+from prohori.endpoint import decoys
+from prohori.endpoint.decoys import MARKER, Kind
+from prohori.endpoint.pathstyle import basename
 from prohori.schema import Event
 
 EVERY = timedelta(minutes=5)
@@ -22,6 +25,8 @@ _CHANGES = 0x2 | 0x4 | 0x10000
 _READS = 0x1
 #: What a decoy is called for the moment in which the user's own command takes it away.
 _DRAFT = re.compile(r"\.[0-9a-f]{12}\.tmp")
+#: Not on another computer, where the service would sign in as this PC.
+_ON_THIS_PC = re.compile(r"[A-Za-z]:\\|/(?!/)")
 _CHANGED = frozenset({"file.created", "file.modified", "file.deleted", "file.renamed"})
 
 
@@ -53,7 +58,9 @@ class DecoyWatch:
         find: Callable[[], Mapping[str, Kind]],
         clock: Callable[[], datetime],
         own_pids: frozenset[int] = frozenset(),
+        disturbed: Callable[[Path], bool] = decoys.disturbed,
     ) -> None:
+        self._disturbed = disturbed
         self._find = find
         self._clock = clock
         self._own = own_pids
@@ -86,13 +93,13 @@ class DecoyWatch:
             self.known.pop(next(iter(self.known)))
 
     def feed(self, events: list[Event]) -> list[Event]:
-        if not self.known:
-            return events
         return [self._tagged(event) for event in events]
 
     def _tagged(self, event: Event) -> Event:
         path = event.file.path if event.file is not None else None
         kind = self.known.get(path.casefold()) if path else None
+        if kind is None and path and MARKER in basename(path):
+            return self._named_like_one(event, path)
         if kind is None:
             return event
         if event.process is not None and event.process.pid in self._own:
@@ -101,6 +108,17 @@ class DecoyWatch:
         if happened is None:
             return event
         return event.model_copy(update={"extra": {**event.extra, "decoy": happened}})
+
+    def _named_like_one(self, event: Event, path: str) -> Event:
+        """A file with a decoy's name in a folder nobody told of: it counts when it was one."""
+        happened = what_happened(event, Kind.DECOY)
+        if happened is None or _DRAFT.fullmatch(basename(path)):
+            told = "unknown"
+        else:
+            told = (
+                happened if _ON_THIS_PC.match(path) and self._disturbed(Path(path)) else "unknown"
+            )
+        return event.model_copy(update={"extra": {**event.extra, "decoy": told}})
 
     def status(self) -> dict[str, int]:
         kinds = list(self.known.values())
