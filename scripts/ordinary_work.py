@@ -165,17 +165,24 @@ def answer(program: str, out: Path) -> NoReturn:
     """The person at the PC."""
     let_go: list[dict[str, Any]] = []
     asked: set[str] = set()
+    last = ""
     out.write_text("[]\n", encoding="utf-8")
     while True:
         time.sleep(5)
-        said = subprocess.run(  # noqa: S603 - the installed program
-            [program, "respond", "list", "-f", "json"],
-            capture_output=True, encoding="utf-8", errors="replace", check=False,
-        )  # fmt: skip
         try:
+            said = subprocess.run(  # noqa: S603 - the installed program
+                [program, "respond", "list", "-f", "json"],
+                capture_output=True, encoding="utf-8", errors="replace", check=False, timeout=60,
+            )  # fmt: skip
             held = [a for a in json.loads(said.stdout)["actions"] if a["id"] not in asked]
+            now = "it answers"
+        except subprocess.TimeoutExpired:
+            held, now = [], "no answer within a minute"
         except (ValueError, KeyError):  # the service does not run yet, or no longer
-            continue
+            held, now = [], (said.stdout + said.stderr).strip()[-300:]
+        if now != last:
+            print(time.strftime("%H:%M:%S"), now, flush=True)
+            last = now
         if not held:
             continue
         time.sleep(THINKS)
