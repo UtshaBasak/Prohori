@@ -6173,6 +6173,8 @@ PRH-SPREAD-004.
   address already. The fix says whom the user trusts from then on. It is never made without being asked for, and no level of the policy contains it.
 - **For every adapter, and tried at once.** A filter for the cable only would be gone in a cafe. If no name is found after the change, it is put back.
 - **What was there is kept for each adapter,** also whether Windows asked encrypted, and put back exactly. An adapter that came later is left as it is.
+- **Through Windows' documented interface** (`SetInterfaceDnsSettings`), not the registry. The first form wrote the registry entries that guides on the web name; a live run on Windows Server 2025 showed that
+  Windows did not keep them there. The checkup reads the same way now.
 - **The router is asked, not scanned.** UPnP is how programs open doors, and the same way shows them. Only an answer from the router Windows uses counts, only its own address is asked further, and
   nothing is followed elsewhere.
 - **No closing of doors.** A door may belong to a device that needs it, and the router's own settings are the place for that. The answer says so.
