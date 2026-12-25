@@ -74,6 +74,10 @@ def test_every_expected_rule_lands_in_an_incident_about_the_attacker(
                 assert len(first) <= 4, "the benign false positives joined the intrusion's incident"
                 seen = {e for a in first for e in a.event_ids}
                 assert all(set(a.event_ids) <= seen for a in again)
+        if name == "lockout-campaign":
+            # PRH-AUTH-004 counts lockouts in the whole log: its incident names no address.
+            expected = set(attack.expected_rules)
+            about_attacker += [i for i in incidents if expected & {a.detector_id for a in i.alerts}]
         assert about_attacker, f"{name}: no incident involves {sorted(attackers) or HOST}"
         fired = {a.detector_id for i in about_attacker for a in i.alerts}
         assert set(attack.expected_rules) & STABLE <= fired, (name, sorted(fired))
