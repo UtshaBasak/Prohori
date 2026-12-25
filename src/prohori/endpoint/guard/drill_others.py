@@ -137,10 +137,17 @@ def _through_shell(line: str) -> tuple[str, ...]:
 
 
 def _script(path: Path) -> tuple[str, ...]:
-    if not _windows():
-        return (str(path),)
-    head = (_powershell(), "-NoProfile", "-NonInteractive")
-    return (*head, "-ExecutionPolicy", "Bypass", "-File", str(path))
+    head: list[str] = []
+    if _windows():
+        head = [
+            _powershell(),
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+        ]
+    return (*head, str(path))
 
 
 def _powershell() -> str:
