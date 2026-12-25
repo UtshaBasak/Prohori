@@ -51,6 +51,7 @@ DRILLS = {
     "from-image": Drill("S1.2", "Unsigned program started from a disk image", "alerted", 5),
     "false-passwords": Drill("S5.1", "Program that opens false passwords", "alerted", 5),
     "side-loaded": Drill("S1.10", "Library put under an honest program", "alerted", 5),
+    "keyboard": Drill("S1.6", "Script that follows the keyboard", "alerted", 5),
     "browser-memory": Drill("S1.5", "Program that may read a browser's memory", "alerted", 5),
     "port-sweep": Drill("S1.1", "Program that tries many ports", "frozen", 10),
     "cpu-slowed": Drill("S1.8", "Program that takes the processor", "slowed down", 60),

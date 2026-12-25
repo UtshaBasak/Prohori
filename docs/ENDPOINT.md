@@ -93,7 +93,7 @@ agent guard, which needs none; a test holds the table against both.
 | S1.3 | Ransomware | v1.6.0 | N, W |
 | S1.4 | Rootkits | v1.3.0, v1.6.0, v1.7.0 | W; P for hidden processes |
 | S1.5 | Spyware | v1.7.0 | N for credential stores, D for camera and microphone; X screen capture |
-| S1.6 | Keyloggers | v1.7.0 | P (no supported Windows interface lists global keyboard hooks) |
+| S1.6 | Keyloggers | v1.7.0 | D (from 1.10: Windows' own reports about who follows the keyboard) |
 | S1.7 | Adware | v1.5.0, v1.6.0 | D |
 | S1.8 | Cryptojackers | v1.6.0 | N |
 | S1.9 | Botnets | v1.6.0 | N |
@@ -2984,9 +2984,10 @@ playbooks:
 
 - **To take the camera away from a program,** use Settings > Privacy & security. Apps from the Store have a switch each; all other
   programs share one, so Prohori cannot switch off a single one.
-- **Keyloggers are not recognised as such.** Windows has no list of the programs that listen to the keyboard. What gives them away is
-  the rest: a program nobody vouches for ([PRH-WIN-019](#programs-nobody-vouches-for)), that
-  [starts by itself](#what-starts-by-itself) and [reports somewhere](#programs-that-take-orders).
+- **Who follows the keyboard** (from 1.10, ADR-0166). Windows reports when a program has itself called for every key, registers for the keys typed in other programs without showing a
+  window, or asks for the state of the keys again and again in the background. If nobody vouches for that program, or it runs what somebody else wrote, that is PRH-SPY-007 (high). The
+  reports say who and how, **never which key**. A signed keylogger, one put into another program and one in a driver are not seen this way. They are mostly given away by how they
+  arrived, how they start by themselves and where they send what they have.
 - **Missed:** spyware with administrator rights that goes around Windows' notes, spyware inside a program you trust, and pictures of the
   screen, for which Windows keeps no such notes.
 

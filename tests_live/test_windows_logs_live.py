@@ -247,3 +247,22 @@ def test_a_find_of_defender(service: None, tmp_path: Path) -> None:
             _powershell("Set-MpPreference -DisableRealtimeMonitoring $true", check=False)
         for path in excluded:
             _powershell(f"Add-MpPreference -ExclusionPath '{path}'", check=False)
+
+
+def test_a_script_that_follows_the_keyboard(service: None) -> None:
+    """Step 85c, through the installed service."""
+    from scripts.live_drills import measured
+    from tests_live.test_windows_live import FOLLOWER
+
+    print("keyboard:", _send("status")["keyboard"])
+    assert _send("status")["keyboard"] == {"problem": ""}
+    before = len(_alerts("PRH-SPY-007"))
+    helper = subprocess.Popen([sys.executable, "-c", FOLLOWER])
+    began = time.monotonic()
+    try:
+        _until(lambda: len(_alerts("PRH-SPY-007")) > before, "PRH-SPY-007", 30)
+        measured("keyboard", time.monotonic() - began)
+        print(_alerts("PRH-SPY-007")[-1])
+    finally:
+        helper.kill()
+        helper.wait(timeout=30)

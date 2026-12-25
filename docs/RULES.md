@@ -104,6 +104,7 @@ verified ATT&CK tags.
 | PRH-WIN-020 | high | A program pretends to be a part of Windows | `process.created` that the service tagged `extra.trust: imitation`: the name of one of Windows' own programs, elsewhere and without a trusted signature (experimental, from 1.6) |
 | PRH-SPY-005 | high | A program opened a file with false passwords or keys | `file.accessed` that the service tagged `extra.decoy: read`: one of the files of `prohori decoys place` (experimental, from 1.9) |
 | PRH-SPY-006 | high | A program may read the memory of your browser | `process.accessed` that the service tagged (`extra.reads_browser`): a browser opened with the right to read its memory, by a program nobody vouches for or one that runs what somebody else wrote (experimental, from 1.10, needs Sysmon) |
+| PRH-SPY-007 | high | A program nobody vouches for follows your keyboard | `prohori.keyboard.followed`: Windows' own report of a keyboard hook, of raw input in the background or of asking for the keys again and again, by a program without a trusted signature or one that runs what somebody else wrote (experimental, from 1.10) |
 | PRH-WIN-021 | high | Something odd was set to start by itself | `prohori.startup.added` from the service's half-hourly comparison: a new or changed entry that starts a script, a hidden command or a program nobody vouches for, or replaces one of Windows (experimental, from 1.6) |
 | PRH-WIN-022 | medium | A setting that decides where your browser goes was changed | `prohori.browsing.changed` from the same comparison: a proxy, a set DNS server, a hosts entry for a known site, or a browser policy (start page, search, forced extension) is new or different (experimental, from 1.6) |
 | PRH-WIN-023 | high | An account became an administrator of this PC | `prohori.administrator.added` from the same comparison of the Administrators group (experimental, from 1.9) |
@@ -222,7 +223,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 146 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 147 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -476,6 +477,7 @@ uv run python scripts/verify_attack.py
 | T1053.005 | Scheduled Task | WIN-021 |
 | T1055 | Process Injection | INJ-001 |
 | T1055.001 | Process Injection: Dynamic-link Library Injection | INJ-001 |
+| T1056.001 | Keylogging | SPY-007 |
 | T1059 | Command and Scripting Interpreter | EXEC-001, EXEC-004, PROC-002 |
 | T1059.001 | Command and Scripting Interpreter: PowerShell | EXEC-006, EXEC-007, EXEC-008, EXEC-009, EXEC-010, PROC-001 |
 | T1059.004 | Command and Scripting Interpreter: Unix Shell | LNX-001, LNX-002, LNX-003 |

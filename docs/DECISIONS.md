@@ -6110,3 +6110,19 @@ then renames it: nothing is deleted, Sysmon has no event for a rename, and a dec
 
 **Consequences.** Without Sysmon and decoys this alert says that something goes on, not what does it. Only the drive of Windows is watched. An encryptor that leaves names and beginnings of the files as
 they are is not told by this.
+
+## ADR-0166: Who follows the keyboard (step 85, part C)
+
+**Context.** ADR-0132 decided against heuristics for keyloggers, since the libraries they load are loaded by most programs, and Windows seemed to have no list of who listens. The second part was
+wrong: Windows' own provider for its desktop reports three kinds of calls, with the program that made them.
+
+**Decision.** This replaces the point about keyloggers in ADR-0132; the rest of it stands.
+
+- **Windows' reports instead of a guess.** A hook for the keyboard, raw input that also comes in the background from a program without a window, and asking for the state of the keys over and over
+  in the background.
+- **Who, never what.** The reports hold no key and no text. Prohori sets no hook of its own, which would be the very thing it warns of (R11).
+- **Only what nobody vouches for,** and programs that run what somebody else wrote. Shortcuts, games and help for people who cannot see the screen use the same calls all day.
+- **A trace session of its own** that asks for this one kind of report. It changes no setting and ends with the service. If it cannot start, the status says why.
+
+**Consequences.** The layout of these reports is not documented as a promise by Microsoft. If it changes, nothing is told, and the live test on GitHub's Windows shows it. A keylogger that began before
+the service, or whose program ended within a second, is missed. How many small honest tools are told is not known yet.

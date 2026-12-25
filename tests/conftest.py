@@ -149,6 +149,9 @@ def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
         from prohori.endpoint.lookback import places_windows
 
         monkeypatch.setattr(places_windows, "READ_BLOCKED", True)
+        from prohori.endpoint import keys_windows
+
+        monkeypatch.setattr(keys_windows, "START_BLOCKED", True)
 
 
 @pytest.fixture(autouse=True)

@@ -107,6 +107,7 @@
     "PRH-SPY-004",
     "PRH-SPY-005",
     "PRH-SPY-006",
+    "PRH-SPY-007",
     "PRH-STORY-001",
     "PRH-WIN-005",
     "PRH-WIN-006",
@@ -1136,6 +1137,15 @@
           "recall": null
         },
         "PRH-SPY-006": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPY-007": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2569,6 +2579,15 @@
           "recall": null
         },
         "PRH-SPY-006": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPY-007": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -4021,6 +4040,15 @@
           "recall": null
         },
         "PRH-SPY-006": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-SPY-007": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
