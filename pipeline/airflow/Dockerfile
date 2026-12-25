@@ -34,7 +34,7 @@ RUN sh scripts/install_dbt.sh --frozen --no-dev --extra pipeline --extra ml \
     # Job output and the enrichment cache shared with the incidents stage (uid 10001, group 0).
     && mkdir -p /opt/prohori-output /opt/prohori-cache \
     && chown 10001:0 /opt/prohori-output /opt/prohori-cache \
-    && chmod 2770 /opt/prohori-output /opt/prohori-cache
+    && chmod u=rwx,g=rwxs,o= /opt/prohori-output /opt/prohori-cache
 
 ENV PATH=$PATH:/opt/prohori/bin
 WORKDIR /opt/airflow
