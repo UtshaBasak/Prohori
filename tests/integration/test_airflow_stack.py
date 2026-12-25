@@ -121,6 +121,39 @@ def _rows(dsn: str, table: str) -> int:
         return int(row[0]) if row else 0
 
 
+#: Each dashboard: the time it shows (where the simulated attacks lie), and its height.
+PICTURES = {
+    "overview": ("from=2026-10-20T00:00:00.000Z&to=2026-11-04T00:00:00.000Z", 1165),
+    "detection-quality": ("from=2026-10-20T00:00:00.000Z&to=2026-11-04T00:00:00.000Z", 1165),
+    "pipeline-health": ("from=now-1h&to=now", 720),
+}
+
+
+def _take_pictures(folder: Path) -> None:
+    """The dashboards as docs/images shows them, taken by the Chrome of GitHub's machine."""
+    chrome = shutil.which("google-chrome")
+    assert chrome is not None, "PROHORI_PICTURES needs Google Chrome"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, (query, height) in PICTURES.items():
+        file = folder / f"dashboard-{name}.png"
+        address = f"http://127.0.0.1:13000/d/prohori-{name}?orgId=1&timezone=utc&{query}&kiosk"
+        subprocess.run(  # noqa: S603 - fixed words
+            [
+                chrome,
+                "--headless=new",
+                "--hide-scrollbars",
+                f"--window-size=1600,{height}",
+                "--virtual-time-budget=45000",
+                f"--screenshot={file}",
+                address,
+            ],
+            check=True,
+            capture_output=True,
+            timeout=180,
+        )
+        assert file.stat().st_size > 15_000, f"{file.name} is empty"
+
+
 def test_every_dag_runs_in_the_stack(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(ROOT)
     # Airflow's database URL is built with the password URL-quoted: these characters would break
@@ -129,6 +162,9 @@ def test_every_dag_runs_in_the_stack(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROHORI_AIRFLOW_DB_PASSWORD", "af" + awkward)
     monkeypatch.setenv("PROHORI_APP_DB_PASSWORD", "app" + awkward)
     monkeypatch.delenv("PROHORI_POSTGRES_DSN", raising=False)
+    pictures = os.environ.get("PROHORI_PICTURES", "")
+    if pictures:  # a browser that takes pictures cannot sign in
+        monkeypatch.setenv("PROHORI_GRAFANA_ANONYMOUS", "true")
     stack.down(COMPOSE, volumes=True)
     try:
         up = runner.invoke(app, ["pipeline", "up", "--orchestration", "--timeout", "900"])
@@ -146,6 +182,8 @@ def test_every_dag_runs_in_the_stack(monkeypatch: pytest.MonkeyPatch) -> None:
 
         quality = _run("prohori_data_quality")
         assert quality == {"dbt_build": "success", "source_freshness": "success"}
+        if pictures:
+            _take_pictures(Path(pictures))
         assert _run("prohori_incident_digest") == {"write_digest": "success"}
         digests = stack.compose(
             [

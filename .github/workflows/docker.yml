@@ -85,7 +85,16 @@ jobs:
       - name: Run every DAG in the stack
         env:
           PROHORI_DOCKER_TESTS: "1"
+          PROHORI_PICTURES: ${{ runner.temp }}/pictures
         run: uv run --no-sync --no-build pytest tests/integration/test_airflow_stack.py -v -p no:cacheprovider
+      # docs/images shows them; take new ones from here when a dashboard changed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dashboard-pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: warn
+          retention-days: 14
       - name: Stack and task logs
         if: failure()
         run: |
