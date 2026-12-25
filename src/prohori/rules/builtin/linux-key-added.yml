@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-010
+title: A new key to sign in with was added on Linux
+status: experimental
+severity: medium
+description: >-
+  An account's list of keys (authorized_keys) has one that was not there at the last look. Whoever has
+  the other half of it can sign in over SSH without a password, also after the password was changed.
+  The Prohori service compares the lists of all accounts every half hour.
+author: Prohori
+tags: [attack.persistence, attack.lateral_movement, attack.t1098.004, attack.t1021.004]
+logsource: {category: admin}
+names_item: true
+detection:
+  added:
+    event.action: prohori.signin_key.added
+  condition: added
+falsepositives:
+  - You added a key of your own, from a new computer
+  - A tool that sets up servers put it there
+response: runbooks/linux-key-added.md

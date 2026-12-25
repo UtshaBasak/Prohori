@@ -1,4 +1,4 @@
-                                            Rules (155)
+                                            Rules (157)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -287,6 +287,12 @@
 | PRH-LNX-009    | high     | experimental | The file with the         | attack.credential_access |
 |                |          |              | passwords of Linux was    | , attack.t1003.008       |
 |                |          |              | read or copied            |                          |
+| PRH-LNX-010    | medium   | experimental | A new key to sign in with | attack.persistence,      |
+|                |          |              | was added on Linux        | attack.lateral_movement, |
+|                |          |              |                           | attack.t1098.004,        |
+|                |          |              |                           | attack.t1021.004         |
+| PRH-LNX-011    | medium   | experimental | A new account that can    | attack.persistence,      |
+|                |          |              | sign in was made on Linux | attack.t1136.001         |
 | PRH-NET-001    | medium   | experimental | Port scan from one        | attack.discovery,        |
 |                |          |              | address                   | attack.t1046,            |
 |                |          |              |                           | attack.reconnaissance,   |

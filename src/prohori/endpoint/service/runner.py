@@ -37,6 +37,7 @@ from prohori.endpoint.devices import DeviceState
 from prohori.endpoint.drivers import Driver
 from prohori.endpoint.journal import Journal
 from prohori.endpoint.keys import KeySource
+from prohori.endpoint.lookback.places import Autostart, Oddity
 from prohori.endpoint.netstate import NetState
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.os.provenance import Signature
@@ -228,6 +229,7 @@ def open_core(
     programs: Programs | None = None,
     startup: Callable[[], StartupLook] | None = None,
     startup_signature: Callable[[str], Signature] | None = None,
+    startup_judge: Callable[[Autostart], Oddity | None] | None = None,
     blocked_log: Path | None = None,
     senses: Callable[[], list[Use]] | None = None,
     network: Callable[[], NetState | None] | None = None,
@@ -277,6 +279,7 @@ def open_core(
             vault=Vault(layout.vault_dir, machine.now),
             startup=startup,
             startup_signature=startup_signature,
+            startup_judge=startup_judge,
             senses=senses,
             network=network,
             boot=boot,

@@ -52,6 +52,7 @@ from prohori.endpoint.os.local import (
     LocalOS,
     RealMachineBlockedError,
 )
+from prohori.endpoint.os.packages import Packages
 
 #: Set by the unit tests' autouse fixture, as in :mod:`prohori.endpoint.os.windows`.
 REAL_MACHINE_BLOCKED = False
@@ -279,6 +280,10 @@ def _parent(path: str, *, create: bool = False) -> Iterator[tuple[int, str]]:
         os.close(fd)
 
 
+#: For readers that must not be led away by a link in somebody's home folder.
+parent_folder = _parent
+
+
 def _open_plain(name: str, folder: int, path: str) -> int:
     """Open a plain file for reading: no link, no device, and no second name elsewhere."""
     fd = os.open(
@@ -333,6 +338,9 @@ def _route_address(hexadecimal: str) -> str:
 _NAMESERVER = re.compile(r"^\s*nameserver\s+(\S+)", re.MULTILINE)
 
 
+SYSTEMCTL = "/usr/bin/systemctl"
+
+
 class LinuxOS(LocalOS):
     """The PC Prohori runs on. Every argument exists so the unit tests can replace the part that
     would reach the real machine; leave them out to use the real one."""
@@ -363,6 +371,19 @@ class LinuxOS(LocalOS):
         #: Where ``/proc``, ``/sys`` and ``/etc`` are read.
         self._root = root or Path("/")
         self._lock = lock
+        self._packages = Packages(self._root, self._rpm)
+
+    def _rpm(self) -> str:
+        """Every file of every package, on distributions with rpm."""
+        try:
+            done = self._run(["/usr/bin/rpm", "-qal"])
+        except OSError:
+            return ""
+        return done.stdout if done.returncode == 0 else ""
+
+    @property
+    def packages(self) -> Packages:
+        return self._packages
 
     # ------------------------------------------------------------------ processes
 
@@ -506,6 +527,30 @@ class LinuxOS(LocalOS):
             finally:
                 os.close(opened)
 
+    def replace_text(self, path: str, text: str) -> None:
+        """A new file takes the place of the old one in one step, with its owner and rights."""
+        with _parent(path) as (folder, name):
+            opened = _open_plain(name, folder, path)
+            try:
+                info = os.fstat(opened)
+            finally:
+                os.close(opened)
+            fresh = f".{name}.prohori"
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(fresh, dir_fd=folder)  # left from a power cut
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | posix.O_NOFOLLOW | posix.O_CLOEXEC
+            target = os.open(fresh, flags, 0o600, dir_fd=folder)
+            try:
+                with os.fdopen(target, "wb") as handle:
+                    handle.write(text.encode("utf-8"))
+                    posix.fchown(handle.fileno(), info.st_uid, info.st_gid)
+                    posix.fchmod(handle.fileno(), stat.S_IMODE(info.st_mode))
+                os.replace(fresh, name, src_dir_fd=folder, dst_dir_fd=folder)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    os.unlink(fresh, dir_fd=folder)
+                raise
+
     def set_execute_denied(self, path: str, denied: bool) -> None:
         """Take away the right to run a file, or give back what it had. What it had is noted at the
         file itself, and only the three rights to run are ever given back."""
@@ -557,11 +602,17 @@ class LinuxOS(LocalOS):
         raise PathError(msg)
 
     def service_start(self, name: str) -> int | None:
-        return None
+        """2 for a unit of systemd that is switched on, 4 for one that is off; ``None`` for one that
+        has no such switch, since something else starts it."""
+        said = self._run([SYSTEMCTL, "is-enabled", "--", name]).stdout.strip()
+        return {"enabled": 2, "enabled-runtime": 2, "disabled": 4, "masked": 4}.get(said)
 
     def set_service_start(self, name: str, start: int) -> None:
-        msg = f"services of Linux are not switched off this way ({name})"
-        raise PathError(msg)
+        """Switch a unit on or off. A running one runs on."""
+        done = self._run([SYSTEMCTL, "disable" if start == 4 else "enable", "--", name])
+        if done.returncode != 0:
+            msg = f"systemctl: {(done.stderr or done.stdout).strip()[:200]}"
+            raise OSActionError(msg)
 
     def task_enabled(self, name: str) -> bool | None:
         return None
@@ -571,7 +622,9 @@ class LinuxOS(LocalOS):
         raise PathError(msg)
 
     def belongs_to_system(self, path: str) -> bool:
-        return True  # nothing is switched off by its program here yet
+        """Whether the file came with a package."""
+        self._packages.forget()
+        return self._packages(path)
 
     def registry_delete(self, path: str) -> None:
         msg = f"Linux has no registry ({path})"

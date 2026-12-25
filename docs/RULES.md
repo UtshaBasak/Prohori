@@ -191,6 +191,8 @@ verified ATT&CK tags.
 | PRH-LNX-007 | medium | A Linux program was made to run as its owner | `chmod` with the setuid mark, not started by a package manager; Linux (experimental, from 1.8) |
 | PRH-LNX-008 | medium | A Linux account was made an administrator | an account put into `sudo`, `wheel`, `docker` and the like, or made with the number 0; Linux (experimental, from 1.8) |
 | PRH-LNX-009 | high | The file with the passwords of Linux was read or copied | a tool that shows or copies files with `/etc/shadow` on its command line; Linux (experimental, from 1.8) |
+| PRH-LNX-010 | medium | A new key to sign in with was added on Linux | `prohori.signin_key.added` from the service's half-hourly comparison of every `authorized_keys`; Linux (experimental, from 1.11) |
+| PRH-LNX-011 | medium | A new account that can sign in was made on Linux | `prohori.account.added` from the same comparison of the accounts with a shell; Linux (experimental, from 1.11) |
 | PRH-AWS-001 | high | AWS console sign-in failures from one address | >= 5 failed `aws.signin.console_login` per `source.ip` in 10 min (experimental) |
 | PRH-AWS-002 | critical | AWS console sign-in after many failures from one address | >= 3 failed console sign-ins, then a successful one, from the same `source.ip` within 30 min (experimental) |
 | PRH-AWS-003 | high | AWS root user signed in or used an access key | `extra.identity_type: Root` with a successful console sign-in or a long-term access key, not invoked by an AWS service (experimental) |
@@ -231,7 +233,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 155 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 157 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -478,6 +480,7 @@ uv run python scripts/verify_attack.py
 | T1014 | Rootkit | DRV-001, DRV-002 |
 | T1021 | Remote Services | SPREAD-001 |
 | T1021.001 | Remote Services: Remote Desktop Protocol | WIN-025 |
+| T1021.004 | Remote Services: SSH | LNX-010 |
 | T1027.010 | Command Obfuscation | EXEC-006, EXEC-007, EXEC-009, PROC-001 |
 | T1036.005 | Match Legitimate Resource Name or Location | WIN-020 |
 | T1046 | Network Service Discovery | NET-001, SPREAD-001, SPREAD-002, SPREAD-004 |
@@ -503,7 +506,7 @@ uv run python scripts/verify_attack.py
 | T1098 | Account Manipulation | ACCT-001, ADMIN-001, AWS-005, AZ-001, GCP-001, GCP-002, WIN-004 |
 | T1098.001 | Account Manipulation: Additional Cloud Credentials | AWS-005, GCP-002 |
 | T1098.003 | Account Manipulation: Additional Cloud Roles | AZ-001, GCP-001 |
-| T1098.004 | Account Manipulation: SSH Authorized Keys | WIN-014 |
+| T1098.004 | Account Manipulation: SSH Authorized Keys | LNX-010, WIN-014 |
 | T1098.007 | Account Manipulation: Additional Local or Domain Groups | LNX-008, WIN-004, WIN-023 |
 | T1105 | Ingress Tool Transfer | EXEC-002, EXEC-005, EXEC-006, EXEC-008, LNX-002 |
 | T1110 | Brute Force | AUTH-001, AUTH-003, AUTH-004, AUTH-005, AUTH-006, AUTH-010, AWS-001, AWS-002, SPREAD-008, SSH-001, WIN-001, WIN-003, WIN-006 |
@@ -513,7 +516,7 @@ uv run python scripts/verify_attack.py
 | T1123 | Audio Capture | SPY-003, SPY-004 |
 | T1125 | Video Capture | SPY-003, SPY-004 |
 | T1134.002 | Create Process with Token | PRIV-001 |
-| T1136.001 | Local Account | LNX-008, WIN-023, WIN-026 |
+| T1136.001 | Local Account | LNX-008, LNX-011, WIN-023, WIN-026 |
 | T1176.001 | Browser Extensions | WIN-017, WIN-022 |
 | T1190 | Exploit Public-Facing Application | EXEC-004, WEB-002 |
 | T1197 | BITS Jobs | EXEC-002 |

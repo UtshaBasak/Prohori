@@ -3579,6 +3579,35 @@ It only reports (observe mode) until you write a policy. Prohori refuses to inst
 - **Remove it:** `sudo /opt/prohori/bin/prohori service uninstall`. It first lets go of what it holds. The data stay unless you add `--remove-data`.
 - **Its messages:** `journalctl -u prohori`.
 
+### What starts by itself on Linux
+
+> New in v1.11.0 (step 91a, ADR-0179). Tried on made-up trees of files and, reading only, on an Ubuntu; not yet with real entries on a real Linux PC.
+
+The service looks a few minutes after its start and then every half hour. The first look is the baseline; after that it tells what is new **and odd**. Everything new is listed.
+
+| Where | What is told |
+| ----- | ------------ |
+| Units and timers of systemd that came with no package, also those of each user, and additions to units of packages | the program lies in `/tmp`, `/var/tmp` or `/dev/shm`; the command hides, or fetches and runs; root runs a file that others may change |
+| Every line of every cron table, scripts in `cron.daily` and the like, `rc.local`, scripts at sign-in or at a network change | the same |
+| Start-up files of shells, for everybody and of each user | only lines that look like an attack. Your other lines are not listed: they are nobody's business |
+| `/etc/ld.so.preload` | every line: such a library is loaded into every program |
+| `authorized_keys` of each user | every new key (PRH-LNX-010), with its comment and a short mark, never the whole key in the alert |
+| Accounts of people that can sign in | every new one (PRH-LNX-011); those with a number below 1000, as packages make them, are not told, but their keys are read |
+| Who may become root (`sudo`, `wheel`, `docker`, `lxd`, `disk`, number 0) | every new one (PRH-WIN-023) |
+
+```bash
+prohori startup list --new --odd
+sudo /opt/prohori/bin/prohori startup disable st-1a2b3c4d
+sudo /opt/prohori/bin/prohori startup restore act-42
+```
+
+- **Switched off exactly:** one line is taken out of its file, which keeps its owner and rights; a unit is disabled; another file is moved to Prohori's own folder. `restore` puts back the same.
+- **Never switched off:** what came with a package, and units that protect the PC or that it cannot do without. An attacker's line in a file of a package can be taken out.
+- **Packages** are known from the lists of `dpkg` or from `rpm`. Without either, every unit in `/etc` counts as added, and nothing in `/usr/lib` is looked at.
+- **Files in home folders** are opened without following links. A home that is locked, or a file that could not be read, is not compared, so nothing in it looks new later.
+- **Not seen:** what came and went between two looks, `at` jobs, new libraries of the sign-in (`pam.d` is read for odd lines only), modules of the kernel, and entries that look ordinary: a unit with an innocent name
+  that starts a program in `/opt` is listed, not told.
+
 ### The checkup on Linux and macOS
 
 `prohori checkup` also reads a Linux PC and a Mac (ADR-0150): which protections are on, what each is for and what to do. It only reads, and
@@ -3638,18 +3667,19 @@ The response engine uses Linux' own tools (ADR-0147):
 | Freeze a program, and let it go on | `SIGSTOP` and `SIGCONT` |
 | Block an address, cut the PC off | a table of its own in nftables, `inet prohori` |
 | Put a file aside, and back | moved without following links; the right to run is taken away and given back |
-| Switch off what starts by itself | files in `~/.config/autostart` and `~/.config/systemd/user` |
+| Switch off what starts by itself | [one line of a file taken out, a unit disabled, or a file moved aside](#what-starts-by-itself-on-linux) |
 | Lock the screen | `loginctl lock-sessions` |
 
 What is read (ADR-0148), as root and without changing a setting:
 
 - **Program starts,** from the kernel itself, with command line and parent. Programs that end within a moment are missed.
 - **Sign-ins and `sudo`,** from the systemd journal. Entries that anybody could have written under a false name do not count.
+- **What starts by itself, keys and accounts,** compared every half hour: see [below](#what-starts-by-itself-on-linux).
 - **Not yet:** network connections, DNS lookups and file changes.
 
-The rules for Linux are PRH-LNX-001 to PRH-LNX-009 ([RULES.md](RULES.md)): shells started by servers or tied to a network, scripts run straight
-from the internet, programs in hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, and the
-password file read. The rules about sign-ins and miners work on Linux too. To freeze what the serious ones notice:
+The rules for Linux are PRH-LNX-001 to PRH-LNX-011 ([RULES.md](RULES.md)): shells started by servers or tied to a network, scripts run straight
+from the internet, programs in hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, the
+password file read, new keys and new accounts to sign in with. The rules about sign-ins and miners work on Linux too. To freeze what the serious ones notice:
 
 ```yaml
 version: 1

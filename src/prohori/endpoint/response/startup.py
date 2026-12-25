@@ -206,6 +206,8 @@ def switch_off(
 def item_of(undo: dict[str, Any]) -> str:
     """The registry value, service key or file an undo puts back, as the start-up list names it."""
     kind = undo.get("kind")
+    if undo.get("item") or (kind == "service" and undo.get("path")):  # on Linux
+        return str(undo.get("item") or undo["path"])
     if kind == "service":
         return f"HKLM\\SYSTEM\\CurrentControlSet\\Services\\{undo['name']}"
     if kind == "task":

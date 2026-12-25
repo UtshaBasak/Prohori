@@ -6336,3 +6336,19 @@ unread.
 
 **Consequences.** 31 of 60 is half as many again as before, and still only half. Orders in other languages than English are known only when they set rules aside. What a file will do when something else runs it (a build job,
 an editor's task, a package's own script) is not read. The other half has to be caught by what comes after the decision: snapshots, staged deletes, the network's allow-list and the live rules.
+
+## ADR-0179: What starts by itself on Linux (step 91, part A)
+
+**Context.** On Windows the service compares what starts by itself; on Linux it saw program starts and sign-ins only. Whoever gets in leaves a job, a unit, a key or an account behind.
+
+**Decision.**
+
+- **The files are read, no tool is asked.** `systemctl list-units` or `crontab -l` would show what is loaded now, start programs of the PC as root, and miss what waits for the next start.
+- **What came with a package is left out,** known from the package manager's own lists: distributions add units and jobs with every update. A line in such a file that looks like an attack is told all the same.
+- **Of shells' start-up files only odd lines are kept.** Everybody has lines of their own there; listing them would say much about a person and nothing about an attack.
+- **Every new key and every new account that can sign in is told,** odd or not: both are rare on a PC, and nothing about them tells good from bad.
+- **One line is the unit of switching off.** A table of cron or a list of keys holds other people's lines too. Each is named by a fingerprint of its text, so an entry that changed meanwhile is not touched.
+- **Root does not follow links in home folders,** and a file is replaced in one step with its owner and rights kept.
+- **PRH-WIN-021 and PRH-WIN-023 are used here as well.** They ask the same question; a second pair of rules would have to be written into every policy twice.
+
+**Consequences.** An entry is seen up to half an hour late. One with an ordinary name and a program in an ordinary folder is listed and not told. No live test with real entries exists yet.
