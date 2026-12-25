@@ -6,43 +6,43 @@
    "day": 1,
    "events": 9124,
    "memory_mb": 2.3,
-   "ms_per_event": 1.16
+   "ms_per_event": 1.15
   },
   {
    "day": 2,
    "events": 9365,
    "memory_mb": 3.5,
-   "ms_per_event": 1.21
+   "ms_per_event": 1.16
   },
   {
    "day": 3,
    "events": 9568,
    "memory_mb": 5.2,
-   "ms_per_event": 1.18
+   "ms_per_event": 1.13
   },
   {
    "day": 4,
    "events": 9628,
    "memory_mb": 6.2,
-   "ms_per_event": 1.15
+   "ms_per_event": 1.12
   },
   {
    "day": 5,
    "events": 9006,
    "memory_mb": 8.5,
-   "ms_per_event": 1.2
+   "ms_per_event": 1.13
   },
   {
    "day": 6,
    "events": 9076,
-   "memory_mb": 9.4,
-   "ms_per_event": 1.25
+   "memory_mb": 9.3,
+   "ms_per_event": 1.12
   },
   {
    "day": 7,
    "events": 9606,
    "memory_mb": 12.1,
-   "ms_per_event": 1.24
+   "ms_per_event": 1.14
   }
  ],
  "alerts": {},

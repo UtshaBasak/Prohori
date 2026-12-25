@@ -38,7 +38,7 @@ Generated from `results/ordinary_week.json`: 7 days of surfing, writing, buildin
 | 3 | 9,568 | 5.2 MB |
 | 4 | 9,628 | 6.2 MB |
 | 5 | 9,006 | 8.5 MB |
-| 6 | 9,076 | 9.4 MB |
+| 6 | 9,076 | 9.3 MB |
 | 7 | 9,606 | 12.1 MB |
 
 What still grows is the list of the last 100,000 events, which has its limit there (about 14 MB).

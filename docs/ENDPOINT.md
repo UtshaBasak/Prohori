@@ -192,7 +192,7 @@ Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`,
 
 | p50 | p95 | p99 | Slowest | Target (p95) |
 | ----: | ----: | ----: | --------: | -------------: |
-| 0.41 ms | 0.64 ms | 0.76 ms | 1.29 ms | under 50 ms (meets) |
+| 0.39 ms | 0.50 ms | 0.62 ms | 0.75 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
 This is measured on `FakeOS`, so it leaves out reading events from Windows; the
