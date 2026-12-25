@@ -1407,11 +1407,12 @@ def render_installed(results: dict[str, Any] | None) -> str:
     for run in runs:
         counts = Counter(row["result"] for row in run["rows"])
         lines.append(
-            f"| {run['system'].capitalize()} | {run['variant']} | {len(run['rows'])} | "
+            f"| {every_command.system_name(run)} | {run['variant']} | {len(run['rows'])} | "
             f"{counts['ok']} | {counts['needs a part']} | {counts['failed']} |"
         )
     commands = [r for r in runs if not r["variant"].startswith("updated")]
-    return "\n".join([*lines, "", every_command.show(commands).rstrip("\n")])
+    table = every_command.show(commands).rstrip("\n")
+    return "\n".join([*lines, "", "A line means that the command was not tried there.", "", table])
 
 
 def render_work(work: dict[str, Any] | None) -> str:
@@ -1436,7 +1437,7 @@ def render_work(work: dict[str, Any] | None) -> str:
             "| Measured | Result |",
             "| --- | --- |",
             f"| Time, rounds of work | {work['minutes']} minutes, {work['rounds']} |",
-            f"| Events the rules looked at | {work['events']:,} |",
+            *([f"| Events the rules looked at | {work['events']:,} |"] if work["events"] else []),
             f"| Alerts, all of them false | {alerts} |",
             f"| Actions, each against an honest program | {held} |",
             f"| Let go again by a stand-in for the person at the PC, after 20 s | {len(let_go)} |",

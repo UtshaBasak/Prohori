@@ -238,7 +238,7 @@ def main() -> int:
     result = {
         "minutes": round(took / 60, 1),
         "rounds": rounds,
-        "events": status.get("path", {}).get("events"),
+        "events": status.get("events"),
         "alerts": dict(Counter(a["rule"] for a in alerts).most_common()),
         "examples": sorted({f"{a['rule']}: {a.get('title')}" for a in alerts}),
         "about": sorted(

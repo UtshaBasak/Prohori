@@ -1,0 +1,8554 @@
+{
+ "version": "1.12.0",
+ "measured": "2026-12-25",
+ "runs": [
+  {
+   "system": "windows",
+   "variant": "updated from 1.8.0",
+   "version": "",
+   "rows": [
+    {
+     "command": "the old version raised an alert",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the old version left its data",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the policy is in force",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the exception is kept",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "every old record is there",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the audit log verifies across the update",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the new commands read the old data",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the new version raises an alert",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "nothing is left",
+     "args": "",
+     "result": "ok"
+    }
+   ]
+  },
+  {
+   "system": "windows",
+   "variant": "with a service",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "service install",
+     "args": "{build} --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 11.4
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.0
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.5
+    },
+    {
+     "command": "policy show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-999",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-999",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "audit verify",
+     "args": "--dir {audit}",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "audit show",
+     "args": "--dir {audit} --last 5",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys place",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "decoys list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.6
+    },
+    {
+     "command": "decoys remove",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "checkup",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "checkup fix",
+     "args": "script-block-logging --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.7
+    },
+    {
+     "command": "checkup fix",
+     "args": "script-block-logging --undo --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "checkup protect",
+     "args": "{home}/kept --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.6
+    },
+    {
+     "command": "checkup protect",
+     "args": "{home}/kept --undo --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.6
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.6
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.6
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "checkup fix",
+     "args": "command-line-auditing --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.6
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 8.4
+    },
+    {
+     "command": "checkup fix",
+     "args": "command-line-auditing --undo --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "respond release",
+     "args": "--all",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.4
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.0
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.7
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes --remove-data",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 5.1
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    }
+   ]
+  },
+  {
+   "system": "windows",
+   "variant": "with extras",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "version",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.2
+    },
+    {
+     "command": "parse",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "detect",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 1.0
+    },
+    {
+     "command": "enrich",
+     "args": "203.0.113.7 --offline",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "incidents",
+     "args": "samples/logs/account-takeover.jsonl -f json",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "report",
+     "args": "incidents.jsonl -f html -o report.html",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "explain",
+     "args": "samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "ask",
+     "args": "What-happened? -f samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "simulate",
+     "args": "account-takeover --seed 1 --out sim",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "score",
+     "args": "flows.csv",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "triage",
+     "args": "samples/logs/auth.log --year 2026 -o triage",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.8
+    },
+    {
+     "command": "demo",
+     "args": "--out demo",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.8
+    },
+    {
+     "command": "notify",
+     "args": "samples/incidents/INC-50346218c2074354.json --dry-run",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "rules list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "rules validate",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "rules test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.8
+    },
+    {
+     "command": "rules import-sigma",
+     "args": "sigma --out converted",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel import",
+     "args": "addresses.txt --name mine --type ip --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel list",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel lookup",
+     "args": "203.0.113.7 --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel remove",
+     "args": "mine --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline replay",
+     "args": "samples/logs/auth.log --year 2026 --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.3
+    },
+    {
+     "command": "pipeline tail",
+     "args": "samples/logs/auth.log --year 2026 --state tail --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "pipeline run",
+     "args": "--stage all --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline load-labels",
+     "args": "sim/account-takeover.jsonl --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline load-results",
+     "args": "ml.json --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline digest",
+     "args": "--state state --hours 24",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline check-recall",
+     "args": "ml.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline refresh-enrichment",
+     "args": "--state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline up",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline down",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "policy validate",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.4
+    },
+    {
+     "command": "policy show",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "policy explain",
+     "args": "samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch -o mine.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.7
+    },
+    {
+     "command": "audit verify",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "audit show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond undo",
+     "args": "act-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond release",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond recovery-script",
+     "args": "-o recover.ps1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service install",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service sysmon",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 11.2
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "checkup",
+     "args": "--local",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 6.8
+    },
+    {
+     "command": "checkup fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "checkup protect",
+     "args": "nowhere --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "check-pc",
+     "args": "--days 1",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 3.0
+    },
+    {
+     "command": "help-me",
+     "args": "scam --no-look",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "story show",
+     "args": "story-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault restore",
+     "args": "run-1 --to back",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys place",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys list",
+     "args": "--folder decoys",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys remove",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials find",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "router",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.3
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "url check",
+     "args": "https://www.example.com/",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "url message",
+     "args": "message.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "file check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "mail check",
+     "args": "mail.eml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "secrets scan",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "outdated",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "password check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.3
+    },
+    {
+     "command": "downloads check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "downloads list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pkg check",
+     "args": "requests",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pkg lock",
+     "args": "uv.lock",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "model scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.3
+    },
+    {
+     "command": "extensions check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard check",
+     "args": "git status",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard hook-config",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard exec",
+     "args": "-- {python} --version",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard exec",
+     "args": "-- no-such-program now",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard shell",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard rm",
+     "args": "extra.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard staged",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard restore",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard purge",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard destinations",
+     "args": "--dir nowhere",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard resume",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 4,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard snapshots",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard show",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard rollback",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard integrity",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "mcp wrap",
+     "args": "mcp.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "mcp pins",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "mcp seal",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "mcp approve",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "agents fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents sessions",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents session",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents rollback",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "drill agents",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 5.0
+    },
+    {
+     "command": "team new-key",
+     "args": "team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 -o sealed.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.2
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 --no-encrypt -o one.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.4
+    },
+    {
+     "command": "team report",
+     "args": "one.prohori --key team.key -o team --exit-zero",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.6
+    },
+    {
+     "command": "team word",
+     "args": "amina --key team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    }
+   ]
+  },
+  {
+   "system": "windows",
+   "variant": "without extras",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "version",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.2
+    },
+    {
+     "command": "parse",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "detect",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 1.2
+    },
+    {
+     "command": "enrich",
+     "args": "203.0.113.7 --offline",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "incidents",
+     "args": "samples/logs/account-takeover.jsonl -f json",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.9
+    },
+    {
+     "command": "report",
+     "args": "incidents.jsonl -f html -o report.html",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "explain",
+     "args": "samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "ask",
+     "args": "What-happened? -f samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "simulate",
+     "args": "account-takeover --seed 1 --out sim",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "score",
+     "args": "flows.csv",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "triage",
+     "args": "samples/logs/auth.log --year 2026 -o triage",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 1.0
+    },
+    {
+     "command": "demo",
+     "args": "--out demo",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.9
+    },
+    {
+     "command": "notify",
+     "args": "samples/incidents/INC-50346218c2074354.json --dry-run",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "rules list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "rules validate",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "rules test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.2
+    },
+    {
+     "command": "rules import-sigma",
+     "args": "sigma --out converted",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel import",
+     "args": "addresses.txt --name mine --type ip --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "intel list",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel lookup",
+     "args": "203.0.113.7 --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel remove",
+     "args": "mine --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline replay",
+     "args": "samples/logs/auth.log --year 2026 --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.9
+    },
+    {
+     "command": "pipeline tail",
+     "args": "samples/logs/auth.log --year 2026 --state tail --max-rounds 1",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.9
+    },
+    {
+     "command": "pipeline run",
+     "args": "--stage all --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline load-labels",
+     "args": "sim/account-takeover.jsonl --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline load-results",
+     "args": "ml.json --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline digest",
+     "args": "--state state --hours 24",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline check-recall",
+     "args": "ml.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline refresh-enrichment",
+     "args": "--state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline up",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline down",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "policy validate",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.9
+    },
+    {
+     "command": "policy show",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.2
+    },
+    {
+     "command": "policy explain",
+     "args": "samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch -o mine.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.8
+    },
+    {
+     "command": "audit verify",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "audit show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond undo",
+     "args": "act-1",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-1",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-1",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond release",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond recovery-script",
+     "args": "-o recover.ps1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "service install",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "service sysmon",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 1.0
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "checkup",
+     "args": "--local",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "checkup fix",
+     "args": "--list",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "checkup protect",
+     "args": "nowhere --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "check-pc",
+     "args": "--days 1",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "help-me",
+     "args": "scam --no-look",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "story show",
+     "args": "story-1",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "vault list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "vault restore",
+     "args": "run-1 --to back",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "decoys place",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "decoys list",
+     "args": "--folder decoys",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "decoys remove",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "credentials find",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "router",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.4
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 1.0
+    },
+    {
+     "command": "url check",
+     "args": "https://www.example.com/",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.3
+    },
+    {
+     "command": "url message",
+     "args": "message.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "file check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "mail check",
+     "args": "mail.eml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "secrets scan",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "outdated",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "password check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.5
+    },
+    {
+     "command": "downloads check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.2
+    },
+    {
+     "command": "downloads list",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "pkg check",
+     "args": "requests",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pkg lock",
+     "args": "uv.lock",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "model scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.4
+    },
+    {
+     "command": "extensions check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "guard check",
+     "args": "git status",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard hook-config",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard exec",
+     "args": "-- {python} --version",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "guard exec",
+     "args": "-- no-such-program now",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard shell",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard rm",
+     "args": "extra.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard staged",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard restore",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard purge",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard destinations",
+     "args": "--dir nowhere",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard resume",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 4,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard snapshots",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard show",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard rollback",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard integrity",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "mcp wrap",
+     "args": "mcp.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "mcp pins",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "mcp seal",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.8
+    },
+    {
+     "command": "mcp approve",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "agents check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.8
+    },
+    {
+     "command": "agents fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "agents sessions",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "agents session",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "agents rollback",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "drill agents",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 5.1
+    },
+    {
+     "command": "team new-key",
+     "args": "team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 -o sealed.prohori",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 --no-encrypt -o one.prohori",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "team report",
+     "args": "one.prohori --key team.key -o team --exit-zero",
+     "result": "needs a part",
+     "why": "one.prohori was not made"
+    },
+    {
+     "command": "team word",
+     "args": "amina --key team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    }
+   ]
+  },
+  {
+   "system": "linux",
+   "variant": "Docker image",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "version",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "parse",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "detect",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "enrich",
+     "args": "203.0.113.7 --offline",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "incidents",
+     "args": "samples/logs/account-takeover.jsonl -f json",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "report",
+     "args": "incidents.jsonl -f html -o report.html",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "explain",
+     "args": "samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "ask",
+     "args": "What-happened? -f samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "simulate",
+     "args": "account-takeover --seed 1 --out sim",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "score",
+     "args": "flows.csv",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "triage",
+     "args": "samples/logs/auth.log --year 2026 -o triage",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "demo",
+     "args": "--out demo",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "notify",
+     "args": "samples/incidents/INC-50346218c2074354.json --dry-run",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "rules list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "rules validate",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "rules test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.3
+    },
+    {
+     "command": "rules import-sigma",
+     "args": "sigma --out converted",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel import",
+     "args": "addresses.txt --name mine --type ip --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "intel list",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "intel lookup",
+     "args": "203.0.113.7 --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel remove",
+     "args": "mine --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "intel update",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "pipeline replay",
+     "args": "samples/logs/auth.log --year 2026 --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "pipeline tail",
+     "args": "samples/logs/auth.log --year 2026 --state tail --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "pipeline run",
+     "args": "--stage all --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline load-labels",
+     "args": "sim/account-takeover.jsonl --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline load-results",
+     "args": "ml.json --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline digest",
+     "args": "--state state --hours 24",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline check-recall",
+     "args": "ml.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline refresh-enrichment",
+     "args": "--state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline up",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline down",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "policy validate",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.0
+    },
+    {
+     "command": "policy show",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "policy explain",
+     "args": "samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch -o mine.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.7
+    },
+    {
+     "command": "audit verify",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "audit show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond undo",
+     "args": "act-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond release",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond recovery-script",
+     "args": "-o recover.ps1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service install",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service sysmon",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "checkup",
+     "args": "--local",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "checkup fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "checkup protect",
+     "args": "nowhere --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "check-pc",
+     "args": "--days 1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "help-me",
+     "args": "scam --no-look",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "story show",
+     "args": "story-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault restore",
+     "args": "run-1 --to back",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys place",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys list",
+     "args": "--folder decoys",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys remove",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "credentials find",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "router",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "url check",
+     "args": "https://www.example.com/",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "url message",
+     "args": "message.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "file check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "mail check",
+     "args": "mail.eml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "secrets scan",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "outdated",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "password check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.4
+    },
+    {
+     "command": "downloads check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "downloads list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "pkg check",
+     "args": "requests",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pkg lock",
+     "args": "uv.lock",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pkg update",
+     "args": "-e npm",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 6.9
+    },
+    {
+     "command": "model scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.4
+    },
+    {
+     "command": "extensions check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "guard check",
+     "args": "git status",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard hook-config",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard exec",
+     "args": "-- {python} --version",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard exec",
+     "args": "-- no-such-program now",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard shell",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard rm",
+     "args": "extra.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard staged",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard restore",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard purge",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard destinations",
+     "args": "--dir nowhere",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard resume",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 4,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard snapshots",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard show",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard rollback",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard integrity",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "mcp wrap",
+     "args": "mcp.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "mcp pins",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "mcp seal",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "mcp approve",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents sessions",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents session",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents rollback",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "drill agents",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 4.8
+    },
+    {
+     "command": "team new-key",
+     "args": "team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 -o sealed.prohori",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 --no-encrypt -o one.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "team report",
+     "args": "one.prohori --key team.key -o team --exit-zero",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "team word",
+     "args": "amina --key team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    }
+   ]
+  },
+  {
+   "system": "linux",
+   "variant": "updated from 1.8.0",
+   "version": "",
+   "rows": [
+    {
+     "command": "the old version raised an alert",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the old version left its data",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the policy is in force",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the exception is kept",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "every old record is there",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the audit log verifies across the update",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the new commands read the old data",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "the new version raises an alert",
+     "args": "",
+     "result": "ok"
+    },
+    {
+     "command": "nothing is left",
+     "args": "",
+     "result": "ok"
+    }
+   ]
+  },
+  {
+   "system": "linux",
+   "variant": "with a service",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "service install",
+     "args": "{build} --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.1
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-999",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-999",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "audit verify",
+     "args": "--dir {audit}",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "audit show",
+     "args": "--dir {audit} --last 5",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys place",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys remove",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "checkup",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.4
+    },
+    {
+     "command": "respond release",
+     "args": "--all",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.5
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes --remove-data",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.5
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    }
+   ]
+  },
+  {
+   "system": "linux",
+   "variant": "with extras",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "version",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "parse",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "detect",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "enrich",
+     "args": "203.0.113.7 --offline",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "incidents",
+     "args": "samples/logs/account-takeover.jsonl -f json",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.6
+    },
+    {
+     "command": "report",
+     "args": "incidents.jsonl -f html -o report.html",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "explain",
+     "args": "samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "ask",
+     "args": "What-happened? -f samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "simulate",
+     "args": "account-takeover --seed 1 --out sim",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "score",
+     "args": "flows.csv",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "triage",
+     "args": "samples/logs/auth.log --year 2026 -o triage",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "demo",
+     "args": "--out demo",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.3
+    },
+    {
+     "command": "notify",
+     "args": "samples/incidents/INC-50346218c2074354.json --dry-run",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "rules list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "rules validate",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "rules test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.9
+    },
+    {
+     "command": "rules import-sigma",
+     "args": "sigma --out converted",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel import",
+     "args": "addresses.txt --name mine --type ip --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel list",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel lookup",
+     "args": "203.0.113.7 --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel remove",
+     "args": "mine --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel update",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline replay",
+     "args": "samples/logs/auth.log --year 2026 --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "pipeline tail",
+     "args": "samples/logs/auth.log --year 2026 --state tail --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "pipeline run",
+     "args": "--stage all --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline load-labels",
+     "args": "sim/account-takeover.jsonl --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline load-results",
+     "args": "ml.json --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline digest",
+     "args": "--state state --hours 24",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline check-recall",
+     "args": "ml.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline refresh-enrichment",
+     "args": "--state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline up",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline down",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "policy validate",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.4
+    },
+    {
+     "command": "policy show",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "policy explain",
+     "args": "samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch -o mine.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "audit verify",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "audit show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond undo",
+     "args": "act-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond release",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond recovery-script",
+     "args": "-o recover.ps1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service install",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service sysmon",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "checkup",
+     "args": "--local",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "checkup fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "checkup protect",
+     "args": "nowhere --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "check-pc",
+     "args": "--days 1",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 1.9
+    },
+    {
+     "command": "help-me",
+     "args": "scam --no-look",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "story show",
+     "args": "story-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault restore",
+     "args": "run-1 --to back",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys place",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys list",
+     "args": "--folder decoys",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys remove",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials find",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "router",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "url check",
+     "args": "https://www.example.com/",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "url message",
+     "args": "message.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "file check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "mail check",
+     "args": "mail.eml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "secrets scan",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "outdated",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "password check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "downloads check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "downloads list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pkg check",
+     "args": "requests",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "pkg lock",
+     "args": "uv.lock",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pkg update",
+     "args": "-e npm",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 10.9
+    },
+    {
+     "command": "model scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "extensions check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard check",
+     "args": "git status",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard hook-config",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard exec",
+     "args": "-- {python} --version",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard exec",
+     "args": "-- no-such-program now",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard shell",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard rm",
+     "args": "extra.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard staged",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard restore",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard purge",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard destinations",
+     "args": "--dir nowhere",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard resume",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 4,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard snapshots",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard show",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard rollback",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard integrity",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "mcp wrap",
+     "args": "mcp.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "mcp pins",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "mcp seal",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "mcp approve",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents sessions",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents session",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents rollback",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "drill agents",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 2.9
+    },
+    {
+     "command": "team new-key",
+     "args": "team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 -o sealed.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 --no-encrypt -o one.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "team report",
+     "args": "one.prohori --key team.key -o team --exit-zero",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "team word",
+     "args": "amina --key team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    }
+   ]
+  },
+  {
+   "system": "linux",
+   "variant": "without extras",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "version",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "parse",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "detect",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.6
+    },
+    {
+     "command": "enrich",
+     "args": "203.0.113.7 --offline",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "incidents",
+     "args": "samples/logs/account-takeover.jsonl -f json",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.5
+    },
+    {
+     "command": "report",
+     "args": "incidents.jsonl -f html -o report.html",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "explain",
+     "args": "samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "ask",
+     "args": "What-happened? -f samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "simulate",
+     "args": "account-takeover --seed 1 --out sim",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "score",
+     "args": "flows.csv",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "triage",
+     "args": "samples/logs/auth.log --year 2026 -o triage",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.5
+    },
+    {
+     "command": "demo",
+     "args": "--out demo",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "notify",
+     "args": "samples/incidents/INC-50346218c2074354.json --dry-run",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "rules list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "rules validate",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "rules test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.3
+    },
+    {
+     "command": "rules import-sigma",
+     "args": "sigma --out converted",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel import",
+     "args": "addresses.txt --name mine --type ip --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel list",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel lookup",
+     "args": "203.0.113.7 --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel remove",
+     "args": "mine --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel update",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline replay",
+     "args": "samples/logs/auth.log --year 2026 --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline tail",
+     "args": "samples/logs/auth.log --year 2026 --state tail --max-rounds 1",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline run",
+     "args": "--stage all --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline load-labels",
+     "args": "sim/account-takeover.jsonl --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline load-results",
+     "args": "ml.json --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline digest",
+     "args": "--state state --hours 24",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline check-recall",
+     "args": "ml.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline refresh-enrichment",
+     "args": "--state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline up",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline down",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "policy validate",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.1
+    },
+    {
+     "command": "policy show",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy explain",
+     "args": "samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch -o mine.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "audit verify",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "audit show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond undo",
+     "args": "act-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond release",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond recovery-script",
+     "args": "-o recover.ps1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "service install",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "service sysmon",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "checkup",
+     "args": "--local",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "checkup fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "checkup protect",
+     "args": "nowhere --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "check-pc",
+     "args": "--days 1",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 1.4
+    },
+    {
+     "command": "help-me",
+     "args": "scam --no-look",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "story show",
+     "args": "story-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault restore",
+     "args": "run-1 --to back",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "decoys place",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "decoys list",
+     "args": "--folder decoys",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "decoys remove",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials find",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "router",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "url check",
+     "args": "https://www.example.com/",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "url message",
+     "args": "message.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "file check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "mail check",
+     "args": "mail.eml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "secrets scan",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "outdated",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "password check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "downloads check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "downloads list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "pkg check",
+     "args": "requests",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "pkg lock",
+     "args": "uv.lock",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pkg update",
+     "args": "-e npm",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 8.2
+    },
+    {
+     "command": "model scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "extensions check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard check",
+     "args": "git status",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard hook-config",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard exec",
+     "args": "-- {python} --version",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard exec",
+     "args": "-- no-such-program now",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard shell",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard rm",
+     "args": "extra.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard staged",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard restore",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard purge",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard destinations",
+     "args": "--dir nowhere",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard resume",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 4,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard snapshots",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard show",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard rollback",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard integrity",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "mcp wrap",
+     "args": "mcp.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "mcp pins",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "mcp seal",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "mcp approve",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents sessions",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents session",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents rollback",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "drill agents",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 2.6
+    },
+    {
+     "command": "team new-key",
+     "args": "team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 -o sealed.prohori",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 --no-encrypt -o one.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "team report",
+     "args": "one.prohori --key team.key -o team --exit-zero",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "team word",
+     "args": "amina --key team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    }
+   ]
+  },
+  {
+   "system": "macos",
+   "variant": "with a service",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "service install",
+     "args": "{build} --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.4
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch --yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-999",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-999",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "audit verify",
+     "args": "--dir {audit}",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "audit show",
+     "args": "--dir {audit} --last 5",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "checkup",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond release",
+     "args": "--all",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.2
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes --remove-data",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.6
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    }
+   ]
+  },
+  {
+   "system": "macos",
+   "variant": "with extras",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "version",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "parse",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "detect",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 1.0
+    },
+    {
+     "command": "enrich",
+     "args": "203.0.113.7 --offline",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "incidents",
+     "args": "samples/logs/account-takeover.jsonl -f json",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 1.3
+    },
+    {
+     "command": "report",
+     "args": "incidents.jsonl -f html -o report.html",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "explain",
+     "args": "samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "ask",
+     "args": "What-happened? -f samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "simulate",
+     "args": "account-takeover --seed 1 --out sim",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "score",
+     "args": "flows.csv",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "triage",
+     "args": "samples/logs/auth.log --year 2026 -o triage",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.9
+    },
+    {
+     "command": "demo",
+     "args": "--out demo",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.6
+    },
+    {
+     "command": "notify",
+     "args": "samples/incidents/INC-50346218c2074354.json --dry-run",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "rules list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "rules validate",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "rules test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.1
+    },
+    {
+     "command": "rules import-sigma",
+     "args": "sigma --out converted",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "intel import",
+     "args": "addresses.txt --name mine --type ip --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "intel list",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel lookup",
+     "args": "203.0.113.7 --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.4
+    },
+    {
+     "command": "intel remove",
+     "args": "mine --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline replay",
+     "args": "samples/logs/auth.log --year 2026 --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.4
+    },
+    {
+     "command": "pipeline tail",
+     "args": "samples/logs/auth.log --year 2026 --state tail --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "pipeline run",
+     "args": "--stage all --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "pipeline load-labels",
+     "args": "sim/account-takeover.jsonl --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline load-results",
+     "args": "ml.json --state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline digest",
+     "args": "--state state --hours 24",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline check-recall",
+     "args": "ml.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline refresh-enrichment",
+     "args": "--state state",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline up",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "pipeline down",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "policy validate",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.4
+    },
+    {
+     "command": "policy show",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.9
+    },
+    {
+     "command": "policy explain",
+     "args": "samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch -o mine.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.7
+    },
+    {
+     "command": "audit verify",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "audit show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond undo",
+     "args": "act-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.8
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.8
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.8
+    },
+    {
+     "command": "respond release",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "respond recovery-script",
+     "args": "-o recover.ps1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service install",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.7
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.7
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "service sysmon",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "checkup",
+     "args": "--local",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "checkup fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "checkup protect",
+     "args": "nowhere --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "check-pc",
+     "args": "--days 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "help-me",
+     "args": "scam --no-look",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "story show",
+     "args": "story-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "vault restore",
+     "args": "run-1 --to back",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys place",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "decoys list",
+     "args": "--folder decoys",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "decoys remove",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "credentials find",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.7
+    },
+    {
+     "command": "router",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.6
+    },
+    {
+     "command": "url check",
+     "args": "https://www.example.com/",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "url message",
+     "args": "message.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "file check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "mail check",
+     "args": "mail.eml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "secrets scan",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "outdated",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "password check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.3
+    },
+    {
+     "command": "downloads check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "downloads list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pkg check",
+     "args": "requests",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "pkg lock",
+     "args": "uv.lock",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "model scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.3
+    },
+    {
+     "command": "extensions check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "guard check",
+     "args": "git status",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard hook-config",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard exec",
+     "args": "-- {python} --version",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard exec",
+     "args": "-- no-such-program now",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard shell",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard rm",
+     "args": "extra.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard staged",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard restore",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard purge",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard destinations",
+     "args": "--dir nowhere",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard resume",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 4,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard snapshots",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard show",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard rollback",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard integrity",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "mcp wrap",
+     "args": "mcp.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "mcp pins",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "mcp seal",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "mcp approve",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "agents sessions",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents session",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "agents rollback",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.6
+    },
+    {
+     "command": "drill agents",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 3.1
+    },
+    {
+     "command": "team new-key",
+     "args": "team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 -o sealed.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 3.3
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 --no-encrypt -o one.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.0
+    },
+    {
+     "command": "team report",
+     "args": "one.prohori --key team.key -o team --exit-zero",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.8
+    },
+    {
+     "command": "team word",
+     "args": "amina --key team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    }
+   ]
+  },
+  {
+   "system": "macos",
+   "variant": "without extras",
+   "version": "1.12.0",
+   "rows": [
+    {
+     "command": "version",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "parse",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "detect",
+     "args": "samples/logs/auth.log --year 2026",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.9
+    },
+    {
+     "command": "enrich",
+     "args": "203.0.113.7 --offline",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "incidents",
+     "args": "samples/logs/account-takeover.jsonl -f json",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.7
+    },
+    {
+     "command": "report",
+     "args": "incidents.jsonl -f html -o report.html",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "explain",
+     "args": "samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "ask",
+     "args": "What-happened? -f samples/incidents/INC-50346218c2074354.json --show-payload",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "simulate",
+     "args": "account-takeover --seed 1 --out sim",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "score",
+     "args": "flows.csv",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "triage",
+     "args": "samples/logs/auth.log --year 2026 -o triage",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.6
+    },
+    {
+     "command": "demo",
+     "args": "--out demo",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.0
+    },
+    {
+     "command": "notify",
+     "args": "samples/incidents/INC-50346218c2074354.json --dry-run",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "rules list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "rules validate",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "rules test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.2
+    },
+    {
+     "command": "rules import-sigma",
+     "args": "sigma --out converted",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel import",
+     "args": "addresses.txt --name mine --type ip --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel list",
+     "args": "--dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel lookup",
+     "args": "203.0.113.7 --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "intel remove",
+     "args": "mine --dir intel",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "pipeline replay",
+     "args": "samples/logs/auth.log --year 2026 --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline tail",
+     "args": "samples/logs/auth.log --year 2026 --state tail --max-rounds 1",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "pipeline run",
+     "args": "--stage all --max-rounds 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline load-labels",
+     "args": "sim/account-takeover.jsonl --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline load-results",
+     "args": "ml.json --state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline digest",
+     "args": "--state state --hours 24",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline check-recall",
+     "args": "ml.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline refresh-enrichment",
+     "args": "--state state",
+     "result": "needs a part",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline up",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline down",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "pipeline status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "policy validate",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 1.0
+    },
+    {
+     "command": "policy show",
+     "args": "samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.6
+    },
+    {
+     "command": "policy explain",
+     "args": "samples/alerts/endpoint-alerts.jsonl --policy samples/policy.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "policy init",
+     "args": "--level watch -o mine.yml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "policy reload",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "audit verify",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "audit show",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "respond list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond undo",
+     "args": "act-1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond waiting",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "respond approve",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond decline",
+     "args": "prop-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond reset-limit",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "respond release",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "respond recovery-script",
+     "args": "-o recover.ps1",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "service status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "service install",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "service start",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "service stop",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "service look-now",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "service test-message",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.3
+    },
+    {
+     "command": "service uninstall",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "service sysmon",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "summary",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.5
+    },
+    {
+     "command": "senses",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "checkup",
+     "args": "--local",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.5
+    },
+    {
+     "command": "checkup fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "checkup protect",
+     "args": "nowhere --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "check-pc",
+     "args": "--days 1",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "help-me",
+     "args": "scam --no-look",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup disable",
+     "args": "none-1 --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "startup restore",
+     "args": "none-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "story list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "story show",
+     "args": "story-1",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "vault test",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "vault restore",
+     "args": "run-1 --to back",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys place",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.5
+    },
+    {
+     "command": "decoys list",
+     "args": "--folder decoys",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "decoys refresh",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "decoys remove",
+     "args": "--folder decoys --yes",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials watch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials unwatch",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "credentials find",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "neighbours refuse",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "neighbours allow",
+     "args": "--yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "neighbours status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "connections",
+     "args": "",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "router",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "drill pc",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "url check",
+     "args": "https://www.example.com/",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "url message",
+     "args": "message.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "file check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "mail check",
+     "args": "mail.eml",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "secrets scan",
+     "args": "samples",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "outdated",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "password check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "downloads check",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "downloads list",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "pkg check",
+     "args": "requests",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "pkg lock",
+     "args": "uv.lock",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "model scan",
+     "args": "samples/README.md",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.2
+    },
+    {
+     "command": "extensions check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "extensions block",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "extensions unblock",
+     "args": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --browser chrome --yes",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "extensions blocked",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 1,
+     "seconds": 0.4
+    },
+    {
+     "command": "guard check",
+     "args": "git status",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard hook-config",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard exec",
+     "args": "-- {python} --version",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard exec",
+     "args": "-- no-such-program now",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard shell",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard rm",
+     "args": "extra.txt",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard staged",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard restore",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard purge",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard destinations",
+     "args": "--dir nowhere",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "guard status",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard resume",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 4,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard snapshots",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard show",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard rollback",
+     "args": "20261212T000000Z-abcdef",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.2
+    },
+    {
+     "command": "guard integrity",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.2
+    },
+    {
+     "command": "mcp wrap",
+     "args": "mcp.json",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "mcp pins",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "mcp seal",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "mcp approve",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents check",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents fix",
+     "args": "--list",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents sessions",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents session",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "agents rollback",
+     "args": "none",
+     "result": "ok",
+     "why": "",
+     "code": 2,
+     "seconds": 0.4
+    },
+    {
+     "command": "drill agents",
+     "args": "",
+     "result": "ok",
+     "why": "",
+     "code": 3,
+     "seconds": 2.1
+    },
+    {
+     "command": "team new-key",
+     "args": "team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.3
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 -o sealed.prohori",
+     "result": "needs a part",
+     "why": "",
+     "code": 2,
+     "seconds": 0.3
+    },
+    {
+     "command": "team collect",
+     "args": "--key team.key --name one --days 1 --no-encrypt -o one.prohori",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 2.2
+    },
+    {
+     "command": "team report",
+     "args": "one.prohori --key team.key -o team --exit-zero",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.7
+    },
+    {
+     "command": "team word",
+     "args": "amina --key team.key",
+     "result": "ok",
+     "why": "",
+     "code": 0,
+     "seconds": 0.4
+    }
+   ]
+  }
+ ]
+}
