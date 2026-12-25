@@ -205,7 +205,7 @@ def test_approving_goes_through_the_service(
     monkeypatch.setattr(service_cli, "run_admin", run_admin)
     monkeypatch.setattr(service_cli, "installed_executable", lambda: Path("x"))
     monkeypatch.setattr(mcp_cli, "_confirm", lambda _question: True)
-    monkeypatch.setattr("prohori.cli.mcp.os.name", "nt")
+    monkeypatch.setattr(mcp_cli, "by_sudo", lambda: False)
     runner = CliRunner(env={"COLUMNS": "200"})
     result = runner.invoke(app, ["mcp", "approve", "notes"])
     assert result.exit_code == ExitCode.GUARD_REFUSED, result.output

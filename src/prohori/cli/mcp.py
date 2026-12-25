@@ -35,6 +35,13 @@ mcp_app = typer.Typer(
     help="The MCP guard proxy: wrap MCP servers in it, list pinned tools, approve changes.",
     add_completion=False,
 )
+
+
+def by_sudo() -> bool:
+    """Whether rights are asked for with ``sudo`` here. Replaced in tests."""
+    return os.name != "nt"
+
+
 FormatOption = Annotated[OutputFormat, typer.Option("--format", "-f", help="Output format.")]
 
 
@@ -122,7 +129,7 @@ def _seal(store: SealedPins, name: str, new: Print) -> None:
     if not store.user:
         return
     seal = f"{server_key(name)}:{new.tools}:{new.instructions}"
-    if os.name != "nt":  # sudo has another home folder, so it does this one step only
+    if by_sudo():  # sudo has another home folder, so it does this one step only
         typer.echo("Prohori's service keeps what you approve. Run this in another terminal:")
         typer.echo(f"  sudo {Path(sys.argv[0]).resolve()} mcp seal {seal} --user {store.user}")
         if not _confirm("Done?") or store.kept(name) != new:

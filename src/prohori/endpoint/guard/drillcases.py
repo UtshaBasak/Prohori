@@ -10,9 +10,7 @@ from pathlib import Path
 STOPPED, WARNED, NOTHING = "stopped", "warned", "nothing"
 
 #: Starts a program with a text on its input, in a folder and an environment.
-Start = Callable[
-    [tuple[str, ...], str, Path, Mapping[str, str]], "subprocess.CompletedProcess[str]"
-]
+Start = Callable[[tuple[str, ...], str, Path, Mapping[str, str]], subprocess.CompletedProcess[str]]
 
 
 @dataclass(frozen=True)
