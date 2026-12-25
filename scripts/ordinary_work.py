@@ -9,6 +9,12 @@ what people do all day: clones and builds software in five languages, installs p
 program, browses, turns photos, packs documents, runs PowerShell scripts, cleans up. Nobody attacks,
 so every alert is a false one, and every program held was an honest one. It changes the computer
 it runs on, so it runs on GitHub's throw-away Windows only.
+
+    python scripts/ordinary_work.py path/to/prohori --answer --out answers.json
+
+Somebody sits at a real PC and lets go what was held for nothing. That is this second form: started
+on its own beforehand (what is held takes its own programs with it), it looks every few seconds,
+waits :data:`THINKS` seconds, undoes the action and writes down which it was.
 """
 
 import argparse
@@ -22,7 +28,7 @@ import tempfile
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 POWERSHELL = ("powershell", "-NoProfile", "-Command")
 EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
@@ -86,6 +92,8 @@ WORK: dict[str, list[tuple[str, ...]]] = {
     ],
 }
 ONCE = {"installing"}
+#: How long the person at the PC needs to answer.
+THINKS = 20.0
 FINE = {"robocopy": range(8)}
 
 
@@ -153,16 +161,50 @@ def work(minutes: float) -> tuple[int, list[str]]:
     return rounds, troubles
 
 
+def answer(program: str, out: Path) -> NoReturn:
+    """The person at the PC."""
+    let_go: list[dict[str, Any]] = []
+    asked: set[str] = set()
+    out.write_text("[]\n", encoding="utf-8")
+    while True:
+        time.sleep(5)
+        said = subprocess.run(  # noqa: S603 - the installed program
+            [program, "respond", "list", "-f", "json"],
+            capture_output=True, encoding="utf-8", errors="replace", check=False,
+        )  # fmt: skip
+        try:
+            held = [a for a in json.loads(said.stdout)["actions"] if a["id"] not in asked]
+        except (ValueError, KeyError):  # the service does not run yet, or no longer
+            continue
+        if not held:
+            continue
+        time.sleep(THINKS)
+        for action in held:
+            asked.add(action["id"])
+            done = subprocess.run(  # noqa: S603 - the installed program
+                [program, "respond", "undo", str(action["id"])],
+                capture_output=True, encoding="utf-8", errors="replace", check=False,
+            )  # fmt: skip
+            row = {k: action.get(k) for k in ("action", "target", "rule", "id")}
+            let_go.append({**row, "undone": done.returncode == 0})
+            print(json.dumps(let_go[-1]), (done.stdout + done.stderr)[-300:], flush=True)
+        out.write_text(json.dumps(let_go, indent=1) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("program")
-    parser.add_argument("--build", required=True)
+    parser.add_argument("--build", default="")
+    parser.add_argument("--answer", action="store_true", help="let go what is held, until ended")
+    parser.add_argument("--answers", type=Path, help="what the other one wrote down")
     parser.add_argument("--minutes", type=float, default=60)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if os.environ.get("GITHUB_ACTIONS") != "true" or platform.system() != "Windows":
         raise SystemExit("this changes the computer; it runs on GitHub's throw-away Windows only")
     program = str(Path(args.program).absolute())
+    if args.answer:
+        answer(program, args.out)
     _call(program, "service", "install", "--from", args.build, "--yes")
     _call(program, "service", "sysmon", "--install", "--yes")
     _call(program, "policy", "init", "--level", "protect", "--yes")
@@ -185,6 +227,7 @@ def main() -> int:
             {f"{a['rule']}: {a['entities'].get('process.executable', '')}" for a in alerts}
         ),
         "actions": dict(Counter(a["action"] for a in acted if a.get("phase") == "intent")),
+        "let_go": json.loads(args.answers.read_text(encoding="utf-8")) if args.answers else [],
         "troubles": troubles,
         "before": before,
         "after": after,

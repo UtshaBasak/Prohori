@@ -1420,6 +1420,7 @@ def render_work(work: dict[str, Any] | None) -> str:
         return "Not measured yet."
     alerts = ", ".join(f"{rule} ({count})" for rule, count in work["alerts"].items()) or "none"
     held = ", ".join(f"{what} ({count})" for what, count in work["actions"].items()) or "none"
+    let_go = [a for a in work.get("let_go", []) if a["undone"]]
     before, after = work["before"], work["after"]
     used = after["processor_seconds"] - before["processor_seconds"]
     share = 100 * used / (60 * work["minutes"])
@@ -1438,6 +1439,7 @@ def render_work(work: dict[str, Any] | None) -> str:
             f"| Events the rules looked at | {work['events']:,} |",
             f"| Alerts, all of them false | {alerts} |",
             f"| Actions, each against an honest program | {held} |",
+            f"| Let go again by a stand-in for the person at the PC, after 20 s | {len(let_go)} |",
             f"| Memory of the service | {before['memory_mb']} MB before, "
             f"{after['memory_mb']} MB afterwards |",
             f"| Processor time of the service | {used:.0f} s, {share:.1f} % of one processor |",
