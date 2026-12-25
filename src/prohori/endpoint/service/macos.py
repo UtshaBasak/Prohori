@@ -250,22 +250,22 @@ def _both(args: list[str]) -> tuple[int, str]:  # pragma: no cover - live tests
     return done.returncode, done.stdout + done.stderr
 
 
-def main() -> int:  # pragma: no cover - runs as root; the live tests run it
+def main() -> None:  # pragma: no cover - runs as root; the live tests run it
+    """It always ends without an error: launchd would start it again every five seconds."""
     if os.geteuid() != ROOT:  # type: ignore[attr-defined,unused-ignore]
         print("prohori: the service runs as root, started by launchd", file=sys.stderr)  # noqa: T201
-        return 0
+        return
     problem = code_problem(code_places())
     if problem is not None:
         print(f"prohori: {problem}; not started", file=sys.stderr)  # noqa: T201
-        return 0  # launchd would try again every five seconds
+        return
     runner = make_runner()
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, lambda *_: runner.request_stop("stopped by launchd"))
     runner.run()
-    return 0
 
 
 __all__ = ["MacControl", "Response", "client", "main", "peer", "plist", "query"]
 
 if __name__ == "__main__":  # pragma: no cover
-    sys.exit(main())
+    main()
