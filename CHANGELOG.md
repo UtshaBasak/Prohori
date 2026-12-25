@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Three more simulated attacks:** a scraper, a campaign that locks accounts, and somebody who counts through other people's orders. The slow, spread-out versions get past two of the three rules; the results say so.
 - **`prohori detect --asn`** fills `source.asn`, the network an address belongs to, from a GeoLite2 file on your computer, so that rules of your own can count by it.
 - **Stories name devices** that were plugged in shortly before or meanwhile, and there is [an example](docs/examples/story.html) of the page.
+- **Tried as a user gets it** (ADR-0188, [results](docs/AS_INSTALLED.md)): a workflow installs the published package, runs every command with and without extras, with a service and in the Docker image, updates 1.8.0 with its data, and looks
+  for what a removal leaves behind.
 - **Scenario files can check what was done,** not only what was decided: `expect.actions` has the response engine act on the made-up machine and take everything back.
 
 ### Changed
@@ -32,6 +34,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The service kept every event in memory** for as long as it ran, about 1.2 KB each: on a busy PC more than 100 MB a day, in every version since 1.3.0. It now keeps the last 100,000 names of events and nothing else.
 - **A limit for processor time was measured from the beginning again** whenever Windows left the program out of one reading. In one of nine live runs it was told after 141 instead of 16 seconds; this is the likely cause.
 
 ## [1.11.0] - 2026-12-25

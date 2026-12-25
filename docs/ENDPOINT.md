@@ -845,6 +845,8 @@ and the quarantine are kept. Run `prohori service sysmon --install` again if the
 - `prohori service uninstall --remove-data` deletes the data folder too, and is refused while a
   quarantined file or a disabled entry is still recorded: restore or undo it first
   (`prohori respond undo ID`).
+- What the commands keep for **you** stays in your home folder, `.prohori`: the guard's copies and session logs, approved agent files, known extensions. Delete that folder yourself when you no longer
+  need it, after you have taken the guard's hook out of your agents' settings (`prohori guard hook-config` shows what it looks like).
 - Each install goes to its own folder, `C:\Program Files\Prohori\<install id>`. The files the
   uninstaller itself still uses are left in that folder, marked for deletion at the next
   restart, and the next install deletes them too; installing again right away is fine, because

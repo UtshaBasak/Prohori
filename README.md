@@ -1086,6 +1086,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Dashboards](docs/DASHBOARD.md) | The Grafana dashboards: panels, set-up, access, time range, changing a dashboard |
 | [Scheduled jobs](docs/ORCHESTRATION.md) | The Airflow DAGs: backfill, data quality, nightly evaluation, digest, enrichment refresh |
 | [LLM analyst](docs/LLM_ANALYST.md) | `prohori explain` and `ask`: what is sent, redaction, sources and tools, prompt-injection defences and answer checks, providers (Gemini, Ollama, OpenAI-compatible), limits, data-use terms |
+| [As a user gets it](docs/AS_INSTALLED.md) | Every command of the published package on each system, an update, a removal, and false alerts during ordinary work |
 | [Performance](docs/PERFORMANCE.md) | Throughput and peak memory on logs of a million lines, and how they are measured |
 | [Threat model](docs/THREAT_MODEL.md) | Assets, trust boundaries, threats, the controls for each and the residual risks |
 | [Decisions](docs/DECISIONS.md) | Architecture decision records |

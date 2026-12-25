@@ -30,6 +30,7 @@ import tempfile
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -404,7 +405,12 @@ def table(files: list[Path], out: Path) -> int:
         (json.loads(file.read_text(encoding="utf-8")) for file in files),
         key=lambda r: (ALL.index(r["system"]), r["variant"]),
     )
-    out.write_text(json.dumps({"runs": runs}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    joined = {
+        "version": next((r["version"] for r in runs if r.get("version")), ""),
+        "measured": f"{datetime.now(UTC):%Y-%m-%d}",
+        "runs": runs,
+    }
+    out.write_text(json.dumps(joined, indent=1) + "\n", encoding="utf-8", newline="\n")
     return sum(row["result"] == "failed" for r in runs for row in r["rows"])
 
 
