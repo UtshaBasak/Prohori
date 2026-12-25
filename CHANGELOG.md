@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **How each rule was tested** (ADR-0186): [a table](docs/RULES.md#how-each-rule-was-tested) says for each of the 158 rules whether it was scored on simulated attacks, measured in a live drill, raised in a live test, or has
+  examples only, and why. The README shows the same for each threat. A test keeps both complete.
+- **Three more simulated attacks:** a scraper, a campaign that locks accounts, and somebody who counts through other people's orders. The slow, spread-out versions get past two of the three rules; the results say so.
+- **`prohori detect --asn`** fills `source.asn`, the network an address belongs to, from a GeoLite2 file on your computer, so that rules of your own can count by it.
+
+### Changed
+
+- The live drills on Windows were measured again over eight runs, now 29 of them.
+
 ## [1.11.0] - 2026-12-25
 
 Agents, Linux and Macs. AI coding agents and the MCP servers they use are held closer; Linux gets most of what Windows has; and a Mac gets a small service of its own.

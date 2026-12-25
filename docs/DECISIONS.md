@@ -6446,3 +6446,19 @@ Names that macOS hides stay hidden in the bundle.
 - **A Python of its own.** What a user, or any administrator without a password, can change must not run as root. That rules out Homebrew and python.org.
 
 **Consequences.** Installing takes five commands and a walk through System Settings. No rule was measured on a Mac. If Apple changes the output of `eslogger`, the live events stop and the list of processes takes over.
+
+## ADR-0186: A proof or a reason for every rule (step 94, part A)
+
+**Context.** The README named a precision for the rules, but only 35 of 158 had one. What stood behind the others was spread over tests, drills and notes, or was nothing but their own examples.
+
+**Decision.**
+
+- **One table, made from result files,** with the strongest proof of each rule: simulated attacks, a live drill with its time, a live test, or examples only.
+- **"Examples only" needs a reason,** out of a short list: it needs a cloud account or a device, would run a real attack's command, would flood a network, would switch off the test machine's own protection. A test fails when a rule
+  has neither a proof nor a reason, or has both.
+- **The live tests are named by hand.** A search for the rule's number also found tests that make the alert themselves to try a response; three rules would have been counted wrongly.
+- **New scenarios are scored once and left alone.** Their held-out versions are ten to twenty times slower. PRH-ABUSE-001 and PRH-AUTHZ-001 miss all of those: they count what happens within minutes. A longer window would also count
+  honest customers of one mobile provider together, so this stays a known limit.
+- **`source.asn` is offered, not used.** Step 28b wanted a rule on it. Without logs of real sites there is no number that would be right for more than one of them.
+
+**Consequences.** About half of the rules have examples only. That is now written where everybody can see it.
