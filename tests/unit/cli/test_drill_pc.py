@@ -7,12 +7,14 @@ import json
 import re
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from prohori.cli import app
+from prohori.cli import drill as drill_cli
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.endpoint import pcdrill
@@ -113,6 +115,15 @@ def test_a_missing_alert_and_a_drill_that_fails(rig: Rig, monkeypatch: pytest.Mo
     data = json.loads(runner.invoke(app, ["drill", "pc", "-f", "json"]).output)
     assert not data["ok"]
     assert [row["seconds"] for row in data["results"]] == [None, None]
+
+
+def test_a_new_windows_is_told_what_to_switch_on(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    missed = tuple(replace(one, rule="PRH-EXEC-006") for one in drills(rig, "nothing"))
+    monkeypatch.setattr(pcdrill, "drills", lambda: missed)
+    for windows in (True, False):
+        monkeypatch.setattr(drill_cli, "on_windows", lambda windows=windows: windows)
+        shown = runner.invoke(app, ["drill", "pc"]).output
+        assert ("prohori checkup fix command-line-auditing" in shown) == windows
 
 
 def test_an_alert_about_another_program_does_not_count(

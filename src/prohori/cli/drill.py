@@ -8,6 +8,7 @@ things that look like steps of an attack and waits for the service's alerts.
 """
 
 import json
+import os
 from typing import Annotated, Any
 
 import typer
@@ -26,12 +27,19 @@ drill_app = typer.Typer(
     no_args_is_help=True,
 )
 
+#: The drills that need Windows to write down which programs start.
+STARTS = {"PRH-PROC-001", "PRH-EXEC-006"}
 _MARKS = {
     drillcases.STOPPED: "stopped",
     drillcases.WARNED: "warned",
     drillcases.NOTHING: "let through",
     "error": "error",
 }
+
+
+def on_windows() -> bool:
+    """Replaced in tests."""
+    return os.name == "nt"
 
 
 @drill_app.callback()
@@ -155,6 +163,12 @@ def pc_command(
         typer.echo(f"\n{good} of {len(results)} were alerted in time.")
         if good < len(results):
             typer.echo("`prohori service status` shows which logs the service can read.")
+            missed = {found.drill.rule for found in results if not found.ok}
+            if on_windows() and missed & STARTS:
+                typer.echo(
+                    "A new Windows does not write down which programs start. To change that: "
+                    "prohori checkup fix command-line-auditing"
+                )
     if good < len(results):
         raise typer.Exit(ExitCode.ALERTS_FOUND)
 
