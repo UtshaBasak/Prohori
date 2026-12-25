@@ -115,8 +115,9 @@ def test_which_libraries_are_told(watch: LoadWatch, event: Event, why: str | Non
         (opened(f"{OPEN}\\chrome.exe"), False),
         (opened("C:\\Program Files\\Safe\\safe.exe"), False),
         (opened("C:\\Windows\\System32\\rundll32.exe"), True),
-        (opened(f"{OPEN}\\python.exe"), True),
+        (opened(f"{OPEN}\\python.exe", rights="0x1fffff"), True),
         (opened(f"{OPEN}\\python.exe", rights="0x410"), False),
+        (opened(f"{OPEN}\\python.exe"), False),
     ],
 )
 def test_who_may_read_a_browser(
