@@ -19,8 +19,9 @@ import prohori
 from prohori.cli.app import app
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.guard import hook_settings
-from prohori.endpoint.guard import drill
+from prohori.endpoint.guard import drill, drill_others
 from prohori.endpoint.guard.agentfiles import HOOK_MODULE
+from prohori.endpoint.guard.drillcases import Start
 
 runner = CliRunner()
 
@@ -48,6 +49,9 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(p for p in path if p))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temp"))
     (tmp_path / "temp").mkdir()
+    # The guarded shell and the proxy have tests of their own (test_guard_drill_others.py).
+    monkeypatch.setattr(drill_others, "shell_program", lambda: None)
+    monkeypatch.setattr(drill_others, "play_proxy", lambda *_: ())
     return folder
 
 
@@ -55,7 +59,9 @@ def test_the_real_hook_answers_and_nothing_is_left(home: Path) -> None:
     before = {p: p.read_bytes() for p in _files(home)}
     result = runner.invoke(app, ["drill", "agents", "-f", "json"])
     found = json.loads(result.stdout)
-    wrong = [r for r in found["results"] if r["outcome"] != r["expected"]]
+    (claude, proxy) = found["parts"]
+    assert (claude["id"], proxy["id"]) == ("claude-code", "proxy")
+    wrong = [r for r in claude["results"] if r["outcome"] != r["expected"]]
     assert wrong == []
     assert (found["ok"], result.exit_code, found["left_behind"]) == (True, 0, [])
     assert {p: p.read_bytes() for p in _files(home)} == before
@@ -93,7 +99,7 @@ def test_only_a_hook_that_runs_counts(tmp_path: Path) -> None:
         assert _wiring(tmp_path, broken).source == "", broken
 
 
-def _answering(code: int, out: str = "", err: str = "") -> drill.Start:
+def _answering(code: int, out: str = "", err: str = "") -> Start:
     def start(
         command: tuple[str, ...], _text: str, _cwd: Path, _env: Mapping[str, str]
     ) -> "subprocess.CompletedProcess[str]":
@@ -102,9 +108,9 @@ def _answering(code: int, out: str = "", err: str = "") -> drill.Start:
     return start
 
 
-def _outcomes(start: drill.Start, wiring: drill.Wiring | None = None) -> set[tuple[str, str]]:
+def _outcomes(start: Start, wiring: drill.Wiring | None = None) -> set[tuple[str, str]]:
     report = drill.play(wiring or drill.Wiring(("x",), ("y",), "settings.json"), start)
-    return {(r.outcome, r.detail) for r in report.results}
+    return {(r.outcome, r.detail) for r in report.parts[0].results}
 
 
 def test_every_kind_of_answer(home: Path) -> None:
@@ -133,6 +139,6 @@ def test_a_failed_drill_is_said_plainly(home: Path, monkeypatch: pytest.MonkeyPa
     assert "FAIL  let through  delete your Documents folder" in result.output.replace("   ", "  ")
     assert "2 of 13 answered as they should" in result.output
     (home / ".claude" / "settings.json").unlink()
-    assert "your agent is NOT guarded" in runner.invoke(app, ["drill", "agents"]).output
+    assert "none is guarded" in runner.invoke(app, ["drill", "agents"]).output
     monkeypatch.setattr(drill, "_remove", lambda _folder: ("C:/left",))
     assert "Could not remove" in runner.invoke(app, ["drill", "agents"]).output

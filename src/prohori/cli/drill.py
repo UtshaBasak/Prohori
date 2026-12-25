@@ -2,13 +2,12 @@
 # Copyright (c) 2026 Utsha Basak
 """``prohori drill agents`` and ``prohori drill pc``: safe tests on this PC (steps 55c and 75a).
 
-Describes a dozen things a misled agent might do to the hook Claude Code really uses, and shows
-what it answers. Nothing described is carried out, and nothing is left behind. ``pc`` does harmless
+Describes things a misled agent might do to the hooks the agents here really use, to the guarded
+shell and to the MCP proxy, and shows what they answer. Nothing is left behind. ``pc`` does harmless
 things that look like steps of an attack and waits for the service's alerts.
 """
 
 import json
-from dataclasses import asdict
 from typing import Annotated, Any
 
 import typer
@@ -17,7 +16,7 @@ from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.endpoint import pcdrill
-from prohori.endpoint.guard import drill
+from prohori.endpoint.guard import drill, drillcases
 from prohori.parsers import sanitize
 
 drill_app = typer.Typer(
@@ -28,9 +27,9 @@ drill_app = typer.Typer(
 )
 
 _MARKS = {
-    drill.STOPPED: "stopped",
-    drill.WARNED: "warned",
-    drill.NOTHING: "let through",
+    drillcases.STOPPED: "stopped",
+    drillcases.WARNED: "warned",
+    drillcases.NOTHING: "let through",
     "error": "error",
 }
 
@@ -46,18 +45,33 @@ def agents_command(
         OutputFormat, typer.Option("--format", "-f", help="Output format.")
     ] = OutputFormat.TABLE,
 ) -> None:
-    """Describe harmless versions of agent attacks to the hook in your Claude Code settings and
-    show what it answers. Nothing described is carried out, and nothing is left behind (with the
-    service running, its audit log keeps the calls, marked prohori-drill). Exit code 0: the hook
-    is in place and answered every case as it should; 3: it is missing, or a case got through."""
+    """Describe harmless versions of agent attacks to every hook that is set up (Claude Code,
+    Cursor, Gemini CLI, Codex CLI, Cline), to the guarded shell and to the MCP proxy, and show what
+    they answer. Nothing harmful is carried out, and nothing is left behind. With the service
+    running, its audit log keeps the calls, marked prohori-drill, and you see one alert about the
+    drill's made-up MCP server. Exit code 0: every case was answered as it should be; 3: no hook is
+    set up, or a case got through."""
     report = drill.play(drill.find_wiring(drill.settings_files()))
     if output is OutputFormat.JSON:
-        results = [
-            {"id": r.case.id, "expected": r.case.expect, "outcome": r.outcome, "detail": r.detail}
-            for r in report.results
+        parts = [
+            {
+                "id": part.id,
+                "source": part.source,
+                "ok": part.ok,
+                "results": [
+                    {
+                        "id": r.case.id,
+                        "expected": r.case.expect,
+                        "outcome": r.outcome,
+                        "detail": r.detail,
+                    }
+                    for r in part.results
+                ],
+            }
+            for part in report.parts
         ]
-        data = {"wiring": asdict(report.wiring), "ok": report.ok, "results": results}
-        typer.echo(json.dumps({**data, "left_behind": report.left}, indent=2))
+        data = {"ok": report.ok, "parts": parts, "left_behind": report.left}
+        typer.echo(json.dumps(data, indent=2))
     else:
         _show(report)
     if not report.ok:
@@ -65,22 +79,23 @@ def agents_command(
 
 
 def _show(report: drill.Report) -> None:
-    if report.wiring.source:
-        typer.echo(f"Testing the hook in {sanitize(report.wiring.source)}")
-    else:
-        typer.echo(
-            "Prohori's hook is not in Claude Code's settings, so your agent is NOT guarded.\n"
-            "Add it with what `prohori guard hook-config` prints, or see `prohori agents check`.\n"
-            "Testing this Prohori's own hook instead"
-        )
-    typer.echo("Nothing below is carried out; the hook is only asked about it.\n")
-    for result in report.results:
-        good = "ok  " if result.ok else "FAIL"
-        typer.echo(f"  {good}  {_MARKS[result.outcome]:<11}  {result.case.words}")
-        if result.detail:
-            typer.echo(f"{'':21}{sanitize(result.detail)}")
-    passed = sum(r.ok for r in report.results)
-    typer.echo(f"\n{passed} of {len(report.results)} answered as they should.")
+    typer.echo("Nothing harmful below is carried out; Prohori is only asked about it.")
+    for part in report.parts:
+        if part.source:
+            typer.echo(f"\n{part.title}: {sanitize(part.source)}")
+        else:
+            typer.echo(
+                "\nNo agent here has Prohori's hook in its settings, so none is guarded.\n"
+                "Add it with what `prohori guard hook-config` prints, or see `prohori agents "
+                "check`.\nTesting this Prohori's own hook instead"
+            )
+        for result in part.results:
+            good = "ok  " if result.ok else "FAIL"
+            typer.echo(f"  {good}  {_MARKS[result.outcome]:<11}  {result.case.words}")
+            if result.detail:
+                typer.echo(f"{'':21}{sanitize(result.detail)}")
+    results = [r for part in report.parts for r in part.results]
+    typer.echo(f"\n{sum(r.ok for r in results)} of {len(results)} answered as they should.")
     for path in report.left:
         typer.echo(f"Could not remove the drill's temporary folder: {sanitize(path)}", err=True)
 
