@@ -34,6 +34,8 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 POWERSHELL = ("powershell", "-NoProfile", "-Command")
+#: Through cmd: a program without a full path is looked for where this script runs.
+OF_ENV = ("cmd", "/c", r"env\Scripts\python")
 EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 AUDIT = Path(os.environ.get("PROGRAMDATA", "C:/ProgramData")) / "Prohori" / "audit"
 GO = 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("hello") }\n'
@@ -59,8 +61,8 @@ WORK: dict[str, list[tuple[str, ...]]] = {
     ],
     "python": [
         (sys.executable, "-m", "venv", "env"),
-        ("env/Scripts/python", "-m", "pip", "install", "--quiet", "requests", "pandas"),
-        ("env/Scripts/python", "-c", "import pandas; pandas.DataFrame({'a': [1]}).to_csv('a.csv')"),
+        (*OF_ENV, "-m", "pip", "install", "--quiet", "requests", "pandas"),
+        (*OF_ENV, "-c", "import pandas; pandas.DataFrame({'a': [1]}).to_csv('a.csv')"),
     ],
     "dotnet": [
         ("dotnet", "new", "console", "--force", "-o", "app"),

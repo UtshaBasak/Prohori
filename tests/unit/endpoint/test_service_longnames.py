@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from prohori.endpoint.service.longnames import full_names, long_path
+from prohori.endpoint.service.longnames import Drives, full_names, long_path
 from prohori.schema import Event, EventCategory
 from prohori.schema.event import EventInfo, ProcessInfo
 
@@ -56,3 +56,27 @@ def test_what_windows_answers(tmp_path: Path) -> None:
     assert short(str(folder), room, 1000)
     assert Path(long_path(room.value)) == folder.resolve()
     assert long_path("C:\\no\\such~1\\x.exe") == "C:\\no\\such~1\\x.exe"
+
+
+def test_a_program_named_by_its_device_gets_the_letter_of_its_drive() -> None:
+    """GitHub's second drive is told like that, and nothing there could be held."""
+    asked = []
+
+    def ask() -> dict[str, str]:
+        asked.append(1)
+        return {"\\device\\harddiskvolume5": "D:"}
+
+    letter = Drives(ask)
+    (found,) = full_names([event("\\Device\\HarddiskVolume5\\a\\x.exe")], str, letter)
+    assert found.process is not None
+    assert found.process.executable == "D:\\a\\x.exe"
+    assert letter("\\Device\\HarddiskVolume5\\b.exe") == "D:\\b.exe"
+    assert len(asked) == 1
+    assert letter("\\Device\\HarddiskVolume9\\b.exe") == "\\Device\\HarddiskVolume9\\b.exe"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows has drive letters")
+def test_the_drive_of_this_pc_has_a_device() -> None:
+    from prohori.endpoint.service.longnames import _devices
+
+    assert set(_devices().values()) >= {Path(sys.executable).drive.upper()}
