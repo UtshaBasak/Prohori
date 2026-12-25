@@ -31,6 +31,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 
+### Fixed
+
+- **An AI agent's process could run on although its tree was frozen,** when Windows left it out of the one list that was taken. The tree is listed again after freezing, and the undo knows those
+  found late. Seen in one of about twenty live runs.
+
 ## [1.9.0] - 2026-12-25
 
 Protection you do not have to write. Prohori tells you by itself what happened, three ready-made policies let it act without a line of YAML, and what it finds

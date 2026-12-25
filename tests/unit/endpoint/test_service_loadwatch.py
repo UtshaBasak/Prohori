@@ -127,6 +127,24 @@ def test_who_may_read_a_browser(
     assert (READS_BROWSER in watch.feed([event])[0].extra) is told
 
 
+def test_who_started_the_browser_may_open_it(signatures: Signatures) -> None:
+    parents = {500: 42}
+    watch = LoadWatch(lambda: NAMES, signatures, Clock(), parents.get)
+
+    def told(target: int) -> bool:
+        event = opened(f"{OPEN}\\tool.exe", rights="0x1fffff")
+        event = event.model_copy(update={"extra": {**event.extra, "target_pid": target}})
+        return READS_BROWSER in watch.feed([event])[0].extra
+
+    assert not told(500)  # it still runs, and Windows knows who started it
+    start = _event("process.created", "C:\\x\\chrome.exe", {})
+    child = start.model_dump(mode="json")
+    child["process"] |= {"pid": 600, "parent": {"pid": 42}}
+    watch.feed([Event.model_validate(child)])
+    assert not told(600)
+    assert told(700)
+
+
 def test_the_same_is_told_once_and_signatures_are_kept(signatures: Signatures) -> None:
     clock = Clock()
     watch = LoadWatch(lambda: NAMES, signatures, clock)
