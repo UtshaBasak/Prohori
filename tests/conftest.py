@@ -172,8 +172,9 @@ def no_real_camera_notes(monkeypatch: pytest.MonkeyPatch) -> None:
     from prohori.endpoint import devices
 
     monkeypatch.setattr(devices, "READ_BLOCKED", True)
-    from prohori.endpoint import connections, drives, journal, router
+    from prohori.endpoint import connections, drives, journal, programs, router
 
+    monkeypatch.setattr(programs, "READ_BLOCKED", True)
     monkeypatch.setattr(router, "ASK_BLOCKED", True)
     monkeypatch.setattr(connections, "READ_BLOCKED", True)
     monkeypatch.setattr(drives, "READ_BLOCKED", True)

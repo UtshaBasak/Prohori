@@ -270,6 +270,9 @@ by Prohori (its tests use synthetic lists in the same formats). Checked **2026-1
   to Spamhaus Project, and the date and (c) text should remain with the file and data": the
   copyright line and date are stored with the list and shown with every match. The terms also
   forbid using the Spamhaus name in marketing or commercial material.
+- **Holes in use** (`prohori outdated --update`): NIST's National Vulnerability Database, <https://nvd.nist.gov/developers/terms-of-use> (checked 2026-12-25), and CISA's Known Exploited
+  Vulnerabilities catalogue, <https://www.cisa.gov/known-exploited-vulnerabilities-catalog>. Works of the United States government; CISA gives its catalogue out under CC0. NIST asks for
+  this notice: "This product uses the NVD API but is not endorsed or certified by the NVD." The list stays on the user's PC and is not part of Prohori.
 - **Phishing.Database** (`phishing-database`, not downloaded by default):
   <https://github.com/Phishing-Database/Phishing.Database>, file `phishing-domains-ACTIVE.txt`, served from
   `phish.co.za`, the project's own site.

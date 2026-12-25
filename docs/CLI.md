@@ -48,6 +48,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori file check`](#prohori-file) | May I open this file? Looks into it without opening it |
 | [`prohori mail check`](#prohori-mail) | Is this mail what it seems? |
 | [`prohori secrets scan`](#prohori-secrets) | Which files hold keys or passwords in the open |
+| [`prohori outdated`](#prohori-outdated) | Which programs have holes that attackers use now |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list` / `disable` / `restore`](#prohori-startup) | What starts by itself, what is new; switch one off, and put it back |
@@ -809,6 +810,16 @@ prohori secrets scan FOLDER --all
 
 Finds keys and passwords that lie in your files ([what is found](ENDPOINT.md#keys-and-passwords-lying-in-files)). The values are never shown, also not in the JSON output. Exit code 3 when something
 was found.
+
+## `prohori outdated`
+
+```bash
+prohori outdated --update
+prohori outdated -f json
+```
+
+Compares the installed programs with the holes that attackers use now ([what is covered](ENDPOINT.md#programs-with-holes-attackers-use)). Only `--update` goes to the network, with one
+request that names no program. Exit code 3 when something is found.
 
 ## `prohori neighbours`
 

@@ -3182,6 +3182,23 @@ prohori secrets scan . --all        # also weaker signs, such as password = ... 
 - Text files up to 5 MB and the text of Word, Excel and PowerPoint files are read. Pictures, PDF and archives are not, and files that lie only in the cloud are not fetched.
 - A password on its own, without a word beside it that says so, is not recognised.
 
+## Programs with holes attackers use
+
+Most break-ins use a hole that has an update already. `prohori outdated` (from 1.10, ADR-0172) tells which of your programs have one that is used in real attacks now, and how to update them.
+
+```bash
+prohori outdated --update      # fetch the list first (about 20 MB, a few seconds), then compare
+prohori outdated               # compare with the list fetched last
+```
+
+- **Only holes in use** are told, from the list of CISA, the American agency for this. An old version without such a hole is not told.
+- **Programs without updates** are told as well, such as Office 2021 since October 2026, with what to use instead.
+- **Nothing about your PC is sent.** One request asks NIST's free database for all holes in use, about 1,900; the comparing happens here.
+- **About forty common programs are known** by the name they show in Windows' list. The answer says how many of yours were compared.
+- **Not covered:** Windows itself (Windows Update), programs from the Microsoft Store (they update themselves), programs without an installer, and drivers.
+
+This product uses the NVD API but is not endorsed or certified by the NVD.
+
 ## Programs on sticks and disk images
 
 From 1.10 (ADR-0165) the service knows which drive letters are sticks, cards, USB disks and mounted images (`.iso`, `.vhd`):
