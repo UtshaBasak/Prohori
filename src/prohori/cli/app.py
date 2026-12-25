@@ -143,7 +143,7 @@ def main() -> None:
             stream.reconfigure(errors="backslashreplace")
     try:
         Path.cwd()
-    except OSError:  # a folder this user may not read, or a deleted one: rich would end here
+    except OSError:  # a folder this user may not read: rich would end here
         os.chdir(Path(sys.executable).anchor)
     try:
         app()

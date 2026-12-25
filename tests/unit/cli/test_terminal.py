@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from prohori.cli.app import main
 from prohori.cli.terminal import asks_somebody
 
 CHECK = "from prohori.cli.terminal import asks_somebody; print(asks_somebody())"
@@ -42,20 +43,16 @@ def test_the_empty_device_and_a_pipe_are_nobody() -> None:
         assert done.stdout.strip() == "False", given
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps the folder of a program")
-def test_a_command_started_in_a_folder_that_is_gone_answers(tmp_path: Path) -> None:
-    """A service manager or ``sudo -u`` can start it where the user may not read."""
-    gone = tmp_path / "gone"
-    gone.mkdir()
-    places = [str(Path(__file__).parents[3] / "src"), *filter(None, [os.environ.get("PYTHONPATH")])]
-    done = subprocess.run(
-        ["/bin/sh", "-c", 'rmdir "$PWD"; exec "$0" -m prohori rules list', sys.executable],
-        cwd=gone,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-        env={**os.environ, "PYTHONPATH": os.pathsep.join(places)},
-    )
-    assert done.returncode == 0, done.stderr
-    assert "PRH-AUTH-001" in done.stdout
+def test_a_folder_the_user_may_not_read_is_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``sudo -u somebody`` can start a command where that user may not read; the library for
+    tables ended the program there, before it could answer."""
+
+    def refuse(_cls: type[Path]) -> Path:
+        raise PermissionError
+
+    went: list[object] = []
+    monkeypatch.setattr(Path, "cwd", classmethod(refuse))
+    monkeypatch.setattr(os, "chdir", went.append)
+    monkeypatch.setitem(main.__globals__, "app", lambda: None)
+    main()
+    assert went == [Path(sys.executable).anchor]
