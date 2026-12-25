@@ -1,10 +1,14 @@
 {
   "runner": "windows-latest",
   "runs": [
-    "51528501523",
-    "51528506451",
-    "51528516305",
-    "51528520806"
+    "51741261222",
+    "51744486982",
+    "51745221592",
+    "51747379512",
+    "51748853471",
+    "51749596635",
+    "51750387829",
+    "51751110508"
   ],
   "drills": {
     "hidden-powershell": {
@@ -12,25 +16,25 @@
       "words": "Hidden PowerShell with an encoded command",
       "until": "frozen",
       "limit": 5,
-      "times": 4,
-      "median": 1.01,
-      "slowest": 1.01
+      "times": 8,
+      "median": 1.51,
+      "slowest": 1.51
     },
     "disguised-script": {
       "sector": "S2.3",
       "words": "PowerShell script written to hide itself",
       "until": "frozen",
       "limit": 5,
-      "times": 4,
+      "times": 8,
       "median": 1.01,
-      "slowest": 1.01
+      "slowest": 1.51
     },
     "downloaded-program": {
       "sector": "S1.2",
       "words": "Downloaded program without a signature",
       "until": "held",
       "limit": 5,
-      "times": 4,
+      "times": 8,
       "median": 1.52,
       "slowest": 1.52
     },
@@ -39,8 +43,8 @@
       "words": "Unsigned program started the first time",
       "until": "held",
       "limit": 5,
-      "times": 4,
-      "median": 1.52,
+      "times": 8,
+      "median": 1.27,
       "slowest": 1.52
     },
     "decoy": {
@@ -48,26 +52,161 @@
       "words": "Program that rewrites a folder",
       "until": "frozen",
       "limit": 10,
-      "times": 4,
+      "times": 8,
       "median": 1.52,
       "slowest": 1.52
+    },
+    "in-place": {
+      "sector": "S1.3",
+      "words": "Program that changes files in place",
+      "until": "whole tree frozen",
+      "limit": 10,
+      "times": 8,
+      "median": 2.55,
+      "slowest": 3.1
+    },
+    "renamed": {
+      "sector": "S1.3",
+      "words": "Program that renames and changes files",
+      "until": "whole tree frozen",
+      "limit": 10,
+      "times": 8,
+      "median": 2.55,
+      "slowest": 3.08
+    },
+    "slow": {
+      "sector": "S1.3",
+      "words": "The same, one file a second",
+      "until": "whole tree frozen",
+      "limit": 10,
+      "times": 8,
+      "median": 2.55,
+      "slowest": 3.09
+    },
+    "replaced": {
+      "sector": "S1.3",
+      "words": "Program that leaves random files",
+      "until": "whole tree frozen",
+      "limit": 10,
+      "times": 8,
+      "median": 2.54,
+      "slowest": 3.04
+    },
+    "strange-endings": {
+      "sector": "S1.3",
+      "words": "Program that encrypts in place and renames",
+      "until": "alerted",
+      "limit": 10,
+      "times": 8,
+      "median": 2.63,
+      "slowest": 4.08
+    },
+    "from-image": {
+      "sector": "S1.2",
+      "words": "Unsigned program started from a disk image",
+      "until": "alerted",
+      "limit": 5,
+      "times": 8,
+      "median": 0.81,
+      "slowest": 1.41
+    },
+    "false-passwords": {
+      "sector": "S5.1",
+      "words": "Program that opens false passwords",
+      "until": "alerted",
+      "limit": 5,
+      "times": 8,
+      "median": 1.38,
+      "slowest": 1.69
+    },
+    "side-loaded": {
+      "sector": "S1.10",
+      "words": "Library put under an honest program",
+      "until": "alerted",
+      "limit": 5,
+      "times": 8,
+      "median": 1.79,
+      "slowest": 1.93
+    },
+    "keyboard": {
+      "sector": "S1.6",
+      "words": "Script that follows the keyboard",
+      "until": "alerted",
+      "limit": 5,
+      "times": 8,
+      "median": 3.29,
+      "slowest": 3.52
+    },
+    "browser-memory": {
+      "sector": "S1.5",
+      "words": "Program that may read a browser's memory",
+      "until": "alerted",
+      "limit": 5,
+      "times": 8,
+      "median": 1.75,
+      "slowest": 1.79
+    },
+    "blocklisted": {
+      "sector": "S1.9",
+      "words": "Unsigned program that reaches a listed address",
+      "until": "alerted",
+      "limit": 5,
+      "times": 8,
+      "median": 3.94,
+      "slowest": 4.06
+    },
+    "made-up-names": {
+      "sector": "S1.9",
+      "words": "Unsigned program that looks up made-up names",
+      "until": "alerted",
+      "limit": 60,
+      "times": 8,
+      "median": 4.8,
+      "slowest": 5.23
+    },
+    "rhythm": {
+      "sector": "S1.9",
+      "words": "Unsigned program that reports every 6 seconds",
+      "until": "alerted",
+      "limit": 120,
+      "times": 8,
+      "median": 51.43,
+      "slowest": 51.82
+    },
+    "waits": {
+      "sector": "S1.9",
+      "words": "Unsigned program that waits for calls",
+      "until": "alerted",
+      "limit": 45,
+      "times": 8,
+      "median": 6.02,
+      "slowest": 10.69
+    },
+    "watched-file": {
+      "sector": "S1.3",
+      "words": "Change of a file you watch",
+      "until": "alerted",
+      "limit": 90,
+      "times": 8,
+      "median": 60.75,
+      "slowest": 60.84
     },
     "port-sweep": {
       "sector": "S1.1",
       "words": "Program that tries many ports",
       "until": "frozen",
       "limit": 10,
-      "times": 4,
-      "median": 2.77,
-      "slowest": 3.52
+      "times": 8,
+      "median": 3.52,
+      "slowest": 3.54
     },
     "cpu-slowed": {
       "sector": "S1.8",
       "words": "Program that takes the processor",
       "until": "slowed down",
       "limit": 60,
-      "times": 4,
-      "median": 16.03,
+      "times": 8,
+      "median": 16.05,
       "slowest": 16.53
     },
     "cpu-frozen": {
@@ -75,44 +214,44 @@
       "words": "The same, when it goes on",
       "until": "frozen",
       "limit": 120,
-      "times": 4,
-      "median": 43.12,
-      "slowest": 43.63
+      "times": 8,
+      "median": 41.78,
+      "slowest": 42.29
     },
     "password-reader": {
       "sector": "S5.1",
       "words": "Program that reads saved passwords",
       "until": "frozen",
       "limit": 5,
-      "times": 4,
-      "median": 1.17,
-      "slowest": 1.3
+      "times": 8,
+      "median": 1.09,
+      "slowest": 1.25
     },
     "microphone": {
       "sector": "S1.5",
       "words": "Unknown program at the microphone",
       "until": "alerted",
       "limit": 15,
-      "times": 4,
-      "median": 3.16,
-      "slowest": 6.55
+      "times": 8,
+      "median": 5.41,
+      "slowest": 6.3
     },
     "agent-deletes": {
       "sector": "S3.1",
       "words": "AI agent's program that deletes files",
       "until": "alerted",
       "limit": 10,
-      "times": 4,
-      "median": 2.76,
-      "slowest": 3.03
+      "times": 8,
+      "median": 3.52,
+      "slowest": 3.52
     },
     "authority": {
       "sector": "S5.2",
       "words": "Added certificate authority",
       "until": "alerted",
       "limit": 45,
-      "times": 4,
-      "median": 6.27,
+      "times": 8,
+      "median": 8.54,
       "slowest": 15.56
     },
     "boot-file": {
@@ -120,18 +259,18 @@
       "words": "Unsigned file where the PC starts from",
       "until": "alerted",
       "limit": 90,
-      "times": 4,
-      "median": 41.18,
-      "slowest": 41.66
+      "times": 8,
+      "median": 41.15,
+      "slowest": 41.18
     },
     "driver": {
       "sector": "S1.4",
       "words": "Unsigned driver registered",
       "until": "alerted",
       "limit": 120,
-      "times": 4,
-      "median": 63.27,
-      "slowest": 63.29
+      "times": 8,
+      "median": 63.02,
+      "slowest": 63.79
     }
   }
 }

@@ -202,31 +202,45 @@ GitHub's Windows runners play harmless versions of attacks against the installed
 drill that takes longer than its limit fails:
 
 <!-- live-drills:start -->
-Generated from `results/live_drills.json` by `scripts/live_drills.py`: 4 runs of the live tests on GitHub's Windows runners. Do not edit by hand.
+Generated from `results/live_drills.json` by `scripts/live_drills.py`: 8 runs of the live tests on GitHub's Windows runners. Do not edit by hand.
 
 | Covers | What happens | Prohori | Median | Slowest | Limit | Times |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| S1.10 | Hidden PowerShell with an encoded command | frozen | 1.0 s | 1.0 s | 5 s | 4 |
-| S2.3 | PowerShell script written to hide itself | frozen | 1.0 s | 1.0 s | 5 s | 4 |
-| S1.2 | Downloaded program without a signature | held | 1.5 s | 1.5 s | 5 s | 4 |
-| S1.2 | Unsigned program started the first time | held | 1.5 s | 1.5 s | 5 s | 4 |
-| S1.3 | Program that rewrites a folder | frozen | 1.5 s | 1.5 s | 10 s | 4 |
-| S1.1 | Program that tries many ports | frozen | 2.8 s | 3.5 s | 10 s | 4 |
-| S1.8 | Program that takes the processor | slowed down | 16.0 s | 16.5 s | 60 s | 4 |
-| S1.8 | The same, when it goes on | frozen | 43.1 s | 43.6 s | 120 s | 4 |
-| S5.1 | Program that reads saved passwords | frozen | 1.2 s | 1.3 s | 5 s | 4 |
-| S1.5 | Unknown program at the microphone | alerted | 3.2 s | 6.5 s | 15 s | 4 |
-| S3.1 | AI agent's program that deletes files | alerted | 2.8 s | 3.0 s | 10 s | 4 |
-| S5.2 | Added certificate authority | alerted | 6.3 s | 15.6 s | 45 s | 4 |
-| S6.2 | Unsigned file where the PC starts from | alerted | 41.2 s | 41.7 s | 90 s | 4 |
-| S1.4 | Unsigned driver registered | alerted | 63.3 s | 63.3 s | 120 s | 4 |
+| S1.10 | Hidden PowerShell with an encoded command | frozen | 1.5 s | 1.5 s | 5 s | 8 |
+| S2.3 | PowerShell script written to hide itself | frozen | 1.0 s | 1.5 s | 5 s | 8 |
+| S1.2 | Downloaded program without a signature | held | 1.5 s | 1.5 s | 5 s | 8 |
+| S1.2 | Unsigned program started the first time | held | 1.3 s | 1.5 s | 5 s | 8 |
+| S1.3 | Program that rewrites a folder | frozen | 1.5 s | 1.5 s | 10 s | 8 |
+| S1.3 | Program that changes files in place | whole tree frozen | 2.5 s | 3.1 s | 10 s | 8 |
+| S1.3 | Program that renames and changes files | whole tree frozen | 2.5 s | 3.1 s | 10 s | 8 |
+| S1.3 | The same, one file a second | whole tree frozen | 2.5 s | 3.1 s | 10 s | 8 |
+| S1.3 | Program that leaves random files | whole tree frozen | 2.5 s | 3.0 s | 10 s | 8 |
+| S1.3 | Program that encrypts in place and renames | alerted | 2.6 s | 4.1 s | 10 s | 8 |
+| S1.2 | Unsigned program started from a disk image | alerted | 0.8 s | 1.4 s | 5 s | 8 |
+| S5.1 | Program that opens false passwords | alerted | 1.4 s | 1.7 s | 5 s | 8 |
+| S1.10 | Library put under an honest program | alerted | 1.8 s | 1.9 s | 5 s | 8 |
+| S1.6 | Script that follows the keyboard | alerted | 3.3 s | 3.5 s | 5 s | 8 |
+| S1.5 | Program that may read a browser's memory | alerted | 1.8 s | 1.8 s | 5 s | 8 |
+| S1.9 | Unsigned program that reaches a listed address | alerted | 3.9 s | 4.1 s | 5 s | 8 |
+| S1.9 | Unsigned program that looks up made-up names | alerted | 4.8 s | 5.2 s | 60 s | 8 |
+| S1.9 | Unsigned program that reports every 6 seconds | alerted | 51.4 s | 51.8 s | 120 s | 8 |
+| S1.9 | Unsigned program that waits for calls | alerted | 6.0 s | 10.7 s | 45 s | 8 |
+| S1.3 | Change of a file you watch | alerted | 60.8 s | 60.8 s | 90 s | 8 |
+| S1.1 | Program that tries many ports | frozen | 3.5 s | 3.5 s | 10 s | 8 |
+| S1.8 | Program that takes the processor | slowed down | 16.1 s | 16.5 s | 60 s | 8 |
+| S1.8 | The same, when it goes on | frozen | 41.8 s | 42.3 s | 120 s | 8 |
+| S5.1 | Program that reads saved passwords | frozen | 1.1 s | 1.2 s | 5 s | 8 |
+| S1.5 | Unknown program at the microphone | alerted | 5.4 s | 6.3 s | 15 s | 8 |
+| S3.1 | AI agent's program that deletes files | alerted | 3.5 s | 3.5 s | 10 s | 8 |
+| S5.2 | Added certificate authority | alerted | 8.5 s | 15.6 s | 45 s | 8 |
+| S6.2 | Unsigned file where the PC starts from | alerted | 41.1 s | 41.2 s | 90 s | 8 |
+| S1.4 | Unsigned driver registered | alerted | 63.0 s | 63.8 s | 120 s | 8 |
 <!-- live-drills:end -->
 
 - **The runner is a fast, clean PC in a data centre.** Yours may be slower. `prohori drill pc` [tells](#try-it-yourself).
-- **The last two rows** count from the start of the service, which looks 40 and 60 seconds after it. While it runs, it looks every 10 and
+- **The rows about the start of the PC and drivers** count from the start of the service, which looks 40 and 60 seconds after it. While it runs, it looks every 10 and
   5 minutes, so there it can take that long.
-- **What these runs do not show:** before the fix of the reused process numbers (1.6.0), 2 of about 14 runs missed the rewritten folder
-  altogether. The runs above are the first four with the fix.
+- **The rewritten folder** was missed twice in about 14 runs before the fix of the reused process numbers (1.6.0), and never since.
 - **What has no row** was not measured: network changes such as another router, a weaker Wi-Fi, a real new keyboard, firmware.
 
 This is measured on `FakeOS`, so it leaves out reading events from Windows; the drills above

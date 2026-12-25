@@ -11,9 +11,12 @@
     "account-takeover",
     "admin-misuse",
     "aws-intrusion",
+    "bot-abuse",
     "credential-stuffing",
+    "id-probing",
     "impossible-travel",
     "injection",
+    "lockout-campaign",
     "password-spraying",
     "ssh-bruteforce",
     "token-reuse",
@@ -80,10 +83,44 @@
           "unusual_hour": 0
         }
       },
+      "bot-abuse": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 52,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 2,
+          "unusual_hour": 0
+        }
+      },
       "credential-stuffing": {
         "runs": 5,
         "attack_incidents": 63,
         "benign_incidents": 56,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 2,
+          "unusual_hour": 0
+        }
+      },
+      "id-probing": {
+        "runs": 5,
+        "attack_incidents": 5,
+        "benign_incidents": 54,
         "attack_incidents_with": {
           "impossible_travel": 0,
           "new_country": 0,
@@ -122,6 +159,23 @@
           "impossible_travel": 0,
           "new_country": 0,
           "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "lockout-campaign": {
+        "runs": 5,
+        "attack_incidents": 85,
+        "benign_incidents": 51,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 6,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
@@ -218,7 +272,7 @@
       },
       "windows-signin": {
         "runs": 5,
-        "attack_incidents": 5,
+        "attack_incidents": 10,
         "benign_incidents": 0,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -286,6 +340,23 @@
           "unusual_hour": 0
         }
       },
+      "bot-abuse": {
+        "runs": 5,
+        "attack_incidents": 0,
+        "benign_incidents": 48,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 2,
+          "unusual_hour": 0
+        }
+      },
       "credential-stuffing": {
         "runs": 5,
         "attack_incidents": 80,
@@ -300,6 +371,23 @@
           "impossible_travel": 1,
           "new_country": 0,
           "new_network": 3,
+          "unusual_hour": 0
+        }
+      },
+      "id-probing": {
+        "runs": 5,
+        "attack_incidents": 0,
+        "benign_incidents": 55,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
           "unusual_hour": 0
         }
       },
@@ -328,6 +416,23 @@
           "impossible_travel": 0,
           "new_country": 0,
           "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "lockout-campaign": {
+        "runs": 5,
+        "attack_incidents": 81,
+        "benign_incidents": 38,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 5,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
@@ -424,7 +529,7 @@
       },
       "windows-signin": {
         "runs": 5,
-        "attack_incidents": 5,
+        "attack_incidents": 10,
         "benign_incidents": 0,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -492,6 +597,23 @@
           "unusual_hour": 0
         }
       },
+      "bot-abuse": {
+        "runs": 5,
+        "attack_incidents": 0,
+        "benign_incidents": 59,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 1,
+          "unusual_hour": 0
+        }
+      },
       "credential-stuffing": {
         "runs": 5,
         "attack_incidents": 76,
@@ -506,6 +628,23 @@
           "impossible_travel": 0,
           "new_country": 0,
           "new_network": 1,
+          "unusual_hour": 0
+        }
+      },
+      "id-probing": {
+        "runs": 5,
+        "attack_incidents": 0,
+        "benign_incidents": 51,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 3,
           "unusual_hour": 0
         }
       },
@@ -534,6 +673,23 @@
           "impossible_travel": 0,
           "new_country": 0,
           "new_network": 0,
+          "unusual_hour": 0
+        },
+        "benign_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 0,
+          "unusual_hour": 0
+        }
+      },
+      "lockout-campaign": {
+        "runs": 5,
+        "attack_incidents": 69,
+        "benign_incidents": 41,
+        "attack_incidents_with": {
+          "impossible_travel": 0,
+          "new_country": 0,
+          "new_network": 2,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
@@ -630,7 +786,7 @@
       },
       "windows-signin": {
         "runs": 5,
-        "attack_incidents": 5,
+        "attack_incidents": 10,
         "benign_incidents": 0,
         "attack_incidents_with": {
           "impossible_travel": 0,
@@ -652,53 +808,53 @@
     "gateway": "Singapore",
     "shares": {
       "0.05": {
-        "runs": 60,
-        "attack_incidents": 127,
-        "benign_incidents": 372,
+        "runs": 75,
+        "attack_incidents": 227,
+        "benign_incidents": 529,
         "attack_incidents_with": {
           "impossible_travel": 11,
           "new_country": 11,
-          "new_network": 0,
+          "new_network": 6,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
           "impossible_travel": 1,
           "new_country": 0,
-          "new_network": 9,
+          "new_network": 13,
           "unusual_hour": 1
         }
       },
       "0.1": {
-        "runs": 60,
-        "attack_incidents": 127,
-        "benign_incidents": 372,
+        "runs": 75,
+        "attack_incidents": 227,
+        "benign_incidents": 529,
         "attack_incidents_with": {
-          "impossible_travel": 11,
-          "new_country": 11,
-          "new_network": 0,
+          "impossible_travel": 14,
+          "new_country": 14,
+          "new_network": 5,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
-          "impossible_travel": 4,
-          "new_country": 2,
-          "new_network": 8,
+          "impossible_travel": 6,
+          "new_country": 3,
+          "new_network": 11,
           "unusual_hour": 1
         }
       },
       "0.2": {
-        "runs": 60,
-        "attack_incidents": 127,
-        "benign_incidents": 372,
+        "runs": 75,
+        "attack_incidents": 227,
+        "benign_incidents": 529,
         "attack_incidents_with": {
-          "impossible_travel": 9,
-          "new_country": 8,
-          "new_network": 3,
+          "impossible_travel": 13,
+          "new_country": 12,
+          "new_network": 7,
           "unusual_hour": 0
         },
         "benign_incidents_with": {
-          "impossible_travel": 7,
-          "new_country": 4,
-          "new_network": 6,
+          "impossible_travel": 10,
+          "new_country": 6,
+          "new_network": 8,
           "unusual_hour": 1
         }
       }

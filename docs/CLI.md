@@ -189,6 +189,9 @@ with its reason, and `-f json` writes the same as JSON. Existing files in `DIR` 
 `--force`. Exit codes: `0` at least one rule converted, `1` none, `2` invalid usage. See
 [RULES.md](RULES.md#importing-sigma-rules).
 
+`--asn` fills `source.asn`, the network an address belongs to, from the GeoLite2 file named by `GEOLITE2_ASN_DB`, so that
+[rules of your own](RULES.md#counting-by-network) can count by it; nothing is sent.
+
 `--models` (also on `incidents` and `triage`) adds the anomaly detectors: source IPs whose
 five-minute windows are unusual for the log get `low` alerts with `detector_kind: model`. The
 robust z-score needs nothing extra; the Isolation Forest needs the `ml` extra and is skipped with a
