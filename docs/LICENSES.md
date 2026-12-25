@@ -188,8 +188,8 @@ under. Dual-licensed packages that offer a permissive choice are listed there wi
 runtime dependencies the service imports (listed above, among them pywin32, psutil, PyYAML and
 pydantic) and PyInstaller's bootloader. PyInstaller is GPL, but its licence has an exception
 that allows programs it builds, the bootloader included, to be distributed under any licence;
-PyInstaller itself is not shipped. The build is made on GitHub Actions; builds of `main` carry a
-signed provenance record.
+PyInstaller itself is not shipped. The build is made on GitHub Actions; builds of `main` and of releases
+carry a signed provenance record.
 
 ## Pipeline software (Docker stack and the `pipeline` extra)
 

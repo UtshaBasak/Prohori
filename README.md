@@ -1035,9 +1035,11 @@ How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORM
 ## Privacy and safety
 
 - **Offline by default.** The log commands send nothing unless you ask: `enrich` without
-  `--offline`, or `--online` on `incidents`, `triage` and `pipeline replay` / `tail`, with your API
+  `--offline`, or `--online` on `incidents`, `triage` and the `pipeline` commands, with your API
   keys. These also use the network, each only when you run or set it up: `intel update`,
-  `pkg update`, `pkg check --online`, `outdated --update`, `password check --online` and `notify`.
+  `pkg update`, `pkg check --online`, `outdated --update`, `password check --online`, sending
+  notifications (`notify`, `--notify`, the service's `notify.env`), the guard's
+  `packages: {online: true}` and `router`, which talks to your own router only.
   The LLM analyst (`prohori explain`, `ask`) is off unless you set
   `PROHORI_LLM_PROVIDER`; when on, it gives a redacted summary of one incident to the model
   (with `ollama` on this machine, nothing leaves it), and on Gemini's free tier Google may use
