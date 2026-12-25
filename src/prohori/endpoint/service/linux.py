@@ -32,6 +32,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint import decoys
+from prohori.endpoint.homes import DOCUMENTS, homes
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.service.control import CommonControl, Sender
 from prohori.endpoint.service.layout import LINUX_LAYOUT, Layout, ServiceState
@@ -491,6 +493,14 @@ class LinuxControl(CommonControl):  # pragma: no cover - acts as root; the live 
 # ---------------------------------------------------------------------- the service itself
 
 
+def find_decoys(passwd: Path = Path("/etc/passwd")) -> dict[str, decoys.Kind]:
+    """The decoy files and false passwords of everybody who can sign in."""
+    found: dict[str, decoys.Kind] = {}
+    for home in homes(passwd):
+        found |= decoys.find(home.path, home.with_decoys, home.folders.get(DOCUMENTS))
+    return found
+
+
 def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma: no cover - live tests
     import psutil
 
@@ -528,6 +538,7 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
             layout,
             startup=starts,
             startup_judge=places_linux.oddity(tree),
+            decoys=find_decoys,
             booted=booted,
             checkup=collect,
             screen=screen_linux.for_user(installing_user(layout)),

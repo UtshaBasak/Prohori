@@ -6352,3 +6352,21 @@ an editor's task, a package's own script) is not read. The other half has to be 
 - **PRH-WIN-021 and PRH-WIN-023 are used here as well.** They ask the same question; a second pair of rules would have to be written into every policy twice.
 
 **Consequences.** An entry is seen up to half an hour late. One with an ordinary name and a program in an ordinary folder is listed and not told. No live test with real entries exists yet.
+
+## ADR-0180: Who changes documents on Linux (step 91, part B)
+
+**Context.** On Windows Sysmon and the file auditing tell which program touched a decoy or deleted documents. On Linux nothing did, so `decoys place` refused to work there.
+
+**Decision.**
+
+- **`fanotify`, not `inotify`, eBPF or the audit log.** `inotify` does not say who. eBPF needs a compiler or a program for each kernel. Rules of `auditd` belong to the administrator, and changing them changes the PC.
+  `fanotify` is in every kernel, names the process and is gone when the service ends.
+- **It only tells; Prohori does not answer.** `fanotify` could also ask before each opening of a file. Then a slow or broken service would stop the whole PC.
+- **Folders are marked one by one,** those with documents and what lies below them. Marking the whole disk would send every file of every build and update through the service.
+- **Renaming with old and new name needs Linux 5.17.** Older kernels tell halves that nobody can put together safely; there the status says that documents are not watched.
+- **Writing over in place counts** like deleting for the look at the newest files. A dozen edits in a minute are ordinary, a dozen files that are random afterwards are not.
+- **Decoys are left out of file managers by the folder's `.hidden` list.** A name with a dot in front would hide them too, but programs that encrypt often leave such names out.
+- **Taking decoys away is known by the name they get for that moment.** A program could use the same name and gain nothing: whatever it encrypts, it has to write or delete.
+
+**Consequences.** Measured in a container: 3,000 documents written over and renamed cost 0.33 seconds of processor time, and nothing was lost. Folders outside the usual ones are not watched. Kernels before 5.17, such as those of Debian 11
+and Ubuntu 20.04, have no shield.

@@ -108,10 +108,11 @@ def test_a_failed_placing_leaves_no_draft(tmp_path: Path, monkeypatch: pytest.Mo
 
 def test_the_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     option = ["--folder", str(tmp_path)]
-    monkeypatch.setattr(decoys_cli, "on_windows", lambda: False)
+    monkeypatch.setattr(decoys_cli, "watched_here", lambda: False)
     refused = runner.invoke(app, ["decoys", "place", *option])
     assert refused.exit_code == 2
     assert list(tmp_path.iterdir()) == []  # nobody would watch them there
+    monkeypatch.setattr(decoys_cli, "watched_here", lambda: True)
     monkeypatch.setattr(decoys_cli, "on_windows", lambda: True)
     assert runner.invoke(app, ["decoys", "place", *option]).exit_code == 0
     listed = runner.invoke(app, ["decoys", "list", *option, "--output", "json"])
@@ -193,7 +194,7 @@ def test_the_commands_for_the_whole_profile(
     assert placed.exit_code == 0, placed.output
     assert "false passwords or keys" in placed.output
     assert asked == [False]
-    assert len(list(documents.iterdir())) == 4
+    assert len([p for p in documents.iterdir() if p.name != decoys.HIDDEN_NAMES]) == 4
     assert runner.invoke(app, ["decoys", "list"]).exit_code == 0
     assert runner.invoke(app, ["decoys", "refresh", "--yes"]).exit_code == 0
     assert asked == [False, True, False]

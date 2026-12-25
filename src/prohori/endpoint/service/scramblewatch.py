@@ -9,6 +9,9 @@ by which programs know their files. So when one program deleted :data:`SOME` doc
 files of those folders are looked at, and only when most are random the program is told
 (PRH-RANSOM-005).
 
+On Linux the kernel also tells which program wrote over a document or renamed it to something that
+is none (:mod:`prohori.endpoint.sensors.linux_files`); those count like deleted ones.
+
 Only the first 64 KB of at most :data:`LOOKED_AT` files are read, on a thread of its own, and
 nothing is kept of them. Compressed files are random as well, so files that begin like an archive,
 picture, film, music or office file do not count.
@@ -25,6 +28,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from prohori.endpoint.documents import DOCUMENTS, ending
 from prohori.endpoint.pathstyle import basename
 from prohori.schema import Event
 
@@ -44,51 +48,6 @@ SMALLEST = 512
 ENOUGH = 5
 MOST = 0.6
 MAX_PROCESSES = 200
-#: Documents, pictures and the like, as PRH-RANSOM-003 counts them.
-DOCUMENTS = frozenset(
-    [
-        "doc",
-        "docx",
-        "xls",
-        "xlsx",
-        "ppt",
-        "pptx",
-        "pdf",
-        "odt",
-        "ods",
-        "odp",
-        "rtf",
-        "txt",
-        "csv",
-        "jpg",
-        "jpeg",
-        "png",
-        "gif",
-        "bmp",
-        "tif",
-        "tiff",
-        "heic",
-        "raw",
-        "mp3",
-        "mp4",
-        "mov",
-        "avi",
-        "mkv",
-        "psd",
-        "ai",
-        "svg",
-        "zip",
-        "7z",
-        "rar",
-        "db",
-        "sqlite",
-        "mdb",
-        "accdb",
-        "pst",
-        "eml",
-        "md",
-    ]
-)
 #: How files begin whose content looks random although nobody encrypted them.
 _KNOWN = (
     b"PK", b"\xff\xd8", b"\x89PNG", b"GIF8", b"%PDF", b"7z\xbc\xaf", b"Rar!", b"\x1f\x8b", b"BZh",
@@ -185,10 +144,10 @@ class ScrambleWatch:
     def observe(self, events: Iterable[Event]) -> None:
         """Count deleted documents by program (called with the core's lock held)."""
         for event in events:
-            if event.event.action != "file.deleted" or event.process is None or event.file is None:
+            if event.process is None or event.file is None or not _lost(event):
                 continue
             path, pid = event.file.path or "", event.process.pid
-            if pid is None or basename(path).rpartition(".")[2].casefold() not in DOCUMENTS:
+            if pid is None or ending(basename(path)) not in DOCUMENTS:
                 continue
             seen = self._programs.setdefault(pid, _Seen())
             self._programs.move_to_end(pid)
@@ -198,7 +157,8 @@ class ScrambleWatch:
             if started.get("executable") != seen.process.get("executable"):
                 seen = self._programs[pid] = _Seen()  # the number belongs to another one now
             seen.process = started
-            seen.deletes.append((event.timestamp, path.rpartition("\\")[0]))
+            folder = path[: -len(basename(path))].rstrip("\\/")
+            seen.deletes.append((event.timestamp, folder))
             self._judge(pid, seen, event.timestamp)
 
     def _judge(self, pid: int, seen: _Seen, now: datetime) -> None:
@@ -231,6 +191,15 @@ class ScrambleWatch:
     def wait(self, timeout: float | None = None) -> None:
         if self._thread is not None:
             self._thread.join(timeout)
+
+
+def _lost(event: Event) -> bool:
+    """Whether what a document held may be gone: deleted, written over, or renamed to something that
+    is none. The last two are told on Linux only; Windows' journal names no program."""
+    action = event.event.action
+    if action == "file.renamed":
+        return ending(str(event.extra.get("new_name") or "")) not in DOCUMENTS
+    return action in {"file.deleted", "file.modified"}
 
 
 def _event(process: dict[str, Any], found: Look, deleted: int, now: datetime) -> Event:

@@ -3608,6 +3608,27 @@ sudo /opt/prohori/bin/prohori startup restore act-42
 - **Not seen:** what came and went between two looks, `at` jobs, new libraries of the sign-in (`pam.d` is read for odd lines only), modules of the kernel, and entries that look ordinary: a unit with an innocent name
   that starts a program in `/opt` is listed, not told.
 
+### Decoys and the ransomware shield on Linux
+
+> New in v1.11.0 (step 91b, ADR-0180). Needs Linux 5.17 or later.
+
+The kernel itself (`fanotify`) tells the service which program changed, renamed or deleted a document. The service listens in the folders Desktop, Documents, Pictures, Music, Videos,
+Downloads, Templates and Public of everybody who can sign in, whatever your desktop calls them, and in the folders below. It hears the names of documents, pictures, music and archives only, and reads none of them.
+
+- **`prohori decoys place`** works as [on Windows](#ransomware): three small files that nobody has a reason to touch, and false passwords and keys. File managers do not show them, because their names go into the
+  folder's `.hidden` list. A program that changes one is PRH-RANSOM-002; one that opens the false passwords is PRH-SPY-005. No administrator is asked; taking them away is no alarm.
+- **Documents made unreadable** (PRH-RANSOM-005): a program that deletes, writes over or renames 12 documents within a minute has the newest files there looked at. On Linux this includes writing over a file in place,
+  and the alert names the program, so a playbook can freeze it.
+- **Many deleted documents** (PRH-RANSOM-003) in `/home`. What your file manager deletes is left out.
+- **The level `protect`** of the [ready-made policies](#ready-made-policies) freezes the program.
+
+`prohori service status` shows under `documents` whether the kernel tells, and why not.
+
+- **Not watched:** folders you made beside those above, hidden folders, `node_modules` and the like, and more than 20,000 folders in all. A new folder is watched after a second, so what happens in its first second is missed.
+- **Not on every disk:** some file systems, such as network folders and some encrypted homes, do not tell who changes files. The status says so.
+- **Some files are lost** before a program is frozen, as on Windows. There are no shadow copies on Linux; `prohori vault` has been tried on Windows only. Keep a backup that is not connected.
+- **A program that ran as root** could stop the service first. That is told (PRH-SELF-005), not prevented.
+
 ### The checkup on Linux and macOS
 
 `prohori checkup` also reads a Linux PC and a Mac (ADR-0150): which protections are on, what each is for and what to do. It only reads, and
@@ -3675,7 +3696,8 @@ What is read (ADR-0148), as root and without changing a setting:
 - **Program starts,** from the kernel itself, with command line and parent. Programs that end within a moment are missed.
 - **Sign-ins and `sudo`,** from the systemd journal. Entries that anybody could have written under a false name do not count.
 - **What starts by itself, keys and accounts,** compared every half hour: see [below](#what-starts-by-itself-on-linux).
-- **Not yet:** network connections, DNS lookups and file changes.
+- **Changes to documents,** from the kernel: see [below](#decoys-and-the-ransomware-shield-on-linux).
+- **Not yet:** network connections and DNS lookups.
 
 The rules for Linux are PRH-LNX-001 to PRH-LNX-011 ([RULES.md](RULES.md)): shells started by servers or tied to a network, scripts run straight
 from the internet, programs in hidden places, protection switched off, logs removed, new administrators, programs marked to run as root, the

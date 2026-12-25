@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """Live events of a Linux PC for the sensor hub (step 77b, ADR-0148).
 
-Two channels, both read as root and without changing a setting of the PC:
+Three channels, all read as root and without changing a setting of the PC:
 
 - **Program starts** come from the kernel's process connector, a netlink socket on which the kernel
   tells of every ``exec`` within a fraction of a millisecond. The message holds only the process id;
@@ -13,6 +13,7 @@ Two channels, both read as root and without changing a setting of the PC:
   journal under any name, so an entry counts only if the journal itself noted that it came from root
   or from the system's own ``sudo`` or ``su``: a forged "failed password" must not get an
   address blocked.
+- **Documents** that are changed, renamed or deleted: :mod:`.linux_files`.
 """
 
 import contextlib
@@ -27,6 +28,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
+from prohori.endpoint.sensors import linux_files
 from prohori.endpoint.sensors.channels import Channel
 from prohori.endpoint.sensors.hub import (
     ChannelState,
@@ -61,6 +63,7 @@ _FIELDS = (
 LINUX_CHANNELS = (
     Channel(PROCESS_CHANNEL, "*", "program starts as they happen"),
     Channel(JOURNAL_CHANNEL, "*", "sign-ins and use of sudo"),
+    linux_files.CHANNEL,
 )
 
 # ---------------------------------------------------------------------- the process connector
@@ -306,11 +309,14 @@ class LinuxEventSource:
     def subscribe(self, channel: Channel, after: int | None) -> tuple[Subscription, str | None]:
         if channel.name == PROCESS_CHANNEL:
             return ProcessStarts(open_connector(), now=self.now), None
+        if channel.name == linux_files.FILE_CHANNEL:
+            documents = linux_files.open_documents(self.now, read_process)
+            return documents, documents.note
         return follow_journal(after), None
 
 
 class LinuxEventParser:
-    """Reads what the two channels deliver."""
+    """Reads what the three channels deliver."""
 
     def __init__(self, host: str | None = None) -> None:
         self.host = (host or socket.gethostname()).lower()
@@ -324,5 +330,11 @@ class LinuxEventParser:
                 return created_event(ProcessInfo(**data), seen, self.host, LOG_SOURCE)
             except (ValueError, KeyError, TypeError) as error:
                 msg = f"not a process: {type(error).__name__}"
+                raise ParseError(msg) from None
+        if source.startswith(linux_files.FILE_CHANNEL + ":"):
+            try:
+                return linux_files.event_of(text, self.host)
+            except (ValueError, KeyError, TypeError) as error:
+                msg = f"not a file change: {type(error).__name__}"
                 raise ParseError(msg) from None
         return self.journal.parse_line(text, 0, source)

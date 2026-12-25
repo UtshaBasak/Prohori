@@ -48,6 +48,11 @@ def on_windows() -> bool:
     return sys.platform == "win32"
 
 
+def watched_here() -> bool:
+    """Whether the service of this system tells who touches them. Replaced in tests."""
+    return on_windows() or sys.platform == "linux"
+
+
 WatchOption = Annotated[
     bool,
     typer.Option(
@@ -61,8 +66,7 @@ def _lures(chosen: list[Path] | None) -> list[Path]:
     """False passwords belong to the user's profile, not to a folder named by hand."""
     if chosen:
         return []
-    documents = next((f for f in decoys.user_folders() if f.name.casefold() == "documents"), None)
-    return decoys.lures(Path.home(), documents)
+    return decoys.lures(Path.home(), decoys.user_documents())
 
 
 @decoys_app.command("place")
@@ -72,9 +76,9 @@ def place_command(
     """Put two small hidden files into your Desktop, Documents and Pictures, and false passwords and
     keys where thieves look. They hold nothing of yours. The Prohori service alerts when a program
     changes one, or opens the false passwords."""
-    if not on_windows():
+    if not watched_here():
         typer.echo(
-            "error: the service watches decoys on Windows only, so they would protect nothing here",
+            "error: the service watches decoys on Windows and Linux only; here they are no use",
             err=True,
         )
         raise typer.Exit(ExitCode.USAGE)
@@ -96,11 +100,13 @@ def place_command(
     if refused:
         typer.echo(
             "Windows' Controlled folder access may have refused it. It protects that folder "
-            "already; the others are enough.",
+            "already; the others are enough."
+            if on_windows()
+            else "Is the folder yours, and is there room on the disk?",
             err=True,
         )
         raise typer.Exit(ExitCode.USAGE)
-    if watch and folder is None:
+    if watch and folder is None and on_windows():
         make_fix(
             decoys.watch_fix(),
             undo=False,
@@ -139,7 +145,7 @@ def _watched() -> bool:
 def remove_command(folder: FolderOption = None, yes: service_cli.YesOption = False) -> None:
     """Take the decoys and false passwords away again. One that was changed stays, since it may be
     evidence. Windows stops recording who touches them first, or this would be an alert."""
-    if folder is None and _watched():
+    if folder is None and on_windows() and _watched():
         make_fix(
             decoys.watch_fix(),
             undo=True,

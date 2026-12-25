@@ -62,6 +62,7 @@ LURES = (
     (r".aws\credentials.old", ".aws"),
 )
 FIX_ID = "decoy-watch"
+HIDDEN_NAMES = ".hidden"
 SIZE = 24 * 1024
 FOLDERS = ("Desktop", "Personal", "My Pictures")
 #: Hidden, and left out by Windows' search.
@@ -143,7 +144,19 @@ def user_folders() -> list[Path]:
                     found.append(Path(os.path.expandvars(str(value))))
         return found
     else:
-        return [Path.home() / name for name in ("Desktop", "Documents", "Pictures")]
+        from prohori.endpoint.homes import home_of
+
+        return home_of(Path.home()).with_decoys
+
+
+def user_documents() -> Path | None:
+    """Where the user's Documents really are."""
+    if sys.platform == "win32":
+        return next((f for f in user_folders() if f.name.casefold() == "documents"), None)
+    else:
+        from prohori.endpoint.homes import DOCUMENTS, home_of
+
+        return home_of(Path.home()).folders.get(DOCUMENTS)
 
 
 def state(path: Path) -> State:
@@ -187,6 +200,7 @@ def place(folder: Path) -> list[Path]:
             continue
         _write(target, content(name))
         made.append(target)
+    _leave_out(folder, add=[path.name for path in made])
     return made
 
 
@@ -209,6 +223,13 @@ def _write(target: Path, data: bytes) -> None:
         draft.unlink(missing_ok=True)
 
 
+def _take_away(path: Path) -> None:
+    """Under another name first: the service knows it, so that this is no alarm (on Linux)."""
+    draft = path.with_name(f".{secrets.token_hex(6)}.tmp")
+    path.rename(draft)
+    draft.unlink()
+
+
 def remove(folder: Path) -> tuple[list[Path], list[Path]]:
     """Take the untouched decoys out of ``folder``: the removed ones, and the changed ones, which
     stay, because they may be evidence or somebody's file."""
@@ -221,10 +242,9 @@ def remove(folder: Path) -> tuple[list[Path], list[Path]]:
         if found is State.CHANGED:
             kept.append(path)
         elif found is State.INTACT:
-            draft = folder / f".{secrets.token_hex(6)}.tmp"
-            path.rename(draft)
-            draft.unlink()
+            _take_away(path)
             removed.append(path)
+    _leave_out(folder, take=[path.name for path in removed])
     return removed, kept
 
 
@@ -235,7 +255,7 @@ def remove_lures(paths: Iterable[Path]) -> tuple[list[Path], list[Path]]:
     for path in paths:
         found = lure_state(path)
         if found is State.INTACT:
-            path.unlink()
+            _take_away(path)
             removed.append(path)
         elif found is State.CHANGED:
             kept.append(path)
@@ -250,7 +270,7 @@ class Kind(StrEnum):
     LURE = "lure"
 
 
-def find(home: Path, folders: Iterable[Path]) -> dict[str, Kind]:
+def find(home: Path, folders: Iterable[Path], documents: Path | None = None) -> dict[str, Kind]:
     """Every decoy and lure of one user, by path in lower case."""
     chosen = list(folders)
     found = {
@@ -258,7 +278,8 @@ def find(home: Path, folders: Iterable[Path]) -> dict[str, Kind]:
         for decoy in look(chosen)
         if decoy.state is not State.MISSING
     }
-    documents = next((f for f in chosen if f.name.casefold() == "documents"), None)
+    if documents is None:
+        documents = next((f for f in chosen if f.name.casefold() == "documents"), None)
     for path in lures(home, documents):
         if lure_state(path) is not State.MISSING:
             found[str(path).casefold()] = Kind.LURE
@@ -276,6 +297,24 @@ def watch_fix() -> Fix:
         ),
         recheck=False,
     )
+
+
+def _leave_out(folder: Path, *, add: Iterable[str] = (), take: Iterable[str] = ()) -> None:
+    """Linux' file managers do not show the names that the file ``.hidden`` of a folder lists. The
+    lines of the user stay."""
+    if os.name != "posix":
+        return
+    notes = folder / HIDDEN_NAMES
+    with contextlib.suppress(OSError, UnicodeDecodeError):  # then they are only seen
+        before = notes.read_text(encoding="utf-8").splitlines() if notes.exists() else []
+        gone = {*add, *take}
+        after = [*(line for line in before if line not in gone), *add]
+        if after == before:
+            return
+        if after:
+            notes.write_text("\n".join(after) + "\n", encoding="utf-8")
+        else:
+            notes.unlink()
 
 
 def _hide(path: Path) -> None:
