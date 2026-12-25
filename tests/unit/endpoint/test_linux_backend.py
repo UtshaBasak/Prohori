@@ -232,7 +232,7 @@ def test_isolation_leaves_loopback_alone() -> None:
 @pytest.mark.parametrize(
     "bad",
     [
-        FirewallRule("n", Direction.OUTBOUND, LATER, program="/usr/bin/curl"),
+        FirewallRule("n", Direction.OUTBOUND, LATER, program="/usr/bin/bash"),
         FirewallRule("n", Direction.OUTBOUND, LATER),
         FirewallRule("n", Direction.OUTBOUND, LATER, remote_address="203.0.113.9", group="x"),
         FirewallRule(

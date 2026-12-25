@@ -300,7 +300,7 @@ sudo /opt/prohori/bin/prohori service install
 | Watch live events | program starts, sign-ins, `sudo`, changes to documents, connections by program, names that are looked up | no: needs an entitlement from Apple |
 | Compare every half hour | what starts by itself, keys and accounts to sign in with, administrators | no |
 | Rules of its own | 11 (PRH-LNX-001 to PRH-LNX-011) | none |
-| Act, with an undo | freeze a program, block an address, put a file aside, switch off what starts by itself | no |
+| Act, with an undo | freeze a program, block one program or an address, put a file aside, switch off what starts by itself | no |
 | `prohori checkup` | 18 checks, read-only, every day by the service | 9 checks, read-only |
 | Against ransomware | decoys and false passwords; documents made unreadable or deleted in great numbers | no |
 | Has it been hacked, and what now | `prohori check-pc`, `prohori help-me` | `help-me` without looking at the Mac |

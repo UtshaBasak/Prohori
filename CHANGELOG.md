@@ -32,6 +32,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Ubuntu, Debian and Red Hat.
 - **Connections by program on Linux** (ADR-0182): the kernel tells which program connects to whom, and `systemd-resolved` by which name. The rules about sweeps, regular visits, floods, blocklists and programs that
   wait for calls work there too.
+- **Block the network for one program on Linux** (ADR-0183): the program gets a group of its own, whose traffic the firewall drops; also when it is started again. Undone like every action.
 
 ### Fixed
 

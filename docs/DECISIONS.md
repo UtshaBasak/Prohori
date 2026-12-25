@@ -6402,3 +6402,19 @@ and Ubuntu 20.04, have no shield.
 
 **Consequences.** Measured in a container: 20,000 connections within two seconds cost 1.4 seconds of processor time and none was lost. UDP is not seen. Names that do not exist have no program, so the rule about
 them stays silent on Linux.
+
+## ADR-0183: Cutting one program off on Linux (step 92, part B)
+
+**Context.** ADR-0147 refused to block a single program, because nftables cannot name one, and moving a program into a group of its own seemed to risk its limits and its session.
+
+**Decision.**
+
+- **A group of its own after all.** Malware that sends out what it stole should be stopped without freezing what the user works with, and the other ways need code in the kernel (eBPF) or cover a whole user.
+- **The group is named after the program's path.** So the service remembers nothing: whatever starts while the group exists is put into it, also after the service was started again.
+- **The firewall's rule comes first, then the processes.** The other way round, a new connection could slip out between.
+- **Open connections are ended.** The kernel ties a connection to the group in which it was opened, so a block alone would not touch the one that matters most.
+- **Programs that carry others are refused:** Python, shells, Node.js, Java below `/usr`. Parts of the system run in them, and so does Prohori.
+- **The way back** is the group a process came from. When the service was started again meanwhile it is the topmost group: the program runs on, but no longer counts to the session it was started in.
+
+**Consequences.** Needs cgroup v2 and a firewall with `socket cgroupv2`, as Ubuntu, Debian and Fedora have; the kernel of WSL has not. In the first milliseconds after a new start a program can still connect. Programs in
+containers are found by their path inside the container, which may be another program's outside.

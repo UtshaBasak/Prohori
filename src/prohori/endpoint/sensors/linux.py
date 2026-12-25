@@ -305,13 +305,25 @@ def follow_journal(after: int | None) -> JournalEntries:  # pragma: no cover - l
 
 
 class LinuxEventSource:
-    def __init__(self, now: Callable[[], datetime]) -> None:
+    def __init__(
+        self,
+        now: Callable[[], datetime],
+        started: Callable[[int, str | None], object] = lambda _pid, _program: None,
+    ) -> None:
         self.now = now
+        #: Told of each program that starts, before anything else: a blocked one is caged again.
+        self.started = started
         self.names = linux_network.Names()
+
+    def _read_new(self, pid: int) -> ProcessInfo | None:
+        info = read_process(pid)
+        if info is not None:
+            self.started(pid, info.executable)
+        return info
 
     def subscribe(self, channel: Channel, after: int | None) -> tuple[Subscription, str | None]:
         if channel.name == PROCESS_CHANNEL:
-            return ProcessStarts(open_connector(), now=self.now), None
+            return ProcessStarts(open_connector(), read=self._read_new, now=self.now), None
         if channel.name == linux_files.FILE_CHANNEL:
             documents = linux_files.open_documents(self.now, read_process)
             return documents, documents.note
