@@ -70,6 +70,12 @@ def test_without_online_nobody_is_asked(monkeypatch: pytest.MonkeyPatch) -> None
     assert STRONG not in result.output
 
 
+def test_without_a_terminal_it_does_not_wait() -> None:
+    result = runner.invoke(app, ["password", "check"], input="")
+    assert result.exit_code == 2
+    assert "no terminal" in result.output
+
+
 def test_there_is_no_way_to_give_it_on_the_command_line() -> None:
     result = runner.invoke(app, ["password", "check", STRONG])
     assert result.exit_code == 2
