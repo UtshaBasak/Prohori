@@ -16,7 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Libraries put under honest programs** (PRH-INJ-002) and **programs that may read your browser's memory** (PRH-SPY-006), both with Sysmon (ADR-0164). Run
   `prohori service sysmon --install` once more for the new settings.
 - **Programs on sticks and disk images** (ADR-0165): PRH-SPREAD-006 when an unsigned one is started from there, PRH-SPREAD-007 when an unsigned one puts programs onto a stick.
-- **Documents that get strange endings** (ADR-0165): PRH-RANSOM-007 (critical) when a dozen were made unreadable in place and renamed, which no count of deletions sees. 146 rules in all.
+- **Documents that get strange endings** (ADR-0165): PRH-RANSOM-007 (critical) when a dozen were made unreadable in place and renamed, which no count of deletions sees.
+- **Who follows the keyboard** (ADR-0166): PRH-SPY-007 when a program nobody vouches for asks Windows for the keys typed in other programs. Prohori sees who, never what. 147 rules in all.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 

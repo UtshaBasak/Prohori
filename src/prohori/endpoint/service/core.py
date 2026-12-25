@@ -72,6 +72,7 @@ from prohori.endpoint.extensions.block import find_fix
 from prohori.endpoint.guard.hook import settings_from_policy
 from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.journal import Journal as DriveJournal
+from prohori.endpoint.keys import KeySource
 from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.netstate import NetState
@@ -123,6 +124,7 @@ from prohori.endpoint.service.driverwatch import DriverWatch
 from prohori.endpoint.service.drivewatch import DriveReader, DriveWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
+from prohori.endpoint.service.keywatch import KeyWatch
 from prohori.endpoint.service.loadwatch import LoadWatch
 from prohori.endpoint.service.looks import BusyError as LookBusyError
 from prohori.endpoint.service.messages import Show, Teller
@@ -280,6 +282,7 @@ class ServiceCore:
         drives: DriveReader | None = None,
         journal: DriveJournal | None = None,
         written: Callable[[], Mapping[str, int]] = dict,
+        keyboard: KeySource | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -433,6 +436,10 @@ class ServiceCore:
             self.drive_watch = DriveWatch(
                 drives.letters, drives.read, programs.signature, machine.now
             )
+        #: Who follows the keyboard (step 85c); Windows never says what is typed.
+        self.key_watch: KeyWatch | None = None
+        if keyboard is not None and programs is not None:
+            self.key_watch = KeyWatch(keyboard, machine.process, programs.signature, machine.now)
         self.rename_watch: RenameWatch | None = None
         if journal is not None:
             self.rename_watch = RenameWatch(
@@ -752,6 +759,8 @@ class ServiceCore:
             self.feed(typed)
         if self.blocked_log is not None and (blocked := self.blocked_log.poll()):
             self.feed(blocked)
+        if self.key_watch is not None and (followed := self.key_watch.poll()):
+            self.feed(followed)
         if self.rename_watch is not None:
             self.rename_watch.tick(now)
         if self.decoy_watch is not None:
@@ -829,6 +838,8 @@ class ServiceCore:
         self._stopped = True
         if self.rename_watch is not None:
             self.rename_watch.stop()
+        if self.key_watch is not None:
+            self.key_watch.source.close()
         for runs in self._looks:
             runs.stop()
         if self.agent_firewall is not None:
@@ -1067,6 +1078,9 @@ class ServiceCore:
             ),
             "agents": self._agents_status(),
             "decoys": self.decoy_watch.status() if self.decoy_watch is not None else None,
+            "keyboard": (
+                {"problem": self.key_watch.source.problem} if self.key_watch is not None else None
+            ),
             "messages": self.messages.status() if self.messages is not None else None,
             "notify": self.remote.status() if self.remote is not None else None,
             "quotas": self.quota_watch.status(),

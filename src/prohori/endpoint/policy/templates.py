@@ -94,7 +94,7 @@ BOOKS: tuple[Book, ...] = (
     Book(
         "spies",
         "programs that read saved or false passwords, or listen",
-        ("PRH-SPY-001", "PRH-SPY-003", "PRH-SPY-005", "PRH-SPY-006"),
+        ("PRH-SPY-001", "PRH-SPY-003", "PRH-SPY-005", "PRH-SPY-006", "PRH-SPY-007"),
         (_FREEZE, _OFFLINE),
         ttl="1h",
     ),

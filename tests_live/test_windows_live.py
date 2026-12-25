@@ -760,3 +760,50 @@ def test_which_ordinary_scripts_the_rules_speak_about() -> None:
             print(alert.detector_id, event.script.path, event.script.part, near[:3] or text[:400])
     print("spoken:", told)
     assert "PRH-EXEC-008" not in told  # PowerShell's own list of commands made it speak before
+
+
+#: Asks Windows for every key and passes each on unread, for a few seconds. It stands for a program
+#: that follows the keyboard; on this machine nobody types.
+FOLLOWER = """
+import ctypes, ctypes.wintypes as w, time
+user = ctypes.WinDLL("user32")
+kind = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, w.WPARAM, w.LPARAM)
+user.CallNextHookEx.argtypes = [w.HHOOK, ctypes.c_int, w.WPARAM, w.LPARAM]
+user.CallNextHookEx.restype = ctypes.c_ssize_t
+user.SetWindowsHookExW.argtypes = [ctypes.c_int, kind, w.HINSTANCE, w.DWORD]
+user.SetWindowsHookExW.restype = w.HHOOK
+passed_on = kind(lambda code, first, second: user.CallNextHookEx(None, code, first, second))
+print("set:", bool(user.SetWindowsHookExW(13, passed_on, None, 0)), flush=True)
+time.sleep(12)
+"""
+
+
+def test_windows_reports_who_follows_the_keyboard() -> None:
+    """Step 85c: the trace session starts, tells of the stand-in, and leaves nothing behind."""
+    from prohori.endpoint.keys import KeyUse, Way
+
+    # Loaded by name: the type checker on Linux knows nothing of this Windows-only module.
+    keys_windows: Any = importlib.import_module("prohori.endpoint.keys_windows")
+
+    trace = keys_windows.start()
+    try:
+        assert trace.problem == ""
+        helper = subprocess.Popen(  # noqa: S603 - this test's own stand-in
+            [sys.executable, "-c", FOLLOWER], stdout=subprocess.PIPE
+        )
+        try:
+            assert helper.stdout is not None
+            print(helper.stdout.readline())
+            deadline = time.monotonic() + 20
+            seen: list[KeyUse] = []
+            while not any(use.way is Way.HOOK for use in seen):
+                assert time.monotonic() < deadline, seen
+                time.sleep(0.5)
+                seen += trace.take()
+            print(seen)
+        finally:
+            helper.kill()
+            helper.communicate(timeout=30)
+    finally:
+        trace.close()
+    assert "Prohori-Keys" not in _tool("logman.exe", "query", "-ets")

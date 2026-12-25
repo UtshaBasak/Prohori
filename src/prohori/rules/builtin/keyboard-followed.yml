@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-SPY-007
+title: A program nobody vouches for follows your keyboard
+status: experimental
+severity: high
+description: >-
+  Windows reported that a program without a trusted signature, or one that runs what somebody else
+  wrote, asked for the keys typed in other programs. Keyloggers do that, and so do small tools for
+  shortcuts. Prohori sees who asked, never what was typed.
+author: Prohori
+tags: [attack.collection, attack.credential_access, attack.t1056.001]
+logsource: {category: process}
+names_process: true
+detection:
+  followed:
+    event.action: prohori.keyboard.followed
+  condition: followed
+falsepositives:
+  - Small tools for shortcuts, macros or key layouts without a signature
+  - Your own scripts that react to a key
+response: runbooks/keyboard-followed.md
