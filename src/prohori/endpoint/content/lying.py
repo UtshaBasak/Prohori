@@ -65,7 +65,7 @@ _HINT = re.compile(
     r"|npm_|pypi-|SG\.|AccountKey|PRIVATE KEY|secret_?(?:access_?)?key",
     re.IGNORECASE,
 )
-_TEXT = re.compile(r"<[^>]+>")
+_TEXT = re.compile(r"<[^<>]+>")
 
 
 @dataclass(frozen=True)
@@ -165,14 +165,16 @@ def _judge(name: str, text: str, *, everything: bool, lines: bool = True) -> Ite
     if not everything and _HINT.search(text) is None:
         return
     only = None if everything else dlp.READ_KINDS
+    line, counted = 1, 0
     for hit in dlp.find_secrets(text, only):
         words, level = hit.words, Level.HIGH
         if hit.kind == "private-key" and _LOCKED_KEY.search(text[hit.start : hit.start + 400]):
             words, level = "a private key with a passphrase", Level.INFO
         elif hit.kind not in dlp.READ_KINDS:
             level = Level.MEDIUM
-        line = text.count("\n", 0, hit.start) + 1 if lines else 0
-        yield Lying(name, line, hit.kind, words, level)
+        line += text.count("\n", counted, hit.start)
+        counted = hit.start
+        yield Lying(name, line if lines else 0, hit.kind, words, level)
 
 
 def _office_text(path: Path) -> str:

@@ -3,6 +3,7 @@
 """``prohori mail check`` and ``prohori secrets scan`` on made-up mails and keys (step 87b)."""
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from prohori.cli import app
 from prohori.endpoint.content import lying, mails
 from prohori.endpoint.content.lying import is_synced, scan
 from prohori.endpoint.content.mails import MailError, check
+from prohori.endpoint.content.messages import UNREADABLE
 from prohori.endpoint.guard import dlp
 from prohori.supply.findings import Level
 from tests.unit.endpoint.file_samples import office, program, zipped
@@ -28,6 +30,29 @@ SAMPLES = mail_samples()
 def test_each_mail(sample: MailSample) -> None:
     report = check(sample.data)
     assert report.serious is sample.bad, (report.findings, report.message, report.attachments)
+
+
+@pytest.mark.parametrize("name", ["From", "Subject", "Content-Type", "Authentication-Results"])
+@pytest.mark.parametrize("piece", [b"((", b"a.", b"[a](", b"<", b"a@"])
+def test_a_line_made_to_stop_the_reader(name: str, piece: bytes) -> None:
+    """Python's reader took minutes for such a line, or gave up."""
+    began = time.monotonic()
+    first = b"" if name == "From" else b"From: a@example.org\n"
+    line = name.encode() + b": " + piece * (200_000 // len(piece))
+    check(b"Received: by mx.example.org\n" + first + line + b"\n\nHello")
+    assert time.monotonic() - began < 15
+
+
+@pytest.mark.parametrize("line", [b"attachment; x=" + b"a" * 5000, b"((" * 2000])
+def test_an_attachment_cannot_hide_behind_its_line(line: bytes) -> None:
+    raw = (
+        b"From: a@example.org\nTo: b@example.org\nSubject: x\nMIME-Version: 1.0\n"
+        b"Content-Type: multipart/mixed; boundary=zz\n\n--zz\n"
+        b"Content-Disposition: " + line + b'; filename="a.bin"\n\n' + program() + b"\n--zz--\n"
+    )
+    (found,) = check(raw).attachments
+    assert found.name == UNREADABLE
+    assert "unreadable-name" in {f.kind for f in found.findings}
 
 
 def test_where_a_mail_came_from() -> None:

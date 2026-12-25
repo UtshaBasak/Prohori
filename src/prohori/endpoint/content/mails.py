@@ -10,13 +10,11 @@ The lines a mail carries about its way can be made up, except those your own mai
 they stand on top. So only the topmost of each kind counts.
 """
 
-import email
-import email.policy
 import ipaddress
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from email.message import EmailMessage, Message
+from email.message import Message
 from email.utils import parseaddr
 from typing import TYPE_CHECKING
 
@@ -30,7 +28,6 @@ if TYPE_CHECKING:
 
 OUTLOOK = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 MAX_ATTACHMENTS = 50
-MAX_HEADER = 4000
 _FROM = re.compile(r"\bfrom\s+(\S{1,255})(?:\s+\((.{0,300}?)\))?", re.IGNORECASE | re.DOTALL)
 _ADDRESS = re.compile(r"\[(?:IPv6:)?([0-9a-f.:]{3,45})\]", re.IGNORECASE)
 _NOTED = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*(\w+)", re.IGNORECASE)
@@ -74,8 +71,8 @@ def check(data: bytes, store: "IntelStore | None" = None) -> MailReport:
     if data.startswith(OUTLOOK):
         msg = "this is Outlook's own format; in Outlook choose Save as and the type .eml or text"
         raise MailError(msg)
-    mail = email.message_from_bytes(data, policy=email.policy.default)
-    if not isinstance(mail, EmailMessage) or not (_header(mail, "From") or mail.get("Received")):
+    mail = messages.read_mail(data)
+    if mail is None or not (_header(mail, "From") or mail.get("Received")):
         msg = "this is no saved mail (.eml)"
         raise MailError(msg)
     name, address = parseaddr(_header(mail, "From"))
@@ -91,20 +88,13 @@ def check(data: bytes, store: "IntelStore | None" = None) -> MailReport:
 
 
 def _header(mail: Message, name: str) -> str:
-    """A header as text; one that breaks the rules of mail is read as it stands."""
-    try:
-        return " ".join(str(mail.get(name, "")).split())[:MAX_HEADER]
-    except (ValueError, IndexError, AttributeError, TypeError):
-        for key, value in mail.raw_items():
-            if key.lower() == name.lower():
-                return " ".join(str(value).split())[:MAX_HEADER]
-        return ""
+    return " ".join(str(mail.get(name, "")).split())
 
 
 def _way(mail: Message) -> tuple[str, str]:
     """The last server outside your mail service: the topmost line that names a public address."""
     for line in mail.get_all("Received") or []:
-        found = _FROM.search(str(line)[:MAX_HEADER])
+        found = _FROM.search(str(line))
         if found is None:
             continue
         for text in _ADDRESS.findall(found.group(2) or "") + _ADDRESS.findall(found.group(1)):
@@ -118,7 +108,7 @@ def _way(mail: Message) -> tuple[str, str]:
 
 
 def _notes(mail: Message) -> dict[str, str]:
-    top = str(mail.get("Authentication-Results", ""))[:MAX_HEADER]
+    top = str(mail.get("Authentication-Results", ""))
     noted: dict[str, str] = {}
     for kind, result in _NOTED.findall(top):
         noted.setdefault(kind.lower(), result.lower())
@@ -178,6 +168,9 @@ def _attachments(mail: Message) -> Iterator[Attachment]:
             yield Attachment(name[:200], len(data), (note,))
             continue
         told = list(found.findings)
+        if name == messages.UNREADABLE:
+            reason = "its name is written so that it cannot be read; honest mail programs do not"
+            told.append(Finding(Level.MEDIUM, "unreadable-name", reason))
         if messages.PAGE_NAME.search(name) and not found.serious:
             reason = "a web page as an attachment, which can copy a sign-in page"
             told.append(Finding(Level.MEDIUM, "page", reason))
@@ -188,4 +181,4 @@ def _filename(part: Message) -> str:
     try:
         return str(part.get_filename() or "")
     except (ValueError, IndexError, AttributeError, TypeError, LookupError):
-        return "an attachment without a readable name"
+        return messages.UNREADABLE
