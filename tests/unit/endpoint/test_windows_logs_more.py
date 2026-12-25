@@ -3,6 +3,7 @@
 """What Windows knows already and nobody read (step 84a): the Run window, programs for remote
 access, Remote Desktop, and PowerShell 7. Commands are put together while the test runs (R9)."""
 
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import pytest
 
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
 from prohori.endpoint.lookback.places import Autostart, Place, Places
-from prohori.endpoint.os import FakeOS
+from prohori.endpoint.os import FakeOS, ProcessEntry
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.sensors.channels import CHANNELS
 from prohori.endpoint.service import ServiceCore
@@ -150,6 +151,28 @@ def test_remote_access_is_told_the_first_time_only(rig: Rig) -> None:
     rig.run(new)
     rig.run("C:\\Tools\\editor.exe")
     assert "PRH-WIN-027" not in rig.rules()
+    rig.log.close()
+
+
+def test_a_list_that_comes_after_the_stop_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path)
+    go = threading.Event()
+    listed = rig.machine.processes
+
+    def slow() -> list[ProcessEntry]:
+        go.wait(10)
+        return listed()
+
+    monkeypatch.setattr(rig.machine, "processes", slow)
+    rig.core._list_processes(first=False)
+    rig.core.on_stop("test")
+    before = rig.log.seq
+    go.set()
+    rig.core.wait_for_processes(10)
+    assert rig.log.seq == before
+    assert rig.products() is None
     rig.log.close()
 
 

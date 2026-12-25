@@ -337,6 +337,7 @@ class ServiceCore:
         #: Attacks on Prohori itself (step 75c).
         self.self_watch = selfwatch.SelfWatch(self._record_self, machine.now, booted)
         self.self_watch.load(read_records(audit.directory))
+        self._stopped = False
         self._last_beat = self.started
         self._last_expire = self.started
         #: Agent records accepted in the current minute and hour, and those dropped over a limit.
@@ -766,6 +767,8 @@ class ServiceCore:
             except (OSError, OSActionError):
                 return  # tried again at the next refresh
             with self.lock:
+                if self._stopped:  # the log is being closed: nothing may be written any more
+                    return
                 self.stories.seed(running)
                 self.remote_watch.seed(running)
                 if first:
@@ -789,6 +792,7 @@ class ServiceCore:
     @_serialized
     def on_stop(self, reason: str) -> None:
         """The service is stopping (a user stop, a shutdown or a restart)."""
+        self._stopped = True
         for runs in self._looks:
             runs.stop()
         if self.agent_firewall is not None:
