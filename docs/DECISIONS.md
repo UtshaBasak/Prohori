@@ -6502,10 +6502,10 @@ folder, and whether the vault of older file versions should be encrypted.
 
 **Left out.** Installers of other systems (they come with v2.0.0), Windows in other languages, and a real person's months of use.
 
-## ADR-0189: What a review by strangers to the code found (step 96, part B)
+## ADR-0189: What a security review of the code since 1.5.0 found (step 96, part B)
 
-**Context.** The code written since 1.5.0, some 39,000 lines, was read by three readers who had not written it: one looked at what runs with the rights of the system, one at what reads files and mails of strangers, one at the guard
-for AI agents. They found 34 holes, several shown with a harmless call.
+**Context.** The code written since 1.5.0, some 39,000 lines, was reviewed apart from its development and in three areas: what runs with the rights of the system, what reads files and mails of strangers, and the guard for AI agents.
+The review found 34 holes, several shown with a harmless call. It was an automated review whose findings were checked one by one, not an audit by an outside expert.
 
 **Decision.** All of them are closed, each with a test. What they have in common became rules for the code:
 
@@ -6516,5 +6516,5 @@ for AI agents. They found 34 holes, several shown with a harmless call.
 - **One person's things do not use up what is there for all:** connections, watched folders and entries have a share for each.
 - **Time grows with the length, not with its square,** for every text of a stranger.
 
-**Left out.** Not read by anybody but their author: the shell reader, the store of approved agent files, undoing a session, the process tracker, the installer, the audit log's own code, and the changes in the log parsers. An
+**Left out.** Not reviewed: the shell reader, the store of approved agent files, undoing a session, the process tracker, the installer, the audit log's own code, and the changes in the log parsers. An
 end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.
