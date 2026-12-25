@@ -60,6 +60,7 @@
     "PRH-EXEC-009",
     "PRH-EXEC-010",
     "PRH-EXEC-011",
+    "PRH-FILE-001",
     "PRH-GCP-001",
     "PRH-GCP-002",
     "PRH-GCP-003",
@@ -676,6 +677,15 @@
           "recall": null
         },
         "PRH-EXEC-011": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-FILE-001": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2181,6 +2191,15 @@
           "recall": null
         },
         "PRH-EXEC-011": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-FILE-001": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -3705,6 +3724,15 @@
           "recall": null
         },
         "PRH-EXEC-011": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-FILE-001": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,

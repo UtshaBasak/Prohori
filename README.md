@@ -63,7 +63,7 @@ detection engineering, small teams, and anyone who wants to know what their logs
 are telling them. It has two halves that share one rule engine:
 
 - **Investigate logs.** Point it at a log file (Linux, web servers, Windows, Sysmon, network
-  sensors, AWS, Azure, Google Cloud, Entra ID) and get alerts from 154 tested detection rules,
+  sensors, AWS, Azure, Google Cloud, Entra ID) and get alerts from 155 tested detection rules,
   grouped into incidents with a score you can read line by line, enrichment, MITRE ATT&CK
   techniques and a Markdown, HTML or PDF report. Offline by default; free tools only.
 - **Guard your Windows PC.** A background service reads Windows and Sysmon events as they
@@ -134,7 +134,7 @@ with a restore point, are in [Endpoint defense](#endpoint-defense-for-your-windo
 ```mermaid
 flowchart LR
     A[Log files<br>auth.log, nginx, app JSON,<br>Windows, network, CloudTrail] --> B[parse<br>common event schema]
-    B --> C[detect<br>154 YAML rules<br>+ anomaly detectors]
+    B --> C[detect<br>155 YAML rules<br>+ anomaly detectors]
     C --> D[incidents<br>group, score, ATT&CK]
     E[enrich<br>GeoLite2, AbuseIPDB, VirusTotal] --> D
     D --> F[report<br>Markdown, HTML, JSON, CSV]
@@ -143,7 +143,7 @@ flowchart LR
 | Stage | Today |
 | ------- | ------- |
 | **Parse** | Linux `auth.log` (sshd, sudo, PAM), nginx/Apache access logs, application security events (JSON Lines), and since 1.2 Suricata `eve.json`, Zeek `conn.log`, Windows Security and Sysmon events (Winlogbeat, NXLog or PowerShell JSON, event XML, native `.evtx` with the `evtx` extra), the systemd journal (`journalctl -o json`) and AWS CloudTrail (trail files as CloudTrail writes them to S3, Event history from `aws cloudtrail lookup-events`, CloudWatch Logs or EventBridge, including S3 and Lambda data events), from 1.3 Azure Activity Logs, Google Cloud audit logs, Microsoft Entra ID sign-in, audit and risk logs and the Linux audit log (`audit.log`), and any JSON Lines layout through a YAML field mapping, into one typed event schema. Gzip-compressed files are read as they are. Format detection, streaming with bounded memory, hostile input handled (oversized lines, bad encodings, control characters). Daylight-saving changes handled: the hour repeated when the clocks go back keeps moving forward instead of being dropped as late. |
-| **Detect** | 154 readable YAML rules (Sigma-inspired) with field modifiers, thresholds, distinct counts, ratios, failures no success follows, sliding and tumbling windows and ordered sequences. Every rule ships with test fixtures and a runbook; regular expressions run on RE2, so no pattern can hang a run. Your own copy of [Sigma](https://sigmahq.io/) rules can be converted with `prohori rules import-sigma` (of SigmaHQ's 3,164 rules in November 2026, 2,344 convert; the rest are listed with the reason). With `--models`, anomaly detectors (robust z-score, Isolation Forest) also flag source IPs that behave unlike the rest of the log. SSH attacks are counted even when sshd logs host names instead of addresses (`UseDNS`), and a log with millions of alerts stays bounded in memory: the table shows the first 100, JSON streams every alert, and incidents keep a capped number. Known-benign activity is silenced with a reviewed **suppressions file** (reason, owner and expiry date per entry; allow-listed addresses): suppressed alerts are counted and listed, never dropped, and never hide another alert of an incident. |
+| **Detect** | 155 readable YAML rules (Sigma-inspired) with field modifiers, thresholds, distinct counts, ratios, failures no success follows, sliding and tumbling windows and ordered sequences. Every rule ships with test fixtures and a runbook; regular expressions run on RE2, so no pattern can hang a run. Your own copy of [Sigma](https://sigmahq.io/) rules can be converted with `prohori rules import-sigma` (of SigmaHQ's 3,164 rules in November 2026, 2,344 convert; the rest are listed with the reason). With `--models`, anomaly detectors (robust z-score, Isolation Forest) also flag source IPs that behave unlike the rest of the log. SSH attacks are counted even when sshd logs host names instead of addresses (`UseDNS`), and a log with millions of alerts stays bounded in memory: the table shows the first 100, JSON streams every alert, and incidents keep a capped number. Known-benign activity is silenced with a reviewed **suppressions file** (reason, owner and expiry date per entry; allow-listed addresses): suppressed alerts are counted and listed, never dropped, and never hide another alert of an incident. |
 | **Enrich** | IP geolocation, network owner and reputation from local GeoLite2 files, threat-intel blocklists (abuse.ch Feodo Tracker, Spamhaus DROP, Phishing.Database) downloaded only with `prohori intel update` and read offline, AbuseIPDB and VirusTotal, all optional. A blocklist match is evidence, not proof, and earns fewer points when the list's data is old. SQLite cache, daily budgets, rate limiting and bounded retries. Private and documentation addresses never leave the machine. |
 | **Incidents** | Related alerts (same IP, account, request or session within a time gap) become one incident with a points-based score you can read line by line, severity, confidence, MITRE ATT&CK v20.0 mapping, a timeline, recommended actions and stated limitations. Detects sign-ins from an IP or app new to the account, and compares each sign-in with the account's own history: impossible travel (distance and speed, from local GeoLite2 data only), a new country or network, an unusual hour, each with the numbers in its reason. |
 | **Simulate** | Twelve labelled attack scenarios (SSH brute force, password spraying, credential stuffing, token reuse, account takeover, a phished password used from another continent, web scanning, injection, admin misuse, Windows remote-desktop sign-ins, a Windows workstation intrusion seen by Sysmon, an AWS account intrusion seen by CloudTrail) hidden in realistic background activity, byte-identical for a seed, documentation IP addresses only. Used to measure the precision and recall of the 35 rules these attacks should raise; the other rules are checked against their own examples only. |
@@ -189,7 +189,7 @@ Everything below runs offline on the synthetic samples in the repository (run fr
 ```bash
 uv run prohori triage samples/logs/account-takeover.jsonl -o triage/   # the whole pipeline
 uv run prohori parse samples/logs/auth.log                      # normalise a log
-uv run prohori detect samples/logs/auth.log                     # run the 154 rules
+uv run prohori detect samples/logs/auth.log                     # run the 155 rules
 uv run prohori enrich 203.0.113.7 --offline                     # look up an IP (demo data)
 uv run prohori incidents samples/logs/account-takeover.jsonl    # group alerts into incidents
 uv run prohori report samples/incidents/INC-50346218c2074354.json -f html -o report.html
@@ -311,7 +311,7 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori demo` | Simulate attacks, triage them and show the results; no configuration, offline | [CLI.md](docs/CLI.md#prohori-demo) |
 | `prohori triage FILE` | Log in, incidents and a report per incident out (`--format`, `--redact`, `--online`) | [CLI.md](docs/CLI.md#prohori-triage) |
 | `prohori parse FILE` | Parse and normalise a log; table or JSON Lines | [PARSERS.md](docs/PARSERS.md) |
-| `prohori detect FILE` | Run the 154 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
+| `prohori detect FILE` | Run the 155 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |
 | `prohori rules import-sigma PATH --out DIR` | Convert your copy of Sigma rules for the subset Prohori supports; every rule not converted is listed with the reason | [RULES.md](docs/RULES.md#importing-sigma-rules) |
 | `prohori enrich IP...` | Geolocation and reputation; `--offline` never uses the network | [ENRICHMENT.md](docs/ENRICHMENT.md) |
@@ -364,6 +364,7 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori mail check FILE.eml...` | Is this mail what it seems? The server it came from, what your mail service noted, its links, attachments and words | [ENDPOINT.md](docs/ENDPOINT.md#is-this-mail-what-it-seems) |
 | `prohori secrets scan FOLDER...` | Which files hold keys or passwords in the open; says where and what, never the value | [ENDPOINT.md](docs/ENDPOINT.md#keys-and-passwords-lying-in-files) |
 | `prohori outdated [--update]` | Which installed programs have a hole that attackers use now, or get no updates any more, and how to update them; nothing about your PC is sent | [ENDPOINT.md](docs/ENDPOINT.md#programs-with-holes-attackers-use) |
+| `prohori password check [--online] [--list FILE]` | Is a password weak, or known from a leak? It is never shown or sent | [ENDPOINT.md](docs/ENDPOINT.md#known-passwords) |
 | `prohori help-me` | I think I've been hacked: a few questions, then what to do, in order and in plain words, in English or Bangla (`-l bn`), whom to call, and where the advice comes from; works without internet, can look at the PC and save a file for the bank or the police, and with the service running offers to cut the PC off for an hour or to stop a program | [ENDPOINT.md](docs/ENDPOINT.md#i-think-ive-been-hacked) |
 | `prohori drill agents` | Test the guard on your own PC: harmless descriptions of agent attacks go to the hook in your Claude Code settings, and you see what it answers; nothing is carried out or left behind | [ENDPOINT.md](docs/ENDPOINT.md#testing-your-own-set-up) |
 | `prohori drill pc` | Do three harmless things that look like steps of an attack, and show how soon the service alerts (Windows and Linux) | [ENDPOINT.md](docs/ENDPOINT.md#try-it-yourself) |
@@ -476,6 +477,7 @@ usage. The full reference is [docs/CLI.md](docs/CLI.md).
 | PRH-RANSOM-005 | A program replaces documents by unreadable files (experimental) | critical | T1486 |
 | PRH-RANSOM-006 | All of Windows' shadow copies vanished at once (experimental) | high | T1490 |
 | PRH-RANSOM-007 | Many documents were made unreadable and renamed (experimental) | critical | T1486 |
+| PRH-FILE-001 | A file you watch was changed (experimental) | medium | T1565.001 |
 | PRH-SPREAD-001 | One program connected to several computers of your network (experimental) | high | T1021, T1210, T1046 |
 | PRH-SPREAD-002 | One program connected to many ports of one computer (experimental) | medium | T1046 |
 | PRH-SPREAD-003 | A program or script was written to another computer or as an automatic start of a drive (experimental) | medium | T1570, T1080, T1091 |
@@ -583,7 +585,7 @@ no false alert (ADR-0055). The method and its limits are in the
 rules) and after, on address model 2:
 
 <!-- results:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 154 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 155 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |

@@ -296,6 +296,7 @@ def open_core(
             keyboard=keyboard,
             blocklists=blocklists,
             listeners=listeners,
+            watched_file=layout.bookmark_file.with_name("watched.json"),
             notify_file=layout.notify_file,
         )
     except BaseException:

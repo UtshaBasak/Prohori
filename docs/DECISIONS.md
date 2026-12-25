@@ -6231,3 +6231,19 @@ in real attacks, about 1,900. It names no versions.
 - **The way to update is a line to copy,** not done by Prohori: an update can break something, and `winget` asks for rights.
 
 **Consequences.** The table and the list of ended programs age and need care with each release. On one developer's PC the first run found four programs, one of them from 2007.
+
+## ADR-0173: Known passwords, and files watched for change (step 88, part B)
+
+**Context.** Most accounts are broken into with a password that leaked elsewhere. And some files should simply never change, which nobody notices when they do.
+
+**Decision.**
+
+- **Pwned Passwords, by the first five characters of the fingerprint.** This way of asking was made so that the service learns nothing. It wants SHA-1, which is weak for keeping passwords; here it keeps none.
+  With padding asked for, even the size of the answer says nothing. Only with `--online`.
+- **Asked for at the prompt, never taken from the command line.** A list is read from a file the user's own browser wrote; the output names sites, not passwords, and asks to delete the list.
+- **What is weak is said without any service:** length, the most used ones, runs along the keyboard, one password for several sites.
+- **Watched files are compared by the service,** every minute, by content where size or time differ. Windows' auditing would tell at once, but needs a mark on every file and floods the log.
+- **The first look at a named path is taken as it is.** What is known is kept in the service's folder, which only administrators can change, so a change while the PC was off is told as well.
+- **A path whose drive is away is not told as gone.**
+
+**Consequences.** Somebody who changes a watched file and puts it back within a minute is missed. The service cannot say who changed a file that neither Sysmon nor auditing saw.

@@ -103,6 +103,7 @@ from prohori.endpoint.service import (
     downloads,
     driverwatch,
     extensionwatch,
+    filewatch,
     listenwatch,
     netwatch,
     remotewatch,
@@ -125,6 +126,7 @@ from prohori.endpoint.service.downloads import Downloads, Programs
 from prohori.endpoint.service.driverwatch import DriverWatch
 from prohori.endpoint.service.drivewatch import DriveReader, DriveWatch
 from prohori.endpoint.service.extensionwatch import ExtensionWatch
+from prohori.endpoint.service.filewatch import FileWatch
 from prohori.endpoint.service.hardening import BusyError, Hardening
 from prohori.endpoint.service.keywatch import KeyWatch
 from prohori.endpoint.service.listenwatch import ListenWatch
@@ -238,6 +240,7 @@ AnyLooks = (
     | SenseWatch
     | NetWatch
     | ListenWatch
+    | FileWatch
     | BootWatch
     | DriverWatch
     | DeviceWatch
@@ -290,6 +293,7 @@ class ServiceCore:
         keyboard: KeySource | None = None,
         blocklists: Callable[[], Path | None] | None = None,
         listeners: Callable[[], list[Row]] | None = None,
+        watched_file: Path | None = None,
     ) -> None:
         self.lock = threading.RLock()
         self.machine = machine
@@ -447,6 +451,16 @@ class ServiceCore:
         self.key_watch: KeyWatch | None = None
         if keyboard is not None and programs is not None:
             self.key_watch = KeyWatch(keyboard, machine.process, programs.signature, machine.now)
+        #: Files the policy names, watched for any change (step 88b).
+        self.file_watch = FileWatch(
+            lambda: filewatch.look_at(self.path.policy.watch, self.file_watch.known),
+            lambda _data: "",
+            self.feed,
+            self.lock,
+            machine.now,
+            paths=lambda: self.path.policy.watch,
+            store=watched_file,
+        )
         #: The blocklists the user downloaded, and made-up names (step 86a).
         self.list_watch: ListWatch | None = None
         if blocklists is not None and programs is not None:
@@ -666,6 +680,7 @@ class ServiceCore:
             self.sense_watch,
             self.net_watch,
             self.listen_watch,
+            self.file_watch,
             self.boot_watch,
             self.driver_watch,
             self.device_watch,
@@ -804,6 +819,8 @@ class ServiceCore:
             self.net_watch.tick(now)
         if self.listen_watch is not None:
             self.listen_watch.tick(now)
+        if self.path.policy.watch or self.file_watch.known:
+            self.file_watch.tick(now)
         if self.boot_watch is not None:
             self.boot_watch.tick(now)
         if self.driver_watch is not None:
@@ -914,6 +931,7 @@ class ServiceCore:
             events = self.list_watch.feed(events)
         self.stories.observe(events)
         self.scramble_watch.observe(events)
+        self.file_watch.observe(events)
         if self.net_watch is not None:
             self.net_watch.observe(events)
         alerted = False
@@ -1111,6 +1129,7 @@ class ServiceCore:
             "agents": self._agents_status(),
             "decoys": self.decoy_watch.status() if self.decoy_watch is not None else None,
             "blocklists": self.list_watch.status() if self.list_watch is not None else None,
+            "watched": self.file_watch.status() if self.path.policy.watch else None,
             "keyboard": (
                 {"problem": self.key_watch.source.problem} if self.key_watch is not None else None
             ),

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-FILE-001
+title: A file you watch was changed
+status: experimental
+severity: medium
+description: >-
+  A file or folder that you named under "watch" in the policy was changed, or a file in it is new or
+  gone. extra.by names the program when Sysmon or Windows' auditing saw it.
+author: Prohori
+tags: [attack.impact, attack.t1565.001]
+logsource: {category: file}
+names_item: true
+detection:
+  changed:
+    event.action: prohori.file.watched
+  condition: changed
+falsepositives:
+  - You changed it yourself, or a program you use did
+response: runbooks/watched-file-changed.md

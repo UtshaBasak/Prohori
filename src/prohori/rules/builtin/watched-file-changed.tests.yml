@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up names.
+rule: PRH-FILE-001
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: prohori
+  event.category: file
+  event.action: prohori.file.watched
+  file.path: 'D:\Papers\contract.pdf'
+  host: ws01.corp.example
+cases:
+  - name: the service's finding alerts and names the file
+    expect: {alerts: 1, entities: [{file.path: 'D:\Papers\contract.pdf'}]}
+    events:
+      - {extra.change: changed}
+
+  - name: any other file does not alert
+    expect: {alerts: 0}
+    events:
+      - {event.action: file.created}

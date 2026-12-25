@@ -1,4 +1,4 @@
-                                            Rules (154)
+                                            Rules (155)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -212,6 +212,8 @@
 | PRH-EXEC-011   | high     | experimental | A PowerShell script       | attack.defense_impairmen |
 |                |          |              | tampered with Windows'    | t, attack.t1685          |
 |                |          |              | protection                |                          |
+| PRH-FILE-001   | medium   | experimental | A file you watch was      | attack.impact,           |
+|                |          |              | changed                   | attack.t1565.001         |
 | PRH-GCP-001    | medium   | experimental | Google Cloud IAM policy   | attack.persistence,      |
 |                |          |              | changed                   | attack.privilege_escalat |
 |                |          |              |                           | ion, attack.t1098,       |

@@ -187,6 +187,7 @@ def document(level: Level) -> str:
         "  - {id: busy, process: '*', cpu_percent: 90, for: 10m, do: [lower_priority]}",
         "vault:    # protected copies of your folders; name them to have copies made",
         "  folders: []   # for example ['C:\\Users\\me\\Documents']",
+        "watch: []   # files and folders to tell of when anything in them changes",
         "messages: # windows on your screen",
         "  alerts: critical",
     ]
@@ -294,6 +295,8 @@ def describe(policy: Policy, rules: Known) -> list[str]:
         lines.append(f"{len(policy.allow)} exception(s): {', '.join(e.id for e in policy.allow)}")
     copies = ", ".join(policy.vault.folders)
     lines.append(f"Protected copies: {copies or 'none; name folders under vault'}")
+    if policy.watch:
+        lines.append(f"Watched for any change: {', '.join(policy.watch)}")
     screen = policy.messages
     lines.append(f"Messages on the screen: {'on' if screen.screen else 'off'}")
     return lines

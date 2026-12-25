@@ -143,6 +143,7 @@ verified ATT&CK tags.
 | PRH-RANSOM-005 | critical | A program replaces documents by unreadable files | `prohori.files.scrambled`: one program deleted 12 documents within a minute, and most new files beside them are random (experimental, from 1.9) |
 | PRH-RANSOM-006 | high | All of Windows' shadow copies vanished at once | `prohori.shadows.gone` from the service's look every 15 minutes (experimental, from 1.9) |
 | PRH-RANSOM-007 | critical | Many documents were made unreadable and renamed | `prohori.files.renamed`: the drive's journal tells of 12 documents with a strange ending within a minute, and most new files there are random (experimental, from 1.10) |
+| PRH-FILE-001 | medium | A file you watch was changed | `prohori.file.watched` from the service's comparison of the files the policy names under `watch` (experimental, from 1.10) |
 | PRH-RANSOM-004 | high | Most of your protected files changed or vanished at once | `prohori.vault.mass_change`, which the service makes when over half of at least 50 known files of the vault's folders are gone or different (experimental, from 1.6) |
 | PRH-SPREAD-001 | high | One program connected to several computers of your network | `network.connection` of one process to >= 5 distinct local addresses that answered, on ports of file sharing, remote control or administration in 5 min (experimental, from 1.6) |
 | PRH-SPREAD-002 | medium | One program connected to many ports of one computer | `network.connection` of one process to >= 10 distinct ports of one other address that answered, in 1 min (experimental, from 1.6) |
@@ -230,7 +231,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 154 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 155 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -555,6 +556,7 @@ uv run python scripts/verify_attack.py
 | T1557.004 | Adversary-in-the-Middle: Evil Twin | LAN-002 |
 | T1564.001 | Hidden Files and Directories | LNX-004 |
 | T1564.003 | Hidden Window | EXEC-006 |
+| T1565.001 | Stored Data Manipulation | FILE-001 |
 | T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
 | T1568.002 | Domain Generation Algorithms | C2-003, C2-007 |
 | T1570 | Lateral Tool Transfer | SPREAD-003 |

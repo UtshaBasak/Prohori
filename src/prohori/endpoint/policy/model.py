@@ -524,6 +524,11 @@ class TopDocument(BaseModel):
     vault: VaultDocument = VaultDocument()
     messages: MessagesDocument = MessagesDocument()
     audit: AuditDocument = AuditDocument()
+    #: Files and folders any change of which is told (step 88b).
+    watch: Annotated[
+        tuple[Annotated[str, Field(max_length=260), AfterValidator(_copy_folder)], ...],
+        Field(max_length=50),
+    ] = ()
 
 
 # ---------------------------------------------------------------- compiled policy
@@ -625,6 +630,7 @@ class Policy:
     vault: VaultSettings = field(default_factory=VaultSettings)
     messages: MessageSettings = MessageSettings()
     audit_copy: str | None = None
+    watch: tuple[str, ...] = ()
 
     @property
     def protected_paths(self) -> tuple[str, ...]:

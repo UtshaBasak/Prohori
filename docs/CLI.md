@@ -49,6 +49,7 @@ file is `-`. Nothing uses the network unless you configure API keys and ask for 
 | [`prohori mail check`](#prohori-mail) | Is this mail what it seems? |
 | [`prohori secrets scan`](#prohori-secrets) | Which files hold keys or passwords in the open |
 | [`prohori outdated`](#prohori-outdated) | Which programs have holes that attackers use now |
+| [`prohori password check`](#prohori-password) | Is a password weak, or known from a leak? |
 | [`prohori senses`](#prohori-senses) | Who used your camera and microphone, and when |
 | [`prohori credentials watch` / `unwatch` / `status` / `find`](#prohori-credentials) | Watch who reads your saved passwords and keys; find keys in plain files |
 | [`prohori startup list` / `disable` / `restore`](#prohori-startup) | What starts by itself, what is new; switch one off, and put it back |
@@ -167,7 +168,7 @@ See [PARSERS.md](PARSERS.md).
 
 ## `prohori detect`
 
-Runs the 154 built-in rules (plus `--rules`) and prints the alerts and a summary.
+Runs the 155 built-in rules (plus `--rules`) and prints the alerts and a summary.
 The table shows the earliest 100 alerts and counts the rest by severity (`--limit N`, `0` for
 all), so a late critical alert is never hidden silently; `-f json`
 writes every alert as soon as it is raised. See [RULES.md](RULES.md).
@@ -820,6 +821,17 @@ prohori outdated -f json
 
 Compares the installed programs with the holes that attackers use now ([what is covered](ENDPOINT.md#programs-with-holes-attackers-use)). Only `--update` goes to the network, with one
 request that names no program. Exit code 3 when something is found.
+
+## `prohori password`
+
+```bash
+prohori password check
+prohori password check --online
+prohori password check --online --list FILE.csv
+```
+
+Says whether a password is weak and, with `--online`, whether it is known from a leak ([what is sent](ENDPOINT.md#known-passwords)). It is asked for without showing it and cannot be given on
+the command line. Exit code 3 when one is weak or known.
 
 ## `prohori neighbours`
 
