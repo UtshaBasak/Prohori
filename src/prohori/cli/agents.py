@@ -17,6 +17,7 @@ the guard watches did, session by session. They only read. ``prohori agents roll
 """
 
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -156,7 +157,18 @@ def make_fixer() -> fixes.Fixer:
         registry=registry,
         credential_store=KeyringCredentials(),
         env_changed=env_changed,
+        access=_access(),
     )
+
+
+def _access() -> fixes.Access | None:
+    """What changes who may write a file, on this system."""
+    try:
+        from prohori.endpoint.agents import windows
+    except (ImportError, AssertionError):  # not Windows, or no pywin32
+        return None if os.name == "nt" else fixes.ModeBits()
+    lists: fixes.Access = windows.AccessLists()  # type: ignore[attr-defined,unused-ignore]
+    return lists
 
 
 def _user_registry() -> Registry | None:
@@ -250,7 +262,7 @@ def fix_command(
     ] = False,
     version: Annotated[
         str | None,
-        typer.Option("--version", help="The exact version to pin a package at (fix pin)."),
+        typer.Option("--version", help="The exact version, or commit, to pin a package at."),
     ] = None,
     project: ProjectOption = None,
     output: Annotated[
@@ -261,7 +273,8 @@ def fix_command(
     are asked at the terminal; it is recorded before it is made, so `--undo` can take it back.
     Fixes: add Prohori's hook to Claude Code, run MCP servers behind Prohori's proxy, pin an MCP
     package's version, make Ollama listen on this PC only, move an MCP server's key into Windows
-    Credential Manager."""
+    Credential Manager, have an agent ask again, take entries that allow anything out of an
+    allow-list, keep other users from changing agent files, have npm and pip install with care."""
     fixer = make_fixer()
     if list_fixes or (finding_id is None and undo is None):
         _list_fixes(fixer, output)

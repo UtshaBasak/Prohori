@@ -2384,6 +2384,8 @@ knows. What it reports:
 - **Agent files other users may change**: instruction, memory and settings files whose access
   list lets Everyone, Users, Authenticated Users or Guests write them (one finding per folder).
   Folders on a second drive often allow this by default.
+- **Careless installing**: npm that runs packages' install scripts or takes versions of today, and pip that builds
+  packages by running their code.
 
 A file that is broken, too large, a link or not the expected layout is listed as not checked,
 with the reason, and the rest goes on. Settings whose storage is not documented (Cursor's run
@@ -2401,15 +2403,21 @@ and `--undo FIX` takes one back.
 | --- | --- | ------------ |
 | `hook` | Claude Code without Prohori's hook | Prohori's `PreToolUse` and `PostToolUse` hooks are added to `~/.claude/settings.json` (the file is created if missing) |
 | `wrap` | local MCP servers outside the proxy (Claude Code, Claude Desktop, Cursor files) | each server's `command` and `args` start it through Prohori's MCP proxy; its `env` is not touched |
-| `pin` | an MCP server run from an unpinned package | the package becomes `name@1.2.3` (npm) or `name==1.2.3` (Python): the one version `npx` or `uvx` already downloaded on this PC, or the one you give with `--version` |
+| `pin` | an MCP server run from an unpinned package | the package becomes `name@1.2.3` (npm) or `name==1.2.3` (Python): the one version `npx` or `uvx` already downloaded on this PC, or the one you give with `--version`. One from a git repository is set to the commit you checked: `--version` with its whole hash |
 | `loopback` | `OLLAMA_HOST` in your user environment set to listen on the network | it becomes `127.0.0.1` (keeping the port, and the value's type); restart Ollama |
+| `ask` | an agent that acts without asking (every tool above but Devin) | the setting gets its careful value: `bypassPermissions` becomes `default`, `never` becomes `on-request`, `autoApprove` lists lose their entries |
+| `narrow` | allow-lists that mean anything | the entry is taken out; the others stay |
+| `private` | agent files other users may change | these users lose the right to change the files; reading stays. Undo puts the access list back |
+| `install` | npm or pip installing without care | a line in your `.npmrc` or `pip.ini` (see below) |
 | `credential` | a key in plain text in a local MCP server's `env` (Claude Code, Claude Desktop, Cursor files) | the key is stored in Windows Credential Manager (`Prohori MCP`) and the value becomes `prohori-credential:NAME`; the server runs behind the proxy, which reads the key when it starts the server and gives it to that server only |
 
 How a fix is kept safe to undo:
 
 - It runs as you, on your own files and environment, never through the service.
-- Only plain JSON files are changed. Comments in VS Code's JSONC, Codex's TOML or YAML files
-  would be lost when the file is written again, so those findings keep their advice.
+- `pin`, `ask` and `narrow` change the one value in the text of the file, also in JSON with comments,
+  TOML and YAML (step 89b, ADR-0175). Prohori makes the change only if the file then reads as exactly what is
+  wanted and nothing else; comments and layout stay. `hook`, `wrap` and `credential` rewrite the file,
+  so they change plain JSON only.
 - The journal records the keys a fix touched, with their value before and after, and never a
   secret. The file as it was is kept next to the journal until the fix is undone.
 - An undo puts the file back byte for byte if nothing else changed since. Otherwise it takes
@@ -2426,11 +2434,16 @@ and removes the stored copy. If the key is missing from the store, the proxy doe
 that server and says which variable is missing. A key that sat in a file may already have been
 copied: replace it where it was issued.
 
-Not fixed automatically: approval settings and allow-lists (what you allow is your choice),
-keys anywhere but a local MCP server's `env` (headers of remote servers, Claude Code's own
+**Installing with care.** A malicious package needs nothing more than to be installed. For npm before
+version 12 the fix sets `ignore-scripts=true`, and from 11.10 on `min-release-age=7`, so that versions
+younger than a week are not taken: a bad version of a good package is mostly found within days. For pip it sets
+`only-binary = :all:`. Each finding says how to make an exception. pip 26.1 (`uploaded-prior-to`) and uv
+(`exclude-newer`) know a least age as well; Prohori does not set them, since an older pip fails at the
+setting and uv writes it into the lock file of every project.
+
+Not fixed automatically: Devin's modes, MCP servers from a plain web address, keys anywhere but a local MCP server's `env` (headers of remote servers, Claude Code's own
 `env`, Continue's and Aider's settings), machine-wide environment values (they need an
-administrator), LM Studio's network setting (no documented file), and anything in JSONC, TOML
-or YAML files.
+administrator), and LM Studio's network setting (no documented file).
 
 ### Testing your own set-up
 

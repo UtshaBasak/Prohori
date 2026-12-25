@@ -163,7 +163,7 @@ def test_fix_needs_a_yes_and_a_known_finding(
 ) -> None:
     chosen = _fixing(tmp_path, monkeypatch, answer=False)
     settings = Path(chosen.home) / ".claude" / "settings.json"
-    put(settings, {"permissions": {"defaultMode": "bypassPermissions"}})
+    put(settings, {"permissions": {}, "env": {"GITHUB_TOKEN": GITHUB}})
     data = json.loads(runner.invoke(app, ["agents", "check", "-f", "json"]).output)
     hook = next(f for f in data["findings"] if f["fix_kind"] == "hook")
     advice = next(f for f in data["findings"] if not f["fix_kind"])

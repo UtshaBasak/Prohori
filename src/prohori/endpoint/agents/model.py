@@ -45,6 +45,8 @@ class Kind(StrEnum):
     OPEN_MODEL_SERVER = "open-model-server"
     #: An instruction, memory or settings file other users of the PC may change.
     WRITABLE_BY_OTHERS = "writable-by-others"
+    #: npm or pip installs packages in a way that lets a bad one act at once.
+    CARELESS_INSTALL = "careless-install"
 
 
 class FileStatus(StrEnum):
@@ -103,6 +105,20 @@ class McpServer:
 
 
 @dataclass(frozen=True)
+class Change:
+    """One value a fix changes in a file's text, or one entry it takes out of a list."""
+
+    pointer: tuple[str | int, ...]
+    old: Any
+    #: The careful value; ``None`` takes ``old`` out of the list at ``pointer``.
+    new: Any = None
+
+    def as_dict(self) -> dict[str, Any]:
+        row = {"pointer": list(self.pointer), "old": self.old}
+        return {"op": "drop", **row} if self.new is None else {"op": "put", **row, "new": self.new}
+
+
+@dataclass(frozen=True)
 class Finding:
     """One risky setting, with why it matters and what to do."""
 
@@ -120,11 +136,14 @@ class Finding:
     fix: str
     #: A Prohori command that does the fix today, if there is one.
     command: str = ""
-    #: The fix ``prohori agents fix`` can make (``hook``, ``wrap``, ``pin``, ``loopback``), or
-    #: empty when there is only advice.
+    #: The fix ``prohori agents fix`` can make (``hook``, ``wrap``, ``pin``, ``loopback``,
+    #: ``credential``, ``ask``, ``narrow``, ``private``, ``install``), or empty when there is only
+    #: advice.
     fix_kind: str = ""
     #: Where that fix changes things: a path of keys in the file, or a registry value.
     target: tuple[str | int, ...] = ()
+    #: What the fixes ``ask`` and ``narrow`` change in the text of the file.
+    changes: tuple[Change, ...] = ()
 
     @property
     def id(self) -> str:

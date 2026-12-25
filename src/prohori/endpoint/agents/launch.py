@@ -53,6 +53,7 @@ _PACKAGE_OPTIONS = frozenset({"-p", "--package", "--from", "--spec"})
 _EXACT_NPM = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 _EXACT_PY = re.compile(r"^(?:==|@)\s*[0-9][0-9A-Za-z.!+-]*$")
 _REMOTE = re.compile(r"^(?:git\+|git:|github:|gitlab:|bitbucket:|gist:|https?://|ssh://)", re.I)
+_COMMIT_AT_END = re.compile(r"[@#][0-9a-f]{40}(?:#|$)")
 _SHELLS = frozenset({"cmd", "powershell", "pwsh", "sh", "bash"})
 #: The user name and password part of a web address (``https://user:token@host``).
 #: (Up to the last ``@`` before a space: a password may hold a ``/``, so more may go than
@@ -74,6 +75,8 @@ class Package:
     index: int | None = None
     #: The package's name without a version (``@scope/name``, ``name``).
     name: str = ""
+    #: From a git repository, where a commit can be named.
+    git: bool = False
 
 
 def program_name(command: str) -> str:
@@ -158,12 +161,15 @@ def package(command: str, args: list[str]) -> Package | None:
     spec, where = _spec(after)
     if not spec or _local(spec):
         return None
-    if _REMOTE.match(spec) or (registry == "npm" and "/" in spec and not spec.startswith("@")):
-        return Package(registry, clean(spec), pinned=False, remote=True)  # a URL, or user/repo
-    pinned = _npm_pinned(spec) if registry == "npm" else _python_pinned(spec)
     index = None
     if offset is not None and where is not None:
         index = offset + (len(rest) - len(after)) + where
+    if _REMOTE.match(spec) or (registry == "npm" and "/" in spec and not spec.startswith("@")):
+        # A URL, or user/repo. A commit's whole hash names one content for good.
+        git = not re.match(r"https?://", spec) or spec.removesuffix("/").endswith(".git")
+        by_commit = git and bool(_COMMIT_AT_END.search(spec))
+        return Package(registry, clean(spec), by_commit, True, index, git=git)
+    pinned = _npm_pinned(spec) if registry == "npm" else _python_pinned(spec)
     return Package(registry, clean(spec), pinned, False, index, bare_name(registry, spec))
 
 
@@ -180,6 +186,19 @@ def bare_name(registry: str, spec: str) -> str:
 def pinned_spec(registry: str, name: str, version: str) -> str:
     """``name`` at exactly ``version`` (``name@1.2.3`` for npm, ``name==1.2.3`` for Python)."""
     return f"{name}@{version}" if registry == "npm" else f"{name}=={version}"
+
+
+def at_commit(registry: str, spec: str, commit: str) -> str:
+    """A git repository at exactly ``commit``: npm writes ``#commit``, Python ``@commit``."""
+    if registry == "npm":
+        return f"{spec.partition('#')[0]}#{commit}"
+    address, mark, fragment = spec.partition("#")
+    head, slash, last = address.rpartition("/")
+    return f"{head}{slash}{last.partition('@')[0]}@{commit}{mark}{fragment}"
+
+
+def valid_commit(text: str) -> bool:
+    return bool(re.fullmatch(r"[0-9a-f]{40}", text))
 
 
 def valid_version(registry: str, version: str) -> bool:

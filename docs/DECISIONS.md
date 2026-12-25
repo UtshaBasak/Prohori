@@ -6267,3 +6267,21 @@ version was put up with a stolen account.
 
 **Consequences.** One more request for each package on PyPI and up to six for a Go module. Whoever takes over the account and the public build together is not seen. Honest projects that change hands are told
 as well: one of 124 npm packages with a recent version when measured.
+
+## ADR-0175: Settings changed in the text of the file (step 89, part B)
+
+**Context.** `prohori agents fix` read a settings file and wrote it again. That loses comments, so everything in VS Code's, Codex's, Gemini's and Aider's files got advice only, and approval settings got no fix at
+all.
+
+**Decision.**
+
+- **The one value is changed in the text.** Every spot where it stands under its name is tried, and one counts only when the whole file then reads as exactly the document that is wanted. So a wrong spot can
+  cost a fix, never a setting. No library that keeps comments is needed for three formats.
+- **Approval and allow-lists get a fix after all.** Until now they were "your choice". It stays one: each fix is shown, asked about at the terminal, and undone with one command.
+- **Access lists are changed for the named files, not for the folder.** A project folder may be shared on purpose. The entry of other users stays with the right to read.
+- **A git server is pinned by commit, and the user names it.** Prohori does not look up which commit is good.
+- **npm and pip get settings every version of theirs understands.** A least age for pip would make pip 26.0 fail, and one for uv would change the lock file of every project; both are only told about.
+- **No copy is kept of `.npmrc`,** where npm keeps its sign-in. The line that was put in is enough to take it out again.
+
+**Consequences.** A value written in an unusual way (a name with escaped letters) is left to the user. Programs that replace a file instead of changing it bring its old access list back. A few npm packages need
+their script and must be allowed by hand.
