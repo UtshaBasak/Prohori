@@ -147,11 +147,13 @@ def test_a_program_is_frozen_and_goes_on(
             assert frozen.suspended
             assert engine.undo(result.id).ok
             assert _running(beat)
-    p95 = statistics.quantiles(took, n=20)[-1]
+    # "inclusive": never beyond the slowest one measured, whatever the disk did once.
+    p95 = statistics.quantiles(took, n=20, method="inclusive")[-1]
     print(
         f"alert to frozen: median {statistics.median(took):.4f} s, p95 {p95:.4f} s, n {len(took)}"
     )
     assert p95 < P95_LIMIT
+    assert statistics.median(took) < P95_LIMIT / 2
 
 
 def test_linux_itself_is_refused(machine: LinuxOS) -> None:
