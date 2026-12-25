@@ -63,7 +63,7 @@ PROBE_TIMEOUT = 120
 _ERROR_ACCESS_DENIED = 5
 _SYSTEM_DMA_GUARD_POLICY_INFORMATION = 202
 _STATUS_SUCCESS = 0
-_DOH_KEY = r"SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters"
+_ADAPTERS_KEY = r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces"
 
 
 def _guard() -> None:
@@ -291,28 +291,19 @@ def _subkeys(key: winreg.HKEYType) -> list[str]:
 
 
 def doh_servers() -> int | Unreadable:
-    """How many DNS servers, over all adapters, have DNS over HTTPS set."""
+    """How many DNS servers, over all adapters, are asked encrypted."""
     _guard()
+    from prohori.endpoint.checkup import dns_windows
+
     access = winreg.KEY_READ | winreg.KEY_WOW64_64KEY
-    count = 0
     try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _DOH_KEY, 0, access) as root:
-            for adapter in _subkeys(root):
-                for family in ("Doh", "Doh6"):
-                    path = f"{_DOH_KEY}\\{adapter}\\DohInterfaceSettings\\{family}"
-                    try:
-                        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path, 0, access) as servers:
-                            for server in _subkeys(servers):
-                                with winreg.OpenKey(servers, server) as entry:
-                                    flags, _kind = winreg.QueryValueEx(entry, "DohFlags")
-                                    count += 1 if isinstance(flags, int) and flags else 0
-                    except OSError:
-                        continue
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _ADAPTERS_KEY, 0, access) as root:
+            adapters = [name for name in _subkeys(root) if name.startswith("{")]
+        return sum(dns_windows.encrypted(adapter) for adapter in adapters)
     except FileNotFoundError:
         return 0
-    except PermissionError:
-        return Unreadable(Reason.NEEDS_ADMIN, "the DNS client settings could not be read")
-    return count
+    except (OSError, ValueError):
+        return Unreadable(Reason.FAILED, "the DNS client settings could not be read")
 
 
 def process_creation_audit(elevated: bool) -> bool | Unreadable:
