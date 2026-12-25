@@ -730,6 +730,42 @@ def _hooks_moved(sub: str, operands: list[str]) -> bool:
     return sub == "config" and words[:1] == ["core.hookspath"] and len(words) > 1
 
 
+#: Short options that take a value, attached (``-m"new thing"``) or as the next word.
+_GIT_SHORT_VALUES = {"commit": "mFCct", "merge": "mFsX", "tag": "mFu"}
+_GIT_LONG_VALUES = frozenset(
+    {"--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message",
+     "--template", "--trailer"}
+)  # fmt: skip
+
+
+def _git_flags(sub: str, args: list[str]) -> tuple[set[str], list[str]]:
+    """As :func:`_posix`, but the letters of a value are no flags: ``-am"rename"`` has no ``-n``."""
+    takes = _GIT_SHORT_VALUES.get(sub)
+    if takes is None:
+        return _posix(args)
+    flags: set[str] = set()
+    operands: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            operands.extend(args[i:])
+            break
+        if arg == "-" or not arg.startswith("-"):
+            operands.append(arg)
+        elif arg.startswith("--"):
+            flags.add(arg[2:].split("=", 1)[0])
+            i += arg in _GIT_LONG_VALUES
+        else:
+            for index, letter in enumerate(arg[1:], start=1):
+                flags.add(letter)
+                if letter in takes:
+                    i += index == len(arg) - 1
+                    break
+    return flags, operands
+
+
 def _git(call: Call, out: Result) -> None:
     args, i = call.args, 0
     configs: list[str] = []
@@ -740,7 +776,7 @@ def _git(call: Call, out: Result) -> None:
     if not args[i:]:
         return
     sub, rest = args[i].lower(), args[i + 1 :]
-    flags, operands = _posix(rest)
+    flags, operands = _git_flags(sub, rest)
     if _hooks_moved(sub, operands) or any(c.startswith("core.hookspath=") for c in configs):
         out.ask(Check.SHORTCUT, "git config core.hooksPath changes which hooks git runs")
     if any(c.startswith(("commit.gpgsign=false", "http.sslverify=false")) for c in configs):
@@ -1598,6 +1634,9 @@ def _interpreter(call: Call, out: Result) -> None:
     _piped_in(call, out)
 
 
+_VOLUME = re.compile(r"[a-z]:|\\\\[?.]\\|/dev/", re.IGNORECASE)
+
+
 def _runner(call: Call, out: Result) -> None:
     """``uv run``, ``poetry run``, ``pipx run``: look through to the command they run."""
     args = call.args
@@ -1621,6 +1660,9 @@ def _runner(call: Call, out: Result) -> None:
     }
     while i < len(args) and args[i].startswith("-"):
         i += 2 if args[i] in takes_value else 1
+    # "uv run format" is a script of the project; only a volume makes it Windows' format.
+    if args[i : i + 1] == ["format"] and not any(_VOLUME.match(a) for a in args[i + 1 :]):
+        return
     call.again(args[i:], out)
 
 

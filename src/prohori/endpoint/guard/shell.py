@@ -291,16 +291,38 @@ def in_group(commands: list[Command], outer: tuple[int, ...]) -> list[Command]:
     return [replace(c, group=(*group, *c.group)[:MAX_GROUPS]) for c in commands]
 
 
+#: A here-document's start inside ``$(...)``; ``$((1<<2))`` is none.
+_HEREDOC = re.compile(r"<<(?P<dash>-?)[ \t]*(?P<q>['\"]?)\\?(?P<word>[A-Za-z_][\w.-]*)(?P=q)")
+#: Here-documents looked for inside one substitution.
+_MAX_HEREDOCS = 50
+
+
 def _closing(text: str, start: int, opening: str, closing: str, escape: str) -> int:
-    """The index of the bracket that closes the one at ``start``, skipping quoted text."""
+    """The index of the bracket that closes the one at ``start``, skipping quoted text and, in
+    bash, the bodies of here-documents (an apostrophe there opens no quote)."""
     depth, i, n = 0, start, len(text)
+    documents: list[re.Match[str]] = []
+    looked = 0
     while i < n:
         c = text[i]
         if c == escape:
             i += 2
             continue
+        if c == "\n" and documents:
+            i = _after_documents(text, i + 1, documents)
+            documents = []
+            continue
+        if c == "<" and escape == "\\" and text.startswith("<<", i):
+            found = None if text.startswith("<<<", i) else _HEREDOC.match(text, i)
+            if found is not None and looked < _MAX_HEREDOCS:
+                documents.append(found)
+                looked += 1
+            i += 3 if text.startswith("<<<", i) else 2
+            continue
         if c in "'\"":
             end = text.find(c, i + 1)
+            while c == '"' and end > 0 and escape == "\\" and _escaped(text, end):
+                end = text.find(c, end + 1)
             if end < 0:
                 raise _UnreadableError("an unclosed quote")
             i = end + 1
@@ -314,6 +336,25 @@ def _closing(text: str, start: int, opening: str, closing: str, escape: str) -> 
         i += 1
     msg = f"an unclosed {opening!r}"
     raise _UnreadableError(msg)
+
+
+def _escaped(text: str, i: int) -> bool:
+    """Whether an odd number of backslashes stands before ``text[i]``."""
+    j = i
+    while j > 0 and text[j - 1] == "\\":
+        j -= 1
+    return (i - j) % 2 == 1
+
+
+def _after_documents(text: str, i: int, documents: list[re.Match[str]]) -> int:
+    """Past the bodies that start at ``i``; a document whose end is not there is none."""
+    for found in documents:
+        tabs = r"\t*" if found["dash"] else ""
+        end = re.compile(rf"^{tabs}{re.escape(found['word'])}\r?$", re.MULTILINE).search(text, i)
+        if end is None:
+            break
+        i = end.end() + 1
+    return i
 
 
 class _Bash:

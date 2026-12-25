@@ -91,7 +91,9 @@ _VARIABLE = re.compile(
 _GLOB = re.compile(r"[*?\[]")
 #: A character that stands for itself in a pattern, as :func:`glob.escape` writes it.
 _ESCAPED = re.compile(r"\[([*?\[])\]")
-_NULL_DEVICES = frozenset({"/dev/null", "nul", "nul:", "$null", "/dev/stdout", "/dev/stderr"})
+_NULL_DEVICES = frozenset(
+    {"/dev/null", "nul", "nul:", "$null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
+)
 
 
 class Area(StrEnum):
