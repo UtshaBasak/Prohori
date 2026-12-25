@@ -43,6 +43,7 @@ from typing import Any
 
 import pytest
 
+from scripts.live_drills import lost as lost_files
 from scripts.live_drills import measured
 from tests_live.conftest import LIVE
 
@@ -1097,7 +1098,7 @@ def test_a_program_that_rewrites_a_folder_is_frozen_at_the_decoy(with_sysmon: Se
         measured("decoy", time.monotonic() - began)
         time.sleep(3)
         lost = len(list(files.glob("file-*.rewritten")))
-        print(f"rewritten before the freeze: {lost} of 300")
+        lost_files("decoy", lost, 300)
         assert not (folder / "done.txt").exists()
         assert lost < 300
         assert decoys.state(files / decoys.NAMES[0]) is decoys.State.MISSING
@@ -1201,7 +1202,7 @@ def test_a_program_that_leaves_random_files_is_frozen_without_any_decoy(
         measured("replaced", time.monotonic() - began)
         time.sleep(2)
         lost = sum(not p.exists() for p in mine)
-        print(f"replaced before the freeze: {lost} of 300")
+        lost_files("replaced", lost, 300)
         assert lost < 300
     finally:
         for process in reversed(tree):
@@ -1334,6 +1335,7 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
 
         changed = [p for p in mine if is_changed(p)]
         print(f"{way}: {took:.1f} s, {len(tree)} processes, {len(changed)} of 200 files changed")
+        lost_files(WAYS[way][1], len(changed), 200)
         assert len(changed) < 200
     finally:
         for process in reversed(tree):

@@ -199,3 +199,27 @@ def test_no_real_administrator_prompt_in_tests(tmp_path: Path) -> None:
     assert isinstance(elevate.is_elevated(), bool)
     with pytest.raises(elevate.RealPromptBlockedError):
         elevate.relaunch(tmp_path / "prohori-service.exe", ["--admin", "start"])
+
+
+def test_a_planted_hard_link_is_removed_without_touching_the_other_name(tmp_path: Path) -> None:
+    other = tmp_path / "other.txt"
+    other.write_text("kept", encoding="utf-8")
+    (tmp_path / "taken").mkdir()
+    planted = tmp_path / "taken" / "planted.txt"
+    planted.hardlink_to(other)
+
+    def rights() -> str:
+        found = win32security.GetFileSecurity(
+            str(other),
+            win32security.OWNER_SECURITY_INFORMATION | win32security.DACL_SECURITY_INFORMATION,
+        )
+        return str(
+            win32security.ConvertSecurityDescriptorToStringSecurityDescriptor(
+                found, win32security.SDDL_REVISION_1, win32security.DACL_SECURITY_INFORMATION
+            )
+        )
+
+    before = rights()
+    acl.delete_tree(planted)
+    assert not planted.exists()
+    assert (other.read_text(encoding="utf-8"), rights()) == ("kept", before)

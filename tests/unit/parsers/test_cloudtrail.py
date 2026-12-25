@@ -21,6 +21,7 @@ from prohori.parsers import (
 )
 from prohori.parsers.base import MAX_LINE_LENGTH, ConvertedInput
 from prohori.parsers.cloudtrail import ingress, service_name, shrink, snake_case
+from prohori.parsers.cloudtrail_file import JsonRecordLines
 from prohori.parsers.detect import classify_line
 from prohori.parsers.inputs import InputError, convert, open_log
 from prohori.schema import Event
@@ -743,3 +744,27 @@ def test_s3_and_lambda_data_events() -> None:
     assert invoke.extra["function"] == "export"
     management = one(record("ListBuckets", "s3.amazonaws.com", eventCategory="Management"))
     assert "data_event" not in management.extra
+
+
+class _NoDigest:
+    count = 0
+
+    def hexdigest(self) -> str:
+        return ""
+
+    def drain(self) -> None:
+        return None
+
+
+@pytest.mark.parametrize("extra", [b"}", b"}}}", b"},", b"} }"])
+def test_a_bracket_too_many_does_not_read_for_ever(extra: bytes) -> None:
+    """Found by fuzzing: the reader took nothing and looked at the same place again."""
+    record = b'{"eventSource":"a","eventName":"b"}'
+    data = b'{"Records":[' + record + extra + b"," + record + b"]}"
+    lines = JsonRecordLines(io.BytesIO(data), _NoDigest(), array=True)
+    found = []
+    while line := lines.readline():
+        found.append(json.loads(line))
+        assert len(found) < 20
+    assert [f for f in found if "eventName" in f] == [json.loads(record)] * 2
+    assert any("cloudtrail_error" in f for f in found)

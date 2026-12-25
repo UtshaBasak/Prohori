@@ -39,7 +39,7 @@
       "title": "About this dashboard",
       "options": {
         "mode": "markdown",
-        "content": "Built from the dbt marts (`marts.*`), not from the raw tables. They exist after a dbt build on the\nstack's database, and rule precision and attack detection need the simulator's labels:\n\n```\nexport PGPASSWORD=... PROHORI_POSTGRES_DSN=\"host=127.0.0.1 port=15432 dbname=prohori user=prohori_app\"\nprohori pipeline load-labels LOG\nuv run dbt build --project-dir pipeline/dbt --profiles-dir pipeline/dbt --target postgres\n```\n\nFlow-model rows come from `prohori pipeline load-results results/ml_*.json`. See docs/DASHBOARD.md for the password and docs/WAREHOUSE.md."
+        "content": "Built from the dbt marts (`marts.*`), not from the raw tables. They exist after a dbt build on the\nstack's database, and rule precision and attack detection need the simulator's labels:\n\n```\nexport PGPASSWORD=... PROHORI_POSTGRES_DSN=\"host=127.0.0.1 port=15432 dbname=prohori user=prohori_app\"\nprohori pipeline load-labels LOG\nuv run dbt build --project-dir pipeline/dbt --profiles-dir pipeline/dbt --target postgres\n```\n\nFlow-model rows come from `prohori pipeline load-results results/ml_unsw-nb15.json results/ml_cicids2017.json`. See docs/DASHBOARD.md for the password and docs/WAREHOUSE.md."
       },
       "id": 1,
       "gridPos": {

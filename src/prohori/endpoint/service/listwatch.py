@@ -27,7 +27,7 @@ from typing import Any
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.service.trust import installed
 from prohori.intel.formats import ListType
-from prohori.intel.store import IntelStore, IntelStoreError, ListMeta, Match
+from prohori.intel.store import IntelStore, ListMeta, Match
 from prohori.schema import Event
 
 LISTED = "blocklisted"
@@ -112,8 +112,8 @@ class ListWatch:
         try:
             self._renew()
             self.problem = ""
-        except (OSError, IntelStoreError) as error:
-            self.problem = str(error)[:200]
+        except Exception as error:  # a user's program can write these files: any fault is shown
+            self.problem = f"{type(error).__name__}: {error}"[:200]
 
     def _renew(self) -> None:
         folder = self._folder()

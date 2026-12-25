@@ -17,6 +17,7 @@ are here, in plain Python, so they are tested on every OS.
   the next start reports as a gap.
 """
 
+import contextlib
 import os
 import threading
 import time
@@ -135,6 +136,7 @@ class ServiceRunner:
         self.tick_seconds = tick_seconds
         self.poll_seconds = poll_seconds
         self.failed_batches = 0
+        self.failed_ticks = 0
         self.core: ServiceCore | None = None
         self.reason = "stopped"
         self._stop = threading.Event()
@@ -182,7 +184,7 @@ class ServiceRunner:
                     self._stop.wait(max(0.0, next_tick - time.monotonic()))
                 if time.monotonic() >= next_tick:
                     next_tick = time.monotonic() + self.tick_seconds
-                    core.tick()
+                    self._tick(core)
                     if core.stop_requested:
                         self.request_stop("stopped by an administrator over the pipe")
         except BaseException as error:
@@ -202,12 +204,22 @@ class ServiceRunner:
                 core.on_stop(self.reason)
                 core.audit.close()
 
+    def _tick(self, core: ServiceCore) -> None:
+        """Each part of a tick is guarded by itself; this is for what none of them foresaw."""
+        try:
+            core.tick()
+        except Exception as error:
+            self.failed_ticks += 1
+            with contextlib.suppress(Exception):
+                core.note("a tick of the service failed", error=type(error).__name__)
+
     def _feed(self, core: ServiceCore, sensors: Sensors) -> None:
         try:
             sensors.drain(core.feed, self.poll_seconds)
         except Exception as error:  # one bad batch must not switch protection off
             self.failed_batches += 1
-            core.note("live events could not be evaluated", error=type(error).__name__)
+            with contextlib.suppress(Exception):  # it may be the audit log that fails
+                core.note("live events could not be evaluated", error=type(error).__name__)
 
 
 def builtin_rules() -> list[CompiledRule]:
@@ -259,6 +271,7 @@ def open_core(
         keys=FileKeyStore(layout.key_file),
         copy_dir=layout.checkpoint_dir,
         fsync=fsync,
+        lock_file=layout.audit_lock,
     )
     try:
         core = ServiceCore(

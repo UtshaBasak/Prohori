@@ -758,7 +758,7 @@ test checks this on the samples.
 | `_HOSTNAME` | `host` |
 | `MESSAGE` | the message; journalctl writes a message that is not valid UTF-8 as a list of byte values, which is decoded with replacement characters |
 
-Entries of other programs are counted as skipped. The Linux sensors of a later step read the
+Entries of other programs are counted as skipped. The Linux service reads the
 journal live with the same mapping.
 
 ## Testing and fuzzing
@@ -769,4 +769,4 @@ record type, hostile values (bad addresses, ports, counts and durations, escapes
 headers) and column orders. Hypothesis property tests check that
 arbitrary text never raises and that the statistics always add up. An
 [Atheris](https://github.com/google/atheris) harness in `fuzz/` runs coverage-guided fuzzing of
-every line parser in CI (Linux only). Not fuzzed: reading binary `.evtx` files, which a library does.
+every line parser and of whole CloudTrail files in CI (Linux only). Not fuzzed: reading binary `.evtx` files, which a library does.

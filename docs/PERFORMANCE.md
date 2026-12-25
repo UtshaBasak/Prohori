@@ -28,14 +28,16 @@ It then runs each command once, in its own process, and records:
   (Windows), read from the operating system for that process alone;
 - **exit code** and the machine it ran on.
 
-The runs below (2026-12-24, step 79) use all 132 rules and the changes made after 1.8.0 (ADR-0153), on the same logs as before. The run of 2026-11-21
-was made with 1.0.1 and its 21 rules. Next to it, sign-in logs are read 28 % faster and application logs 4 % faster, web server logs at the same speed
-(7,121 and 7,155 lines a second), and lite mode is 7 % slower. Without the changes the new rules would have halved the speed: on logs of 60,000
-to 124,000 lines `prohori incidents` reads 1.9 to 2.4 times as many lines a second as 1.8.0. What is left is mostly the parsers' work.
-One run each on one machine, so differences of a few percent are noise. The commands are `prohori incidents` on every log
+The table under [Results](#results) says which date, version and number of rules it was run with. There is one run of each
+command on one machine, so differences of a few percent are noise. The commands are `prohori incidents` on every log
 (parsing, the rules, offline enrichment,
 incident building and JSON output), `prohori pipeline replay` in lite mode on the access log, and
 `prohori demo`. Output goes to files, not a terminal.
+
+One earlier comparison, from step 79 (2026-12-24, 132 rules, ADR-0153). Against the run of 2026-11-21 (version 1.0.1, 21
+rules), sign-in logs were read 28 % faster and application logs 4 % faster, web server logs at the same speed, and lite mode
+was 7 % slower. Without the changes of ADR-0153 the added rules would have halved the speed: on logs of 60,000 to 124,000
+lines `prohori incidents` read 1.9 to 2.4 times as many lines a second as 1.8.0. What was left was mostly the parsers' work.
 
 ## Results
 

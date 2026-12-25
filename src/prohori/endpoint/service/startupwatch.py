@@ -12,13 +12,13 @@
 """
 
 import hashlib
-import json
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
+from prohori.endpoint.audit.fitting import parts
 from prohori.endpoint.checkup import filtered_dns
 from prohori.endpoint.lookback.places import PLACE_WORDS, Autostart, Oddity, Place, Places, oddity
 from prohori.endpoint.os.provenance import Signature
@@ -37,7 +37,6 @@ EVERY = timedelta(minutes=30)
 FIRST_DELAY = timedelta(minutes=3)
 MAX_ENTRIES = 5000
 MAX_COMMAND = 400
-RECORD_CHARACTERS = 30_000
 #: The names under which :mod:`.places_windows` tells that a place could not be read.
 READERS = {
     "Run keys": Place.RUN_KEY,
@@ -363,18 +362,16 @@ class StartupWatch(Looks[Look]):
         self, trigger: str, changes: list[dict[str, Any]], gone: list[str], baseline: bool
     ) -> None:
         """In parts that each fit in one audit record."""
-        first: dict[str, Any] = {"baseline": True} if baseline else {}
-        part: list[dict[str, Any]] = []
-        size = 0
-        for change in changes:
-            length = len(json.dumps(change))
-            if part and size + length > RECORD_CHARACTERS:
-                self.record({"trigger": trigger, "changes": part, **first})
-                part, size, first = [], 0, {}
-            part.append(change)
-            size += length
-        last = {"trigger": trigger, "changes": part, "gone": gone[:200], **first}
-        self.record({**last, "settings": self.settings_seen})
+        records: list[dict[str, Any]] = [{"changes": part} for part in parts(changes)]
+        for number, part in enumerate(parts(gone)):
+            if number:
+                records.append({"changes": []})
+            records[-1]["gone"] = part
+        if baseline:
+            records[0]["baseline"] = True
+        records[-1]["settings"] = self.settings_seen
+        for record in records:
+            self.record({"trigger": trigger, **record})
         self._settings_recorded = self.settings_seen
 
     def entry(self, wanted: str) -> dict[str, Any] | None:

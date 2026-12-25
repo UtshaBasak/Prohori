@@ -73,9 +73,9 @@ def _lures(chosen: list[Path] | None) -> list[Path]:
 def place_command(
     folder: FolderOption = None, watch: WatchOption = True, yes: service_cli.YesOption = False
 ) -> None:
-    """Put two small hidden files into your Desktop, Documents and Pictures, and false passwords and
-    keys where thieves look. They hold nothing of yours. The Prohori service alerts when a program
-    changes one, or opens the false passwords."""
+    """Put three small hidden files into your Desktop, Documents and Pictures, and false passwords
+    and keys where thieves look. They hold nothing of yours. The Prohori service alerts when a
+    program changes one, or opens the false passwords."""
     if not watched_here():
         typer.echo(
             "error: the service watches decoys on Windows and Linux only; here they are no use",

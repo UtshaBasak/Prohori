@@ -30,9 +30,10 @@ addresses with outside services, and writes reports. Optional parts:
 The command line runs as the user who starts it, on that user's machine. The log toolkit changes nothing outside its
 own output.
 
-**On a Windows PC** Prohori can also act. A background service (installed on purpose, running as SYSTEM) watches events and
-acts only under the policy file or at the user's word; hooks check what AI coding agents do before it runs. What the service
-defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is about attacks on Prohori itself.
+**On a PC** Prohori can also act. A background service (installed on purpose, running as SYSTEM on Windows and as root on
+Linux and macOS) watches events and acts only under the policy file or at the user's word; on a Mac it can do little more
+than tell. Hooks check what AI coding agents do before it runs. What the service defends against is in
+[ENDPOINT.md](ENDPOINT.md#threats-covered); this page is about attacks on Prohori itself.
 
 ## Assets
 
@@ -45,7 +46,7 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | Detection results | An analyst acts on them; a hidden or invented finding misleads |
 | The enrichment cache and the warehouse | Local copies of third-party data and of events |
 | The released package and image | Installed by other people |
-| The Windows service | It runs as SYSTEM: whoever controls it controls the PC |
+| The endpoint service | It runs as SYSTEM or root: whoever controls it controls the PC |
 | The policy, the audit log and its key | They decide what Prohori does, and show what it did |
 
 ## Trust boundaries
@@ -71,7 +72,7 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
    the host.
 7. **The supply chain.** Dependencies, container base images, GitHub Actions and the release
    pipeline.
-8. **The Windows service.** Programs of ordinary users talk to a process that runs as SYSTEM.
+8. **The endpoint service.** Programs of ordinary users talk to a process that runs as SYSTEM (root on Linux and macOS).
 9. **AI coding agents.** The guard judges what an agent proposes; the agent may have been misled by what it read.
 
 ## Threats and controls
@@ -115,7 +116,7 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | Prompt injection from log values | Most log text is never sent (event descriptions dropped, usernames pseudonymised); what is sent is fenced with a per-request nonce that log text cannot forge or close (`llm/guard.py`) |
 | A manipulated answer citing invented facts or links | Every IP, email, pseudonym, incident, rule and technique id must come from the incident's structured fields or the sources, and links only from attack.mitre.org; otherwise the answer is rejected and the local summary shown (`llm/guard.py`, `validate`) |
 | Tool misuse | Three read-only tools, a call limit, argument and result caps (`llm/tools.py`) |
-| Measured, not assumed | 30-case evaluation with 8 injection cases ([LLM_ANALYST.md](LLM_ANALYST.md#evaluation)) |
+| Measured, not assumed | 31-case evaluation with 8 injection cases ([LLM_ANALYST.md](LLM_ANALYST.md#evaluation)) |
 
 ### Output consumers (boundary 5)
 
@@ -146,7 +147,7 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | Tampered releases | PyPI trusted publishing (no stored token) with PyPI attestations, a TestPyPI rehearsal, a signed provenance attestation for the wheel and sdist (from 1.0.1, attached to the GitHub release) and for the container image (`gh attestation verify`) |
 | Unknown release contents | CycloneDX SBOMs of the package's dependencies and of the image, attested and attached to each release (from 1.1, ADR-0042) |
 
-### The Windows service (boundary 8)
+### The endpoint service (boundary 8)
 
 | Threat | Controls |
 | -------- | ---------- |
@@ -184,6 +185,8 @@ defends against is in [ENDPOINT.md](ENDPOINT.md#threats-covered); this page is a
 | Somebody changes the code that runs as root on Linux or a Mac | Every file and folder of the Python environment has to belong to root; checked at the install and at every start (`endpoint/service/linux.py`) |
 | A file is swapped while the service looks at it or moves it | It is opened first, without following a link, and judged by its handle; on Windows every folder on the way is held open meanwhile (`endpoint/plainly.py`, `endpoint/os/held.py`) |
 | One user takes up what is there for all | Connections, watched folders and entries have a share for each user (`endpoint/service/`) |
+| A program holds the audit log open to stop the service | The head and the rotation wait, records go on, a signed checkpoint covers the gap; the lock lies where users cannot open it (`endpoint/audit/log.py`) |
+| Many files or long names keep the service from telling something | Records are split by their size, and an alert never waits for its record (`endpoint/audit/fitting.py`) |
 | Prohori itself is ended, blinded or loosened | The next start tells that the service was ended, a silent log is told after 30 seconds, and a policy that lets more through is told when it is read (`endpoint/service/selfwatch.py`) |
 | A file with the records of a PC gets into wrong hands | Files for `prohori team` are encrypted and signed, and hold code words instead of names (`team/`) |
 | Traces are removed | Audit records are chained by hash and signed, with a copy of the latest hash in a second folder; a gap in the heartbeat shows that the service was stopped (`endpoint/audit/`) |

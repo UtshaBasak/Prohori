@@ -70,17 +70,26 @@ DRILLS = {
 }
 
 
-def measured(drill: str, seconds: float) -> None:
-    """Note what a live drill took, and fail when that is over its limit."""
-    known = DRILLS[drill]
-    print(f"MEASURED {drill}: {known.until} after {seconds:.2f} s (limit {known.limit:g} s)")
+def _note(row: dict[str, Any]) -> None:
     target = os.environ.get("PROHORI_MEASURED")
     if target:
-        row = {"drill": drill, "seconds": round(seconds, 2)}
         row["run"] = os.environ.get("GITHUB_RUN_ID", "")
         row["commit"] = os.environ.get("GITHUB_SHA", "")[:12]
         with Path(target).open("a", encoding="utf-8", newline="\n") as file:
             file.write(json.dumps(row) + "\n")
+
+
+def lost(drill: str, files: int, of: int) -> None:
+    """Note how many files a drill against ransomware had changed when it stood still."""
+    print(f"LOST {drill}: {files} of {of} files")
+    _note({"drill": drill, "lost": files, "of": of})
+
+
+def measured(drill: str, seconds: float) -> None:
+    """Note what a live drill took, and fail when that is over its limit."""
+    known = DRILLS[drill]
+    print(f"MEASURED {drill}: {known.until} after {seconds:.2f} s (limit {known.limit:g} s)")
+    _note({"drill": drill, "seconds": round(seconds, 2)})
     if seconds > known.limit:
         msg = f"{drill} took {seconds:.2f} s, the limit is {known.limit:g} s"
         raise AssertionError(msg)
@@ -95,8 +104,12 @@ def combine(files: list[Path]) -> dict[str, Any]:
         if line.strip()
     ]
     times: dict[str, list[float]] = {name: [] for name in DRILLS}
+    gone: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
-        times[row["drill"]].append(float(row["seconds"]))
+        if "lost" in row:
+            gone.setdefault(row["drill"], []).append(row)
+        else:
+            times[row["drill"]].append(float(row["seconds"]))
     missing = [name for name, found in times.items() if not found]
     if missing:
         msg = f"no measurement of {', '.join(missing)}"
@@ -112,6 +125,16 @@ def combine(files: list[Path]) -> dict[str, Any]:
                 "slowest": max(found),
             }
             for name, found in times.items()
+        },
+        "files_lost": {
+            name: {
+                "of": gone[name][0]["of"],
+                "times": len(gone[name]),
+                "median": statistics.median(row["lost"] for row in gone[name]),
+                "most": max(row["lost"] for row in gone[name]),
+            }
+            for name in DRILLS
+            if name in gone
         },
     }
 

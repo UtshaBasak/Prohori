@@ -13,7 +13,13 @@ Layout of an audit folder:
 - ``audit.head.json``: the anchor. Replaced atomically after every record, it holds the last
   record's ``seq`` and hash, signed with the checkpoint key, so removing records from the end
   is detected too.
-- ``audit.lock``: held by the one writer.
+- ``audit.lock``: held by the one writer. The service keeps it in its private folder: whoever may
+  read a file may lock it.
+
+Users may read the installed log, and a program that only holds a file open keeps Windows from
+replacing or renaming it. That must not stop the writer: the head and the rotation are then tried
+again later, a signed checkpoint covers what the head does not, and :attr:`AuditLog.problem` says
+what is going on. Only a record that cannot be written at all is an error.
 
 Every ``checkpoint_every`` records or ``checkpoint_interval`` of time, a signed ``checkpoint``
 record is written into the log and the head is copied to ``copy_dir`` (a USB drive or a synced
@@ -21,12 +27,15 @@ folder), so that deleting the log and its head together still shows: the copy re
 the log went. ``docs/ENDPOINT.md#the-audit-log`` describes the guarantees and their limits.
 """
 
+import contextlib
 import hashlib
 import hmac
 import json
 import os
 import secrets
 import sys
+import threading
+import time as clocks
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -85,6 +94,10 @@ MAX_RECORD_BYTES = 64 * 1024
 DEFAULT_CHECKPOINT_EVERY = 100
 DEFAULT_CHECKPOINT_INTERVAL = timedelta(minutes=5)
 DEFAULT_MAX_BYTES = 16 * 1024 * 1024
+#: How long a file that somebody holds open is left alone before it is tried again: each attempt
+#: waits half a second, and events must not queue behind it.
+HEAD_AGAIN = 5.0
+ROTATE_AGAIN = 60.0
 
 
 class AuditError(Exception):
@@ -247,6 +260,7 @@ class AuditLog:
         checkpoint_interval: timedelta = DEFAULT_CHECKPOINT_INTERVAL,
         max_bytes: int = DEFAULT_MAX_BYTES,
         fsync: bool = True,
+        lock_file: Path | None = None,
     ) -> None:
         if checkpoint_every < 1 or max_bytes < 4096:
             msg = "checkpoint_every must be at least 1 and max_bytes at least 4096"
@@ -269,7 +283,14 @@ class AuditLog:
         self.second_state: str | None = None
         self.key = keys.get_or_create() if keys is not None else None
         directory.mkdir(parents=True, exist_ok=True)
-        self._lock_handle = (directory / LOCK).open("a+b")
+        #: The service writes from several threads.
+        self._writing = threading.RLock()
+        #: Why the head, its copy or the rotation is behind; ``None`` when all is well.
+        self.problem: str | None = None
+        self._head_not_before = self._rotate_not_before = 0.0
+        lock = lock_file or directory / LOCK
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        self._lock_handle = lock.open("a+b")
         self._lock_handle.seek(0)
         try:
             _lock(self._lock_handle)
@@ -277,6 +298,7 @@ class AuditLog:
             self._lock_handle.close()
             raise
         self._handle: IO[bytes] | None = None
+        self._closed = False
         self._seq = 0
         self._prev = GENESIS
         self._since_checkpoint = 0
@@ -322,14 +344,18 @@ class AuditLog:
     def append(self, kind: str, data: Mapping[str, Any]) -> AuditRecord:
         """Write one record, durably, then move the head; rotate or checkpoint when due.
 
-        An ``OSError`` from replacing the head or rotating comes after the record was written:
-        the record stays, the log can still be used, and the next append moves the head (or
-        rotates) again. Do not append the same record a second time because of it.
+        A head that cannot be replaced or a file that cannot be renamed is no error of the record:
+        see :attr:`problem`.
         """
         if kind not in KINDS:
             msg = f"unknown audit record kind {kind!r}"
             raise ValueError(msg)
-        record = self._write(kind, dict(data))
+        with self._writing:
+            return self._append(kind, dict(data))
+
+    def _append(self, kind: str, data: dict[str, Any]) -> AuditRecord:
+        behind = self.problem is not None
+        record = self._write(kind, data)
         if self.listener is not None:
             self.listener(record)
         if kind != "checkpoint":
@@ -339,16 +365,27 @@ class AuditLog:
                 self._checkpoint_time is not None
                 and now - self._checkpoint_time >= self.checkpoint_interval
             )
-            if self._since_checkpoint >= self.checkpoint_every or due_by_time:
+            newly_behind = self.problem is not None and not behind
+            if self._since_checkpoint >= self.checkpoint_every or due_by_time or newly_behind:
                 self.checkpoint()
-            elif self._handle is not None and self._handle.tell() >= self.max_bytes:
-                self.rotate()
+            elif (
+                self._handle is not None
+                and self._handle.tell() >= self.max_bytes
+                and clocks.monotonic() >= self._rotate_not_before
+            ):
+                try:
+                    self.rotate()
+                except OSError as error:
+                    self._rotate_not_before = clocks.monotonic() + ROTATE_AGAIN
+                    self.problem = f"{CURRENT} could not be closed: {type(error).__name__}"
         return record
 
     def _write(self, kind: str, data: dict[str, Any], *, time: str | None = None) -> AuditRecord:
-        if self._handle is None:
+        if self._closed:
             msg = "the audit log is closed"
             raise AuditError(msg)
+        if self._handle is None:  # it could not be opened again after a rotation
+            self._handle = (self.directory / CURRENT).open("ab")
         when = time or _time(self.clock())
         seq = self._seq + 1
         fields: dict[str, Any] = {"seq": seq, "time": when, "kind": kind, "data": data}
@@ -357,14 +394,27 @@ class AuditLog:
         if len(line) > MAX_RECORD_BYTES:
             msg = f"an audit record is limited to {MAX_RECORD_BYTES} bytes"
             raise AuditError(msg)
-        self._handle.write(line + b"\n")
-        self._handle.flush()
-        if self.fsync:
-            os.fsync(self._handle.fileno())
+        before = self._handle.tell()
+        try:
+            self._handle.write(line + b"\n")
+            self._handle.flush()
+            if self.fsync:
+                os.fsync(self._handle.fileno())
+        except OSError:
+            self._take_back(before)
+            raise
         self._seq = seq
         self._prev = line_hash(line)
         self._write_head(when)
         return AuditRecord(seq, when, kind, data, fields["prev"], line)
+
+    def _take_back(self, size: int) -> None:
+        """Half a line (a full disk) must not stand before the next record."""
+        assert self._handle is not None  # noqa: S101 - set while open
+        with contextlib.suppress(OSError):
+            self._handle.close()  # it tries to write the rest once more
+        self._handle = (self.directory / CURRENT).open("ab")
+        self._handle.truncate(size)
 
     def copy_second(self, time: str | None = None) -> None:
         """Copy the signed state to :attr:`second_copy`; a failure is kept, never raised."""
@@ -399,10 +449,24 @@ class AuditLog:
         return json.dumps(head, indent=2).encode() + b"\n"
 
     def _write_head(self, time: str) -> None:
-        write_atomic(self.directory / HEAD, self._head(time), fsync=self.fsync)
+        if clocks.monotonic() < self._head_not_before:
+            return
+        try:
+            write_atomic(self.directory / HEAD, self._head(time), fsync=self.fsync)
+        except OSError as error:
+            self._head_not_before = clocks.monotonic() + HEAD_AGAIN
+            self.problem = f"{HEAD} could not be replaced: {type(error).__name__}"
+        else:
+            self._head_not_before = 0.0
+            if clocks.monotonic() >= self._rotate_not_before:
+                self.problem = None
 
     def checkpoint(self) -> AuditRecord:
         """A signed checkpoint record; the head is then copied to ``copy_dir``, if set."""
+        with self._writing:
+            return self._checkpoint()
+
+    def _checkpoint(self) -> AuditRecord:
         now = self.clock()
         time = _time(now)
         data: dict[str, Any] = {"key_id": None, "mac": None}
@@ -415,13 +479,20 @@ class AuditLog:
         self._since_checkpoint = 0
         self._checkpoint_time = now
         if self.copy_dir is not None:
-            self.copy_dir.mkdir(parents=True, exist_ok=True)
-            write_atomic(self.copy_dir / HEAD, self._head(time), fsync=self.fsync)
+            try:
+                self.copy_dir.mkdir(parents=True, exist_ok=True)
+                write_atomic(self.copy_dir / HEAD, self._head(time), fsync=self.fsync)
+            except OSError as error:  # the next checkpoint copies it
+                self.problem = f"the copy of {HEAD} was not written: {type(error).__name__}"
         self.copy_second(time)
         return record
 
     def rotate(self) -> None:
         """Close the current file under its first seq and start a new one, chained to it."""
+        with self._writing:
+            self._rotate()
+
+    def _rotate(self) -> None:
         self.checkpoint()
         assert self._handle is not None  # noqa: S101 - set while open
         self._handle.close()  # Windows cannot rename an open file
@@ -441,12 +512,17 @@ class AuditLog:
 
     def close(self) -> None:
         """Write a final checkpoint and release the log."""
-        if self._handle is not None:
-            self.checkpoint()
-            self._handle.close()
-            self._handle = None
-        if not self._lock_handle.closed:
-            self._lock_handle.close()
+        with self._writing:
+            try:
+                if self._handle is not None:
+                    self.checkpoint()
+            finally:
+                self._closed = True
+                if self._handle is not None:
+                    self._handle.close()
+                    self._handle = None
+                if not self._lock_handle.closed:
+                    self._lock_handle.close()
 
     def __enter__(self) -> "AuditLog":
         return self

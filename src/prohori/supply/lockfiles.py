@@ -123,11 +123,16 @@ def _uv(data: Mapping[str, Any]) -> Iterator[Entry]:
         if any(k in source for k in ("editable", "virtual", "directory", "path")):
             continue  # the project itself, or a folder of the user's
         yield Package(name, str(package.get("version") or ""))
-        yield from _source(name, str(source.get("registry") or source.get("git") or ""), _PYPI)
+        address = source.get("registry") or source.get("git") or source.get("url")
+        told = list(_source(name, str(address or ""), _PYPI))
         if "git" in source:
+            yield from told
             continue  # pinned by its commit
         files = [*(package.get("wheels") or []), package.get("sdist") or {}]
         files = [f for f in files if f]
+        for file in files:  # each may come from somewhere else than its registry
+            told += _source(name, str(file.get("url") or ""), _PYPI)
+        yield from dict.fromkeys(told)
         if not files or any(not f.get("hash") for f in files):
             yield _no_hash(name)
         if files and not package.get("wheels"):
@@ -180,6 +185,9 @@ def _requirements(text: str) -> Iterator[Entry]:
             option, _, value = line.replace("=", " ", 1).partition(" ")
             if option in ("-i", "--index-url", "--extra-index-url", "-f", "--find-links"):
                 yield from _index(option, value.strip())
+            elif option in ("-r", "--requirement", "-c", "--constraint"):
+                reason = "the file it names was not looked at: check that one too"
+                yield Finding(Level.INFO, "other-file", reason, value.strip())
             continue
         match = _NAME.match(line)
         if match is None:

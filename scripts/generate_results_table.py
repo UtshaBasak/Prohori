@@ -1316,6 +1316,19 @@ def render_drills(results: dict[str, Any] | None) -> str:
         f"{drill['slowest']:.1f} s | {drill['limit']:g} s | {drill['times']} |"
         for drill in results["drills"].values()
     ]
+    if results.get("files_lost"):
+        lines += [
+            "",
+            "Files that were changed before the program stood still:",
+            "",
+            "| What happens | Files there | Lost, median | Lost, most | Times |",
+            "|---|---:|---:|---:|---:|",
+        ]
+        lines += [
+            f"| {results['drills'][name]['words']} | {row['of']} | {row['median']:g} | "
+            f"{row['most']} | {row['times']} |"
+            for name, row in results["files_lost"].items()
+        ]
     return "\n".join(lines)
 
 
@@ -1412,8 +1425,8 @@ def render_work(work: dict[str, Any] | None) -> str:
     share = 100 * used / (60 * work["minutes"])
     intro = (
         "Generated from `results/ordinary_work.json`: builds with Git, Node.js, Python, .NET "
-        "and Go, a browser, PowerShell scripts, archives and the installation of a program on "
-        "GitHub's Windows, over and over. Do not edit by hand."
+        "and Go, a browser, photos, PowerShell scripts, archives and the installation of a "
+        "program on GitHub's Windows, over and over. Do not edit by hand."
     )
     return "\n".join(
         [

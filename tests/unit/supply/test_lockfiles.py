@@ -45,6 +45,14 @@ def test_uv(tmp_path: Path) -> None:
     assert _check(tmp_path, "uv.lock", other) == {"other-registry": "requests"}
     plain = UV.replace("https://pypi.org/simple", "http://pypi.org/simple")
     assert _check(tmp_path, "uv.lock", plain) == {"plain-http": "requests"}
+    for url, kind in (
+        ("http://files.pythonhosted.org/r.whl", "plain-http"),
+        ("https://files.example.net/r.whl", "other-registry"),
+    ):
+        moved = UV.replace("https://files.pythonhosted.org/r.whl", url)
+        assert _check(tmp_path, "uv.lock", moved) == {kind: "requests"}
+    direct = UV.replace('registry = "https://pypi.org/simple"', 'url = "http://example.net/r.whl"')
+    assert _check(tmp_path, "uv.lock", direct)["plain-http"] == "requests"
     source_only = "\n".join(line for line in UV.split("\n") if not line.startswith("wheels"))
     assert _check(tmp_path, "uv.lock", source_only) == {"runs-code": "requests"}
     git = UV.replace('registry = "https://pypi.org/simple"', 'git = "https://github.com/x/y?rev=1"')
@@ -53,7 +61,7 @@ def test_uv(tmp_path: Path) -> None:
 
 def test_requirements(tmp_path: Path) -> None:
     good = f"# pinned\nrequests==2.32.0 \\\n    --hash={HASH}\n-r other.txt\n\n???\n"
-    assert _check(tmp_path, "requirements.txt", good) == {}
+    assert _check(tmp_path, "requirements.txt", good) == {"other-file": "other.txt"}
     bad = (
         "--extra-index-url https://pypi.example.net/simple\n"
         "--index-url=http://pypi.example.org/simple\n"
