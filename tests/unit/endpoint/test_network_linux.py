@@ -253,6 +253,12 @@ def test_a_name_that_does_not_exist_is_told_without_a_program(rig: Rig) -> None:
     assert event.process is None or event.process.pid is None
 
 
+ODD_ADDRESS = (
+    b'{"parameters":{"question":[{"name":"x.example"}],"answer":[{"rr":{"key":{"type":1},'
+    b'"address":[1,2,3,999]}}]}}\0'
+)
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -261,8 +267,7 @@ def test_a_name_that_does_not_exist_is_told_without_a_program(rig: Rig) -> None:
         b'{"parameters":{"ready":true}}\0',
         b'{"parameters":{"question":[{"class":1}]}}\0',
         b'{"parameters":{"question":[{"name":"x.example"}],"answer":[{"raw":"AA"},7,{"rr":{}}]}}\0',
-        b'{"parameters":{"question":[{"name":"x.example"}],"answer":[{"rr":{"key":{"type":1},'
-        b'"address":[1,2,3,999]}}]}}\0',
+        ODD_ADDRESS,
     ],
 )
 def test_odd_answers_break_nothing(rig: Rig, data: bytes) -> None:

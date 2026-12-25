@@ -26,6 +26,10 @@ windows_only = pytest.mark.skipif(sys.platform != "win32", reason="junctions are
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="pipes and links of Linux")
 
 
+def _opens(path: str) -> None:
+    os.close(open_plain(path))
+
+
 def _junction(target: Path, link: Path) -> None:
     import _winapi
 
@@ -65,13 +69,13 @@ def test_pipes_devices_and_links_of_a_user_are_refused(tmp_path: Path) -> None:
     inside.symlink_to(tmp_path / "real")
     for path in (pipe, link, Path("/dev/zero")):
         with pytest.raises(OSError, match=r".*"):
-            open_plain(str(path))
+            _opens(str(path))
     if os.getuid() != 0:  # type: ignore[attr-defined,unused-ignore] # root's links are followed
         with pytest.raises(NotPlainError, match="somebody's link"):
-            open_plain(str(inside / "f"))
+            _opens(str(inside / "f"))
     for odd in ("etc/passwd", "/etc/../etc/passwd", "/"):
         with pytest.raises(NotPlainError):
-            open_plain(odd)
+            _opens(odd)
 
 
 @posix_only
@@ -97,7 +101,7 @@ def test_a_folder_that_became_a_link_leads_nowhere(tmp_path: Path) -> None:
     (tmp_path / "system" / "sam").write_text("secret")
     _junction(tmp_path / "system", tmp_path / "mine")
     with pytest.raises(NotPlainError, match="leads to"):
-        open_plain(str(tmp_path / "mine" / "sam"))
+        _opens(str(tmp_path / "mine" / "sam"))
     assert read_plain(str(tmp_path / "system" / "sam"), 99) == b"secret"
 
 

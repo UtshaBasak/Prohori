@@ -1410,11 +1410,14 @@ def render_work(work: dict[str, Any] | None) -> str:
     before, after = work["before"], work["after"]
     used = after["processor_seconds"] - before["processor_seconds"]
     share = 100 * used / (60 * work["minutes"])
+    intro = (
+        "Generated from `results/ordinary_work.json`: builds with Git, Node.js, Python, .NET "
+        "and Go, a browser, PowerShell scripts, archives and the installation of a program on "
+        "GitHub's Windows, over and over. Do not edit by hand."
+    )
     return "\n".join(
         [
-            "Generated from `results/ordinary_work.json`: builds with Git, Node.js, Python, .NET "
-            "and Go, a browser, PowerShell scripts, archives and the installation of a program on "
-            "GitHub's Windows, over and over. Do not edit by hand.",
+            intro,
             "",
             "| Measured | Result |",
             "| --- | --- |",
@@ -1446,11 +1449,8 @@ def render_week(week: dict[str, Any] | None) -> str:
         "| ---: | ---: | ---: |",
     ]
     lines += [f"| {d['day']} | {d['events']:,} | {d['memory_mb']} MB |" for d in days]
-    lines += [
-        "",
-        "What still grows is the list of the last 100,000 events, which has its limit there "
-        "(about 14 MB).",
-    ]
+    grows = "What still grows is the list of the last 100,000 events, which has its limit there"
+    lines += ["", f"{grows} (about 14 MB)."]
     return "\n".join(lines)
 
 

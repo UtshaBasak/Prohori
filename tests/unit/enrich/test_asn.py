@@ -100,7 +100,7 @@ def test_a_rule_of_ones_own_counts_by_network(
     runner = CliRunner()
     args = ["detect", str(log), "--parser", "app_json", "--no-builtin", "-r", str(rule)]
     assert runner.invoke(app, args).exit_code == 0
-    monkeypatch.setattr(EnrichSettings, "load", lambda: EnrichSettings())
+    monkeypatch.setattr(EnrichSettings, "load", EnrichSettings)
     refused = runner.invoke(app, [*args, "--asn"])
     assert refused.exit_code == 2
     assert "GEOLITE2_ASN_DB" in refused.output
