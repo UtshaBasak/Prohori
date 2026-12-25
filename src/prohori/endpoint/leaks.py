@@ -112,7 +112,15 @@ def _runs_along(text: str, row: str) -> bool:
 
 def read_list(text: str) -> list[Entry]:
     """The sites and passwords of a list from Chrome, Edge, Firefox, Bitwarden, KeePass and the
-    like. Raises ``ValueError`` when it holds no column for passwords."""
+    like. Raises ``ValueError`` when it holds no column for passwords, or cannot be read."""
+    try:
+        return _read_list(text)
+    except csv.Error as error:
+        msg = f"it cannot be read as a list ({error})"
+        raise ValueError(msg) from None
+
+
+def _read_list(text: str) -> list[Entry]:
     rows = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
     names = {name.strip().lower(): name for name in rows.fieldnames or [] if name}
     column = next((names[n] for n in ("password", "login_password") if n in names), None)

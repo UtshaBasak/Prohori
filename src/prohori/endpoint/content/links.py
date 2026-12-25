@@ -117,6 +117,14 @@ class LinkError(ValueError):
     """This is not an address a browser would open."""
 
 
+class TooLongError(LinkError):
+    """Longer than an honest address is; it is not looked at."""
+
+
+#: What the names of computers may be long, in all and between two dots.
+MAX_HOST, MAX_LABEL = 253, 63
+
+
 def _encoded(label: str) -> str:
     return label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
 
@@ -155,7 +163,7 @@ def read(address: str) -> Link:
     text = re.sub(r"[\t\r\n]", "", address).strip()
     if len(text) > MAX_LENGTH:
         msg = "the address is too long"
-        raise LinkError(msg)
+        raise TooLongError(msg)
     web = _WEB.match(text)
     scheme = web.group(1).lower() if web else "https"
     rest = text[web.end() :] if web else text.lstrip("/\\")
@@ -166,8 +174,14 @@ def read(address: str) -> Link:
     port = ""
     if not place.startswith("["):
         place, _, port = place.partition(":")
+    if len(place) > 12 * MAX_HOST:  # every sign of a name may be written as four %XX
+        msg = "the name of the site is too long"
+        raise TooLongError(msg)
     host = unicodedata.normalize("NFKC", unquote(place)).lower()
     host = re.sub("[\u3002\uff0e\uff61\u00ad\u200b-\u200d\u2060\ufeff]", _dot, host).rstrip(".")
+    if len(host) > MAX_HOST or any(len(label) > MAX_LABEL for label in host.split(".")):
+        msg = "the name of the site is too long"
+        raise TooLongError(msg)
     if host.startswith("["):
         inside = host.partition("]")[0][1:]
         try:

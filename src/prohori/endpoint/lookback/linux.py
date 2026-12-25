@@ -61,6 +61,8 @@ USUAL_ADMINS = 2
 #: An AppImage runs from a folder that it makes for itself.
 _APP_IMAGE = re.compile(r"^/tmp/\.mount_[^/]+/")
 _NEEDS_ROOT = "needs administrator rights"
+#: Why a file was not read, as :class:`.places_linux.Tree` notes it, in words for the answer.
+_REASONS = {"needs root": _NEEDS_ROOT, "too large": "a file there is too large to be read"}
 
 RULES: dict[str, tuple[Verdict, str, str]] = {
     "PRH-AUTH-003": (
@@ -135,17 +137,20 @@ def read_journal(since: datetime, run: Run) -> tuple[Coverage, list[tuple[Event,
         return Coverage(JOURNAL, COVERS, state), []
     parser, found = JournaldParser(), []
     lines = text.splitlines()
+    first: datetime | None = None
     for line in reversed(lines):
         try:
             entry = json.loads(line)
+            first = first or datetime.fromtimestamp(int(entry["__REALTIME_TIMESTAMP"]) / 10**6, UTC)
             if not is_trusted(entry):
                 continue  # anybody may write under the name of sshd
             event = parser.parse_line(line, 0, JOURNAL)
-        except (ValueError, ParseError, AttributeError):
+        except (ValueError, ParseError, AttributeError, KeyError, TypeError):
             continue
         if event is not None:
             found.append((event, line))
-    cut = found[0][0].timestamp if len(lines) >= MAX_EVENTS and found else None
+    # Anybody may write there, and so push older entries out; that must not go untold.
+    cut = first if len(lines) >= MAX_EVENTS else None
     return Coverage(JOURNAL, COVERS, ChannelState.READING, oldest, len(lines), cut), found
 
 
@@ -184,8 +189,9 @@ def read_auth_log(
                 if since <= event.timestamp <= now:
                     found.append((event, line))
     found.sort(key=lambda pair: pair[0].timestamp)
+    cut = found[-MAX_EVENTS][0].timestamp if len(found) > MAX_EVENTS else None
     found = found[-MAX_EVENTS:]
-    return Coverage(AUTH_LOG, COVERS, state, oldest, len(found)), found
+    return Coverage(AUTH_LOG, COVERS, state, oldest, len(found), cut), found
 
 
 def look_back(
@@ -260,11 +266,12 @@ def not_read(places: Places) -> dict[str, str]:
     """Which of :data:`LOOKED_AT` could not be read in full; files of single homes are not told."""
     found: dict[str, str] = {}
     for path, why in places.not_read.items():
-        if why != "needs root":
+        if why not in _REASONS:
             continue
         for part, place in (("/cron", CRON), (".ssh", KEYS), ("/systemd/", UNITS), ("", START)):
             if part in path:
-                found[place] = _NEEDS_ROOT
+                if place not in found or why == "too large":
+                    found[place] = _REASONS[why]
                 break
     return found
 

@@ -26,8 +26,12 @@ def _place() -> Path:
     return EnrichSettings.load().cache_path.parent / "holes.json"
 
 
-def _fetch() -> bytes:
-    """The one request this command can make; replaced in tests."""
+#: The database gives at most 2,000 holes at once, and answers a stranger five times in 30 s.
+MAX_PAGES = 5
+
+
+def _fetch(start: int = 0) -> bytes:
+    """The holes from the ``start``-th on: the one address this command asks; replaced in tests."""
     import httpx
 
     from prohori import __version__
@@ -35,7 +39,21 @@ def _fetch() -> bytes:
 
     headers = {"User-Agent": f"prohori/{__version__}"}
     with httpx.Client(timeout=120, headers=headers) as client:
-        return fetch(client, holes.SOURCE, holes.MAX_ANSWER)
+        address = f"{holes.SOURCE}&startIndex={start}" if start else holes.SOURCE
+        return fetch(client, address, holes.MAX_ANSWER)
+
+
+def _all_pages() -> dict[str, Any]:
+    answer: dict[str, Any] = json.loads(_fetch())
+    found, total = answer.get("vulnerabilities"), answer.get("totalResults")
+    for _page in range(1, MAX_PAGES):
+        if not isinstance(found, list) or not isinstance(total, int) or len(found) >= total:
+            break
+        more = json.loads(_fetch(len(found))).get("vulnerabilities")
+        if not isinstance(more, list) or not more:
+            break  # what is missing is told by the count
+        found += more
+    return answer
 
 
 def _update(path: Path) -> None:
@@ -43,7 +61,7 @@ def _update(path: Path) -> None:
 
     typer.echo("Fetching the list of holes in use (about 20 MB) ...", err=True)
     try:
-        kept = holes.trim(json.loads(_fetch()), datetime.now(UTC))
+        kept = holes.trim(_all_pages(), datetime.now(UTC))
         path.parent.mkdir(parents=True, exist_ok=True)
         handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".holes.")
         with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as file:

@@ -296,6 +296,10 @@ def trim(answer: dict[str, Any], now: datetime) -> dict[str, Any]:
     if not isinstance(entries, list) or not entries:
         msg = "the answer holds no list of holes"
         raise ValueError(msg)
+    total = answer.get("totalResults")
+    if isinstance(total, int) and total > len(entries):
+        msg = f"the answer holds {len(entries)} of {total} holes, so some would be missed"
+        raise ValueError(msg)
     for entry in entries:
         hole = entry.get("cve") or {}
         for match in _matches(hole.get("configurations") or []):

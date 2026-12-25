@@ -63,7 +63,7 @@ def test_reading_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(files, "MAX_ENTRIES", 5000)
     monkeypatch.setattr(files, "MAX_READ", 1000)
     late = {"a.txt": b"\0" * 5000, "b.exe": program()}
-    assert [f.kind for f in look("a.zip", zipped(late)).findings] == ["program"]
+    assert [f.kind for f in look("a.zip", zipped(late)).findings] == ["program", "not-all"]
     monkeypatch.setattr(files, "MAX_FILE", 100)
     with pytest.raises(FileError, match="larger than"):
         look("a.txt", b"\0" * 101)

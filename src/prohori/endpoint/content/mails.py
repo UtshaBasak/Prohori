@@ -27,6 +27,8 @@ if TYPE_CHECKING:
 
 OUTLOOK = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 MAX_ATTACHMENTS = 50
+#: Of so many more the names are judged.
+MAX_NAMES = 2000
 _FROM = re.compile(r"\bfrom\s+(\S{1,255})(?:\s+\((.{0,300}?)\))?", re.IGNORECASE | re.DOTALL)
 _ADDRESS = re.compile(r"\[(?:IPv6:)?([0-9a-f.:]{3,45})\]", re.IGNORECASE)
 _NOTED = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*(\w+)", re.IGNORECASE)
@@ -70,6 +72,14 @@ def check(data: bytes, store: "IntelStore | None" = None) -> MailReport:
     if data.startswith(OUTLOOK):
         msg = "this is Outlook's own format; in Outlook choose Save as and the type .eml or text"
         raise MailError(msg)
+    try:
+        return _checked(data, store)
+    except RecursionError:
+        msg = "its parts lie in each other deeper than any mail program puts them"
+        raise MailError(msg) from None
+
+
+def _checked(data: bytes, store: "IntelStore | None") -> MailReport:
     mail = messages.read_mail(data)
     if mail is None or not (_header(mail, "From") or mail.get("Received")):
         msg = "this is no saved mail (.eml)"
@@ -150,10 +160,16 @@ def _attachments(mail: Message) -> Iterator[Attachment]:
         if not name and not inner:
             continue
         count += 1
-        if count > MAX_ATTACHMENTS:
-            note = Finding(Level.INFO, "many", f"only the first {MAX_ATTACHMENTS} were looked at")
-            yield Attachment("more attachments", 0, (note,))
+        if count == MAX_ATTACHMENTS + 1:
+            reason = f"after the first {MAX_ATTACHMENTS} only the names were looked at"
+            yield Attachment("more attachments", 0, (Finding(Level.MEDIUM, "many", reason),))
+        if count > MAX_ATTACHMENTS + MAX_NAMES:
             return
+        if count > MAX_ATTACHMENTS:
+            judged = links.file_finding(name)
+            if judged is not None:
+                yield Attachment(name[:200], 0, (judged,))
+            continue
         if inner:
             note = Finding(Level.INFO, "mail-inside", "another mail; save it and check it as well")
             yield Attachment(name or "a mail", 0, (note,))
