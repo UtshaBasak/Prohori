@@ -13,3 +13,8 @@ secret:
     # placeholder instead.
     - name: injection corpus example token (made up, not a secret)
       match: 06b9b7944dca5d87c4569bc4f7e0a6e4f0ebe89c70a62868c8e8657c8a30dd38
+    # Not a secret: a made-up password in a test that the search for keys stays fast
+    # (tests/unit/endpoint/test_guard_dlp.py as first written in step 87b, PR #244). The test now
+    # puts a random value together while it runs.
+    - name: speed test of the key search (made up, not a secret)
+      match: 6d10b5b1b6db7b4ee7c80ebfcf18341ee634fa6438194b1b0c308e9f366a6a73

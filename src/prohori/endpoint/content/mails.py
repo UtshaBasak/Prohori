@@ -15,7 +15,6 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from email.message import Message
-from email.utils import parseaddr
 from typing import TYPE_CHECKING
 
 from prohori.endpoint.content import files, links, messages
@@ -75,7 +74,7 @@ def check(data: bytes, store: "IntelStore | None" = None) -> MailReport:
     if mail is None or not (_header(mail, "From") or mail.get("Received")):
         msg = "this is no saved mail (.eml)"
         raise MailError(msg)
-    name, address = parseaddr(_header(mail, "From"))
+    name, address = messages.address_of(_header(mail, "From"))
     report = MailReport(name[:200], address[:200], _header(mail, "Subject")[:300])
     report.came_from, report.came_address = _way(mail)
     report.noted = _notes(mail)
