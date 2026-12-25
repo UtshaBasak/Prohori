@@ -7,6 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-25
+
+Seeing more. Prohori now hears what Windows itself writes down about Defender's finds, new accounts, the keyboard and the Run window; it knows where programs go and who waits for calls; and it
+answers questions before something happens: may I open this file, is this mail real, which of my programs has a hole that attackers use?
+
+### Highlights
+
+- **Before you open something** (ADR-0170, ADR-0171): `prohori file check` looks into archives, disk images, documents and pages, `prohori mail check` into saved mails. Nothing is opened.
+- **Weak spots** (ADR-0172, ADR-0173): `prohori outdated` tells which programs have a hole that is used in real attacks now, `prohori password check` whether a password is known from a leak, and
+  `prohori secrets scan` which files hold keys in the open.
+- **Who follows the keyboard** (ADR-0166): Windows itself reports it. Prohori sees who, never what is typed.
+- **Where programs go** (ADR-0167, ADR-0168): blocklists for live connections, names a machine made up, `prohori connections`, and programs that begin to wait for calls.
+- **The way in** (ADR-0162 to ADR-0165, ADR-0169): commands a false "I am not a robot" page had you paste, first starts of remote-access programs, sticks and disk images, libraries put under honest
+  programs, filtered and encrypted names, and the doors of your router.
+- **Ransomware that renames** (ADR-0165) is noticed from the drive's own journal.
+
+19 new detection rules, 155 in all; the new ones are experimental, and how often they speak falsely in daily use is not known yet. Whoever uses Sysmon runs `prohori service sysmon --install` once more
+for the new settings.
+
 ### Added
 
 - **More of Windows' own logs** (ADR-0162), with five new rules: Microsoft Defender found malware (PRH-WIN-024), Remote Desktop was switched on
@@ -30,7 +49,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori secrets scan`** (ADR-0171): which files hold keys or passwords in the open. It says where and what, never the value.
 - **`prohori outdated`** (ADR-0172): which installed programs have a hole that attackers use now, or get no updates any more, and how to update them. Nothing about the PC is sent.
 - **`prohori password check`** (ADR-0173): is a password weak, or known from a leak? It never leaves the PC; five characters of its fingerprint are asked about, and only with `--online`.
-- **Files you watch** (ADR-0173): name files and folders under `watch` in the policy, and PRH-FILE-001 tells when anything in them changes. 155 rules in all.
+- **Files you watch** (ADR-0173): name files and folders under `watch` in the policy, and PRH-FILE-001 tells when anything in them changes.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 
@@ -1810,7 +1829,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/UtshaBasak/Prohori/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/UtshaBasak/Prohori/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/UtshaBasak/Prohori/compare/v1.6.0...v1.7.0

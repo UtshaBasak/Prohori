@@ -75,14 +75,14 @@ are telling them. It has two halves that share one rule engine:
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
-> **Status: v1.9.0, stable.** The log toolkit is complete: one command from a log file to
+> **Status: v1.10.0, stable.** The log toolkit is complete: one command from a log file to
 > incidents and reports, a labelled attack simulator that measures the rules for logs, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
 > ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
-> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.9: it
-> [tells you](docs/ENDPOINT.md#messages-on-your-screen) on the screen what it froze or asks, three [ready-made policies](docs/ENDPOINT.md#ready-made-policies) let it act
-> without writing one, what [starts by itself](docs/ENDPOINT.md#what-starts-by-itself) can be switched off and put back, and
-> [ransomware](docs/ENDPOINT.md#ransomware) is noticed earlier. The new rules are experimental. See the [CHANGELOG](CHANGELOG.md), the
+> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.10: it
+> answers before something happens ([may I open this file?](docs/ENDPOINT.md#may-i-open-this-file), [is this mail real?](docs/ENDPOINT.md#is-this-mail-what-it-seems),
+> [which programs have holes attackers use?](docs/ENDPOINT.md#programs-with-holes-attackers-use)), tells who [follows the keyboard](docs/ENDPOINT.md#camera-and-microphone), and sees
+> where programs [connect to](docs/ENDPOINT.md#programs-that-take-orders). The new rules are experimental. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -252,7 +252,7 @@ flowchart LR
     E --> G
 ```
 
-| Part | Today (v1.9.0) |
+| Part | Today (v1.10.0) |
 | ---- | -------------- |
 | **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
@@ -1086,7 +1086,7 @@ Prohori is honest about what it does not do:
 | v1.7.0 | Spyware, network, boot and devices: who reads [saved passwords and keys](docs/ENDPOINT.md#saved-passwords-and-keys) and uses the camera; a changed router, a false Wi-Fi, a new certificate authority; refusing other devices of the network; firmware, boot programs and drivers; new keyboards, disks and cards | Released |
 | v1.8.0 | Together, tested and on Linux: alerts that belong together as one [story](docs/ENDPOINT.md#one-story); harmless drills with measured times; alerts for attacks on Prohori itself; [several PCs](docs/TEAM.md) without a server; the service, nine rules and the checkup on Linux, the checkup on macOS; questions you can answer; two security fixes | Released |
 | v1.9.0 | Protection you do not have to write: [messages](docs/ENDPOINT.md#messages-on-your-screen) on the screen and a weekly summary; [ready-made policies](docs/ENDPOINT.md#ready-made-policies); switching off [what starts by itself](docs/ENDPOINT.md#what-starts-by-itself), with undo; a stronger [ransomware](docs/ENDPOINT.md#ransomware) shield; faster commands | Released |
-| v1.10.0 | Seeing more: more of Windows' own logs; side-loaded libraries; blocklists against live connections; checks of archives and mail files; programs with holes attackers use now | Planned |
+| v1.10.0 | Seeing more: checks of [files](docs/ENDPOINT.md#may-i-open-this-file), [mails](docs/ENDPOINT.md#is-this-mail-what-it-seems) and [programs with holes attackers use](docs/ENDPOINT.md#programs-with-holes-attackers-use); more of [Windows' own logs](docs/ENDPOINT.md#live-windows-events); who follows the keyboard; blocklists for live connections; [sticks and disk images](docs/ENDPOINT.md#programs-on-sticks-and-disk-images) | Released |
 | v1.11.0 | Agents, Linux and Mac: more for AI coding agents; start-up entries, accounts, files and network on Linux; a first look at live events on a Mac | Planned |
 | v1.12.0 | Proof: every rule and protection measured; everything tried once more as a user installs it | Planned |
 | v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
