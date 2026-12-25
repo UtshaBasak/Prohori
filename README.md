@@ -1022,12 +1022,12 @@ Measured on logs of more than a million lines each, one process per run:
 <!-- performance:start -->
 | Run | Lines | Lines a second | Peak memory |
 | ----- | ------: | ------: | ------: |
-| `incidents`, nginx/Apache access log | 1,068,041 | 10,003 | 142 MiB |
-| `pipeline replay` (lite mode), access log | 1,068,041 | 2,081 | 1,098 MiB |
-| `incidents`, auth.log (sshd) | 1,000,591 | 14,356 | 172 MiB |
-| `incidents`, JSON Lines app log | 1,036,150 | 7,497 | 271 MiB |
+| `incidents`, nginx/Apache access log | 1,068,041 | 9,087 | 142 MiB |
+| `pipeline replay` (lite mode), access log | 1,068,041 | 1,968 | 1,032 MiB |
+| `incidents`, auth.log (sshd) | 1,000,591 | 13,109 | 172 MiB |
+| `incidents`, JSON Lines app log | 1,036,150 | 6,738 | 271 MiB |
 
-One run each on Windows 11 with 12 logical CPUs, Python 3.13.14, offline enrichment; `prohori demo` took 1.9 s. The batch command peaked at 271 MiB.
+One run each on Windows 11 with 12 logical CPUs, Python 3.13.14, offline enrichment; `prohori demo` took 2.0 s. The batch command peaked at 271 MiB.
 <!-- performance:end -->
 
 How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).

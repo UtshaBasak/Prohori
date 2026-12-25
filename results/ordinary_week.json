@@ -1,48 +1,48 @@
 {
- "version": "1.11.0",
+ "version": "1.12.0",
  "seed": 1,
  "days": [
   {
    "day": 1,
    "events": 9124,
    "memory_mb": 2.3,
-   "ms_per_event": 1.92
+   "ms_per_event": 1.16
   },
   {
    "day": 2,
    "events": 9365,
    "memory_mb": 3.5,
-   "ms_per_event": 2.8
+   "ms_per_event": 1.21
   },
   {
    "day": 3,
    "events": 9568,
    "memory_mb": 5.2,
-   "ms_per_event": 2.64
+   "ms_per_event": 1.18
   },
   {
    "day": 4,
    "events": 9628,
    "memory_mb": 6.2,
-   "ms_per_event": 2.61
+   "ms_per_event": 1.15
   },
   {
    "day": 5,
    "events": 9006,
    "memory_mb": 8.5,
-   "ms_per_event": 2.79
+   "ms_per_event": 1.2
   },
   {
    "day": 6,
    "events": 9076,
    "memory_mb": 9.4,
-   "ms_per_event": 2.86
+   "ms_per_event": 1.25
   },
   {
    "day": 7,
    "events": 9606,
    "memory_mb": 12.1,
-   "ms_per_event": 2.73
+   "ms_per_event": 1.24
   }
  ],
  "alerts": {},
