@@ -16,6 +16,7 @@ files of every user of the PC.
 """
 
 import contextlib
+import errno
 import os
 import re
 import shutil
@@ -374,6 +375,12 @@ class SocketServer:
         self.path.unlink(missing_ok=True)
 
 
+NO_ANSWER = (
+    "the Prohori service gave no answer; it answers root and the user who installed it only "
+    "(try with sudo)"
+)
+
+
 class SocketClient:
     """Sends requests to the service, after checking that root is at the other end."""
 
@@ -398,18 +405,21 @@ class SocketClient:
             except (FileNotFoundError, ConnectionRefusedError):
                 msg = "the Prohori service is not running"
                 raise ServiceUnavailableError(msg) from None
-            pid, user = self.identify(connection)
+            try:
+                pid, user = self.identify(connection)
+            except OSError:  # macOS: the service has hung up already
+                raise ServiceUnavailableError(NO_ANSWER) from None
             if user != self.server:
                 msg = f"the Prohori socket is served by process {pid} of user {user}, not by root"
                 raise UntrustedServerError(msg)
             try:
                 return call(_Channel(connection), new_request(cmd, **args))
             except (ConnectionError, ProtocolError):
-                msg = (
-                    "the Prohori service gave no answer; it answers root and the user who "
-                    "installed it only (try with sudo)"
-                )
-                raise ServiceUnavailableError(msg) from None
+                raise ServiceUnavailableError(NO_ANSWER) from None
+            except OSError as error:
+                if error.errno != errno.ENOTCONN:
+                    raise
+                raise ServiceUnavailableError(NO_ANSWER) from None
 
 
 def service_available() -> bool:

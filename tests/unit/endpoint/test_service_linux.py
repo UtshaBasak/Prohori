@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """The Linux service without systemd and without root: whose code runs, the unit, the socket."""
 
+import errno
 import os
 import stat
 import sys
@@ -185,6 +186,17 @@ def test_strangers_get_no_answer(rig: Rig) -> None:
         rig.client().send("status")
     rig.asking = 1000
     assert rig.client().send("status").ok
+
+
+@linux_only
+def test_a_service_that_hung_up_already_gets_the_same_words(rig: Rig) -> None:
+    """macOS says "Socket is not connected" when the service was quicker than the question."""
+
+    def gone(_connection: object) -> tuple[int, int]:
+        raise OSError(errno.ENOTCONN, "Socket is not connected")
+
+    with pytest.raises(protocol.ServiceUnavailableError, match="answers root"):
+        x.SocketClient(rig.path, identify=gone).send("status")
 
 
 @linux_only
