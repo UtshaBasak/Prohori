@@ -459,7 +459,7 @@ def _agent_root(ctx: Context, alert: Alert) -> tuple[Attribution, Root]:
     return ctx.attribution, root
 
 
-def plan_suspend_agent_tree(ctx: Context, alert: Alert, _id: str, _expires: datetime) -> Plan:
+def plan_suspend_agent_tree(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:
     attribution, root = _agent_root(ctx, alert)
     targets: list[ProcessRef] = []
     names: list[str] = []
@@ -474,17 +474,35 @@ def plan_suspend_agent_tree(ctx: Context, alert: Alert, _id: str, _expires: date
         msg = f"no process of {root.agent.label}'s tree (pid {root.ref.pid}) is running"
         raise RefusedError(msg)
 
+    listing = join(ctx.snapshot_dir, id_, "frozen.json")
+
     def run() -> None:
         for ref in targets:
             try:
                 ctx.machine.suspend_process(ref)
             except (ProcessNotFoundError, ProcessChangedError):
                 continue  # it ended in the meantime
+        # One that started since, or that Windows left out of the first list.
+        late = [e for e in attribution.tree(root) if e.ref not in targets and not e.suspended]
+        frozen = []
+        for entry in late:
+            try:
+                check_process(entry, ctx.own_pids)
+                ctx.machine.suspend_process(entry.ref)
+            except (RefusedError, ProcessNotFoundError, ProcessChangedError, NotPermittedError):
+                continue
+            frozen.append(_ref(entry.pid, entry.ref.started))
+        if frozen:
+            ctx.machine.write_text(listing, _json({"processes": frozen}))
 
     more = f" and {len(names) - 1} more" if len(names) > 1 else ""
     return Plan(
         f"{root.agent.label}: {names[0]}{more}",
-        {"kind": "resume_tree", "processes": [_ref(r.pid, r.started) for r in targets]},
+        {
+            "kind": "resume_tree",
+            "processes": [_ref(r.pid, r.started) for r in targets],
+            "list": listing,
+        },
         run,
     )
 

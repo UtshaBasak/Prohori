@@ -413,6 +413,32 @@ def test_undoing_the_freeze_resumes_the_whole_tree(rig: Rig) -> None:
     assert agent.pid in {p.pid for p in machine.processes()}
 
 
+def test_a_process_missing_from_the_first_list_is_frozen_too(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine = rig.machine
+    paths = _files(machine, SHOP, 100)
+    agent, shell, script = _agent_tree(rig)
+    listed = machine.processes
+
+    def once_without_the_shell() -> list[ProcessEntry]:
+        everything = listed()
+        if any(p.pid == agent.pid and p.suspended for p in everything):
+            return everything
+        return [p for p in everything if p.pid != shell.pid]
+
+    monkeypatch.setattr(machine, "processes", once_without_the_shell)
+    for path in paths:
+        machine.delete_file(path, by=script.pid)
+    rig.feed()
+    assert rig.suspended() == {agent.pid, shell.pid, script.pid}
+    [freeze] = [r for r in rig.core.engine.in_effect() if r.action == "suspend_agent_tree"]
+    assert freeze.target.endswith("and 1 more")
+    result = rig.core.engine.undo(freeze.id)
+    assert result.detail == "resumed 3 of 3 processes (the others have ended)"
+    assert rig.suspended() == set()
+
+
 def test_undoing_the_restore_removes_only_unchanged_files(rig: Rig) -> None:
     machine = rig.machine
     paths = _files(machine, SHOP, 100)
