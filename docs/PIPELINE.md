@@ -293,7 +293,8 @@ The limits add up to about 3.9 GB, or 6.9 GB with `--orchestration`. Measured wi
   (see `.dockerignore`), never `data/`.
 - **Ports** are published on 127.0.0.1 only: the broker on 19092, PostgreSQL on 15432,
   Grafana on 13000 and Airflow on 18080, chosen so they do not clash with local services. The broker
-  has no authentication or TLS, which is fine on one machine and not anywhere else.
+  asks for a login (SASL/SCRAM, below) but has no TLS, which is fine on one machine and not
+  anywhere else.
 - **Least privilege in the warehouse** (since 1.1, ADR-0039). The stages, dbt and Airflow's jobs
   connect as `prohori_app`, a role that owns the `raw`, `staging`, `intermediate`, `marts` and
   `analytics` schemas and nothing else: it cannot create roles or databases, run server programs
@@ -422,8 +423,8 @@ SELECT record->>'detector_id' AS rule, count(*) FROM raw.alerts GROUP BY 1 ORDER
 - **One process, one writer (lite mode).** A state directory and its database belong to one
   running pipeline.
 - **One broker, one partition (stack).** The stack is a single-node Redpanda with one partition
-  per topic, because the rule engine needs every event in order. It runs on one machine, with no
-  broker authentication; it is not a cluster.
+  per topic, because the rule engine needs every event in order. It runs on one machine, with broker logins
+  but no TLS; it is not a cluster.
 - **Topics are not trimmed.** Topics grow with every line, in lite mode and in the stack. The
   stateful stages re-read them at start-up, so start-up time grows too. To start over, delete
   the state directory (lite mode) or run `prohori pipeline down --volumes` (the stack).

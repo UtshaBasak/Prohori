@@ -70,7 +70,7 @@ SELECT * FROM marts.top_source_ips WHERE rank <= 10;
 | ------- | ------------ | ------- |
 | `events`, `alerts`, `incidents`, `dead_letters` | the pipeline's sink | Everything the stream produced (see [PIPELINE.md](PIPELINE.md#the-database)) |
 | `labels` | `prohori pipeline load-labels LOG` | The simulator's ground truth: one row per event of a simulated log, with its attack id or null for a benign line |
-| `model_evaluations` | `prohori pipeline load-results results/ml_*.json` | Flow-model results: one row per dataset, variant, model, seed and operating point, on the test split |
+| `model_evaluations` | `prohori pipeline load-results results/ml_unsw-nb15.json results/ml_cicids2017.json` | Flow-model results: one row per dataset, variant, model, seed and operating point, on the test split |
 
 These tables are in the `main` schema of the DuckDB file and the `raw` schema of PostgreSQL.
 Every table has a `stored_at` column, set by the database when the row is first written.
@@ -145,7 +145,8 @@ when the labels of a log are loaded but the log was never replayed.
 (one of them suppressed: the planned admin grant) and 101 incidents. CI builds the models on that
 warehouse and checks that `rule_precision` equals the simulator's own rule evaluation for the
 same runs with the same suppressions, alert for alert. The models gave (rules of 1.3 in progress;
-the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3):
+the Windows and AWS scenarios are new in 1.2, `impossible-travel` in 1.3). There are fifteen
+scenarios and more rules now, so a new build gives other numbers:
 
 | Rule | Alerts | True positives | Precision | Suppressed |
 | ------ | -------: | ---------------: | ----------: | ---------: |

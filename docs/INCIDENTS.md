@@ -16,8 +16,8 @@ prohori incidents auth.log --no-enrich --gap 1h
 incidents found (`0` with `--exit-zero`), `1` nothing could be parsed or a rule file is invalid,
 `2` invalid usage or setting. With `-f json` a summary is printed on standard error.
 
-**Enrichment is offline by default**: bundled demo data, local GeoLite2 data and cached answers,
-never the network. Logs contain other people's IP addresses, and querying VirusTotal adds them to
+**Enrichment is offline by default**: bundled demo data, local GeoLite2 data, stored blocklists and
+cached answers, never the network. Logs contain other people's IP addresses, and querying VirusTotal adds them to
 its dataset, so sending them out is a choice: add `--online` to use the providers configured in
 [ENRICHMENT.md](ENRICHMENT.md). At most 100 distinct addresses are looked up per run, each once.
 

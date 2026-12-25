@@ -51,8 +51,8 @@ prohori intel lookup 203.0.113.7 login-bank.example https://phish.example/login
 prohori intel import my-export.txt --name my-urls --type url   # a list you obtained yourself
 ```
 
-`prohori intel update` is the only command that downloads lists, and only when you run it. After
-that, every lookup is offline: `prohori enrich` (with or without `--offline`), `incidents`,
+`prohori intel update` is the only command that downloads these lists, and only when you run it.
+After that, every lookup is offline: `prohori enrich` (with or without `--offline`), `incidents`,
 `triage` and the pipeline's incident stage read the stored lists through the `intel` provider.
 
 | List | Type | Default | Source and terms (checked 2026-11-29) |

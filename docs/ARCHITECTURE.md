@@ -1,7 +1,7 @@
 # Architecture
 
-> This describes the target design. Components are implemented incrementally; see
-> [CHANGELOG.md](../CHANGELOG.md) for what exists today.
+> This describes the components as they are. [CHANGELOG.md](../CHANGELOG.md) says when each one
+> came.
 
 ## Data flow
 
@@ -79,5 +79,5 @@ Both modes share the same core library.
   untrusted data.
 - The base install stays small; heavy dependencies sit behind the `ml`, `pipeline` and `llm` extras.
 - Everything works offline and on free services only.
-- On logs, Prohori recommends actions and never takes them. Only the Windows service acts, on its own PC, under the policy
-  file or at the user's word ([ENDPOINT.md](ENDPOINT.md)).
+- On logs, Prohori recommends actions and never takes them. Only the endpoint service acts (on Windows and Linux; on a Mac
+  it can do little), on its own PC, under the policy file or at the user's word ([ENDPOINT.md](ENDPOINT.md)).

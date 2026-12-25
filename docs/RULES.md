@@ -17,7 +17,7 @@ Both commands accept files and directories (searched recursively for `*.yml` and
 
 > **Status.** Rules are loaded, validated, compiled and evaluated (stateless, `aggregate` and
 > `sequence`), tested against fixtures with `prohori rules test`, and run over log files with
-> `prohori detect`. Forty-five built-in rules ship today.
+> `prohori detect`. 158 built-in rules ship today.
 
 ## Running rules: `prohori detect`
 
