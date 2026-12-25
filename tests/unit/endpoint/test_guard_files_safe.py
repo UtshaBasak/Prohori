@@ -79,9 +79,9 @@ def test_a_staged_delete_of_a_link_takes_the_link_not_what_it_points_to(tmp_path
         ("Remove-Item -Recurse .\\* -Exclude *.py", Shell.POWERSHELL),
         ("Remove-Item -Recurse app -Filter *.log", Shell.POWERSHELL),
         ("Remove-Item app *.log", Shell.POWERSHELL),
-        ("Remove-Item app\\a.txt -Stream secret", Shell.POWERSHELL),
+        ("Remove-Item app/a.txt -Stream secret", Shell.POWERSHELL),
         ("del /a:h app", Shell.CMD),
-        ("del /s app\\page.tsx", Shell.CMD),
+        ("del /s app/page.tsx", Shell.CMD),
     ],
 )
 def test_a_delete_that_takes_only_part_is_not_staged(work: Path, text: str, shell: Shell) -> None:
@@ -119,9 +119,9 @@ def test_a_powershell_list_over_spaces_is_one_list(work: Path) -> None:
     [
         ('rm -rf "app/[id]"', Shell.BASH),
         ("rm -rf app/\\[id\\]", Shell.BASH),
-        ("Remove-Item -Recurse -LiteralPath 'app\\[id]'", Shell.POWERSHELL),
-        ("Remove-Item -Recurse -LiteralPath:app\\[id]", Shell.POWERSHELL),
-        ('rd /s /q "app\\[id]"', Shell.CMD),
+        ("Remove-Item -Recurse -LiteralPath 'app/[id]'", Shell.POWERSHELL),
+        ("Remove-Item -Recurse -LiteralPath:app/[id]", Shell.POWERSHELL),
+        ('rd /s /q "app/[id]"', Shell.CMD),
     ],
 )
 @pytest.mark.parametrize("sibling", [False, True])
@@ -138,7 +138,7 @@ def test_an_unquoted_pattern_still_matches(work: Path) -> None:
     (work / "app" / "i").mkdir()
     assert _planned("rm -rf app/[id]", Shell.BASH, work) == _paths(work / "app" / "i")
     # PowerShell reads a quoted -Path as a pattern too.
-    text = "Remove-Item -Recurse 'app\\[id]'"
+    text = "Remove-Item -Recurse 'app/[id]'"
     assert _planned(text, Shell.POWERSHELL, work) == _paths(work / "app" / "i")
 
 
