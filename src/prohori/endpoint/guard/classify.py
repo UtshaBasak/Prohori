@@ -20,6 +20,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from prohori.endpoint.guard import unixways
 from prohori.endpoint.guard.destinations import Destination, destinations
 from prohori.endpoint.guard.installs import Install, installs
 from prohori.endpoint.guard.model import Check, Finding, PathKind, PathOp, Verdict
@@ -79,6 +80,11 @@ def _classify(command: Command, out: Result) -> None:
     handler = _HANDLERS.get((command.shell, name)) or _HANDLERS.get((None, name))
     if handler is not None:
         handler(Call(command, name, args), out)
+    else:
+        old = command.argv[0].startswith("/etc/init.d/")  # as "service NAME stop"
+        way = unixways.judge("service", [name, *args]) if old else unixways.judge(name, args)
+        if way is not None:
+            out.find(*way)
     out.destinations.extend(destinations(name, args, command))
     out.installs.extend(installs(name, args))
 
@@ -702,6 +708,7 @@ PROTECTED_PROCESSES = frozenset(
         "prohori-service",
         "sysmon",
         "sysmon64",
+        *unixways.PROCESSES,
     }
 )
 _PROTECTION_KEY = re.compile(
@@ -1308,6 +1315,24 @@ def _wrapper(skip_values: frozenset[str] = frozenset()) -> Callable[[Call, Resul
     return handler
 
 
+#: Options of ``systemd-run`` whose next word belongs to them.
+_RUN_VALUES = frozenset(
+    {
+        "-u", "--unit", "-p", "--property", "--uid", "--gid", "--nice", "--working-directory",
+        "-E", "--setenv", "--slice", "--description", "-M", "--machine", "-H", "--host",
+        "--on-active", "--on-boot", "--on-startup", "--on-unit-active", "--on-unit-inactive",
+        "--on-calendar", "--timer-property", "--path-property", "--socket-property",
+    }
+)  # fmt: skip
+
+
+def _systemd_run(call: Call, out: Result) -> None:
+    """Runs a program as a unit of its own: at once, or at a time of its own."""
+    if any(a.startswith(("--on-", "--timer-", "--path-", "--socket-")) for a in call.args):
+        out.ask(Check.PERSISTENCE, "systemd-run sets up something that starts by itself")
+    _wrapper(_RUN_VALUES)(call, out)
+
+
 def _call(call: Call, out: Result) -> None:
     call.again(call.args, out)
 
@@ -1529,6 +1554,7 @@ _HANDLERS: dict[tuple[Shell | None, str], Handler] = {
     (None, "pipx"): _runner,
     (None, "env"): _wrapper(frozenset({"-u", "--unset", "-C", "--chdir", "-S"})),
     (None, "nohup"): _wrapper(),
+    (None, "systemd-run"): _systemd_run,
     (None, "nice"): _wrapper(frozenset({"-n"})),
     (None, "ionice"): _wrapper(frozenset({"-c", "-n"})),
     (None, "timeout"): _wrapper(frozenset({"-s", "-k", "--signal", "--kill-after"})),

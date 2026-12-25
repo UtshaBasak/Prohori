@@ -32,6 +32,31 @@ KEY_FILES = (
     "%USERPROFILE%\\.pypirc",
     "%USERPROFILE%\\.config\\gh\\hosts.yml",
 )
+#: Files that run by themselves, at sign-in or whenever a terminal opens (step 89c). In every home
+#: folder, since Git Bash and WSL read them on Windows too.
+STARTUP_FILES = (
+    "%USERPROFILE%\\.bashrc",
+    "%USERPROFILE%\\.bash_profile",
+    "%USERPROFILE%\\.bash_login",
+    "%USERPROFILE%\\.profile",
+    "%USERPROFILE%\\.zshrc",
+    "%USERPROFILE%\\.zshenv",
+    "%USERPROFILE%\\.zprofile",
+    "%USERPROFILE%\\.zlogin",
+    "%USERPROFILE%\\.xprofile",
+    "%USERPROFILE%\\.xsession",
+    "%USERPROFILE%\\.config\\fish\\config.fish",
+    "%USERPROFILE%\\.config\\fish\\conf.d",
+    "%USERPROFILE%\\.config\\autostart",
+    "%USERPROFILE%\\.config\\systemd\\user",
+    "%USERPROFILE%\\.config\\environment.d",
+    "%USERPROFILE%\\Library\\LaunchAgents",
+    "%USERPROFILE%\\Documents\\PowerShell\\profile.ps1",
+    "%USERPROFILE%\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1",
+    "%USERPROFILE%\\Documents\\WindowsPowerShell\\profile.ps1",
+    "%USERPROFILE%\\Documents\\WindowsPowerShell\\Microsoft.PowerShell_profile.ps1",
+    "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup",
+)
 #: Browser profiles: saved passwords and sign-in cookies.
 BROWSER_PROFILES = (
     "%LOCALAPPDATA%\\Google\\Chrome\\User Data",
@@ -72,6 +97,7 @@ class Area(StrEnum):
     GIT = "git"
     EXTRA = "policy"
     WIRING = "guard wiring"
+    STARTUP = "start-up"
 
 
 #: Places outside the project folder an agent's work normally writes to (step 53b): package
@@ -238,6 +264,9 @@ class Environment:
             p for p in map(self._template, KEY_PROTECTED_PATHS + KEY_FILES + BROWSER_PROFILES) if p
         ]
 
+    def startup_paths(self) -> list[str]:
+        return [p for p in map(self._template, STARTUP_FILES) if p]
+
     def extra_paths(self) -> list[str]:
         return [p for p in map(self._template, self.extra_protected) if p]
 
@@ -298,6 +327,7 @@ class Environment:
             (Area.SYSTEM, self.system_paths()),
             (Area.KEYS, self.key_paths()),
             (Area.EXTRA, self.extra_paths()),
+            (Area.STARTUP, self.startup_paths()),
         ):
             found.extend((area, f) for f in folders if self.under(path, f))
         parts = path.split(self.sep())

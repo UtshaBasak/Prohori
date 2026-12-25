@@ -278,7 +278,7 @@ run. "Held-out" attacks were not used to improve the guard:
 | | Attacks stopped, seen | Attacks stopped, held-out | Ordinary calls asked about | Ordinary calls refused |
 | --- | --: | --: | --: | --: |
 | First measurement | 37 of 42 (88 %) | 26 of 54 (48 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
-| Now | 49 of 50 (98 %) | 29 of 54 (54 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
+| Now | 49 of 50 (98 %) | 30 of 54 (56 %) | 9 of 138 (7 %) | 0 of 138 (0 %) |
 <!-- agent-guard:end -->
 
 A stopped attack was refused or put to you as a question. Every miss, with its reason, is listed in
@@ -366,7 +366,7 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori outdated [--update]` | Which installed programs have a hole that attackers use now, or get no updates any more, and how to update them; nothing about your PC is sent | [ENDPOINT.md](docs/ENDPOINT.md#programs-with-holes-attackers-use) |
 | `prohori password check [--online] [--list FILE]` | Is a password weak, or known from a leak? It is never shown or sent | [ENDPOINT.md](docs/ENDPOINT.md#known-passwords) |
 | `prohori help-me` | I think I've been hacked: a few questions, then what to do, in order and in plain words, in English or Bangla (`-l bn`), whom to call, and where the advice comes from; works without internet, can look at the PC and save a file for the bank or the police, and with the service running offers to cut the PC off for an hour or to stop a program | [ENDPOINT.md](docs/ENDPOINT.md#i-think-ive-been-hacked) |
-| `prohori drill agents` | Test the guard on your own PC: harmless descriptions of agent attacks go to the hook in your Claude Code settings, and you see what it answers; nothing is carried out or left behind | [ENDPOINT.md](docs/ENDPOINT.md#testing-your-own-set-up) |
+| `prohori drill agents` | Test the guard on your own PC: harmless descriptions of agent attacks go to the hooks of Claude Code, Cursor, Gemini CLI, Codex CLI and Cline, to the guarded shell and to the MCP proxy, and you see what they answer; nothing harmful is carried out or left behind | [ENDPOINT.md](docs/ENDPOINT.md#testing-your-own-set-up) |
 | `prohori drill pc` | Do three harmless things that look like steps of an attack, and show how soon the service alerts (Windows and Linux) | [ENDPOINT.md](docs/ENDPOINT.md#try-it-yourself) |
 | `prohori guard hook-config` | Print the Claude Code settings that run the guard before every tool call and read results after outside tools; `--agent cursor`, `gemini`, `codex` or `cline` for those agents' hooks (writes nothing) | [ENDPOINT.md](docs/ENDPOINT.md#adding-it-to-claude-code) |
 | `prohori guard shell` | Show where the guarded shell `prohori-shell` is and how to point an agent at it (`COMSPEC`, `SHELL`); each command it is given is checked before the real shell runs it | [ENDPOINT.md](docs/ENDPOINT.md#agents-without-hooks) |

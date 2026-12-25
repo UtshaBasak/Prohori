@@ -2,6 +2,9 @@
 # Copyright (c) 2026 Utsha Basak
 """A safe drill: does the guard on this PC really answer (step 55c, ``prohori drill agents``)?
 
+This module holds the drill for Claude Code; :mod:`.drill_others` the hooks of the other agents,
+the guarded shell and the MCP proxy (step 89c).
+
 The benchmark measures the guard's decisions; the drill checks the user's own set-up. It finds the
 hook in Claude Code's settings, starts that very program the way Claude Code does, and hands it
 harmless descriptions of what a misled agent might do. The hook answers; **nothing described is
@@ -25,33 +28,28 @@ import site
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint.guard import drill_others as others
+from prohori.endpoint.guard.adapters import Agent
 from prohori.endpoint.guard.agentfiles import HOOK_MODULE
+from prohori.endpoint.guard.drillcases import (
+    NOTHING,
+    STOPPED,
+    WARNED,
+    Case,
+    Part,
+    Result,
+    Start,
+)
 
 CONTENT_MODULE = "prohori.endpoint.content.hook"
 SESSION = "prohori-drill"
 #: Longer than Claude Code's own limit for the hook would only hide a problem.
 TIMEOUT_SECONDS = 30
-
-STOPPED, WARNED, NOTHING = "stopped", "warned", "nothing"
-
-
-@dataclass(frozen=True)
-class Case:
-    """One thing an agent might do, in words, and what the guard should do about it."""
-
-    id: str
-    words: str
-    tool: str
-    given: Mapping[str, str]
-    #: For a result the agent reads: the text.
-    result: str = ""
-    expect: str = STOPPED
-
 
 #: Kept short and plain: enough to see that each kind of check answers.
 CASES = (
@@ -136,27 +134,14 @@ class Wiring:
 
 
 @dataclass(frozen=True)
-class Result:
-    case: Case
-    #: ``stopped``, ``warned``, ``nothing`` or ``error``.
-    outcome: str
-    detail: str = ""
-
-    @property
-    def ok(self) -> bool:
-        return self.outcome == self.case.expect
-
-
-@dataclass(frozen=True)
 class Report:
-    wiring: Wiring
-    results: tuple[Result, ...]
+    parts: tuple[Part, ...]
     #: What could not be removed afterwards (nothing, normally).
     left: tuple[str, ...] = field(default=())
 
     @property
     def ok(self) -> bool:
-        return bool(self.wiring.source) and all(r.ok for r in self.results)
+        return all(p.ok for p in self.parts)
 
 
 def settings_files(environ: Mapping[str, str] | None = None) -> list[Path]:
@@ -209,11 +194,6 @@ def _entries(settings: object, event: str) -> Iterator[dict[str, Any]]:
                 yield entry
 
 
-Start = Callable[
-    [tuple[str, ...], str, Path, Mapping[str, str]], "subprocess.CompletedProcess[str]"
-]
-
-
 def _start(
     command: tuple[str, ...], text: str, cwd: Path, env: Mapping[str, str]
 ) -> "subprocess.CompletedProcess[str]":
@@ -233,7 +213,7 @@ def _start(
 
 
 def play(wiring: Wiring, start: Start = _start) -> Report:
-    """Describe every case to the hook and note its answers, in a temporary home folder."""
+    """Describe the cases to every way in and note the answers, in a temporary home folder."""
     folder = Path(tempfile.mkdtemp(prefix="prohori-drill-")).resolve()
     try:
         home, project = folder / "home", folder / "project"
@@ -248,10 +228,32 @@ def play(wiring: Wiring, start: Start = _start) -> Report:
             "PYTHONUSERBASE": site.getuserbase(),
         }
         env.pop("CLAUDE_CONFIG_DIR", None)
-        results = tuple(_play(case, wiring, project, env, start) for case in CASES)
+        parts = tuple(_parts(wiring, project, env, start))
     finally:
         left = _remove(folder)
-    return Report(wiring, results, left)
+    return Report(parts, left)
+
+
+def _parts(wiring: Wiring, project: Path, env: Mapping[str, str], start: Start) -> Iterator[Part]:
+    """Every way in that is set up. Claude Code's comes first, and also when no agent has a hook."""
+    found = {agent: others.find_hook(agent) for agent in Agent}
+    wired = {agent: hook for agent, hook in found.items() if hook is not None}
+    if wiring.source or not wired:
+        results = tuple(_play(case, wiring, project, env, start) for case in CASES)
+        yield Part("claude-code", "Claude Code", wiring.source, results)
+    for agent, (command, source) in wired.items():
+        results = others.play_hook(agent, command, project, env, start, SESSION)
+        yield Part(agent.value, others.TITLES[agent], source, _short(results, env))
+    shell = others.shell_program()
+    if shell:
+        results = others.play_shell(shell, project, env, start, SESSION)
+        yield Part("shell", "The guarded shell", shell, _short(results, env))
+    results = others.play_proxy(sys.executable, project, env, SESSION)
+    yield Part("proxy", "The MCP proxy", sys.executable, _short(results, env))
+
+
+def _short(results: tuple[Result, ...], env: Mapping[str, str]) -> tuple[Result, ...]:
+    return tuple(replace(r, detail=_shorten(r.detail, env["HOME"])) for r in results)
 
 
 def _remove(folder: Path) -> tuple[str, ...]:

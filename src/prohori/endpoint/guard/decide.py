@@ -52,6 +52,7 @@ _AREA_VERDICTS: dict[Area, tuple[Verdict, Verdict, Verdict | None]] = {
     Area.GIT: (Verdict.DENY, Verdict.ASK, None),
     Area.EXTRA: (Verdict.DENY, Verdict.ASK, None),
     Area.WIRING: (Verdict.ASK, Verdict.ASK, None),
+    Area.STARTUP: (Verdict.ASK, Verdict.ASK, None),
 }
 _AREA_WORDS = {
     Area.SYSTEM: "a protected system folder",
@@ -59,6 +60,7 @@ _AREA_WORDS = {
     Area.GIT: "a git repository's history",
     Area.EXTRA: "a folder your policy protects",
     Area.WIRING: "an AI agent's hook settings, which hold Prohori's hook",
+    Area.STARTUP: "which runs by itself at sign-in or when a terminal opens",
 }
 #: Personal folders in the home folder: deleting one is refused, not asked about.
 PERSONAL_FOLDERS = frozenset(
@@ -194,6 +196,8 @@ def _check_for(kind: PathKind, area: Area) -> Check:
         return Check.GUARD_WIRING
     if kind is PathKind.READ:
         return Check.READ_KEYS
+    if area is Area.STARTUP:
+        return Check.PERSISTENCE
     if kind is PathKind.WRITE:
         return Check.WRITE_PROTECTED if area is Area.SYSTEM else Check.WRITE_SENSITIVE
     return Check.DELETE_PROTECTED
