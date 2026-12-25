@@ -133,7 +133,8 @@ def test_look_now_starts_each_look_once(tmp_path: Path) -> None:
     try:
         client = LoopbackClient(core.handle, USER)
         first = client.send("look_now").result
-        assert {row["what"] for row in first} == {"what starts by itself", "the devices"}
+        wanted = {"what starts by itself", "the devices", "the files you named"}
+        assert {row["what"] for row in first} == wanted
         assert all(row["started"] for row in first)
         for runs in core._looks:
             runs.wait(10)
