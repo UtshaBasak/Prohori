@@ -148,6 +148,8 @@ class FakeOS:
         self._events: list[Event] = []
         self._sequence = 0
         self.locked = False
+        #: Names of programs the whole PC waits for: while one is frozen, nothing starts.
+        self.waited_for: set[str] = set()
         boot = self._now - timedelta(hours=1)
         for pid, name, exe, parent, user, signer, protected in _BOOT_PROCESSES:
             self._processes[pid] = ProcessEntry(
@@ -478,6 +480,10 @@ class FakeOS:
     def devices(self) -> list[Device]:
         self._record("devices")
         return [self._devices[k] for k in sorted(self._devices)]
+
+    def starts_programs(self, within: float) -> bool:
+        self._record("starts_programs", within)
+        return not any(p.suspended and p.name in self.waited_for for p in self._processes.values())
 
     def lock_screen(self) -> None:
         self._record("lock_screen")

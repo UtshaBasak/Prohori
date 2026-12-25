@@ -13,11 +13,16 @@
 - **Prohori limits itself** (R5): more than ``breaker_limit`` enforced actions within
   ``breaker_window`` trip the breaker. From then on ``enforce`` decisions become proposals, a
   ``PRH-SELF-001`` alert is raised, and it stays so, across restarts, until the user resets it.
+- **A freeze is tried out at once:** a small program has to start afterwards. If it cannot, the
+  rest of the PC waits for what was frozen; it is let go, and not frozen again.
+- **A signed program that runs as a service** (another antivirus, a backup, a VPN) is never frozen
+  without asking, whatever the policy says.
 - **The journal is only trusted when the audit log checks out.** At start the log is verified;
   if it is broken, the actions it lists are not acted on (not undone, not expired), and
   :attr:`ResponseEngine.journal_problems` says why.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -26,6 +31,8 @@ from typing import Any
 from prohori.endpoint.attribution import ROOT_FIELD, Attribution
 from prohori.endpoint.audit import AuditLog, read_records, verify
 from prohori.endpoint.os import OperatingSystem, OSActionError
+from prohori.endpoint.os.provenance import Signature
+from prohori.endpoint.pathstyle import path_key
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy, Target
 from prohori.endpoint.response.actions import (
@@ -55,6 +62,13 @@ DEFAULT_BREAKER_WINDOW = timedelta(minutes=1)
 BREAKER_RULE = "PRH-SELF-001"
 #: How long an approved proposal's timed action lasts when its playbook is unknown.
 DEFAULT_TTL = timedelta(minutes=15)
+#: Actions that make a program stand still.
+FREEZES = frozenset(
+    {Action.SUSPEND_PROCESS, Action.SUSPEND_PROCESS_TREE, Action.SUSPEND_AGENT_TREE}
+)
+#: Seconds in which a small program has to start and end after a freeze. It takes a tenth of one.
+WELL_WITHIN = 8.0
+STANDS_STILL = "the PC stood still after it, so it was let go again at once"
 
 
 #: How long a question waits. Later the program has mostly ended, and cutting the PC off for
@@ -160,6 +174,7 @@ class ResponseEngine:
         breaker_limit: int = DEFAULT_BREAKER_LIMIT,
         breaker_window: timedelta = DEFAULT_BREAKER_WINDOW,
         attribution: Attribution | None = None,
+        signature: Callable[[str], Signature] | None = None,
     ) -> None:
         if breaker_limit < 1:
             msg = "breaker_limit must be at least 1"
@@ -169,6 +184,9 @@ class ResponseEngine:
         self.context = Context(machine, policy, quarantine_dir, snapshot_dir, own_pids, attribution)
         self.breaker = Breaker(breaker_limit, breaker_window)
         self.proposals: dict[str, Proposal] = {}
+        self.signature = signature
+        #: Programs the PC turned out to wait for, as :func:`path_key` writes them.
+        self.waited_for: set[str] = set()
         #: (action, agent tree) -> (journal id, files the tree had deleted then)
         self._agent_done: dict[tuple[Action, str], tuple[str, int]] = {}
         #: The alert each tree's files were put back for, to put back late deletes too.
@@ -197,7 +215,11 @@ class ResponseEngine:
             if repeat is not None:
                 results.append(Result(action, Status.SKIPPED, "", repeat))
                 continue
-            if decision.outcome is Outcome.ASK or self.breaker.tripped:
+            if (
+                decision.outcome is Outcome.ASK
+                or self.breaker.tripped
+                or (action in FREEZES and self._serves_the_pc(alert))
+            ):
                 results.append(self._propose(alert, action, ttl))
                 continue
             if not self.breaker.admit(self.machine.now()):
@@ -208,6 +230,25 @@ class ResponseEngine:
             self._note_agent_action(alert, action, result, ttl)
             results.append(result)
         return Handled(tuple(results), tuple(raised))
+
+    def _serves_the_pc(self, alert: Alert) -> bool:
+        """Whether the program runs as a service of Windows and somebody vouches for it: another
+        antivirus, a backup, a VPN. Much may wait for one, so the user is asked first."""
+        pid = alert.entities.get("process.pid", "").strip()
+        if self.signature is None or not pid.isdigit():
+            return False
+        try:
+            entry = self.machine.process(int(pid))
+            above = self.machine.process(entry.parent_pid or 0) if entry is not None else None
+            return (
+                entry is not None
+                and above is not None
+                and entry.executable is not None
+                and above.name.casefold() == "services.exe"
+                and self.signature(entry.executable) is Signature.VALID
+            )
+        except (OSError, OSActionError):
+            return False
 
     def _deleted(self, key: str) -> int:
         attribution = self.context.attribution
@@ -343,7 +384,11 @@ class ResponseEngine:
         id_ = f"act-{self.audit.seq + 1}"
         expires = now + ttl if action in TIMED else None
         base = {"id": id_, "action": action.value, "alert": alert.id, "rule": alert.detector_id}
+        program = path_key(alert.entities.get("process.executable", ""))
         try:
+            if action in FREEZES and program in self.waited_for:
+                msg = f"{program} was frozen before, and the PC stood still"
+                raise RefusedError(msg)
             plan = PLANS[action](self.context, alert, id_, now + ttl)
             if (held := self._held_by(plan.undo)) is not None:
                 return Result(
@@ -389,6 +434,9 @@ class ResponseEngine:
         self.actions[id_] = record
         try:
             plan.run()
+            if action in FREEZES and not self.machine.starts_programs(WELL_WITHIN):
+                self.waited_for.add(program)
+                raise OSActionError(STANDS_STILL)
         except Exception as error:
             cleanup = self._clean_up(record)
             self.audit.append(

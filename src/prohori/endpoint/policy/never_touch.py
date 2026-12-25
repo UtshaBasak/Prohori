@@ -50,17 +50,30 @@ NEVER_TOUCH_NAMES: frozenset[str] = frozenset(
     }
 )
 
-#: More of what the whole PC waits for when it stands still, from Windows' own folder only: these
-#: names are easy to copy, and a copy elsewhere is no part of Windows. Sysmon comes first: every
-#: program that starts waits for it, and Prohori itself reads from it. It once stopped a whole PC.
-NEVER_TOUCH_IN_WINDOWS: frozenset[str] = frozenset(
+#: What may be held of the programs in Windows' own folder: those that run what somebody else
+#: wrote, and tools that attackers use for their work. Everything else there is left alone,
+#: whatever it is called: Prohori once froze Sysmon, for which every program that starts waits, and
+#: with it the whole PC. A list of what is vital would always miss something.
+HOLDABLE_IN_WINDOWS: frozenset[str] = frozenset(
     {
-        "sysmon", "sysmon64", "sysmon64a",
-        "wudfhost", "audiodg", "sihost", "ctfmon", "logonui", "userinit", "lsm", "conhost",
-        "spoolsv", "wmiprvse", "trustedinstaller", "tiworker",
+        "powershell", "powershell_ise", "pwsh", "cmd", "wscript", "cscript", "mshta", "rundll32",
+        "regsvr32", "regasm", "regsvcs", "installutil", "msbuild", "csc", "vbc", "jsc", "msiexec",
+        "bitsadmin", "certutil", "certreq", "curl", "ftp", "tar", "expand", "extrac32", "makecab",
+        "wmic", "vssadmin", "wbadmin", "diskshadow", "bcdedit", "wevtutil", "cipher", "fsutil",
+        "esentutl", "ntdsutil", "reg", "regedit", "regini", "schtasks", "at", "sc", "net", "net1",
+        "netsh", "nltest", "psr", "forfiles", "pcalua", "cmstp", "odbcconf", "hh",
+        "infdefaultinstall",
+        "mavinject", "presentationhost", "ieexec", "robocopy", "xcopy", "ssh", "scp", "sftp",
+        "takeown", "icacls", "cacls", "attrib", "taskkill", "print", "replace",
+        "findstr", "notepad",
+        "calc", "dfsvc", "syncappvpublishingserver", "wsl", "bash", "wusa", "dism", "nslookup",
+        "ping", "tracert", "arp", "ipconfig", "whoami", "systeminfo", "tasklist", "cmdkey",
     }
 )  # fmt: skip
-WINDOWS_DIR = re.compile(r"[a-z]:\\windows\\")
+#: Windows' own folder, without the places in it where any program may put files.
+WINDOWS_DIR = re.compile(
+    r"[a-z]:\\windows\\(?!(?:temp|tasks|debug|tracing|system32\\tasks|system32\\spool\\drivers\\color)\\)"
+)
 
 #: What a Linux PC needs to keep running, to show its desktop and to let its user in. On Linux a
 #: program can give itself any name, so these count only for a file in :data:`LINUX_SYSTEM_DIRS`,
@@ -122,10 +135,10 @@ def never_touch_reason(entities: Mapping[str, str]) -> str | None:
             return f"{field} '{value}' is on the built-in never-touch list"
         if (
             field == "process.executable"
-            and process_key(value) in NEVER_TOUCH_IN_WINDOWS
             and WINDOWS_DIR.match(_path_key(value))
+            and process_key(value) not in HOLDABLE_IN_WINDOWS
         ):
-            return f"{field} '{value}' is a part of Windows the whole PC waits for"
+            return f"{field} '{value}' is a part of Windows"
         if field == "process.executable" and _path_key(value).startswith(PROHORI_INSTALL_DIR):
             return f"{field} '{value}' is Prohori itself"
     pid = entities.get("process.pid", "").strip()

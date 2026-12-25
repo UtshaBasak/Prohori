@@ -15,6 +15,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -179,6 +180,35 @@ class LocalOS(ABC):
     @abstractmethod
     def join_command(self, arguments: list[str]) -> str:
         """A command line as one text."""
+
+    # ------------------------------------------------------------------ is the PC well?
+
+    #: Starts, does nothing and ends.
+    nothing_program: tuple[str, ...] = ("/usr/bin/true",)
+
+    def starts_programs(self, within: float) -> bool:
+        # On a thread: while a driver waits for a frozen program, the start itself never returns.
+        done = threading.Event()
+
+        def start() -> None:
+            try:
+                subprocess.run(  # noqa: S603 - a program of the system
+                    self.nothing_program,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    timeout=within,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return
+            except OSError:
+                pass  # it is not there or not allowed: that says nothing about the PC
+            done.set()
+
+        threading.Thread(target=start, name="prohori-is-the-pc-well", daemon=True).start()
+        return done.wait(within)
 
     # ------------------------------------------------------------------ clock and processes
 
