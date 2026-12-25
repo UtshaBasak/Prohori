@@ -80,7 +80,7 @@ Prohori is source-available and free for personal and other non-commercial use
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
 > ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
 > AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.12: proof.
-> Every rule says [how it was tested](docs/RULES.md#how-each-rule-was-tested), everything was tried [as a user gets it](docs/AS_INSTALLED.md), and two rounds of a security review closed more than 60 holes and faults. Rules marked
+> Every rule says [how it was tested](docs/RULES.md#how-each-rule-was-tested), everything was tried [as a user gets it](docs/AS_INSTALLED.md), and three rounds of a security review closed more than 100 holes and faults. Rules marked
 > experimental have not proved themselves on many PCs. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 

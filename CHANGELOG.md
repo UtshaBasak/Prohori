@@ -7,13 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [1.12.0] - 2026-12-25
+## [1.12.0] - 2026-12-26
 
 Proof. Every rule says how it was tested, everything was tried once more the way a user installs it, and the code written since 1.5.0 was reviewed for security holes.
 
 ### Highlights
 
-- **Security fixes: please update.** Two rounds of review found more than 60 holes and faults in the guard for AI agents, the MCP proxy, the service, the audit log and the checks of files and mails. They are repaired, with tests (ADR-0189).
+- **Security fixes: please update.** Three rounds of review found more than 100 holes and faults in the guard for AI agents, the MCP proxy, the service, the audit log and the checks of files and mails. They are repaired, with tests (ADR-0189).
   The worst: a program of any user could stop the Windows service, and undoing an agent's work could write through a link into another folder. **Afterwards print
   `prohori guard hook-config` again and wrap your MCP servers again:** the commands changed.
 - **The service no longer grows in memory.** Every version since 1.3.0 kept each event it had seen, on a busy PC more than 100 MB a day.
