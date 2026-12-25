@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import parseaddr
 from html.parser import HTMLParser
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from prohori.endpoint.content import links
 from prohori.endpoint.content.knownsites import HONEST, KNOWN
@@ -34,6 +34,14 @@ if TYPE_CHECKING:
 
 MAX_CHARACTERS = 2_000_000
 MAX_LINKS = 200
+#: No honest line at the head of a mail is longer, but for a long list of receivers.
+MAX_HEADER = 4000
+#: Stands for the name of an attachment whose lines nobody can read, so that it is still seen.
+UNREADABLE = "an attachment without a readable name"
+_STAND_INS = {
+    "content-type": f'application/octet-stream; name="{UNREADABLE}"',
+    "content-disposition": f'attachment; filename="{UNREADABLE}"',
+}
 _ADDRESS = re.compile(r"(?:https?://|www\.)[^\s<>\"'\u201c\u201d]+", re.IGNORECASE)
 _MARKDOWN = re.compile(r"\[([^\]\n]{1,300})\]\(\s*<?([^\s)>]+)")
 _SITE = re.compile(r"(?:https?://)?((?:[\w-]+\.)+[a-z]{2,24})(?=[/:?#\s]|$)", re.IGNORECASE)
@@ -177,6 +185,29 @@ def check(data: bytes, store: "IntelStore | None" = None) -> MessageReport:
     return report
 
 
+class _Careful(email.policy.EmailPolicy):
+    """Reads the lines at the head of a mail as usual, but not those made to stop the reader:
+    Python needs minutes for a very long one, and gives up at one full of brackets."""
+
+    def header_fetch_parse(self, name: str, value: str) -> Any:  # noqa: ANN401 - as in Python
+        stand_in = _STAND_INS.get(name.lower())
+        if stand_in is not None and len(value) > MAX_HEADER:
+            return super().header_fetch_parse(name, stand_in)  # its name may stand at the end
+        value = str(value)[:MAX_HEADER]
+        try:
+            return super().header_fetch_parse(name, value)
+        except (RecursionError, ValueError, IndexError, AttributeError, TypeError):
+            if stand_in is not None:
+                return super().header_fetch_parse(name, stand_in)
+            return super().header_fetch_parse("Subject", value)
+
+
+def read_mail(data: bytes) -> EmailMessage | None:
+    """A saved mail, whatever its author did to its lines."""
+    message = email.message_from_bytes(data, policy=_Careful())
+    return message if isinstance(message, EmailMessage) else None
+
+
 def _mail(data: bytes) -> EmailMessage | None:
     """The message, when the data is a saved e-mail."""
     start = data[:4096].decode("latin-1").lstrip("\ufeff\u00ef\u00bb\u00bf\r\n")
@@ -185,8 +216,7 @@ def _mail(data: bytes) -> EmailMessage | None:
         return None
     if not re.match(r"[\w-]+:|From ", start):
         return None
-    message = email.message_from_bytes(data[: 4 * MAX_CHARACTERS], policy=email.policy.default)
-    return message if isinstance(message, EmailMessage) else None
+    return read_mail(data[: 4 * MAX_CHARACTERS])
 
 
 def _bodies(mail: EmailMessage) -> Iterator[str]:
