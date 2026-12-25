@@ -665,11 +665,14 @@ class Fixer:
         for change in reversed(action.changes):
             setting = _setting_of(change)
             try:
-                now = self.hardener.read(setting)
-                if not setting.matches(now) and not _same(setting, now, change.get("previous")):
+                now, previous = self.hardener.read(setting), change.get("previous")
+                if setting.kind is Kind.FILTERED_DNS:  # each adapter by itself
+                    previous = filtered_dns.still_ours(now, previous)
+                if not _still_ours(setting, now, previous):
                     newer.append(str(change.get("label") or setting.target))
                     continue  # somebody set it since; what was there before Prohori is older
-                self.hardener.write(setting, change.get("previous"))
+                change = {**change, "previous": previous}
+                self.hardener.write(setting, previous)
                 now = self.hardener.read(setting)
                 if not _same(setting, now, change.get("previous")):
                     failed.append(str(change.get("label") or setting.target))
@@ -684,6 +687,15 @@ class Fixer:
             detail += f"; changed by somebody since and left alone: {', '.join(newer)}"
         self._write({"phase": "undone", "action": action.id, "detail": detail})
         return Result(fix.id, Outcome.UNDONE, detail, action.id, fix.restart)
+
+
+def _still_ours(setting: Setting, now: Any, previous: Any) -> bool:  # noqa: ANN401
+    """Whether the undo may write: the setting is as Prohori left it, or as it was before."""
+    if setting.kind is Kind.FILTERED_DNS:
+        return bool(previous)
+    if setting.kind is Kind.LOG_SIZE:  # a larger log fits as well, but somebody else made it so
+        return bool(now in (setting.desired, previous))
+    return setting.matches(now) or _same(setting, now, previous)
 
 
 def _same(setting: Setting, now: Any, previous: Any) -> bool:  # noqa: ANN401

@@ -178,10 +178,8 @@ def _climb(
 
 
 def _spared(process: ProcessEntry) -> bool:
-    """The desktop, a browser, an editor and what is never touched: a tree ends there."""
-    program = process.executable or process.name
     named = {"process.name": process.name, "process.executable": process.executable or ""}
-    return is_starter(program) or never_touch_reason(named) is not None
+    return never_touch_reason(named) is not None
 
 
 def tree_of(
@@ -200,9 +198,13 @@ def tree_of(
             continue
         seen.add(process.pid)
         if process.ref != entry.ref:
-            if _spared(process):
-                continue  # what the user started from the desktop is no part of the work
-            found.append(process)
+            program = process.executable or process.name
+            # What the user started from the desktop is no part of the work. The console host only
+            # draws the window of its parent: it is no desktop, and the walk goes on behind it.
+            if is_starter(program) and basename(program).casefold() != "conhost.exe":
+                continue
+            if not _spared(process):  # a part of Windows is left alone, but not a way out
+                found.append(process)
         # A number is given out again: a "child" that is older than its parent is none.
         waiting += [
             p for p in children.get(process.pid, []) if p.ref.started >= process.ref.started
@@ -555,9 +557,10 @@ def plan_suspend_agent_tree(ctx: Context, alert: Alert, id_: str, _expires: date
 
 def frozen_refs(ctx: Context, undo: dict[str, Any]) -> list[dict[str, Any]]:
     """The processes a tree freeze holds, as its undo names them."""
-    items = list(undo["processes"])
+    items = list(undo.get("processes", ()))
     if "list" in undo:
-        with contextlib.suppress(PathError):  # it stopped before the others were looked for
+        # It stopped before the others were looked for, or the file is damaged: go on with the rest.
+        with contextlib.suppress(PathError, ValueError, KeyError, TypeError):
             items += json.loads(ctx.machine.read_text(str(undo["list"])))["processes"]
     return items
 

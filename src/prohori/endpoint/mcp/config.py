@@ -111,6 +111,8 @@ def wrap_file(
         backup = path.with_name(f"{path.name}.prohori-backup-{stamp}")
         shutil.copy2(path, backup)
         temp = path.with_name(f".{path.name}.prohori-tmp")
+        temp.touch(mode=0o600)  # it may hold keys: never open to others, not even for a moment
+        shutil.copymode(path, temp)
         temp.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         moving.replace(temp, path)
     return changes, backup

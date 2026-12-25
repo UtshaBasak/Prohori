@@ -226,6 +226,10 @@ class LocalOS(ABC):
         except (self.ps.AccessDenied, self.ps.ZombieProcess, OSError):
             return otherwise
 
+    def full_name(self, path: str) -> str:
+        """``path`` as the alerts write it. Windows has two names for many folders."""
+        return path
+
     def _entry(self, proc: Any) -> ProcessEntry | None:  # noqa: ANN401
         ps = self.ps
         try:
@@ -234,7 +238,7 @@ class LocalOS(ABC):
                 name = proc.name()
                 # One fact the system does not tell leaves that fact out, never the process: one
                 # that is missing from the list is not frozen with its tree.
-                exe = self._told(proc.exe, "") or None
+                exe = self.full_name(self._told(proc.exe, "")) or None
                 command = self._told(proc.cmdline, [])
                 user = self._told(proc.username, None)
                 nice = self._told(proc.nice, None)
@@ -267,7 +271,7 @@ class LocalOS(ABC):
             started = datetime.fromtimestamp(info["create_time"], UTC)
             seconds = (times.user + times.system) / (os.cpu_count() or 1)
             ref = ProcessRef(info["pid"], started)
-            name, path = info.get("name") or "", info.get("exe") or None
+            name, path = info.get("name") or "", self.full_name(info.get("exe") or "") or None
             found.append(ResourceUse(ref, name, path, seconds, int(memory.rss)))
         return found
 

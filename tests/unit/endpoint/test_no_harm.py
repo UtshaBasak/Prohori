@@ -80,7 +80,7 @@ def rig(tmp_path: Path) -> Iterator[Rig]:
     made.log.close()
 
 
-@pytest.mark.parametrize("rule", ["PRH-EXEC-006", "PRH-RANSOM-002", "PRH-RANSOM-003"])
+@pytest.mark.parametrize("rule", ["PRH-EXEC-006", "PRH-RANSOM-002", "PRH-RANSOM-005"])
 def test_a_freeze_that_stops_the_pc_is_taken_back_and_not_repeated(rig: Rig, rule: str) -> None:
     process = rig.machine.start_process(WATCHER)
     rig.machine.waited_for = {process.name}
@@ -88,8 +88,7 @@ def test_a_freeze_that_stops_the_pc_is_taken_back_and_not_repeated(rig: Rig, rul
     assert (results[0].status, results[0].detail) == (Status.FAILED, STANDS_STILL)
     assert rig.frozen() == []
     again = rig.alert(process, rule).results
-    assert again[0].status is Status.REFUSED
-    assert "stood still" in again[0].detail
+    assert again[0].status is Status.PROPOSED  # the user is asked from then on
     assert rig.frozen() == []
 
 
@@ -287,3 +286,54 @@ def test_the_log_opens_although_its_last_line_is_damaged(tmp_path: Path) -> None
 def test_nothing_of_macos_own_is_touched(path: str) -> None:
     assert never_touch_reason({"process.executable": path}) is not None
     assert never_touch_reason({"process.executable": "/Users/me/launchd"}) is None
+
+
+def test_a_failed_trial_makes_no_interpreter_untouchable(rig: Rig) -> None:
+    shell = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+    first = rig.machine.start_process(shell)
+    rig.machine.waited_for = {first.name}  # the PC was busy
+    assert rig.alert(first).results[0].status is Status.FAILED
+    rig.machine.waited_for = set()
+    assert rig.alert(rig.machine.start_process(shell)).results[0].status is Status.DONE
+
+
+def test_a_renamed_interpreter_is_still_one(rig: Rig) -> None:
+    path = r"C:\Users\me\helper.exe"
+    rig.signatures[path] = Signature.VALID
+    rig.machine.makers_names[path.lower()] = ("python.exe",)
+    assert rig.alert(rig.machine.start_process(path)).results[0].status is Status.DONE
+
+
+def test_a_part_of_windows_is_no_way_out_of_a_tree(rig: Rig) -> None:
+    parent = rig.machine.start_process(r"C:\Users\me\a.exe")
+    host = rig.machine.start_process(r"C:\Windows\System32\conhost.exe", parent=parent.pid)
+    rig.machine.start_process(r"C:\Users\me\b.exe", parent=host.pid)
+    rig.alert(parent, "PRH-RANSOM-002")
+    assert rig.frozen() == ["a.exe", "b.exe"]
+
+
+def test_an_undo_is_remembered_for_blocks_and_for_the_whole_tree(rig: Rig) -> None:
+    client = rig.machine.start_process(r"C:\Tools\ftp-client.exe")
+    blocked = rig.alert(client, "PRH-SPREAD-002").results[0]
+    assert rig.engine.undo(blocked.id).ok
+    assert rig.alert(client, "PRH-SPREAD-002").results[0].status is Status.PROPOSED
+    parent = rig.machine.start_process(r"C:\Users\me\a.exe")
+    child = rig.machine.start_process(r"C:\Users\me\b.exe", parent=parent.pid)
+    tree = rig.alert(parent, "PRH-RANSOM-002").results[0]
+    assert rig.engine.undo(tree.id).ok
+    assert rig.alert(child, "PRH-RANSOM-002").results[0].status is Status.PROPOSED
+
+
+def test_a_damaged_list_does_not_keep_the_head_of_a_tree(rig: Rig) -> None:
+    parent = rig.machine.start_process(r"C:\Users\me\a.exe")
+    done = rig.alert(parent, "PRH-RANSOM-002").results[0]
+    undo = rig.engine.actions[done.id].undo
+    assert undo is not None
+    rig.machine.write_text(str(undo["list"]), "{broken")
+    assert rig.engine.undo(done.id).ok
+    assert rig.frozen() == []
+
+
+def test_a_name_on_another_computer_protects_nobody() -> None:
+    path = r"\\server\share\svchost.exe"
+    assert never_touch_reason({"process.name": "svchost.exe", "process.executable": path}) is None

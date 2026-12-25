@@ -51,6 +51,7 @@ from prohori.endpoint.checkup.collect import windows_version as version_from
 from prohori.endpoint.checkup.fixes import CHANGE_MARK, READ_MARKS, Kind, Setting
 from prohori.endpoint.checkup.folders import valid_folder
 from prohori.endpoint.checkup.model import WindowsVersion
+from prohori.endpoint.pwsh import quoted
 
 #: Set by the tests' autouse fixture: no unit test may change this PC's settings (R8).
 HARDEN_BLOCKED = False
@@ -339,8 +340,7 @@ class WindowsHardener:
             msg = f"not a folder Prohori protects: {folder!r}"
             raise HardenError(msg)
         verb = "Add" if value is True else "Remove"
-        quoted = "'" + folder.replace("'", "''") + "'"
-        _powershell(f"{verb}-MpPreference -ControlledFolderAccessProtectedFolders {quoted}")
+        _powershell(f"{verb}-MpPreference -ControlledFolderAccessProtectedFolders {quoted(folder)}")
 
     def _asr_read(self, rule: str) -> int | None:
         out = _powershell(

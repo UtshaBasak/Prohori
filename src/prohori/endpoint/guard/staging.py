@@ -51,6 +51,7 @@ from prohori.endpoint.guard.paths import (
     unescape,
 )
 from prohori.endpoint.guard.shell import Shell, parse
+from prohori.endpoint.pwsh import quoted
 
 FORMAT = "prohori.guard-staging/1"
 #: Folders tools rebuild on their own; their files do not count towards bulk deletes.
@@ -237,7 +238,7 @@ def command_for(plan_: Plan, shell: Shell, python: str, session: str) -> str:
         words.append("-r")
     words += ["--session", session, *plan_.paths]
     if shell is Shell.POWERSHELL:
-        return "& " + " ".join("'" + w.replace("'", "''") + "'" for w in words)
+        return "& " + " ".join(map(quoted, words))
     return " ".join("'" + w.replace("\\", "/").replace("'", "'\\''") + "'" for w in words)
 
 

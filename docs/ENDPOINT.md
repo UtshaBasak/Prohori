@@ -295,7 +295,7 @@ several-signs: Several different signs of an attack belong together
 
 - **Begin with `watch`,** look at `prohori story list` and `prohori summary` for some days, then go up. The three differ in their modes only, so you see
   beforehand what `protect` would have done.
-- **`protect` can stop an honest program,** most likely a downloaded one without a signature, an administrator's own scripts, or a clean-up that deletes a hundred documents or pictures in one go. It stands still until
+- **`protect` can stop an honest program,** most likely a downloaded one without a signature, or an administrator's own scripts. About a clean-up that deletes a hundred documents in one go it asks. A held program stands still until
   `prohori respond undo ID`; the [window](#messages-on-your-screen) says so. An `allow` entry keeps it from happening again.
 - **The policy before it is kept** beside it as `policy.before-<time>.yml`. A policy you wrote by hand is only put aside with `--replace`. If you add folders,
   exceptions or limits to a level, it stays that level.

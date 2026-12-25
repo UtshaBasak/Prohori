@@ -22,6 +22,8 @@ import re
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
+from prohori.endpoint.pwsh import DASHES, DOUBLE, SINGLE
+
 #: Longer lines are not read; the guard asks about them.
 MAX_LENGTH = 64 * 1024
 #: Commands read in one line; the guard asks about what comes after. Agents go on without a hook
@@ -347,6 +349,26 @@ _HEREDOC = re.compile(r"<<(?P<dash>-?)[ \t]*(?P<q>['\"]?)\\?(?P<word>[A-Za-z_][\
 _MAX_HEREDOCS = 50
 
 
+_PS_SINGLE = re.compile(f"[{SINGLE}]")
+
+
+def _after_ps_quote(text: str, i: int, same: str) -> int:
+    """Past PowerShell's quoted text that starts at ``i``: any quote of its kind ends it, two
+    of them stand for one, and in double quotes a backtick takes the next letter's meaning away."""
+    i += 1
+    while i < len(text):
+        if text[i] == "`" and same == DOUBLE:
+            i += 2
+        elif text[i] in same:
+            if text[i + 1 : i + 2] and text[i + 1] in same:
+                i += 2
+                continue
+            return i + 1
+        else:
+            i += 1
+    raise _UnreadableError("an unclosed quote")
+
+
 def _closing(text: str, start: int, opening: str, closing: str, escape: str) -> int:
     """The index of the bracket that closes the one at ``start``, skipping quoted text and, in
     bash, the bodies of here-documents (an apostrophe there opens no quote)."""
@@ -368,6 +390,9 @@ def _closing(text: str, start: int, opening: str, closing: str, escape: str) -> 
                 documents.append(found)
                 looked += 1
             i += 3 if text.startswith("<<<", i) else 2
+            continue
+        if escape == "`" and c in SINGLE + DOUBLE:
+            i = _after_ps_quote(text, i, SINGLE if c in SINGLE else DOUBLE)
             continue
         if c in "'\"":
             end = text.find(c, i + 1)
@@ -638,16 +663,19 @@ class _PowerShell:
                 if nxt and nxt not in "\r\n":
                     b.add(nxt, quoted=True)
                 i += 3 if text.startswith("\r\n", i + 1) else 2
-            elif c == "'":
+            elif c in SINGLE:
                 i = self._single(i + 1)
-            elif c == '"':
+            elif c in DOUBLE:
                 i = self._double(i + 1)
-            elif c == "@" and nxt in ("'", '"') and text[i + 2 : i + 3] in ("\n", "\r"):
-                end = text.find("\n" + nxt + "@", i + 2)
-                if end < 0:
+            elif (
+                c == "@" and nxt and nxt in SINGLE + DOUBLE and text[i + 2 : i + 3] in ("\n", "\r")
+            ):
+                same = SINGLE if nxt in SINGLE else DOUBLE
+                found = re.compile(f"\n[{same}]@").search(text, i + 2)
+                if found is None:
                     raise _UnreadableError("an unclosed here-string")
-                b.add(text[i + 3 : end].lstrip("\n"), quoted=True)
-                i = end + 3
+                b.add(text[i + 3 : found.start()].lstrip("\n"), quoted=True)
+                i = found.end()
             elif c == "<" and nxt == "#":
                 end = text.find("#>", i + 2)
                 if end < 0:
@@ -693,7 +721,8 @@ class _PowerShell:
                 b.words.extend(rest.split())
                 i = n if end < 0 else end
             else:
-                b.add(c)
+                # A long dash before a parameter is a dash; in a name it stays what it is.
+                b.add("-" if c in DASHES and b.word is None else c)
                 i += 1
         return b.result()
 
@@ -711,12 +740,14 @@ class _PowerShell:
     def _single(self, i: int) -> int:
         text, parts = self.text, []
         while True:
-            end = text.find("'", i)
-            if end < 0:
+            quote = _PS_SINGLE.search(text, i)
+            if quote is None:
                 raise _UnreadableError("an unclosed quote")
+            end = quote.start()
             parts.append(text[i:end])
-            if text[end + 1 : end + 2] == "'":
-                parts.append("'")
+            after = text[end + 1 : end + 2]
+            if after and after in SINGLE:
+                parts.append(after)
                 i = end + 2
                 continue
             self.b.add("".join(parts), quoted=True)
@@ -727,9 +758,10 @@ class _PowerShell:
         b.add("")
         while i < len(text):
             c = text[i]
-            if c == '"':
-                if text[i + 1 : i + 2] == '"':
-                    b.add('"', quoted=True)
+            if c in DOUBLE:
+                after = text[i + 1 : i + 2]
+                if after and after in DOUBLE:
+                    b.add(after, quoted=True)
                     i += 2
                     continue
                 return i + 1

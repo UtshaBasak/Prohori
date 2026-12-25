@@ -37,6 +37,7 @@ from enum import StrEnum
 from typing import Any
 
 from prohori.endpoint.guard.model import Verdict
+from prohori.endpoint.pwsh import quoted
 
 #: The agent versions whose documentation and source the adapters were written against.
 CHECKED = {
@@ -465,8 +466,7 @@ def hook_command(python: str, agent: Agent, windows: bool) -> str:
     through PowerShell, where a quoted path only runs after the ``&`` call operator; elsewhere
     through ``sh``."""
     if windows:
-        quoted = "'" + python.replace("'", "''") + "'"
-        return f"& {quoted} -P -m {HOOK_MODULE} --agent {agent.value}"
+        return f"& {quoted(python)} -P -m {HOOK_MODULE} --agent {agent.value}"
     return f"{shlex.quote(python)} -P -m {HOOK_MODULE} --agent {agent.value}"
 
 
@@ -510,7 +510,6 @@ def cline_script(python: str, windows: bool) -> str:
     stop = json.dumps({"cancel": True, "errorMessage": message})
     run = f"-P -m {HOOK_MODULE} --agent cline"
     if windows:
-        quoted = "'" + python.replace("'", "''") + "'"
         return "\n".join(
             [
                 "# Prohori guard for Cline (prohori guard hook-config --agent cline)",
@@ -520,7 +519,7 @@ def cline_script(python: str, windows: bool) -> str:
                 "$OutputEncoding = $utf8",
                 "$payload = [Console]::In.ReadToEnd()",
                 "$out = $null",
-                f"try {{ $out = $payload | & {quoted} {run} }} catch {{ }}",
+                f"try {{ $out = $payload | & {quoted(python)} {run} }} catch {{ }}",
                 f"if ($out) {{ $out }} else {{ '{stop}' }}",
                 "",
             ]

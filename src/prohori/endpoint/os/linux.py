@@ -465,7 +465,7 @@ class LinuxOS(LocalOS):
     def _listed(self) -> list[tuple[FirewallRule, list[tuple[str, int]]]]:
         try:
             text = self._nft("list", "table", FAMILY, TABLE)
-        except PathError:  # no table: Prohori has no rules
+        except (PathError, FileNotFoundError):  # no table or no nft: Prohori has no rules
             return []
         return parse_rules(json.loads(text)) if text.strip() else []
 
