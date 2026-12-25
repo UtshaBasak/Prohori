@@ -7,6 +7,7 @@ import json
 import os
 import struct
 import sys
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from prohori.endpoint.sensors import linux_files as f
 from prohori.endpoint.sensors.hub import ChannelState, SubscribeError
 from prohori.endpoint.sensors.linux import LinuxEventParser
 from prohori.endpoint.sensors.poller import ProcessInfo
+from prohori.endpoint.service import decoywatch
 from prohori.endpoint.service import linux as service
 from prohori.endpoint.service.decoywatch import DecoyWatch
 from prohori.endpoint.service.scramblewatch import SOME, Look, ScrambleWatch
@@ -284,6 +286,28 @@ def test_the_service_knows_the_decoys_of_everybody(tmp_path: Path) -> None:
     assert home_of(tmp_path / "amina").folders[DOCUMENTS].name == "Documents"
 
 
+def test_each_goes_away_under_a_name_the_service_knows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "Documents").mkdir()
+    lures = decoys.lures(tmp_path)
+    decoys.place_lures(lures)
+    decoys.place(tmp_path)
+    gone: list[str] = []
+    unlink = Path.unlink
+
+    def note(self: Path, missing_ok: bool = False) -> None:
+        gone.append(self.name)
+        unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", note)
+    decoys.remove(tmp_path)
+    decoys.remove_lures(lures)
+    named = [name for name in gone if name != decoys.HIDDEN_NAMES]
+    assert len(named) == 4
+    assert all(decoywatch._DRAFT.fullmatch(name) for name in named), named
+
+
 @posix_only
 def test_file_managers_leave_them_out(tmp_path: Path) -> None:
     notes = tmp_path / ".hidden"
@@ -328,12 +352,6 @@ def test_taking_decoys_away_is_no_alarm() -> None:
 # ---------------------------------------------------------------------- the shield
 
 
-class Lock:
-    def __enter__(self) -> None: ...
-
-    def __exit__(self, *_: object) -> None: ...
-
-
 @pytest.fixture
 def looked() -> list[list[str]]:
     return []
@@ -358,7 +376,7 @@ def test_written_over_and_renamed_documents_count(
         looked.append(list(folders))
         return Look(10, 9, "/home/amina/Documents/a.locked")
 
-    watch = ScrambleWatch(fed.extend, Lock(), lambda: T0, look)
+    watch = ScrambleWatch(fed.extend, threading.Lock(), lambda: T0, look)
     watch.observe(
         [changed(action, f"/home/amina/Documents/{n}.docx", **extra) for n in range(SOME)]
     )
@@ -375,7 +393,7 @@ def test_a_dozen_edits_a_minute_apart_do_not(looked: list[list[str]]) -> None:
         looked.append([])
         return Look()
 
-    watch = ScrambleWatch(lambda _e: None, Lock(), lambda: T0, look)
+    watch = ScrambleWatch(lambda _e: None, threading.Lock(), lambda: T0, look)
     for n in range(SOME * 2):
         event = changed("file.modified", f"/home/amina/{n}.docx")
         watch.observe([event.model_copy(update={"timestamp": T0 + timedelta(seconds=30 * n)})])

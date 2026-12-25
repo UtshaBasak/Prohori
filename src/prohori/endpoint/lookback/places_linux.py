@@ -44,7 +44,7 @@ _FULL = frozenset({"sudo", "wheel", "admin", "root", "docker", "lxd", "disk"})
 _PACKAGE_UNITS = "usr/lib/systemd/system"
 _UNITS = ("etc/systemd/system", "usr/local/lib/systemd/system", _PACKAGE_UNITS)
 #: Where units of the system lie: a link that leads there is an alias.
-_OWN_UNITS = re.compile(r"(?:/usr)?/lib/systemd/|/etc/systemd/|/usr/local/lib/systemd/|/dev/null$")
+_OWN_UNITS = re.compile(r"(?:(?:/usr|/usr/local)?/lib/systemd/|/etc/systemd/|/dev/null$)")
 _TABLES = ("etc/crontab", "etc/anacrontab")
 _TABLE_FOLDERS = ("etc/cron.d", "var/spool/cron/crontabs", "var/spool/cron")
 #: Folders whose scripts root runs by itself, and single ones.
@@ -77,12 +77,16 @@ _RISKY = re.compile(
     r"|\bn(?:c|cat|etcat)\b[^#\n]{0,80}\s-(?:e|c)\s|\bsocat\b[^#\n]{0,120}\bexec:"
     r"|\b(?:python[\d.]*|perl|ruby|php)\s+-(?:c|e|r)\b[^#\n]{0,300}(?:socket|b64decode|fsockopen|exec\()"
     r"|\bLD_PRELOAD\s*=|\balias\s+(?:sudo|su|ssh|passwd)\s*="
-    r"|(?:^|[;&|]\s*|\b(?:ba|z|da)?sh\s+|\b(?:exec|source|sudo|nohup|setsid|python[\d.]*|perl)\s+"
-    r"|^\.\s+)(?:/tmp|/var/tmp|/dev/shm|/run/shm)/[\w./-]+",
+    r"|(?:[;&|]\s*|\b(?:ba|z|da)?sh\s+|\b(?:exec|source|sudo|nohup|setsid|python[\d.]*|perl)\s+)"
+    r"(?:/tmp|/var/tmp|/dev/shm|/run/shm)/[\w./-]+",
     re.IGNORECASE,
 )
+#: A line that begins with a program or script in such a folder.
+_BEGINS_THERE = re.compile(r"(?:\.\s+)?(?:/tmp|/var/tmp|/dev/shm|/run/shm)/[\w./-]+")
+_KEY_KIND = re.compile(r"(?:sk-)?(?:ssh|ecdsa)-[\w@.-]+")
 _OPTIONS = re.compile(r"^[@+!:|-]+")
-_JOB = re.compile(r"^(?:@\w+|(?:[\w*/,\-]+\s+){5})\s*(.+)$")
+#: When a job of cron runs: ``@daily``, or five fields.
+_TIMES = re.compile(r"[\w*/,\-]+")
 
 
 @dataclass
@@ -235,7 +239,7 @@ def oddity(tree: Tree) -> Callable[[Autostart], Oddity | None]:
 
 
 def _risky(line: str) -> bool:
-    return _RISKY.search(line) is not None
+    return _RISKY.search(line) is not None or _BEGINS_THERE.match(line) is not None
 
 
 def program_of(command: str) -> str:
@@ -325,10 +329,9 @@ def _cron(tree: Tree) -> Iterator[Autostart]:
             continue
         whose = path.rpartition("/")[2] if "/spool/" in path else ""
         for line in _lines(tree.text(path) or ""):
-            job = _JOB.match(line)
-            if job is None:
+            when, command = _job(line)
+            if not command:
                 continue  # a variable
-            command = job.group(1)
             if not whose:  # these tables name the user before the command
                 command = command.partition(" ")[2] or command
             if tree.packaged(path) and not _risky(command):
@@ -336,11 +339,22 @@ def _cron(tree: Tree) -> Iterator[Autostart]:
             # A table of an ordinary user runs with that user's rights only.
             yield Autostart(
                 Place.CRON,
-                f"{whose or path}: {line[: len(line) - len(job.group(1))].strip()}",
+                f"{whose or path}: {when}",
                 command.strip(),
                 item_line(path, line),
                 trigger=whose if whose not in ("", "root") else "",
             )
+
+
+def _job(line: str) -> tuple[str, str]:
+    """When a line of cron's table runs, and what; empty for a line that is no job."""
+    fields = 1 if line.startswith("@") else 5
+    words = line.split(None, fields)
+    times = words[:fields]
+    known = line.startswith("@") or all(_TIMES.fullmatch(word) for word in times)
+    if len(words) <= fields or not known:
+        return "", ""
+    return " ".join(times), words[fields]
 
 
 def _odd_lines(text: str) -> list[str]:
@@ -400,11 +414,12 @@ def _of_a_person(tree: Tree, account: Account) -> Iterable[Autostart]:
 
 def _key_name(line: str) -> str:
     """The kind and the comment of a key, never the key: ``ssh-ed25519 AAAA... me@pc``."""
-    found = re.search(r"\b((?:sk-)?(?:ssh|ecdsa)-[\w@.-]+)\s+(\S+)\s*(.*)$", line)
-    if found is None:
+    words = line.split()
+    at = next((n for n, word in enumerate(words) if _KEY_KIND.fullmatch(word)), None)
+    if at is None or at + 1 >= len(words):
         return "a key"
-    mark = hashlib.sha256(found.group(2).encode()).hexdigest()[:8]
-    return f"{found.group(1)} {mark} {found.group(3)[:80]}".strip()
+    mark = hashlib.sha256(words[at + 1].encode()).hexdigest()[:8]
+    return f"{words[at]} {mark} {' '.join(words[at + 2 :])[:80]}".strip()
 
 
 def _administrators(tree: Tree) -> list[Autostart]:
