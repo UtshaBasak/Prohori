@@ -28,7 +28,7 @@ and in the links at the top of each dashboard.
 
 ## Overview
 
-![Overview dashboard: events, alerts and incidents over a week of simulated attacks](images/dashboard-overview.png)
+![Overview dashboard: events, alerts and incidents over two weeks of simulated attacks](images/dashboard-overview.png)
 
 What the pipeline saw in the selected time range:
 
@@ -41,8 +41,9 @@ What the pipeline saw in the selected time range:
 
 These panels read the warehouse's raw tables (`raw.events`, `raw.alerts`, `raw.incidents`), so
 they fill as soon as the sink stores rows. Event panels use the event's own time; alert and
-incident panels use the time of their first or last alert. The screenshot shows the eight
-simulator scenarios replayed one day apart.
+incident panels use the time of their first or last alert. The picture shows all simulated
+attacks replayed one day apart; GitHub's machine takes the pictures on this page when it tests the
+stack (`tests/integration/test_airflow_stack.py`).
 
 ## Detection quality
 
