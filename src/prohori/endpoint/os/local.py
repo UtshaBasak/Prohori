@@ -184,22 +184,26 @@ class LocalOS(ABC):
     def now(self) -> datetime:
         return datetime.now(UTC)
 
+    def _told(self, ask: Callable[[], Any], otherwise: Any) -> Any:  # noqa: ANN401
+        """One fact about a process, or ``otherwise`` when the system refuses it."""
+        try:
+            return ask()
+        except (self.ps.AccessDenied, self.ps.ZombieProcess, OSError):
+            return otherwise
+
     def _entry(self, proc: Any) -> ProcessEntry | None:  # noqa: ANN401
         ps = self.ps
         try:
             with proc.oneshot():
                 started = datetime.fromtimestamp(proc.create_time(), UTC)
                 name = proc.name()
-                try:
-                    exe = proc.exe() or None
-                except (ps.AccessDenied, ps.ZombieProcess):
-                    exe = None
-                try:
-                    command = proc.cmdline()
-                    user = proc.username()
-                    priority = self.priority_from(proc.nice())
-                except (ps.AccessDenied, ps.ZombieProcess):
-                    command, user, priority = [], None, Priority.NORMAL
+                # One fact the system does not tell leaves that fact out, never the process: one
+                # that is missing from the list is not frozen with its tree.
+                exe = self._told(proc.exe, "") or None
+                command = self._told(proc.cmdline, [])
+                user = self._told(proc.username, None)
+                nice = self._told(proc.nice, None)
+                priority = Priority.NORMAL if nice is None else self.priority_from(nice)
                 return ProcessEntry(
                     ref=ProcessRef(proc.pid, started),
                     name=name,
@@ -207,7 +211,7 @@ class LocalOS(ABC):
                     command_line=self.join_command(command) if command else None,
                     parent_pid=proc.ppid(),
                     user=user,
-                    suspended=proc.status() == ps.STATUS_STOPPED,
+                    suspended=self._told(proc.status, "") == ps.STATUS_STOPPED,
                     priority=priority,
                 )
         except (ps.NoSuchProcess, ps.AccessDenied, ps.ZombieProcess, OSError):

@@ -717,3 +717,18 @@ def test_a_rule_removed_while_the_list_is_read(gone: bool) -> None:
     rules = json.loads(done.stdout)
     assert [r["name"] for r in rules] == ["a", "c"]
     assert rules[0]["remote"] == "192.0.2.1,192.0.2.2"
+
+
+@pytest.mark.parametrize("fact", ["exe", "cmdline", "username", "nice", "status"])
+def test_one_refused_fact_does_not_hide_a_process(
+    fact: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One that is missing from the list would not be frozen with its tree."""
+    ps = FakePs()
+    ps.table[42] = FakeProc(ps, 42, 1_700_000_000.0)
+
+    def refuse(_self: FakeProc, _value: object = None) -> None:
+        raise OSError(299, "only a part was read")
+
+    monkeypatch.setattr(FakeProc, fact, refuse)
+    assert [p.pid for p in _machine(processes=ps).processes()] == [42]

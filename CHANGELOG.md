@@ -39,6 +39,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A program could escape being frozen with its tree** when the system refused one fact about it, such as its command line: it was missing from the list altogether. Now only that fact is.
 - **Fedora: updates that are only fetched no longer count as automatic updates.** That is what Fedora's own settings do; `prohori checkup` says so now, and names today's timers.
 - **On Linux and macOS a settings file that only you may read could be read by others** after Prohori had written it. It keeps its rights now.
 
