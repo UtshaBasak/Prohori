@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""Coverage-guided fuzzing of every line parser with Atheris (Linux only).
+"""Coverage-guided fuzzing of every line parser, and of whole CloudTrail files, with Atheris
+(Linux only).
 
 Run: uv run --with atheris python fuzz/fuzz_parsers.py -max_total_time=60
 
@@ -35,6 +36,7 @@ with atheris.instrument_imports():
         ZeekConnParser,
         read_lines,
     )
+    from prohori.parsers.cloudtrail_file import JsonRecordLines
 
 _MAPPING = FieldMapping.model_validate(
     {
@@ -63,10 +65,33 @@ _PARSERS: list[LineParser] = [
 ]
 
 
+class _NoDigest:
+    """Stands for the hash that is taken of a file while it is read."""
+
+    count = 0
+
+    def hexdigest(self) -> str:
+        return ""
+
+    def drain(self) -> None:
+        return None
+
+
+def _records(data: bytes, *, array: bool) -> None:
+    """A CloudTrail file as stored: every record it gives is one line of JSON."""
+    lines = JsonRecordLines(io.BytesIO(data), _NoDigest(), array=array)
+    for _ in CloudTrailParser().parse(read_lines(lines, max_length=2048), stats=ParseStats()):
+        pass
+
+
 def test_one_input(data: bytes) -> None:
     if not data:
         return
-    parser = _PARSERS[data[0] % len(_PARSERS)]
+    chosen = data[0] % (len(_PARSERS) + 2)
+    if chosen >= len(_PARSERS):
+        _records(data[1:], array=chosen == len(_PARSERS))
+        return
+    parser = _PARSERS[chosen]
     stats = ParseStats()
     for _ in parser.parse(read_lines(io.BytesIO(data[1:]), max_length=2048), stats=stats):
         pass

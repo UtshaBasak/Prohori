@@ -37,10 +37,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - the service: files in users' folders are opened first and looked at by their handle, folders are held while a file is moved, a user can neither stop it nor blame another program nor keep root out;
   - checks of files, mails and links: what was not looked at is told, and one damaged or endless file no longer ends the check of the others.
 - **The whole tree is frozen** although Windows refuses to tell a parent's path for a moment; it is looked at again until nothing new shows.
+- **A second look at the service** (what the review had left out), each fault with a test:
+  - a program of any user that held the audit log's files open could stop the Windows service and keep it from starting; a long story could do the same. Nothing of that kind ends it now: each part of
+    the service fails by itself, is noted, and `prohori service status -f json` names it under `failures`. Windows also starts the service again after an error, not only after a crash;
+  - whoever made hundreds of files, or took many entries away at once, could keep the service from telling that an agent's hook was removed or that something odd starts by itself;
+  - `prohori audit verify` accepts no log any more that is not signed, or signed with another key, when it has the key;
+  - watched files cannot be hidden behind many new ones, and a signed program that is replaced by another file has to show its signature again.
 - **HTML reports no longer allow any inline style,** only their own, by its hash.
 
 ### Fixed
 
+- An event Windows brings late no longer waits for the next one of its log. This is the likely reason why a find of Microsoft Defender was not told in two of some forty live runs.
+- **A CloudTrail file with one closing bracket too many was read for ever.** Whole CloudTrail files are fuzzed in CI now, which is how it was found.
+- `prohori pkg lock` looks at the address of each file in `uv.lock`, not only at the registry, and says when a requirements file names another one.
 - **The service kept every event in memory** for as long as it ran, about 1.2 KB each: on a busy PC more than 100 MB a day, in every version since 1.3.0. It now keeps the last 100,000 names of events and nothing else.
 - **On Windows, `service install` from a Git Bash with administrator rights deleted its own fresh copy** and left a service that could not start. New files now belong to the administrators, and the
   installer checks its copy before it creates the service.

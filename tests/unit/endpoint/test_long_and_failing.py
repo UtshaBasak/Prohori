@@ -15,12 +15,12 @@ from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
 from prohori.endpoint.audit.fitting import MOST, PART, length, parts, shortened
 from prohori.endpoint.audit.log import MAX_RECORD_BYTES
 from prohori.endpoint.connections import Row
-from prohori.endpoint.os import FakeOS
+from prohori.endpoint.os import FakeOS, provenance
 from prohori.endpoint.os.provenance import Signature
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.sensors.channels import SECURITY_CHANNEL
 from prohori.endpoint.sensors.hub import RenderedEvent
-from prohori.endpoint.service import ServiceCore, filewatch, listenwatch, scramblewatch
+from prohori.endpoint.service import ServiceCore, filewatch, listenwatch, scramblewatch, trust
 from prohori.endpoint.service import core as service_core
 from prohori.endpoint.stories import Story, Touched
 from prohori.schema import Event
@@ -208,3 +208,48 @@ def test_records_stay_json(made: Made) -> None:
     (kept,) = made.records("agent_files")
     assert json.dumps(kept)
     made.log.close()
+
+
+def test_a_signed_program_that_was_replaced_is_judged_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    program = r"C:\Users\me\AppData\Local\App\app.exe"
+    now, signatures = [(10, 1)], [Signature.VALID]
+    monkeypatch.setattr(trust, "stamp", lambda _path: now[0])
+    asked: list[str] = []
+
+    class Programs:
+        def signature(self, path: str) -> Signature:
+            asked.append(path)
+            return signatures[0]
+
+        def origin(self, _path: str) -> None:
+            return None
+
+    records: list[dict[str, Any]] = []
+    watch = trust.TrustWatch(
+        Programs(),  # type: ignore[arg-type]
+        lambda _path: True,
+        lambda data: records.append(data) or "",  # type: ignore[func-returns-value]
+    )
+    start = Event.model_validate(
+        {
+            "timestamp": T0,
+            "log_source": "windows",
+            "event": {"action": "process.created", "category": "process", "outcome": "success"},
+            "process": {"pid": 7, "name": "app.exe", "executable": program},
+            "raw": "x",
+        }
+    )
+    watch.feed([start, start])
+    assert asked == [program]
+    now[0], signatures[0] = (11, 2), Signature.NONE
+    watch.feed([start])
+    assert len(asked) == 2
+
+
+def test_programs_on_other_computers_are_not_opened(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(provenance, "check_signature", lambda _path: Signature.VALID)
+    assert provenance.local_signature(r"C:\a\b.exe") is Signature.VALID
+    assert provenance.local_signature(r"\\server\share\b.exe") is Signature.UNKNOWN
+    assert provenance.stamp(r"\\server\share\b.exe") is None

@@ -6015,6 +6015,10 @@ it could start another.
 
 **Consequences.** Placing and removing now ask for administrator rights once each. A backup program that opens the false passwords is told until an `allow` entry names it.
 
+**Added on 2026-12-25.** Two things that were planned were not built. The decoys are hidden and left out of Windows' search, but not out of backups: each backup program has its own list of what to
+leave out, and a few small files do no harm there. And how fast a program writes is not measured: a copy or an unpacked archive writes just as fast, so the speed says nothing that
+the random content does not say better.
+
 ## ADR-0161: Looking at what is left (step 83, part B)
 
 **Context.** Until now files were counted: decoys touched, a hundred documents deleted. A slow program, or one that leaves the decoys out, stayed below that. And whether

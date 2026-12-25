@@ -146,6 +146,9 @@ def delete_tree(path: Path) -> None:
     if is_link(path):
         _remove_link(path)
         return
+    if not path.is_dir() and os.lstat(path).st_nlink > 1:
+        path.unlink()  # taking it over would change the rights of its other name too
+        return
     _inherit_only(path)  # take it over first, in case its access list shuts SYSTEM out
     if not path.is_dir():
         path.unlink()

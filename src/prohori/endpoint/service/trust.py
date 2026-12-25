@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from prohori.endpoint.lookback.places import OPEN_PLACE
-from prohori.endpoint.os.provenance import Origin, Signature
+from prohori.endpoint.os.provenance import Origin, Signature, stamp
 from prohori.endpoint.policy import Action
 from prohori.endpoint.response.engine import Handled, Status
 from prohori.endpoint.service.downloads import RUN_FIELD, Programs
@@ -123,6 +123,9 @@ class TrustWatch:
         self.plain = plain
         self.record = record
         self.known: OrderedDict[str, None] = OrderedDict()
+        #: Those known because of their signature, as they were then. Another file under the same
+        #: name has to show its own.
+        self._signed: OrderedDict[str, tuple[int, int] | None] = OrderedDict()
         #: The actions that hold a program now, by their id.
         self.held: OrderedDict[str, dict[str, Any]] = OrderedDict()
         #: The starts tagged by :meth:`feed` that :meth:`note` has not dealt with yet, by pid.
@@ -141,6 +144,10 @@ class TrustWatch:
         while len(self.known) > MAX_KNOWN:
             self.known.popitem(last=False)
 
+    def _replaced(self, path: str) -> bool:
+        key = path.casefold()
+        return key in self._signed and stamp(path) != self._signed[key]
+
     def feed(self, events: Iterable[Event]) -> list[Event]:
         return [self._look(event) for event in events]
 
@@ -150,7 +157,7 @@ class TrustWatch:
         path = event.process.executable
         if not path or len(path) > MAX_PATH or not _LOCAL.match(path) or _settled_place(path):
             return event
-        if path.casefold() in self.known:
+        if path.casefold() in self.known and not self._replaced(path):
             return event
         try:
             if not self.plain(path):
@@ -160,7 +167,11 @@ class TrustWatch:
                 return event  # it could not be checked now; it is looked at again next time
             if signature not in _NOBODY:  # never enough points; no need to read more
                 self._remember(path)
+                self._signed[path.casefold()] = stamp(path)
+                while len(self._signed) > MAX_KNOWN:
+                    self._signed.popitem(last=False)
                 return event
+            self._signed.pop(path.casefold(), None)
             trust = judge(path, signature, self.programs.origin(path))
         except Exception:  # a program that cannot be looked at never stops the events
             return event

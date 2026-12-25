@@ -196,7 +196,9 @@ class JsonRecordLines(ConvertedInput):
                         if depth == 0:
                             return self._take(index, skipped)
                         if depth < 0:  # the list closed after a value that is not an object
-                            return self._take(index - 1, skipped)
+                            # A stray bracket is taken with it: something always has to be, or
+                            # the same place would be read for ever.
+                            return self._take(max(index - 1, start + 1), skipped)
                     elif depth == 0:  # a comma after a value that is not an object
                         return self._take(index - 1, skipped)
                     continue
