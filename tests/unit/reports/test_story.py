@@ -47,6 +47,7 @@ def made(**changes: Any) -> dict[str, Any]:
             "files": {"count": 45, "listed": [r"C:\Users\jane\Documents\note.txt"]},
             "registry": part,
             "connections": {"count": 1, "listed": ["203.0.113.9:443"]},
+            "devices": {"count": 1, "listed": ['storage "Photos"']},
         },
         "actions": [
             {

@@ -59,3 +59,7 @@ expect:
     - rule: PRH-EXEC-011
       outcome: enforce
       actions: [suspend_process]
+  # What was done. At the end everything is taken back, which is checked too.
+  actions:
+    - {action: suspend_process, target: powershell.exe}
+    - {action: suspend_process, target: powershell.exe}

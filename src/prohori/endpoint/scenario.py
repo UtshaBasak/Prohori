@@ -7,13 +7,15 @@ fresh :class:`~prohori.endpoint.os.FakeOS`, runs the events through the rules an
 the low-latency path, and checks the alerts and decisions against what it expects. Time comes
 from the script, so a replay is deterministic.
 
-Until the response engine exists (step 44) a scenario checks decisions, not actions taken; it
-also fails if the machine was acted on at all, or if any event was not evaluated.
+With ``expect.actions`` the response engine carries the decisions out on that machine, what it did
+is compared, and everything is taken back at the end. Without it a scenario checks decisions only,
+and fails if the machine was acted on at all. An event that was not evaluated fails it either way.
 
 The format is in ``docs/ENDPOINT.md#scenarios``.
 """
 
-from collections.abc import Sequence
+import tempfile
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -21,9 +23,12 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from prohori.endpoint.audit import AuditLog, MemoryKeyStore
 from prohori.endpoint.os import Device, FakeOS
 from prohori.endpoint.pipeline import EndpointPath, PathCounts, Response
 from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy, parse_policy
+from prohori.endpoint.response import ResponseEngine, Status
+from prohori.endpoint.response.journal import UndoReason
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
 from prohori.rules.loader import LocatedError, RuleLoadError, locate, read_yaml_file
 from prohori.rules.matching import RuleError
@@ -147,6 +152,17 @@ class ExpectedDecision(BaseModel):
     dropped: list[Action] = []
 
 
+class ExpectedAction(BaseModel):
+    """Something the response engine did, tried or asked for."""
+
+    model_config = _CONFIG
+
+    action: Action
+    status: Status = Status.DONE
+    #: Part of what it was done to, such as the name of a program or an address.
+    target: Annotated[str, Field(min_length=1, max_length=400)] | None = None
+
+
 class Expectation(BaseModel):
     model_config = _CONFIG
 
@@ -154,6 +170,9 @@ class Expectation(BaseModel):
     alerts: list[Annotated[str, Field(min_length=1, max_length=64)]]
     #: The decision for each alert, in the same order; leave out to check alerts only.
     decisions: list[ExpectedDecision] | None = None
+    #: What was done on the machine, in order. With it the response engine carries the decisions out
+    #: and takes them back at the end; without it nothing is carried out at all.
+    actions: list[ExpectedAction] | None = None
 
 
 class ScenarioDocument(BaseModel):
@@ -232,6 +251,10 @@ class ScenarioResult:
     responses: tuple[Response, ...]
     counts: PathCounts
     machine: FakeOS
+    #: What the engine did, as (what, how it went, to what); empty without ``expect.actions``.
+    done: tuple[tuple[Action, Status, str], ...] = ()
+    #: What could not be taken back at the end.
+    left: tuple[str, ...] = ()
 
     @property
     def rule_ids(self) -> list[str]:
@@ -275,9 +298,24 @@ class ScenarioResult:
                 f"{self.counts.late_events}, future {self.counts.future_events}, unreadable "
                 f"{self.counts.dead_letters})"
             )
+        if expect.actions is not None:
+            return found + self._wrong_actions(expect.actions)
         acted = self.machine.actions()
         if acted:
             found.append(f"the machine was acted on: {[c.name for c in acted]}")
+        return found
+
+    def _wrong_actions(self, expected: list[ExpectedAction]) -> list[str]:
+        found = [f"not taken back: {words}" for words in self.left]
+        if [(e.action, e.status) for e in expected] != [(a, s) for a, s, _ in self.done]:
+            told = [f"{action} {status}" for action, status, _ in self.done]
+            wanted = [f"{e.action} {e.status}" for e in expected]
+            return [*found, f"actions: expected {wanted}, got {told}"]
+        for index, (want, (_, _, target)) in enumerate(zip(expected, self.done, strict=True)):
+            if want.target is not None and want.target.casefold() not in target.casefold():
+                found.append(
+                    f"action {index + 1}: target: expected {want.target!r} in it, got {target!r}"
+                )
         return found
 
 
@@ -287,7 +325,45 @@ def builtin() -> list[CompiledRule]:
 
 def run_scenario(scenario: Scenario, rules: Sequence[CompiledRule] | None = None) -> ScenarioResult:
     """Replay ``scenario`` on a fresh FakeOS through ``rules`` (default: the built-in ones)."""
+    if scenario.document.expect.actions is None:
+        return _replay(scenario, rules, None)
+    with tempfile.TemporaryDirectory(prefix="prohori-scenario-") as folder:
+        return _replay(scenario, rules, Path(folder))
+
+
+class _Hands:
+    """The response engine for one replay, and what it did."""
+
+    def __init__(self, machine: FakeOS, policy: Policy, folder: Path) -> None:
+        self.log = AuditLog(
+            folder / "audit", clock=machine.now, keys=MemoryKeyStore(b"s" * 32), fsync=False
+        )
+        self.engine = ResponseEngine(machine, self.log, policy)
+        self.done: list[tuple[Action, Status, str]] = []
+
+    def carry_out(self, responses: Iterable[Response]) -> None:
+        for response in responses:
+            for result in self.engine.handle(response).results:
+                record = self.engine.actions.get(result.id)
+                words = f"{record.target} {result.detail}" if record else result.detail
+                self.done.append((result.action, result.status, words))
+
+    def take_back(self) -> tuple[str, ...]:
+        """Undo what is in effect, as the user would, and tell what did not work."""
+        left = []
+        for record in reversed(self.engine.in_effect()):
+            result = self.engine.undo(record.id, UndoReason.USER)
+            if not result.ok:
+                left.append(f"{record.action} {record.target}: {result.detail}")
+        self.log.close()
+        return tuple(left)
+
+
+def _replay(
+    scenario: Scenario, rules: Sequence[CompiledRule] | None, folder: Path | None
+) -> ScenarioResult:
     machine = FakeOS()
+    hands = _Hands(machine, scenario.policy, folder) if folder is not None else None
     path = EndpointPath(machine, builtin() if rules is None else rules, scenario.policy)
     start = machine.now()
     pids = dict(BOOT_ALIASES)
@@ -337,6 +413,14 @@ def run_scenario(scenario: Scenario, rules: Sequence[CompiledRule] | None = None
                 machine.unplug_device(step.id)
             case Power():
                 machine.power(step.state)
-        responses.extend(path.feed(machine.take_events()))
-    responses.extend(path.finish())
-    return ScenarioResult(scenario, tuple(responses), path.counts, machine)
+        new = path.feed(machine.take_events())
+        responses.extend(new)
+        if hands is not None:
+            hands.carry_out(new)
+    last = path.finish()
+    responses.extend(last)
+    if hands is None:
+        return ScenarioResult(scenario, tuple(responses), path.counts, machine)
+    hands.carry_out(last)
+    left = hands.take_back()
+    return ScenarioResult(scenario, tuple(responses), path.counts, machine, tuple(hands.done), left)

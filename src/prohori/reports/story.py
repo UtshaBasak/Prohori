@@ -21,6 +21,7 @@ KINDS = {
     "files": "Files written or deleted",
     "registry": "Settings changed (registry)",
     "connections": "Connections",
+    "devices": "Devices plugged in shortly before or meanwhile",
 }
 NOTES = (
     "Alerts are signs, not proof. A tool for administrators or an installer can look the same.",

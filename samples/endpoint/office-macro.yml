@@ -48,3 +48,6 @@ expect:
       outcome: ask
       actions: [isolate_host]
       dropped: [suspend_process]
+  actions:
+    # Only asked: nothing is cut off before you say yes.
+    - {action: isolate_host, status: proposed}

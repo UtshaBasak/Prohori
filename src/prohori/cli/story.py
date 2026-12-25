@@ -27,6 +27,7 @@ _KINDS = {
     "files": "Files written or deleted",
     "registry": "Settings changed (registry)",
     "connections": "Connections",
+    "devices": "Devices plugged in shortly before or meanwhile",
 }
 #: Lines of one kind in the text; the JSON output has all that are listed.
 _SHOWN = 10

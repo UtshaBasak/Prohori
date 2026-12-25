@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   examples only, and why. The README shows the same for each threat. A test keeps both complete.
 - **Three more simulated attacks:** a scraper, a campaign that locks accounts, and somebody who counts through other people's orders. The slow, spread-out versions get past two of the three rules; the results say so.
 - **`prohori detect --asn`** fills `source.asn`, the network an address belongs to, from a GeoLite2 file on your computer, so that rules of your own can count by it.
+- **Stories name devices** that were plugged in shortly before or meanwhile, and there is [an example](docs/examples/story.html) of the page.
+- **Scenario files can check what was done,** not only what was decided: `expect.actions` has the response engine act on the made-up machine and take everything back.
 
 ### Changed
 
