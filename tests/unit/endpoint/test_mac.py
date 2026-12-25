@@ -9,6 +9,7 @@ made-up answers of ``launchctl`` and ``codesign``."""
 import json
 import plistlib
 import struct
+import time
 from collections import deque
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -140,6 +141,12 @@ def test_without_the_permission_the_processes_are_listed() -> None:
         raise macos.why_not("NOT_PERMITTED", program)
 
     table = [[ProcessInfo(1, 1.0, "launchd")]]
+    polled: list[int] = []
+
+    def snapshot() -> list[ProcessInfo]:
+        polled.append(1)
+        return table[0]
+
     now = [T0]
     hub = SensorHub(
         macos.MacEventSource("/opt/prohori/bin/python3", refuse),
@@ -147,15 +154,17 @@ def test_without_the_permission_the_processes_are_listed() -> None:
         parser=PARSER,
         process_channel=macos.CHANNEL,
         now=lambda: now[0],
-        poller=ProcessPoller(lambda: table[0]),
+        poller=ProcessPoller(snapshot),
     )
     fed: list[Event] = []
     hub.start()
     try:
-        for step in range(40):
+        until, step = time.monotonic() + 20, 0
+        while not fed and time.monotonic() < until:
+            step += 1
             now[0] = T0 + timedelta(seconds=step)
             hub.drain(fed.extend, 0.02)
-            if step == 15:
+            if len(polled) >= 3 and len(table[0]) == 1:  # after a first list, which tells nothing
                 table[0] = [*table[0], ProcessInfo(9, 2.0, "x", "/tmp/x")]
         states = {c["name"]: c for c in hub.status()["channels"]}
         assert states[macos.CHANNEL]["state"] == "denied"
