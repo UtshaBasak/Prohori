@@ -18,7 +18,7 @@ again, and some logs need administrator rights. Each log's oldest record and sta
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -48,6 +48,11 @@ _OWN_SUBSCRIPTION = "SCM Event Log"
 MAX_RECORDS = 100
 #: Examples told with a finding.
 MAX_EXAMPLES = 5
+
+
+class System(StrEnum):
+    WINDOWS = "windows"
+    LINUX = "linux"
 
 
 class Verdict(StrEnum):
@@ -104,6 +109,7 @@ class Report:
     records: dict[str, list[str]] = field(default_factory=dict)
     #: Everything that was read, in its order (step 76).
     events: list[Event] = field(default_factory=list)
+    system: System = System.WINDOWS
 
     def sort(self) -> None:
         """The most serious first, then the most recent."""
@@ -257,7 +263,7 @@ def look_back(
     engine = RuleEngine(known, reference_time=now, ordered=True)
     alerts = list(engine.run(events))
     noticed, behind = _from_events(events)
-    report.findings = [*_from_alerts(alerts), *noticed]
+    report.findings = [*findings_of(alerts, _RULES), *noticed]
     for alert in alerts:
         behind.setdefault(alert.detector_id, []).extend(alert.event_ids)
     for kind, ids in behind.items():
@@ -280,13 +286,16 @@ def _read(
     return found, records
 
 
-def _from_alerts(alerts: Iterable[Alert]) -> list[Finding]:
+def findings_of(
+    alerts: Iterable[Alert], rules: Mapping[str, tuple[Verdict, str, str]]
+) -> list[Finding]:
+    """The alerts of each rule as one finding, in the words of ``rules``."""
     by_rule: dict[str, list[Alert]] = {}
     for alert in alerts:
         by_rule.setdefault(alert.detector_id, []).append(alert)
     findings = []
     for rule, group in by_rule.items():
-        verdict, what, advice = _RULES[rule]
+        verdict, what, advice = rules[rule]
         who = Counter(_who(a) for a in group)
         findings.append(
             Finding(
@@ -343,7 +352,7 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
     findings = []
     if threats:
         findings.append(
-            _group(
+            grouped(
                 threats,
                 "defender-found",
                 "Microsoft Defender found malware on this PC",
@@ -354,7 +363,7 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
         )
     if services:
         findings.append(
-            _group(
+            grouped(
                 services,
                 "odd-service",
                 "A program that always runs was installed from an unusual place",
@@ -364,7 +373,7 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
         )
     if sessions:
         findings.append(
-            _group(
+            grouped(
                 sessions,
                 "remote-session",
                 "Somebody used this PC through Remote Desktop",
@@ -374,7 +383,7 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
         )
     if bound:
         findings.append(
-            _group(
+            grouped(
                 bound,
                 "wmi-subscription",
                 "A command was bound to an event of Windows (WMI)",
@@ -384,7 +393,7 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
         )
     if short:
         findings.append(
-            _group(
+            grouped(
                 short,
                 "short-lived-task",
                 "A scheduled task was made and taken away again within minutes",
@@ -402,7 +411,8 @@ def _from_events(events: Iterable[Event]) -> tuple[list[Finding], dict[str, list
     return findings, {k: [e.id for e, _text in found] for k, found in behind.items() if found}
 
 
-def _group(found: list[tuple[Event, str]], kind: str, what: str, advice: str) -> Finding:
+def grouped(found: list[tuple[Event, str]], kind: str, what: str, advice: str) -> Finding:
+    """Several events of one kind as one finding, with when and who."""
     names = Counter(text[:200] for _event, text in found)
     return Finding(
         Verdict.LOOK,

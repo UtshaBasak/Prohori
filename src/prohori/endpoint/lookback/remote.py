@@ -39,7 +39,10 @@ REMOTE_TOOLS: dict[str, tuple[str, ...]] = {
     "DWService": ("dwagent", "dwagsvc"),
     "HopToDesk": ("hoptodesk",),
     "Atera": ("ateraagent",),
-    "VNC": ("winvnc", "vncserver", "tvnserver"),
+    "VNC": ("winvnc", "vncserver", "tvnserver", "x11vnc", "x0vnc", "xvnc", "wayvnc"),
+    "GNOME Remote Desktop": ("gnome-remote-desktop",),
+    "KDE Remote Desktop": ("krfb", "krdpserver"),
+    "xrdp": ("xrdp",),
     "Chrome Remote Desktop": ("remoting_host",),
     "Quick Assist (Windows)": ("quickassist",),
     "Remote Assistance (Windows)": ("msra.exe",),
@@ -56,7 +59,7 @@ def remote_tool(program: str) -> str | None:
 
 
 def remote_access(
-    processes: Iterable[ProcessEntry], autostarts: Iterable[Autostart]
+    processes: Iterable[ProcessEntry], autostarts: Iterable[Autostart], *, linux: bool = False
 ) -> list[Finding]:
     """The remote-access tools that run now, or start by themselves."""
     running = {p for e in processes if (p := remote_tool(e.executable or e.name))}
@@ -67,6 +70,17 @@ def remote_access(
         f"{product}: {'running now' if product in running else 'starts by itself'}"
         for product in sorted(running | settled, key=lambda p: (p not in running, p))
     ]
+    if linux:
+        return [
+            _finding(
+                "linux-remote-tool",
+                "A program that lets others use this PC over the network is here",
+                "Support staff use such programs, and scammers have people install them. If you "
+                "did not want it, take the PC off the internet, then remove the program in the App "
+                "Center or with your package manager.",
+                lines,
+            )
+        ]
     return [
         _finding(
             "remote-tool",
@@ -130,11 +144,20 @@ def unsigned_running(programs: Iterable[tuple[str, list[ProcessEntry]]]) -> list
     ]
 
 
-def protections_off(results: Iterable[Result]) -> list[Finding]:
+def protections_off(results: Iterable[Result], *, linux: bool = False) -> list[Finding]:
     """What the security checkup found switched off."""
     off = [f"{r.title}: {r.state}" for r in results if r.status is Status.AT_RISK]
     if not off:
         return []
+    if linux:
+        return [
+            _finding(
+                "linux-protection-off",
+                "Some of this PC's protections are off",
+                "`prohori checkup` explains each one and how to turn it on.",
+                off,
+            )
+        ]
     return [
         _finding(
             "protection-off",

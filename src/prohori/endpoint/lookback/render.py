@@ -3,9 +3,9 @@
 """The answer of ``prohori check-pc`` as text, as a page, and as a bundle for a helper (step 60c).
 
 **The bundle** is for somebody who helps: the report in both languages, the same as JSON, and the
-Windows records behind the findings, and no others. Passwords and keys the guard knows are replaced;
-names of accounts, computers, files and addresses are not, and its ``READ-ME.txt`` says so. Nothing
-is sent anywhere.
+records of the system behind the findings, and no others. Passwords and keys the guard knows are
+replaced; names of accounts, computers, files and addresses are not, and its ``READ-ME.txt`` says
+so. Nothing is sent anywhere.
 """
 
 import html
@@ -18,7 +18,8 @@ from datetime import datetime
 from typing import Any
 
 from prohori.endpoint.guard.dlp import redact
-from prohori.endpoint.lookback.logs import Coverage, Finding, Report, Verdict
+from prohori.endpoint.lookback import words_linux
+from prohori.endpoint.lookback.logs import Coverage, Finding, Report, System, Verdict
 from prohori.endpoint.lookback.words import WORDS, Language, day, finding_words, number
 from prohori.endpoint.sensors.hub import ChannelState
 from prohori.parsers import sanitize
@@ -47,8 +48,14 @@ class _View:
     notes: list[str] = field(default_factory=list)
 
 
+def words_for(report: Report, language: Language) -> dict[str, str]:
+    """The words of this answer; some differ on Linux."""
+    own = words_linux.WORDS[language] if report.system is System.LINUX else {}
+    return {**WORDS[language], **own}
+
+
 def _view(report: Report, days: int, language: Language) -> _View:
-    words = WORDS[language]
+    words = words_for(report, language)
     view = _View(words["title"], words[report.verdict.value])
     for verdict in (Verdict.SIGNS, Verdict.LOOK):
         found = [_part(f, language) for f in report.findings if f.verdict is verdict]
@@ -89,11 +96,12 @@ _LOG_NAMES = {
     "TaskScheduler": "Task Scheduler",
     "WMI-Activity": "WMI",
     "TerminalServices-LocalSessionManager": "Remote Desktop",
+    "journal": "Journal",
 }
 
 
 def _covered(coverage: Coverage, report: Report, language: Language) -> str:
-    words = WORDS[language]
+    words = words_for(report, language)
     name = coverage.log.removeprefix("Microsoft-Windows-").removesuffix("/Operational")
     name = _LOG_NAMES.get(name, name)
     if coverage.state is not ChannelState.READING:
@@ -203,7 +211,7 @@ What is in here
 
 report-en.html, report-bn.html   the answer, in English and Bangla
 report.json                      the same, for programs
-records/                         the Windows records behind the findings, and no others
+records/                         the records of the system behind the findings, and no others
 plan-en.html, plan-bn.html       what to do now (from `prohori help-me` only)
 what-happened.txt                questions to fill in (from `prohori help-me` only)
 
@@ -230,5 +238,8 @@ def as_bundle(report: Report, days: int, extra: Mapping[str, str] | None = None)
         bundle.writestr("report.json", json.dumps(as_dict(report), indent=2))
         for kind, records in report.records.items():
             listed = "\n".join(redact(record) for record in records)
-            bundle.writestr(f"records/{kind}.xml", f"<Events>\n{listed}\n</Events>\n")
+            if report.system is System.LINUX:
+                bundle.writestr(f"records/{kind}.txt", f"{listed}\n")
+            else:
+                bundle.writestr(f"records/{kind}.xml", f"<Events>\n{listed}\n</Events>\n")
     return made.getvalue()

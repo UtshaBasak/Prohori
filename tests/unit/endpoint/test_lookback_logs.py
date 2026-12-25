@@ -210,3 +210,9 @@ def test_the_command(history: FakeHistory, monkeypatch: pytest.MonkeyPatch) -> N
     data = json.loads(runner.invoke(app, ["check-pc", "-f", "json"]).stdout)
     assert data["verdict"] == "signs"
     assert {entry["log"] for entry in data["logs"]} >= {SECURITY_CHANNEL, SYSTEM_CHANNEL}
+
+
+@pytest.fixture(autouse=True)
+def _on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These are about Windows, wherever the tests run; Linux has its own."""
+    monkeypatch.setattr("prohori.cli.check_pc.on_linux", lambda: False)

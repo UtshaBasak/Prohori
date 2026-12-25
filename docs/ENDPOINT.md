@@ -3417,6 +3417,16 @@ themselves, none was worth a look. `AppInit_DLLs`, WMI subscriptions and the adm
 starts and drivers are not. Browser start pages and proxies are watched for changes by the service ([what starts by itself](#what-starts-by-itself)), and not
 judged here.
 
+**On Linux** (step 91c, ADR-0181) the same command reads the journal of systemd, or `/var/log/auth.log` and its older parts when the journal does not go back far enough, and the places of
+[what starts by itself](#what-starts-by-itself-on-linux). Run it with `sudo` to see everything; without, it says which places it saw in part.
+
+| What it finds | Answer |
+| ------------- | ------ |
+| A sign-in over SSH after many wrong passwords from the same place; a library loaded into every program | Signs of an attack |
+| Many wrong passwords over SSH; sign-ins over SSH from other computers; something that hides or that others can change starts by itself; keys to sign in with; more administrators than root and one more; a known site sent elsewhere by the hosts file | Worth a look |
+
+Only entries that the journal itself marks as root's count: any program can write under the name of `sshd`. Sign-ins at the PC itself, other logs, and distributions that write neither a journal nor `auth.log` or `secure` are not read.
+
 ## I think I've been hacked
 
 `prohori help-me` is for the moment when something went wrong (step 61a, ADR-0114). It asks what happened, then says what to do
@@ -3472,6 +3482,8 @@ Do this now
   back or the PC restarts, so remove it. The cut-off was tested on a fake machine and its address ranges on real Windows, but
   not a whole PC being cut off.
 - **The bundle** adds the plan and questions to fill in to the bundle of `check-pc`; the same warning holds for what is in it.
+- **On a Linux PC** the steps that name Windows' menus say what to do there instead, from public pages of Ubuntu, Debian and Red Hat. It looks for programs that run from a temporary folder or from memory only, and for
+  remote-access programs known on Linux, among them VNC servers, xrdp and the desktops' own.
 - For Bangladesh it names six places to call, for seven other countries one each (read on the official pages on 2026-12-25). The Bangla text was not yet reviewed by a second reader.
 - If you are in doubt, ask a professional or somebody you trust. This is general advice, and cannot know your case.
 

@@ -9,8 +9,10 @@ its words say whom it is for.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
+
+from prohori.endpoint.helpme.linux import SOURCES as LINUX
 
 
 class Situation(StrEnum):
@@ -158,6 +160,32 @@ SOURCES: dict[str, Source] = {
         "https://support.microsoft.com/en-us/windows/"
         "reset-your-pc-0ef73740-b927-549b-b7c9-e6f2b48d275e",
     ),
+    "ubuntu-remove": Source(
+        "Ubuntu",
+        "Remove an application",
+        "https://ubuntu.com/desktop/docs/en/latest/how-to/software/remove-an-application",
+    ),
+    "ubuntu-install": Source(
+        "Ubuntu",
+        "Install Ubuntu Desktop",
+        "https://ubuntu.com/desktop/docs/en/26.04/tutorial/install-ubuntu-desktop",
+    ),
+    "ubuntu-update": Source(
+        "Ubuntu",
+        "Upgrade Ubuntu Desktop",
+        "https://documentation.ubuntu.com/desktop/en/latest/how-to/upgrade-ubuntu-desktop",
+    ),
+    "debian-compromised": Source(
+        "Debian",
+        "Dealing with a Compromised Machine",
+        "https://www.debian.org/doc/manuals/debian-handbook/"
+        "sect.dealing-with-compromised-machine.en.html",
+    ),
+    "redhat-breached": Source(
+        "Red Hat",
+        "Recovering a breached Linux system",
+        "https://www.redhat.com/en/blog/recovering-breached-system",
+    ),
     "cid-report": Source(
         "Criminal Investigation Department (Bangladesh)",
         "Cyber Crime Complain",
@@ -302,12 +330,14 @@ PLANS: Mapping[Situation, Plan] = {
 }
 
 
-def steps_for(situation: Situation, answers: Mapping[Question, bool]) -> tuple[Step, ...]:
+def steps_for(
+    situation: Situation, answers: Mapping[Question, bool], *, linux: bool = False
+) -> tuple[Step, ...]:
     """The steps to show, in order. What was not answered counts as a yes: a step too many is
-    better than one that is missing."""
+    better than one that is missing. ``linux``: with the sources for a Linux PC."""
     plan = PLANS[situation]
     return tuple(
-        step
+        replace(step, sources=LINUX[step.id]) if linux and step.id in LINUX else step
         for step in plan.steps
         if not step.only_if
         or any(answers.get(q, True) for q in step.only_if if q in plan.questions)

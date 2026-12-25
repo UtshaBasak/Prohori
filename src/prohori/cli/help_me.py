@@ -16,6 +16,7 @@ from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
 from prohori.cli.respond import make_machine
 from prohori.endpoint.checkup import run_checks
+from prohori.endpoint.helpme import linux as on_linux
 from prohori.endpoint.helpme.plans import PLANS, Question, Situation
 from prohori.endpoint.helpme.render import NOTES, plan_dict, plan_page, plan_text
 from prohori.endpoint.helpme.words import QUESTIONS, SITUATIONS, UI
@@ -79,6 +80,14 @@ def look_at_this_pc() -> Report:
     """The look back of ``check-pc``, with programs that run now and protections that are off."""
     report, places = check_pc.read_report(DAYS)
     processes = make_machine().processes()
+    if check_pc.on_linux():
+        from prohori.endpoint.lookback.linux import running
+
+        report.findings += remote_access(processes, places.autostarts, linux=True)
+        report.findings += running(processes)
+        report.findings += protections_off(run_checks(checkup.collect_facts()), linux=True)
+        report.sort()
+        return report
     report.findings += remote_access(processes, places.autostarts)
     report.findings += unsigned_running(unsigned_programs(processes, check_signature, os.getpid()))
     report.findings += protections_off(run_checks(checkup.collect_facts()))
@@ -91,7 +100,7 @@ def _offer_programs(client: Client, situation: Situation, language: Language) ->
     processes = make_machine().processes()  # read again: the look took a while
     remote = remote_programs(processes)
     contain.offer_programs(client, Contain.FREEZE, remote, _ask, language)
-    if situation is Situation.PROGRAM:
+    if situation is Situation.PROGRAM and not check_pc.on_linux():
         unknown = unsigned_programs(processes, check_signature, os.getpid())
         shown = unknown[:MAX_OFFERS]
         contain.offer_programs(client, Contain.SET_ASIDE, shown, _ask, language)
@@ -143,6 +152,9 @@ def help_me_command(
             raise typer.Exit(ExitCode.USAGE)
         situation = _choose(language)
     plan = PLANS[situation]
+    linux = check_pc.on_linux()
+    own_words = on_linux.UI[language] if linux else {}
+    ui = {**UI[language], **own_words}
     if bundle is not None and (look is False or not plan.checks):
         typer.echo("error: --bundle needs a look at the PC with the problem", err=True)
         raise typer.Exit(ExitCode.USAGE)
@@ -156,9 +168,9 @@ def help_me_command(
     # The plan comes before the slow look at the PC, and is saved first: its first step may be to
     # pull the plug.
     if output is OutputFormat.TABLE:
-        typer.echo(plan_text(situation, answers, language))
+        typer.echo(plan_text(situation, answers, language, linux=linux))
     if page is not None:
-        check_pc.save(page, plan_page(situation, answers, language).encode())
+        check_pc.save(page, plan_page(situation, answers, language, linux=linux).encode())
     report = None
     client = None
     if plan.checks:
@@ -169,7 +181,7 @@ def help_me_command(
             client = contain.ready()
             typer.echo("")
             if client is None:
-                typer.echo(UI[language]["by-hand"])
+                typer.echo(ui["by-hand"])
             elif answers.get(Question.ACCESS, True):
                 contain.offer_cut_off(client, _ask, language)
         if look or bundle is not None:
@@ -177,7 +189,7 @@ def help_me_command(
             typer.echo(UI[language]["looking"], err=True)
             report = look_at_this_pc()
     if output is OutputFormat.JSON:
-        data = plan_dict(situation, answers, language)
+        data = plan_dict(situation, answers, language, linux=linux)
         data["this_pc"] = as_dict(report) if report is not None else None
         typer.echo(json.dumps(data, indent=2, ensure_ascii=language is Language.EN))
     elif report is not None:
@@ -188,7 +200,8 @@ def help_me_command(
             _offer_programs(client, situation, language)
     if bundle is not None and report is not None:
         extra = {
-            f"plan-{tongue}.html": plan_page(situation, answers, tongue) for tongue in Language
+            f"plan-{tongue}.html": plan_page(situation, answers, tongue, linux=linux)
+            for tongue in Language
         }
         check_pc.save(bundle, as_bundle(report, DAYS, {"what-happened.txt": NOTES, **extra}))
         typer.echo(sanitize(f"{bundle}: {_BUNDLE_NOTE[language]}"), err=True)

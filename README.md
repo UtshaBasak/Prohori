@@ -303,6 +303,7 @@ sudo /opt/prohori/bin/prohori service install
 | Act, with an undo | freeze a program, block an address, put a file aside, switch off what starts by itself | no |
 | `prohori checkup` | 18 checks, read-only, every day by the service | 9 checks, read-only |
 | Against ransomware | decoys and false passwords; documents made unreadable or deleted in great numbers | no |
+| Has it been hacked, and what now | `prohori check-pc`, `prohori help-me` | `help-me` without looking at the Mac |
 | Try it | `prohori drill pc` | no |
 
 What it cannot do yet, and how to take everything back without Prohori: [ENDPOINT.md](docs/ENDPOINT.md#linux).
@@ -360,7 +361,7 @@ What it cannot do yet, and how to take everything back without Prohori: [ENDPOIN
 | `prohori summary` | The last days on this PC in five lines, and once a week as a message | [ENDPOINT.md](docs/ENDPOINT.md#your-week-in-five-lines) |
 | `prohori story list` / `show ID` | Alerts of the service that belong together, told as one story: what started it, what was touched, what Prohori did; `-f html` or `pdf` writes a page to keep | [ENDPOINT.md](docs/ENDPOINT.md#one-story) |
 | `prohori vault status` / `list` / `restore RUN --to DIR` | Older versions of the folders your policy names, kept by the service where your programs cannot change them, and how to get them back | [ENDPOINT.md](docs/ENDPOINT.md#the-vault) |
-| `prohori check-pc [--days N]` | Has my PC been hacked? Look back over what Windows itself recorded and at the places where attackers hide, and say in plain words, in English or Bangla (`-l bn`), what is suspicious and what to do; `--bundle` saves a file for somebody who helps; read-only | [ENDPOINT.md](docs/ENDPOINT.md#has-my-pc-been-hacked) |
+| `prohori check-pc [--days N]` | Has my PC been hacked? Look back over what Windows or Linux itself recorded and at the places where attackers hide, and say in plain words, in English or Bangla (`-l bn`), what is suspicious and what to do; `--bundle` saves a file for somebody who helps; read-only | [ENDPOINT.md](docs/ENDPOINT.md#has-my-pc-been-hacked) |
 | `prohori connections [--all]` | Who talks to whom: for each program its connections, the ports it waits at and whether it is signed; addresses on downloaded blocklists are marked; read-only | [CLI.md](docs/CLI.md#prohori-connections) |
 | `prohori router` | Which doors your router holds open for the internet, and to which device each leads; asks the router only and changes nothing | [CLI.md](docs/CLI.md#prohori-router) |
 | `prohori file check FILE...` | May I open this? Looks into archives, disk images, Office files, PDF, OneNote, web pages and shortcuts without opening or unpacking them | [ENDPOINT.md](docs/ENDPOINT.md#may-i-open-this-file) |

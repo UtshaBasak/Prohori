@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
+from prohori.endpoint.helpme import linux as on_linux
 from prohori.endpoint.helpme.plans import (
     ABROAD,
     CONTACTS,
@@ -56,6 +57,12 @@ Never write a password, PIN or one-time code here.
 """
 
 
+def step_words(step: Step, language: Language, linux: bool) -> tuple[str, str]:
+    """What to do, and how, on this system."""
+    own = on_linux.STEPS[language] if linux else {}
+    return own.get(step.id) or STEPS[language][step.id]
+
+
 def _numbered(steps: tuple[Step, ...]) -> dict[str, int]:
     """The sources the steps name, numbered as they first appear."""
     order = dict.fromkeys(key for step in steps for key in step.sources)
@@ -67,8 +74,10 @@ def _reviewed(language: Language) -> str:
     return UI[language]["reviewed"].format(day=day(moment, language))
 
 
-def plan_text(situation: Situation, answers: Answers, language: Language) -> str:
-    words, steps = UI[language], steps_for(situation, answers)
+def plan_text(
+    situation: Situation, answers: Answers, language: Language, *, linux: bool = False
+) -> str:
+    words, steps = UI[language], steps_for(situation, answers, linux=linux)
     sources = _numbered(steps)
     lines = [SITUATIONS[language][situation], "", words["calm"], words["phone"]]
     place = 0
@@ -76,7 +85,7 @@ def plan_text(situation: Situation, answers: Answers, language: Language) -> str
         lines += ["", words[phase.value]]
         for step in (s for s in steps if s.phase is phase):
             place += 1
-            what, how = STEPS[language][step.id]
+            what, how = step_words(step, language, linux)
             marks = "".join(f"[{sources[key]}]" for key in step.sources)
             lines += [f"  {number(place, language)}. {what}", f"     {how} {marks}"]
     lines += ["", words["doubt"], "", words["contacts"]]
@@ -93,9 +102,11 @@ def plan_text(situation: Situation, answers: Answers, language: Language) -> str
     return "\n".join(lines)
 
 
-def plan_page(situation: Situation, answers: Answers, language: Language) -> str:
+def plan_page(
+    situation: Situation, answers: Answers, language: Language, *, linux: bool = False
+) -> str:
     """The plan as a page to print or keep: no script, and nothing loaded from anywhere."""
-    words, steps, text = UI[language], steps_for(situation, answers), html.escape
+    words, steps, text = UI[language], steps_for(situation, answers, linux=linux), html.escape
     sources = _numbered(steps)
     title = f"{words['title']}: {SITUATIONS[language][situation]}"
     body = [f"<h1>{text(SITUATIONS[language][situation])}</h1>"]
@@ -105,7 +116,7 @@ def plan_page(situation: Situation, answers: Answers, language: Language) -> str
         chosen = [s for s in steps if s.phase is phase]
         items = []
         for step in chosen:
-            what, how = STEPS[language][step.id]
+            what, how = step_words(step, language, linux)
             marks = "".join(f'<a href="#s{sources[k]}">[{sources[k]}]</a>' for k in step.sources)
             items.append(f"<li><strong>{text(what)}</strong><br>{text(how)} {marks}</li>")
         listed = "".join(items)
@@ -143,8 +154,10 @@ def _link(url: str) -> str:
     return f'<a href="{html.escape(url)}" rel="noreferrer">{html.escape(url)}</a>'
 
 
-def plan_dict(situation: Situation, answers: Answers, language: Language) -> dict[str, Any]:
-    steps = steps_for(situation, answers)
+def plan_dict(
+    situation: Situation, answers: Answers, language: Language, *, linux: bool = False
+) -> dict[str, Any]:
+    steps = steps_for(situation, answers, linux=linux)
     named = _numbered(steps)
     return {
         "situation": situation.value,
@@ -155,8 +168,8 @@ def plan_dict(situation: Situation, answers: Answers, language: Language) -> dic
             {
                 "id": step.id,
                 "phase": step.phase.value,
-                "what": STEPS[language][step.id][0],
-                "how": STEPS[language][step.id][1],
+                "what": step_words(step, language, linux)[0],
+                "how": step_words(step, language, linux)[1],
                 "sources": [SOURCES[key].url for key in step.sources],
             }
             for step in steps
