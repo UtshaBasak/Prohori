@@ -5,6 +5,8 @@
 import base64
 import json
 import os
+import sys
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
@@ -217,7 +219,17 @@ def test_the_head_is_signed(tmp_path: Path) -> None:
     report = verify(tmp_path, key=KEY.get())
     assert "signature does not match" in report.problems[0].message
     other = verify(tmp_path, key=b"x" * 32)
-    assert any("another key" in w for w in other.warnings)
+    assert "another key" in other.problems[0].message
+
+
+def test_a_log_without_signatures_is_not_fine_when_there_is_a_key(tmp_path: Path) -> None:
+    """Whoever can write into the folder could otherwise leave a log of their own."""
+    with AuditLog(tmp_path, clock=FakeOS().now) as log:
+        log.append("note", {"n": 1})
+    assert verify(tmp_path).ok
+    assert "not signed" in verify(tmp_path, key=KEY.get()).problems[0].message
+    (tmp_path / HEAD).unlink()
+    assert not verify(tmp_path, key=KEY.get()).ok
 
 
 def test_a_missing_head_is_a_problem(tmp_path: Path) -> None:
@@ -444,29 +456,100 @@ def test_a_head_refused_for_a_moment_is_waited_out(
 
 
 @pytest.mark.parametrize("reopen", [False, True])
-def test_a_head_that_stays_refused_raises_and_heals(
-    tmp_path: Path, refusals: Refusals, reopen: bool
+def test_a_head_that_stays_refused_is_no_error_and_heals(
+    tmp_path: Path, refusals: Refusals, monkeypatch: pytest.MonkeyPatch, reopen: bool
 ) -> None:
     machine = FakeOS()
     log = AuditLog(tmp_path, clock=machine.now, keys=KEY)
     refusals.refuse(HEAD, FOREVER)
-    with pytest.raises(PermissionError):
-        log.append("note", {"n": 1})
+    log.append("note", {"n": 1})
     assert refusals.refused > 1
-    # The record is there, once; only the head is one behind.
-    assert _notes(tmp_path) == [1]
+    assert log.problem is not None
+    before = refusals.refused
+    for n in range(2, 12):
+        log.append("note", {"n": n})
+    assert refusals.refused == before  # events do not queue behind a file somebody holds
+    # Every record is there, once; a signed checkpoint covers what the head does not.
+    assert _notes(tmp_path) == list(range(1, 12))
     report = verify(tmp_path, key=KEY.get())
     assert report.ok, report.problems
-    assert any("not in the head yet" in w for w in report.warnings)
+    assert any("could not be replaced" in w for w in report.warnings)
     refusals.refuse(HEAD, 0)
+    monkeypatch.setattr(log_module, "HEAD_AGAIN", 0.0)
+    log._head_not_before = 0.0
     if reopen:
         _abandon(log)
         log = AuditLog(tmp_path, clock=machine.now, keys=KEY)
-    log.append("note", {"n": 2})
+    log.append("note", {"n": 12})
+    assert log.problem is None
     report = verify(tmp_path, key=KEY.get())
     assert (report.problems, report.warnings) == ([], [])
     log.close()
-    assert _notes(tmp_path) == [1, 2]
+    assert _notes(tmp_path) == list(range(1, 13))
+
+
+def test_records_added_behind_the_head_are_still_a_problem(tmp_path: Path) -> None:
+    _write(tmp_path, 3)
+    lines = _lines(tmp_path)
+    for n in range(3):
+        last = json.loads(lines[-1])
+        made = {**last, "seq": last["seq"] + 1, "kind": "note", "data": {"n": n}}
+        lines.append(log_module.encode({**made, "prev": log_module.line_hash(lines[-1])}))
+    _put(tmp_path, lines)
+    assert "after the head" in verify(tmp_path, key=KEY.get()).problems[0].message
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses while a file is open")
+def test_a_program_that_holds_the_files_open_stops_nothing(tmp_path: Path) -> None:
+    """Users may read the installed log. The lock lies in a folder where they may not."""
+    folder, lock = tmp_path / "audit", tmp_path / "private" / "audit.lock"
+    with AuditLog(folder, clock=FakeOS().now, keys=KEY, lock_file=lock) as log:
+        log.append("note", {"n": 1})
+    with (folder / HEAD).open("rb"), (folder / CURRENT).open("rb"):
+        for n in (2, 3):  # also a start of the service meanwhile
+            with AuditLog(
+                folder, clock=FakeOS().now, keys=KEY, max_bytes=4096, lock_file=lock
+            ) as log:
+                for _ in range(40):
+                    log.append("note", {"n": n, "pad": "x" * 100})
+                assert log.problem is not None
+    assert not (folder / "audit.lock").exists()
+    assert verify(folder, key=KEY.get()).ok
+    assert len(_notes(folder)) == 81
+
+
+def test_several_threads_write_one_chain(tmp_path: Path) -> None:
+    with AuditLog(tmp_path, clock=FakeOS().now, keys=KEY, checkpoint_every=7) as log:
+
+        def write(start: int) -> None:
+            for n in range(start, start + 60):
+                log.append("note", {"n": n})
+
+        threads = [threading.Thread(target=write, args=(at,)) for at in (0, 100, 200)]
+        for one in threads:
+            one.start()
+        for one in threads:
+            one.join()
+    assert verify(tmp_path, key=KEY.get()).ok
+    assert len(_notes(tmp_path)) == 180
+
+
+def test_half_a_line_does_not_stay_before_the_next_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with AuditLog(tmp_path, clock=FakeOS().now, keys=KEY) as log:
+        log.append("note", {"n": 1})
+
+        def full(_number: int) -> None:
+            raise OSError(28, "No space left on device")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(os, "fsync", full)
+            with pytest.raises(OSError, match="No space"):
+                log.append("note", {"n": 2})
+        log.append("note", {"n": 3})
+    assert verify(tmp_path, key=KEY.get()).ok
+    assert _notes(tmp_path) == [1, 3]
 
 
 def _fill(log: AuditLog, start: int) -> int:
@@ -488,19 +571,18 @@ def test_a_rotation_refused_for_a_moment_is_waited_out(tmp_path: Path, refusals:
     assert _notes(tmp_path) == list(range(written))
 
 
-def test_a_rotation_that_stays_refused_raises_and_the_log_goes_on(
+def test_a_rotation_that_stays_refused_is_tried_later_and_the_log_goes_on(
     tmp_path: Path, refusals: Refusals
 ) -> None:
     with AuditLog(tmp_path, clock=FakeOS().now, keys=KEY, max_bytes=4096) as log:
         refusals.refuse(CURRENT, FOREVER)
-        with pytest.raises(PermissionError):
+        with pytest.raises(AssertionError, match="never rotated"):
             _fill(log, 0)
-        written = len(_notes(tmp_path))
-        # Still refused: raised again, but the record is kept.
-        with pytest.raises(PermissionError):
-            log.append("note", {"n": written})
+        written = len(_notes(tmp_path)) - 1
+        assert log.problem is not None
         assert verify(tmp_path, key=KEY.get()).ok
         refusals.refuse(CURRENT, 0)
+        log._rotate_not_before = 0.0
         log.append("note", {"n": written + 1})
         assert len(log_files(tmp_path)) == 2
     report = verify(tmp_path, key=KEY.get())

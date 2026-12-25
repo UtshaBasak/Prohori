@@ -6492,11 +6492,11 @@ folder, and whether the vault of older file versions should be encrypted.
 **Decision.**
 
 - **One script calls every command** (`scripts/every_command.py`) with real arguments and an expected answer. It knows nothing of the checkout and is given only sample files. A test fails when a command is missing in it.
-- **A workflow runs it as a user would:** the wheel with the newest dependencies on Windows, Ubuntu and macOS, with and without extras, in the Docker image, and with a service. Run by hand with a version, it takes that version from PyPI
-  and the GitHub release. It runs every week, since a new version of a dependency can break an old package.
+- **A workflow runs it as a user would:** the wheel with the newest dependencies on Windows, Ubuntu and macOS, with and without extras, in the Docker image, and with a service. Every week, and by hand, it takes
+  a published version instead, from PyPI, the GitHub release and ghcr.io, since a new version of a dependency can break an old package.
 - **The update is tried from 1.8.0** with its policy, exceptions and audit log.
 - **Removal is compared, not believed:** names of services, tasks, folders, rules and audit settings before and afterwards.
-- **Ordinary work with real programs** under the level `protect` for half an hour, and a made-up week for memory. Both results are published, false alerts included.
+- **Ordinary work with real programs** under the level `protect` for an hour, and a made-up week for memory. Both results are published, false alerts included.
 
 **What it found.** The service kept every event in memory for as long as it ran, about 1.2 KB each; now it lets go of what all readers have taken. On Windows, installing from a Git Bash with administrator rights
 deleted the fresh copy, because files made from there belong to the user and the installer trusts only what administrators own.

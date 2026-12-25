@@ -104,6 +104,12 @@ class Layout:
         return self.data_dir / "audit"
 
     @property
+    def audit_lock(self) -> Path:
+        """Users may read the audit folder, and whoever may read a file may lock it: this one lies
+        where they may not."""
+        return self.state_dir / "audit.lock"
+
+    @property
     def checkpoint_dir(self) -> Path:
         return self.data_dir / "checkpoints"
 
@@ -201,6 +207,14 @@ def keys_for(audit_dir: Path, layout: Layout | None = None) -> KeyStore:
         if same_path(audit_dir, known.audit_dir):
             return FileKeyStore(known.key_file)
     return KeyringKeyStore()
+
+
+def lock_for(audit_dir: Path) -> Path | None:
+    """The lock of the installed log lies apart from it; that of any other log beside it."""
+    for known in (DEFAULT_LAYOUT, LINUX_LAYOUT, MACOS_LAYOUT):
+        if same_path(audit_dir, known.audit_dir):
+            return known.audit_lock
+    return None
 
 
 def binary_of(command_line: str) -> str:

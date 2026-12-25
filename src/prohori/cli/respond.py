@@ -32,7 +32,7 @@ from prohori.endpoint.audit import (
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.response import ResponseEngine, UndoReason, UndoResult, load_journal
 from prohori.endpoint.service import Client, ErrorCode, admin
-from prohori.endpoint.service.layout import keys_for
+from prohori.endpoint.service.layout import keys_for, lock_for
 from prohori.parsers import sanitize
 
 RECOVERY_SCRIPT = "prohori-recover.ps1"
@@ -217,7 +217,12 @@ def _engine(directory: Path) -> tuple[AuditLog, ResponseEngine]:
         raise typer.BadParameter(f"not a folder: {directory}", param_hint="--dir")
     machine = make_machine()
     try:
-        audit = AuditLog(directory, clock=machine.now, keys=ReadOnlyKeys(keys_for(directory)))
+        audit = AuditLog(
+            directory,
+            clock=machine.now,
+            keys=ReadOnlyKeys(keys_for(directory)),
+            lock_file=lock_for(directory),
+        )
     except (KeyStoreError, AuditError) as error:
         typer.echo(f"error: {sanitize(str(error))}", err=True)
         raise typer.Exit(ExitCode.UNDO_FAILED) from None

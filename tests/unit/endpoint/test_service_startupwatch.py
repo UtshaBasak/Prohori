@@ -114,6 +114,24 @@ def test_the_first_look_is_a_baseline_and_new_odd_entries_alert_once(rig: Rig) -
     assert (first["name"], bool(first["since"]), bool(first["odd"])) == ("Helper", True, True)
 
 
+def test_many_entries_that_go_do_not_hide_an_odd_one_that_comes(rig: Rig) -> None:
+    """60 long names taken away in the same look once made its record too long."""
+    many = [
+        Autostart(Place.RUN_KEY, name, "C:\\Program Files\\App\\app.exe", RUN + name)
+        for name in (f"{n:02}" + "\N{BENGALI LETTER KA}" * 200 for n in range(60))
+    ]
+    rig.places.autostarts += many
+    rig.look()
+    rig.places.autostarts = [APP, BAD]
+    rig.look()
+    assert [a["rule"] for a in rig.alerts()] == ["PRH-WIN-021"]
+    assert rig.core.startup_watch is not None
+    known = rig.core.startup_watch.known
+    rig.start()
+    assert rig.core.startup_watch.known == known
+    assert len(known or {}) == 2
+
+
 def test_an_ordinary_new_entry_is_only_listed(rig: Rig) -> None:
     rig.places = Places()
     rig.look()

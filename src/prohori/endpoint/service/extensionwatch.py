@@ -18,15 +18,15 @@ more than before, comes from elsewhere, or is new and could do much harm.
   at once or one after another.
 """
 
-import json
 import os
 import stat
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 
+from prohori.endpoint.audit.fitting import parts
 from prohori.endpoint.extensions.history import Change, differences
 from prohori.endpoint.extensions.model import ALL_SITES, PERMISSIONS, Extension, Risk
 from prohori.endpoint.extensions.read import Files, Inventory, OutsideError, read_all
@@ -52,8 +52,6 @@ MAX_EXTENSIONS = 2000
 #: Folders looked at in one place.
 MAX_FOLDERS = 5000
 MAX_KEY = 400
-#: Changes in one audit record stay well under the log's limit for a record.
-RECORD_CHARACTERS = 30_000
 SHOWN = 50
 
 
@@ -260,7 +258,7 @@ class ExtensionWatch(Looks[Look]):
         time = at.isoformat()
         if baseline or changes:
             common = {"trigger": trigger, "extensions": len(found)}
-            for number, part in enumerate(_parts(changes)):
+            for number, part in enumerate(parts(changes)):
                 more = {"baseline": True} if baseline and number == 0 else {}
                 time = self.record({**common, "changes": part, **more})
         known.update({str(c["key"]): c["now"] for c in changes})
@@ -291,17 +289,3 @@ class ExtensionWatch(Looks[Look]):
             "skipped": latest.get("skipped") or [],
             "error": latest.get("error"),
         }
-
-
-def _parts(changes: list[dict[str, Any]]) -> Iterator[list[dict[str, Any]]]:
-    """The changes in parts that each fit in one audit record (at least one part)."""
-    part: list[dict[str, Any]] = []
-    size = 0
-    for change in changes:
-        length = len(json.dumps(change))
-        if part and size + length > RECORD_CHARACTERS:
-            yield part
-            part, size = [], 0
-        part.append(change)
-        size += length
-    yield part

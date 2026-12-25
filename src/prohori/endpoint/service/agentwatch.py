@@ -45,6 +45,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
+from prohori.endpoint.audit.fitting import parts
 from prohori.endpoint.content.injection import Sign
 from prohori.endpoint.guard import agentfiles
 from prohori.endpoint.service.looks import Looks
@@ -482,9 +483,11 @@ class AgentWatch(Looks[Reading]):
                 "alerted": alerted,
                 "refused": reading.refused[:50],
             }
-            if baseline:
-                data["baseline"] = True
-            time = self.record(data)
+            told = list(parts(changes))
+            for number, part in enumerate(told):  # `load` puts them together again
+                last = number == len(told) - 1
+                some = {**data, "changes": part, "alerted": alerted if last else []}
+                time = self.record({**some, "baseline": True} if baseline and not number else some)
         self.known = dict(reading.files)
         self.refused = list(reading.refused)
         self.last_look = at

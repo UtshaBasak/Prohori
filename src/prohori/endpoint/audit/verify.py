@@ -53,6 +53,8 @@ class Report:
     last_seq: int = 0
     checkpoints: int = 0
     checkpoints_verified: int = 0
+    #: The last record a checkpoint covers.
+    signed_to: int = 0
     problems: list[Problem] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -185,6 +187,9 @@ def verify(directory: Path, *, key: bytes | None = None, copy_dir: Path | None =
                 if key is not None:
                     data = record["data"]
                     mac = checkpoint_mac(key, seq, record["prev"], str(record["time"]))
+                    if data.get("mac") is None:
+                        report.problems.append(_at(line, "this checkpoint is not signed", seq))
+                        return _finish(report, directory, key, copy_dir, hashes)
                     if data.get("key_id") != wanted_id:
                         report.warnings.append(
                             f"checkpoint at seq {seq} was signed with another key "
@@ -197,6 +202,9 @@ def verify(directory: Path, *, key: bytes | None = None, copy_dir: Path | None =
                         return _finish(report, directory, key, copy_dir, hashes)
                     else:
                         report.checkpoints_verified += 1
+                        report.signed_to = seq
+                else:
+                    report.signed_to = seq
             prev = line_hash(line.raw)
             hashes[seq] = prev
             report.records += 1
@@ -222,11 +230,13 @@ def _head_signed(head: dict[str, Any], key: bytes | None, report: Report, name: 
     if key is None:
         return True
     if head.get("mac") is None:
-        report.warnings.append(f"{name} is not signed")
-        return True
+        report.problems.append(Problem(f"{name} is not signed", file=name))
+        return False
     if head.get("key_id") != key_id(key):
-        report.warnings.append(f"{name} was signed with another key ({head.get('key_id')})")
-        return True
+        # The writer signs it anew with every record, so its key is the one of today.
+        words = f"{name} was signed with another key ({head.get('key_id')})"
+        report.problems.append(Problem(words, file=name))
+        return False
     expected = head_mac(key, head["seq"], head["hash"], str(head.get("file")), str(head["time"]))
     if not _check_mac(expected, head.get("mac")):
         report.problems.append(Problem(f"{name}: the signature does not match", file=name))
@@ -304,6 +314,11 @@ def _compare(
                 seq=seq,
                 last_good=seq - 1,
             )
+        )
+    elif last > seq + 1 and report.signed_to > seq:
+        report.warnings.append(
+            f"{name} stops at seq {seq}, a checkpoint covers seq {report.signed_to}, and the log "
+            f"goes on to seq {last}: {name} could not be replaced, as when a program holds it open"
         )
     elif last > seq + 1:
         report.problems.append(

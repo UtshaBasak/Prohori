@@ -25,6 +25,7 @@ import contextlib
 import ctypes
 import ctypes.wintypes
 import sys
+import time
 import uuid
 import winreg
 from collections.abc import Mapping
@@ -53,6 +54,8 @@ SUBSCRIBE_BLOCKED = False
 
 #: Most events taken from one channel before the reader hands them on.
 BATCH = 512
+#: Seconds after which a channel that signalled nothing is asked all the same.
+ASK_AGAIN = 5.0
 _PER_CALL = 64
 
 ERROR_ACCESS_DENIED = 5
@@ -133,6 +136,7 @@ class WinSubscription:
         self.channel = channel
         self.handle = handle
         self.signal = signal
+        self._ask_again = time.monotonic() + ASK_AGAIN
 
     def _next(self) -> tuple[Handle, ...]:
         try:
@@ -144,8 +148,11 @@ class WinSubscription:
 
     def wait(self, timeout: float) -> list[RenderedEvent]:
         found = win32event.WaitForSingleObject(self.signal, max(0, int(timeout * 1000)))
-        if found != win32event.WAIT_OBJECT_0:
+        # Windows may still have been bringing an event when it was last asked, and it signals only
+        # for the next one, which on a quiet channel can take hours. So ask now and then.
+        if found != win32event.WAIT_OBJECT_0 and time.monotonic() < self._ask_again:
             return []
+        self._ask_again = time.monotonic() + ASK_AGAIN
         events: list[RenderedEvent] = []
         while len(events) < BATCH:
             handles = self._next()

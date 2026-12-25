@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
+from prohori.endpoint.audit.fitting import parts
 from prohori.endpoint.connections import Row, only_here
 from prohori.endpoint.lookback.places import OPEN_PLACE
 from prohori.endpoint.os.provenance import Signature
@@ -27,11 +28,12 @@ WAITS = "prohori.network.waits"
 EVERY = timedelta(seconds=20)
 FIRST_DELAY = timedelta(seconds=20)
 MAX_KNOWN = 2000
+#: Told of one look; the others are in the record.
+MAX_EVENTS = 50
 #: The same on Linux: shells, and programs that pass a connection on to one.
 LINUX_RUNNERS = frozenset(
     {"sh", "bash", "dash", "zsh", "nc", "ncat", "netcat", "nc.openbsd", "socat"}
 )
-IN_ONE_RECORD = 200
 
 
 @dataclass
@@ -46,14 +48,15 @@ class ListenWatch(Looks[list[Row]]):
     def __post_init__(self) -> None:
         super().__post_init__()
         #: Programs told or there from the start, lower case; ``None`` before the first look.
-        self.known: set[str] | None = None
+        self.known: dict[str, None] | None = None  # in the order they came
 
     def load(self, records: Iterable[dict[str, Any]]) -> None:
         """Replay the audit log."""
         for record in records:
             data = record.get("data")
             if record.get("kind") == RECORD_KIND and isinstance(data, dict):
-                self.known = (self.known or set()) | {str(p) for p in data.get("programs") or []}
+                programs = dict.fromkeys(str(p) for p in data.get("programs") or [])
+                self.known = {**(self.known or {}), **programs}
 
     def _failed(self, error: str) -> list[Row]:
         self.latest = {"error": error}
@@ -65,7 +68,7 @@ class ListenWatch(Looks[list[Row]]):
         waiting = [r for r in reading if r.waits and r.program and not only_here(r.here)]
         if not waiting:
             return
-        first, known = self.known is None, self.known or set()
+        first, known = self.known is None, self.known or {}
         new: dict[str, Row] = {}
         for row in waiting:
             if row.program.casefold() not in known:
@@ -73,13 +76,15 @@ class ListenWatch(Looks[list[Row]]):
         # Only odd ones are remembered one by one; an update moves honest ones every week.
         odd = {key: row for key, row in new.items() if self._odd(row.program)}
         if first or odd:
-            self.known = known | set(odd)
+            self.known = {**known, **dict.fromkeys(odd)}
+            while len(self.known) > MAX_KNOWN:  # the oldest may be told a second time
+                del self.known[next(iter(self.known))]
             names = sorted(odd)
-            for at in range(0, max(len(names), 1), IN_ONE_RECORD):
-                self.record({"programs": names[at : at + IN_ONE_RECORD], "baseline": first})
+            for part in parts(names):
+                self.record({"programs": part, "baseline": first})
         self.latest = {"time": now.isoformat(), "waiting": len({r.program for r in waiting})}
-        if odd and not first and len(known) < MAX_KNOWN:
-            self.feed([_event(row, now) for row in odd.values()])
+        if odd and not first:
+            self.feed([_event(row, now) for row in list(odd.values())[:MAX_EVENTS]])
 
     def _odd(self, program: str) -> bool:
         if ntpath.basename(program).lower() in RUNNERS | LINUX_RUNNERS:
