@@ -73,6 +73,7 @@ def _document(note: Note) -> dict[str, Any]:
         "severity": note.severity,
         "time": note.when.isoformat().replace("+00:00", "Z"),
         "ids": list(note.ids),
+        "lines": list(note.lines),
     }
 
 

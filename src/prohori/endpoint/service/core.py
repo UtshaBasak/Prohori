@@ -55,10 +55,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
-from prohori.endpoint import stories
+from prohori.endpoint import stories, tally
 from prohori.endpoint.attribution import Attribution, FolderSnapshots
 from prohori.endpoint.attribution.firewall import AgentFirewall
-from prohori.endpoint.audit import AuditLog, read_records
+from prohori.endpoint.audit import AuditLog, AuditRecord, read_records
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.bootstate import BootState
 from prohori.endpoint.checkup import Facts
@@ -303,6 +303,10 @@ class ServiceCore:
         #: The last alerts, for ``prohori drill pc`` (step 75a).
         self.recent: deque[dict[str, Any]] = deque(maxlen=RECENT_ALERTS)
         self.stop_requested = False
+        #: What happened in the last weeks (step 80c), counted as it is written down.
+        self.tally = tally.Tally()
+        self.tally.load(read_records(audit.directory))
+        audit.listener = self._count
         #: The last heartbeat before this start, if no stop, shutdown or sleep followed it.
         self.unclean: datetime | None = None
         self.gap = self._find_gap()
@@ -464,6 +468,26 @@ class ServiceCore:
             self.trust.load(read_records(audit.directory))
             self.beacons = Beacons(programs.signature, self.downloads.plain)
 
+    def _count(self, record: AuditRecord) -> None:
+        self.tally.add(record.kind, record.data, record.time)
+
+    def summary(self, days: int) -> dict[str, Any]:
+        latest = self.checkups.status() if self.checkups is not None else {}
+        return {
+            **self.tally.summary(self.machine.now(), days),
+            "in_effect": len(self.engine.in_effect()),
+            "waiting": len(self.engine.proposals),
+            "attention": latest.get("attention"),
+        }
+
+    def _tell_the_week(self) -> None:
+        if not self.path.policy.messages.weekly or not tally.due(self.tally, self.machine.now()):
+            return
+        lines = tally.lines(self.summary(tally.WEEK.days))
+        self.audit.append("note", {"event": tally.WEEKLY})
+        for teller in self._tellers:
+            teller.week(lines)
+
     def _record_hardening(self, data: dict[str, Any]) -> str:
         if self.checkups is not None and isinstance(data.get("fix"), str):
             self.checkups.note_fix(data["fix"])
@@ -615,6 +639,7 @@ class ServiceCore:
         if now - self._last_beat >= self.heartbeat_interval:
             self.audit.append("heartbeat", {"phase": "beat"})
             self._last_beat = now
+            self._tell_the_week()
         if now - self._last_expire >= self.expire_every:
             self.engine.expire()
             self._last_expire = now
@@ -1023,6 +1048,13 @@ def _cmd_reset_breaker(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # no
     return {"breaker_tripped": False}
 
 
+def _cmd_summary(core: ServiceCore, request: Request, _c: Caller) -> Any:  # noqa: ANN401
+    days = request.args.get("days", tally.WEEK.days)
+    if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= tally.KEPT_DAYS:
+        raise CommandError(ErrorCode.BAD_REQUEST, f"days must be 1 to {tally.KEPT_DAYS}")
+    return core.summary(days)
+
+
 def _cmd_test_message(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     """One message on every way there is, so that somebody sees whether it arrives."""
     for teller in core._tellers:
@@ -1209,5 +1241,6 @@ COMMANDS: dict[str, tuple[Handler, bool]] = {
     "vault": (_cmd_vault, False),
     "startup": (_cmd_startup, False),
     "stories": (_cmd_stories, False),
+    "summary": (_cmd_summary, False),
     "alerts": (_cmd_alerts, False),
 }

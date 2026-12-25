@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from prohori.endpoint.helpme.plans import (
+    ABROAD,
     CONTACTS,
     REVIEWED,
     SOURCES,
@@ -17,6 +18,7 @@ from prohori.endpoint.helpme.plans import (
     Step,
     steps_for,
 )
+from prohori.endpoint.helpme.words import ABROAD as ABROAD_WORDS
 from prohori.endpoint.helpme.words import CONTACTS as CONTACT_WORDS
 from prohori.endpoint.helpme.words import SITUATIONS, STEPS, UI
 from prohori.endpoint.lookback.render import PAGE_STYLE
@@ -81,7 +83,11 @@ def plan_text(situation: Situation, answers: Answers, language: Language) -> str
     for contact in CONTACTS:
         lines.append(f"  {contact.number}  {CONTACT_WORDS[language][contact.id]}")
         lines.append(f"      {contact.url}")
-    lines += [f"  {words['elsewhere']}", "", words["sources"]]
+    lines += ["", words["elsewhere"]]
+    for contact in ABROAD:
+        lines.append(f"  {contact.number}  {ABROAD_WORDS[language][contact.id]}")
+        lines.append(f"      {contact.url}")
+    lines += ["", words["sources"]]
     lines += [f"  [{n}] {SOURCES[k].publisher}: {SOURCES[k].url}" for k, n in sources.items()]
     lines.append(f"  {_reviewed(language)}")
     return "\n".join(lines)
@@ -112,7 +118,12 @@ def plan_page(situation: Situation, answers: Answers, language: Language) -> str
         for c in CONTACTS
     )
     body.append(f"<h2>{text(words['contacts'])}</h2><ul>{listed}</ul>")
-    body.append(f"<p>{text(words['elsewhere'])}</p>")
+    listed = "".join(
+        f"<li><strong>{text(c.number)}</strong> {text(ABROAD_WORDS[language][c.id])}<br>"
+        f"{_link(c.url)}</li>"
+        for c in ABROAD
+    )
+    body.append(f"<p>{text(words['elsewhere'])}</p><ul>{listed}</ul>")
     listed = "".join(
         f'<li id="s{n}">{text(SOURCES[k].publisher)}: {text(SOURCES[k].title)}<br>'
         f"{_link(SOURCES[k].url)}</li>"
@@ -153,6 +164,9 @@ def plan_dict(situation: Situation, answers: Answers, language: Language) -> dic
         "contacts": [
             {"number": c.number, "for": CONTACT_WORDS[language][c.id], "url": c.url}
             for c in CONTACTS
+        ],
+        "abroad": [
+            {"number": c.number, "for": ABROAD_WORDS[language][c.id], "url": c.url} for c in ABROAD
         ],
         "sources": [{"publisher": SOURCES[k].publisher, "url": SOURCES[k].url} for k in named],
     }

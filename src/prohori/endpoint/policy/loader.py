@@ -187,6 +187,7 @@ def parse_policy(document: object) -> tuple[Policy | None, list[RuleError]]:
             alerts=None if top.messages.alerts == "none" else Severity(top.messages.alerts),
             per_hour=top.messages.per_hour,
             send=top.messages.send,
+            weekly=top.messages.weekly,
         ),
     )
     return policy, []

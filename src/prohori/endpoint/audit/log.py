@@ -241,6 +241,8 @@ class AuditLog:
         self.checkpoint_interval = checkpoint_interval
         self.max_bytes = max_bytes
         self.fsync = fsync
+        #: Told of every record after it was written.
+        self.listener: Callable[[AuditRecord], None] | None = None
         self.key = keys.get_or_create() if keys is not None else None
         directory.mkdir(parents=True, exist_ok=True)
         self._lock_handle = (directory / LOCK).open("a+b")
@@ -304,6 +306,8 @@ class AuditLog:
             msg = f"unknown audit record kind {kind!r}"
             raise ValueError(msg)
         record = self._write(kind, dict(data))
+        if self.listener is not None:
+            self.listener(record)
         if kind != "checkpoint":
             self._since_checkpoint += 1
             now = self.clock()

@@ -5921,3 +5921,18 @@ made-up events. The way of a stand-alone build has to name the commands' modules
 
 **Consequences.** Somebody who controls the PC can end the messages, as everything else. A receiver that hears nothing cannot tell a quiet PC from a dead one; the
 weekly summary (part C) helps with that.
+
+## ADR-0156: Five lines a week (step 80, part C)
+
+**Context.** Whoever is protected well hears nothing, and cannot tell that from a protection that ended weeks ago.
+
+**Decision.**
+
+- **Always the same five lines:** was it watched, alerts, what was done, what waits, the settings. Good news is told as well as bad.
+- **Counted from the audit log,** once at the start and then with every record that is written. There is no second place that could say something else.
+- **A week after the last one, or after Prohori began to watch,** as a record in the audit log says. So a restart repeats nothing, and a PC that was off
+  tells it when it is on again.
+- **No comparison with other weeks and no score.** A number that goes up and down invites guesses about what it means.
+
+**Consequences.** Alerts that a program causes again and again make a large number; the line names the most frequent rule, so it can be looked at. What is older
+than 31 days is only in the audit log.

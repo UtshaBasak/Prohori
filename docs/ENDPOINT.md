@@ -288,7 +288,7 @@ quotas:
 | `protected_paths` | Folders added to the built-in ones (`%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%\Prohori`, the key folders `.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg` and `.docker` in your profile, and any `.git` folder). Each must be absolute (a drive, `%VARIABLE%`, `~` or `/`). The response engine never moves files out of them, the AI-agent guard refuses deletes in them, and the ransomware defenses will use them. |
 | `allow` | Reviewed exceptions in the [suppression format](RULES.md#suppressions-and-allow-lists): `id`, `rule` (an id, a list or `*`), `match` (field matchers on the alert's entities), `reason`, `owner`, `expires`, and optionally `signer`, which must equal the alert's `process.signer` (letter case ignored). An entry applies up to and including its `expires` day, judged by the alert's time. |
 | `playbooks` | An action on a process needs an alert that names one: those of the `PRH-EXEC-*`, `PRH-PRIV-*`, `PRH-INJ-*`, `PRH-RANSOM-*`, `PRH-SPREAD-*` and `PRH-C2-*` rules, PRH-SPY-001 to 003, PRH-STORY-001 and PRH-WIN-018 to 020 do ([RULES.md](RULES.md#process-behaviour-rules-from-16)). Keys: `id`; `when` with `rule` (a pattern or a list; `*` stands for any characters, letters are capitals) and optionally `severity` (`high`, or `'>=high'` in quotes, since a leading `>` is YAML syntax); `do`, the actions; `mode`, default `observe`; `ttl`, how long an action lasts before it is undone, 1m to 7d, default 15m. |
-| `messages` | [Windows on your screen](#messages-on-your-screen): `screen`, `alerts`, `per_hour`, `send`. |
+| `messages` | [Windows on your screen](#messages-on-your-screen): `screen`, `alerts`, `per_hour`, `send`, `weekly`. |
 | `vault` | [Protected copies](#the-vault): `folders` (whole paths, at most 50), `every`, `keep_days`, `max_total_gb`, `max_file_mb`. |
 | `guard` | The AI-agent guard's limits: `bulk_delete_files` (1 to 1,000,000, default 100); `velocity` with `actions` (5 to 10,000, default 40) `per` a window (10s to 1h, default `1m`); `snapshots` with `max_file_mb` (default 32), `max_action_mb` (default 64), `max_total_mb` (default 1024) and `keep_days` (default 14); `secrets` with `allow_paths`, up to 100 patterns (`*/tests/fixtures/*`) for files where fake keys are expected, which the [secret checks](#secrets) skip; `mcp`, a list of allow-lists for [MCP tools](#mcp-servers): `server`, `tool` (default `*`, every tool), and `paths` (folders its path arguments must be inside), `hosts` (hosts its URL arguments may name, `*.example.com` for subdomains) or `deny: true`. |
 | `quotas` | Resource limits: `id`, `process` (a name pattern), `cpu_percent` and/or `memory_mb`, `for` (10s to 1d), and `do` (only `alert`, `lower_priority`, `suspend_process`). See [Limits for programs](#limits-for-programs). |
@@ -564,6 +564,7 @@ messages:
   alerts: critical    # lowest severity told when nothing was done: low, medium, high, critical, none
   per_hour: 6         # at most so many windows an hour (1 to 60)
   send: true          # also through notify.env, if there is one
+  weekly: true        # five lines about the last seven days, once a week
 ```
 
 - **One window at a time.** What happens meanwhile waits and is summed up in the next one. The same alert about the same program is told
@@ -574,6 +575,26 @@ messages:
 - **It never asks for anything.** One button closes it. If a window says it is Prohori and wants a password or a click on "yes", it is not Prohori.
 - `prohori service test-message` shows one, and `prohori service status` says how many were shown and how many wait.
 - **Elsewhere too:** an administrator can have the same messages sent to a [webhook, Slack or by mail](NOTIFY.md#from-the-service-on-your-pc).
+
+### Your week in five lines
+
+```bash
+prohori summary              # the last 7 days
+prohori summary --days 1     # today
+```
+
+```text
+2026-12-19 to 2026-12-25
+  Watched on 6 of 7 days.
+  4 alerts: 1 critical, 3 high. Most often: PowerShell runs hidden with an encoded command (3).
+  Prohori acted: 1 program frozen. Still in effect: 1 (prohori respond list).
+  No question waits for you.
+  3 settings need attention (prohori checkup).
+```
+
+Once a week the service tells the same as a message, also through `notify.env`. A PC that stays silent there for more than a week is off, or Prohori no longer
+runs on it. `messages: {weekly: false}` turns the weekly message off. The numbers come from the audit log, the days are days of UTC, and at most 31 days
+are kept in mind; `--dir` counts any audit folder, without the service.
 
 ### How an action is checked
 
@@ -3099,7 +3120,7 @@ Do this now
   back or the PC restarts, so remove it. The cut-off was tested on a fake machine and its address ranges on real Windows, but
   not a whole PC being cut off.
 - **The bundle** adds the plan and questions to fill in to the bundle of `check-pc`; the same warning holds for what is in it.
-- Telephone numbers are given for Bangladesh only. The Bangla text was not yet reviewed by a second reader.
+- For Bangladesh it names six places to call, for seven other countries one each (read on the official pages on 2026-12-25). The Bangla text was not yet reviewed by a second reader.
 - If you are in doubt, ask a professional or somebody you trust. This is general advice, and cannot know your case.
 
 ## One story

@@ -110,10 +110,11 @@ class Kind(StrEnum):
     FAILED = "failed"
     ALERT = "alert"
     TEST = "test"
+    SUMMARY = "summary"
 
 
 #: The order in a window: a question waits for the user, so it comes first.
-_ORDER = {Kind.ASKED: 0, Kind.DONE: 1, Kind.FAILED: 2, Kind.ALERT: 3, Kind.TEST: 4}
+_ORDER = {Kind.ASKED: 0, Kind.DONE: 1, Kind.FAILED: 2, Kind.ALERT: 3, Kind.SUMMARY: 4, Kind.TEST: 5}
 
 
 @dataclass(frozen=True)
@@ -127,6 +128,8 @@ class Note:
     ids: tuple[str, ...] = ()
     rule: str = ""
     severity: str = ""
+    #: Instead of a reason and what to do.
+    lines: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -215,8 +218,6 @@ def notes_for(
 
 
 def _what_to_do(note: Note) -> list[str]:
-    if note.kind is Kind.TEST:
-        return ["You asked for this message. Nothing happened."]
     if note.kind is Kind.ASKED:
         (asked,) = note.ids
         return [
@@ -249,7 +250,8 @@ def compose(notes: Iterable[Note], footer: str = FOOTER) -> str:
     ordered = in_order(notes)
     parts: list[str] = []
     for note in ordered[:WRITTEN_OUT]:
-        parts += [note.what, f"Why: {note.why}", *_what_to_do(note), ""]
+        body = note.lines or (f"Why: {note.why}", *_what_to_do(note))
+        parts += [note.what, *body, ""]
     more = len(ordered) - WRITTEN_OUT
     if more > 0:
         parts += [f"And {more} more: prohori respond waiting, prohori respond list --all", ""]
@@ -305,8 +307,17 @@ class Teller:
     def test(self) -> None:
         """A message somebody asked for, to see that it arrives."""
         now = self._clock()
-        note = Note(Kind.TEST, f"test {now}", "Prohori can reach you", "a test", now)
+        said = ("You asked for this message. Nothing happened.",)
+        note = Note(Kind.TEST, f"test {now}", "Prohori can reach you", "a test", now, lines=said)
         self._keep([note], now)
+
+    def week(self, lines: Iterable[str]) -> None:
+        """The summary of the week."""
+        now = self._clock()
+        what = "Your week with Prohori"
+        note = Note(Kind.SUMMARY, f"week {now}", what, "a week", now, lines=tuple(lines))
+        if self._settings().screen:
+            self._keep([note], now)
 
     def _keep(self, notes: Iterable[Note], now: datetime) -> None:
         self._told = {k: when for k, when in self._told.items() if now - when < SAME_ALERT}

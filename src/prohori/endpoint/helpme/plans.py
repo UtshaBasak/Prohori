@@ -183,6 +183,18 @@ CONTACTS: tuple[Contact, ...] = (
     Contact("bank", "16236", "https://www.bb.org.bd/en/index.php/about/contact"),
 )
 
+#: One place to report to in some other countries, by country. Each number was read on the
+#: organisation's own page on 2026-12-25.
+ABROAD: tuple[Contact, ...] = (
+    Contact("au", "1300 292 371", "https://www.cyber.gov.au/report-and-recover/where-get-help"),
+    Contact("ca", "1-888-495-8501", "https://reportcyberandfraud.canada.ca/"),
+    Contact("gb", "0300 123 2040", "https://www.reportfraud.police.uk/contact-us"),
+    Contact("in", "1930", "https://cybercrime.gov.in/"),
+    Contact("pk", "1799", "https://nccia.gov.pk/helpline.html"),
+    Contact("sg", "1799", "https://www.scamshield.gov.sg/check-for-scams/scamshield-helpline"),
+    Contact("us", "1-877-382-4357", "https://www.ftc.gov/about-ftc/contact"),
+)
+
 _Q = Question
 _WORK = Step("work", Phase.NOW, ("ncsc-work",), (_Q.WORK,))
 _BANK = Step("bank", Phase.NOW, ("ms-scams", "traficom-calls"), (_Q.PAID, _Q.SAVED, _Q.TYPED))
