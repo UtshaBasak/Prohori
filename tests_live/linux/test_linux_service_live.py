@@ -197,10 +197,14 @@ def test_a_changed_decoy_is_told_with_the_program() -> None:
         print(f"change to alert: {time.monotonic() - begun:.2f} s", told(), channel())
         helper.kill()
         helper.wait(timeout=10)
-        count = len(SocketClient().send("alerts").result)
+
+        def of_decoys() -> int:  # this test's own `sudo` may raise others
+            return sum(a["rule"].startswith("PRH-RANSOM") for a in told())
+
+        count = of_decoys()
         _run("sudo", "-u", USER, "-H", PROHORI, "decoys", "remove", "--yes")
         time.sleep(2)
-        assert len(SocketClient().send("alerts").result) == count
+        assert of_decoys() == count
     finally:
         if helper is not None and helper.poll() is None:
             helper.kill()
