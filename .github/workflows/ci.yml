@@ -105,7 +105,7 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --no-build --no-install-project --group dbt
+      - run: sh scripts/install_dbt.sh
       - name: Build a lite warehouse, the dbt models and their checks
         run: uv run --no-sync --no-build pytest tests/integration/test_dbt.py -v -p no:cacheprovider
 
