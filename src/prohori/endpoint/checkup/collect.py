@@ -8,6 +8,7 @@ interprets those answers is here.
 """
 
 import base64
+import html
 import json
 import re
 from collections.abc import Mapping
@@ -51,6 +52,14 @@ FEATURES = ("SMB1Protocol", "MicrosoftWindowsPowerShellV2Root")
 def probe_script() -> str:
     """The PowerShell probe, from the installed package."""
     return (resources.files("prohori.endpoint.checkup") / "probe.ps1").read_text(encoding="utf-8")
+
+
+def plain_error(error: str) -> str:
+    """PowerShell writes its errors as XML when another program reads them: the words of it."""
+    if not error.startswith("#< CLIXML"):
+        return error
+    words = "".join(re.findall(r'<S S="Error">([^<]*)</S>', error))
+    return html.unescape(words.replace("_x000D_", "").replace("_x000A_", "\n"))
 
 
 def encoded_command(script: str) -> str:

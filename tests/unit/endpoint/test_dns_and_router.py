@@ -68,13 +68,13 @@ def test_a_card_without_addresses_is_left_out() -> None:
 
 
 def test_errors_of_powershell_are_readable() -> None:
-    from prohori.endpoint.checkup.harden_windows import _plain
+    from prohori.endpoint.checkup.collect import plain_error
 
     said = (
         '#< CLIXML\n<Objs><S S="Error">no &lt;answer&gt;_x000D__x000A_</S><S S="Error">x</S></Objs>'
     )
-    assert _plain(said) == "no <answer>\nx"
-    assert _plain("as it is") == "as it is"
+    assert plain_error(said) == "no <answer>\nx"
+    assert plain_error("as it is") == "as it is"
 
 
 def test_the_scripts_say_what_they_shall() -> None:
