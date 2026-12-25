@@ -757,3 +757,4 @@ def test_which_ordinary_scripts_the_rules_speak_about() -> None:
             near = [text[max(m.start() - 200, 0) : m.end() + 200] for m in re.finditer(words, text)]
             print(alert.detector_id, event.script.path, event.script.part, near[:3] or text[:400])
     print("spoken:", told)
+    assert "PRH-EXEC-008" not in told  # PowerShell's own list of commands made it speak before
