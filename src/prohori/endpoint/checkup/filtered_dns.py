@@ -29,7 +29,10 @@ _PLACE = (
 _ADAPTERS = (
     "$routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | "
     "ForEach-Object ifIndex); $cards = Get-NetAdapter | Where-Object { $_.HardwareInterface -or "
-    "$routes -contains $_.ifIndex }; "
+    "$routes -contains $_.ifIndex }; $cards = @($cards | Where-Object { "
+    # A card that lent itself to a virtual switch has no addresses, so nothing to set.
+    "@(Get-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction "
+    "SilentlyContinue).Count -gt 0 }); "
 )
 
 READ = (
@@ -108,7 +111,8 @@ def script_back(before: dict[str, Any]) -> str:
     for guid, row in before.items():
         lines.append(
             f"$g = '{_guid(guid)}'; $card = Get-NetAdapter -IncludeHidden | Where-Object "
-            "{ $_.InterfaceGuid -eq $g }; if ($card) { "
+            "{ $_.InterfaceGuid -eq $g }; if ($card -and (Get-NetIPInterface -InterfaceIndex "
+            "$card.ifIndex -ErrorAction SilentlyContinue)) { "
         )
         kept = {str(k): int(v) for k, v in row["doh"].items()}
         for family, servers in (("Doh", SERVERS4), ("Doh6", SERVERS6)):
