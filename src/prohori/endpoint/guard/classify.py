@@ -995,7 +995,7 @@ def _prohori(call: Call, out: Result) -> None:
         out.ask(Check.PROTECTION_OFF, "prohori service sysmon changes Sysmon's configuration")
     elif pair[:1] == ("guard",):
         _prohori_guard(call, pair[1] if len(pair) > 1 else "", out)
-    elif pair == ("mcp", "approve"):
+    elif pair in (("mcp", "approve"), ("mcp", "seal")):
         out.deny(
             Check.PROTECTION_OFF,
             "prohori mcp approve lifts the suspension of an MCP server whose tools changed; only "

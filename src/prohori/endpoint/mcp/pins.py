@@ -15,8 +15,9 @@ a server gives at ``initialize`` are pinned the same way.
 - **One file per server** under ``~/.prohori/guard/mcp/servers``, read again before every
   decision and rewritten whole and atomically: Claude Code starts every server's proxy at once,
   and an approval made while a session runs must hold. The folder is next to the guard's other
-  state: the guard refuses an agent's writes there through its tools, but a program running as
-  the user (a script the agent runs, or the MCP server itself) could change it.
+  state: the guard refuses an agent's writes there through its tools. A program running as the
+  user (a script the agent runs, or the MCP server itself) could change it; the service notices
+  that (:mod:`.seal`).
 """
 
 import hashlib
@@ -113,6 +114,9 @@ class PinStore:
         temp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
         moving.replace(temp, self.file(entry.name))
 
+    def settled(self, name: str) -> None:
+        """The proxy pinned ``name`` just now; :class:`.seal.SealedPins` tells the service."""
+
     def _entry(self, name: str) -> Server:
         return self.server(name) or Server(name=name[:MAX_NAME])
 
@@ -153,7 +157,11 @@ class PinStore:
         self.save(entry)
         return entry
 
-    def approve(self, name: str) -> Server:
+    def forget(self, name: str) -> None:
+        """Take the record away: the server is new again."""
+        self.file(name[:MAX_NAME]).unlink(missing_ok=True)
+
+    def approve(self, name: str, *, save: bool = True) -> Server:
         """Pin what the server listed when it was suspended, and lift the suspension."""
         entry = self.server(name)
         if entry is None:
@@ -164,7 +172,8 @@ class PinStore:
             entry.instructions = entry.pending_instructions
         entry.pending, entry.pending_instructions, entry.suspended = {}, "", ""
         entry.approved, entry.by = _now(), "terminal"
-        self.save(entry)
+        if save:
+            self.save(entry)
         return entry
 
 

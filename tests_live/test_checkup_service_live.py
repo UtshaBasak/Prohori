@@ -292,3 +292,17 @@ def test_the_service_looks_at_the_browser_extensions(service: None) -> None:
         assert _extension_look()["alerted"] == []  # alerted once
     finally:
         shutil.rmtree(profile, ignore_errors=True)
+
+
+def test_the_service_keeps_what_was_approved_for_an_mcp_server(service: dict[str, Any]) -> None:
+    """Step 90a: a fingerprint is taken once and only repeated afterwards, through the real pipe."""
+    client, server = pipe.PipeClient(), "a" * 64
+    given = {"server": server, "tools": "1" * 64, "instructions": ""}
+    first = client.send("mcp_seal", **given)
+    assert first.ok, first.message
+    assert first.result["tools"] == given["tools"]
+    again = client.send("mcp_seal", **{**given, "tools": "2" * 64}).result
+    assert again == first.result
+    wanted = {**given, "tools": "2" * 64, "user": first.result["user"]}
+    assert client.send("mcp_seal_replace", **wanted).ok  # the runner is an administrator
+    assert client.send("mcp_seal", **given).result["tools"] == "2" * 64

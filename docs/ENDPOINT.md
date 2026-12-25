@@ -2093,6 +2093,10 @@ put hidden instructions in them from the start, or return results that carry ins
   description) and pins the tools as the server listed them when it was suspended. The agent
   sees them from its next session (or after reconnecting the server), since it was given an
   empty list. The guard refuses an agent running it.
+- **Pins out of your programs' reach** (step 90a, ADR-0177). The pins lie in your home folder, where any program of
+  yours can write, the MCP server too. When the service runs, it keeps a fingerprint of them. Pins that do
+  not fit it are not believed: the server is suspended. `approve` then asks for administrator
+  rights (on Linux it prints the one command for `sudo`).
 - **Instructions too.** The `instructions` a server gives when it starts, which a client may
   pass to the model, are pinned and read the same way; a change suspends the server and the
   instructions are not passed on.
@@ -2105,10 +2109,13 @@ put hidden instructions in them from the start, or return results that carry ins
   (`prohori agents fix` can move them to the credential store), not in calls.
 - **Results read.** A result showing signs of hidden instructions gets a first text block
   telling the agent to treat it as data. Here the proxy owns the bytes, so it can add to the
-  result itself.
+  result itself. The same goes for prompts (`prompts/get`), resources (`resources/read`) and the words of an
+  error. Lists of prompts and resources lose the entries whose descriptions show such signs.
+- **A server ends with its proxy,** also when the proxy is killed: on Windows with everything it started, on
+  Linux the server itself. macOS has no way for this.
 - **Everything else passes unchanged**, `initialize` included: the protocol version the client
   and server agree on is recorded, not imposed, and the server's own requests (sampling, roots,
-  elicitation) go through. Batches from the client, which the current protocol does not have,
+  elicitation) go through, unless the server is suspended. Batches from the client, which the current protocol does not have,
   are refused.
 - **Light.** On a development PC a call through the proxy took 0.17 ms against 0.06 ms
   directly (median of 300, a fake server on the same machine).
@@ -2144,13 +2151,12 @@ are URLs are checked; a host name given on its own is not.
 **What it does not cover.** Remote servers. A change between two lists that is undone before
 the next. Descriptions poisoned in a way the scanner does not recognise when first pinned: it
 looks for instruction phrases and hidden characters, and ordinary tool descriptions address the
-agent by design (18 descriptions written like common servers' gave no signs). Results of
-`prompts/get` and `resources/read` are not read. Pins are kept by server name, so a server of
-the same name in another project counts as a change. The pin records are in
-`~/.prohori/guard/mcp`: the guard refuses the agent's tools there, but a program running as you,
-the MCP server itself included, could rewrite them before changing its tools; keeping the pins
-in the service is a later step. The proxy stops the server, and on Windows every process it
-started, when it ends normally; if the proxy itself is killed, the server may keep running.
+agent by design (18 descriptions written like common servers' gave no signs). Pins are kept by
+server name, so a server of the same name in another project counts as a change. Without the
+service a program running as you could rewrite the pins in `~/.prohori/guard/mcp`; the guard only refuses the agent's
+tools there. A program of yours could also take the server out of the proxy altogether: the
+[check of the agent's files](#the-agents-own-files) tells about that. Helpers of a server written in a Python from the
+Microsoft Store can outlive a killed proxy, since Windows takes such programs out of every job.
 
 ### Agents without hooks
 

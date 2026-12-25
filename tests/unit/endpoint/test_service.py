@@ -179,6 +179,7 @@ def test_exactly_the_weakening_commands_need_elevation() -> None:
         "stop",
         "checkup_fix",
         "contain",
+        "mcp_seal_replace",
     }
 
 
@@ -193,6 +194,7 @@ def test_exactly_the_weakening_commands_need_elevation() -> None:
         "reset_breaker",
         "reload_policy",
         "stop",
+        "mcp_seal_replace",
     ],
 )
 def test_an_unelevated_caller_cannot_weaken_protection(rig: Rig, cmd: str) -> None:

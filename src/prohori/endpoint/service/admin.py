@@ -320,6 +320,16 @@ def startup_disable(control: Control, entry: str | None) -> Outcome:
     return _through_service(control, lambda: control.request("startup_disable", id=entry))
 
 
+def mcp_approve(control: Control, seal: str | None, user: str | None) -> Outcome:
+    """The user approved what an MCP server lists now: ``SERVER:TOOLS:INSTRUCTIONS``, as hashes."""
+    part = r"[0-9a-f]{64}"
+    if user is None or not re.fullmatch(rf"{part}:(?:{part})?:(?:{part})?", seal or ""):
+        return Outcome(AdminExit.USAGE, ["no approval"])
+    server, tools, instructions = str(seal).split(":")
+    args = {"server": server, "tools": tools, "instructions": instructions, "user": user}
+    return _through_service(control, lambda: control.request("mcp_seal_replace", **args))
+
+
 def policy_level(control: Control, level: str | None, *, replace: bool) -> Outcome:
     """Put one of the ready-made policies into force. Only its name crosses the prompt: the text
     comes from the installed service, never from the user's side."""
@@ -360,6 +370,7 @@ ACTIONS = (
     "decline",
     "policy-level",
     "startup-disable",
+    "mcp-approve",
     *SIMPLE,
 )
 
@@ -418,6 +429,8 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = answer(control, args.action, args.id)
         elif args.action == "startup-disable":
             outcome = startup_disable(control, args.id)
+        elif args.action == "mcp-approve":
+            outcome = mcp_approve(control, args.id, args.user_sid)
         elif args.action == "policy-level":
             outcome = policy_level(control, args.level, replace=args.replace)
         elif args.action in SIMPLE:

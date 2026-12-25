@@ -235,6 +235,7 @@ def test_every_code_has_a_message() -> None:
         "undo",
         "approve",
         "decline",
+        "mcp-approve",
         "reset-limit",
         "reload-policy",
         "test-message",
