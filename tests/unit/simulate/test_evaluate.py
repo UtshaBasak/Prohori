@@ -97,7 +97,7 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
         "PRH-LAN-004",
         "PRH-LAN-005",
         "PRH-LIMIT-001",
-        *(f"PRH-LNX-{n:03d}" for n in range(1, 10)),
+        *(f"PRH-LNX-{n:03d}" for n in range(1, 12)),
         "PRH-NET-001",
         "PRH-NET-002",
         "PRH-NET-003",

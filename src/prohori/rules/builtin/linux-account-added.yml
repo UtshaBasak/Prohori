@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+id: PRH-LNX-011
+title: A new account that can sign in was made on Linux
+status: experimental
+severity: medium
+description: >-
+  This PC has an account with a shell that was not there at the last look. Attackers make one to come
+  back. Accounts that programs make for themselves cannot sign in and are left out. The Prohori
+  service compares the accounts every half hour, so it does not matter how the account was made.
+author: Prohori
+tags: [attack.persistence, attack.t1136.001]
+logsource: {category: admin}
+detection:
+  added:
+    event.action: prohori.account.added
+  condition: added
+falsepositives:
+  - You made an account for somebody
+response: runbooks/linux-account-added.md

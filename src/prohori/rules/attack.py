@@ -65,6 +65,7 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1014": Technique("Rootkit", ("attack.stealth",)),
     "attack.t1021": Technique("Remote Services", ("attack.lateral_movement",)),
     "attack.t1021.001": Technique("Remote Desktop Protocol", ("attack.lateral_movement",)),
+    "attack.t1021.004": Technique("SSH", ("attack.lateral_movement",)),
     "attack.t1027.010": Technique("Command Obfuscation", ("attack.stealth",)),
     "attack.t1036.005": Technique(
         "Match Legitimate Resource Name or Location", ("attack.stealth",)

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+rule: PRH-LNX-010
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: prohori-startup
+  event.category: admin
+cases:
+  - name: the service's event alerts and names the account and the line
+    expect: {alerts: 1, entities: [{user.name: amina, file.path: '/home/amina/.ssh/authorized_keys#0123456789ab'}]}
+    events:
+      - {event.action: prohori.signin_key.added, user.name: amina, file.path: '/home/amina/.ssh/authorized_keys#0123456789ab', extra.key: ssh-ed25519 1a2b3c4d me@pc}
+  - name: other events do not
+    expect: {alerts: 0}
+    events:
+      - {event.action: prohori.administrator.added, user.name: amina}

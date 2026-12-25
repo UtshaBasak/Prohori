@@ -495,6 +495,7 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
     import psutil
 
     from prohori.endpoint.checkup.posix import collect
+    from prohori.endpoint.lookback import places_linux
     from prohori.endpoint.os.linux import LinuxOS
     from prohori.endpoint.sensors.hub import BookmarkStore, SensorHub
     from prohori.endpoint.sensors.linux import (
@@ -507,15 +508,26 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
     from prohori.endpoint.service import screen_linux
     from prohori.endpoint.service.core import ServiceCore
     from prohori.endpoint.service.runner import ServiceRunner, open_core
+    from prohori.endpoint.service.startupwatch import Look as StartupLook
 
     def booted() -> datetime:
         return datetime.fromtimestamp(psutil.boot_time(), UTC)
 
     def start_core() -> ServiceCore:
         secure_data(layout)
+        machine = LinuxOS()
+        tree = places_linux.Tree(packaged=machine.packages)
+
+        def starts() -> StartupLook:
+            machine.packages.forget()  # an update may have brought new files
+            tree.not_read = {}
+            return StartupLook(places_linux.read(tree))
+
         return open_core(
-            LinuxOS(),
+            machine,
             layout,
+            startup=starts,
+            startup_judge=places_linux.oddity(tree),
             booted=booted,
             checkup=collect,
             screen=screen_linux.for_user(installing_user(layout)),

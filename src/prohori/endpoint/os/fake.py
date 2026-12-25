@@ -317,6 +317,11 @@ class FakeOS:
         data = text.encode()
         self._files[_key(path)] = FakeFile(path, len(data), data=data)
 
+    def replace_text(self, path: str, text: str) -> None:
+        self._record("replace_text", path)
+        data = text.encode()
+        self._files[_key(path)] = FakeFile(path, len(data), data=data)
+
     def read_text(self, path: str, limit: int = 4 * 1024 * 1024) -> str:
         self._record("read_text", path)
         found = self._files.get(_key(path))

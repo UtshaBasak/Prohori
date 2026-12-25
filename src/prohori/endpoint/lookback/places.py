@@ -43,6 +43,16 @@ class Place(StrEnum):
     ADMIN = "administrator"
     #: Not a start-up entry: Remote Desktop, "on" or "off".
     REMOTE_DESKTOP = "remote-desktop"
+    #: On Linux (:mod:`.places_linux`).
+    UNIT = "unit"
+    CRON = "cron-job"
+    SHELL = "shell-start"
+    SCRIPT = "system-script"
+    PRELOAD = "preload"
+    DESKTOP = "desktop-autostart"
+    #: Not a start-up entry: a key somebody signs in with, and an account that can sign in.
+    KEY = "sign-in-key"
+    ACCOUNT = "account"
     #: Not a start-up entry: a setting that decides where the browser goes (step 65b).
     BROWSING = "browsing"
 
@@ -59,6 +69,14 @@ PLACE_WORDS = {
     Place.ADMIN: "an administrator of this PC",
     Place.REMOTE_DESKTOP: "whether others may sign in over the network",
     Place.BROWSING: "a setting of your browsing",
+    Place.UNIT: "as a service or timer of systemd",
+    Place.CRON: "as a planned job (cron)",
+    Place.SHELL: "whenever a shell opens",
+    Place.SCRIPT: "run by the system",
+    Place.PRELOAD: "inside every program",
+    Place.DESKTOP: "at sign-in (autostart)",
+    Place.KEY: "a key to sign in with",
+    Place.ACCOUNT: "an account that can sign in",
 }
 
 
@@ -83,6 +101,9 @@ class Oddity(StrEnum):
     INJECTED = "injected"
     WMI = "wmi"
     WAITS = "waits"
+    TEMPORARY = "temporary"
+    CHANGEABLE = "changeable"
+    KEY = "key"
 
 
 @dataclass
@@ -97,6 +118,8 @@ class Places:
     settings: list[Autostart] = field(default_factory=list)
     #: The members of the administrators group; the command is the account's SID.
     admins: list[Autostart] = field(default_factory=list)
+    #: On Linux: the accounts that can sign in.
+    accounts: list[Autostart] = field(default_factory=list)
     #: Place -> why it could not be read, in plain words.
     not_read: dict[str, str] = field(default_factory=dict)
 

@@ -36,7 +36,7 @@ from prohori.endpoint.os import (
 )
 from prohori.endpoint.pathstyle import basename, is_posix, join, path_key
 from prohori.endpoint.policy import Action, Policy, never_touch_reason
-from prohori.endpoint.response import startup
+from prohori.endpoint.response import startup, startup_linux
 from prohori.endpoint.response.targets import (
     RefusedError,
     behind_link,
@@ -410,6 +410,10 @@ def plan_disable_persistence(ctx: Context, alert: Alert, id_: str, _expires: dat
     path = alert.entities.get("file.path", "").strip()
     command = alert.entities.get("extra.startup_command", "")
     found = startup.switch_off(ctx.machine, registry, path, command)
+    if found is None and is_posix(path):
+        found = startup_linux.switch_off(
+            ctx.machine, path, lambda name: join(ctx.snapshot_dir, id_, name)
+        )
     if found is not None:
         run = found.run
         if registry:  # a copy to read, should the journal ever be lost
@@ -434,6 +438,14 @@ def undo_registry(ctx: Context, undo: dict[str, Any]) -> str:
 
 def undo_service(ctx: Context, undo: dict[str, Any]) -> str:
     return startup.undo_service(ctx.machine, undo)
+
+
+def undo_line(ctx: Context, undo: dict[str, Any]) -> str:
+    return startup_linux.undo_line(ctx.machine, undo)
+
+
+def undo_moved(ctx: Context, undo: dict[str, Any]) -> str:
+    return startup_linux.undo_moved(ctx.machine, undo)
 
 
 def undo_task(ctx: Context, undo: dict[str, Any]) -> str:
@@ -667,6 +679,8 @@ UNDO: dict[str, Callable[[Context, dict[str, Any]], str]] = {
     "registry": undo_registry,
     "service": undo_service,
     "task": undo_task,
+    "line": undo_line,
+    "moved": undo_moved,
     "resume_tree": undo_resume_tree,
     "remove_restored": undo_remove_restored,
 }

@@ -95,7 +95,7 @@ def times_seen(values: Iterable[str], ask: Ask) -> dict[str, int]:
 def weaknesses(value: str) -> list[str]:
     """What is weak about it, seen without asking anybody."""
     lower, found = value.lower(), []
-    if lower in _COMMON or re.sub(r"[\d!@#$.]+$", "", lower) in _COMMON:
+    if lower in _COMMON or lower.rstrip("0123456789!@#$.") in _COMMON:
         found.append("it is one of the most used of all")
     if len(value) < SHORT:
         found.append(f"it has {len(value)} characters; {SHORT} are the least today")

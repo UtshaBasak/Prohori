@@ -346,6 +346,9 @@ class LocalOS(ABC):
         temporary.write_text(text, encoding="utf-8", newline="\n")
         temporary.replace(target)
 
+    def replace_text(self, path: str, text: str) -> None:
+        self.write_text(path, text)
+
     def read_text(self, path: str, limit: int = 4 * 1024 * 1024) -> str:
         target = Path(path)
         try:

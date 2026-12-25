@@ -348,7 +348,6 @@ def test_no_usb_and_no_registry(tmp_path: Path) -> None:
     pc_calls: list[Callable[[], object]] = [
         lambda: pc.registry_export("HKCU\\X"),
         lambda: pc.registry_put("HKCU\\X\\Y", RegistryData(1, "1")),
-        lambda: pc.set_service_start("x", 4),
         lambda: pc.set_task_enabled("\\x", enabled=False),
         lambda: pc.registry_delete("HKCU\\X\\Y"),
     ]

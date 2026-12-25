@@ -24,6 +24,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   letters, spaced-out or encoded text are undone first.
 - **The guard follows names within a line and knows more ways that keys leave** (ADR-0178): variables, aliases, scripts written and run at once; printed sign-ins and environments, cloud copies, tunnels,
   databases, containers. On a new held-out set it stops 31 of 60 attacks, before it was 20; ordinary work is asked about nearly as often as before (16 of 198 calls, before 15).
+- **What starts by itself on Linux** (ADR-0179): the service compares units, timers, cron, start-up files, preloaded libraries, keys and accounts to sign in with every half hour, and tells what is new and odd.
+  `prohori startup` lists it, switches one line or unit off and puts it back exactly. Two new rules, PRH-LNX-010 and PRH-LNX-011.
 
 ### Fixed
 

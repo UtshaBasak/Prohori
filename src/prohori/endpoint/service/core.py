@@ -74,6 +74,7 @@ from prohori.endpoint.guard.hook import settings_from_policy
 from prohori.endpoint.guard.record import problem as agent_record_problem
 from prohori.endpoint.journal import Journal as DriveJournal
 from prohori.endpoint.keys import KeySource
+from prohori.endpoint.lookback.places import Autostart, Oddity
 from prohori.endpoint.mcp.alerts import event as mcp_event
 from prohori.endpoint.mcp.alerts import problem as mcp_alert_problem
 from prohori.endpoint.netstate import NetState
@@ -276,6 +277,7 @@ class ServiceCore:
         vault: Vault | None = None,
         startup: Callable[[], startupwatch.Look] | None = None,
         startup_signature: Callable[[str], Signature] | None = None,
+        startup_judge: Callable[[Autostart], Oddity | None] | None = None,
         blocked_log: BlockedLog | None = None,
         senses: Callable[[], list[Use]] | None = None,
         network: Callable[[], NetState | None] | None = None,
@@ -553,6 +555,7 @@ class ServiceCore:
             )
             if startup_signature is not None:
                 self.startup_watch.signature = startup_signature
+            self.startup_watch.judge = startup_judge
             self.startup_watch.load(read_records(audit.directory))
         #: Protected copies of the folders the policy names (step 64c); ``None`` turns it off.
         self.vault_watch: VaultWatch | None = None

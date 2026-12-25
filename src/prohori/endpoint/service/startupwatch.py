@@ -31,6 +31,8 @@ ADDED = "prohori.startup.added"
 SETTING = "prohori.browsing.changed"
 ADMIN = "prohori.administrator.added"
 REMOTE_DESKTOP = "prohori.remote_desktop.on"
+KEY = "prohori.signin_key.added"
+ACCOUNT = "prohori.account.added"
 EVERY = timedelta(minutes=30)
 FIRST_DELAY = timedelta(minutes=3)
 MAX_ENTRIES = 5000
@@ -56,6 +58,9 @@ REASONS = {
     "program from a folder any program may write to",
     Oddity.REPLACED: "it takes the place of a program of Windows",
     Oddity.INJECTED: "a library that every program with a window loads",
+    Oddity.TEMPORARY: "a program in a temporary folder",
+    Oddity.CHANGEABLE: "root runs a file that somebody other than root may change",
+    Oddity.KEY: "whoever has the other half of this key can sign in without a password",
     Oddity.WMI: "it runs when an event of Windows happens, which few honest programs use",
 }
 
@@ -67,7 +72,8 @@ class Look:
 
 
 def key_of(entry: Autostart) -> str:
-    return f"{entry.place.value}|{(entry.item or entry.name)[:300]}".casefold()
+    item = entry.name if entry.place is Place.ACCOUNT else entry.item or entry.name
+    return f"{entry.place.value}|{item[:300]}".casefold()
 
 
 def setting_event(entry: Autostart, before: str, at: datetime) -> Event:
@@ -91,7 +97,7 @@ def added_event(entry: Autostart, reason: Oddity, changed: bool, at: datetime) -
     """The event PRH-WIN-021 reads. It names the registry value or file, so that a playbook can
     disable it, with an undo."""
     item = entry.item
-    in_file = entry.place in {Place.STARTUP, Place.TASK}
+    in_file = entry.place in _IN_FILE
     where = {"file" if in_file else "registry": {"path": item}}
     return Event.model_validate(
         {
@@ -128,13 +134,49 @@ def admin_event(entry: Autostart, at: datetime) -> Event:
 def entities_of(entry: dict[str, Any]) -> dict[str, str] | None:
     """What the response engine needs to switch ``entry`` off; ``None`` when it cannot be."""
     place, item = Place(entry["place"]), str(entry.get("item") or "")
-    if not item or place in {Place.WMI, Place.ADMIN, Place.BROWSING, Place.REMOTE_DESKTOP}:
+    if not item or place in _NO_ENTRY:
         return None
-    field = "file.path" if place in {Place.STARTUP, Place.TASK} else "registry.path"
+    field = "file.path" if place in _IN_FILE else "registry.path"
     return {field: item, "extra.startup_command": str(entry["command"])}
 
 
+def key_event(entry: Autostart, at: datetime) -> Event:
+    """The event PRH-LNX-010 reads."""
+    who, _, key = entry.name.partition(": ")
+    return Event.model_validate(
+        {
+            "timestamp": at,
+            "log_source": LOG_SOURCE,
+            "event": {"action": KEY, "category": "admin", "outcome": "success"},
+            "raw": f"{at.isoformat()} {entry.name[:300]} in {entry.item}",
+            "user": {"name": who[:200]},
+            "file": {"path": entry.item},
+            "extra": {"key": key[:200]},
+        }
+    )
+
+
+def account_event(entry: Autostart, at: datetime) -> Event:
+    """The event PRH-LNX-011 reads."""
+    return Event.model_validate(
+        {
+            "timestamp": at,
+            "log_source": LOG_SOURCE,
+            "event": {"action": ACCOUNT, "category": "admin", "outcome": "success"},
+            "raw": f"{at.isoformat()} {entry.name[:200]}: {entry.command[:200]}",
+            "user": {"name": entry.name[:200]},
+            "extra": {"account": entry.command[:200]},
+        }
+    )
+
+
 ON, OFF = "on", "off"
+#: Places that name no start-up entry, and are compared for what is new only.
+_NO_ENTRY = {Place.WMI, Place.ADMIN, Place.BROWSING, Place.REMOTE_DESKTOP, Place.ACCOUNT}
+_IN_FILE = {
+    Place.STARTUP, Place.TASK, Place.UNIT, Place.CRON, Place.SHELL, Place.SCRIPT, Place.PRELOAD,
+    Place.DESKTOP, Place.KEY,
+}  # fmt: skip
 
 
 def _remote_desktop(places: Places) -> list[Autostart]:
@@ -161,6 +203,10 @@ def _filtered_names(command: str) -> bool:
     return bool(named) and named <= filtered_dns.SERVERS
 
 
+def _below(item: str, closed: tuple[str, ...]) -> bool:
+    return any(item == name or item.startswith((f"{name}/", f"{name}#")) for name in closed)
+
+
 def id_of(key: str) -> str:
     """A short name for an entry, the same as long as the entry is there."""
     return f"st-{hashlib.sha256(key.encode()).hexdigest()[:8]}"
@@ -169,6 +215,8 @@ def id_of(key: str) -> str:
 @dataclass
 class StartupWatch(Looks[Look]):
     signature: Callable[[str], Signature] = lambda _path: Signature.UNKNOWN
+    #: Why an entry is worth a look; Linux has its own (:mod:`.places_linux`).
+    judge: Callable[[Autostart], Oddity | None] | None = None
     every: timedelta = EVERY
     first_delay: timedelta = FIRST_DELAY
 
@@ -183,6 +231,9 @@ class StartupWatch(Looks[Look]):
         self.settings_seen = False
         self._settings_recorded = False
         self._put_back: set[str] = set()
+
+    def _why(self, entry: Autostart) -> Oddity | None:
+        return self.judge(entry) if self.judge is not None else oddity(entry, self.signature)
 
     def load(self, records: Iterable[dict[str, Any]]) -> None:
         """Replay the audit log."""
@@ -219,10 +270,12 @@ class StartupWatch(Looks[Look]):
         # Older records know nothing of the settings: the first look at them is a baseline too.
         first_settings = not any(k.startswith(f"{Place.BROWSING.value}|") for k in known)
         first_settings = first_settings and not self.settings_seen
+        first_accounts = not any(k.startswith(f"{Place.ACCOUNT.value}|") for k in known)
         first_admins = not any(k.startswith(f"{Place.ADMIN.value}|") for k in known)
         entries = [
             *reading.places.autostarts[:MAX_ENTRIES],
             *reading.places.admins[:200],
+            *reading.places.accounts[:500],
             *reading.places.settings[:500],
             *_remote_desktop(reading.places),
         ]
@@ -235,7 +288,9 @@ class StartupWatch(Looks[Look]):
             setting = entry.place is Place.BROWSING
             admin = entry.place is Place.ADMIN
             switch = entry.place is Place.REMOTE_DESKTOP
-            reason = None if setting or admin or switch else oddity(entry, self.signature)
+            account = entry.place is Place.ACCOUNT
+            plain = setting or admin or switch or account
+            reason = None if plain else self._why(entry)
             now = {
                 "name": entry.name[:200],
                 "place": entry.place.value,
@@ -252,12 +307,24 @@ class StartupWatch(Looks[Look]):
                 events.append(remote_desktop_event(at))
             if admin and not baseline and not first_admins:
                 events.append(admin_event(entry, at))
+            if account and before is None and not baseline and not first_accounts:
+                events.append(account_event(entry, at))
             if entry.item.casefold() in self._put_back:
                 self._put_back.discard(entry.item.casefold())
                 continue
-            if reason and not baseline:
+            if reason is Oddity.KEY and not baseline:
+                events.append(key_event(entry, at))
+            elif reason and not baseline:
                 events.append(added_event(entry, reason, before is not None, at))
-        gone = [k for k in known if k not in found and k.partition("|")[0] not in unread]
+        # On Linux single files and home folders are named: what they had is not gone either.
+        closed = tuple(name for name in reading.places.not_read if name.startswith("/"))
+        gone = [
+            k
+            for k, entry in known.items()
+            if k not in found
+            and k.partition("|")[0] not in unread
+            and not (closed and _below(str(entry.get("item") or ""), closed))
+        ]
         for key in gone:
             del known[key]
         self.known = known

@@ -209,6 +209,10 @@ class OperatingSystem(Protocol):
         """Write a small UTF-8 file Prohori owns (a quarantine record, a registry export),
         replacing it if it exists."""
 
+    def replace_text(self, path: str, text: str) -> None:
+        """Write a small text file that is somebody else's anew, with its owner and rights kept and
+        without following a link."""
+
     def set_execute_denied(self, path: str, denied: bool) -> None:
         """Deny (or allow again) running a file, through its access list."""
 

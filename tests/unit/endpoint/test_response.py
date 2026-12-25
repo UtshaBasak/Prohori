@@ -391,7 +391,7 @@ def test_quarantine_with_linux_paths(bench: Make) -> None:
     [
         ("/home/me/.config/autostart/odd.desktop", Status.DONE),
         ("/home/me/.config/systemd/user/odd.service", Status.DONE),
-        ("/etc/systemd/system/odd.service", Status.REFUSED),
+        ("/etc/systemd/system/odd.service", Status.DONE),
         ("/home/me/notes.txt", Status.REFUSED),
     ],
 )

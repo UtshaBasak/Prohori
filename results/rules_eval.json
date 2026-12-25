@@ -88,6 +88,8 @@
     "PRH-LNX-007",
     "PRH-LNX-008",
     "PRH-LNX-009",
+    "PRH-LNX-010",
+    "PRH-LNX-011",
     "PRH-NET-001",
     "PRH-NET-002",
     "PRH-NET-003",
@@ -897,6 +899,24 @@
           "recall": null
         },
         "PRH-LNX-009": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-LNX-010": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-LNX-011": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -2411,6 +2431,24 @@
           "recall": null
         },
         "PRH-LNX-009": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-LNX-010": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-LNX-011": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
@@ -3944,6 +3982,24 @@
           "recall": null
         },
         "PRH-LNX-009": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-LNX-010": {
+          "alerts": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "attacks_expected": 0,
+          "attacks_detected": 0,
+          "precision": null,
+          "recall": null
+        },
+        "PRH-LNX-011": {
           "alerts": 0,
           "true_positives": 0,
           "false_positives": 0,
