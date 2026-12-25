@@ -519,7 +519,9 @@ behind Prohori's proxy; `--write` rewrites the file after keeping a backup copy 
 run through the proxy: how many tools are pinned, since when, and whether it is suspended and
 why. `approve` shows what a suspended server's tools now say against what was pinned, asks at
 your terminal (an answer piped in is refused, exit code `4`) and pins the tools as they were
-listed when the server was suspended; the agent sees them from its next session. The proxy itself is
+listed when the server was suspended; the agent sees them from its next session. With the service running it
+needs administrator rights; on Linux it prints the one command for `sudo` (`prohori mcp seal`), which nobody types
+by hand. The proxy itself is
 `python -m prohori.endpoint.mcp.run --name NAME -- COMMAND...`, which `wrap` writes. See
 [ENDPOINT.md](ENDPOINT.md#mcp-servers).
 
