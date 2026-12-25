@@ -13,7 +13,8 @@ Proof. Every rule says how it was tested, everything was tried once more the way
 
 ### Highlights
 
-- **Security fixes: please update.** A review found 34 holes in the guard for AI agents, the MCP proxy, the service and the checks of files and mails; all are closed, each with a test (ADR-0189). **Afterwards print
+- **Security fixes: please update.** Two rounds of review found more than 60 holes and faults in the guard for AI agents, the MCP proxy, the service, the audit log and the checks of files and mails. They are repaired, with tests (ADR-0189).
+  The worst: a program of any user could stop the Windows service, and undoing an agent's work could write through a link into another folder. **Afterwards print
   `prohori guard hook-config` again and wrap your MCP servers again:** the commands changed.
 - **The service no longer grows in memory.** Every version since 1.3.0 kept each event it had seen, on a busy PC more than 100 MB a day.
 - **How each rule was tested** stands in [a table](docs/RULES.md#how-each-rule-was-tested), with the rules that have examples only (ADR-0186).
