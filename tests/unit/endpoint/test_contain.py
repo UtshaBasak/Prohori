@@ -413,3 +413,9 @@ def test_no_option_can_answer_the_questions(pc: Rig, monkeypatch: pytest.MonkeyP
     assert pc.core.engine.actions == {}
     refused = runner.invoke(app, ["help-me", "scam", "--yes"])
     assert refused.exit_code == ExitCode.USAGE
+
+
+@pytest.fixture(autouse=True)
+def _on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These are about Windows, wherever the tests run; Linux has its own."""
+    monkeypatch.setattr("prohori.cli.check_pc.on_linux", lambda: False)
