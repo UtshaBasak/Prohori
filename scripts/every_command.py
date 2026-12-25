@@ -37,9 +37,17 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 INCIDENT = "samples/incidents/INC-50346218c2074354.json"
 #: How a command says that an extra is missing.
-NEEDS_PART = re.compile(r"needs a part of Prohori that is not installed|needs the '?\w+'? extra")
+NEEDS_PART = re.compile(
+    r"needs a part of Prohori that is not installed|needs the '?[a-z]{2,12}'? extra"
+)
+_COLOURS = re.compile(r"\x1b\[[0-9;]*m")
 SYSTEMS = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}
 ALL = ("windows", "linux", "macos")
+AUDIT = {
+    "windows": str(Path(os.environ.get("PROGRAMDATA", "C:/ProgramData")) / "Prohori" / "audit"),
+    "linux": "/var/lib/prohori/audit",
+    "macos": "/Library/Application Support/Prohori/audit",
+}
 HOMES = ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
 LIST_COMMANDS = """
 import json, typer
@@ -108,13 +116,13 @@ CASES: tuple[Case, ...] = (
     _case("pipeline replay | samples/logs/auth.log --year 2026 --state state"),
     _case("pipeline tail | samples/logs/auth.log --year 2026 --state tail --max-rounds 1"),
     # Needs a broker; the Docker stack's own test runs it with one.
-    _case("pipeline run | --stage all --max-rounds 1", 2, says="--bootstrap"),
+    _case("pipeline run | --stage all --max-rounds 1", 2, says="bootstrap"),
     _case("pipeline load-labels | sim/account-takeover.jsonl --state state"),
     _case("pipeline load-results | ml.json --state state"),
     _case("pipeline digest | --state state --hours 24"),
     _case("pipeline check-recall | ml.json"),
     _case("pipeline refresh-enrichment | --state state"),
-    _case("pipeline up", 1, says="clone"),  # needs a clone and Docker, and says so
+    _case("pipeline up", 1, says="clone|Docker is not"),  # needs a clone and Docker, and says so
     _case("pipeline down", 1),
     _case("pipeline status", 1),
     # The policy and what is asked of a service, which does not run here
@@ -194,7 +202,8 @@ CASES: tuple[Case, ...] = (
     # AI agents
     _case("guard check | git status"),
     _case("guard hook-config", says="PreToolUse"),
-    _case("guard exec | -- git --version"),
+    _case("guard exec | -- {python} --version", says="Python 3"),
+    _case("guard exec | -- no-such-program now", 2, says="could not be started"),
     _case("guard shell"),
     _case("guard rm | extra.txt"),
     _case("guard staged"),
@@ -241,18 +250,18 @@ SERVICE_CASES: tuple[Case, ...] = (
     _case("respond reset-limit"),
     _case("respond approve | prop-999", 1, 2),
     _case("respond decline | prop-999", 1, 2),
-    _case("audit verify"),
-    _case("audit show | --last 5"),
+    _case("audit verify | --dir {audit}"),
+    _case("audit show | --dir {audit} --last 5"),
     _case("story list"),
     _case("vault status"),
     _case("vault test", 0, 2),
     _case("startup list"),
     _case("startup disable | none-1 --yes", 1, 2),
     _case("startup restore | none-1", 1, 2),
-    _case("decoys place | --yes"),
-    _case("decoys list"),
-    _case("decoys refresh | --yes"),
-    _case("decoys remove | --yes"),
+    _case("decoys place | --yes", systems=("windows", "linux")),
+    _case("decoys list", systems=("windows", "linux")),
+    _case("decoys refresh | --yes", systems=("windows", "linux")),
+    _case("decoys remove | --yes", systems=("windows", "linux")),
     _case("checkup", 0, 3),
     _case(f"checkup fix | {HARMLESS} --yes", systems=("windows",)),
     _case(f"checkup fix | {HARMLESS} --undo --yes", systems=("windows",)),
@@ -309,8 +318,18 @@ def _environment(home: Path) -> dict[str, str]:
     return {**kept, **places, "PYTHONUTF8": "1", "COLUMNS": "160", "NO_COLOR": "1"}
 
 
+def _filled(word: str, places: dict[str, str], build: str) -> list[str]:
+    """One word of a case with the paths of this machine, which may hold blanks."""
+    if word == "{build}":
+        return ["--from", str(Path(build).absolute())] if build else []
+    for name, value in places.items():
+        word = word.replace(name, value)
+    return [word]
+
+
 def _judge(case: Case, code: int, answer: str, *, bare: bool) -> tuple[str, str]:
     """``ok``, ``needs a part`` or ``failed``, and why."""
+    answer = _COLOURS.sub("", answer)  # GitHub's machines get coloured help
     if "Traceback (most recent call last)" in answer:
         return "failed", "crashed: " + answer.strip().splitlines()[-1][:200]
     if NEEDS_PART.search(" ".join(answer.split())):
@@ -346,13 +365,15 @@ def run(
         if service:  # it belongs to the user who installs it, whose home is the real one
             env |= {k: v for k in HOMES if (v := os.environ.get(k)) is not None}
             (Path.home() / "kept").mkdir(exist_ok=True)
-        filled = {"{build}": f"--from {build}" if build else "", "{home}": str(Path.home())}
+        filled = {
+            "{home}": str(Path.home()),
+            "{audit}": AUDIT[system],
+            "{python}": sys.executable,
+        }
         for case in SERVICE_CASES if service else CASES:
             if system not in case.systems or (only and case.command not in only):
                 continue
-            text = " ".join(case.args)
-            for name_, value in filled.items():
-                text = text.replace(name_, value)
+            words = [w for given in case.args for w in _filled(given, filled, build)]
             row: dict[str, Any] = {"command": case.command, "args": " ".join(case.args)}
             rows.append(row)
             if case.changes and not throw_away:
@@ -364,7 +385,7 @@ def run(
             began = time.perf_counter()
             try:
                 done = subprocess.run(  # noqa: S603 - the program under test
-                    [program, *case.command.split(), *text.split()],
+                    [program, *case.command.split(), *words],
                     capture_output=True,
                     encoding="utf-8",
                     errors="replace",

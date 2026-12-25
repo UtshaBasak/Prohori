@@ -380,7 +380,12 @@ def exec_cmd(
             )
             _report_stage(staged)
             raise typer.Exit(ExitCode.OK if staged.state == "staged" else 1)
-    completed = subprocess.run(argv, cwd=folder, check=False)  # noqa: S603 - the user's command
+    try:
+        completed = subprocess.run(argv, cwd=folder, check=False)  # noqa: S603 - the user's command
+    except OSError as error:
+        what = sanitize(f"{argv[0]}: {error.strerror or error}")
+        typer.echo(f"error: it could not be started ({what})", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
     raise typer.Exit(completed.returncode)
 
 

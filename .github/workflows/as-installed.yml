@@ -51,8 +51,9 @@ jobs:
         shell: bash
         run: |
           uv build --quiet --wheel --out-dir published
-          uv sync --locked --no-dev --extra endpoint --group build
-          uv run --no-sync python scripts/build_service.py
+          uv sync --locked --no-build --no-install-project --no-dev --extra endpoint --group build
+          uv pip install --quiet --no-build --no-deps published/*.whl
+          uv run --no-sync --no-build python scripts/build_service.py
           mv dist/prohori-service published/prohori-service
       - name: The published version
         if: inputs.version != ''
@@ -105,7 +106,7 @@ jobs:
           uv pip install --quiet --no-build --python installed "$(ls published/*.whl)$extras"
           bin=installed/bin; if [ -d installed/Scripts ]; then bin=installed/Scripts; fi
           # Any Python runs the script; the one tried is started by its own command.
-          uv run --no-project --python 3.13 scripts/every_command.py run "$bin/prohori" $bare --out result.json
+          uv run --no-project --no-build --python 3.13 scripts/every_command.py run "$bin/prohori" $bare --out result.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -150,15 +151,16 @@ jobs:
         shell: bash
         run: |
           uv="$(command -v uv)"
-          root() { sudo env UV_CACHE_DIR=/var/tmp/uv-root UV_PYTHON_INSTALL_DIR=/opt/python-of-root GITHUB_ACTIONS=true SUDO_HOME="$HOME" "$@"; }
-          root "$uv" venv --quiet --managed-python --python 3.13 /opt/tools
-          root /opt/tools/bin/python scripts/traces.py look before.json
-          root "$uv" venv --quiet --managed-python --python 3.13 /opt/prohori
-          root "$uv" pip install --quiet --no-build --python /opt/prohori "$(ls published/*.whl)[endpoint]"
-          root /opt/tools/bin/python scripts/every_command.py run /opt/prohori/bin/prohori --service --out result.json || failed=1
-          sudo rm -rf /opt/prohori
-          root /opt/tools/bin/python scripts/traces.py look after.json
-          root /opt/tools/bin/python scripts/traces.py compare before.json after.json
+          root() { sudo env UV_CACHE_DIR=/var/tmp/uv-root UV_PYTHON_INSTALL_DIR="$place/python-of-root" GITHUB_ACTIONS=true SUDO_HOME="$HOME" "$@"; }
+          place=/srv; if [ "$RUNNER_OS" = macOS ]; then place=/opt; fi # everybody may write to /opt of GitHub's Ubuntu
+          root "$uv" venv --quiet --managed-python --python 3.13 "$place/tools"
+          root "$place/tools/bin/python" scripts/traces.py look before.json
+          root "$uv" venv --quiet --managed-python --python 3.13 "$place/prohori"
+          root "$uv" pip install --quiet --no-build --python "$place/prohori" "$(ls published/*.whl)[endpoint]"
+          root "$place/tools/bin/python" scripts/every_command.py run "$place/prohori/bin/prohori" --service --out result.json || failed=1
+          sudo rm -rf "$place/prohori"
+          root "$place/tools/bin/python" scripts/traces.py look after.json
+          root "$place/tools/bin/python" scripts/traces.py compare before.json after.json
           exit "${failed:-0}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -205,12 +207,12 @@ jobs:
         shell: bash
         run: |
           uv="$(command -v uv)"
-          root() { sudo env UV_CACHE_DIR=/var/tmp/uv-root UV_PYTHON_INSTALL_DIR=/opt/python-of-root GITHUB_ACTIONS=true "$@"; }
-          root "$uv" venv --quiet --managed-python --python 3.13 /opt/old
-          root "$uv" venv --quiet --managed-python --python 3.13 /opt/new
-          root "$uv" pip install --quiet --no-build --python /opt/old "prohori[endpoint]==$OLD"
-          root "$uv" pip install --quiet --no-build --python /opt/new "$(ls published/*.whl)[endpoint]"
-          root /opt/new/bin/python scripts/update_check.py /opt/old/bin/prohori /opt/new/bin/prohori --out result.json
+          root() { sudo env UV_CACHE_DIR=/var/tmp/uv-root UV_PYTHON_INSTALL_DIR=/srv/python-of-root GITHUB_ACTIONS=true "$@"; }
+          root "$uv" venv --quiet --managed-python --python 3.13 /srv/old
+          root "$uv" venv --quiet --managed-python --python 3.13 /srv/new
+          root "$uv" pip install --quiet --no-build --python /srv/old "prohori[endpoint]==$OLD"
+          root "$uv" pip install --quiet --no-build --python /srv/new "$(ls published/*.whl)[endpoint]"
+          root /srv/new/bin/python scripts/update_check.py /srv/old/bin/prohori /srv/new/bin/prohori --out result.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -284,7 +286,9 @@ jobs:
           PROHORI_MEASURED: ${{ runner.temp }}\live-drills.jsonl
           TESTS: ${{ matrix.tests }}
         shell: bash
-        run: uv run --no-sync pytest $TESTS -v -s -p no:cacheprovider
+        run: |
+          read -ra tests <<< "$TESTS"
+          uv run --no-sync --no-build pytest "${tests[@]}" -v -s -p no:cacheprovider
 
   image:
     name: Every command in the Docker image
@@ -304,7 +308,7 @@ jobs:
           fi
       - name: Run every command in it
         run: |
-          mkdir out && chmod 777 out
+          mkdir out && sudo chown 10001 out # the image runs as this user
           docker run --rm -e GITHUB_ACTIONS=true -v "$PWD:/checkout:ro" -v "$PWD/out:/out" \
             --entrypoint python prohori:try /checkout/scripts/every_command.py run /opt/prohori/bin/prohori \
             --bare --name "Docker image" --out /out/result.json
