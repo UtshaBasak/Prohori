@@ -730,6 +730,17 @@ def _script_blocks() -> str:
     return "\n".join(line[:300] for line in done.stdout.splitlines() if " pid " in line)[:6000]
 
 
+def _starts_of(pid: int) -> str:
+    """Every program Sysmon saw starting with this number, when, and who started it."""
+    found = "(?s)ProcessId: (\\d+).*?Image: ([^\\r\\n]+).*?ParentImage: ([^\\r\\n]+)"
+    command = (
+        "Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; Id=1} | "
+        f"ForEach-Object {{ if ($_.Message -match '{found}' -and $Matches[1] -eq '{pid}') "
+        "{ $_.TimeCreated.ToString('o') + ' ' + $Matches[2] + ' by ' + $Matches[3] } }"
+    )
+    return _run(POWERSHELL, "-NoProfile", "-Command", command).stdout[:2000]
+
+
 def _close_all_messages() -> None:
     from tests_live import screen
 
@@ -821,6 +832,7 @@ def test_a_suspicious_powershell_is_frozen_until_it_is_let_go(
             _wait_for(frozen, seconds=60)
         except pytest.fail.Exception:
             print(f"helper {helper.pid};", _script_blocks())  # did Windows write it down at all?
+            print("who had this number:", _starts_of(helper.pid))
             print({k: v for k, v in _status().items() if k in {"sensors", "events"}})
             raise
         drill = "disguised-script" if way == "script" else "hidden-powershell"

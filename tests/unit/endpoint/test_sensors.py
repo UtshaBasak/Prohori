@@ -39,6 +39,7 @@ from tests.unit.endpoint.sensor_fakes import (
 
 SERVICE_PID = 500
 CMD = "C:\\Windows\\System32\\cmd.exe"
+PWSH = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
 TOOL = "C:\\Users\\me\\Downloads\\tool.exe"
 SYSMON = Channel(SYSMON_CHANNEL, "*", "process starts", always_present=False)
 SECURITY = Channel(SECURITY_CHANNEL, event_query([4688]), "process starts (4688)")
@@ -219,6 +220,27 @@ def test_prohoris_own_processes_and_theirs_are_not_evaluated() -> None:
     assert stats(hub, SYSMON_CHANNEL)["own"] == 2
     assert stats(hub, SECURITY_CHANNEL)["own"] == 1
     assert stats(hub, POWERSHELL.name)["own"] == 1
+
+
+def test_what_a_stranger_did_before_its_start_was_told_is_not_lost() -> None:
+    """GitHub's runner, 2026-12-25: PowerShell got the number of one that Prohori had started, and
+    its script came in through another channel before Sysmon told of the start."""
+    clock = Clock(T0 + timedelta(seconds=5))
+    hub = make_hub(clock)
+    fed = Fed()
+    hub.put([sysmon_process(1, T0, pid=600, parent=SERVICE_PID, image=PWSH)])
+    hub.put([script_block(1, T0 + timedelta(seconds=0.1), text="Get-NetRule", writer_pid=600)])
+    hub.put([script_block(2, T0 + timedelta(seconds=2), text="a script", writer_pid=600)])
+    child = T0 + timedelta(seconds=2.1)
+    hub.put([sysmon_process(2, child, pid=700, parent=600, parent_image=PWSH)])
+    hub.put([script_block(3, T0 + timedelta(seconds=2.2), text="its child's", writer_pid=700)])
+    hub.drain(fed, 0)
+    assert fed.pids == []
+    hub.put([sysmon_process(3, T0 + timedelta(seconds=1.9), pid=600, parent=1234, image=PWSH)])
+    hub.drain(fed, 0)
+    assert fed.pids == [600, 600, 700, 700]
+    assert stats(hub, POWERSHELL.name)["own"] == 1  # Prohori's own stays Prohori's own
+    assert stats(hub, SYSMON_CHANNEL)["own"] == 1
 
 
 def file_event(record_id: int, time: datetime, *, pid: int, image: str) -> RenderedEvent:

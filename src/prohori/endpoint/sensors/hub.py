@@ -17,7 +17,9 @@ OS; :mod:`~prohori.endpoint.sensors.winevent` only subscribes to real Windows ch
   for. Events from the service's own process, from the processes it starts, and from theirs, are
   dropped and counted (``own``). Windows gives pids out again within seconds: a child's pid is
   forgotten when another program starts with it, does not count for a program of another name, and
-  is forgotten after :data:`OWN_CHILD_TTL` in any case.
+  is forgotten after :data:`OWN_CHILD_TTL` in any case. That start may be told later than what
+  the program did, in another channel, so what was dropped is kept for :data:`SECOND_THOUGHT`
+  and judged again when the number turns out to be somebody else's.
 - **A short reorder hold.** Each channel delivers in order, but channels race each other; the
   rules evaluate each event on arrival and treat an older event as late. So events wait
   :data:`HOLD` (by their own time) and are released oldest first. An event that still arrives
@@ -53,7 +55,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from prohori.endpoint.sensors.channels import (
     CHANNELS,
@@ -90,6 +92,9 @@ SAVE_EVERY = timedelta(seconds=5)
 START_WAIT_SECONDS = 10.0
 #: How long a process started by Prohori (or by one of its processes) counts as its own.
 OWN_CHILD_TTL = timedelta(minutes=10)
+#: How long, and how many of them, dropped events are kept in case they were not Prohori's own.
+SECOND_THOUGHT = timedelta(seconds=60)
+MAX_DROPPED = 2000
 #: Most such processes remembered.
 MAX_OWN_CHILDREN = 4096
 #: Longest rendered event read. Larger than the exported-XML limit: a 4104 script block part of
@@ -323,6 +328,22 @@ class _Held:
     record_id: int = field(compare=False)
 
 
+class _Dropped(NamedTuple):
+    """An event taken for Prohori's own, and the processes that made it so."""
+
+    since: float
+    event: Event
+    channel: str
+    record_id: int
+    writer: int | None
+
+    @property
+    def pids(self) -> set[int | None]:
+        process = self.event.process
+        parent = process.parent.pid if process and process.parent else None
+        return {self.writer, process.pid if process else None, parent} - {None}
+
+
 class SensorHub:
     """Reads ``channels`` from ``source`` and feeds their events to the core in time order."""
 
@@ -370,6 +391,7 @@ class SensorHub:
         self._own = frozenset(own_pids)
         #: Pid -> since when, and which program: Windows gives numbers out again.
         self._children: dict[int, tuple[float, str]] = {}
+        self._dropped: deque[_Dropped] = deque(maxlen=MAX_DROPPED)
         self._lock = threading.Lock()
         self._arrived = threading.Condition(self._lock)
         self._queue: deque[RenderedEvent] = deque()
@@ -543,21 +565,46 @@ class SensorHub:
             return
         found = _EXECUTION_PID_RE.search(item.xml)
         writer = int(found.group(1)) if found else None
-        if event is None or self._is_own(event, item.channel, writer):
+        if event is None:
             with self._lock:
-                if event is not None:
-                    stats.own += 1
                 self._records[item.channel].done(item.record_id)
             return
-        if self._duplicate(item.channel, event):
+        self._take(event, item.channel, item.record_id, writer)
+
+    def _take(self, event: Event, channel: str, record_id: int, writer: int | None) -> None:
+        """Hold an event for the rules, unless it is Prohori's own or told twice."""
+        stats = self.stats[channel]
+        if self._is_own(event, channel, writer):
+            now = self.monotonic()
+            while self._dropped and now - self._dropped[0].since > SECOND_THOUGHT.total_seconds():
+                self._dropped.popleft()
+            self._dropped.append(_Dropped(now, event, channel, record_id, writer))
+            with self._lock:
+                stats.own += 1
+                if channel in self._records:
+                    self._records[channel].done(record_id)
+            return
+        if self._duplicate(channel, event):
             with self._lock:
                 stats.skipped += 1
-                self._records[item.channel].done(item.record_id)
+                self._records[channel].done(record_id)
             return
         if writer is not None and event.event.action == SCRIPT_ACTION and event.process is None:
             # PowerShell writes its own log, so the writer is the process that runs the script.
             event = event.model_copy(update={"process": ProcessInfo(pid=writer)})
-        self._hold(event, item.channel, item.record_id)
+        self._hold(event, channel, record_id)
+
+    def _judge_again(self, pid: int, started: datetime) -> None:
+        """``pid`` belongs to somebody else since ``started``: what it did was not Prohori's."""
+        wrong = [d for d in self._dropped if pid in d.pids and d.event.timestamp >= started]
+        if not wrong:
+            return
+        again = {id(d) for d in wrong}
+        self._dropped = deque((d for d in self._dropped if id(d) not in again), MAX_DROPPED)
+        for dropped in wrong:
+            with self._lock:
+                self.stats[dropped.channel].own -= 1
+            self._take(dropped.event, dropped.channel, dropped.record_id, dropped.writer)
 
     def _hold(self, event: Event, channel: str, record_id: int) -> None:
         delay = (self.now() - event.timestamp).total_seconds()
@@ -620,13 +667,8 @@ class SensorHub:
     def _take_polled(self) -> None:
         with self._lock:
             events, self._polled = self._polled, []
-        stats = self.stats.get(POLLER)
         for event in events:
-            if self._is_own(event, POLLER, None):
-                assert stats is not None  # noqa: S101 - events come only from the poller
-                stats.own += 1
-                continue
-            self._hold(event, POLLER, -1)
+            self._take(event, POLLER, -1, None)
 
     def _parse(self, item: RenderedEvent) -> Event | None:
         if len(item.xml) > MAX_LIVE_XML:
@@ -652,8 +694,12 @@ class SensorHub:
                 del self._children[next(iter(self._children))]
             self._children[pid] = (now, _program(process.executable if process else None))
             return True
-        if event.event.action == "process.created" and pid is not None:
-            self._children.pop(pid, None)  # somebody else's program got the number
+        if (
+            event.event.action == "process.created"
+            and pid is not None
+            and self._children.pop(pid, None) is not None
+        ):  # somebody else's program got the number
+            self._judge_again(pid, event.timestamp)
         # The writer of a Security or System event is the logging service, never the cause.
         by_writer = self._ours(writer, None) and channel not in {"Security", "System"}
         return by_writer or self._ours(pid, process) or by_parent

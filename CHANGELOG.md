@@ -97,6 +97,8 @@ No new detection rules; it stays at 158. To get the fixes of the service on Wind
 - **Malware could not be held if it took the name of a part of Windows,** such as `svchost.exe`, wherever it lay. The name protects a program only where Windows keeps it.
 - **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Prohori asks now, also about a program that
   may read a browser's memory: ordinary work showed that honest programs do both. What leaves scrambled files behind is still held at once.
+- **A script could slip past on Windows** when its PowerShell got the process number of one that Prohori had just used, and the script was told before the start. What Prohori takes for its own is judged again now when the
+  number turns out to be somebody else's.
 - **Windows reading its own sign-in store was a critical alert** (PRH-PROC-004): the rule looked for `WmiPrvSE.exe` in the wrong folder.
 - **Four programs that asked the service on Windows something and never read the answer** made it deaf for every command, `prohori respond undo` too. They are hung up on after five seconds now,
   and a command that gets no answer says so after three minutes instead of waiting for ever.
