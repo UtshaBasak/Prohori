@@ -12,7 +12,7 @@ What it uses, all without a shell:
   first two processes and the kernel's own threads are never touched.
 - **Firewall:** ``nft`` with JSON on its standard input, so a value can never become a command. All
   rules lie in one table, ``inet prohori``; ``nft delete table inet prohori`` takes everything back.
-  Linux' firewall cannot name a program, so a block for a program is refused.
+  Linux' firewall cannot name a program, so a blocked one gets a group of its own (:mod:`.cages`).
 - **Files:** Prohori acts as root in folders that belong to users, who can swap a folder for a link
   at any moment. So each folder on the way is opened from the one before, never through a link, and
   the file is moved relative to the opened folder. There is no moment between a check and the act.
@@ -46,6 +46,7 @@ from prohori.endpoint.os.base import (
     ProcessRef,
     RegistryData,
 )
+from prohori.endpoint.os.cages import Cages, cage_of, rule_text
 from prohori.endpoint.os.local import (
     COMMAND_TIMEOUT,
     Completed,
@@ -206,15 +207,19 @@ def _addresses(expressions: list[Any]) -> list[str]:
 
 
 def parse_rules(listing: Mapping[str, Any]) -> list[tuple[FirewallRule, list[tuple[str, int]]]]:
-    """Prohori's rules as ``nft -j list table`` tells them, with (chain, handle) of each part."""
+    """Prohori's rules as ``nft -j list table`` tells them, with (chain, handle) of each part. The
+    program of a rule is told by the name of its cage."""
     addresses: dict[str, list[str]] = {}
     handles: dict[str, list[tuple[str, int]]] = {}
     facts: dict[str, tuple[Direction, datetime]] = {}
+    cages: dict[str, str | None] = {}
     for item in listing.get("nftables", []):
         rule = item.get("rule")
         if not rule or rule.get("table") != TABLE:
             continue
-        name, _, expiry = str(rule.get("comment") or "").partition("|")
+        name, _, rest = str(rule.get("comment") or "").partition("|")
+        expiry, _, cage = rest.partition("|")
+        cages[name] = cage or None
         try:
             expires = datetime.fromisoformat(expiry)
             if expires.tzinfo is None:
@@ -228,7 +233,11 @@ def parse_rules(listing: Mapping[str, Any]) -> list[tuple[FirewallRule, list[tup
     return [
         (
             FirewallRule(
-                name, facts[name][0], facts[name][1], None, ",".join(addresses[name]) or None
+                name,
+                facts[name][0],
+                facts[name][1],
+                cages[name],
+                ",".join(addresses[name]) or None,
             ),
             handles[name],
         )
@@ -372,6 +381,20 @@ class LinuxOS(LocalOS):
         self._root = root or Path("/")
         self._lock = lock
         self._packages = Packages(self._root, self._rpm)
+        self.cages = Cages(
+            self._run,
+            lambda: [(p.pid, p.executable or "") for p in self.processes()],
+            self._open_connections,
+            lambda: frozenset({os.getpid(), os.getppid()}),
+            self._root,
+        )
+
+    def _open_connections(self, pid: int) -> list[tuple[str, int, str, int]]:
+        try:
+            listed = self.ps.Process(pid).net_connections("inet")
+        except (self.ps.NoSuchProcess, self.ps.AccessDenied, self.ps.ZombieProcess):
+            return []
+        return [(c.laddr.ip, c.laddr.port, c.raddr.ip, c.raddr.port) for c in listed if c.raddr]
 
     def _rpm(self) -> str:
         """Every file of every package, on distributions with rpm."""
@@ -450,8 +473,8 @@ class LinuxOS(LocalOS):
             msg = "a firewall rule must expire in the future"
             raise NotPermittedError(msg)
         if rule.program is not None:
-            msg = "Linux' firewall cannot block a single program; freeze it instead"
-            raise NotPermittedError(msg)
+            self._block_program(rule, rule.program)
+            return
         if rule.remote_address is None:
             msg = "a rule must name a remote address"
             raise NotPermittedError(msg)
@@ -461,7 +484,52 @@ class LinuxOS(LocalOS):
             raise NotPermittedError(msg)
         self._nft("-f", "-", commands=commands)
 
+    def _block_program(self, rule: FirewallRule, program: str) -> None:
+        if rule.remote_address is not None:
+            msg = "on Linux a program is cut off from every address, not from one"
+            raise NotPermittedError(msg)
+        comment = f"{rule.name}|{rule.expires.isoformat()}|{cage_of(program)}"
+        if rule.name.count("|") or len(comment.encode()) > MAX_COMMENT:
+            msg = f"{rule.name!r} cannot be the name of a rule"
+            raise OSActionError(msg)
+        if any(found.name == rule.name for found, _ in self._listed()):
+            msg = f"a firewall rule named {rule.name!r} exists"
+            raise NotPermittedError(msg)
+        cage = self.cages.make(program)
+        chain, out = _CHAINS[rule.direction], rule.direction is Direction.OUTBOUND
+        text = rule_text(TABLE, chain, CHAIN_PRIORITY, cage, comment, outbound=out)
+        try:
+            self._nft_text(text)
+        except OSActionError:
+            self._open_empty_cages()
+            raise
+        self.cages.fill(program)
+
+    def _nft_text(self, commands: str) -> None:
+        try:
+            done = self._run([NFT, "-f", "-"], stdin=commands)
+        except FileNotFoundError:
+            msg = "nftables is not installed (the package is called nftables)"
+            raise OSActionError(msg) from None
+        if done.returncode != 0:
+            words = " ".join((done.stderr or done.stdout).split())[:500] or "nft failed"
+            if "No such file" in words or "syntax error" in words:
+                msg = "the firewall of this kernel cannot tell one program apart; freeze it instead"
+                raise OSActionError(msg)
+            raise OSActionError(words)
+
+    def _open_empty_cages(self) -> None:
+        """Let go of every program that no rule names any more."""
+        used = {rule.program for rule, _ in self._listed()}
+        for cage in self.cages.cages():
+            if cage not in used:
+                self.cages.open(cage)
+
     def remove_firewall_rule(self, name: str) -> None:
+        self._remove_rule(name)
+        self._open_empty_cages()
+
+    def _remove_rule(self, name: str) -> None:
         listed = self._listed()
         handles = next((found for rule, found in listed if rule.name == name), None)
         if handles is None:

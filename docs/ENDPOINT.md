@@ -3723,6 +3723,7 @@ The response engine uses Linux' own tools (ADR-0147):
 | ------ | -------- |
 | Freeze a program, and let it go on | `SIGSTOP` and `SIGCONT` |
 | Block an address, cut the PC off | a table of its own in nftables, `inet prohori` |
+| Block the network for one program | a group of its own for the program (cgroup v2), whose traffic that table drops |
 | Put a file aside, and back | moved without following links; the right to run is taken away and given back |
 | Switch off what starts by itself | [one line of a file taken out, a unit disabled, or a file moved aside](#what-starts-by-itself-on-linux) |
 | Lock the screen | `loginctl lock-sessions` |
@@ -3754,10 +3755,11 @@ command that is over within a moment, such as `rm`, has done its work before it 
 
 Good to know:
 
-- **Cannot be done:** blocking the network for a single program. Linux' firewall does not know programs; freeze it instead.
+- **Blocking one program** (new in v1.11.0, ADR-0183) covers what runs of it, what it starts, and a new start of it within a moment. Connections that were open are ended where the kernel can do that. It is
+  refused for programs in which many others run, such as Python, Node.js and shells below `/usr`, and on kernels whose firewall does not know groups; freeze the program there. Everything it sends is dropped, not only what goes to one address.
 - **Never touched:** `systemd`, `sshd`, the desktop and others a PC needs, if their file lies in a system folder; the kernel's own threads; files in
   system folders, keys and Git folders.
-- **To take back without Prohori,** as root: `nft delete table inet prohori` removes all blocks, `kill -CONT <pid>` lets a frozen
+- **To take back without Prohori,** as root: `nft delete table inet prohori` removes all blocks (empty groups called `prohori-...` below `/sys/fs/cgroup` do nothing), `kill -CONT <pid>` lets a frozen
   program go on, and `record.json` beside a quarantined file says where it came from.
 
 ## Recovery

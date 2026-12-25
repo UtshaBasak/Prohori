@@ -4,6 +4,7 @@
 Every test acts only on helper processes, files and a network namespace it made itself."""
 
 import json
+import shutil
 import socket
 import stat
 import statistics
@@ -218,6 +219,70 @@ def test_an_address_is_really_blocked(machine: LinuxOS, far_server: int, tmp_pat
         assert {r.remote_address for r in rules} == {FAR}
         assert engine.undo(result.id).ok
     assert _reaches(FAR, far_server)
+
+
+#: Tries to connect ten times a second, and writes down whether it could.
+KNOCK = """
+import socket, sys, time
+while True:
+    try:
+        socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=0.3).close()
+        said = "yes"
+    except OSError:
+        said = "no"
+    with open(sys.argv[3], "a") as file:
+        file.write(said + "\\n")
+    time.sleep(0.1)
+"""
+
+
+def test_one_program_is_really_cut_off_and_no_other(
+    machine: LinuxOS, far_server: int, tmp_path: Path
+) -> None:
+    """Step 92b. Two copies of Python under names of their own; only one of them is blocked."""
+    said = {name: tmp_path / f"{name}.txt" for name in ("blocked", "free")}
+    running: dict[str, subprocess.Popen[bytes]] = {}
+
+    def start(name: str) -> None:
+        program = tmp_path / name
+        if not program.exists():
+            shutil.copy("/usr/bin/python3", program)
+        running[name] = subprocess.Popen(
+            [str(program), "-c", KNOCK, FAR, str(far_server), str(said[name])]
+        )
+
+    def lately(name: str) -> set[str]:
+        said[name].write_text("")
+        time.sleep(1.5)
+        return set(said[name].read_text().split())
+
+    alert = _alert(machine, **{"process.executable": str(tmp_path / "blocked")})
+    policy = _policy("block_process_network")
+    try:
+        start("blocked")
+        start("free")
+        assert lately("blocked") == {"yes"}
+        with _log(machine, tmp_path) as log:
+            engine = _engine(machine, log, policy, tmp_path)
+            result = engine.handle(Response(alert, decide(alert, policy))).results[0]
+            assert result.status is Status.DONE, result
+            print(subprocess.run([backend.NFT, "list", "ruleset"], capture_output=True).stdout)
+            assert lately("blocked") == {"no"}
+            assert lately("free") == {"yes"}
+            # A new start of it is caught as the service does, right after the kernel tells of it.
+            running["blocked"].kill()
+            running["blocked"].wait(timeout=10)
+            start("blocked")
+            time.sleep(0.2)
+            assert machine.cages.hold(running["blocked"].pid, str(tmp_path / "blocked"))
+            assert lately("blocked") == {"no"}
+            assert engine.undo(result.id).ok
+            assert lately("blocked") == {"yes"}
+            assert machine.cages.cages() == []
+    finally:
+        for process in running.values():
+            process.kill()
+            process.wait(timeout=10)
 
 
 def test_nftables_accepts_the_isolation(machine: LinuxOS) -> None:

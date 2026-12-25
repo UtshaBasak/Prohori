@@ -542,6 +542,12 @@ def vouch(program: str) -> Signature:
     return Signature.NONE
 
 
+def _holder(machine: Any) -> Callable[[int, str | None], object]:  # noqa: ANN401
+    """Puts a blocked program that is started again back into its cage."""
+    held: Callable[[int, str | None], object] = machine.cages.hold
+    return held
+
+
 def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma: no cover - live tests
     import psutil
 
@@ -593,7 +599,7 @@ def make_runner(layout: Layout = LINUX_LAYOUT) -> Any:  # noqa: ANN401  # pragma
 
     def open_sensors(core: ServiceCore) -> SensorHub:
         return SensorHub(
-            LinuxEventSource(core.machine.now),
+            LinuxEventSource(core.machine.now, _holder(core.machine)),
             channels=LINUX_CHANNELS,
             bookmarks=BookmarkStore(layout.bookmark_file),
             parser=LinuxEventParser(),
