@@ -123,7 +123,7 @@ LINUX_NEVER_TOUCH: frozenset[str] = frozenset(
 LINUX_SYSTEM_DIRS = ("/bin", "/sbin", "/lib", "/lib64", "/usr")
 #: What belongs to macOS: its own programs lie on a volume nobody can write to. Shells, scripts and
 #: the tools for administration lie in /bin and /usr/bin and are not meant.
-MACOS_OWN = re.compile(r"/system/|/usr/libexec/|/sbin/launchd$", re.IGNORECASE)
+MACOS_OWN = re.compile(r"(?:/system/|/usr/libexec/|/sbin/launchd$)", re.IGNORECASE)
 #: Where Prohori lies on Linux.
 PROHORI_LINUX_DIR = "/opt/prohori"
 

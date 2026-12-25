@@ -305,9 +305,9 @@ def _module(args: list[str]) -> tuple[str, list[str]] | None:
     """``pip`` or ``pipx`` started through Python, whatever options stand before ``-m``."""
     i = 0
     while i < len(args) and args[i].startswith("-"):
-        found = re.fullmatch(r"-[A-Za-z]*?m(.*)", args[i])
-        if found is not None and not args[i].startswith("--"):
-            rest = [found[1], *args[i + 1 :]] if found[1] else args[i + 1 :]
+        before, option, value = args[i][1:].partition("m")
+        if option and (not before or (before.isascii() and before.isalpha())):
+            rest = [value, *args[i + 1 :]] if value else args[i + 1 :]
             return (rest[0], rest[1:]) if rest[:1] in (["pip"], ["pipx"]) else None
         i += 2 if args[i] in _PY_VALUES else 1
     return None

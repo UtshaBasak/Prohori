@@ -22,7 +22,7 @@ from prohori.endpoint.os import linux as backend
 from prohori.endpoint.os.linux import LinuxOS
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import Policy, decide, parse_policy
-from prohori.endpoint.response import NOT_LOOPBACK, ResponseEngine, Status
+from prohori.endpoint.response import NOT_LOOPBACK, ResponseEngine, Status, UndoReason
 from prohori.schema import Alert, Severity
 from tests_live.linux.conftest import LIVE
 
@@ -146,7 +146,8 @@ def test_a_program_is_frozen_and_goes_on(
             frozen = machine.process(process.pid)
             assert frozen is not None
             assert frozen.suspended
-            assert engine.undo(result.id).ok
+            # As if its time were up: what the user lets go is asked about the next time.
+            assert engine.undo(result.id, UndoReason.EXPIRED).ok
             assert _running(beat)
     # "inclusive": never beyond the slowest one measured, whatever the disk did once.
     p95 = statistics.quantiles(took, n=20, method="inclusive")[-1]
