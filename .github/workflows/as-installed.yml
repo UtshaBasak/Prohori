@@ -188,7 +188,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-      - name: The old version with its data, then the new one (Windows)
+      - name: Get the old and the new version (Windows)
         if: runner.os == 'Windows'
         shell: bash
         env:
@@ -200,7 +200,12 @@ jobs:
           uv venv --quiet new
           uv pip install --quiet --no-build --python old "prohori[endpoint]==$OLD"
           uv pip install --quiet --no-build --python new "$(ls published/*.whl)[endpoint]"
-          python scripts/update_check.py old/Scripts/prohori new/Scripts/prohori \
+      # From PowerShell: up to 1.11.0 the installer deleted its own copy when it was started from Git Bash.
+      - name: The update itself (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python scripts/update_check.py old/Scripts/prohori new/Scripts/prohori `
             --old-build old-build/prohori-service --new-build published/prohori-service --out result.json
       - name: The old version with its data, then the new one (Linux)
         if: runner.os == 'Linux'
