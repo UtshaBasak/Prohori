@@ -26,6 +26,7 @@ def test_a_stand_in_is_believed() -> None:
 
 
 def test_the_empty_device_and_a_pipe_are_nobody() -> None:
+    places = [str(Path(__file__).parents[3] / "src"), *filter(None, [os.environ.get("PYTHONPATH")])]
     for given in ({"stdin": subprocess.DEVNULL}, {"input": ""}):
         done = subprocess.run(  # noqa: S603 - this Python
             [sys.executable, "-c", CHECK],
@@ -33,7 +34,7 @@ def test_the_empty_device_and_a_pipe_are_nobody() -> None:
             text=True,
             check=True,
             timeout=60,
-            env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[3] / "src")},
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(places)},
             **given,
         )
         assert done.stdout.strip() == "False", given
