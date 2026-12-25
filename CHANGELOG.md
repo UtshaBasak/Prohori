@@ -9,10 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **More of Windows' own logs** (ADR-0162), with five new rules, 141 in all: Microsoft Defender found malware (PRH-WIN-024), Remote Desktop was switched on
+- **More of Windows' own logs** (ADR-0162), with five new rules: Microsoft Defender found malware (PRH-WIN-024), Remote Desktop was switched on
   (PRH-WIN-025), a new account (PRH-WIN-026), the first start of a program for remote access (PRH-WIN-027), and a command that a false "I am not a robot"
   page had you put into the Run window (PRH-WIN-028).
 - PowerShell 7's own log is read like that of Windows PowerShell, so all rules for scripts see both.
+- **Libraries put under honest programs** (PRH-INJ-002) and **programs that may read your browser's memory** (PRH-SPY-006), both with Sysmon (ADR-0164). Run
+  `prohori service sysmon --install` once more for the new settings. 143 rules in all.
 - **`prohori check-pc` reads four more logs** (ADR-0163): PowerShell, Task Scheduler, WMI and Remote Desktop. It tells of scripts that hide or fetch something, tasks that
   lived for minutes only, commands bound to an event of Windows, and sessions from another machine.
 

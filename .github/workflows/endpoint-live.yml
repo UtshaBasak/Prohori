@@ -195,7 +195,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: live-drills-${{ matrix.part }}
-          path: ${{ runner.temp }}\live-drills.jsonl
+          path: |
+            ${{ runner.temp }}\live-drills.jsonl
+            ${{ runner.temp }}\sysmon-load.json
           retention-days: 90
           if-no-files-found: error
       - name: Prohori's errors in the Windows event log

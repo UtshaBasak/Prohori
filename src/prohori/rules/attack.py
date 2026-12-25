@@ -56,6 +56,7 @@ TECHNIQUES: dict[str, Technique] = {
     "attack.t1530": Technique("Data from Cloud Storage", ("attack.collection",)),
     "attack.t1204.004": Technique("Malicious Copy and Paste", ("attack.execution",)),
     "attack.t1219.002": Technique("Remote Desktop Software", ("attack.command_and_control",)),
+    "attack.t1574.001": Technique("DLL", ("attack.stealth", "attack.execution")),
     "attack.t1648": Technique("Serverless Execution", ("attack.execution",)),
     "attack.t1003.001": Technique("LSASS Memory", ("attack.credential_access",)),
     "attack.t1014": Technique("Rootkit", ("attack.stealth",)),

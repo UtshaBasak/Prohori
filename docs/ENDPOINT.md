@@ -933,7 +933,7 @@ prohori service sysmon --install    # set it up for Prohori (administrator promp
   asks first.
 - **Prohori's configuration** comes from the install folder (only administrators can change
   it). It logs every process start, network connection and DNS lookup; unsigned libraries;
-  remote threads; access to `lsass.exe`; programs, scripts and startup items written; changes to
+  remote threads; access to `lsass.exe` and, from 1.10, to browsers; programs, scripts and startup items written; changes to
   autostart, service, Winlogon, Defender and LSA registry keys; files written in key and
   credential folders (`.ssh`, `.aws`, `.azure`, `.config\gcloud`, `.kube`, `.gnupg`,
   `.docker`); programs and scripts deleted anywhere; and, since step 52d, any file deleted in a
@@ -942,6 +942,7 @@ prohori service sysmon --install    # set it up for Prohori (administrator promp
   clipboard capture, copies of deleted files (which can fill a disk) and Sysmon's blocking
   features: Prohori only watches. A Sysmon set up before step 52d keeps the old configuration
   until `prohori service sysmon --install` is run again.
+- **From 1.10** the configuration also names who may read a browser's memory (PRH-SPY-006). Run `prohori service sysmon --install` once more to get it.
 - **The service picks Sysmon up within a minute**, without a restart.
 - **Removing Sysmon** is yours to decide: `prohori service uninstall` leaves it. To remove it,
   run `sysmon -u` from an administrator prompt (built-in: then turn the feature off in *Windows

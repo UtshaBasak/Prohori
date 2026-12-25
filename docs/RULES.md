@@ -103,6 +103,7 @@ verified ATT&CK tags.
 | PRH-WIN-019 | low | A program nobody vouches for was started for the first time | `process.created` that the service tagged `extra.trust: untrusted`: no trusted signature, in a folder where any program may put files (experimental, from 1.6) |
 | PRH-WIN-020 | high | A program pretends to be a part of Windows | `process.created` that the service tagged `extra.trust: imitation`: the name of one of Windows' own programs, elsewhere and without a trusted signature (experimental, from 1.6) |
 | PRH-SPY-005 | high | A program opened a file with false passwords or keys | `file.accessed` that the service tagged `extra.decoy: read`: one of the files of `prohori decoys place` (experimental, from 1.9) |
+| PRH-SPY-006 | high | A program may read the memory of your browser | `process.accessed` that the service tagged (`extra.reads_browser`): a browser opened with the right to read its memory, by a program nobody vouches for or one that runs what somebody else wrote (experimental, from 1.10, needs Sysmon) |
 | PRH-WIN-021 | high | Something odd was set to start by itself | `prohori.startup.added` from the service's half-hourly comparison: a new or changed entry that starts a script, a hidden command or a program nobody vouches for, or replaces one of Windows (experimental, from 1.6) |
 | PRH-WIN-022 | medium | A setting that decides where your browser goes was changed | `prohori.browsing.changed` from the same comparison: a proxy, a set DNS server, a hosts entry for a known site, or a browser policy (start page, search, forced extension) is new or different (experimental, from 1.6) |
 | PRH-WIN-023 | high | An account became an administrator of this PC | `prohori.administrator.added` from the same comparison of the Administrators group (experimental, from 1.9) |
@@ -129,6 +130,7 @@ verified ATT&CK tags.
 | PRH-PRIV-001 | high | A user's program started another one as SYSTEM | `process.created` at SYSTEM integrity whose parent ran under another account (Sysmon), except under Windows' own service programs (experimental, from 1.6) |
 | PRH-PRIV-002 | high | Windows' administrator prompt was bypassed or prepared to be | a command written to the user's registry where auto-elevated Windows tools look, or a shell started by such a tool (experimental, from 1.6) |
 | PRH-INJ-001 | high | A program ran its code inside another program | a remote thread (Sysmon 8) in a browser, Explorer or a sign-in process, or one that loads a library (experimental, from 1.6) |
+| PRH-INJ-002 | high | A program loaded a library that may have been put under it | `process.image_loaded` that the service tagged (`extra.side_loaded`): an unsigned library with the name of one of Windows' own from a folder where any program may write, or one beside a copy of a program of Windows (experimental, from 1.10, needs Sysmon) |
 | PRH-DRV-001 | high | Windows loaded a driver without a valid signature | `driver.loaded` (Sysmon 6) unsigned or with a withdrawn signature (experimental, from 1.6) |
 | PRH-DRV-002 | high | A driver nobody vouches for was added to this PC | `prohori.driver.unsigned` from the service: a new or replaced driver with no trusted signature in the file or in a catalogue (experimental, from 1.7) |
 | PRH-DRV-003 | medium | A driver you had is now signed by somebody new | `prohori.driver.signer_changed`: another signer than before, who vouches for no other driver here (experimental, from 1.7) |
@@ -217,7 +219,7 @@ derived again with the same rule, and the rules were scored once. The table comp
 rule sets on address model 2; the address-model-1 results stay below it for reference.
 
 <!-- rules-compare:start -->
-Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 141 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
+Generated from `results/rules_eval.json`, simulator address model 2: the frozen baselines (1.0 rules (addresses 2): 15 rules; 1.1 rules, step 28b (addresses 2): 21 rules) against today's 143 rules, 5 seeds per variant. Attacks caught by at least one of their expected rules. Do not edit by hand.
 
 | Scenario | Held-out: 1.0 rules (addresses 2) | Held-out: 1.1 rules, step 28b (addresses 2) | Held-out: now | Held-out 2: 1.0 rules (addresses 2) | Held-out 2: 1.1 rules, step 28b (addresses 2) | Held-out 2: now |
 | ---------- | -----: | -----: | -----: | -----: | -----: | -----: |
@@ -325,12 +327,16 @@ simulated working day.
 
 ### Injection, privilege and driver rules (from 1.6)
 
-PRH-PRIV-001, PRH-PRIV-002, PRH-INJ-001 and PRH-DRV-001 look for a program that takes more rights than it was given (ADR-0119).
+PRH-PRIV-001, PRH-PRIV-002, PRH-INJ-001, PRH-INJ-002 and PRH-DRV-001 look for a program that takes more rights than it was given (ADR-0119).
 They need Sysmon with Prohori's configuration; run `prohori service sysmon --install` again after an update to apply it. All
 but the driver rule name their process. They are `experimental`: their false alarms on real PCs were not measured.
 
 - **PRH-PRIV-001 compares accounts, not names,** so it works on a Windows in any language. An administrator's program after the
   prompt runs as that user and is not meant.
+- **PRH-INJ-002** is about names. On one developer's PC, of 1,937 libraries beside programs in open folders 143 had the name of a library of Windows; 5 of those were
+  not signed, all `vulkan-1.dll`, which is left out. A library with a name of its own beside an honest program is not told, nor one outside `C:\Users`,
+  `C:\ProgramData` and the folders for temporary files, such as a mod in `D:\Games`.
+- **PRH-SPY-006** leaves out signed programs, and Python and Node when they only list processes. That a program could read does not prove that it did.
 - **PRH-INJ-001** leaves out Windows' own programs, Defender and a program's own processes. Reading the memory of a
   browser is not logged: browsers and their helpers do it all day.
 - **What they miss:** injection without a new thread, and holes that never start a program.
@@ -529,7 +535,7 @@ uv run python scripts/verify_attack.py
 | T1552.001 | Credentials In Files | SPY-002, SPY-005 |
 | T1552.004 | Private Keys | SPY-002, SPY-005 |
 | T1553.004 | Install Root Certificate | LAN-003 |
-| T1555.003 | Credentials from Web Browsers | SPY-001 |
+| T1555.003 | Credentials from Web Browsers | SPY-001, SPY-006 |
 | T1556.006 | Multi-Factor Authentication | ACCT-001, AWS-004 |
 | T1557 | Adversary-in-the-Middle | LAN-001, LAN-002, WIN-022 |
 | T1557.002 | Adversary-in-the-Middle: ARP Cache Poisoning | LAN-001 |
@@ -539,6 +545,7 @@ uv run python scripts/verify_attack.py
 | T1566.001 | Spearphishing Attachment | EXEC-001, PROC-002 |
 | T1568.002 | Domain Generation Algorithms | C2-003 |
 | T1570 | Lateral Tool Transfer | SPREAD-003 |
+| T1574.001 | DLL | INJ-002 |
 | T1580 | Cloud Infrastructure Discovery | AWS-007 |
 | T1595 | Active Scanning | NET-001, SPREAD-005 |
 | T1595.002 | Active Scanning: Vulnerability Scanning | WEB-003 |

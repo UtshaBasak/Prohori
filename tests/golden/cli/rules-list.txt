@@ -1,4 +1,4 @@
-                                            Rules (141)
+                                            Rules (143)
 +----------------+----------+--------------+---------------------------+--------------------------+
 | id             | severity | status       | title                     | ATT&CK                   |
 +----------------+----------+--------------+---------------------------+--------------------------+
@@ -225,6 +225,9 @@
 |                |          |              | inside another program    | attack.privilege_escalat |
 |                |          |              |                           | ion, attack.t1055,       |
 |                |          |              |                           | attack.t1055.001         |
+| PRH-INJ-002    | high     | experimental | A program loaded a        | attack.stealth,          |
+|                |          |              | library that may have     | attack.execution,        |
+|                |          |              | been put under it         | attack.t1574.001         |
 | PRH-LAN-001    | high     | experimental | Your router suddenly      | attack.credential_access |
 |                |          |              | answers from other        | , attack.t1557,          |
 |                |          |              | hardware                  | attack.t1557.002         |
@@ -359,6 +362,8 @@
 | PRH-SPY-005    | high     | experimental | A program opened a file   | attack.credential_access |
 |                |          |              | with false passwords or   | , attack.t1552.001,      |
 |                |          |              | keys                      | attack.t1552.004         |
+| PRH-SPY-006    | high     | experimental | A program may read the    | attack.credential_access |
+|                |          |              | memory of your browser    | , attack.t1555.003       |
 | PRH-SSH-001    | high     | stable       | SSH invalid-user storm or | attack.credential_access |
 |                |          |              | repeated                  | , attack.t1110,          |
 |                |          |              | authentication-limit      | attack.t1110.001         |

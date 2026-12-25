@@ -1455,3 +1455,196 @@ def test_a_burning_program_is_slowed_down_then_frozen(with_sysmon: Setup, tmp_pa
         helper.wait(timeout=30)
         _reload(old_policy)
         burner.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------------- step 85a
+
+
+def _new_alerts(rule: str, field: str, value: str) -> list[dict[str, Any]]:
+    return [
+        r["data"]
+        for r in _records("alert")
+        if r["data"]["rule"] == rule
+        and str(r["data"]["entities"].get(field, "")).casefold() == value.casefold()
+    ]
+
+
+def test_a_library_put_under_a_program_is_alerted(with_sysmon: Setup) -> None:
+    """A library of Windows, copied into a user's folder and changed in its first lines (which
+    say only "This program cannot be run in DOS mode"), so that its signature is gone."""
+    folder = Path.home() / f"prohori-side-{os.getpid()}"
+    folder.mkdir()
+    library = folder / "version.dll"
+    data = bytearray((SYSTEM32 / "version.dll").read_bytes())
+    data[data.index(b"This program") + 5] ^= 0x20
+    library.write_bytes(data)
+    load = f"import ctypes, time; ctypes.WinDLL({str(library)!r}); time.sleep(8)"
+    began = time.monotonic()
+    helper = subprocess.Popen([sys.executable, "-c", load])
+    try:
+        _wait_for(lambda: _by_a(helper, "PRH-INJ-002"), seconds=30)
+        measured("side-loaded", time.monotonic() - began)
+    finally:
+        helper.kill()
+        helper.wait(timeout=30)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _by_a(helper: subprocess.Popen[bytes], rule: str) -> bool:
+    """An alert about the helper, or about the program its launcher started."""
+    import psutil
+
+    with contextlib.suppress(psutil.Error):
+        family = [helper.pid, *(p.pid for p in psutil.Process(helper.pid).children())]
+        return any(_new_alerts(rule, "process.pid", str(pid)) for pid in family)
+    return False
+
+
+def test_whoever_may_read_a_browser_is_alerted_and_lists_are_not(with_sysmon: Setup) -> None:
+    """A copy of ``ping`` named like a browser stands for it. It is only opened with the right to
+    read; nothing is read."""
+    import psutil
+
+    folder = Path.home() / f"prohori-browser-{os.getpid()}"
+    folder.mkdir()
+    browser = folder / "chrome.exe"
+    shutil.copy2(SYSTEM32 / "PING.EXE", browser)
+    stand_in = subprocess.Popen([browser, "-n", "90", "127.0.0.1"], stdout=subprocess.DEVNULL)
+    helper = None
+    try:
+        for process in psutil.process_iter():  # what every list of processes does
+            with contextlib.suppress(psutil.Error):
+                process.cmdline(), process.memory_info(), process.cwd()
+        time.sleep(5)
+        assert not _new_alerts("PRH-SPY-006", "process.pid", str(os.getpid()))
+        ask = "import ctypes, sys, time; ctypes.WinDLL('kernel32').OpenProcess(0x1010, 0, "
+        began = time.monotonic()
+        helper = subprocess.Popen([sys.executable, "-c", f"{ask}{stand_in.pid}); time.sleep(8)"])
+        _wait_for(lambda: _by_a(helper, "PRH-SPY-006"), seconds=30)
+        measured("browser-memory", time.monotonic() - began)
+    finally:
+        for started in (helper, stand_in):
+            if started is not None:
+                started.kill()
+                started.wait(timeout=30)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _apply(setup: Setup, text: str, folder: Path) -> None:
+    file = folder / "settings.xml"
+    file.write_text(text, encoding="utf-8")
+    assert setup.binary is not None
+    done = _run(setup.binary, "-c", file, check=False)
+    assert done.returncode == 0, done.stdout + done.stderr
+    time.sleep(5)
+
+
+def _events_since(began: datetime, holding: str = "") -> dict[str, int]:
+    """How many events Sysmon wrote since then, by number."""
+    ago = int((datetime.now(UTC) - began).total_seconds() * 1000)
+    query = f"/q:*[System[TimeCreated[timediff(@SystemTime) <= {ago}]]]"
+    text = _run(SYSTEM32 / "wevtutil.exe", "qe", SYSMON_CHANNEL, query, "/f:xml").stdout
+    events = [e for e in text.split("</Event>") if holding in e]
+    found = Counter(m[1] for e in events if (m := re.search(r"<EventID>(\d+)</EventID>", e)))
+    return dict(sorted(found.items(), key=lambda pair: int(pair[0])))
+
+
+def _processor_seconds() -> dict[str, float]:
+    import psutil
+
+    used = {"sysmon": 0.0, "prohori": 0.0}
+    for process in psutil.process_iter(["name"]):
+        name = (process.info["name"] or "").lower()
+        key = "sysmon" if name.startswith("sysmon") else "prohori"
+        if key == "sysmon" or name == "prohori-service.exe":
+            with contextlib.suppress(psutil.Error):
+                times = process.cpu_times()
+                used[key] += times.user + times.system
+    return used
+
+
+def _ordinary_minute(folder: Path) -> None:
+    """The same work each time: programs, files, a browser, lists of processes."""
+    import psutil
+
+    page = folder / "page.html"
+    page.write_text("<h1>nothing</h1>", encoding="utf-8")
+    edge = Path(os.environ["PROGRAMFILES(X86)"]) / "Microsoft" / "Edge" / "Application"
+    for turn in range(3):
+        for _ in range(20):
+            _run(SYSTEM32 / "cmd.exe", "/d", "/c", "exit 0")
+        for number in range(100):
+            file = folder / f"document {number}.txt"
+            file.write_text("text " * 200, encoding="utf-8")
+            file.unlink()
+        _run(sys.executable, "-c", "import json, sqlite3, ssl, ctypes, asyncio")
+        if (edge / "msedge.exe").exists():
+            profile = f"--user-data-dir={folder / f'profile{turn}'}"
+            _run(
+                edge / "msedge.exe",
+                *("--headless", "--disable-gpu", profile, "--dump-dom", page.as_uri()),
+                check=False,
+            )
+        for process in psutil.process_iter():
+            with contextlib.suppress(psutil.Error):
+                process.cmdline(), process.memory_info()
+
+
+def test_what_the_settings_cost_and_what_sysmon_shows_of_renames(
+    with_sysmon: Setup, tmp_path: Path
+) -> None:
+    """The same work under the settings before step 85, under today's and with every library
+    logged, which Prohori does not do. Last in this module: it changes the settings."""
+    config = config_in(_executable().parent)
+    assert config is not None
+    now = config.read_text(encoding="utf-8")
+    before, cut = re.subn(
+        r'<Rule name="a browser\'s memory".*?</Rule>', "", now, count=1, flags=re.DOTALL
+    )
+    unsigned = r"<ImageLoad onmatch=\"include\">.*?</ImageLoad>"
+    libraries, wide = re.subn(unsigned, '<ImageLoad onmatch="exclude" />', now, flags=re.DOTALL)
+    assert (cut, wide) == (1, 1)
+    result: dict[str, Any] = {"runner": "windows-latest", "sysmon": with_sysmon.path}
+    dropped = _channel(SYSMON_CHANNEL)["dropped"]
+    try:
+        for name, text in (("before", before), ("now", now), ("every_library", libraries)):
+            _apply(with_sysmon, text, tmp_path)
+            work = Path.home() / f"prohori-work-{name}-{os.getpid()}"
+            work.mkdir()
+            used, moment, began = _processor_seconds(), datetime.now(UTC), time.monotonic()
+            _ordinary_minute(work)
+            took = time.monotonic() - began
+            time.sleep(5)  # until the last events are written and read
+            after = _processor_seconds()
+            result[name] = {
+                "seconds": round(took, 1),
+                "events": _events_since(moment),
+                "processor_seconds": {k: round(after[k] - used[k], 2) for k in used},
+            }
+            shutil.rmtree(work, ignore_errors=True)
+        assert _channel(SYSMON_CHANNEL)["dropped"] == dropped
+        every_file = re.sub(
+            r"<FileCreate onmatch=\"include\">.*?</FileCreate>",
+            '<FileCreate onmatch="exclude" />',
+            now,
+            flags=re.DOTALL,
+        ).replace('<FileCreateTime onmatch="include" />', '<FileCreateTime onmatch="exclude" />')
+        _apply(with_sysmon, every_file, tmp_path)
+        folder = Path.home() / f"prohori-renamed-{os.getpid()}"
+        folder.mkdir()
+        for number in range(30):
+            (folder / f"{number}.txt").write_text("text", encoding="utf-8")
+        time.sleep(5)
+        moment = datetime.now(UTC)
+        for number in range(30):
+            (folder / f"{number}.txt").rename(folder / f"{number}.txt.locked")
+        time.sleep(5)
+        result["renames"] = {"made": 30, "events": _events_since(moment, folder.name)}
+        shutil.rmtree(folder, ignore_errors=True)
+    finally:
+        _apply(with_sysmon, now, tmp_path)
+        print("LOAD", json.dumps(result))
+    target = os.environ.get("PROHORI_MEASURED")
+    if target:
+        text = json.dumps(result, indent=2) + "\n"
+        Path(target).with_name("sysmon-load.json").write_text(text, encoding="utf-8")

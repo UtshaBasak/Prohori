@@ -48,6 +48,8 @@ DRILLS = {
     "slow": Drill("S1.3", "The same, one file a second", "whole tree frozen", 10),
     "replaced": Drill("S1.3", "Program that leaves random files", "whole tree frozen", 10),
     "false-passwords": Drill("S5.1", "Program that opens false passwords", "alerted", 5),
+    "side-loaded": Drill("S1.10", "Library put under an honest program", "alerted", 5),
+    "browser-memory": Drill("S1.5", "Program that may read a browser's memory", "alerted", 5),
     "port-sweep": Drill("S1.1", "Program that tries many ports", "frozen", 10),
     "cpu-slowed": Drill("S1.8", "Program that takes the processor", "slowed down", 60),
     "cpu-frozen": Drill("S1.8", "The same, when it goes on", "frozen", 120),

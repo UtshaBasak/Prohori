@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+# Defanged: made-up programs. The service adds extra.side_loaded.
+rule: PRH-INJ-002
+start: 2026-12-25T09:00:00Z
+defaults:
+  log_source: sysmon
+  event.category: process
+  event.action: process.image_loaded
+  process.name: viewer.exe
+  process.executable: 'C:\Users\me\AppData\Local\Viewer\viewer.exe'
+  file.path: 'C:\Users\me\AppData\Local\Viewer\version.dll'
+  extra.signed: 'false'
+  host: ws01.corp.example
+cases:
+  - name: a tagged library alerts and names the program that loaded it
+    expect: {alerts: 1, entities: [{process.pid: '4242', process.name: viewer.exe}]}
+    events:
+      - {process.pid: 4242, extra.side_loaded: it has the name of a library of Windows}
+
+  - name: any other unsigned library does not alert
+    expect: {alerts: 0}
+    events:
+      - {file.path: 'C:\Users\me\AppData\Local\Viewer\plugin.dll'}
