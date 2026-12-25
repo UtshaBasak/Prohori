@@ -38,6 +38,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **A text made to be slow could hold up the guard for AI agents** for minutes, and an agent goes on when its guard does not answer. The search for keys now has an end for every pattern.
 - **A mail with a line made for it could stop `prohori url message`** or keep it busy for minutes. Such lines are cut; an attachment behind one is still seen.
+- **The checkup called encrypted names off although they were on,** on Windows builds that keep the setting elsewhere. It asks Windows itself now.
 - **An AI agent's process could run on although its tree was frozen,** when Windows left it out of the one list that was taken. The tree is listed again after freezing, and the undo knows those
   found late. Seen in one of about twenty live runs.
 
