@@ -6,8 +6,8 @@ Everything in an incident can come from attacker-controlled log lines or third-p
 every string is cleaned (control characters and ANSI escapes removed, whitespace collapsed,
 length capped) before it reaches a template, and each format then neutralises its own markup:
 
-* **HTML:** Jinja2 autoescaping, inline CSS only, a Content-Security-Policy that blocks scripts
-  and external resources, and no links built from data.
+* **HTML:** Jinja2 autoescaping, a Content-Security-Policy that blocks scripts, external resources
+  and every style but the page's own (allowed by its hash), and no links built from data.
 * **Markdown:** every value is escaped by the template engine itself (``finalize``), so a
   template cannot forget; bare URLs and email addresses are broken so they do not become links.
 * **CSV:** cells that a spreadsheet would treat as a formula are prefixed with ``'``.
@@ -16,7 +16,9 @@ length capped) before it reaches a template, and each format then neutralises it
   (:mod:`prohori.reports.pdf`, the ``pdf`` extra); :func:`render_bytes` returns it.
 """
 
+import base64
 import csv
+import hashlib
 import io
 import json
 import re
@@ -28,6 +30,7 @@ from enum import StrEnum
 from typing import Any
 
 from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescape
+from markupsafe import Markup
 
 from prohori.incidents.attack import map_attack
 from prohori.parsers import sanitize
@@ -278,7 +281,13 @@ def _environment(*, html: bool) -> Environment:
         lstrip_blocks=True,
         keep_trailing_newline=True,
     )
-    if not html:
+    if html:
+        # The project's own style sheet, without any value from a report in it.
+        style = "\n" + env.get_template("style.html.j2").render() + "\n"
+        digest = base64.b64encode(hashlib.sha256(style.encode("utf-8")).digest()).decode("ascii")
+        env.globals["style"] = Markup(style)  # noqa: S704 - see above
+        env.globals["style_source"] = Markup(f"'sha256-{digest}'")  # noqa: S704
+    else:
         env.finalize = _md_finalize
         env.filters["code"] = md_code
     return env
