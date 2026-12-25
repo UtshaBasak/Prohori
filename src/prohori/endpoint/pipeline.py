@@ -156,6 +156,7 @@ class EndpointPath:
                 if self.audit is not None:
                     record_response(self.audit, response)
             self.transport.commit(records[-1], DECIDE_GROUP)
+        self.transport.forget_read()  # the service runs for months
         return responses
 
     @property

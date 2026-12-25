@@ -150,9 +150,21 @@ class MemoryTransport:
         self._topics: dict[Topic, list[bytes]] = {topic: [] for topic in Topic}
         self._positions: dict[tuple[str, Topic], int] = {}
         self.committed: dict[tuple[str, Topic], int] = {}
+        #: How many of a topic's messages :meth:`forget_read` has let go of.
+        self._gone: dict[Topic, int] = dict.fromkeys(Topic, 0)
 
     def publish(self, topic: Topic, key: str, value: Mapping[str, Any]) -> None:
         self._topics[topic].append(encode(key, value))
+
+    def forget_read(self) -> None:
+        """Let go of what every reader has taken, and of topics nobody reads. Positions count on.
+        For a process that runs for months; without it every message is kept until the end."""
+        for topic, lines in self._topics.items():
+            taken = [position for (_group, t), position in self._positions.items() if t is topic]
+            read = min(taken) - self._gone[topic] if taken else len(lines)
+            if read > 0:
+                del lines[:read]
+                self._gone[topic] += read
 
     def append_raw(self, topic: Topic, line: bytes) -> None:
         """Append a line as stored, valid or not (for tests of malformed messages)."""
@@ -162,8 +174,10 @@ class MemoryTransport:
         """Nothing to do: messages are visible as soon as they are published."""
 
     def poll(self, topic: Topic, group: str, max_records: int) -> list[Record]:
+        gone = self._gone[topic]
         start = self._positions.get((group, topic), self.committed.get((group, topic), 0))
-        lines = self._topics[topic][start : start + max_records]
+        start = max(start, gone)
+        lines = self._topics[topic][start - gone : start - gone + max_records]
         self._positions[(group, topic)] = start + len(lines)
         return [
             decode(topic, start + index + 1, line.rstrip(b"\n")) for index, line in enumerate(lines)
@@ -180,8 +194,8 @@ class MemoryTransport:
         self.committed[(group, topic)] = 0
 
     def size(self, topic: Topic) -> int:
-        """Number of messages in ``topic``."""
-        return len(self._topics[topic])
+        """Number of messages published to ``topic``, those let go of included."""
+        return self._gone[topic] + len(self._topics[topic])
 
     def close(self) -> None:
         """Nothing to release."""

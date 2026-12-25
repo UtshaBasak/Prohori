@@ -1,0 +1,271 @@
+name: As a user gets it
+
+# Installs Prohori the way a user does, from the wheel, the service build and the image, never from
+# the checkout, and runs every command: with the extras, without them, and with a service. Then it
+# updates an old version with its data, and looks for what is left after removal (ADR-0188).
+# Run by hand with a version, it takes that version from PyPI and the GitHub release instead.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/as-installed.yml"
+      - "scripts/every_command.py"
+      - "scripts/traces.py"
+      - "scripts/update_check.py"
+      - "src/prohori/version.py"
+  schedule:
+    - cron: "17 4 * * 3"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "A published version, such as 1.12.0 (empty: build this branch)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  VERSION: ${{ inputs.version }}
+  OLD: "1.8.0"
+
+jobs:
+  build:
+    name: What is published
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: The wheel and the service build of this branch
+        if: inputs.version == ''
+        shell: bash
+        run: |
+          uv build --quiet --wheel --out-dir published
+          uv sync --locked --no-dev --extra endpoint --group build
+          uv run --no-sync python scripts/build_service.py
+          mv dist/prohori-service published/prohori-service
+      - name: The published version
+        if: inputs.version != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir published
+          gh release download "v$VERSION" --dir published --pattern "*.whl" --pattern "prohori-service-*.zip"
+          gh attestation verify published/*.whl --owner "$GITHUB_REPOSITORY_OWNER"
+          gh attestation verify published/prohori-service-windows-x64.zip --owner "$GITHUB_REPOSITORY_OWNER"
+          (cd published && 7z x -bso0 prohori-service-windows-x64.zip && rm ./*.zip)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published
+          path: published
+          retention-days: 5
+          if-no-files-found: error
+
+  commands:
+    name: Every command, ${{ matrix.variant }} (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        variant: [with extras, without extras]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published
+          path: published
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      # As a user: the newest versions of the dependencies, not those of the lock file.
+      - name: Install it and run every command
+        shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          extras="" bare="--bare"
+          if [ "$VARIANT" = "with extras" ]; then extras="[all]" bare=""; fi
+          uv venv --quiet installed
+          uv pip install --quiet --no-build --python installed "$(ls published/*.whl)$extras"
+          bin=installed/bin; if [ -d installed/Scripts ]; then bin=installed/Scripts; fi
+          # Any Python runs the script; the one tried is started by its own command.
+          uv run --no-project --python 3.13 scripts/every_command.py run "$bin/prohori" $bare --out result.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.os }}-${{ matrix.variant }}
+          path: result.json
+
+  service:
+    name: With a service (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published
+          path: published
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - name: Install, use and remove it (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python scripts/traces.py look before.json
+          uv venv --quiet installed
+          uv pip install --quiet --no-build --python installed "$(ls published/*.whl)[endpoint]"
+          python scripts/every_command.py run installed/Scripts/prohori --service \
+            --build published/prohori-service --out result.json || failed=1
+          python scripts/traces.py look after.json
+          python scripts/traces.py compare before.json after.json
+          exit "${failed:-0}"
+      # The service runs as root, so its Python and its code have to belong to root.
+      - name: Install, use and remove it (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          uv="$(command -v uv)"
+          root() { sudo env UV_CACHE_DIR=/var/tmp/uv-root UV_PYTHON_INSTALL_DIR=/opt/python-of-root GITHUB_ACTIONS=true SUDO_HOME="$HOME" "$@"; }
+          root "$uv" venv --quiet --managed-python --python 3.13 /opt/tools
+          root /opt/tools/bin/python scripts/traces.py look before.json
+          root "$uv" venv --quiet --managed-python --python 3.13 /opt/prohori
+          root "$uv" pip install --quiet --no-build --python /opt/prohori "$(ls published/*.whl)[endpoint]"
+          root /opt/tools/bin/python scripts/every_command.py run /opt/prohori/bin/prohori --service --out result.json || failed=1
+          sudo rm -rf /opt/prohori
+          root /opt/tools/bin/python scripts/traces.py look after.json
+          root /opt/tools/bin/python scripts/traces.py compare before.json after.json
+          exit "${failed:-0}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.os }}-service
+          path: result.json
+
+  update:
+    name: Update from 1.8.0 (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published
+          path: published
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - name: The old version with its data, then the new one (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$OLD" --pattern "prohori-service-*.zip"
+          7z x -bso0 -oold-build prohori-service-windows-x64.zip
+          uv venv --quiet old
+          uv venv --quiet new
+          uv pip install --quiet --no-build --python old "prohori[endpoint]==$OLD"
+          uv pip install --quiet --no-build --python new "$(ls published/*.whl)[endpoint]"
+          python scripts/update_check.py old/Scripts/prohori new/Scripts/prohori \
+            --old-build old-build/prohori-service --new-build published/prohori-service --out result.json
+      - name: The old version with its data, then the new one (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          uv="$(command -v uv)"
+          root() { sudo env UV_CACHE_DIR=/var/tmp/uv-root UV_PYTHON_INSTALL_DIR=/opt/python-of-root GITHUB_ACTIONS=true "$@"; }
+          root "$uv" venv --quiet --managed-python --python 3.13 /opt/old
+          root "$uv" venv --quiet --managed-python --python 3.13 /opt/new
+          root "$uv" pip install --quiet --no-build --python /opt/old "prohori[endpoint]==$OLD"
+          root "$uv" pip install --quiet --no-build --python /opt/new "$(ls published/*.whl)[endpoint]"
+          root /opt/new/bin/python scripts/update_check.py /opt/old/bin/prohori /opt/new/bin/prohori --out result.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.os }}-update
+          path: result.json
+
+  image:
+    name: Every command in the Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The image
+        run: |
+          if [ -n "$VERSION" ]; then
+            docker pull --quiet "ghcr.io/utshabasak/prohori:$VERSION"
+            docker tag "ghcr.io/utshabasak/prohori:$VERSION" prohori:try
+          else
+            docker build --quiet -f pipeline/Dockerfile -t prohori:try .
+          fi
+      - name: Run every command in it
+        run: |
+          mkdir out && chmod 777 out
+          docker run --rm -e GITHUB_ACTIONS=true -v "$PWD:/checkout:ro" -v "$PWD/out:/out" \
+            --entrypoint python prohori:try /checkout/scripts/every_command.py run /opt/prohori/bin/prohori \
+            --bare --name "Docker image" --out /out/result.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-image
+          path: out/result.json
+
+  table:
+    name: The table
+    needs: [commands, service, update, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: results-of-runs
+      - name: Join the results
+        run: |
+          python3 scripts/every_command.py table results-of-runs/*/result.json --out as_installed.json || failed=1
+          python3 scripts/every_command.py show as_installed.json >> "$GITHUB_STEP_SUMMARY"
+          exit "${failed:-0}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: as_installed
+          path: as_installed.json
+          if-no-files-found: error

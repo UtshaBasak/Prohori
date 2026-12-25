@@ -4,7 +4,8 @@
 
     python scripts/every_command.py run path/to/prohori --out result.json
     python scripts/every_command.py run path/to/prohori --bare --out bare.json
-    python scripts/every_command.py table results/*.json --out results/as_installed.json
+    python scripts/every_command.py run path/to/prohori --service --out service.json
+    python scripts/every_command.py table *.json --out results/as_installed.json
 
 The program that is tried is the installed one, never this checkout: it starts in a folder of its
 own, with a home folder of its own, and only sample files are copied there. A case passes when the
@@ -12,7 +13,8 @@ exit code is one of those expected, the words expected are there, and nothing cr
 ``--bare`` the extras are not installed; a command may then say which one it needs.
 
 Some commands change the PC they run on. They are left out unless this is a throw-away machine of
-GitHub (``GITHUB_ACTIONS``); what they do to a service is covered by ``tests_live/``.
+GitHub (``GITHUB_ACTIONS``). ``--service`` runs there only: it installs the service with the
+installed program, tries what needs one, takes everything back and removes it again.
 """
 
 import argparse
@@ -36,6 +38,7 @@ INCIDENT = "samples/incidents/INC-50346218c2074354.json"
 NEEDS_PART = "needs a part of Prohori that is not installed"
 SYSTEMS = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}
 ALL = ("windows", "linux", "macos")
+HOMES = ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
 LIST_COMMANDS = """
 import json, typer
 from prohori.cli import app
@@ -60,6 +63,7 @@ class Case:
     systems: tuple[str, ...] = ALL
     changes: bool = False  # only on a throw-away machine
     save: str = ""  # write the standard output into this file
+    typed: str = ""  # what comes in from another program
 
 
 def _case(line: str, *codes: int, **more: Any) -> Case:  # noqa: ANN401 - the fields of Case
@@ -100,7 +104,8 @@ CASES: tuple[Case, ...] = (
     # The pipeline without Docker
     _case("pipeline replay | samples/logs/auth.log --year 2026 --state state"),
     _case("pipeline tail | samples/logs/auth.log --year 2026 --state tail --max-rounds 1"),
-    _case("pipeline run | --stage all --state state --idle-close 1 --max-rounds 1"),
+    # Needs a broker; the Docker stack's own test runs it with one.
+    _case("pipeline run | --stage all --max-rounds 1", 2, says="--bootstrap"),
     _case("pipeline load-labels | sim/account-takeover.jsonl --state state"),
     _case("pipeline load-results | ml.json --state state"),
     _case("pipeline digest | --state state --hours 24"),
@@ -171,7 +176,7 @@ CASES: tuple[Case, ...] = (
     _case("mail check | mail.eml"),
     _case("secrets scan | samples"),
     _case("outdated", 0, 1, 2, 3),
-    _case("password check | --list", 2),
+    _case("password check", 3, typed="password1\n"),
     _case("downloads check | samples/README.md"),
     _case("downloads list", 0, 1, 2),
     _case("pkg check | requests"),
@@ -215,6 +220,58 @@ CASES: tuple[Case, ...] = (
     _case("team word | amina --key team.key"),
 )
 
+HARMLESS = "script-block-logging"  #: a fix that only has Windows write down more
+#: With a service. What one line changes, a later one takes back.
+SERVICE_CASES: tuple[Case, ...] = (
+    _case("service install | {build} --yes", says="running"),
+    _case("service status", says="running"),
+    _case("service look-now"),
+    _case("service test-message", 0, 1),  # nothing is set up to send to
+    _case("policy init | --level watch --yes"),
+    _case("policy show"),
+    _case("policy reload"),
+    _case("summary"),
+    _case("respond list"),
+    _case("respond waiting"),
+    _case("respond reset-limit"),
+    _case("respond approve | prop-999", 1, 2),
+    _case("respond decline | prop-999", 1, 2),
+    _case("audit verify"),
+    _case("audit show | --last 5"),
+    _case("story list"),
+    _case("vault status"),
+    _case("vault test", 0, 2),
+    _case("startup list"),
+    _case("startup disable | none-1 --yes", 1, 2),
+    _case("startup restore | none-1", 1, 2),
+    _case("decoys place | --yes"),
+    _case("decoys list"),
+    _case("decoys refresh | --yes"),
+    _case("decoys remove | --yes"),
+    _case("checkup", 0, 3),
+    _case(f"checkup fix | {HARMLESS} --yes", systems=("windows",)),
+    _case(f"checkup fix | {HARMLESS} --undo --yes", systems=("windows",)),
+    _case("checkup protect | {home}/kept --yes", systems=("windows",)),
+    _case("checkup protect | {home}/kept --undo --yes", systems=("windows",)),
+    _case("credentials watch | --yes", systems=("windows",)),
+    _case("credentials status", systems=("windows",)),
+    _case("credentials unwatch | --yes", systems=("windows",)),
+    _case("neighbours refuse | --yes", systems=("windows",)),
+    _case("neighbours status", systems=("windows",)),
+    _case("neighbours allow | --yes", systems=("windows",)),
+    _case("extensions block | " + "a" * 32 + " --browser chrome --yes", systems=("windows",)),
+    _case("extensions blocked", systems=("windows",), says="a" * 32),
+    _case("extensions unblock | " + "a" * 32 + " --browser chrome --yes", systems=("windows",)),
+    _case("senses", systems=("windows",)),
+    _case("connections"),
+    _case("drill pc", systems=("windows", "linux")),
+    _case("respond release | --all"),
+    _case("service stop | --yes"),
+    _case("service start"),
+    _case("service uninstall | --yes --remove-data"),
+    _case("service status", NO_SERVICE),
+)
+
 
 def _prepare(folder: Path) -> None:
     """Files the commands are given: the samples, and a few of our own."""
@@ -243,7 +300,7 @@ def _prepare(folder: Path) -> None:
 
 def _environment(home: Path) -> dict[str, str]:
     kept = {k: v for k, v in os.environ.items() if not k.startswith(("PROHORI_", "PYTHON"))}
-    places = dict.fromkeys(("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA"), str(home))
+    places = dict.fromkeys(HOMES, str(home))
     return {**kept, **places, "PYTHONUTF8": "1", "COLUMNS": "160", "NO_COLOR": "1"}
 
 
@@ -261,9 +318,19 @@ def _judge(case: Case, code: int, answer: str, *, bare: bool) -> tuple[str, str]
     return "ok", ""
 
 
-def run(program: str, *, bare: bool, only: Iterable[str] = ()) -> dict[str, Any]:
+def run(
+    program: str,
+    *,
+    bare: bool = False,
+    only: Iterable[str] = (),
+    service: bool = False,
+    build: str = "",
+) -> dict[str, Any]:
     system = SYSTEMS[platform.system()]
     throw_away = os.environ.get("GITHUB_ACTIONS") == "true"
+    if service and not throw_away:
+        msg = "--service changes this computer; it runs on GitHub's throw-away machines only"
+        raise SystemExit(msg)
     rows: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="prohori-every-", ignore_cleanup_errors=True) as name:
         folder, home = Path(name) / "work", Path(name) / "home"
@@ -271,9 +338,16 @@ def run(program: str, *, bare: bool, only: Iterable[str] = ()) -> dict[str, Any]
         home.mkdir()
         _prepare(folder)
         env = _environment(home)
-        for case in CASES:
+        if service:  # it belongs to the user who installs it, whose home is the real one
+            env |= {k: v for k in HOMES if (v := os.environ.get(k)) is not None}
+            (Path.home() / "kept").mkdir(exist_ok=True)
+        filled = {"{build}": f"--from {build}" if build else "", "{home}": str(Path.home())}
+        for case in SERVICE_CASES if service else CASES:
             if system not in case.systems or (only and case.command not in only):
                 continue
+            text = " ".join(case.args)
+            for name_, value in filled.items():
+                text = text.replace(name_, value)
             row: dict[str, Any] = {"command": case.command, "args": " ".join(case.args)}
             rows.append(row)
             if case.changes and not throw_away:
@@ -282,11 +356,11 @@ def run(program: str, *, bare: bool, only: Iterable[str] = ()) -> dict[str, Any]
             began = time.perf_counter()
             try:
                 done = subprocess.run(  # noqa: S603 - the program under test
-                    [program, *case.command.split(), *case.args],
+                    [program, *case.command.split(), *text.split()],
                     capture_output=True,
                     encoding="utf-8",
                     errors="replace",
-                    stdin=subprocess.DEVNULL,
+                    input=case.typed,
                     timeout=180,
                     cwd=folder,
                     env=env,
@@ -309,14 +383,14 @@ def run(program: str, *, bare: bool, only: Iterable[str] = ()) -> dict[str, Any]
     version = re.search(r"\d+\.\d+\.\d+", listed.stdout)
     return {
         "system": system,
-        "variant": "without extras" if bare else "with extras",
+        "variant": "with a service" if service else "without extras" if bare else "with extras",
         "version": version[0] if version else "",
         "rows": rows,
     }
 
 
 def commands_of_checkout() -> list[str]:
-    """Every command there is, so that none is forgotten here (``tests/unit/test_every_command``)."""
+    """Every command there is, so that none is forgotten here (``tests/unit/test_every.py``)."""
     done = subprocess.run(  # noqa: S603 - this Python
         [sys.executable, "-c", LIST_COMMANDS], capture_output=True, text=True, check=True
     )
@@ -334,23 +408,59 @@ def table(files: list[Path], out: Path) -> int:
     return sum(row["result"] == "failed" for r in runs for row in r["rows"])
 
 
+MARKS = {"ok": "yes", "needs a part": "needs an extra", "failed": "**no**", "left out": "-"}
+
+
+def show(runs: list[dict[str, Any]]) -> str:
+    """The joined results as Markdown: one line for each command, one column for each run."""
+    names = [f"{r['system'].capitalize()}, {r['variant']}" for r in runs]
+    marks: dict[str, dict[str, str]] = {}
+    for name, result in zip(names, runs, strict=True):
+        for row in result["rows"]:
+            line = marks.setdefault(row["command"], {})
+            mark = MARKS[row["result"]]
+            if line.get(name) != MARKS["failed"]:  # a command tried twice counts by its worst
+                line[name] = mark
+    head = ["| Command | " + " | ".join(names) + " |", "| --- |" + " --- |" * len(names)]
+    order = {c.command: i for i, c in enumerate(CASES)}
+    body = [
+        f"| `{command}` | " + " | ".join(marks[command].get(n, "") for n in names) + " |"
+        for command in sorted(marks, key=lambda c: (order.get(c, len(order)), c))
+    ]
+    return "\n".join([*head, *body]) + "\n"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="what", required=True)
     one = sub.add_parser("run", help="run every command of an installed Prohori")
     one.add_argument("program")
     one.add_argument("--bare", action="store_true", help="the extras are not installed")
+    one.add_argument("--service", action="store_true", help="install a service and try it")
+    one.add_argument("--build", default="", help="Windows: the unpacked build of the service")
+    one.add_argument("--name", default="", help="what the table calls this run")
     one.add_argument("--only", action="append", default=[], help="only this command (repeatable)")
     one.add_argument("--out", type=Path)
     both = sub.add_parser("table", help="join the results of several runs")
     both.add_argument("files", type=Path, nargs="+")
     both.add_argument("--out", type=Path, required=True)
+    sub.add_parser("show", help="print joined results as Markdown").add_argument("file", type=Path)
     args = parser.parse_args()
     if isinstance(sys.stdout, io.TextIOWrapper):  # an answer may hold any character
         sys.stdout.reconfigure(errors="backslashreplace")
+    if args.what == "show":
+        print(show(json.loads(args.file.read_text(encoding="utf-8"))["runs"]))
+        return 0
     if args.what == "table":
         return 1 if table(args.files, args.out) else 0
-    result = run(str(Path(args.program).absolute()), bare=args.bare, only=args.only)
+    result = run(
+        str(Path(args.program).absolute()),
+        bare=args.bare,
+        only=args.only,
+        service=args.service,
+        build=args.build,
+    )
+    result["variant"] = args.name or result["variant"]
     if args.out:
         args.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     counts: dict[str, int] = {}
