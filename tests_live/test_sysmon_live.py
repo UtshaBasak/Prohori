@@ -1101,8 +1101,21 @@ for path in sorted(p for p in pathlib.Path(sys.argv[1]).iterdir() if p.is_file()
     path.unlink()
     time.sleep(0.05)
 """
-STARTER = "import subprocess, sys; subprocess.run([sys.executable, *sys.argv[1:]])"
 WAYS = {"in place": (IN_PLACE, "in-place"), "renames": (RENAME, "renamed"), "slow": (SLOW, "slow")}
+STARTER = "import subprocess, sys; subprocess.run(sys.argv[1:])"
+
+
+def _own_programs(folder: Path) -> tuple[Path, dict[str, str]]:
+    """Python under another name in a folder of its own, and the environment it needs. Prohori
+    freezes a program with those from the same folder that started it, and leaves other parents
+    alone; from the tests' own Python the tests themselves would stand still."""
+    home = Path(sys.base_prefix)
+    folder.mkdir()
+    for library in [*home.glob("python3*.dll"), *home.glob("vcruntime*.dll")]:
+        shutil.copy2(library, folder / library.name)
+    program = folder / "worker.exe"
+    shutil.copy2(home / "python.exe", program)
+    return program, {**os.environ, "PYTHONHOME": str(home)}
 
 
 def test_a_program_that_leaves_random_files_is_frozen_without_any_decoy(
@@ -1119,6 +1132,7 @@ def test_a_program_that_leaves_random_files_is_frozen_without_any_decoy(
     script, starter = tmp_path / "work.py", tmp_path / "start.py"
     script.write_text(REPLACE, encoding="utf-8")
     starter.write_text(STARTER, encoding="utf-8")
+    program, needs = _own_programs(tmp_path / "work")
     old_policy = (
         DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
         if DEFAULT_LAYOUT.policy_file.exists()
@@ -1127,17 +1141,25 @@ def test_a_program_that_leaves_random_files_is_frozen_without_any_decoy(
     policy = RANSOM_POLICY.replace("PRH-RANSOM-002", "PRH-RANSOM-005")
     _reload(policy.replace("[suspend_process]", "[suspend_process_tree]"))
     tree: list[psutil.Process] = []
+    helper: subprocess.Popen[bytes] | None = None
     try:
         time.sleep(3)
         began = time.monotonic()
-        helper = subprocess.Popen([sys.executable, str(starter), str(script), str(folder)])
+        helper = subprocess.Popen([program, starter, program, script, str(folder)], env=needs)
         tree = [psutil.Process(helper.pid)]
 
         def still() -> bool:
             tree[1:] = tree[0].children(recursive=True)
             return len(tree) > 1 and all(p.status() == psutil.STATUS_STOPPED for p in tree)
 
-        _wait_for(still, seconds=60)
+        try:
+            _wait_for(still, seconds=60)
+        except BaseException:
+            print("tree:", [(p.pid, p.name(), p.status()) for p in tree if p.is_running()])
+            for kind in ("alert", "action"):
+                rows = [r["data"] for r in _records(kind)][-3:]
+                print(kind, json.dumps(rows, default=str)[:2500])
+            raise
         measured("replaced", time.monotonic() - began)
         time.sleep(2)
         lost = sum(not p.exists() for p in mine)
@@ -1147,6 +1169,8 @@ def test_a_program_that_leaves_random_files_is_frozen_without_any_decoy(
         for process in reversed(tree):
             with contextlib.suppress(psutil.Error):
                 process.kill()
+        if helper is not None:
+            helper.wait(timeout=30)
         _reload(old_policy)
         shutil.rmtree(folder, ignore_errors=True)
 
@@ -1230,6 +1254,7 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
     script, starter = tmp_path / "work.py", tmp_path / "start.py"
     script.write_text(WAYS[way][0], encoding="utf-8")
     starter.write_text(STARTER, encoding="utf-8")
+    program, needs = _own_programs(tmp_path / "work")
     _fix(decoys.FIX_ID)
     old_policy = (
         DEFAULT_LAYOUT.policy_file.read_text(encoding="utf-8")
@@ -1238,17 +1263,25 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
     )
     _reload(RANSOM_POLICY.replace("[suspend_process]", "[suspend_process_tree]"))
     tree: list[psutil.Process] = []
+    helper: subprocess.Popen[bytes] | None = None
     try:
         _wait_for(lambda: (_status()["decoys"] or {}).get("decoy", 0) >= 3, seconds=60)
         began = time.monotonic()
-        helper = subprocess.Popen([sys.executable, str(starter), str(script), str(documents)])
+        helper = subprocess.Popen([program, starter, program, script, str(documents)], env=needs)
         tree = [psutil.Process(helper.pid)]
 
         def still() -> bool:
             tree[1:] = tree[0].children(recursive=True)
             return len(tree) > 1 and all(p.status() == psutil.STATUS_STOPPED for p in tree)
 
-        _wait_for(still, seconds=60)
+        try:
+            _wait_for(still, seconds=60)
+        except BaseException:
+            print("tree:", [(p.pid, p.name(), p.status()) for p in tree if p.is_running()])
+            for kind in ("alert", "action"):
+                rows = [r["data"] for r in _records(kind)][-3:]
+                print(kind, json.dumps(rows, default=str)[:2500])
+            raise
         took = time.monotonic() - began
         measured(WAYS[way][1], took)
         time.sleep(2)
@@ -1259,6 +1292,8 @@ def test_changes_in_place_are_noticed_and_the_whole_tree_is_frozen(
         for process in reversed(tree):
             with contextlib.suppress(psutil.Error):
                 process.kill()
+        if helper is not None:
+            helper.wait(timeout=30)
         _reload(old_policy)
         _fix(decoys.FIX_ID, undo=True)
         decoys.remove(documents)
