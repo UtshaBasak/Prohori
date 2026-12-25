@@ -388,7 +388,7 @@ def protect_command(
     if this_system() is not System.WINDOWS:
         typer.echo("error: only Windows can keep a folder closed this way", err=True)
         raise typer.Exit(ExitCode.USAGE)
-    chosen = folder.rstrip("\\")
+    chosen = folder.replace("/", "\\").rstrip("\\")  # Git Bash and many tools write D:/Work
     fix = folders.parse(f"{folders.PREFIX}{chosen}")
     if fix is None:
         typer.echo("error: name a folder of yours by its whole path, such as D:\\Work", err=True)

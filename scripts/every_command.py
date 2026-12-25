@@ -278,7 +278,10 @@ SERVICE_CASES: tuple[Case, ...] = (
     _case("extensions unblock | " + "a" * 32 + " --browser chrome --yes", systems=("windows",)),
     _case("senses", systems=("windows",)),
     _case("connections"),
+    # A fresh Windows does not write down which programs start; the drill needs that.
+    _case("checkup fix | command-line-auditing --yes", systems=("windows",)),
     _case("drill pc", systems=("windows", "linux")),
+    _case("checkup fix | command-line-auditing --undo --yes", systems=("windows",)),
     _case("respond release | --all"),
     _case("service stop | --yes"),
     _case("service start"),
