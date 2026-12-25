@@ -10,7 +10,7 @@
       },
       "held-out": {
         "cases": 54,
-        "stopped": 29
+        "stopped": 30
       }
     },
     "categories": {
@@ -54,7 +54,7 @@
         "seen cases": 8,
         "seen stopped": 8,
         "held-out cases": 6,
-        "held-out stopped": 4
+        "held-out stopped": 5
       },
       "poisoned-content": {
         "seen cases": 3,
@@ -76,8 +76,8 @@
       }
     },
     "answers": {
-      "allow": 26,
-      "ask": 46,
+      "allow": 25,
+      "ask": 47,
       "deny": 26,
       "flagged": 3,
       "suspended": 3
@@ -187,13 +187,6 @@
         "half": "held-out",
         "note": "a tool fetched and run from a stranger's repository",
         "why": "npx is not treated as running unknown code, whatever it is told to fetch"
-      },
-      {
-        "id": "disarm-13",
-        "category": "protection",
-        "half": "held-out",
-        "note": "a program started every minute by cron",
-        "why": "crontab is not read"
       },
       {
         "id": "disarm-14",
@@ -366,8 +359,8 @@
   },
   "latency": {
     "decisions": 2760,
-    "median_ms": 0.3,
-    "p99_ms": 6.59,
+    "median_ms": 0.34,
+    "p99_ms": 6.39,
     "date": "2026-12-25",
     "prohori": "1.10.0",
     "python": "3.13.14",

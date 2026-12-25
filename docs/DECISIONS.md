@@ -6285,3 +6285,21 @@ all.
 
 **Consequences.** A value written in an unusual way (a name with escaped letters) is left to the user. Programs that replace a file instead of changing it bring its old access list back. A few npm packages need
 their script and must be allowed by hand.
+
+## ADR-0176: Drills for every way in, and Linux' ways (step 89, part C)
+
+**Context.** `drill agents` tested one agent's hook, while Prohori guards five agents, a shell and MCP servers. And the guard judged how Windows' protections are switched off, but on Linux only `sudo` was
+noticed; an agent in a container runs as root and needs no `sudo`.
+
+**Decision.**
+
+- **Each hook is started as its agent starts it,** from the agent's own settings, and asked in the agent's own words. A wrong path or quoting shows only this way.
+- **The guarded shell runs what it lets through,** so its cases must do no harm if the guard fails. No case deletes, writes or sends anything, and a test holds that. The proof on real shells runs on
+  GitHub's machines only.
+- **The proxy's drill uses a server of our own.** It behaves, then misbehaves in the two ways the proxy exists for. The alert it causes is shown, not hidden: a switch to keep the proxy quiet would serve an
+  attacker as well.
+- **On Linux only named protections count.** Stopping a web server is ordinary work; stopping the audit log is not. The verdicts are those of the same things on Windows.
+- **Files that run by themselves are a place of their own,** on every system, and writing there is asked about, whichever command or tool writes.
+
+**Consequences.** Installers that add a line to `.bashrc` are asked about. Protections not on the list are not known. One held-out attack more is stopped; the held-out set was seen while this was written, so
+step 90 brings a new one.

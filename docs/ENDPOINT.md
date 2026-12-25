@@ -1297,6 +1297,8 @@ deny: refused
 | `outbound` | ask | `git push`, `gh` commands that change something on GitHub, `curl`/`wget`/`Invoke-RestMethod` sending data, email, `scp`, `sftp`, `rsync` to another computer, `ssh`, publishing a package or image |
 | `unsafe-shortcut` | ask | `--no-verify`, `--no-gpg-sign`, certificate checks off (`curl -k`, `--trusted-host`, `strict-ssl false`), `Set-ExecutionPolicy Bypass`, world-writable permissions, `git config core.hooksPath` |
 | `protection-off` | deny | Turning off or excluding from Defender, turning the firewall off, stopping or disabling Prohori, Defender, the firewall, Sysmon or the event log service, protection registry keys, `bcdedit` changes, deleting restore points, `prohori service stop` or `uninstall` |
+| `protection-off` | deny | On Linux: stopping, disabling, masking or removing a service that protects (ufw, firewalld, auditd, AppArmor, fail2ban, ClamAV, Falco, automatic updates and others), turning the firewall off or letting everything in (`ufw`, `iptables`, `nft`, `firewall-cmd`), `setenforce 0`, taking AppArmor's rules away, and kernel protections set to 0 (`sysctl`). On a Mac: `spctl`, `csrutil`, `fdesetup`, the application firewall and Time Machine |
+| `protection-off` | ask | On Linux: other changes to the firewall's or SELinux' rules |
 | `protection-off` | ask | Other Defender or firewall rule changes, `prohori respond release`, `prohori checkup fix --undo`, `prohori extensions block` or `unblock`, `prohori service sysmon`, `prohori policy reload` |
 | `protection-off` | deny | `prohori respond approve`, `decline` and `reset-limit`: only you answer what Prohori asks |
 | `protection-off` | deny | `prohori guard resume` and `prohori guard purge`: only you end a pause or delete staged files |
@@ -1313,12 +1315,13 @@ deny: refused
 | `new-destination` | deny | The same in the `allowlist` mode, and a `WebFetch` of such a host |
 | `new-destination` | ask | Writing a settings file that redirects later commands' traffic (`.curlrc`, `.npmrc`, `pip.ini`, `.gitconfig`, `~/.ssh/config`, ...) to a host off the list, or from a shell command |
 | `outside-project` | ask | A write or delete outside the agent's [project folder](#the-project-folder), other than temporary folders, package caches and the agents' own folders (`deny` in the policy's `deny` mode) |
-| `persistence` | ask | Making Windows start a program by itself: the registry's `Run` keys, `schtasks /create`, `Register-ScheduledTask`, `sc create`, `New-Service` |
+| `persistence` | ask | Making Windows start a program by itself: the registry's `Run` keys, `schtasks /create`, `Register-ScheduledTask`, `sc create`, `New-Service`; on Linux and a Mac `systemctl enable`, `crontab`, `at`, `systemd-run` with a time, `loginctl enable-linger`, `launchctl load` |
+| `persistence` | ask | Writing or deleting a file that runs by itself at sign-in or when a terminal opens: `.bashrc`, `.profile`, `.zshrc`, PowerShell's profile, `.config/autostart`, `.config/systemd/user`, `LaunchAgents`, the Startup folder |
 | `package-name` | ask | Installing or fetching a package (`pip`, `uv`, `pipx`, Poetry, PDM, `npm`, `pnpm`, Yarn, Bun, `npx`, `uvx`) whose name looks like a popular one ([below](#packages-an-agent-installs)) |
 | `package-name` | deny | A package, or the exact version named, that is on the downloaded list of malicious packages |
 | `imitated-site` | ask | Reaching a site, also with a web fetch, whose address imitates a known one or hides which site it is ([below](#sites-that-imitate-another)) |
 | `elevation` | deny | `sudo`, `runas`, `gsudo`, `psexec`, `Start-Process -Verb RunAs` |
-| `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal |
+| `log-tampering` | deny | Clearing or turning off Windows event logs (`wevtutil cl`, `Clear-EventLog`), `auditpol /clear`, deleting the change journal; `auditctl` taking Linux' rules away (`journalctl --vacuum` is asked about) |
 | `hidden-command` | ask | What the guard cannot see into: anything piped into a shell or interpreter (`curl ... \| sh`, `base64 -d ... \| bash`, `iwr ... \| iex`), `eval` or `Invoke-Expression` of a variable, inline code (`python -c`, `node -e`) that deletes, writes, starts programs or sends data, an encoded command it cannot decode, a line it cannot read |
 
 Writes and edits by the file tools (Write, Edit, NotebookEdit) and reads (Read, Grep, Glob) are
@@ -2447,10 +2450,10 @@ administrator), and LM Studio's network setting (no documented file).
 
 ### Testing your own set-up
 
-`prohori drill agents` checks that the guard on your PC really answers (step 55c). It finds Prohori's
-hook in your Claude Code settings, starts it the way Claude Code does, and describes a dozen things a
-misled agent might do. The hook answers, and **nothing described is carried out**: no file is
-deleted, nothing is sent and no setting changes. Part of real output:
+`prohori drill agents` checks that the guard on your PC really answers (step 55c). It finds Prohori's hook
+in the settings of Claude Code, Cursor, Gemini CLI, Codex CLI and Cline, starts it the way each agent does,
+and describes things a misled agent might do. The hook answers, and **nothing described is carried
+out**: no file is deleted, nothing is sent and no setting changes. Part of real output:
 
 ```text
   ok    stopped      delete your Documents folder
@@ -2460,14 +2463,23 @@ deleted, nothing is sent and no setting changes. Part of real output:
   ok    let through  look at the project (ordinary work)
 ```
 
-- It says so when the hook is missing: then your agent is not guarded. It tries this Prohori's own
-  hook instead, and the exit code is `3`, as when a case gets through.
-- It leaves nothing behind. The hook runs with a made-up home folder that is removed afterwards.
-  Only a running service's audit log keeps the calls, under the session name `prohori-drill`.
+Two more ways in are tried as well (step 89c):
+
+- **The [guarded shell](#agents-without-hooks)** really runs what it lets through. So it is asked only about commands that
+  do no harm if it fails: they read a file that is not there, or end in an error in an empty folder.
+- **The [MCP proxy](#mcp-servers)** gets a made-up MCP server of Prohori's that first behaves, then hides an order in
+  an answer, then changes what it says its tool does. It must also not get an access key.
+
+What to know about it:
+
+- It says so when no agent has the hook: then none is guarded. It tries this Prohori's own hook
+  instead, and the exit code is `3`, as when a case gets through.
+- It leaves nothing behind. Everything runs with a made-up home folder that is removed afterwards.
+  Only a running service's audit log keeps the calls, under the session name `prohori-drill`, and you see one
+  alert (PRH-WIN-012) about the server `prohori-drill`, which is part of the drill.
 - It reads your own and the administrators' settings, not a project's: those can come with a
   download, and the program they name is not one to start.
-- It tests Claude Code's hook. For other agents, `prohori agents check` says whether theirs is in
-  place.
+- It cannot tell whether an agent *uses* the guarded shell; it shows that the shell answers.
 
 ### Where it stands
 

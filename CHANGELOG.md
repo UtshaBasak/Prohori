@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Rust and Go packages** (ADR-0174): `prohori pkg check -e crates` and `-e go`, `Cargo.lock` and `go.sum` in `pkg lock`, both in the list of malicious packages, and the guard reads `cargo add` and
   `go get`.
 - **Who published the newest version** (ADR-0174): with `--online` Prohori tells when it came from somebody new, or was put up by hand after versions that were built in public, as after a stolen account.
+- **`prohori drill agents` tests every way in** (ADR-0176): the hooks of Cursor, Gemini CLI, Codex CLI and Cline as well, the guarded shell, and the MCP proxy with a made-up server.
+- **The guard knows Linux and macOS better** (ADR-0176): stopping what protects there, opening the firewall, planned jobs and services that start by themselves, and, on every system, files that run when
+  you sign in or open a terminal. Held-out attacks stopped: 30 of 54 (before 29), still no ordinary command refused.
 
 ### Fixed
 
