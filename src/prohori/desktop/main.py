@@ -203,6 +203,8 @@ def window_test(backstage: Backstage) -> int:
     backstage.server.config.app = noted
     wanted = ["/", "/static/ui.css"]
 
+    over = threading.Event()
+
     def look() -> None:
         import webview
 
@@ -214,6 +216,7 @@ def window_test(backstage: Backstage) -> int:
         finally:
             late.start()
             webview.windows[0].destroy()
+        over.set()
 
     def drawn() -> bool:
         return [p for p in noted.given if p in wanted][:2] == wanted
@@ -230,6 +233,10 @@ def window_test(backstage: Backstage) -> int:
     late.daemon = True
     shown = show_window(backstage.start(), look)
     late.cancel()
+    # On a Mac the window can be gone while the thread that asked for that still waits: the
+    # program would never end.
+    if shown and not over.wait(CLOSE_SECONDS):
+        os._exit(say(drawn()))
     return say(shown and drawn())
 
 
