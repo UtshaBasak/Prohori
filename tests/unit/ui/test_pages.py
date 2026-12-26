@@ -31,6 +31,9 @@ PATHS = (
     "/connect",
     "/pc",
     "/pc/audit",
+    "/learn",
+    "/learn/parcel-message",
+    "/learn/ssh-guessing",
     "/no",
 )
 
@@ -213,7 +216,9 @@ class Page(HTMLParser):
 
 @pytest.mark.parametrize("path", PATHS)
 def test_a_page_can_be_used_by_everybody(browser: Browser, path: str) -> None:
-    page = Page(browser.get(path).text)
+    answer = browser.get(path)
+    assert answer.status_code == (404 if path == "/no" else 200)
+    page = Page(answer.text)
     assert page.problems == []
     assert page.open == []
     assert page.language == "en"

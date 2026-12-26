@@ -14,12 +14,17 @@ from urllib.parse import parse_qs, urlencode
 
 from jinja2 import ChoiceLoader, Environment, PackageLoader, StrictUndefined
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from prohori.incidents.runbooks import load_guidance
+from prohori.learn.evidence import gather
+from prohori.learn.lesson import lesson
+from prohori.learn.model import Lab, LabError, all_labs, find_lab, solution
+from prohori.learn.progress import FULL, Progress, ProgressError
 from prohori.reports import RedactionNote, ReportFormat, build_view, clean, render_bytes
 from prohori.reports import story as story_report
 from prohori.reports.pdf import MissingPdfExtraError
@@ -39,6 +44,8 @@ PAGE_SIZE = 50
 MAX_PAGE = 100_000
 MAX_SEARCH = 200
 MAX_FORM = 1024
+#: Lines of a lab's file shown on its page; the whole file can be kept.
+LAB_LINES = 60
 LATEST = 5
 #: A folder may have been written with ``--redact``; nothing in it says so.
 AS_STORED = RedactionNote(users=False, ips=False, replaced=0, unknown=True)
@@ -48,6 +55,7 @@ MENU = (
     ("/alerts", "Alerts"),
     ("/rules", "Rules"),
     ("/pc", "This PC"),
+    ("/learn", "Learn"),
     ("/connect", "Connect"),
 )
 MEDIA = {
@@ -199,11 +207,14 @@ def _pager(path: str, wanted: Wanted, page: int, total: int) -> dict[str, Any]:
 class Pages:
     """The pages over one source."""
 
-    def __init__(self, source: Source, access: Access, tokens: TokenFile, pc: ThisPc) -> None:
+    def __init__(
+        self, source: Source, access: Access, tokens: TokenFile, pc: ThisPc, progress: Progress
+    ) -> None:
         self.source = source
         self.access = access
         self.tokens = tokens
         self.pc = pc
+        self.progress = progress
         self.pairing = Pairing()
         self.rules = Rules()
         self.templates = environment()
@@ -396,6 +407,94 @@ class Pages:
     def pc_audit(self, request: Request) -> Response:
         return self.show("pc_audit.html.j2", request, found=self.pc.audit())
 
+    # ------------------------------------------------------------------ learning
+
+    def labs(self, request: Request) -> Response:
+        rows = []
+        for lab in all_labs():
+            states = self.progress.of(lab)
+            rows.append({"lab": lab, "done": sum(s.done for s in states), "of": len(states)})
+        points, most, finished = self.progress.total()
+        return self.show(
+            "labs.html.j2", request, rows=rows, points=points, most=most, finished=finished
+        )
+
+    def _lab(self, request: Request) -> Lab:
+        try:
+            return find_lab(request.path_params["id"])
+        except LabError:
+            raise HTTPException(404) from None
+
+    def lab(self, request: Request, said: dict[str, object] | None = None) -> Response:
+        """A lab: its story, its file and its questions, with what was found so far."""
+        lab = self._lab(request)
+        evidence = gather(lab)
+        states = self.progress.of(lab)
+        questions = [
+            {
+                "ask": q.ask,
+                "options": q.options,
+                "hints": q.hints[: state.hints],
+                "state": state,
+                "answer": solution(q, evidence.facts) if state.done else "",
+                "why": q.why if state.done else "",
+            }
+            for q, state in zip(lab.questions, states, strict=True)
+        ]
+        done = all(s.done for s in states)
+        lines = evidence.text.splitlines()
+        return self.show(
+            "lab.html.j2",
+            request,
+            lab=lab,
+            evidence=evidence,
+            shown="\n".join(clean(line, 400) for line in lines[:LAB_LINES]),
+            more=max(0, len(lines) - LAB_LINES),
+            questions=questions,
+            said=said or {"number": 0, "right": None},
+            proof=self.access.form_proof(),
+            points=sum(s.points for s in states),
+            most=FULL * len(states),
+            lesson=lesson(lab) if done else [],
+        )
+
+    def lab_file(self, request: Request) -> Response:
+        evidence = gather(self._lab(request))
+        headers = {"Content-Disposition": f'attachment; filename="{evidence.name}"'}
+        return Response(evidence.text, media_type="text/plain", headers=headers)
+
+    async def lab_answer(self, request: Request) -> Response:
+        """An answer, or the wish for a hint. All it changes is the learner's own progress."""
+        form = await self._form(request)
+        return await run_in_threadpool(self._judge, request, form)
+
+    def _judge(self, request: Request, form: dict[str, str]) -> Response:
+        lab = self._lab(request)
+        text = form.get("question", "")
+        number = int(text) if text.isascii() and text.isdigit() and len(text) < 4 else 0
+        facts = gather(lab).facts
+        try:
+            if "hint" in form:
+                self.progress.hint(lab, number, facts)
+                right = None
+            else:
+                right = self.progress.answer(lab, number, form.get("answer", ""), facts)
+        except LabError:
+            raise HTTPException(404) from None
+        return self.lab(request, {"number": number, "right": right})
+
+    async def _form(self, request: Request) -> dict[str, str]:
+        """The fields of one of Prohori's own forms, and of no other page's."""
+        body = b""
+        async for part in request.stream():
+            body += part
+            if len(body) > MAX_FORM:
+                raise HTTPException(413)
+        fields = parse_qs(body.decode("ascii", "replace"), keep_blank_values=True)
+        if not same(fields.get("proof", [""])[0], self.access.form_proof()):
+            raise HTTPException(403)
+        return {name: values[0] for name, values in fields.items()}
+
     # ------------------------------------------------------------------ connecting a browser
 
     def connect(self, request: Request) -> Response:
@@ -414,14 +513,7 @@ class Pages:
 
     async def new_code(self, request: Request) -> Response:
         """The one form that makes something: a code, for five minutes."""
-        body = b""
-        async for part in request.stream():
-            body += part
-            if len(body) > MAX_FORM:
-                raise HTTPException(413)
-        proof = parse_qs(body.decode("ascii", "replace")).get("proof", [""])[0]
-        if not same(proof, self.access.form_proof()):
-            raise HTTPException(403)
+        await self._form(request)
         self.pairing.new()
         return RedirectResponse("/connect", status_code=303)
 
@@ -470,6 +562,9 @@ class Pages:
             "/rules": self.rule_list,
             "/rules/{id}": self.rule,
             "/connect": self.connect,
+            "/learn": self.labs,
+            "/learn/{id}": self.lab,
+            "/learn/{id}/file": self.lab_file,
             "/pc": self._of_pc(self.pc_status),
             "/pc/stories": self._of_pc(self.pc_stories),
             "/pc/stories/{id}": self._of_pc(self.pc_story),
@@ -481,14 +576,20 @@ class Pages:
             "/static/icon.svg": self.icon,
         }
         pages = [Route(path, handler, methods=["GET"]) for path, handler in places.items()]
-        return [Route("/connect", self.new_code, methods=["POST"]), *pages]
+        forms = {"/connect": self.new_code, "/learn/{id}": self.lab_answer}
+        return [*(Route(p, f, methods=["POST"]) for p, f in forms.items()), *pages]
 
 
 def build_app(
-    source: Source, access: Access, lookups: Lookups, tokens: TokenFile, pc: ThisPc
+    source: Source,
+    access: Access,
+    lookups: Lookups,
+    tokens: TokenFile,
+    pc: ThisPc,
+    progress: Progress,
 ) -> Guarded:
     """The whole application, ready for a server."""
-    pages = Pages(source, access, tokens, pc)
+    pages = Pages(source, access, tokens, pc, progress)
     api = Api(source, lookups, tokens, pages.pairing)
     app = Starlette(
         routes=[*api.routes(), *pages.routes()],
@@ -496,6 +597,7 @@ def build_app(
             HTTPException: pages.on_http_error,
             SourceError: pages.on_source_error,
             TokenError: pages.on_source_error,
+            ProgressError: pages.on_source_error,
             Exception: pages.on_crash,
         },
     )

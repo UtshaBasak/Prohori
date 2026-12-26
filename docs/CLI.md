@@ -14,6 +14,7 @@ talks to your own router only.
 | [`prohori demo`](#prohori-demo) | Simulate attacks, triage them and show the results; no configuration, offline |
 | [`prohori triage FILE`](#prohori-triage) | Log file in, incidents and a report for each out |
 | [`prohori ui`](#prohori-ui) | Read incidents, alerts, rules and what happens on this PC in the browser; nothing can be changed there (`ui` extra) |
+| [`prohori learn ...`](#prohori-learn) | Short labs on made-up data: `list`, `start`, `answer`, `hint`, `reset` |
 | [`prohori parse FILE`](#prohori-parse) | Parse and normalise a log |
 | [`prohori detect FILE`](#prohori-detect) | Run the detection rules over a log |
 | [`prohori incidents FILE`](#prohori-incidents) | Group alerts into scored incidents |
@@ -191,6 +192,21 @@ read. The printed link holds a key that ends with the program: only a browser th
 Needs the `ui` extra (`pip install "prohori[ui]"`), the `pipeline` extra to read a DuckDB file and the
 `endpoint` extra to ask the service. Exit codes: `0` stopped, `2` nothing to read at `SOURCE`, an address or a token file that cannot be used, or the extra is missing.
 See [UI.md](UI.md).
+
+## `prohori learn`
+
+```bash
+prohori learn list
+prohori learn start LAB [--out FOLDER]
+prohori learn answer LAB QUESTION ANSWER...
+prohori learn hint LAB QUESTION
+prohori learn reset [LAB]
+```
+
+Labs that teach to read security events, offline and on made-up data. `start` writes the lab's file to `prohori-lab`
+and asks its questions; a choice is answered by its number or its words. After the last hint `hint` shows the answer.
+Exit codes: `0` right or done, `3` not the answer yet, `2` no such lab or question, or a file that cannot be used. See
+[LEARN.md](LEARN.md).
 
 ## `prohori parse`
 

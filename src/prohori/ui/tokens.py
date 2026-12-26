@@ -10,10 +10,8 @@ hashes are kept. It is read for every request, so what is taken away counts at o
 
 import hashlib
 import json
-import os
 import re
 import secrets
-import sys
 import threading
 import time
 from collections.abc import Callable
@@ -22,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prohori.ownfolder import write_private
 from prohori.ui.access import new_key, same
 
 FILE_NAME = "ui.json"
@@ -35,15 +34,6 @@ _FIREFOX = re.compile(r"moz-extension://[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{
 
 class TokenError(Exception):
     """The file cannot be read or written; the message says what to do."""
-
-
-def config_folder() -> Path:
-    """Prohori's folder for settings of this user."""
-    if sys.platform == "win32":
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    else:
-        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return base / "prohori"
 
 
 def is_extension(origin: str) -> bool:
@@ -105,16 +95,9 @@ class TokenFile:
             "token": token,
             "connected": [vars(b) for b in browsers[-MAX_BROWSERS:]],
         }
-        temporary = self.path.with_name(f".{FILE_NAME}.{secrets.token_hex(8)}")
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            # Made with the narrow rights, so it is never open to others, not for a moment.
-            made = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(made, "w", encoding="utf-8") as handle:
-                json.dump(document, handle, indent=2)
-            temporary.replace(self.path)
+            write_private(self.path, json.dumps(document, indent=2))
         except OSError as error:
-            temporary.unlink(missing_ok=True)
             raise TokenError(f"cannot write {self.path}: {error.strerror or error}") from None
 
     def token(self) -> str:

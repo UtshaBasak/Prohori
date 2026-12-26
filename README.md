@@ -378,6 +378,7 @@ What it cannot do yet, and how to take everything back without Prohori: [Linux](
 | `prohori demo` | Simulate attacks, triage them and show the results; no configuration, offline | [CLI.md](docs/CLI.md#prohori-demo) |
 | `prohori triage FILE` | Log in, incidents and a report per incident out (`--format`, `--redact`, `--online`) | [CLI.md](docs/CLI.md#prohori-triage) |
 | `prohori ui [SOURCE]` | Read incidents, alerts, rules, and what the service saw and did on this PC in your browser; on this PC only and for reading only (`ui` extra; in the next release) | [UI.md](docs/UI.md) |
+| `prohori learn` | 16 short labs on made-up data that teach to read security events, with hints and points; also in `prohori ui` (in the next release) | [LEARN.md](docs/LEARN.md) |
 | `prohori parse FILE` | Parse and normalise a log; table or JSON Lines | [PARSERS.md](docs/PARSERS.md) |
 | `prohori detect FILE` | Run the 158 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |
@@ -1093,6 +1094,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Incidents](docs/INCIDENTS.md) | Grouping, the scoring table, confidence and limitations |
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
 | [Pages in the browser](docs/UI.md) | `prohori ui`: what each page shows, who can read it, and what it never does |
+| [Learn mode](docs/LEARN.md) | `prohori learn`: the labs, points and hints, and how the answers stay right |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
 | [Endpoint defense](docs/ENDPOINT.md) | The defender of your PC: installing the service on Windows and Linux, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
 | [Several PCs](docs/TEAM.md) | Small teams without a server: sealed files from each PC, one report, how to keep the key and the files safe |

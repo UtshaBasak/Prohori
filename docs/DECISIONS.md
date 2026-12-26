@@ -6616,3 +6616,21 @@ asked; a damaged, missing and unwritable token file. No real extension has used 
 
 **How it was tested.** With the core of the real service on a made-up PC: every page, every other command refused, a service that is missing, broken or not ours, hostile names, a log with a record taken out, and a request from another
 computer. A live test opens each page against the installed service on GitHub's Windows machine; on Linux and Macs that was not tried.
+
+## ADR-0194: Labs whose answers are worked out (step 98)
+
+**Context.** Learners need examples with an answer. Answers written down by hand go stale: a rule changes its severity, the simulator another address, and the lab teaches something wrong without anybody noticing.
+
+**Decision.**
+
+- **A question names a fact, not an answer.** The lab's log is simulated with a fixed seed, read by the same parsers and rules as any log, and the fact is taken from the incident that comes out. Only questions about what to think or do
+  have an answer in the text.
+- **Two tests hold it.** One keeps today's answers, so a change is seen and the lab read again. One takes the simulator's own labels and checks that address and account belong to the attack and not to an honest customer.
+- **Hints must not hold the answer;** a test looks.
+- **Terminal and browser share one progress,** a small file of the user's own. The pages of `prohori ui` may write it, by a form only they can send. It is the one exception to "reading only", and it is the learner's.
+- **Plain words, no jargon first.** The name of a technique comes in the explanation, after the learner has seen it.
+
+**Consequences.** The first lab takes a second or two, since the rules are read. More rules make some labs find more; the answers follow.
+
+**How it was tested.** Every lab solved by its test, in the terminal and in the browser; damaged and unwritable progress files. **Not done:** a try with a person who has never used Prohori, which the plan asks for. It is on the list of
+what only people can try.

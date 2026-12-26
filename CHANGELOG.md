@@ -17,6 +17,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A lookup API for programs on the same PC** (ADR-0192, [docs/UI.md](docs/UI.md#the-lookup-api)), made for the browser extension and the desktop app of 2.0.0: what is known about an address, and the incidents it is
   part of. It needs a token; a browser gets one by typing six digits from the page **Connect**. Offline unless started with `prohori ui --online`; websites and other computers get no answer.
 
+- **`prohori learn`: 16 short labs** (ADR-0194, [docs/LEARN.md](docs/LEARN.md)) teach to read security events on made-up data, from password guessing to ransomware, a false mail and a text with hidden orders for an AI.
+  Stories, hints, points and explanations, in the terminal and in `prohori ui`; the progress stays on the PC.
+
 ### Changed
 
 - The documents name every way Prohori uses the network, and two findings of the package check that were missing.
