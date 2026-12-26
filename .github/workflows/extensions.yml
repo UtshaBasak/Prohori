@@ -52,7 +52,9 @@ jobs:
       - name: Prohori itself
         working-directory: .
         run: |
-          uv sync --no-dev
+          uv sync --no-dev --no-build --no-install-project
+          uv build --quiet --wheel --out-dir built
+          uv pip install --no-deps --no-build built/*.whl
           if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD/.venv/Scripts"; else echo "$PWD/.venv/bin"; fi >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
