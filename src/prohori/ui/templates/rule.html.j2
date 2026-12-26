@@ -1,0 +1,38 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}{{ id }}{% endblock %}
+{% block content %}
+<p><a href="/rules">All rules</a></p>
+<h1>{{ title }}</h1>
+<p class="lead">One rule: what it looks for, what else can cause it, and what to do.</p>
+<div class="meta">
+<span>{{ parts.badge(mark) }}</span>
+<span><code>{{ id }}</code></span>
+<span>Status: {{ status }}</span>
+<span><a href="/alerts?rule={{ id | urlencode }}">Its alerts</a></span>
+</div>
+<h2>What it looks for</h2>
+<p>{{ description }}</p>
+{% if honest %}
+<h2>Honest causes</h2>
+<ul>
+{% for line in honest %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if actions %}
+<h2>What to do</h2>
+<ol>
+{% for line in actions %}
+<li>{{ line }}</li>
+{% endfor %}
+</ol>
+{% endif %}
+{% if tags %}
+<h2>ATT&amp;CK</h2>
+<p>{{ tags | join(", ") }}</p>
+{% endif %}
+{% endblock %}

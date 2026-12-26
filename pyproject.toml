@@ -83,7 +83,9 @@ pdf = ["reportlab[shaping]>=5.1.3"]
 endpoint = ["keyring>=25", "psutil>=7", "pywin32>=311; sys_platform == 'win32'"]
 # sealed bundles of several PCs (step 76): AES-256-GCM
 team = ["cryptography>=50"]
-all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint,team]"]
+# the pages in the browser (step 97): what FastAPI is built on, without what it adds (ADR-0191)
+ui = ["starlette>=1.6", "uvicorn>=0.40"]
+all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint,team,ui]"]
 
 [project.urls]
 Homepage = "https://github.com/UtshaBasak/Prohori"
@@ -136,6 +138,9 @@ dev = [
     "keyring>=25",
     "psutil>=7",
     "cryptography>=50",
+    # the ui extra, so that the pages are tested everywhere
+    "starlette>=1.6",
+    "uvicorn>=0.40",
     "types-psutil>=7.2.2.20261216",
     "pywin32>=311; sys_platform == 'win32'",
     "types-pywin32>=312.0.0.20261215",

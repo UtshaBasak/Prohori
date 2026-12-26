@@ -1,0 +1,375 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""The pages. Each only reads, says in one sentence what it shows, and works without scripts.
+
+Whatever comes from a log goes through :func:`prohori.reports.clean` and Jinja's escaping.
+"""
+
+import threading
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any, TypeVar
+from urllib.parse import urlencode
+
+from jinja2 import ChoiceLoader, Environment, PackageLoader, StrictUndefined
+from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.routing import Route
+
+from prohori.incidents.runbooks import load_guidance
+from prohori.reports import RedactionNote, ReportFormat, build_view, clean, render_bytes
+from prohori.reports.pdf import MissingPdfExtraError
+from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
+from prohori.schema import DetectorKind, Incident, Severity
+from prohori.ui.access import Access, Guarded, Refusal
+from prohori.ui.data import AlertHit, Found, Source, SourceError, Wanted
+from prohori.ui.plain import MARKS, tell
+from prohori.version import __version__
+
+T = TypeVar("T")
+PAGE_SIZE = 50
+MAX_PAGE = 100_000
+MAX_SEARCH = 200
+LATEST = 5
+#: A folder may have been written with ``--redact``; nothing in it says so.
+AS_STORED = RedactionNote(users=False, ips=False, replaced=0, unknown=True)
+MENU = (
+    ("/", "Overview"),
+    ("/incidents", "Incidents"),
+    ("/alerts", "Alerts"),
+    ("/rules", "Rules"),
+)
+MEDIA = {
+    ReportFormat.HTML: "text/html",
+    ReportFormat.MARKDOWN: "text/markdown",
+    ReportFormat.JSON: "application/json",
+    ReportFormat.CSV: "text/csv",
+    ReportFormat.PDF: "application/pdf",
+}
+ERRORS = {
+    401: (
+        "This page needs its key",
+        "Prohori shows its pages only to the browser it opened. Look at the window where "
+        "prohori ui runs and open the link there, or start prohori ui again.",
+    ),
+    404: ("Not found", "There is nothing here. It may have been removed since the list was made."),
+    405: ("Not possible", "These pages only show things; nothing can be changed here."),
+    421: (
+        "Wrong address",
+        "Prohori was asked under a name that is not its own. Use the address prohori ui printed.",
+    ),
+    500: ("Something went wrong", "Prohori could not make this page. Nothing was changed."),
+    503: ("The data cannot be read now", ""),
+}
+
+
+def environment() -> Environment:
+    return Environment(
+        loader=ChoiceLoader(
+            [
+                PackageLoader("prohori.ui", "templates"),
+                PackageLoader("prohori.reports", "templates"),  # the body of a report, the style
+            ]
+        ),
+        autoescape=True,
+        undefined=StrictUndefined,
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+
+
+@dataclass
+class Rules:
+    """The built-in rules, read when a page first needs them (it takes a second or two)."""
+
+    _rules: dict[str, CompiledRule] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def all(self) -> dict[str, CompiledRule]:
+        with self._lock:
+            if not self._rules:
+                reports = load_rules([builtin_rules_dir()])
+                rules = [r.rule for r in reports if r.rule is not None]
+                self._rules = {r.id: r for r in sorted(rules, key=lambda r: r.id)}
+            return self._rules
+
+
+def _time(value: Any) -> str:  # noqa: ANN401 - a datetime
+    return f"{value:%Y-%m-%d %H:%M} UTC"
+
+
+def _incident_row(incident: Incident) -> dict[str, Any]:
+    return {
+        "id": incident.id,
+        "title": clean(incident.title, 200),
+        "mark": MARKS[incident.severity],
+        "score": f"{incident.score:g}",
+        "last": _time(incident.last_seen),
+        "alerts": len(incident.alerts),
+    }
+
+
+def _alert_row(hit: AlertHit) -> dict[str, Any]:
+    alert = hit.alert
+    return {
+        "rule": clean(alert.detector_id, 64),
+        "is_rule": alert.detector_kind is DetectorKind.RULE,
+        "title": clean(alert.title, 200),
+        "mark": MARKS[alert.severity],
+        "last": _time(alert.last_seen),
+        "about": [clean(v, 80) for v in list(alert.entities.values())[:4]],
+        "incident": hit.incident_id,
+    }
+
+
+def _wanted(request: Request) -> tuple[Wanted, int]:
+    """What the address asks for; what makes no sense is left out rather than refused."""
+    asked = request.query_params
+    severity = asked.get("severity", "")
+    page = asked.get("page", "1")
+    number = int(page) if page.isascii() and page.isdigit() and len(page) <= 6 else 1
+    return (
+        Wanted(
+            text=clean(asked.get("q", ""), MAX_SEARCH),
+            severity=Severity(severity) if severity in set(Severity) else None,
+            rule=clean(asked.get("rule", ""), 64),
+        ),
+        min(max(number, 1), MAX_PAGE),
+    )
+
+
+def _listed(
+    ask: Callable[[Wanted, int, int], Found[T]], wanted: Wanted, page: int
+) -> tuple[Found[T], int]:
+    """One page of a list, the last one when it has become shorter than that."""
+    found = ask(wanted, (page - 1) * PAGE_SIZE, PAGE_SIZE)
+    last = max(1, -(-found.total // PAGE_SIZE))
+    if page > last:
+        return ask(wanted, (last - 1) * PAGE_SIZE, PAGE_SIZE), last
+    return found, page
+
+
+def _pager(path: str, wanted: Wanted, page: int, total: int) -> dict[str, Any]:
+    last = max(1, -(-total // PAGE_SIZE))
+    kept = {
+        "q": wanted.text,
+        "severity": wanted.severity.value if wanted.severity else "",
+        "rule": wanted.rule,
+    }
+
+    def to(number: int) -> str:
+        asked = {k: v for k, v in kept.items() if v} | {"page": str(number)}
+        return f"{path}?{urlencode(asked)}"
+
+    return {
+        "page": page,
+        "last": last,
+        "before": to(page - 1) if page > 1 else "",
+        "after": to(page + 1) if page < last else "",
+    }
+
+
+class Pages:
+    """The pages over one source."""
+
+    def __init__(self, source: Source, access: Access) -> None:
+        self.source = source
+        self.access = access
+        self.rules = Rules()
+        self.templates = environment()
+
+    # ------------------------------------------------------------------ making a page
+
+    def show(
+        self, template: str, request: Request | None, code: int = 200, **view: object
+    ) -> Response:
+        text = self.templates.get_template(template).render(
+            menu=MENU,
+            here=request.url.path if request is not None else "",
+            version=__version__,
+            source=clean(self.source.name, 120),
+            severities=[(s.value, MARKS[s]) for s in reversed(Severity)],
+            **view,
+        )
+        return Response(text, code, media_type="text/html")
+
+    def problem(self, status: int, request: Request | None, text: str = "") -> Response:
+        title, said = ERRORS.get(status, ERRORS[500])
+        return self.show(
+            "problem.html.j2",
+            request,
+            status,
+            title=title,
+            text=text or said,
+        )
+
+    # ------------------------------------------------------------------ the pages
+
+    def overview(self, request: Request) -> Response:
+        found = self.source.overview(LATEST)
+        return self.show(
+            "overview.html.j2",
+            request,
+            counts=[(s.value, MARKS[s], found.severities[s]) for s in reversed(Severity)],
+            total=sum(found.severities.values()),
+            alerts=found.alerts,
+            latest=[_incident_row(i) for i in found.latest],
+            left_out=self.source.left_out(),
+        )
+
+    def incidents(self, request: Request) -> Response:
+        wanted, page = _wanted(request)
+        found, page = _listed(self.source.incidents, wanted, page)
+        return self.show(
+            "incidents.html.j2",
+            request,
+            rows=[_incident_row(i) for i in found.items],
+            total=found.total,
+            wanted=wanted,
+            pager=_pager("/incidents", wanted, page, found.total),
+            left_out=self.source.left_out(),
+        )
+
+    def _incident(self, request: Request) -> Incident:
+        incident = self.source.incident(request.path_params["id"])
+        if incident is None:
+            raise HTTPException(404)
+        return incident
+
+    def incident(self, request: Request) -> Response:
+        incident = self._incident(request)
+        return self.show(
+            "incident.html.j2",
+            request,
+            told=tell(incident),
+            mark=MARKS[incident.severity],
+            formats=[f.value for f in ReportFormat],
+            **build_view(incident, redaction=AS_STORED),
+        )
+
+    def report(self, request: Request) -> Response:
+        """The report as ``prohori report`` makes it, to keep."""
+        if request.path_params["format"] not in set(ReportFormat):
+            raise HTTPException(404)
+        fmt = ReportFormat(request.path_params["format"])
+        incident = self._incident(request)
+        try:
+            data = render_bytes(incident, fmt, redaction=AS_STORED)
+        except MissingPdfExtraError as error:
+            return self.problem(503, request, clean(error))
+        # The id fits the pattern of the schema: letters, digits and dashes.
+        name = f'attachment; filename="{incident.id}.{fmt.value}"'
+        return Response(data, media_type=MEDIA[fmt], headers={"Content-Disposition": name})
+
+    def alerts(self, request: Request) -> Response:
+        wanted, page = _wanted(request)
+        found, page = _listed(self.source.alerts, wanted, page)
+        return self.show(
+            "alerts.html.j2",
+            request,
+            rows=[_alert_row(h) for h in found.items],
+            total=found.total,
+            wanted=wanted,
+            hint=self.source.hint,
+            pager=_pager("/alerts", wanted, page, found.total),
+            left_out=self.source.left_out(),
+        )
+
+    def rule_list(self, request: Request) -> Response:
+        wanted, _ = _wanted(request)
+        text = wanted.text.casefold()
+        rows = [
+            {
+                "id": rule.id,
+                "title": rule.meta.title,
+                "mark": MARKS[rule.meta.severity],
+                "tags": ", ".join(rule.meta.attack_tags),
+            }
+            for rule in self.rules.all().values()
+            if (wanted.severity is None or rule.meta.severity is wanted.severity)
+            and text in f"{rule.id}\n{rule.meta.title}\n{' '.join(rule.meta.tags)}".casefold()
+        ]
+        return self.show(
+            "rules.html.j2", request, rows=rows, wanted=wanted, every=len(self.rules.all())
+        )
+
+    def rule(self, request: Request) -> Response:
+        rule = self.rules.all().get(request.path_params["id"])
+        if rule is None:
+            text = "Prohori has no built-in rule of that name. It may be one of your own."
+            return self.problem(404, request, text)
+        guidance = load_guidance([rule])[rule.id]
+        return self.show(
+            "rule.html.j2",
+            request,
+            id=rule.id,
+            title=rule.meta.title,
+            mark=MARKS[rule.meta.severity],
+            description=rule.meta.description or "",
+            status=rule.meta.status.value,
+            tags=rule.meta.attack_tags,
+            honest=guidance.false_positives,
+            actions=[clean(a) for a in guidance.actions],
+        )
+
+    # ------------------------------------------------------------------ the way in, style, errors
+
+    def way_in(self, request: Request) -> Response:
+        if self.access.admits(request.query_params.get("key", "")):
+            return self.access.let_in()
+        return self.problem(401, None)
+
+    def style(self, _request: Request) -> Response:
+        get = self.templates.get_template
+        text = get("style.html.j2").render() + get("ui.css.j2").render()
+        return Response(text, media_type="text/css")
+
+    def icon(self, _request: Request) -> Response:
+        text = self.templates.get_template("icon.svg.j2").render()
+        return Response(text, media_type="image/svg+xml")
+
+    def on_http_error(self, request: Request, error: Exception) -> Response:
+        status = error.status_code if isinstance(error, HTTPException) else 500
+        response = self.problem(status, request)
+        if isinstance(error, HTTPException) and error.headers:
+            response.headers.update(error.headers)
+        return response
+
+    def on_source_error(self, request: Request, error: Exception) -> Response:
+        return self.problem(503, request, clean(error))
+
+    def on_crash(self, request: Request, _error: Exception) -> Response:
+        return self.problem(500, request)
+
+    def routes(self) -> list[Route]:
+        places: Mapping[str, Callable[[Request], Response]] = {
+            "/": self.overview,
+            "/incidents": self.incidents,
+            "/incidents/{id}": self.incident,
+            "/incidents/{id}/report.{format}": self.report,
+            "/alerts": self.alerts,
+            "/rules": self.rule_list,
+            "/rules/{id}": self.rule,
+            "/open": self.way_in,
+            "/static/ui.css": self.style,
+            "/static/icon.svg": self.icon,
+        }
+        return [Route(path, handler, methods=["GET"]) for path, handler in places.items()]
+
+
+def build_app(source: Source, access: Access) -> Guarded:
+    """The whole application, ready for a server."""
+    pages = Pages(source, access)
+    app = Starlette(
+        routes=pages.routes(),
+        exception_handlers={
+            HTTPException: pages.on_http_error,
+            SourceError: pages.on_source_error,
+            Exception: pages.on_crash,
+        },
+    )
+    app.router.redirect_slashes = False  # the redirect would name the host of the request
+    refused = {s: bytes(pages.problem(s, None).body).decode("utf-8") for s in (401, 421)}
+    return Guarded(app, access, Refusal(refused))

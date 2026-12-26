@@ -2,16 +2,18 @@
 
 Every command has `--help`. Commands that read a log file also read standard input when the
 file is `-`. The log commands send nothing unless you ask: `prohori enrich` without `--offline`,
-or `--online` for `incidents`, `triage` and `pipeline replay` / `tail`, with your API keys.
+or `--online` for `incidents`, `triage` and the `pipeline` commands, with your API keys.
 These also use the network when you run or set them up: `intel update` and `pkg update`
 (download lists), `pkg check --online`, `outdated --update`, `password check --online`,
-`notify`, and `explain` / `ask` with a model that is not on this PC. `router` talks to your own
-router only.
+sending notifications (`notify`, `--notify`, the service's `notify.env`), the guard's
+`packages: {online: true}`, and `explain` / `ask` with a model that is not on this PC. `router`
+talks to your own router only.
 
 | Command | What it does |
 | --------- | -------------- |
 | [`prohori demo`](#prohori-demo) | Simulate attacks, triage them and show the results; no configuration, offline |
 | [`prohori triage FILE`](#prohori-triage) | Log file in, incidents and a report for each out |
+| [`prohori ui`](#prohori-ui) | Read incidents, alerts and rules in the browser; nothing can be changed there (`ui` extra) |
 | [`prohori parse FILE`](#prohori-parse) | Parse and normalise a log |
 | [`prohori detect FILE`](#prohori-detect) | Run the detection rules over a log |
 | [`prohori incidents FILE`](#prohori-incidents) | Group alerts into scored incidents |
@@ -92,7 +94,7 @@ Tables never interpret text from logs as markup, and every report format escapes
 | `0` | Success, nothing found (or `--exit-zero`) |
 | `1` | The audit log does not verify (`audit verify`); nothing could be processed: every line failed to parse, a rule file is invalid, redaction could not hide every value (nothing is written), `score` lacks the `ml` extra, a loadable model or a scorable file, or `pipeline` lacks the `pipeline` extra, cannot reach the broker, Docker or the database, found an unhealthy stack, or every replayed line was rejected |
 | `2` | Invalid usage, input or setting (including an invalid `--suppressions` file or endpoint policy) |
-| `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows; `guard check` would ask or refuse; other commands that look for something found it (their `--help` says so) |
+| `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows; `guard check` would ask or refuse; other commands that look for something (such as `scan`, `check-pc` and `secrets scan`) found it |
 | `4` | Refused by the guard, or not approved at the terminal: `guard`, `mcp` and `agents` commands that run or change something |
 
 Code `3` lets scripts and CI pipelines react to findings; add `--exit-zero` to get `0` instead.
@@ -163,6 +165,26 @@ new redacted ones. With `--redact` or `--redact-ips` every file, including `inci
 redacted with one key per run, so an account has the same pseudonym in all of them. If redaction cannot hide every
 value, nothing is written. Other options: `--no-enrich`, `--gap`, `--env-file` and the shared
 options above.
+
+## `prohori ui`
+
+```bash
+prohori ui                          # ./triage, else the file of `prohori pipeline` here
+prohori ui prohori-demo             # what `prohori demo` wrote
+prohori ui .prohori/pipeline/prohori.duckdb --no-open
+```
+
+Opens pages with your incidents, alerts and the built-in rules in the browser, until you press Ctrl+C.
+`SOURCE` is a folder of `triage` or `demo`, a file of incidents, or the DuckDB file of `pipeline`; it is only
+read. The printed link holds a key that ends with the program: only a browser that opened it gets the pages.
+
+- `--port N` (default 8737; `0` takes a free one);
+- `--no-open`: only print the link;
+- `--host ADDRESS`: answer on another address than `127.0.0.1`. The pages then go through your network
+  unencrypted, and the command warns about it.
+
+Needs the `ui` extra (`pip install "prohori[ui]"`), and the `pipeline` extra to read a DuckDB file. Exit codes: `0` stopped, `2` nothing to read at `SOURCE`, an
+address that cannot be used, or the extra is missing. See [UI.md](UI.md).
 
 ## `prohori parse`
 

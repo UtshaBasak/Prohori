@@ -1,0 +1,27 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<h1>Alerts</h1>
+<p class="lead">Single suspicious signs, the newest first. {{ hint }}</p>
+{{ parts.filters("/alerts", wanted, severities, "a name, an address, a word") }}
+{{ parts.left_out_note(left_out) }}
+<p role="status">{{ total }} {{ "alert" if total == 1 else "alerts" }}{% if wanted.text or wanted.severity or wanted.rule %} for your search{% endif %}.</p>
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Alerts">
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">What</th><th scope="col">About</th><th scope="col">Last seen</th><th scope="col">Incident</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td>{{ parts.badge(row.mark) }}</td><td>{{ row.title }}<br>{% if row.is_rule %}<a href="/rules/{{ row.rule | urlencode }}"><code>{{ row.rule }}</code></a>{% else %}<code>{{ row.rule }}</code>{% endif %}</td><td>{% for value in row.about %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td><td class="when">{{ row.last }}</td><td>{% if row.incident %}<a href="/incidents/{{ row.incident | urlencode }}"><code>{{ row.incident }}</code></a>{% else %}-{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{{ parts.pages(pager) }}
+{% elif not source %}
+{{ parts.nothing_yet() }}
+{% endif %}
+{% endblock %}

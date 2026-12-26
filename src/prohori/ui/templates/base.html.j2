@@ -1,0 +1,36 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} - Prohori</title>
+<link rel="stylesheet" href="/static/ui.css">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top">
+<div class="inner">
+<span class="brand">Prohori</span>
+{% block menu %}
+<nav aria-label="Pages">
+<ul>
+{% for path, name in menu %}
+<li><a href="{{ path }}"{% if here == path or (path != "/" and here.startswith(path ~ "/")) %} aria-current="page"{% endif %}>{{ name }}</a></li>
+{% endfor %}
+</ul>
+</nav>
+{% endblock %}
+</div>
+</header>
+<main id="content">
+{% block content %}{% endblock %}
+</main>
+<footer>
+<p>These pages only show; nothing can be changed here. {% if source %}Data: {{ source }}. {% endif %}Times are in UTC. Prohori {{ version }}.</p>
+</footer>
+</body>
+</html>

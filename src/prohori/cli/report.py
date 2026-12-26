@@ -3,7 +3,6 @@
 """``prohori report``: render an incident as Markdown, HTML, JSON, CSV or PDF."""
 
 import hashlib
-import json
 import sys
 from pathlib import Path
 from typing import Annotated
@@ -12,6 +11,7 @@ import typer
 from pydantic import ValidationError
 
 from prohori.cli.exit_codes import ExitCode
+from prohori.incidents.files import documents
 from prohori.parsers import sanitize
 from prohori.reports import RedactionError, ReportFormat, ReportSource, make_report_bytes
 from prohori.reports.pdf import MissingPdfExtraError, check_pdf_support
@@ -140,16 +140,10 @@ def _read(file: str) -> tuple[bytes, str]:
 
 
 def _parse(data: bytes) -> list[Incident]:
-    text = data.decode("utf-8", errors="replace").lstrip("﻿")
     try:
-        document = json.loads(text)
-    except json.JSONDecodeError:  # JSON Lines: one incident per line
-        lines = [line for line in text.splitlines() if line.strip()]
+        lines = documents(data)
     except RecursionError:
         raise typer.BadParameter("the JSON is nested too deeply", param_hint="INCIDENT") from None
-    else:
-        items = document if isinstance(document, list) else [document]
-        lines = [json.dumps(item) for item in items]
     incidents: list[Incident] = []
     for number, line in enumerate(lines, start=1):
         try:

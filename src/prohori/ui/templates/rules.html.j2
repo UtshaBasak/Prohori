@@ -1,0 +1,23 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Rules{% endblock %}
+{% block content %}
+<h1>Rules</h1>
+<p class="lead">What Prohori looks for. Each built-in rule describes one kind of suspicious sign.</p>
+{{ parts.filters("/rules", wanted, severities, "a word, a rule, a technique") }}
+<p role="status">{{ rows | length }} of {{ every }} rules.</p>
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Rules">
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Looks for</th><th scope="col">Severity</th><th scope="col">ATT&amp;CK</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td><a href="/rules/{{ row.id | urlencode }}"><code>{{ row.id }}</code></a></td><td>{{ row.title }}</td><td>{{ parts.badge(row.mark) }}</td><td class="muted">{{ row.tags }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,67 @@
+# Pages in the browser
+
+`prohori ui` shows what Prohori found as pages in your browser. They are made on your PC, from files on your PC, and
+nothing can be changed there. It is new and comes with the next release; from a clone it works today.
+
+## Start
+
+```bash
+uv run prohori demo                 # made-up attacks, if you have no log at hand
+uv run prohori ui prohori-demo
+```
+
+Installed from PyPI it will need the extra `ui`, and `pipeline` as well to read a DuckDB file:
+`pip install "prohori[ui,pipeline]"`.
+
+Your browser opens by itself, and one line says where the pages are and how to stop them:
+
+```text
+Prohori is open in your browser; the link is http://127.0.0.1:8737/open?key=... (Ctrl+C here stops it)
+```
+
+Without a name, `prohori ui` takes the folder `triage` here, or else the DuckDB file of `prohori pipeline`. With
+nothing to show, the pages say what to do first. The options are in [CLI.md](CLI.md#prohori-ui).
+
+![The overview: how many incidents of each severity, and the most serious ones](images/ui-overview.png)
+
+## What the pages show
+
+| Page | What it is for |
+| ------ | ---------------- |
+| Overview | How many incidents there are of each severity, and which to look at first |
+| Incidents | All of them, the most serious first; search by name, address or rule |
+| One incident | **What happened, how sure are we, what to do now** in everyday words, then the whole report, and the report as a file (Markdown, HTML, JSON, CSV or PDF) |
+| Alerts | Single signs, the newest first, with the rule and the incident of each |
+| Rules | What Prohori looks for: each built-in rule, its honest causes and what to do |
+
+![An incident, beginning with what happened, how sure Prohori is and what to do now](images/ui-incident.png)
+
+- The everyday words are put together from the incident. No language model writes them.
+- A severity is always a colour, a sign and a word. The pages work with a keyboard, a screen reader and without
+  scripts, and follow the light or dark style of your system.
+- A triage folder keeps only alerts that belong to an incident. The DuckDB file has all.
+- What cannot be read is left out, and the page says how many entries that were.
+- The files are read again when they change: load the page again after a new triage.
+
+## Who can read them
+
+- **Only a browser that opened the link.** The link holds a key, made anew at every start. Other people with an
+  account on the PC, and websites you visit, get nothing.
+- **Only this PC,** unless you use `--host`. Then the pages go through your network unencrypted: do that only in a
+  network you trust.
+- **Only while the command runs.** Ctrl+C ends it.
+
+The link is as good as the pages: do not send it to anybody. A browser keeps it in its history, where it is worth
+nothing after the command has ended.
+
+Reports you save hold account names and addresses as they were logged. To share them, make them with
+`prohori triage --redact` or `prohori report --redact`; the pages then show the redacted ones. The details are in the
+[threat model](THREAT_MODEL.md#the-pages-in-the-browser-boundary-10) and in
+[ADR-0191](DECISIONS.md#adr-0191-pages-in-the-browser-for-reading-only-step-97).
+
+## Limits
+
+- One source at a time; there are no accounts and no comments.
+- While a pipeline writes to the DuckDB file, the pages may say that it is in use. Load them again a moment later.
+- Rules of your own are listed with their alerts, but have no page.
+- English only. Times are in UTC.

@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""A browser without a network, and made-up incidents in a folder and in a database."""
+
+import asyncio
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from prohori.pipeline.sink import DuckDBSink, _alert_row, _incident_row
+from prohori.pipeline.transport import MemoryTransport
+from prohori.schema import Incident
+from prohori.ui.access import Access
+from prohori.ui.data import Source
+from prohori.ui.pages import build_app
+
+PORT = 8737
+HOME = f"http://127.0.0.1:{PORT}"
+SCRIPT = "<script>alert(1)</script>"
+
+
+class Browser:
+    """Asks the application directly; cookies are kept as a browser keeps them."""
+
+    def __init__(self, app: Any, base: str = HOME) -> None:
+        self.app = app
+        self.base = base
+        self.cookies = httpx.Cookies()
+
+    def ask(self, method: str, path: str, **more: Any) -> httpx.Response:
+        async def go() -> httpx.Response:
+            transport = httpx.ASGITransport(self.app, raise_app_exceptions=False)
+            async with httpx.AsyncClient(
+                transport=transport, base_url=self.base, cookies=self.cookies
+            ) as client:
+                answer = await client.request(method, path, **more)
+                self.cookies = client.cookies
+                return answer
+
+        return asyncio.run(go())
+
+    def get(self, path: str, **more: Any) -> httpx.Response:
+        return self.ask("GET", path, **more)
+
+
+def make_incident(number: int, **changes: Any) -> Incident:
+    when = f"2026-10-24T{number % 24:02}:00:00Z"
+    alert = {
+        "detector_id": "PRH-AUTH-001",
+        "title": "Brute-force sign-in attempts from one IP",
+        "severity": "high",
+        "event_ids": [f"evt-{number}"],
+        "entities": {"source.ip": "203.0.113.7", "user.name": "amina"},
+        "first_seen": when,
+        "last_seen": when,
+        "explanation": "12 failures in 5 minutes",
+    }
+    data = {
+        "id": f"INC-{number:016x}",
+        "title": f"Incident number {number}",
+        "severity": "high",
+        "score": 50,
+        "first_seen": when,
+        "last_seen": when,
+        "entities": {"source.ip": ["203.0.113.7"], "user.name": ["amina"]},
+        "alerts": [alert],
+        "indicators": [{"type": "ip", "value": "203.0.113.7"}],
+        "recommended_actions": [
+            "Block the address.",
+            "Ask Amina.",
+            "Look again.",
+            "Write it down.",
+        ],
+        **changes,
+    }
+    return Incident.model_validate_json(json.dumps(data))
+
+
+def write_folder(folder: Path, incidents: list[Incident], *extra: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = [i.model_dump_json() for i in incidents] + list(extra)
+    (folder / "incidents.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return folder
+
+
+def write_database(path: Path, incidents: list[Incident]) -> Path:
+    sink = DuckDBSink(MemoryTransport(), path)
+    if not incidents:
+        sink.close()
+        return path
+    sink.write(
+        {
+            # as the sink stores them: JSON with escapes for everything that is not ASCII
+            "incidents": [
+                _incident_row(i, json.dumps(i.model_dump(mode="json"))) for i in incidents
+            ],
+            "alerts": [
+                _alert_row(a, json.dumps(a.model_dump(mode="json")))
+                for i in incidents
+                for a in i.alerts
+            ],
+        }
+    )
+    sink.close()
+    return path
+
+
+@pytest.fixture
+def access() -> Access:
+    return Access(PORT)
+
+
+@pytest.fixture
+def let_in(access: Access) -> Callable[[Source], Browser]:
+    """A browser that has the key, over a source."""
+
+    def make(source: Source) -> Browser:
+        browser = Browser(build_app(source, access))
+        assert browser.get(f"/open?key={access.key}").status_code == 303
+        return browser
+
+    return make

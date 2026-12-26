@@ -26,6 +26,7 @@ requets (PyPI)
 | Finding | Level | Meaning |
 | ------- | ----- | ------- |
 | `confusable` | high | Looks the same as a popular name: `0` for `o`, `1` for `l`, `rn` for `m`, or letters of another script. Medium when only the separators or the npm scope differ (`babel-core`) |
+| `invalid-name` | high | Not a name the registry accepts |
 | `look-alike` | medium | A typing slip away from a popular name; two slips for names of 12 letters or more |
 | `internal-name` | high | Starts like your private packages (`--internal`), so it must come from your own registry |
 | `not-found` | high | Online: the registry has no such package. The name may be made up, and anyone could register it |
@@ -86,6 +87,7 @@ A lockfile makes sure that the same files are installed again, if every package 
 - `--extra-index-url` in requirements files (medium): pip takes the highest version from any index,
   so a stranger's package can replace yours (dependency confusion);
 - names that look like popular ones, and packages on the [list of malicious ones](#the-list-of-known-malicious-packages), as above;
+- packages fetched from a **git repository** (info);
 - packages that **run code when they are installed** (info). `npm config set ignore-scripts true` and
   `pip install --only-binary :all:` keep them from it.
 

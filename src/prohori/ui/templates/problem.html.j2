@@ -1,0 +1,12 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}{{ title }}{% endblock %}
+{% block menu %}{% if here %}{{ super() }}{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="lead">{{ text }}</p>
+{% if here %}
+<p><a href="/">Back to the overview</a></p>
+{% endif %}
+{% endblock %}

@@ -100,6 +100,7 @@ CASES: tuple[Case, ...] = (
     _case("score | flows.csv", 2, says="(?i)model"),
     _case("triage | samples/logs/auth.log --year 2026 -o triage", 3),
     _case("demo | --out demo"),
+    _case("ui | nowhere", 2, says="not found"),  # it would go on until Ctrl+C
     _case(f"notify | {INCIDENT} --dry-run", 2, says="no notification channel"),
     _case("scan | samples/README.md"),
     # Rules and lists
