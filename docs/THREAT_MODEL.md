@@ -224,6 +224,9 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | The token file is read | It is made for its owner only and holds hashes of the browsers' tokens; `--forget-browsers` ends all at once |
 | A lookup tells an outside service what you look at | Offline by default; with `--online` the rules of [outside services](#outside-services-boundary-3) hold |
 
+| A file handed to the desktop app | Read as any other log, with a limit in size; its name is reduced to plain letters before a folder is made of it (`desktop/checks.py`); it is taken from the app's own form only |
+| The app asks for updates | Off until switched on; a fixed address, once a day, without anything about the user; the answer is only compared as numbers and never opened by itself (`desktop/updates.py`) |
+
 Not covered: with `--host` the pages go through the network unencrypted. A program that runs as you can read what you can read.
 
 ## Residual risks

@@ -167,6 +167,8 @@ Checked on **2026-11-02** from each installed package's own metadata (the versio
 | pywin32 | `endpoint` extra, Windows only | PSF License (checked 2026-12-05) |
 | starlette, uvicorn | `ui` extra | BSD 3-Clause (checked 2026-12-26) |
 | anyio, h11, click (their dependencies) | `ui` extra | MIT, MIT, BSD 3-Clause (checked 2026-12-26) |
+| pywebview | `app` extra | BSD 3-Clause (checked 2026-12-26) |
+| bottle, proxy-tools; pythonnet, clr-loader (Windows); pyobjc (macOS) (its dependencies) | `app` extra | MIT (checked 2026-12-26) |
 | types-pywin32 | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
 | types-psutil | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
 | pyinstaller | `build` group only (makes the frozen service) | GPL 2.0 or later with the bootloader exception (checked 2026-12-05) |

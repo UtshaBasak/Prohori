@@ -9,7 +9,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 from urllib.parse import parse_qs, urlencode
 
 from jinja2 import ChoiceLoader, Environment, PackageLoader, StrictUndefined
@@ -20,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
+from prohori.desktop.checks import CheckError
 from prohori.incidents.runbooks import load_guidance
 from prohori.learn.evidence import gather
 from prohori.learn.lesson import lesson
@@ -38,6 +39,9 @@ from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc, tell_story
 from prohori.ui.plain import MARKS, Mark, tell
 from prohori.ui.tokens import Pairing, TokenError, TokenFile
 from prohori.version import __version__
+
+if TYPE_CHECKING:
+    from prohori.desktop.desk import Desk
 
 T = TypeVar("T")
 PAGE_SIZE = 50
@@ -58,6 +62,7 @@ MENU = (
     ("/learn", "Learn"),
     ("/connect", "Connect"),
 )
+APP_MENU = (("/", "Home"), *MENU[1:], ("/settings", "Settings"))
 MEDIA = {
     ReportFormat.HTML: "text/html",
     ReportFormat.MARKDOWN: "text/markdown",
@@ -208,13 +213,20 @@ class Pages:
     """The pages over one source."""
 
     def __init__(
-        self, source: Source, access: Access, tokens: TokenFile, pc: ThisPc, progress: Progress
+        self,
+        source: Source,
+        access: Access,
+        tokens: TokenFile,
+        pc: ThisPc,
+        progress: Progress,
+        desk: "Desk | None" = None,
     ) -> None:
         self.source = source
         self.access = access
         self.tokens = tokens
         self.pc = pc
         self.progress = progress
+        self.desk = desk
         self.pairing = Pairing()
         self.rules = Rules()
         self.templates = environment()
@@ -225,7 +237,7 @@ class Pages:
         self, template: str, request: Request | None, code: int = 200, **view: object
     ) -> Response:
         text = self.templates.get_template(template).render(
-            menu=MENU,
+            menu=APP_MENU if self.desk is not None else MENU,
             here=request.url.path if request is not None else "",
             version=__version__,
             # whoever is not let in is not told what there would be
@@ -247,7 +259,21 @@ class Pages:
 
     # ------------------------------------------------------------------ the pages
 
-    def overview(self, request: Request) -> Response:
+    def overview(self, request: Request, problem: str = "") -> Response:
+        if self.desk is not None:
+            found = self.source.overview(LATEST)
+            return self.show(
+                "home.html.j2",
+                request,
+                code=400 if problem else 200,
+                problem=problem,
+                last=self.desk.checks.last,
+                newer=self.desk.updates.newer(),
+                update_page=self.desk.update_page,
+                proof=self.access.form_proof(),
+                latest=[_incident_row(i) for i in found.latest],
+                total=sum(found.severities.values()),
+            )
         found = self.source.overview(LATEST)
         return self.show(
             "overview.html.j2",
@@ -406,6 +432,58 @@ class Pages:
 
     def pc_audit(self, request: Request) -> Response:
         return self.show("pc_audit.html.j2", request, found=self.pc.audit())
+
+    # ------------------------------------------------------------------ the desktop app
+
+    async def check_file(self, request: Request) -> Response:
+        """A log file from the app's own form."""
+        desk = self._desk(request)
+        try:
+            fields, name, place = await desk.take(request)
+            try:
+                if not same(fields.get("proof", ""), self.access.form_proof()):
+                    raise HTTPException(403)
+                await desk.check(place, name)
+            finally:
+                place.unlink(missing_ok=True)
+        except CheckError as error:
+            return await run_in_threadpool(self.overview, request, clean(error))
+        return RedirectResponse("/", status_code=303)
+
+    async def check_sample(self, request: Request) -> Response:
+        desk = self._desk(request)
+        await self._form(request)
+        try:
+            await run_in_threadpool(desk.check_sample)
+        except CheckError as error:
+            return await run_in_threadpool(self.overview, request, clean(error))
+        return RedirectResponse("/", status_code=303)
+
+    def settings(self, request: Request) -> Response:
+        desk = self._desk(request)
+        return self.show(
+            "settings.html.j2",
+            request,
+            look=desk.updates.choices().look_for_updates,
+            folder=str(desk.checks.folder),
+            proof=self.access.form_proof(),
+        )
+
+    async def change_settings(self, request: Request) -> Response:
+        desk = self._desk(request)
+        form = await self._form(request)
+        try:
+            await run_in_threadpool(desk.updates.choose, form.get("updates") == "on")
+        except OSError as error:
+            raise SourceError(f"The settings cannot be saved: {error.strerror}") from None
+        await run_in_threadpool(desk.updates.look)
+        return RedirectResponse("/settings", status_code=303)
+
+    def _desk(self, request: Request) -> "Desk":
+        """Only the app has it, and only on the PC it runs on."""
+        if self.desk is None or not on_this_pc(request):
+            raise HTTPException(404)
+        return self.desk
 
     # ------------------------------------------------------------------ learning
 
@@ -571,12 +649,19 @@ class Pages:
             "/pc/actions": self._of_pc(self.pc_actions),
             "/pc/checkup": self._of_pc(self.pc_checkup),
             "/pc/audit": self._of_pc(self.pc_audit),
+            **({"/settings": self.settings} if self.desk is not None else {}),
             "/open": self.way_in,
             "/static/ui.css": self.style,
             "/static/icon.svg": self.icon,
         }
         pages = [Route(path, handler, methods=["GET"]) for path, handler in places.items()]
         forms = {"/connect": self.new_code, "/learn/{id}": self.lab_answer}
+        if self.desk is not None:
+            forms |= {
+                "/check": self.check_file,
+                "/check/sample": self.check_sample,
+                "/settings": self.change_settings,
+            }
         return [*(Route(p, f, methods=["POST"]) for p, f in forms.items()), *pages]
 
 
@@ -587,9 +672,10 @@ def build_app(
     tokens: TokenFile,
     pc: ThisPc,
     progress: Progress,
+    desk: "Desk | None" = None,
 ) -> Guarded:
-    """The whole application, ready for a server."""
-    pages = Pages(source, access, tokens, pc, progress)
+    """The whole application, ready for a server; with a ``desk`` as the desktop app has it."""
+    pages = Pages(source, access, tokens, pc, progress, desk)
     api = Api(source, lookups, tokens, pages.pairing)
     app = Starlette(
         routes=[*api.routes(), *pages.routes()],
