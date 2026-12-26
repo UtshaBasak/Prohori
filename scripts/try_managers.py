@@ -75,7 +75,7 @@ def with_homebrew(version: str, files: Path, made: Path) -> None:
     shutil.copy(released, there)
     call("brew", "trust", "--cask", name)
     call("brew", "style", there)
-    call("brew", "audit", "--cask", "--no-signing", name)
+    call("brew", "audit", "--cask", name)
     shutil.copy(made / "Casks" / "prohori.rb", there)
     call("brew", "install", "--cask", name)
     prefix = Path(call("brew", "--prefix").strip())
