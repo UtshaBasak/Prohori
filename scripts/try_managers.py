@@ -24,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.package_managers import write
 from scripts.try_installer import call, check, gone
 
+#: What winget ends with when it has only warnings about a manifest (0x8A150028).
+VALID_WITH_WARNINGS = 0x8A150028
+
 
 def serve(folder: Path) -> str:
     """Hand out the files of ``folder`` on this machine only; the address."""
@@ -42,7 +45,8 @@ def with_winget(version: str, files: Path, made: Path) -> None:
     folder = made / "winget" / version
     quiet = ("--disable-interactivity",)
     call("winget", "--version")
-    call("winget", "validate", "--manifest", folder, *quiet)
+    # Its version on these machines does not know the header of this schema yet and warns of it.
+    call("winget", "validate", "--manifest", folder, *quiet, codes=(0, VALID_WITH_WARNINGS))
     call("winget", "settings", "--enable", "LocalManifestFiles")
     agreed = ("--accept-package-agreements", "--accept-source-agreements")
     call("winget", "install", "--manifest", folder, "--silent", *agreed, *quiet)
