@@ -135,6 +135,15 @@ EXTRAS = {
 }
 
 
+def _nobody_reads() -> bool:
+    """Whether the program this one's output goes to has stopped reading."""
+    try:
+        sys.stdout.flush()
+    except OSError:
+        return True
+    return False
+
+
 def main() -> None:
     """Console-script entry point."""
     # Log content can contain characters the console encoding cannot show; never crash on them.
@@ -146,7 +155,15 @@ def main() -> None:
     except OSError:  # a folder this user may not read: rich would end here
         os.chdir(Path(sys.executable).anchor)
     try:
-        app()
+        # On Windows the arguments are expanded as a Unix shell would have done; a path the
+        # guard hands to "guard rm --literal" is a name already, and app/[id] is not app/i.
+        app(windows_expand_args=sys.argv[1:4] != ["guard", "rm", "--literal"])
+    except OSError:
+        if not _nobody_reads():
+            raise
+        # "prohori ... | head": Linux ends such a program quietly, Windows reports an odd error.
+        sys.stdout = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - until the end
+        raise SystemExit(1) from None
     except ModuleNotFoundError as error:
         extra = EXTRAS.get((error.name or "").partition(".")[0])
         if extra is None:

@@ -72,6 +72,15 @@ class PathOp:
     recursive: bool = False
     #: The command, for the reason (``rm``, ``Remove-Item``).
     by: str = ""
+    #: ``target`` with what was quoted escaped (:class:`~prohori.endpoint.guard.shell.Word`);
+    #: empty when the target is its own pattern.
+    pattern: str = ""
+    #: The folder it runs in, where the line changed it (``cd``); empty: the agent's own.
+    folder: str = ""
+    #: False after a ``cd`` to a folder only known when the command runs.
+    folder_known: bool = True
+    #: The folder again where a wildcard led there (``cd Doc*``); empty: its name is no pattern.
+    folder_pattern: str = ""
 
 
 @dataclass(frozen=True)

@@ -50,7 +50,8 @@ from prohori.endpoint.guard.model import Check, Finding, PathKind, Verdict
 from prohori.endpoint.guard.paths import Environment
 
 FORMAT = "prohori.guard-integrity/1"
-#: Files are read and scanned up to this size.
+#: Files are read and scanned up to this size. A file that fills it may hold more, so it is
+#: reported and never approved: a copy of it would be cut.
 MAX_BYTES = 1024 * 1024
 #: The hook's module, as ``hook-config`` writes it; a settings file holding it has the hook.
 HOOK_MODULE = "prohori.endpoint.guard.hook"
@@ -166,9 +167,11 @@ class Problems:
     broken: str = ""
     #: For settings: the hook is not there.
     no_hook: bool = False
+    #: Larger than :data:`MAX_BYTES`: not all of it was read.
+    too_big: bool = False
 
     def __bool__(self) -> bool:
-        return bool(self.signs or self.broken or self.no_hook)
+        return bool(self.signs or self.broken or self.no_hook or self.too_big)
 
     def words(self, *, excerpts: bool = False) -> str:
         """In plain words. Only with ``excerpts`` does it quote what was found: never give
@@ -181,6 +184,8 @@ class Problems:
             parts.append("settings that are not valid JSON")
         if self.no_hook:
             parts.append("Prohori's hook missing")
+        if self.too_big:
+            parts.append(f"{MAX_BYTES // (1024 * 1024)} MB or more, so not all of it can be read")
         return "; ".join(parts)
 
 
@@ -188,9 +193,12 @@ def problems(kind: str, data: bytes | None, *, hook_expected: bool = False) -> P
     """What is wrong with ``data`` as the content of an agent file of ``kind``."""
     if data is None:
         return Problems(no_hook=hook_expected)
+    too_big = _too_big(data)
     text = data[:MAX_BYTES].decode("utf-8", errors="replace")
     if kind != "wiring":
-        return Problems(signs=tuple(scan(text)))
+        return Problems(signs=tuple(scan(text)), too_big=too_big)
+    if too_big:  # cut settings say nothing about the hook
+        return Problems(too_big=True)
     try:
         parsed = json.loads(text) if text.strip() else {}
     except ValueError as exc:
@@ -214,6 +222,22 @@ def _read(path: str) -> bytes | None:
             return handle.read(MAX_BYTES)
     except OSError:
         return None
+
+
+def _too_big(data: bytes) -> bool:
+    return len(data) >= MAX_BYTES
+
+
+def _marker(path: str, data: bytes) -> str:
+    """What tells one version of a file from another, to raise each once. A file too large to
+    read whole is also told by its size and time, for a change after what is read."""
+    if not _too_big(data):
+        return _sha(data)
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return _sha(data)
+    return f"{_sha(data)}:{info.st_size}:{info.st_mtime_ns}"
 
 
 def read_agent_file(path: str) -> bytes | None:
@@ -267,6 +291,9 @@ def check_write(
     after = after_content(tool_name, tool_input, before)
     if after is None:
         return WriteCheck()  # not known exactly; settings files are asked about anyway
+    if _too_big(after) or (before is not None and _too_big(before)):
+        reason = f"{tool_name} writes {path}, which is {Problems(too_big=True).words()}"
+        return WriteCheck((Finding(Check.AGENT_FILES, Verdict.ASK, reason),))
     if kind == "mcp":
         return WriteCheck(tuple(check_mcp_write(tool_name, path, before, after)))
     hook_before = kind == "wiring" and before is not None and has_hook(_json(before))
@@ -553,7 +580,7 @@ class IntegrityStore:
             data = (self.root / "blobs" / entry.sha256).read_bytes()
         except OSError:
             return None
-        return data if _sha(data) == entry.sha256 else None
+        return data if _sha(data) == entry.sha256 and not _too_big(data) else None
 
     # changing
 
@@ -565,7 +592,10 @@ class IntegrityStore:
             self._save()
 
     def approve(self, path: str, content: bytes, by: str, now: datetime | None = None) -> None:
-        """Approve ``content`` as what ``path`` should hold."""
+        """Approve ``content`` as what ``path`` should hold; content that fills
+        :data:`MAX_BYTES` is not, since what was read of a larger file is not the file."""
+        if _too_big(content):
+            return
         kind = kind_of(path) or "instructions"
         sha = self._copy(content)
         hook = kind == "wiring" and has_hook(_json(content))
@@ -605,6 +635,8 @@ class IntegrityStore:
             data = _read(path)
             if data is None:
                 self._load().entries.pop(self.key(path), None)
+                continue
+            if _too_big(data):
                 continue
             self.approve(path, data, "accepted")
             done.append(path)
@@ -668,7 +700,7 @@ class IntegrityStore:
             if state.state not in ("changed", "missing") or not state.problems:
                 continue
             current = _read(key)
-            marker = _sha(current) if current is not None else "missing"
+            marker = _marker(key, current) if current is not None else "missing"
             if entry.raised != marker:
                 entry.raised = marker
                 raised.append(state)
@@ -692,9 +724,10 @@ class IntegrityStore:
             return None
         found = problems(kind, content)
         key = self.key(path)
-        if not found or self._load().raised_new.get(key) == _sha(content):
+        marker = _marker(path, content)
+        if not found or self._load().raised_new.get(key) == marker:
             return None
-        self._load().raised_new[key] = _sha(content)
+        self._load().raised_new[key] = marker
         return State(path, kind, "new", found)
 
     def first_seen(self) -> list[State]:

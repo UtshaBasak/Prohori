@@ -194,3 +194,10 @@ def test_a_policy_of_ones_own_in_plain_words() -> None:
     empty, _ = parse_policy({"version": 1})
     assert empty is not None
     assert "No alert is answered with an action." in describe(empty, {})
+
+
+def test_many_deleted_documents_hold_only_the_program_that_deletes() -> None:
+    """A clean-up does that too: the scripts above it are not frozen, nothing is cut off."""
+    book = next(b for b in BOOKS if "PRH-RANSOM-003" in b.rules)
+    assert (book.do, book.mode) == ((Action.SUSPEND_PROCESS,), Mode.ENFORCE)
+    assert [b.id for b in BOOKS if "PRH-RANSOM-003" in b.rules] == ["many-deleted"]

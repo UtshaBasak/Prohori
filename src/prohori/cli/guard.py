@@ -493,6 +493,9 @@ def rm_cmd(
         bool, typer.Option("--force", "-f", help="Skip paths that do not exist.")
     ] = False,
     session: Annotated[str, typer.Option("--session", help="The agent session, if any.")] = "",
+    literal: Annotated[
+        bool, typer.Option("--literal", help="Take every PATH as written.", hidden=True)
+    ] = False,  # read by main(), before Windows' wildcards would be expanded
 ) -> None:
     """Move PATHs to the staging folder instead of deleting them; restore with `restore ID`.
 
@@ -947,6 +950,10 @@ def integrity_cmd(
             raise typer.Exit(ExitCode.GUARD_REFUSED)
         for path in store.accept(chosen):
             typer.echo(f"approved  {sanitize(path)}")
+        asked = None if chosen is None else {store.key(p) for p in chosen}
+        for state in store.states():
+            if state.problems.too_big and (asked is None or store.key(state.path) in asked):
+                typer.echo(f"not approved  {sanitize(state.path)}: {state.problems.words()}")
         return
     states = store.states()
     if output_format is OutputFormat.JSON:

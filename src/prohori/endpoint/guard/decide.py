@@ -32,7 +32,7 @@ proj`` is judged as deleting ``proj`` in the parent folder.
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from prohori.endpoint.guard.classify import classify_one, whole_line
+from prohori.endpoint.guard.classify import Line, classify_one, whole_line
 from prohori.endpoint.guard.model import (
     Check,
     Decision,
@@ -80,7 +80,6 @@ PERSONAL_FOLDERS = frozenset(
         "onedrive",
     }
 )
-_CD = frozenset({"cd", "chdir", "pushd", "set-location", "sl", "push-location"})
 
 
 @dataclass(frozen=True)
@@ -111,27 +110,15 @@ def check_commands(
     followed, whole = whole_line(commands)
     findings: list[Finding] = list(whole.findings)
     changes = False
+    line = Line(env)
     for command in followed:
-        if command.name in _CD and not command.opaque:
-            env = env.change_directory(_cd_target(command, env))
-            continue
-        result = classify_one(command)
+        result = classify_one(command, line)
         findings.extend(result.findings)
         for op in result.paths:
             changes = changes or op.kind is not PathKind.READ
-            findings.extend(judge_path(op, env, workdir, counter))
+            at = env.at(op.folder, op.folder_known, op.folder_pattern)
+            findings.extend(judge_path(op, at, workdir, counter))
     return combine(findings, changes)
-
-
-def _cd_target(command: Command, env: Environment) -> str | None:
-    args = [a for a in command.argv[1:] if not a.startswith("-") or a == "-"]
-    if command.shell is Shell.CMD:
-        args = [a for a in args if not a.lower().startswith("/d")]
-    if not args:
-        return env.home if command.shell is Shell.BASH else env.cwd
-    if args[0] == "-":
-        return None  # the previous folder: not tracked
-    return args[0]
 
 
 def check_paths(ops: list[PathOp], env: Environment) -> Decision:
@@ -147,7 +134,7 @@ def judge_path(
 
     ``workdir`` is the agent's working folder (before any ``cd`` in the command line).
     """
-    path = env.resolve(op.target)
+    path = env.pattern(op.pattern or op.target)
     by = f"{op.by} " if op.by else ""
     if path is None:
         if op.kind is PathKind.DELETE and op.recursive:

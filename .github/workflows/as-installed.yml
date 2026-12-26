@@ -270,13 +270,26 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-      - name: Real programs, an hour
+      - name: Install it
         shell: bash
         run: |
           uv venv --quiet installed
           uv pip install --quiet --no-build --python installed "$(ls published/*.whl)[endpoint]"
-          python scripts/ordinary_work.py installed/Scripts/prohori --build published/prohori-service \
-            --minutes 60 --out ordinary_work.json
+      # On its own, not started by the work: what is held takes its own programs with it.
+      - name: Somebody at the PC, who lets go what is held for nothing
+        shell: pwsh
+        run: |
+          Start-Process python -WindowStyle Hidden -RedirectStandardOutput answers.log -RedirectStandardError answers.err -ArgumentList `
+            "-u", "scripts/ordinary_work.py", "installed/Scripts/prohori", "--answer", "--out", "answers.json"
+      - name: Real programs, an hour
+        shell: pwsh
+        run: |
+          python -u scripts/ordinary_work.py installed/Scripts/prohori --build published/prohori-service `
+            --minutes 60 --answers answers.json --out ordinary_work.json
+      - name: What was held
+        if: always()
+        shell: pwsh
+        run: Get-Content answers.log, answers.err -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

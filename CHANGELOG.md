@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **The guard for AI agents reads more lines as the shells do.** It follows `cd` into shells inside shells, reads
+  quoted and glued spellings in bash, cmd, PowerShell and Python that it took for something harmless before, and asks
+  about a line that names more than it reads. An agent file of 1 MB or more is reported instead of read in part.
 - **The guard could be kept busy until the agent went on without it.** A patch with some ten thousand blanks in a file name, or a Cline edit made of separators, took it seconds, growing with the square of the length; agents
   wait 30 seconds. Both now take milliseconds. A command line with more than 2,000 commands is judged up to there, and you are asked about the rest. The same kind of slow pattern is gone from the story analyst, runbooks and the
   masking of mail addresses.
@@ -47,6 +50,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The guard could move or overwrite more of your files than the command would.** A staged delete of a link moved what
+  it pointed to, filtered deletes and quoted names such as `app/[id]` took other files, and a rollback or restore could
+  write through a folder that had become a link. Restores also keep a file's permissions on Linux and macOS.
+- **The guard stops less honest work:** a commit message in a here-document or starting with `-m`, a project script
+  named `format`, and writing to `/dev/tty`.
 - An event Windows brings late no longer waits for the next one of its log. This is the likely reason why a find of Microsoft Defender was not told in two of some forty live runs.
 - **A CloudTrail file with one closing bracket too many was read for ever.** Whole CloudTrail files are fuzzed in CI now, which is how it was found.
 - `prohori pkg lock` looks at the address of each file in `uv.lock`, not only at the registry, and says when a requirements file names another one.
@@ -55,6 +63,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   installer checks its copy before it creates the service.
 - Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
 - **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
+- `prohori ... | head` on Windows ended in a long error report when the other program stopped reading.
+- **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Only the program that deletes stands still now. Found by an hour of
+  ordinary work, which stood still itself.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.
 - `prohori checkup protect` takes a folder written with `/` as well.
 - `prohori audit verify` could speak of removed records when the service wrote one during the check. It looks again before it says so.

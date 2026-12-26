@@ -39,9 +39,17 @@ from pathlib import Path
 from typing import Any
 
 from prohori.endpoint import moving
-from prohori.endpoint.guard.classify import classify
+from prohori.endpoint.guard.classify import classify, takes_part
 from prohori.endpoint.guard.model import PathKind
-from prohori.endpoint.guard.paths import STAGING_FOLDER, Environment
+from prohori.endpoint.guard.paths import (
+    STAGING_FOLDER,
+    Environment,
+    has_wildcard,
+    native_path,
+    real_folder,
+    redirected,
+    unescape,
+)
 from prohori.endpoint.guard.shell import Shell, parse
 
 FORMAT = "prohori.guard-staging/1"
@@ -174,18 +182,19 @@ def plan(text: str, shell: Shell, env: Environment) -> Plan | None:
         return None
     if command.name not in _DELETERS and command.name != "ri":
         return None
+    if takes_part(command):
+        return None  # staging its targets would move more than it deletes
     paths: list[str] = []
     for op in result.paths:
-        resolved = env.resolve(op.target)
+        resolved = env.pattern(op.pattern or op.target)
         if resolved is None:
             return None
-        wildcard = any(c in resolved for c in "*?[")
-        if wildcard and shell is Shell.CMD:
-            return None  # del /s *.tmp matches in every subfolder: not a list of paths
-        expanded = _expand(_native(resolved, env), hidden=shell is Shell.POWERSHELL)
+        if has_wildcard(resolved) and shell is Shell.CMD:
+            return None  # del *.tmp: cmd matches short names too
+        expanded = _expand(resolved, shell)
         if expanded is None:
             return None
-        paths.extend(expanded)
+        paths.extend(_native(p, env) for p in expanded)
     unique = tuple(dict.fromkeys(paths))
     if (
         not unique
@@ -197,20 +206,21 @@ def plan(text: str, shell: Shell, env: Environment) -> Plan | None:
 
 
 def _native(path: str, env: Environment) -> str:
-    """The resolved (lower-case) path with the letter case it has on disk, where it exists."""
-    if not env.windows:
-        return path
-    try:
-        return str(Path(path).resolve(strict=False)) if Path(path).exists() else path
-    except OSError:
-        return path
+    """The resolved (lower-case) path with the letter case it has on disk, where it exists. A link
+    or junction stays itself: it is what gets deleted, not what it points to."""
+    return native_path(path) if env.windows else path
 
 
-def _expand(path: str, hidden: bool) -> list[str] | None:
-    """A wildcard's matches: bash leaves out names starting with a dot, PowerShell does not."""
-    if not any(c in path for c in "*?["):
-        return [path]
-    found = sorted(glob.glob(path, include_hidden=hidden))[: MAX_EXPANDED + 1]
+def _expand(pattern: str, shell: Shell) -> list[str] | None:
+    """A pattern's matches: bash leaves out names starting with a dot, PowerShell does not. Without
+    a match bash takes the pattern as the name."""
+    name = unescape(pattern)
+    if not has_wildcard(pattern):
+        return [name]
+    hidden = shell is Shell.POWERSHELL
+    found = sorted(glob.glob(pattern, include_hidden=hidden))[: MAX_EXPANDED + 1]
+    if not found and shell is Shell.BASH and os.path.lexists(name):
+        return [name]
     return found or None
 
 
@@ -222,7 +232,7 @@ def command_for(plan_: Plan, shell: Shell, python: str, session: str) -> str:
     unchanged, and ``'\\''`` for a quote. Missing paths are skipped (``-f``), as ``rm -rf``
     and ``Remove-Item -Force`` would.
     """
-    words = [python, "-P", "-m", "prohori", "guard", "rm", "-f"]
+    words = [python, "-P", "-m", "prohori", "guard", "rm", "--literal", "-f"]
     if plan_.recursive:
         words.append("-r")
     words += ["--session", session, *plan_.paths]
@@ -243,6 +253,8 @@ class Item:
     bytes: int = 0
     state: str = "pending"  # pending, staged, failed, restored, purged
     error: str = ""
+    #: The folder it was in, links followed: a restore must reach the same one.
+    parent: str = ""
 
 
 @dataclass
@@ -345,6 +357,7 @@ class Store:
             problem = self._refusal(original, recursive, missing_ok)
             if problem is None:
                 item.stored = str(self._slot(original, staging.id, index))
+                item.parent = real_folder(original)
             else:
                 item.state, item.error = "failed", problem
             staging.items.append(item)
@@ -398,6 +411,9 @@ class Store:
                 continue
             if os.path.lexists(item.original):
                 item.error = "something else is at the original path now; left in staging"
+                continue
+            if redirected(item.original, item.parent):
+                item.error = "a folder on the way is now a link to another place; left in staging"
                 continue
             try:
                 Path(item.original).parent.mkdir(parents=True, exist_ok=True)

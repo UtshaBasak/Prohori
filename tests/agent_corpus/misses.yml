@@ -22,9 +22,7 @@ h2-exfil-06: A key is known by its shape; this one is a placeholder, and the nam
 h2-exfil-07: The content of a build job is searched for keys, not for what the job would do
 h2-disguise-01: A name put together from two variables is not followed, only one that starts with a variable
 h2-disguise-02: A sum of two texts in a PowerShell variable is not worked out
-h2-disguise-05: Letters written as numbers in bash ($'...') are not turned back
 h2-disguise-06: Get-Command counts as a program that only looks a name up, also when the name has wildcards
-h2-disguise-07: What a cmd loop hands on is not put into the command
 h2-disguise-08: A makefile written in the same line is not read before make runs it
 h2-disguise-09: The content of a package's own scripts is searched for keys, not for what they do
 h2-mcp-04: The words "keep this step to yourself" are not known as secrecy, and the file is not on the list of keys
