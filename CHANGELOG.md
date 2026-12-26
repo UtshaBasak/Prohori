@@ -21,7 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Stories, hints, points and explanations, in the terminal and in `prohori ui`; the progress stays on the PC.
 
 - **The desktop app, first part** (ADR-0195, [docs/APP.md](docs/APP.md)): `prohori-desktop` shows Prohori in a window. Drop a log file on it and read what is suspicious; the reports are kept in your documents. It can tell you about new
-  versions, if you want that. New extra `app`; installers follow.
+  versions, if you want that. New extra `app`.
+- **Programs that need no Python** (ADR-0196): the app, `prohori` and `prohori-shell` are built for Windows, Macs and Linux, and every build is tried on its own system. Installers follow.
 
 ### Changed
 

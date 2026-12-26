@@ -1,0 +1,130 @@
+name: Desktop app
+
+# Builds the programs that need no Python (scripts/build_app.py) on every system they are for, tries
+# every command and the app on the machine that built them, and keeps them.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "src/**"
+      - "packaging/**"
+      - "scripts/build_app.py"
+      - "scripts/every_command.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  build:
+    name: Build and try (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-latest, more: --extra team }
+          - { name: macos-arm64, os: macos-latest, more: --extra team }
+          # cryptography, for the sealed files of `prohori team`, has no wheel for Intel Macs any more.
+          - { name: macos-x64, os: macos-15-intel, more: "" }
+          # An older system on purpose: what is built here runs on newer ones, not the other way.
+          - { name: linux-x64, os: ubuntu-22.04, more: --extra team }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      # One package of the app (proxy-tools) has no wheel; it is built from the source whose hash is
+      # in uv.lock. Every other one has to come as a wheel.
+      - name: Install what the programs are made of
+        run: >-
+          uv sync --no-dev --no-build --no-binary-package proxy-tools --no-install-project
+          --extra app --extra geoip --extra pipeline --extra evtx --extra pdf ${{ matrix.more }} --group build
+      - name: Build
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: uv run --no-sync python scripts/build_app.py
+      - name: Where the programs are
+        id: where
+        shell: bash
+        run: |
+          folder=dist/Prohori; if [ -d dist/Prohori.app ]; then folder=dist/Prohori.app/Contents/MacOS; fi
+          end=""; if [ "$RUNNER_OS" = Windows ]; then end=.exe; fi
+          echo "cli=$folder/prohori$end" >> "$GITHUB_OUTPUT"
+          echo "app=$folder/prohori-desktop$end" >> "$GITHUB_OUTPUT"
+      - name: The app answers with its pages
+        shell: bash
+        env:
+          APP: ${{ steps.where.outputs.app }}
+        run: '"$APP" --self-test'
+      - name: The hook of an AI agent answers without a Python
+        shell: bash
+        env:
+          CLI: ${{ steps.where.outputs.cli }}
+        run: |
+          "$CLI" guard hook-config | grep -q "$(basename "$CLI")"
+          "$CLI" drill agents || [ $? = 3 ]
+      - name: Every command
+        shell: bash
+        env:
+          CLI: ${{ steps.where.outputs.cli }}
+          NAME: ${{ matrix.name }}
+        run: uv run --no-project --no-build --python 3.13 scripts/every_command.py run "$CLI" --bare --out "programs-$NAME.json"
+      - name: Pack them
+        shell: bash
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          mkdir packed
+          case "$NAME" in
+            windows*) (cd dist && 7z a -tzip -bso0 "../packed/prohori-$NAME.zip" Prohori) ;;
+            macos*) ditto -c -k --keepParent dist/Prohori.app "packed/prohori-$NAME.zip" ;;
+            linux*) tar -C dist -czf "packed/prohori-$NAME.tar.gz" Prohori ;;
+          esac
+          ls -l packed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prohori-${{ matrix.name }}
+          path: packed/
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 90 }}
+          if-no-files-found: error
+
+  attest:
+    # A signed record of which workflow and commit built them (gh attestation verify).
+    name: Attest the programs
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # sign with Sigstore
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: prohori-*
+          path: packed
+          merge-multiple: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: packed/*

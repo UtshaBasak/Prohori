@@ -6654,3 +6654,19 @@ what only people can try.
 not find it.
 
 **How it was tested.** Forms cut at every place, damaged and too large; files that are no logs; names that try to leave the folder; one real window on Windows 11 that opened, showed the home page and closed. Not yet on a Mac or Linux.
+
+## ADR-0196: Standalone programs in one folder (step 99, part B)
+
+**Context.** People without Python need programs they can start. The service has been built with PyInstaller since step 45.
+
+**Decision.**
+
+- **One folder with three programs that share their libraries:** the app, `prohori` and `prohori-shell`. A single file would unpack itself at every start, which is slow and looks like malware to virus scanners.
+- **The standalone `prohori` answers to `-P -m prohori.…`.** Hooks of AI agents and the MCP proxy are written down as a Python and a module. Without a Python the program itself takes these words, for Prohori's own modules only, so it is no way to run other
+  code.
+- **Left out:** the learned models with scikit-learn and pandas, the message queue and the language model. They would more than double the size, and their commands say what is missing.
+- **Built on the oldest Ubuntu GitHub offers,** since a program runs on newer systems than the one it was built on, not on older ones.
+- **On Linux the pages open in the browser.** GTK's web view cannot be carried along, and Qt's would add some 200 MB.
+- **Every build is tried before it is kept:** the app answers with its pages, the drill for AI agents runs, and so does every command that changes nothing or may on a throw-away machine.
+
+**Consequences.** The programs are not signed with a paid certificate; Windows and macOS warn at the first start. Builds of `main` and of releases carry a signed record of where they were made.

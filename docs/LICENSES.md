@@ -195,6 +195,14 @@ that allows programs it builds, the bootloader included, to be distributed under
 PyInstaller itself is not shipped. The build is made on GitHub Actions; builds of `main` and of releases
 carry a signed provenance record.
 
+### The standalone programs
+
+`prohori-desktop`, `prohori` and `prohori-shell` (built by `scripts/build_app.py`, see [APP.md](APP.md#without-python))
+bundle CPython (PSF License), PyInstaller's bootloader (GPL with the exception named above) and the packages of the extras
+`app`, `endpoint`, `geoip`, `pipeline` without confluent-kafka and psycopg, `evtx`, `pdf`, `team` and `ui`, all listed
+above and under permissive licences but certifi (MPL 2.0, unmodified). On Windows the bundle holds Microsoft's
+`WebView2Loader` and its .NET libraries, which come with pywebview under Microsoft's BSD-style licence.
+
 ## Pipeline software (Docker stack and the `pipeline` extra)
 
 Checked on **2026-11-01** (Airflow's drivers on **2026-11-02**). The Python package ships none
