@@ -49,7 +49,6 @@ EXCLUDES = (
     "mypy",
     "PyQt5",
     "PyQt6",
-    "PySide6",
 )
 SPEC = """\
 # made by scripts/build_app.py
@@ -79,11 +78,15 @@ def version() -> str:
 def specification(platform: str) -> str:
     programs = [(n, str(ROOT / "packaging" / e), t) for n, e, t in PROGRAMS]
     kind = "icns" if platform == "darwin" else "ico"
-    more = ["win32timezone"] if platform == "win32" else []
+    more = {
+        "win32": ["win32timezone"],
+        "linux": ["webview.platforms.qt", "PySide6.QtWebEngineWidgets", "PySide6.QtWebChannel"],
+    }.get(platform, [])
     return SPEC.format(
         programs=programs,
         more=more,
-        excludes=list(EXCLUDES),
+        # Qt draws the window on Linux; the other systems have a web view of their own.
+        excludes=[*EXCLUDES, *(() if platform == "linux" else ("PySide6",))],
         name=NAME,
         mac=platform == "darwin",
         version=version(),

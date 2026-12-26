@@ -314,8 +314,8 @@ def test_the_window_shows_the_pages_and_ends_with_it(
 ) -> None:
     seen: list[tuple[str, int]] = []
 
-    def start(**options: object) -> None:
-        assert options == {"private_mode": True}
+    def start(_then: object, **options: object) -> None:
+        assert options["private_mode"] is True
         with httpx.Client(trust_env=False, follow_redirects=True) as client:
             seen.append((seen_link[0], client.get(seen_link[0]).status_code))
 

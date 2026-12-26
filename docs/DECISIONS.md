@@ -6768,3 +6768,16 @@ like this on real PCs is not known.
 **Consequences.** Answers look like text, not like designed screens. A long look runs in the background, one of each kind at a time.
 
 **How it was tested.** All 65 tools with every field and with only the needed ones, against the real commands; seven ways to type an option or a command; five tools run for real; files, passwords and keys that must not stay or be shown.
+
+## ADR-0203: A window of its own on every system (step 100, part G)
+
+**Context.** The first Linux build opened the pages in the browser, since GTK's web view cannot be carried along, and a Windows without WebView2 did the same. An app that depends on a browser is not what somebody expects who installed a program.
+
+**Decision.**
+
+- **Qt's web view comes along on Linux.** It is under the LGPL, unmodified, and lies in the folder as libraries of its own. It makes that build clearly larger; a window of one's own is worth it.
+- **Windows without WebView2 is told so by the installer,** which offers Microsoft's free download. The older engine of Windows is never used: it cannot show these pages.
+- **Every build has to open a real window** and find the first page in it before it is kept, on all systems.
+- **The browser is the last resort only,** if no window can be opened at all. Then somebody still reaches the protection of the PC.
+
+This replaces the line of ADR-0196 that has Linux open the browser.

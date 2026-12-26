@@ -88,8 +88,31 @@ begin
     RegWriteExpandStringValue(HKCU, Settings, 'Path', After);
 end;
 
+{ The window needs Edge WebView2, which every Windows 11 has. }
+function HasWebView(): Boolean;
+var
+  Found: String;
+begin
+  Result := (RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Found)
+    or RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Found))
+    and (Found <> '') and (Found <> '0.0.0.0');
+end;
+
+procedure OfferWebView();
+var
+  Code: Integer;
+begin
+  if HasWebView() or WizardSilent then
+    exit;
+  if MsgBox('Prohori''s window needs a free part of Microsoft, Edge WebView2, which this Windows does not have yet.'
+    + #13#10 + #13#10 + 'Get it from Microsoft now?', mbConfirmation, MB_YESNO) = IDYES then
+    ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 procedure CurStepChanged(Step: TSetupStep);
 begin
+  if Step = ssPostInstall then
+    OfferWebView();
   if (Step = ssPostInstall) and WizardIsTaskSelected('terminal') then
     ChangePath(True);
 end;

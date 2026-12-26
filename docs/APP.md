@@ -31,7 +31,7 @@ To remove it, drag it from Applications to the Bin.
 
 1. Download `prohori-linux-x64.AppImage`.
 2. Allow it to run: `chmod +x prohori-linux-x64.AppImage`, or tick "Executable" in the file's properties.
-3. Open it. The pages come up in your browser. With words behind it, it is the command line:
+3. Open it. With words behind it, it is the command line:
    `./prohori-linux-x64.AppImage demo`.
 
 ### Why does my computer warn me?
@@ -65,8 +65,8 @@ weeks; you need a GitHub account to download them.
 - The build for Intel Macs has no `prohori team`: the package that seals its files offers nothing for them.
 - `prohori guard hook-config` and `prohori mcp wrap` write the standalone program down, so AI agents need no Python
   either.
-- The Linux build opens the pages in your browser: the web view of Linux is a package of the system and cannot be
-  carried along.
+- The window is the app's own on every system; no browser is needed. The Linux build carries Qt's web view for that,
+  which makes it larger.
 
 ## What it does
 
@@ -113,12 +113,14 @@ The window keeps no history and no cookies. Closing it ends everything the app d
 
 ## What it needs
 
-It uses the web view of your system: Edge WebView2, which is part of Windows 11, WebKit on a Mac, and WebKitGTK or Qt on
-Linux. If there is none, the pages open in your browser instead.
+Nothing but the system on Windows 11 and on a Mac, whose own web views draw the window. The Linux build brings Qt's
+along. A Windows 10 without Edge WebView2 gets it from Microsoft for free; the installer offers that. Only if no window
+can be opened at all, the pages open in your browser.
 
 ## Limits
 
-- The window itself was tried on Windows only so far; on a Mac the workflow starts the app without it.
+- The window is opened on every system by the workflow that builds the app, but no person has used it on a Mac or on
+  Linux yet.
 - **Not in the app,** each for a reason that `src/prohori/desktop/coverage.py` names: deleting kept files for good, letting
   a paused agent go on and approving changed tools of an MCP server (an AI agent could press a button), the Docker stack,
   the tools for people who write rules, and scoring with the learned models.

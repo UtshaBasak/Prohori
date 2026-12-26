@@ -24,6 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   versions, if you want that. New extra `app`.
 - **The app acts, if you say so** (ADR-0198): answer Prohori's questions, take back what it did, let it make a fix, and choose the level of protection, each after a page that says what will happen and what can go wrong.
 - **Everything else in the app, too** (ADR-0202): 65 tools for checking, protecting, AI agents, explanations, messages and several PCs, each a question in everyday words. A test keeps every command in the app, or says why it is not.
+- **The app has a window of its own on every system** and needs no browser: the Linux build carries Qt's web view, and the installer for Windows offers to get Edge WebView2 where it is missing.
 - **Turn on protection** (ADR-0201): the installer for Windows brings the background service along, and one button in the app switches it on, pauses it or takes it off again, and sets up Sysmon.
 - **Help in the pages and the app:** what to do when you think you were hacked, step by step, in English and Bangla; a look at the PC for signs of an attack with one button; "Undo everything"; the last seven days in short; and the words of the pages
   explained.

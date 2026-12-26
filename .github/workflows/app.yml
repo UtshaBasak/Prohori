@@ -78,6 +78,17 @@ jobs:
         env:
           APP: ${{ steps.where.outputs.app }}
         run: '"$APP" --self-test'
+      - name: The window opens and shows the first page
+        shell: bash
+        env:
+          APP: ${{ steps.where.outputs.app }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y -qq xvfb libegl1 libxkbcommon-x11-0 libxcb-cursor0 >/dev/null
+            timeout 120 xvfb-run -a "$APP" --window-test
+          else
+            "$APP" --window-test
+          fi
       - name: The part that watches came along, and is whole
         if: runner.os == 'Windows'
         shell: powershell

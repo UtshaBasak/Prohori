@@ -5,9 +5,11 @@
 import argparse
 import sys
 import threading
+import time
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from http.cookiejar import CookieJar
+from typing import Any
 
 import uvicorn
 
@@ -37,6 +39,8 @@ from prohori.version import __version__
 
 HOST = "127.0.0.1"
 START_SECONDS = 20.0
+#: What Windows keeps for a part that was taken away; not an address.
+NO_VERSION = ".".join("0000")
 
 
 class Backstage:
@@ -119,31 +123,88 @@ def self_test(backstage: Backstage) -> int:
     return 0 if good else 1
 
 
-def show_window(link: str) -> bool:
-    """The window until it is closed; false if this PC cannot show one."""
+def has_web_view() -> bool:
+    """Whether this system can draw the pages in the app's own window.
+
+    Windows 11 has Edge WebView2; an older one may not, and the engine it has instead cannot show
+    these pages. The installer offers to get it.
+    """
+    if sys.platform == "win32":
+        import winreg
+
+        key = "Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        for root, folder in (
+            (winreg.HKEY_LOCAL_MACHINE, f"SOFTWARE\\WOW6432Node\\{key}"),
+            (winreg.HKEY_LOCAL_MACHINE, f"SOFTWARE\\{key}"),
+            (winreg.HKEY_CURRENT_USER, f"Software\\{key}"),
+        ):
+            try:
+                with winreg.OpenKey(root, folder) as opened:
+                    if str(winreg.QueryValueEx(opened, "pv")[0]) not in ("", NO_VERSION):
+                        return True
+            except OSError:
+                continue
+        return False
+    else:  # every branch written out, so mypy checks each platform
+        return True
+
+
+def show_window(link: str, then: Callable[[], None] | None = None) -> bool:
+    """The window until it is closed; false if this PC cannot show one. ``then`` runs beside it."""
     try:
+        if not has_web_view():
+            print("no window: Microsoft Edge WebView2 is missing", file=sys.stderr)  # noqa: T201
+            return False
         import webview
 
         webview.settings["ALLOW_DOWNLOADS"] = True  # "Keep it as a file"
         webview.create_window("Prohori", link, width=1120, height=820, min_size=(420, 480))
+        gui: Any = {"win32": "edgechromium", "linux": "qt"}.get(sys.platform)
         # Private: the window keeps no cookies and no history on the disk.
-        webview.start(private_mode=True)
+        webview.start(then, gui=gui, private_mode=True)
     except Exception as error:  # each system fails in its own way
-        print(f"no window: {type(error).__name__}", file=sys.stderr)  # noqa: T201
+        print(f"no window: {type(error).__name__}: {error}", file=sys.stderr)  # noqa: T201
         return False
     return True
+
+
+def window_test(backstage: Backstage) -> int:
+    """For builds: a real window that has to show the first page, and is closed again."""
+    seen: list[str] = []
+
+    def look() -> None:
+        import webview
+
+        window = webview.windows[0]
+        try:
+            for _ in range(60):
+                time.sleep(0.5)
+                seen.append(str(window.evaluate_js("document.title")))
+                if seen[-1] == "Home - Prohori":
+                    break
+        finally:
+            window.destroy()
+
+    shown = show_window(backstage.start(), look)
+    good = shown and "Home - Prohori" in seen
+    print(f"prohori-desktop {__version__}: {'the window shows' if good else 'no window'}")  # noqa: T201
+    return 0 if good else 1
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prohori-desktop", description="Prohori in a window.")
     parser.add_argument("--version", action="version", version=f"prohori {__version__}")
     parser.add_argument("--self-test", action="store_true", help="answer once and end")
+    parser.add_argument("--window-test", action="store_true", help="show the window, then end")
     given = parser.parse_args(arguments)
+    trying = given.self_test or given.window_test
     desk = make_desk()
-    backstage = Backstage(desk, 0 if given.self_test else server.DEFAULT_PORT)
+    backstage = Backstage(desk, 0 if trying else server.DEFAULT_PORT)
     try:
         if given.self_test:
             return self_test(backstage)
+        if given.window_test:
+            return window_test(backstage)
         link = backstage.start()
         desk.follow_choices()
         threading.Thread(target=desk.updates.look, name="prohori-updates", daemon=True).start()
