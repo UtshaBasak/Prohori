@@ -223,7 +223,12 @@ class ServiceRunner:
 
 
 def builtin_rules() -> list[CompiledRule]:
-    return [r.rule for r in load_rules([builtin_rules_dir()]) if r.rule is not None]
+    """The built-in rules. Without any the service would run, find nothing and look healthy, so it
+    does not start then."""
+    found = [r.rule for r in load_rules([builtin_rules_dir()]) if r.rule is not None]
+    if not found:
+        raise RuntimeError(f"no built-in rules in {builtin_rules_dir()}; install Prohori again")
+    return found
 
 
 def open_core(

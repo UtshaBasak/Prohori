@@ -80,10 +80,10 @@
 </div>
 {% endmacro %}
 
-{% macro pc_menu(here) %}
+{% macro pc_menu(here, own=false) %}
 <nav class="sub" aria-label="This PC">
 <ul>
-{% for path, name in (("/pc", "Protection"), ("/pc/stories", "What happened"), ("/pc/actions", "What Prohori did"), ("/pc/checkup", "Checkup"), ("/pc/audit", "Audit log")) %}
+{% for path, name in (("/pc", "Protection"), ("/pc/stories", "What happened"), ("/pc/actions", "What Prohori did"), ("/pc/checkup", "Checkup"), ("/pc/audit", "Audit log")) + ((("/files", "Files"), ("/agents", "AI agents"), ("/network", "Network"), ("/tools/protect", "More protection")) if own else ()) %}
 <li><a href="{{ path }}"{% if here == path %} aria-current="page"{% endif %}>{{ name }}</a></li>
 {% endfor %}
 </ul>
@@ -91,3 +91,6 @@
 {% endmacro %}
 
 {% macro commands(text) %}{% for part in text.split("`") %}{% if loop.index is even %}<code>{{ part }}</code>{% else %}{{ part }}{% endif %}{% endfor %}{% endmacro %}
+{% macro outdated(service) %}
+<p class="note"><strong>The protection is older than this app.</strong> {% if service and service.can_update %}<a class="do" href="/act?do=update&amp;about=pc">Update protection</a>{% else %}Update it where you installed it.{% endif %}</p>
+{% endmacro %}

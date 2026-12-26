@@ -5,15 +5,18 @@
 {% block title %}This PC{% endblock %}
 {% block content %}
 <h1>This PC</h1>
-{{ parts.pc_menu(here) }}
+{{ parts.pc_menu(here, own) }}
 <p class="lead">Whether Prohori watches this PC, and what needs your attention.</p>
 <p class="state"><span class="badge sev-low"><span aria-hidden="true">✓</span> On</span> Prohori has been watching this PC since {{ since }}. {{ mode }}{% if level %} The level is <strong>{{ level }}</strong>.{% endif %}</p>
+{% if outdated %}
+{{ parts.outdated(service) }}
+{% endif %}
 <h2>What needs your attention</h2>
 {% if waiting %}
 <p>Prohori asks you:</p>
 <ul>
 {% for ask in waiting %}
-<li>May it {{ ask.wants }}? <code>{{ ask.target }}</code><br>{{ ask.title }}. The question ends {{ ask.until }}.<br>Yes: <code>prohori respond approve {{ ask.id }}</code>, no: <code>prohori respond decline {{ ask.id }}</code></li>
+<li>May it {{ ask.wants }}? <code>{{ ask.target }}</code><br>{{ ask.title }}. The question ends {{ ask.until }}.<br>{% if acts %}<a class="do" href="/act?do=approve&amp;about={{ ask.id | urlencode }}">Do it</a> <a class="do quiet" href="/act?do=decline&amp;about={{ ask.id | urlencode }}">Leave it alone</a>{% else %}Yes: <code>prohori respond approve {{ ask.id }}</code>, no: <code>prohori respond decline {{ ask.id }}</code>{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}
@@ -27,6 +30,18 @@
 <p>Nothing.</p>
 {% endif %}
 <p>{{ in_effect }} {{ "action" if in_effect == 1 else "actions" }} of Prohori {{ "is" if in_effect == 1 else "are" }} in effect: <a href="/pc/actions">what Prohori did</a>.</p>
+{% if week %}
+<h2>The last seven days</h2>
+<ul class="week">
+{% for line in week %}
+<li>{{ parts.commands(line) }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if service %}
+<h2>The protection itself</h2>
+<p>{% if service.sysmon %}<a class="do" href="/act?do=sysmon&amp;about=pc">See more, with Sysmon</a> {% endif %}<a class="do quiet" href="/act?do=pause&amp;about=pc">Pause protection</a> <a class="do quiet" href="/act?do=leave&amp;about=pc">Take it off this PC</a></p>
+{% endif %}
 {% if blind %}
 <h2>What Prohori cannot see</h2>
 <ul>

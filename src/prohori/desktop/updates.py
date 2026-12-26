@@ -30,6 +30,10 @@ class Choices:
     """What the user chose in the app, and what was found last."""
 
     look_for_updates: bool = False
+    #: Whether the user was asked about that, and answered.
+    asked: bool = False
+    #: Watch over copied bank and crypto addresses.
+    watch_copied: bool = False
     looked: float = 0.0
     latest: str = ""
 
@@ -59,16 +63,26 @@ class Updates:
         try:
             data = json.loads(self.path.read_bytes()[:MAX_ANSWER])
             return Choices(
-                data["look_for_updates"] is True, float(data["looked"]), str(data["latest"])
+                data["look_for_updates"] is True,
+                data.get("asked") is True,
+                data.get("watch_copied") is True,
+                float(data["looked"]),
+                str(data["latest"]),
             )
         except (OSError, ValueError, KeyError, TypeError, RecursionError):
             return Choices()  # nothing chosen yet, or not readable: then nothing is asked
 
-    def choose(self, look: bool) -> None:
+    def choose(self, look: bool, watch_copied: bool = False) -> None:
         with self._lock:
             kept = self.choices()
             kept.look_for_updates = look
+            kept.watch_copied = watch_copied
+            kept.asked = True
             write_private(self.path, json.dumps(asdict(kept)))
+
+    def answer(self, look: bool) -> None:
+        """The answer to the question on the home page; nothing else is changed."""
+        self.choose(look, self.choices().watch_copied)
 
     def look(self) -> None:
         """Ask, if the user wants that and the last time is a day ago. Never fails: the app is

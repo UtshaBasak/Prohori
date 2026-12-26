@@ -9,6 +9,9 @@ something bad. This script only builds; it installs and starts nothing.
     uv sync --no-dev --group build --extra app --extra geoip --extra pipeline \\
         --extra evtx --extra pdf --extra team
     uv run --no-sync python scripts/build_app.py
+
+On Windows run ``scripts/build_service.py`` first: its result goes along, and the app switches the
+protection on with it.
 """
 
 import argparse
@@ -46,7 +49,6 @@ EXCLUDES = (
     "mypy",
     "PyQt5",
     "PyQt6",
-    "PySide6",
 )
 SPEC = """\
 # made by scripts/build_app.py
@@ -76,11 +78,20 @@ def version() -> str:
 def specification(platform: str) -> str:
     programs = [(n, str(ROOT / "packaging" / e), t) for n, e, t in PROGRAMS]
     kind = "icns" if platform == "darwin" else "ico"
-    more = ["win32timezone"] if platform == "win32" else []
+    more = {
+        "win32": ["win32timezone"],
+        "linux": [
+            "webview.platforms.qt",
+            "PySide6.QtWebEngineCore",
+            "PySide6.QtWebEngineWidgets",
+            "PySide6.QtWebChannel",
+        ],
+    }.get(platform, [])
     return SPEC.format(
         programs=programs,
         more=more,
-        excludes=list(EXCLUDES),
+        # Qt draws the window on Linux; the other systems have a web view of their own.
+        excludes=[*EXCLUDES, *(() if platform == "linux" else ("PySide6",))],
         name=NAME,
         mac=platform == "darwin",
         version=version(),
@@ -109,6 +120,9 @@ def main(argv: list[str] | None = None) -> int:
     if not result.is_dir():
         print(f"the build did not produce {result}", file=sys.stderr)
         return 1
+    service = args.dist / "prohori-service"
+    if service.is_dir():  # Windows: made by scripts/build_service.py, started by the app's button
+        shutil.copytree(service, result / "service")
     size = sum(f.stat().st_size for f in result.rglob("*") if f.is_file() and not f.is_symlink())
     print(f"{result}: {size / 1e6:.0f} MB")
     return 0

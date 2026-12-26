@@ -22,6 +22,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The desktop app, first part** (ADR-0195, [docs/APP.md](docs/APP.md)): `prohori-desktop` shows Prohori in a window. Drop a log file on it and read what is suspicious; the reports are kept in your documents. It can tell you about new
   versions, if you want that. New extra `app`.
+- **The app acts, if you say so** (ADR-0198): answer Prohori's questions, take back what it did, let it make a fix, and choose the level of protection, each after a page that says what will happen and what can go wrong.
+- **Everything else in the app, too** (ADR-0202): 65 tools for checking, protecting, AI agents, explanations, messages and several PCs, each a question in everyday words. A test keeps every command in the app, or says why it is not.
+- **The app has a window of its own on every system** and needs no browser: the Linux build carries Qt's web view, and the installer for Windows offers to get Edge WebView2 where it is missing.
+- **Turn on protection** (ADR-0201): the installer for Windows brings the background service along, and one button in the app switches it on, pauses it or takes it off again, and sets up Sysmon.
+- **Prohori in VS Code** (ADR-0206, [docs/EXTENSIONS.md](docs/EXTENSIONS.md)): open a log, click the shield, and what looks like an attack is marked and explained; point at an address and read what is known about it. It runs Prohori on your PC and sends nothing.
+- **Ready for winget, Scoop and Homebrew** (ADR-0205, [docs/APP.md](docs/APP.md#with-a-package-manager)): one command installs the app and `prohori`, from the first release that has installers.
+- **A service without its rules does not start any more.** Before, a damaged installation ran, found nothing and looked healthy.
+- **Update protection** (ADR-0204): the app says when the service is older than itself and replaces it with one button, or with `prohori service update`; a new version that does not answer is taken back. On its first start the app asks once whether
+  to tell you about new versions.
+- **Help in the pages and the app:** what to do when you think you were hacked, step by step, in English and Bangla; a look at the PC for signs of an attack with one button; "Undo everything"; the last seven days in short; and the words of the pages
+  explained.
+- **Your files and AI agents in the app** (ADR-0199): put back what an agent deleted, let Prohori change a risky setting, and take back a whole session, each after a list of what will happen.
+- **The app's home page says how the PC stands,** closes the doors to the network with one button, and can warn when a bank or crypto address you copied is exchanged by another program (ADR-0200, Windows, off until switched on).
 - **Programs that need no Python** (ADR-0196): the app, `prohori` and `prohori-shell` are built for Windows, Macs and Linux, and every build is tried on its own system.
 - **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it-with-v200)): one for Windows that needs no administrator, a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
 

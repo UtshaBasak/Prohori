@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Install and remove Prohori with winget, Scoop and Homebrew, from the files just built.
+
+The files come from a server on this machine, since nothing is released yet. It changes the computer
+it runs on, so it runs on GitHub's throw-away machines only.
+
+    python scripts/try_managers.py 2.0.0 packed
+"""
+
+import argparse
+import functools
+import http.server
+import os
+import platform
+import shutil
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.package_managers import write
+from scripts.try_installer import call, check, gone
+
+
+def serve(folder: Path) -> str:
+    """Hand out the files of ``folder`` on this machine only; the address."""
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_port}"
+
+
+def answers(cli: Path | str, version: str) -> None:
+    said = call(cli, "--version")
+    check(said.strip() == f"prohori {version}", said)
+
+
+def with_winget(version: str, files: Path, made: Path) -> None:
+    folder = made / "winget" / version
+    quiet = ("--disable-interactivity",)
+    call("winget", "--version")
+    call("winget", "validate", "--manifest", folder, *quiet)
+    call("winget", "settings", "--enable", "LocalManifestFiles")
+    agreed = ("--accept-package-agreements", "--accept-source-agreements")
+    call("winget", "install", "--manifest", folder, "--silent", *agreed, *quiet)
+    place = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Prohori"
+    answers(place / "prohori.exe", version)
+    call("winget", "uninstall", "--manifest", folder, "--silent", *quiet)
+    gone(place)
+
+
+def with_scoop(version: str, files: Path, made: Path) -> None:
+    # Scoop is a set of PowerShell scripts; the workflow has installed it.
+    root = Path(os.environ.get("SCOOP") or Path.home() / "scoop")
+    scoop = root / "shims" / "scoop.cmd"
+    call(scoop, "install", made / "bucket" / "prohori.json")
+    answers(root / "shims" / "prohori.exe", version)
+    menu = Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/Scoop Apps")
+    check((menu / "Prohori.lnk").is_file(), "the app is in the Start menu")
+    call(scoop, "uninstall", "prohori")
+    gone(root / "apps" / "prohori")
+
+
+def with_homebrew(version: str, files: Path, made: Path) -> None:
+    call("brew", "tap-new", "--no-git", "prohori/try")
+    tap = Path(call("brew", "--repository", "prohori/try").strip())
+    there = tap / "Casks" / "prohori.rb"
+    there.parent.mkdir(exist_ok=True)
+    name = "prohori/try/prohori"
+    # First as it will be released: is it written as Homebrew wants it?
+    (released,) = write(version, files, made / "released")
+    shutil.copy(released, there)
+    call("brew", "trust", "--cask", name)
+    call("brew", "style", there)
+    call("brew", "audit", "--cask", "--no-signing", name)
+    shutil.copy(made / "Casks" / "prohori.rb", there)
+    call("brew", "install", "--cask", name)
+    prefix = Path(call("brew", "--prefix").strip())
+    answers(prefix / "bin" / "prohori", version)
+    app = Path("/Applications/Prohori.app")
+    check(app.is_dir(), "the app is in Applications")
+    call("brew", "uninstall", "--cask", name)
+    gone(app)
+    call("brew", "untap", "prohori/try")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("version")
+    parser.add_argument("packed", type=Path)
+    args = parser.parse_args(argv)
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print("this installs and removes programs; it runs on GitHub only", file=sys.stderr)
+        return 2
+    files = args.packed.absolute()
+    made = Path(tempfile.mkdtemp())
+    write(args.version, files, made, serve(files))
+    if platform.system() == "Windows":
+        with_winget(args.version, files, made)
+        with_scoop(args.version, files, made)
+    else:
+        with_homebrew(args.version, files, made)
+    print("installed and removed with the package managers")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

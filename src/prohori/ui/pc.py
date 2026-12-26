@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from prohori.endpoint import tally
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import STATUS_LABELS, Result, Status, attention_order
 from prohori.endpoint.policy.model import Action
@@ -24,7 +25,9 @@ from prohori.reports import clean
 from prohori.ui.plain import Told
 
 #: The commands of the service that only answer.
-READS = frozenset({"status", "stories", "actions", "proposals", "checkup"})
+READS = frozenset(
+    {"status", "stories", "actions", "proposals", "checkup", "summary", "vault", "checkup_fixes"}
+)
 MAX_ROWS = 200
 
 MODES = {
@@ -83,7 +86,7 @@ class ThisPc:
     audit_dir: Path
     _verifying: threading.Lock = field(default_factory=threading.Lock)
 
-    def ask(self, command: str, **args: str | bool) -> Any:  # noqa: ANN401 - JSON values
+    def ask(self, command: str, **args: str | bool | int) -> Any:  # noqa: ANN401 - JSON values
         """The answer to one of :data:`READS`.
 
         Raises:
@@ -129,10 +132,32 @@ class ThisPc:
             "mode": MODES.get(mode, mode),
             "level": clean(status.get("level"), 20) if status.get("level") else "",
             "since": _time(status.get("started")),
+            "runs_version": clean(status.get("version"), 20) if status.get("version") else "",
             "in_effect": int(status.get("in_effect") or 0),
             "waiting": waiting,
             "problems": _problems(status),
+            "week": self.week(),
             "blind": _strings((status.get("sensors") or {}).get("gaps")),
+        }
+
+    def week(self) -> list[str]:
+        """The last seven days in a few sentences, as the service tells them once a week."""
+        return [clean(line) for line in tally.lines(dict(self.ask("summary", days=7)))]
+
+    def fixes(self) -> list[dict[str, str]]:
+        """The fixes of the checkup that Prohori made and that hold."""
+        rows = dict(self.ask("checkup_fixes")).get("in_effect") or []
+        return [{"id": clean(r.get("fix"), 60), "time": _time(r.get("time"))} for r in rows]
+
+    def vault(self) -> dict[str, Any]:
+        """When the service last copied the user's folders, and how that went."""
+        found = dict(self.ask("vault"))
+        return {
+            "folders": int(found.get("folders") or 0),
+            "last": clean(found.get("id"), 60) if found.get("id") else "",
+            "files": int(found.get("files") or 0),
+            "error": clean(found.get("error"), 200) if found.get("error") else "",
+            "changed": bool(found.get("mass_change")),
         }
 
     def stories(self) -> list[dict[str, Any]]:
@@ -225,6 +250,7 @@ def _problems(status: dict[str, Any]) -> list[str]:
 def _check(result: Result) -> dict[str, str]:
     sign, style = CHECK_MARKS.get(result.status, ("?", "sev-unknown"))
     return {
+        "id": result.id,
         "title": clean(result.title),
         "sign": sign,
         "style": style,
