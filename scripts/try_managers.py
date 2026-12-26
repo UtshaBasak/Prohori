@@ -53,6 +53,20 @@ def fetch_by_itself() -> None:
         (place / "settings.json").write_text(text, encoding="utf-8")
 
 
+def what_it_waits_for() -> None:
+    """The windows that are open, and the end of winget's own log."""
+    show = "Get-Process | Where-Object MainWindowTitle | Format-Table Id, Name, MainWindowTitle"
+    print(call("powershell", "-NoProfile", "-Command", show))
+    print(call("tasklist", "/FO", "CSV", "/NH")[-3000:])
+    own = Path(os.environ["LOCALAPPDATA"])
+    logs = [
+        *own.glob("Packages/Microsoft.DesktopAppInstaller_*/LocalState/DiagOutputDir/*.log"),
+        *Path(tempfile.gettempdir()).glob("WinGet/defaultState/*.log"),
+    ]
+    for log in sorted(logs, key=lambda p: p.stat().st_mtime)[-2:]:
+        print(f"== {log.name}\n{log.read_text(encoding='utf-8', errors='replace')[-5000:]}")
+
+
 def with_winget(version: str, files: Path, made: Path) -> None:
     folder = made / "winget" / version
     fetch_by_itself()
@@ -62,7 +76,16 @@ def with_winget(version: str, files: Path, made: Path) -> None:
     call("winget", "validate", "--manifest", folder, *quiet, codes=(0, VALID_WITH_WARNINGS))
     call("winget", "settings", "--enable", "LocalManifestFiles")
     agreed = ("--accept-package-agreements", "--accept-source-agreements")
-    call("winget", "install", "--manifest", folder, "--silent", *agreed, *quiet)
+    # Windows asks before it opens a file from an unknown server, in a window nobody sees here. From
+    # winget's own source, which it trusts, it does not ask.
+    os.environ["SEE_MASK_NOZONECHECKS"] = "1"
+    try:
+        call(
+            "winget", "install", "--manifest", folder, "--silent", *agreed, *quiet, "--verbose-logs"
+        )
+    except SystemExit:
+        what_it_waits_for()
+        raise
     place = APP
     answers(place / "prohori.exe", version)
     call("winget", "uninstall", "--manifest", folder, "--silent", *quiet)
