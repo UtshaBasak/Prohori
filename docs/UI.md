@@ -57,6 +57,41 @@ Reports you save hold account names and addresses as they were logged. To share 
 [threat model](THREAT_MODEL.md#the-pages-in-the-browser-boundary-10) and in
 [ADR-0191](DECISIONS.md#adr-0191-pages-in-the-browser-for-reading-only-step-97).
 
+## Connecting a browser extension
+
+The page **Connect** is for Prohori's browser extension, which comes later, and for programs of your own. Press
+**Show a code**, type the six digits into the extension, and the page says "Connected". The code works once, for five
+minutes; after five wrong tries it is withdrawn.
+
+What is connected can look up addresses and read the incidents they are part of. It can change nothing, and it only
+works while `prohori ui` runs. `prohori ui --forget-browsers` ends every connection.
+
+## The lookup API
+
+For programs on the same PC. Each request needs `Authorization: Bearer TOKEN`; `prohori ui --show-token` prints
+yours.
+
+| Address | Answer |
+| --------- | -------- |
+| `GET /api/v1/status` | The version, and whether lookups may use the network |
+| `GET /api/v1/enrich/{ip}` | What `prohori enrich` knows about the address |
+| `GET /api/v1/incidents?ip=` | The incidents the address is part of, the most serious 20, each in everyday words |
+| `POST /api/v1/pair` | `{"code": "123456"}` as JSON gives `{"token": "..."}` |
+
+```bash
+curl -H "Authorization: Bearer $(prohori ui --show-token)" http://127.0.0.1:8737/api/v1/enrich/203.0.113.7
+```
+
+- **Offline unless you say so.** Lookups use the files on your PC. Only `prohori ui --online` lets them ask your
+  configured providers, and private and reserved addresses are never sent, as with `prohori enrich`.
+- **No website is answered.** An extension is answered only under the origin it was connected with. Every other
+  origin gets no permission to read, with or without a token.
+- **Other computers are never answered,** also with `--host`.
+- Errors are `{"error": "..."}`: 400 not an address, 401 no valid token, 403 not from there, 503 cannot be read now.
+
+Your token and the hashes of the others are in `ui.json` in Prohori's settings folder (`%LOCALAPPDATA%\prohori`, or
+`~/.config/prohori`), readable by you only.
+
 ## Limits
 
 - One source at a time; there are no accounts and no comments.

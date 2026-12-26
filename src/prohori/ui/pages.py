@@ -9,13 +9,13 @@ import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
 from jinja2 import ChoiceLoader, Environment, PackageLoader, StrictUndefined
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from prohori.incidents.runbooks import load_guidance
@@ -23,15 +23,19 @@ from prohori.reports import ReportFormat, build_view, clean, make_report_bytes
 from prohori.reports.pdf import MissingPdfExtraError
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
 from prohori.schema import DetectorKind, Incident, Severity
-from prohori.ui.access import Access, Guarded, Refusal
+from prohori.ui.access import API_PATH, Access, Guarded, Refusal, same
+from prohori.ui.api import Api
 from prohori.ui.data import AlertHit, Found, Source, SourceError, Wanted
+from prohori.ui.lookup import Lookups
 from prohori.ui.plain import MARKS, tell
+from prohori.ui.tokens import Pairing, TokenError, TokenFile
 from prohori.version import __version__
 
 T = TypeVar("T")
 PAGE_SIZE = 50
 MAX_PAGE = 100_000
 MAX_SEARCH = 200
+MAX_FORM = 1024
 LATEST = 5
 #: Said instead of the report's own sentence: a folder may have been written with ``--redact``.
 AS_STORED = "Shown as it was stored. If you redacted it when it was made, it is redacted here too."
@@ -40,6 +44,7 @@ MENU = (
     ("/incidents", "Incidents"),
     ("/alerts", "Alerts"),
     ("/rules", "Rules"),
+    ("/connect", "Connect"),
 )
 MEDIA = {
     ReportFormat.HTML: "text/html",
@@ -54,8 +59,10 @@ ERRORS = {
         "Prohori shows its pages only to the browser it opened. Look at the window where "
         "prohori ui runs and open the link there, or start prohori ui again.",
     ),
+    403: ("Not possible from there", "Open the page of Prohori again and use its own button."),
     404: ("Not found", "There is nothing here. It may have been removed since the list was made."),
     405: ("Not possible", "These pages only show things; nothing can be changed here."),
+    413: ("Too long", "More was sent than Prohori reads here."),
     421: (
         "Wrong address",
         "Prohori was asked under a name that is not its own. Use the address prohori ui printed.",
@@ -174,9 +181,11 @@ def _pager(path: str, wanted: Wanted, page: int, total: int) -> dict[str, Any]:
 class Pages:
     """The pages over one source."""
 
-    def __init__(self, source: Source, access: Access) -> None:
+    def __init__(self, source: Source, access: Access, tokens: TokenFile) -> None:
         self.source = source
         self.access = access
+        self.tokens = tokens
+        self.pairing = Pairing()
         self.rules = Rules()
         self.templates = environment()
 
@@ -189,7 +198,8 @@ class Pages:
             menu=MENU,
             here=request.url.path if request is not None else "",
             version=__version__,
-            source=clean(self.source.name, 120),
+            # whoever is not let in is not told what there would be
+            source=clean(self.source.name, 120) if request is not None else "",
             severities=[(s.value, MARKS[s]) for s in reversed(Severity)],
             **view,
         )
@@ -316,6 +326,35 @@ class Pages:
             actions=[clean(a) for a in guidance.actions],
         )
 
+    # ------------------------------------------------------------------ connecting a browser
+
+    def connect(self, request: Request) -> Response:
+        code, seconds, outcome = self.pairing.shown()
+        return self.show(
+            "connect.html.j2",
+            request,
+            digits=f"{code[:3]} {code[3:]}" if code else "",
+            minutes=max(1, round(seconds / 60)),
+            outcome=outcome,
+            proof=self.access.form_proof(),
+            connected=[
+                {"kind": b.kind, "since": clean(b.since, 40)} for b in self.tokens.connected()
+            ],
+        )
+
+    async def new_code(self, request: Request) -> Response:
+        """The one form that makes something: a code, for five minutes."""
+        body = b""
+        async for part in request.stream():
+            body += part
+            if len(body) > MAX_FORM:
+                raise HTTPException(413)
+        proof = parse_qs(body.decode("ascii", "replace")).get("proof", [""])[0]
+        if not same(proof, self.access.form_proof()):
+            raise HTTPException(403)
+        self.pairing.new()
+        return RedirectResponse("/connect", status_code=303)
+
     # ------------------------------------------------------------------ the way in, style, errors
 
     def way_in(self, request: Request) -> Response:
@@ -334,7 +373,7 @@ class Pages:
 
     def on_http_error(self, request: Request, error: Exception) -> Response:
         status = error.status_code if isinstance(error, HTTPException) else 500
-        response = self.problem(status, request)
+        response = self._failed(status, request)
         if isinstance(error, HTTPException) and error.headers:
             response.headers.update(error.headers)
         return response
@@ -343,7 +382,13 @@ class Pages:
         return self.problem(503, request, clean(error))
 
     def on_crash(self, request: Request, _error: Exception) -> Response:
-        return self.problem(500, request)
+        return self._failed(500, request)
+
+    def _failed(self, status: int, request: Request) -> Response:
+        """An error page, or for a program the same in short."""
+        if request.url.path.startswith(API_PATH):
+            return JSONResponse({"error": ERRORS.get(status, ERRORS[500])[0]}, status)
+        return self.problem(status, request)
 
     def routes(self) -> list[Route]:
         places: Mapping[str, Callable[[Request], Response]] = {
@@ -354,21 +399,25 @@ class Pages:
             "/alerts": self.alerts,
             "/rules": self.rule_list,
             "/rules/{id}": self.rule,
+            "/connect": self.connect,
             "/open": self.way_in,
             "/static/ui.css": self.style,
             "/static/icon.svg": self.icon,
         }
-        return [Route(path, handler, methods=["GET"]) for path, handler in places.items()]
+        pages = [Route(path, handler, methods=["GET"]) for path, handler in places.items()]
+        return [Route("/connect", self.new_code, methods=["POST"]), *pages]
 
 
-def build_app(source: Source, access: Access) -> Guarded:
+def build_app(source: Source, access: Access, lookups: Lookups, tokens: TokenFile) -> Guarded:
     """The whole application, ready for a server."""
-    pages = Pages(source, access)
+    pages = Pages(source, access, tokens)
+    api = Api(source, lookups, tokens, pages.pairing)
     app = Starlette(
-        routes=pages.routes(),
+        routes=[*api.routes(), *pages.routes()],
         exception_handlers={
             HTTPException: pages.on_http_error,
             SourceError: pages.on_source_error,
+            TokenError: pages.on_source_error,
             Exception: pages.on_crash,
         },
     )

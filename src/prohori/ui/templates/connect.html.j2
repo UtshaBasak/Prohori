@@ -1,0 +1,37 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}{{ "Connected" if outcome == "used" else "Connect your browser" }}{% endblock %}
+{% block head %}{% if digits %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block content %}
+<h1>Connect your browser</h1>
+<p class="lead">Lets Prohori's browser extension on this PC ask what Prohori knows about an address.</p>
+<div role="status">
+{% if digits %}
+<p>Type this code into the extension. It works once, for about {{ minutes }} more {{ "minute" if minutes == 1 else "minutes" }}. This page notices by itself when it was used.</p>
+<p class="code"><strong>{{ digits }}</strong></p>
+{% elif outcome == "used" %}
+<p class="empty"><strong>Connected.</strong> You can close this page.</p>
+{% elif outcome == "guessed" %}
+<p class="note">A wrong code was tried five times, so the code was withdrawn. If that was not you, a program on this PC is guessing.</p>
+{% endif %}
+</div>
+{% if not digits %}
+<form method="post" action="/connect">
+<input type="hidden" name="proof" value="{{ proof }}">
+<p><button type="submit">Show a code</button></p>
+</form>
+{% endif %}
+<h2>What is connected</h2>
+{% if connected %}
+<ul>
+{% for browser in connected %}
+<li>{{ browser.kind }}, since {{ browser.since }}</li>
+{% endfor %}
+</ul>
+<p class="muted">To end all of these, run <code>prohori ui --forget-browsers</code>.</p>
+{% else %}
+<p>Nothing yet.</p>
+{% endif %}
+<p class="muted">What is connected can look up addresses and read the incidents they are part of. It can change nothing.</p>
+{% endblock %}

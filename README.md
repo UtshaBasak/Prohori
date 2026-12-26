@@ -1048,7 +1048,7 @@ How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORM
 ## Privacy and safety
 
 - **Offline by default.** The log commands send nothing unless you ask: `enrich` without
-  `--offline`, or `--online` on `incidents`, `triage` and the `pipeline` commands, with your API
+  `--offline`, or `--online` on `incidents`, `triage`, `ui` and the `pipeline` commands, with your API
   keys. These also use the network, each only when you run or set it up: `intel update`,
   `pkg update`, `pkg check --online`, `outdated --update`, `password check --online`, sending
   notifications (`notify`, `--notify`, the service's `notify.env`), the guard's

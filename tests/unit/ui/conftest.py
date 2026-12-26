@@ -11,12 +11,15 @@ from typing import Any
 import httpx
 import pytest
 
+from prohori.enrich import EnrichSettings, build_enricher
 from prohori.pipeline.sink import DuckDBSink, _alert_row, _incident_row
 from prohori.pipeline.transport import MemoryTransport
 from prohori.schema import Incident
 from prohori.ui.access import Access
 from prohori.ui.data import Source
+from prohori.ui.lookup import Lookups
 from prohori.ui.pages import build_app
+from prohori.ui.tokens import TokenFile
 
 PORT = 8737
 HOME = f"http://127.0.0.1:{PORT}"
@@ -26,14 +29,17 @@ SCRIPT = "<script>alert(1)</script>"
 class Browser:
     """Asks the application directly; cookies are kept as a browser keeps them."""
 
-    def __init__(self, app: Any, base: str = HOME) -> None:
+    def __init__(self, app: Any, base: str = HOME, address: str = "127.0.0.1") -> None:
+        self.address = address
         self.app = app
         self.base = base
         self.cookies = httpx.Cookies()
 
     def ask(self, method: str, path: str, **more: Any) -> httpx.Response:
         async def go() -> httpx.Response:
-            transport = httpx.ASGITransport(self.app, raise_app_exceptions=False)
+            transport = httpx.ASGITransport(
+                self.app, raise_app_exceptions=False, client=(self.address, 50000)
+            )
             async with httpx.AsyncClient(
                 transport=transport, base_url=self.base, cookies=self.cookies
             ) as client:
@@ -115,11 +121,28 @@ def access() -> Access:
 
 
 @pytest.fixture
-def let_in(access: Access) -> Callable[[Source], Browser]:
+def tokens(tmp_path: Path) -> TokenFile:
+    return TokenFile(tmp_path / "settings" / "ui.json")
+
+
+@pytest.fixture
+def make_app(access: Access, tokens: TokenFile, tmp_path: Path) -> Callable[..., Any]:
+    """The application over a source, with offline lookups and files of its own."""
+    settings = EnrichSettings(cache_path=tmp_path / "cache" / "enrich.sqlite3")
+    lookups = Lookups(lambda: build_enricher(settings, offline=True))
+
+    def make(source: Source, own: Access = access, asked: Lookups = lookups) -> Any:
+        return build_app(source, own, asked, tokens)
+
+    return make
+
+
+@pytest.fixture
+def let_in(access: Access, make_app: Callable[..., Any]) -> Callable[[Source], Browser]:
     """A browser that has the key, over a source."""
 
     def make(source: Source) -> Browser:
-        browser = Browser(build_app(source, access))
+        browser = Browser(make_app(source))
         assert browser.get(f"/open?key={access.key}").status_code == 303
         return browser
 

@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 
+from prohori.cli.exit_codes import ExitCode
 from prohori.cli.pipeline import DEFAULT_STATE
 from prohori.parsers import sanitize
 
@@ -38,17 +39,58 @@ def ui_command(
     open_it: Annotated[
         bool, typer.Option("--open/--no-open", help="Open the browser, or only print the link.")
     ] = True,
+    online: Annotated[
+        bool,
+        typer.Option(
+            "--online",
+            help="Let connected programs look up public addresses with your configured providers "
+            "(default: offline, no network).",
+        ),
+    ] = False,
+    env_file: Annotated[
+        Path, typer.Option(help="Lookup settings file read under the environment variables.")
+    ] = Path(".env"),
+    show_token: Annotated[
+        bool,
+        typer.Option("--show-token", help="Print the token of the lookup API and end."),
+    ] = False,
+    forget: Annotated[
+        bool,
+        typer.Option(
+            "--forget-browsers", help="End every connection and make a new token, then end."
+        ),
+    ] = False,
 ) -> None:
     """Read incidents, alerts and rules in your browser. Nothing can be changed there.
 
     The pages answer on this PC only, and only to a browser that has the printed link. They
     are there until you press Ctrl+C. Needs the ui extra.
     """
+    from prohori.enrich import ConfigError, EnrichSettings, build_enricher
     from prohori.ui import server
     from prohori.ui.access import Access, is_loopback, names_for
     from prohori.ui.data import SourceError, open_source, usual_source
+    from prohori.ui.lookup import Lookups
     from prohori.ui.pages import build_app
+    from prohori.ui.tokens import FILE_NAME, TokenError, TokenFile, config_folder
 
+    tokens = TokenFile(config_folder() / FILE_NAME)
+    try:
+        if forget:
+            number = tokens.forget()
+            typer.echo(f"Ended {number} connection(s), and made a new token.")
+        if show_token:
+            typer.echo(tokens.token())
+    except TokenError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(ExitCode.USAGE) from None
+    if forget or show_token:
+        return
+    try:
+        settings = EnrichSettings.load(env_file=env_file)
+    except ConfigError as error:
+        raise typer.BadParameter(str(error)) from None
+    lookups = Lookups(lambda: build_enricher(settings, offline=not online), online=online)
     try:
         data = open_source(source) if source is not None else usual_source(USUAL)
     except SourceError as error:
@@ -59,7 +101,7 @@ def ui_command(
         raise typer.BadParameter(sanitize(str(error)), param_hint="--port") from None
     names, any_address = names_for(host, [server.own_name()])
     access = Access(listener.getsockname()[1], names, any_address)
-    app = build_app(data, access)
+    app = build_app(data, access, lookups, tokens)
     address = server.address_of(listener, host)
     if not is_loopback(host):
         typer.echo(
@@ -70,4 +112,7 @@ def ui_command(
     opened = open_it and server.open_browser(server.link(address, access.ticket()))
     where = "Prohori is open in your browser; the link is" if opened else "Open this link:"
     typer.echo(f"{where} {server.link(address, access.key)} (Ctrl+C here stops it)")
-    server.serve(app, listener)
+    try:
+        server.serve(app, listener)
+    finally:
+        lookups.close()

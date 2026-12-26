@@ -21,7 +21,16 @@ LetIn = Callable[[Source], Browser]
 __all__ = ["hostile"]  # a fixture
 
 ID = "INC-0000000000000001"
-PATHS = ("/", "/incidents", f"/incidents/{ID}", "/alerts", "/rules", "/rules/PRH-AUTH-001", "/no")
+PATHS = (
+    "/",
+    "/incidents",
+    f"/incidents/{ID}",
+    "/alerts",
+    "/rules",
+    "/rules/PRH-AUTH-001",
+    "/connect",
+    "/no",
+)
 
 
 @pytest.fixture
@@ -176,7 +185,7 @@ class Page(HTMLParser):
             self.ids.append(str(given["id"]))
         if tag == "label":
             self.labels.append(str(given.get("for")))
-        if tag in ("input", "select"):
+        if tag in ("input", "select") and given.get("type") != "hidden":
             self.fields.append(str(given.get("id")))
         if tag == "th" and "scope" not in given:
             self.problems.append("a heading of a table without scope")

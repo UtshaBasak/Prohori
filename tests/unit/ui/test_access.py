@@ -3,20 +3,30 @@
 """Who gets a page, and what every answer carries (ADR-0191)."""
 
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
 from prohori.ui.access import HEADERS, Access, host_name, names_for
 from prohori.ui.data import EmptySource, Source
-from prohori.ui.pages import build_app
 from tests.unit.ui.conftest import PORT, Browser
 
 LetIn = Callable[[Source], Browser]
+MakeApp = Callable[..., Any]
 
 
-def test_nothing_without_the_key(access: Access) -> None:
-    browser = Browser(build_app(EmptySource(), access))
-    for path in ("/", "/incidents", "/alerts", "/rules", "/nothing", "/static/", "/open/x"):
+def test_nothing_without_the_key(make_app: MakeApp) -> None:
+    browser = Browser(make_app(EmptySource()))
+    for path in (
+        "/",
+        "/incidents",
+        "/alerts",
+        "/rules",
+        "/nothing",
+        "/static/",
+        "/open/x",
+        "/connect",
+    ):
         answer = browser.get(path)
         assert answer.status_code == 401, path
         assert "needs its key" in answer.text
@@ -24,15 +34,15 @@ def test_nothing_without_the_key(access: Access) -> None:
 
 
 @pytest.mark.parametrize("key", ["", "x", "é", "\x00", "a" * 5000])
-def test_a_wrong_key_opens_nothing(access: Access, key: str) -> None:
-    browser = Browser(build_app(EmptySource(), access))
+def test_a_wrong_key_opens_nothing(make_app: MakeApp, key: str) -> None:
+    browser = Browser(make_app(EmptySource()))
     answer = browser.get("/open", params={"key": key})
     assert answer.status_code == 401
     assert "set-cookie" not in answer.headers
 
 
-def test_the_key_becomes_a_cookie_no_website_can_use(access: Access) -> None:
-    browser = Browser(build_app(EmptySource(), access))
+def test_the_key_becomes_a_cookie_no_website_can_use(access: Access, make_app: MakeApp) -> None:
+    browser = Browser(make_app(EmptySource()))
     answer = browser.get("/open", params={"key": access.key})
     assert (answer.status_code, answer.headers["location"]) == (303, "/")
     cookie = answer.headers["set-cookie"]
@@ -43,17 +53,17 @@ def test_the_key_becomes_a_cookie_no_website_can_use(access: Access) -> None:
     assert browser.get("/").status_code == 200
 
 
-def test_a_ticket_works_once(access: Access) -> None:
+def test_a_ticket_works_once(access: Access, make_app: MakeApp) -> None:
     ticket = access.ticket()
-    app = build_app(EmptySource(), access)
+    app = make_app(EmptySource())
     assert Browser(app).get("/open", params={"key": ticket}).status_code == 303
     assert Browser(app).get("/open", params={"key": ticket}).status_code == 401
     assert not access.admits("")
 
 
-def test_the_cookie_of_another_run_is_nothing(let_in: LetIn) -> None:
+def test_the_cookie_of_another_run_is_nothing(let_in: LetIn, make_app: MakeApp) -> None:
     browser = let_in(EmptySource())
-    other = Browser(build_app(EmptySource(), Access(PORT)))
+    other = Browser(make_app(EmptySource(), Access(PORT)))
     other.cookies = browser.cookies
     assert other.get("/").status_code == 401
 
