@@ -4,7 +4,27 @@
 {% import "parts.html.j2" as parts %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<h1>Check a log file</h1>
+{% if state.watched and not state.things and not state.weak %}
+<h1>This PC is watched, and nothing needs you</h1>
+{% elif state.watched %}
+<h1>{{ state.things + state.weak }} {{ "thing needs" if state.things + state.weak == 1 else "things need" }} your attention</h1>
+{% else %}
+<h1>This PC is not watched by Prohori</h1>
+{% endif %}
+{% if swap %}
+<p role="alert" class="note"><strong>A copied address was exchanged.</strong> The {{ swap.kind }} address you copied was <code>{{ swap.before }}</code>, and a moment later{% if swap.program %} {{ swap.program }} put{% else %} there was{% endif %} <code>{{ swap.after }}</code>. Do not pay to it. <a href="/help">Get help</a>.</p>
+{% endif %}
+{% if state.watched %}
+<ul class="cards">
+<li><a href="/pc"><strong>{{ state.waiting }}</strong><span>{{ "question waits" if state.waiting == 1 else "questions wait" }} for you</span></a></li>
+<li><a href="/pc/checkup"><strong>{{ state.weak }}</strong><span>{{ "protection of the PC needs" if state.weak == 1 else "protections of the PC need" }} attention</span></a></li>
+<li><a href="/pc/actions"><strong>{{ state.in_effect }}</strong><span>{{ "action" if state.in_effect == 1 else "actions" }} of Prohori in effect</span></a></li>
+<li><a href="/pc/stories"><strong class="big">What happened</strong><span class="muted">{{ state.mode }}</span></a></li>
+</ul>
+{% else %}
+<p>{{ state.problem or "You can check log files here all the same." }} <a href="/pc">How to have it watched</a>.</p>
+{% endif %}
+<h2>Check a log file</h2>
 <p class="lead">Prohori reads it on this PC, sends nothing anywhere, and tells you what is suspicious in it.</p>
 {% if newer %}
 <p class="note">Version {{ newer }} is there: <a href="{{ update_page }}" target="_blank" rel="noreferrer">look at it and download it</a>.</p>
