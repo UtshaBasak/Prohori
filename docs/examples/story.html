@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-+VG7TfEg66hJ88GK8GSBukiETWvudI5QZ3cWkY31OMo='; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="prohori 1.11.0">
+<title>Story story-1</title>
+<style>
+:root { --fg: #1d232b; --muted: #5b6573; --bg: #ffffff; --panel: #f5f7fa; --line: #d8dde4;
+  --low: #3b7a57; --medium: #a66a00; --high: #c2410c; --critical: #b91c1c; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #e6e9ee; --muted: #a2abb8; --bg: #14181d; --panel: #1d232b; --line: #2f3742; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 32px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1rem; margin: 18px 0 6px; }
+code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em;
+  overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere; }
+th { background: var(--panel); font-weight: 600; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); margin: 8px 0 0; }
+.badge { display: inline-block; padding: 1px 10px; border-radius: 999px; color: #fff; font-weight: 600; }
+.sev-low { background: var(--low); } .sev-medium { background: var(--medium); }
+.sev-high { background: var(--high); } .sev-critical { background: var(--critical); }
+.summary { background: var(--panel); border-left: 4px solid var(--line); padding: 12px 16px; }
+.kind-alert td { font-weight: 600; }
+.muted { color: var(--muted); }
+.table-wrap { overflow-x: auto; }
+
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>What happened on this PC</h1>
+<p>Began 2026-10-24 08:00:40 UTC with <code>C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE</code>, started by <code>C:\Windows\explorer.exe</code>.</p>
+<div class="meta">
+<span><code>story-1</code></span>
+<span>high</span>
+<span>Signs: unusual start</span>
+</div>
+</header>
+
+<h2>Alerts</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th scope="col">Time</th><th scope="col">Severity</th><th scope="col">What</th></tr></thead>
+<tbody>
+<tr><td class="mono">2026-10-24 08:00:43</td><td>high</td><td>PRH-PROC-001: PowerShell started with an encoded command<br><code>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</code></td></tr>
+<tr><td class="mono">2026-10-24 08:00:43</td><td>high</td><td>PRH-PROC-002: An Office application or browser started a shell<br><code>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</code></td></tr>
+<tr><td class="mono">2026-10-24 08:00:43</td><td>high</td><td>PRH-EXEC-006: PowerShell started hidden with an encoded command, or to run code from the internet<br><code>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Programs that ran (2)</h2>
+<ul>
+<li class="mono">C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE</li>
+<li class="mono">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</li>
+</ul>
+
+<h2>Files written or deleted (1)</h2>
+<ul>
+<li class="mono">~\AppData\Roaming\helper\helper.exe</li>
+</ul>
+
+<h2>Settings changed (registry) (1)</h2>
+<ul>
+<li class="mono">HKCU\Software\Microsoft\Windows\CurrentVersion\Run\helper</li>
+</ul>
+
+<h2>Connections (1)</h2>
+<ul>
+<li class="mono">203.0.113.50:443</li>
+</ul>
+
+<h2>Devices plugged in shortly before or meanwhile (1)</h2>
+<ul>
+<li class="mono">storage &#34;Holiday photos&#34;</li>
+</ul>
+
+<h2>What Prohori did</h2>
+<ul>
+<li>2026-10-24 08:00:43: suspend_process, powershell.exe (pid 1004) (active)</li>
+</ul>
+
+<h2>About this report</h2>
+<ul>
+<li>Times are in UTC.</li>
+<li>Alerts are signs, not proof. A tool for administrators or an installer can look the same.</li>
+<li>Listed is what Windows&#39; logs and Sysmon reported. Files that were only read are not.</li>
+<li>Account names and the passwords and keys Prohori recognised are replaced. Program names, folders and addresses are shown as they were: read it before you share it.</li>
+<li>Exported 2026-10-24 08:00 UTC by prohori 1.11.0.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -9,12 +9,15 @@ An alert that names no process joins the story that wrote the file it names.
 A tree ends at the programs that start everything (:data:`STARTERS`): what the user opens from the
 desktop is not one story because the desktop opened it.
 
+A device names no process, so one that was plugged in shortly before or during a story is listed
+with it: a stick or a false keyboard is where many attacks on a home PC begin. It may be chance.
+
 A story lists what its processes did as far as the sensors report it, also before the first alert
 and after it. It decides nothing and changes nothing on the PC.
 """
 
 import ntpath
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -37,6 +40,9 @@ MAX_ALERTS = 100
 MAX_LISTED = 40
 MAX_COUNTED = 2000
 MAX_TEXT = 200
+#: A device plugged in this close to a story's start or one of its alerts is listed with it.
+NEAR = timedelta(minutes=2)
+MAX_DEVICES = 50
 #: Which process an event was about is kept for the last events: an alert follows at once.
 MAX_EVENTS = 5000
 #: How often a story that goes on is written to the audit log without a new alert.
@@ -108,6 +114,7 @@ SIGNS = {
     "PRH-WIN-027": "takes orders",
     "PRH-WIN-028": "unusual start",
 }
+_PLUGGED_IN = {"device.connected", "prohori.device.new", "prohori.device.keyboard"}
 _WRITTEN = {"file.created", "file.modified", "file.deleted"}
 _RANK = {severity: rank for rank, severity in enumerate(Severity)}
 _MEDIUM = _RANK[Severity.MEDIUM]
@@ -128,7 +135,7 @@ def is_starter(executable: str | None) -> bool:
 class Touched:
     """What was touched, by kind, in the order it was seen; each thing once."""
 
-    KINDS = ("programs", "files", "registry", "connections")
+    KINDS = ("programs", "files", "registry", "connections", "devices")
 
     def __init__(self) -> None:
         self.seen: dict[str, dict[str, None]] = {kind: {} for kind in self.KINDS}
@@ -267,6 +274,8 @@ class Stories:
         self.stories: OrderedDict[str, Story] = OrderedDict()
         self._processes: OrderedDict[int, _Process] = OrderedDict()
         self._events: OrderedDict[str, _Process] = OrderedDict()
+        #: Devices that were plugged in lately: when, and what they call themselves.
+        self._devices: deque[tuple[datetime, str]] = deque(maxlen=MAX_DEVICES)
         #: The first process of a tree -> its story.
         self._trees: dict[tuple[int, datetime], str] = {}
         self._number = 0
@@ -339,6 +348,8 @@ class Stories:
     def observe(self, events: Iterable[Event]) -> None:
         """Note who did what. Call before the rules see the events."""
         for event in events:
+            if event.event.action in _PLUGGED_IN:
+                self._plugged_in(event)
             process = self._process_of(event)
             if process is None:
                 continue
@@ -354,6 +365,16 @@ class Stories:
                 to = event.destination
                 where = str(to.domain or to.ip or "")
                 self._touch(process, "connections", f"{where}:{to.port}" if to.port else where)
+
+    def _plugged_in(self, event: Event) -> None:
+        words = _device_words(event)
+        if any(known == words and event.timestamp - at <= NEAR for at, known in self._devices):
+            return  # two sensors told of it
+        self._devices.append((event.timestamp, words))
+        for story in self.stories.values():
+            soon = timedelta(0) <= event.timestamp - story.last_alert <= NEAR
+            if soon and story.touched.add("devices", words):
+                story.changed = True
 
     def _process_of(self, event: Event) -> _Process | None:
         info = event.process
@@ -422,6 +443,9 @@ class Stories:
             )
         if process is not None:
             story.last_process = process
+        for at, words in self._devices:
+            if story.began - NEAR <= at <= now:
+                story.touched.add("devices", words)
         story.changed = True
         self.stories.move_to_end(story.id)
         return story
@@ -535,6 +559,14 @@ class Stories:
                 data["joined"] = joined
             found.append(data)
         return found
+
+
+def _device_words(event: Event) -> str:
+    """What a device calls itself. It may lie about its name."""
+    device, extra = event.device, event.extra
+    kind = str((device.type if device else None) or extra.get("kind") or "device")
+    name = str((device.name if device else None) or extra.get("name") or extra.get("model") or "")
+    return f'{kind.replace("_", " ")} "{name}"' if name else kind.replace("_", " ")
 
 
 def _grown_event(story: Story, now: datetime) -> Event:

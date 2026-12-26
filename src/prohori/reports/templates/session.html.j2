@@ -5,13 +5,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{ style_source }}; img-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="generator" content="{{ generator }}">
 <title>Agent session {{ id }}</title>
-<style>
-{% include "style.html.j2" %}
-</style>
+<style>{{ style }}</style>
 </head>
 <body>
 <main>
@@ -51,7 +49,7 @@
 
 <h2>Hosts its commands named</h2>
 <table>
-<thead><tr><th>Host</th><th class="num">Calls</th></tr></thead>
+<thead><tr><th scope="col">Host</th><th scope="col" class="num">Calls</th></tr></thead>
 <tbody>
 {% for host in hosts %}
 <tr><td><code>{{ host.name }}</code></td><td class="num">{{ host.calls }}</td></tr>
@@ -63,7 +61,7 @@
 <h2>What happened</h2>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Time</th><th>Result</th><th>What</th></tr></thead>
+<thead><tr><th scope="col">Time</th><th scope="col">Result</th><th scope="col">What</th></tr></thead>
 <tbody>
 {% for step in steps %}
 <tr><td class="mono">{{ step.time }}</td><td>{{ step.outcome }}</td><td><code>{{ step.what }}</code>{% for note in step.notes %}<br><span class="muted">{{ note }}</span>{% endfor %}</td></tr>

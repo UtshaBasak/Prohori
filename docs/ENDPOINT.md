@@ -472,8 +472,9 @@ the real backend fail in the unit tests, and the live tests are collected only w
 A scenario is a YAML script of timed activity on `FakeOS` and the alerts and decisions it should
 lead to. The harness (`prohori.endpoint.scenario`) replays it through the built-in rules and the
 policy on the low-latency path, and reports every difference; a replay is deterministic. A
-scenario checks decisions, not actions taken; it also fails if the machine was acted on at all or
-an event was not evaluated.
+scenario with `expect.actions` also has the response engine carry the decisions out on that made-up machine, compares what was done,
+and checks that everything can be taken back. Without it the scenario checks decisions only and fails if the machine was acted on at all. An event that
+was not evaluated fails it in any case.
 [samples/endpoint/office-macro.yml](../samples/endpoint/office-macro.yml) is a worked example (and
 [suspend-and-ask.yml](../samples/endpoint/suspend-and-ask.yml) shows a hold):
 
@@ -502,7 +503,8 @@ expect:
   `process`; `explorer` and `system` are always running.
 - `policy` is a policy document; without one, the built-in policy only observes.
 - `expect.alerts` lists the rule ids in the order they are raised; `expect.decisions`, if
-  given, the outcome, actions and left-out actions for each.
+  given, the outcome, actions and left-out actions for each; `expect.actions`, if given, what was done in order: `action`, `status` (`done` unless
+  named, or `proposed`, `refused`, `failed`, `skipped`) and, if you like, a part of the `target`.
 
 ## The audit log
 
@@ -3513,12 +3515,14 @@ it, the alerts in order, what was touched, and what Prohori did.
   Otherwise all you open would be one story.
 - **Touched** are the programs, files, registry values and connections the sensors report. Without Sysmon, files, registry and most
   connections are missing. Reading a file is not listed.
+- **Devices** (from 1.12): a stick, keyboard or other device that was plugged in up to 2 minutes before the story began, or during it, is listed. It names no
+  program, so it may be chance; its name is what it calls itself.
 - **An alert that names neither a process nor such a file** stays alone, for example one about the router.
 - **The latest 50 stories are kept,** with up to 100 alerts each and 40 things of a kind listed; more are counted. They stand in the
   audit log, on this PC only.
 
 **To keep or to show:** `prohori story show story-1 -f html -o story.html` writes the story as one page without scripts or outside
-content, `-f pdf` as a PDF (step 74c, ADR-0141). Account names and the passwords and keys Prohori recognises are replaced; the rest is as
+content, `-f pdf` as a PDF (step 74c, ADR-0141); [an example](examples/story.html). Account names and the passwords and keys Prohori recognises are replaced; the rest is as
 it was, so read it before you share it. `--summary` adds a paragraph by a language model on this PC. A story is never sent to a model
 elsewhere.
 

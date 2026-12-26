@@ -5,13 +5,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{ style_source }}; img-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="generator" content="{{ appendix.rendered_with }}">
 <title>{{ id }}: {{ title }}</title>
-<style>
-{% include "style.html.j2" %}
-</style>
+<style>{{ style }}</style>
 </head>
 <body>
 <main>
@@ -42,7 +40,7 @@
 <h2>Timeline</h2>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Time</th><th>Kind</th><th>What happened</th></tr></thead>
+<thead><tr><th scope="col">Time</th><th scope="col">Kind</th><th scope="col">What happened</th></tr></thead>
 <tbody>
 {% for entry in timeline %}
 <tr class="kind-{{ entry.kind }}"><td class="mono">{{ entry.time }}</td><td>{{ entry.kind }}</td><td>{{ entry.description }}</td></tr>
@@ -57,7 +55,7 @@
 {% if indicator.enrichment %}
 <div class="table-wrap">
 <table>
-<thead><tr><th>Provider</th><th>Retrieved</th><th>Data</th></tr></thead>
+<thead><tr><th scope="col">Provider</th><th scope="col">Retrieved</th><th scope="col">Data</th></tr></thead>
 <tbody>
 {% for result in indicator.enrichment %}
 <tr><td>{{ result.provider }}</td><td class="mono">{{ result.retrieved }}</td><td>
@@ -77,7 +75,7 @@
 
 <h2>Affected entities</h2>
 <table>
-<thead><tr><th>Field</th><th>Values</th></tr></thead>
+<thead><tr><th scope="col">Field</th><th scope="col">Values</th></tr></thead>
 <tbody>
 {% for field, values in entities %}
 <tr><td><code>{{ field }}</code></td><td>{% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
@@ -98,7 +96,7 @@
 <h2>ATT&amp;CK mapping</h2>
 <p>Enterprise ATT&amp;CK v{{ attack_version }}.</p>
 <table>
-<thead><tr><th>Tactic</th><th>Techniques</th></tr></thead>
+<thead><tr><th scope="col">Tactic</th><th scope="col">Techniques</th></tr></thead>
 <tbody>
 {% for tactic in tactics %}
 <tr><td>{{ tactic.name }}</td><td>{{ tactic.techniques | join(", ") if tactic.techniques else "-" }}</td></tr>
@@ -111,12 +109,12 @@
 
 <h2>Score breakdown</h2>
 <table>
-<thead><tr><th class="num">Points</th><th>Reason</th></tr></thead>
+<thead><tr><th scope="col" class="num">Points</th><th scope="col">Reason</th></tr></thead>
 <tbody>
 {% for reason, points in score_breakdown %}
 <tr><td class="num">{{ points }}</td><td>{{ reason }}</td></tr>
 {% endfor %}
-<tr><th class="num">{{ score }}</th><th>Total</th></tr>
+<tr><td class="num"><strong>{{ score }}</strong></td><th scope="row">Total</th></tr>
 </tbody>
 </table>
 
@@ -145,7 +143,7 @@
 <h2>Appendix</h2>
 <h3>Rules fired</h3>
 <table>
-<thead><tr><th>Rule</th><th>Title</th><th class="num">Alerts</th><th>Rule file SHA-256</th></tr></thead>
+<thead><tr><th scope="col">Rule</th><th scope="col">Title</th><th scope="col" class="num">Alerts</th><th scope="col">Rule file SHA-256</th></tr></thead>
 <tbody>
 {% for rule in appendix.rules %}
 <tr><td><code>{{ rule.id }}</code></td><td>{{ rule.title }}</td><td class="num">{{ rule.alerts }}</td><td><code>{{ rule.sha256 or "-" }}</code></td></tr>
@@ -156,7 +154,7 @@
 <h3>Inputs</h3>
 {% if appendix.inputs %}
 <table>
-<thead><tr><th>File</th><th>Parser</th><th class="num">Events</th><th class="num">Bytes</th><th>SHA-256</th></tr></thead>
+<thead><tr><th scope="col">File</th><th scope="col">Parser</th><th scope="col" class="num">Events</th><th scope="col" class="num">Bytes</th><th scope="col">SHA-256</th></tr></thead>
 <tbody>
 {% for item in appendix.inputs %}
 <tr><td><code>{{ item.name }}</code></td><td>{{ item.parser }}</td><td class="num">{{ item.events }}</td><td class="num">{{ item.bytes }}</td><td><code>{{ item.sha256 }}</code></td></tr>

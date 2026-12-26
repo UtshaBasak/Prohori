@@ -117,7 +117,7 @@ Everything in an incident may come from attacker-controlled log lines or third-p
 - Every value is cleaned before it reaches a template: control characters and ANSI escape
   sequences removed, line breaks collapsed, at most 500 characters per value.
 - **HTML:** Jinja2 with autoescaping on, a Content-Security-Policy of `default-src 'none'`
-  (inline styles only), no links or resources built from data, and no JavaScript.
+  (only the page's own style sheet, by its hash), no links or resources built from data, and no JavaScript.
 - **Markdown:** every value is escaped by the template engine itself, so a template cannot forget
   one: `[`, `]`, `<`, `>`, `|`, emphasis characters and the like are backslash-escaped, bare URLs and
   `www.` are broken so they are not turned into links, and identifiers go in code spans with a

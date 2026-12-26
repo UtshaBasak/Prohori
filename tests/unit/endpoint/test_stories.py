@@ -12,11 +12,11 @@ import pytest
 
 from prohori.endpoint import stories
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
-from prohori.endpoint.os import FakeOS
+from prohori.endpoint.os import Device, FakeOS
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.service import ServiceCore
 from prohori.endpoint.stories import Stories, Story, Touched, is_starter, sign_of
-from prohori.schema import Alert, Severity
+from prohori.schema import Alert, Event, Severity
 
 EXPLORER = r"C:\Windows\explorer.exe"
 SHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -147,6 +147,40 @@ def test_an_alert_without_a_process_joins_by_the_file_it_names(rig: Rig) -> None
     assert named is rig.told[0]
     assert "WIN" in named.families
     assert rig.core.stories.alert(rig.alert("PRH-LAN-001", extra__router="192.0.2.1")) is None
+
+
+def test_devices_that_came_shortly_before_or_meanwhile_are_listed(rig: Rig) -> None:
+    def plug(name: str, number: int, kind: str = "storage") -> None:
+        rig.machine.plug_device(Device(f"USB\\{number}", kind, name))
+
+    plug("Old Drive", 1)
+    rig.feed(600)
+    plug("Photo Stick", 2)
+    rig.feed(20)
+    attack(rig)
+    plug("Odd Keyboard", 3, "keyboard")
+    rig.feed(600)
+    plug("Mouse", 4, "mouse")
+    rig.feed()
+    (story,) = rig.told
+    listed = story.as_dict()["touched"]["devices"]
+    assert listed["listed"] == ['storage "Photo Stick"', 'keyboard "Odd Keyboard"']
+    assert Story.from_dict(story.as_dict()).as_dict()["touched"]["devices"] == listed
+
+
+def test_a_device_the_service_found_by_itself_counts_once(rig: Rig) -> None:
+    rig.machine.plug_device(Device("USB\\2", "storage", "Photo Stick"))
+    rig.feed()
+    found = {
+        "timestamp": rig.machine.now(),
+        "log_source": "prohori-devices",
+        "event": {"action": "prohori.device.new", "category": "device", "outcome": "success"},
+        "extra": {"kind": "storage", "name": "Photo Stick"},
+        "raw": "new",
+    }
+    rig.core.feed([Event.model_validate(found)])
+    attack(rig)
+    assert rig.told[0].touched.as_dict()["devices"]["count"] == 1
 
 
 def test_other_programs_stay_out(rig: Rig) -> None:

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from prohori.endpoint.os import FakeOS
+from prohori.endpoint.os import FakeOS, OSActionError
 from prohori.endpoint.pipeline import EndpointPath
 from prohori.endpoint.policy import Action, Outcome, parse_policy
 from prohori.endpoint.scenario import (
@@ -27,6 +27,11 @@ ROOT = Path(__file__).resolve().parents[3]
 SAMPLE = ROOT / "samples" / "endpoint" / "office-macro.yml"
 WORD = "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE"
 SHELL = "C:\\Windows\\System32\\cmd.exe"
+
+
+POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+#: Harmless: the encoded text is Write-Output.
+HIDDEN = "powershell.exe -WindowStyle Hidden -EncodedCommand VwByAGkAdABlAC0ATwB1AHQAcAB1AHQA"
 
 
 @pytest.fixture(scope="module")
@@ -158,6 +163,58 @@ def test_invalid_scenarios_name_the_field(
     scenario, errors = parse_scenario(_document(**changes))
     assert scenario is None
     assert any(e.path[: len(path)] == path and words in e.message for e in errors), errors
+
+
+def _held(actions: object, *, extra: str = "enforce") -> dict[str, object]:
+    return {
+        "name": "held",
+        "description": "A hidden script is frozen.",
+        "policy": {
+            "version": 1,
+            "mode": extra,
+            "playbooks": [
+                {"id": "b", "when": {"rule": "PRH-EXEC-006"}, "do": ["suspend_process"],
+                 "mode": extra},
+            ],
+        },
+        "steps": [
+            {"at": 0, "do": "start_process", "name": "hidden", "executable": POWERSHELL,
+             "command_line": HIDDEN},
+        ],
+        "expect": {"alerts": ["PRH-PROC-001", "PRH-EXEC-006"], "actions": actions},
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("actions", "wrong"),
+    [
+        ([{"action": "suspend_process", "target": "powershell.exe"}], None),
+        ([], "actions: expected"),
+        ([{"action": "kill_process"}], "actions: expected"),
+        ([{"action": "suspend_process", "status": "proposed"}], "actions: expected"),
+        ([{"action": "suspend_process", "target": "notepad"}], "action 1: target"),
+    ],
+)
+def test_a_scenario_checks_what_was_done(actions: object, wrong: str | None) -> None:
+    scenario, errors = parse_scenario(_held(actions))
+    assert scenario is not None, errors
+    result = run_scenario(scenario)
+    problems = result.problems()
+    assert (len(problems) == 1 and wrong in problems[0]) if wrong else problems == [], problems
+    # Everything was taken back.
+    assert not any(p.suspended for p in result.machine.processes())
+
+
+def test_what_cannot_be_taken_back_is_a_problem(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(_self: FakeOS, _ref: object) -> None:
+        msg = "it does not wake up"
+        raise OSActionError(msg)
+
+    monkeypatch.setattr(FakeOS, "resume_process", refuse)
+    scenario, _ = parse_scenario(_held([{"action": "suspend_process"}]))
+    assert scenario is not None
+    (problem,) = run_scenario(scenario).problems()
+    assert "not taken back: suspend_process" in problem
 
 
 def test_unknown_process_name_is_an_error() -> None:
