@@ -10,7 +10,9 @@ policy's mode (:func:`prohori.endpoint.policy.decide`).
 
 - **Processor time is the share of the whole PC,** as Task Manager shows it, averaged over the time.
 - **One event for each time over the limit.** It is told again only after the process was below it.
-- **A pause breaks the measurement** (the PC slept, or a sample failed): it begins again.
+- **A pause breaks the measurement** (the PC slept, or a whole reading failed): it begins again.
+- **A process missing from one reading does not** (Windows refused a look at it): processor time is
+  counted since its start, so the next reading still says what it used meanwhile.
 - **Programs of the never-touch list and Prohori itself are not measured.** Nothing could be done.
 """
 
@@ -42,6 +44,7 @@ class _Track:
     samples: deque[tuple[datetime, float]] = field(default_factory=deque)
     memory_since: datetime | None = None
     told: bool = False
+    seen: datetime | None = None
 
 
 @dataclass
@@ -81,20 +84,20 @@ class QuotaWatch(Looks[list[ResourceUse]]):
             return
         self.latest = {"time": now.isoformat(), "processes": len(reading)}
         events: list[Event] = []
-        seen: set[tuple[str, ProcessRef]] = set()
         for use in reading:
             if use.ref.pid in self.own_pids or _untouchable(use):
                 continue
             for quota in self.quotas():
                 if not _covers(quota, use):
                     continue
-                key = (quota.id, use.ref)
-                seen.add(key)
-                over = self._measure(self._tracks.setdefault(key, _Track()), quota, use, now)
+                track = self._tracks.setdefault((quota.id, use.ref), _Track())
+                track.seen = now
+                over = self._measure(track, quota, use, now)
                 if over:
                     events.append(_event(quota, use, over, now))
-        for key in self._tracks.keys() - seen:
-            del self._tracks[key]
+        for key, track in list(self._tracks.items()):
+            if track.seen is None or now - track.seen > MAX_GAP:
+                del self._tracks[key]
         if events:
             self.feed(events)
 
@@ -130,7 +133,7 @@ class QuotaWatch(Looks[list[ResourceUse]]):
         return " and ".join(found)
 
     def status(self) -> dict[str, Any]:
-        return {"quotas": len(self.quotas()), **(self.latest or {})}
+        return {"quotas": len(self.quotas()), "measured": len(self._tracks), **(self.latest or {})}
 
 
 def _covers(quota: Quota, use: ResourceUse) -> bool:

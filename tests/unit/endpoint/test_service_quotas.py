@@ -132,6 +132,34 @@ def test_a_pause_breaks_the_measurement(rig: Rig) -> None:
     assert rig.alerts() == []
 
 
+def test_a_reading_without_the_program_does_not_begin_again(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses a look at a process now and then. What it used meanwhile still counts."""
+    burner = rig.machine.start_process(BURNER)
+    rig.machine.start_process(GAME)  # so that the reading itself is not empty
+    everything = rig.machine.resource_use
+    for _ in range(4):
+        rig.run(burner, 10, 0.95)
+        with monkeypatch.context() as missing:
+            missing.setattr(
+                rig.machine,
+                "resource_use",
+                lambda: [use for use in everything() if use.ref != burner.ref],
+            )
+            rig.run(burner, 10, 0.95)
+    assert rig.done() == ["lower_priority"]
+
+
+def test_a_program_that_has_ended_is_forgotten(rig: Rig) -> None:
+    burner, game = rig.machine.start_process(BURNER), rig.machine.start_process(GAME)
+    rig.run(burner, 20, 0.1)
+    rig.machine.end_process(burner.pid)
+    rig.run(game, 120, 0.1)
+    assert rig.core.quota_watch is not None
+    assert rig.core.quota_watch.status()["measured"] == 2  # the game, for both quotas
+
+
 def test_windows_own_programs_are_not_measured(rig: Rig) -> None:
     defender = next(p for p in rig.machine.processes() if p.name == "MsMpEng.exe")
     rig.run(defender, 400, 1.0)

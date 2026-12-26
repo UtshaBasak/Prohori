@@ -19,6 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The live drills on Windows were measured again over eight runs, now 29 of them.
+- The evaluations of files, mails, hidden orders and stories were run again and gave the same results; what Sysmon costs was measured again.
+
+### Fixed
+
+- **A limit for processor time was measured from the beginning again** whenever Windows left the program out of one reading. In one of nine live runs it was told after 141 instead of 16 seconds; this is the likely cause.
 
 ## [1.11.0] - 2026-12-25
 

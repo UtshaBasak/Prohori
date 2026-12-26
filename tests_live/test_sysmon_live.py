@@ -1519,7 +1519,17 @@ def test_a_burning_program_is_slowed_down_then_frozen(with_sysmon: Setup, tmp_pa
     helper = subprocess.Popen([str(burner), "-c", "while True: pass"], cwd=tmp_path)
     try:
         process = psutil.Process(helper.pid)
-        _wait_for(lambda: process.nice() == psutil.IDLE_PRIORITY_CLASS, seconds=150)
+        seen: dict[str, float] = {}
+
+        def slowed() -> bool:
+            seen.setdefault(json.dumps(_status()["quotas"]), time.monotonic() - began)
+            return process.nice() == psutil.IDLE_PRIORITY_CLASS
+
+        try:
+            _wait_for(slowed, seconds=150)
+        finally:
+            if time.monotonic() - began > 45:  # once it took 141 s: what did the service see?
+                print("\n".join(f"{at:.0f} s: {told}" for told, at in seen.items()))
         measured("cpu-slowed", time.monotonic() - began)
         assert process.status() != psutil.STATUS_STOPPED
         _wait_for(lambda: process.status() == psutil.STATUS_STOPPED, seconds=150)

@@ -970,13 +970,13 @@ prohori service sysmon --install    # set it up for Prohori (administrator promp
 What the settings cost:
 
 <!-- sysmon-load:start -->
-Generated from `results/sysmon_load.json`, written by a live test on GitHub's Windows (2026-12-25, commit `85c39a0`). The same work each time: 60 short programs, 300 files written and deleted, a browser started three times, and every process listed three times. Do not edit by hand.
+Generated from `results/sysmon_load.json`, written by a live test on GitHub's Windows (2026-12-25, commit `78870c1`). The same work each time: 60 short programs, 300 files written and deleted, a browser started three times, and every process listed three times. Do not edit by hand.
 
 | Settings | Events | of those: libraries (7) | opened processes (10) | Processor time of Sysmon | of Prohori | The work took |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Settings before 1.10 | 571 | 0 | 11 | 2.1 s | 1.1 s | 16.4 s |
-| Settings of today | 721 | 0 | 196 | 1.0 s | 0.8 s | 12.4 s |
-| With every library logged (not done) | 2,563 | 1,851 | 194 | 1.1 s | 2.2 s | 12.4 s |
+| Settings before 1.10 | 576 | 0 | 14 | 2.2 s | 0.8 s | 15.7 s |
+| Settings of today | 786 | 0 | 253 | 0.9 s | 1.3 s | 13.5 s |
+| With every library logged (not done) | 2,658 | 1,892 | 255 | 1.2 s | 2.4 s | 14.1 s |
 
 Of 30 renamed files Sysmon wrote 0 events, even with every file event switched on.
 <!-- sysmon-load:end -->
