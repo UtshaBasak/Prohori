@@ -136,7 +136,7 @@ jobs:
         run: |
           # Its installer at a fixed commit, by its hash: https://github.com/ScoopInstaller/Install
           $url = "https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1"
-          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\scoop.ps1" -MaximumRetryCount 6 -RetryIntervalSec 10
           $hash = (Get-FileHash "$env:RUNNER_TEMP\scoop.ps1" -Algorithm SHA256).Hash
           if ($hash -ne "4d2e09ddc6deba5268dc8125f5234c16327cc3f39b104172e91fe3838ac9c639") { throw "another file: $hash" }
           & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
