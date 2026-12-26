@@ -11,6 +11,7 @@ it runs on, so it runs on GitHub's throw-away machines only.
 import argparse
 import functools
 import http.server
+import json
 import os
 import platform
 import shutil
@@ -41,8 +42,20 @@ def answers(cli: Path | str, version: str) -> None:
     check(said.strip() == f"prohori {version}", said)
 
 
+def fetch_by_itself() -> None:
+    """Have winget download by itself. The Windows service it usually asks cannot reach a server on
+    the same machine, and waits for it for ever."""
+    own = Path(os.environ["LOCALAPPDATA"])
+    places = [p / "LocalState" for p in own.glob("Packages/Microsoft.DesktopAppInstaller_*")]
+    for place in [*places, own / "Microsoft" / "WinGet" / "Settings"]:
+        place.mkdir(parents=True, exist_ok=True)
+        text = json.dumps({"network": {"downloader": "wininet"}})
+        (place / "settings.json").write_text(text, encoding="utf-8")
+
+
 def with_winget(version: str, files: Path, made: Path) -> None:
     folder = made / "winget" / version
+    fetch_by_itself()
     quiet = ("--disable-interactivity",)
     call("winget", "--version")
     # Its version on these machines does not know the header of this schema yet and warns of it.

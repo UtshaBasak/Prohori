@@ -46,14 +46,16 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - run: uv sync --group site
+      - run: uv sync --group site --no-build --no-install-project
       - name: Build
+        env:
+          PYTHONPATH: src
         run: uv run --no-sync python scripts/build_site.py
       - name: In a real browser
         working-directory: website/test
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium --no-shell
+          npm run browser
           npm test
       # Pages of others move; that must not hold up unrelated work, so only once a week.
       - name: Links to elsewhere
