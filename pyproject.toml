@@ -112,7 +112,7 @@ prohori-shell = "prohori.endpoint.guard.gshell:main"
 
 [project.gui-scripts]
 # the desktop app (step 99)
-prohori-desktop = "prohori.desktop.main:main"
+prohori-desktop = "prohori.desktop.main:run"
 
 [dependency-groups]
 # the frozen Windows service (scripts/build_service.py); GPL with an exception that allows
