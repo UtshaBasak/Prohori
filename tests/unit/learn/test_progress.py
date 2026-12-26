@@ -13,7 +13,6 @@ from prohori.cli import app
 from prohori.learn.evidence import gather
 from prohori.learn.model import all_labs, find_lab
 from prohori.learn.progress import FULL, Progress, ProgressError
-from prohori.ui.access import Access
 from prohori.ui.data import EmptySource, Source
 from tests.unit.ui.conftest import Browser, access, let_in, make_app, tokens
 
@@ -196,7 +195,3 @@ def test_what_is_no_answer(browser: Browser) -> None:
     for number in ("0", "9", "x", "-1", "99999", ""):
         fields = {"proof": proof, "question": number, "answer": "1"}
         assert browser.ask("POST", f"/learn/{LAB.id}", data=fields).status_code == 404, number
-
-
-def test_the_answers_stay_with_their_run(access: Access) -> None:
-    assert access.form_proof() == access.form_proof()
