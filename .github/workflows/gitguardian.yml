@@ -1,0 +1,26 @@
+name: GitGuardian scan
+# Switched off on GitHub since 2026-12-26: its free requests were used up. To use it again:
+#   gh workflow enable gitguardian.yml   (or Actions > GitGuardian scan > Enable workflow)
+# Every pull request and main; not each push to a branch as well, which scanned the same commits twice.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  scanning:
+    name: GitGuardian scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: GitGuardian scan
+        uses: GitGuardian/ggshield/actions/secret@aa9a0c3487fd1dc4f883543bddc4da1bc064ac2b # v1.57.0
+        env:
+          GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_PULL_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
