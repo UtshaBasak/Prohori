@@ -9,14 +9,15 @@ come with that release; today it starts from a clone.
 
 1. On the [releases page](https://github.com/UtshaBasak/Prohori/releases) click `prohori-setup-windows-x64.exe`.
 2. Open the downloaded file. Windows says "Windows protected your PC". Click **More info**, then **Run anyway**.
-3. Read the licence, click **I accept the agreement**, **Next** and **Install**. No administrator is needed.
+3. Read the licence, click **I accept the agreement**, **Next** and **Install**. Before that Windows asks once for an administrator: Prohori goes into a folder that other
+   programs cannot change.
 4. Prohori opens. Later you find it in the Start menu under **Prohori**.
 
 5. Click **Turn on protection** if Prohori is to watch the PC, and say yes when Windows asks. It only tells you what it
    sees until you choose another level in the settings.
 
-To remove it: first, in Prohori, This PC, **Take it off this PC**. Then Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. It asks whether to remove your
-settings too. Your reports stay.
+To remove it: first, in Prohori, This PC, **Take it off this PC**. Then Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. Your
+settings and your progress in the labs stay in the folder `%LOCALAPPDATA%\prohori`, and your reports in **Prohori reports**; delete them if you do not want them any more.
 
 ### Mac
 
@@ -58,7 +59,8 @@ money every year, and Prohori is free. You can check that the file is the one th
 
 If neither fits, do not open it, and [tell us](https://github.com/UtshaBasak/Prohori/security/policy).
 
-There is also a portable archive for Windows and Linux: unpack it anywhere and start `prohori-desktop`.
+There is also a portable archive for Windows and Linux: unpack it anywhere and start `prohori-desktop`. On Windows prefer the installer if Prohori is to watch the PC: in an unpacked folder, and in Scoop's, any program of yours can change the files that
+**Turn on protection** starts as administrator. The app warns you there.
 
 ## Start it from a clone
 

@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.package_managers import write
-from scripts.try_installer import call, check, gone
+from scripts.try_installer import APP, call, check, gone
 
 #: What winget ends with when it has only warnings about a manifest (0x8A150028).
 VALID_WITH_WARNINGS = 0x8A150028
@@ -63,7 +63,7 @@ def with_winget(version: str, files: Path, made: Path) -> None:
     call("winget", "settings", "--enable", "LocalManifestFiles")
     agreed = ("--accept-package-agreements", "--accept-source-agreements")
     call("winget", "install", "--manifest", folder, "--silent", *agreed, *quiet)
-    place = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Prohori"
+    place = APP
     answers(place / "prohori.exe", version)
     call("winget", "uninstall", "--manifest", folder, "--silent", *quiet)
     gone(place)

@@ -41,7 +41,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Your files and AI agents in the app** (ADR-0199): put back what an agent deleted, let Prohori change a risky setting, and take back a whole session, each after a list of what will happen.
 - **The app's home page says how the PC stands,** closes the doors to the network with one button, and can warn when a bank or crypto address you copied is exchanged by another program (ADR-0200, Windows, off until switched on).
 - **Programs that need no Python** (ADR-0196): the app, `prohori` and `prohori-shell` are built for Windows, Macs and Linux, and every build is tried on its own system.
-- **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it-with-v200)): one for Windows that needs no administrator, a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
+- **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it-with-v200)): one for Windows, which puts the app where only administrators can change it (ADR-0210), a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
 
 ### Changed
 

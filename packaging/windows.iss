@@ -3,8 +3,9 @@
 ;
 ; The installer for Windows (Inno Setup 6), made by .github/workflows/app.yml:
 ;     ISCC /DVersion=1.2.3 packaging\windows.iss
-; For one user, without administrator rights. The background service comes along as files; the app
-; switches it on after a question, behind the administrator prompt.
+; For all users, in a folder that only administrators may change: the app starts the background
+; service that lies there behind an administrator prompt, so no program of the user may exchange it
+; (ADR-0210). Not in "Prohori": that is the folder of the installed service, which clears it.
 
 #ifndef Version
   #error "say which version: /DVersion=1.2.3"
@@ -18,10 +19,10 @@ AppPublisher=Utsha Basak
 AppPublisherURL=https://github.com/UtshaBasak/Prohori
 AppSupportURL=https://github.com/UtshaBasak/Prohori/issues
 VersionInfoVersion={#Version}
-DefaultDirName={localappdata}\Programs\Prohori
+DefaultDirName={autopf}\Prohori App
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -50,17 +51,17 @@ Type: filesandordirs; Name: "{app}\service"
 Source: "..\dist\Prohori\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{userprograms}\Prohori"; Filename: "{app}\prohori-desktop.exe"
-Name: "{userdesktop}\Prohori"; Filename: "{app}\prohori-desktop.exe"; Tasks: desktop
+Name: "{commonprograms}\Prohori"; Filename: "{app}\prohori-desktop.exe"
+Name: "{commondesktop}\Prohori"; Filename: "{app}\prohori-desktop.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\prohori-desktop.exe"; Description: "Open Prohori"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
-  Settings = 'Environment';
+  Settings = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
 
-{ The user's PATH without our folder. }
+{ The PATH without our folder. }
 function Without(Path, Folder: String): String;
 begin
   Result := ';' + Path + ';';
@@ -75,8 +76,12 @@ procedure ChangePath(Add: Boolean);
 var
   Before, After: String;
 begin
-  if not RegQueryStringValue(HKCU, Settings, 'Path', Before) then
-    Before := '';
+  { The PATH of the whole PC: what cannot be read is not written, and it is left alone where
+    nothing of ours is to be taken out. }
+  if not RegQueryStringValue(HKLM, Settings, 'Path', Before) or (Before = '') then
+    exit;
+  if not Add and (Pos(';' + ExpandConstant('{app}') + ';', ';' + Before + ';') = 0) then
+    exit;
   After := Without(Before, ExpandConstant('{app}'));
   if Add then
   begin
@@ -85,7 +90,7 @@ begin
     After := After + ExpandConstant('{app}');
   end;
   if After <> Before then
-    RegWriteExpandStringValue(HKCU, Settings, 'Path', After);
+    RegWriteExpandStringValue(HKLM, Settings, 'Path', After);
 end;
 
 { The window needs Edge WebView2, which every Windows 11 has. }
@@ -128,17 +133,10 @@ begin
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 
+{ Settings and reports stay: whoever gives the administrator's password may be somebody else than the
+  person whose they are. docs/APP.md says where they lie. }
 procedure CurUninstallStepChanged(Step: TUninstallStep);
-var
-  Own: String;
 begin
-  if Step <> usPostUninstall then
-    exit;
-  ChangePath(False);
-  Own := ExpandConstant('{localappdata}\prohori');
-  if DirExists(Own) and not UninstallSilent then
-    if MsgBox('Remove Prohori''s settings and your progress in the labs as well?' + #13#10 + #13#10
-      + 'Your reports in the folder "Prohori reports" stay in either case.',
-      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-      DelTree(Own, True, True, True);
+  if Step = usPostUninstall then
+    ChangePath(False);
 end;

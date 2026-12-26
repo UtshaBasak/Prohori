@@ -91,3 +91,15 @@ def test_the_names_are_those_that_are_built() -> None:
 def test_nothing_is_installed_here(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     assert try_managers.main(["9.8.7", str(tmp_path)]) == 2
+
+
+def test_the_app_is_put_where_only_administrators_may_change_it() -> None:
+    """The app starts the service that lies beside it as administrator (ADR-0210)."""
+    installer = (ROOT / "packaging" / "windows.iss").read_text(encoding="utf-8")
+    assert "\nPrivilegesRequired=admin\n" in installer
+    assert "\nDefaultDirName={autopf}\\Prohori App\n" in installer  # not the service's own folder
+    assert "\nDisableDirPage=yes\n" in installer
+    assert "HKCU, Settings" not in installer
+    assert (
+        "Scope: machine\n" in managers.winget("9.8.7", "", "")["UtshaBasak.Prohori.installer.yaml"]
+    )

@@ -5,6 +5,7 @@
 """
 
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,6 +26,16 @@ def brought_along() -> Path | None:
     return folder if (folder / EXE_NAME).is_file() else None
 
 
+def swappable(folder: Path) -> bool:
+    """Whether a program of the user may change what lies in ``folder``. The installer puts it where
+    only administrators may; an unpacked archive lies where everything of the user may write."""
+    try:
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
+
+
 @dataclass
 class Guardian:
     """How it stands with the service, and what is needed to change that."""
@@ -33,6 +44,17 @@ class Guardian:
     build: Callable[[], Path | None] = brought_along
     user: Callable[[], str | None] = service_cli.current_user
     sysmon: Callable[[], SysmonState] = field(default_factory=lambda: service_cli.query_sysmon)
+
+    def warning(self) -> str:
+        """What to say before the build beside the app is started as administrator."""
+        folder = self.build()
+        if folder is None or not swappable(folder):
+            return ""
+        return (
+            " The files for this lie in a folder that every program of yours may change, and a "
+            "harmful one could have done so. Go on only if you just unpacked them, or use "
+            "Prohori's installer, which puts them where only an administrator may."
+        )
 
     @staticmethod
     def outdated(version: str) -> bool:

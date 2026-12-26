@@ -12,6 +12,7 @@ import importlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +36,10 @@ def call(*words: str | Path, codes: tuple[int, ...] = (0,)) -> str:
     if done.returncode not in codes:
         raise SystemExit(f"it ended with {done.returncode}: {(done.stdout + done.stderr)[-1500:]}")
     return done.stdout
+
+
+#: Where the installer for Windows puts the app: for administrators to change only.
+APP = Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "Prohori App"
 
 
 def check(true: bool, what: str) -> None:
@@ -69,31 +74,40 @@ def gone(path: Path) -> None:
     raise SystemExit(f"still there: {path}")
 
 
-def user_path() -> str:
+def machine_path() -> str:
     winreg: Any = importlib.import_module("winreg")  # Windows only
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
-        try:
-            return str(winreg.QueryValueEx(key, "Path")[0])
-        except FileNotFoundError:
-            return ""
+    where = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, where) as key:
+        return str(winreg.QueryValueEx(key, "Path")[0])
+
+
+def only_administrators_change(folder: Path) -> None:
+    """Nobody but Windows' own accounts may write there: not the user, not everybody."""
+    said = call("icacls", folder)
+    print(said)
+    for who in ("Users:", "Everyone:", "Authenticated Users:", f"{os.environ['USERNAME']}:"):
+        rights = [ln.rpartition(who)[2] for ln in said.splitlines() if who in ln]
+        check(not any(re.search(r"\((F|M|W|WD|AD)[,)]", r) for r in rights), f"{who} {rights}")
 
 
 def windows(packed: Path) -> None:
     setup = one(packed, "prohori-setup-*.exe")
-    place = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Prohori"
-    menu = Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/Prohori.lnk")
+    place = APP
+    menu = Path(os.environ["PROGRAMDATA"], "Microsoft/Windows/Start Menu/Programs/Prohori.lnk")
     reports = Path.home() / "Documents" / "Prohori reports" / "kept.txt"
     reports.parent.mkdir(parents=True, exist_ok=True)
     reports.write_text("mine", encoding="utf-8")
-    before = user_path()
+    before = machine_path()
     for tasks in ("terminal", "terminal,desktop"):  # the second time over the first: an update
         call(setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/TASKS={tasks}")
         check(menu.is_file(), "menu.is_file()")
         check(
-            user_path().split(";").count(str(place)) == 1,
-            'user_path().split(";").count(str(place)) == 1',
+            machine_path().split(";").count(str(place)) == 1,
+            'machine_path().split(";").count(str(place)) == 1',
         )
         try_programs(place / "prohori-desktop.exe", place / "prohori.exe")
+    for folder in (place, place / "service", place / "service" / "_internal"):
+        only_administrators_change(folder)
     # What the app's button does: the service out of the files that came along.
     cli = place / "prohori.exe"
     call(cli, "service", "install", "--from", place / "service", "--yes")
@@ -125,7 +139,7 @@ def windows(packed: Path) -> None:
     call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
     gone(place)
     gone(menu)
-    check(user_path() == before.strip(";"), 'user_path() == before.strip(";")')
+    check(machine_path() == before, "machine_path() == before")
     check(
         reports.read_text(encoding="utf-8") == "mine",
         'reports.read_text(encoding="utf-8") == "mine"',
