@@ -6677,8 +6677,8 @@ not find it.
 
 **Decision.**
 
-- **Windows: Inno Setup, for one user.** No administrator, a place in the Start menu, and a remover. The terminal's search path is changed only if asked for, and put back exactly. The background service is not part of it: it needs an administrator
-  and a decision of its own.
+- **Windows: Inno Setup, for one user.** No administrator, a place in the Start menu, and a remover. The terminal's search path is changed only if asked for, and put back exactly. The background service comes along as files
+  and is switched on by a button of its own (ADR-0201).
 - **Mac: a disk image** with the app and the folder Applications. **Linux: an AppImage,** which is the app without a word behind it and the command line with one.
 - **The warning is explained, not avoided.** The guide says why it comes, what to click, and how to check the file by its signed record or its sum.
 - **Settings are removed only after a question,** reports never.
@@ -6736,3 +6736,18 @@ No real administrator prompt was opened.
 
 **How it was tested.** With a made-up clipboard: exchanges, ordinary copying in six forms, an address that is not kept. The clipboard of Windows is read by a test on GitHub's machine only. No real malware was tried, and how often honest programs look
 like this on real PCs is not known.
+
+## ADR-0201: The app has everything, and turns the protection on (step 100, part E)
+
+**Context.** The first installer left the background service out, since it needs an administrator. So the app of somebody who had installed it by a double click could check a log, but not watch the PC, and most of its buttons had nothing to act on.
+
+**Decision.**
+
+- **The service comes with the installer for Windows,** as files beside the app. The app itself still needs no administrator.
+- **One button turns the protection on,** after a page that says what it does. It goes the way of `prohori service install`: the build's own program copies itself to a folder only administrators may write. It begins with telling only.
+- **It is paused and taken off in the app too.** The remover of the app does not do it silently: it says that the protection goes on without it, and where it is taken off. Only the app can first let go of what is held.
+- **A table names the place of every command in the app, or the reason it has none** (`desktop/coverage.py`), and a test fails for a new command nobody thought about.
+
+**Consequences.** The installer grows by the size of the service. Until protection is turned on, its files lie where a program of the user may change them; the threat model says so. Linux and a Mac have no such prompt; the app names the command.
+
+**How it was tested.** The words for the administrator, with every state of the service; on GitHub's Windows machine the service is installed out of the installed app, answers, and is taken off again.

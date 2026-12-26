@@ -35,6 +35,10 @@
 {% endfor %}
 </ul>
 {% endif %}
+{% if service %}
+<h2>The protection itself</h2>
+<p>{% if service.sysmon %}<a class="do" href="/act?do=sysmon&amp;about=pc">See more, with Sysmon</a> {% endif %}<a class="do quiet" href="/act?do=pause&amp;about=pc">Pause protection</a> <a class="do quiet" href="/act?do=leave&amp;about=pc">Take it off this PC</a></p>
+{% endif %}
 {% if blind %}
 <h2>What Prohori cannot see</h2>
 <ul>

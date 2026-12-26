@@ -289,6 +289,7 @@ class Pages:
                 newer=self.desk.updates.newer(),
                 update_page=self.desk.update_page,
                 state=self._state(),
+                service=self._service(),
                 swap=self.desk.copied.last if self.desk.copied is not None else None,
                 proof=self.access.form_proof(),
                 latest=[_incident_row(i) for i in found.latest],
@@ -412,14 +413,14 @@ class Pages:
             try:
                 return page(request)
             except NotRunningError:
-                return self.show("pc_off.html.j2", request, text="")
+                return self.show("pc_off.html.j2", request, text="", service=self._service())
             except NotAnsweredError as error:
-                return self.show("pc_off.html.j2", request, text=clean(error))
+                return self.show("pc_off.html.j2", request, text=clean(error), service=None)
 
         return shown
 
     def pc_status(self, request: Request) -> Response:
-        return self.show("pc.html.j2", request, **self.pc.status())
+        return self.show("pc.html.j2", request, service=self._service(), **self.pc.status())
 
     def pc_stories(self, request: Request) -> Response:
         rows = []
@@ -611,6 +612,12 @@ class Pages:
             running=made is not None,
             doors=list(dict.fromkeys(DOORS.values())),
         )
+
+    def _service(self) -> dict[str, Any] | None:
+        """How it stands with the service itself, for the app's buttons."""
+        if self.desk is None or self.desk.acts is None:
+            return None
+        return self.desk.acts.guardian.view()
 
     def _level(self) -> str:
         """The level in force, for the settings; empty without a service."""
