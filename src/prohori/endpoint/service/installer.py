@@ -25,6 +25,7 @@ import contextlib
 import ctypes
 import secrets
 import shutil
+import subprocess
 import sys
 import time
 import winreg
@@ -241,6 +242,9 @@ def place(source: Path, layout: Layout = DEFAULT_LAYOUT) -> str:
     if not (source / EXE_NAME).is_file():
         msg = f"{source} is not a Prohori service build (no {EXE_NAME})"
         raise InstallError(msg)
+    if layout.installed(query().command_line) is None:
+        msg = "the installed service does not run Prohori's program, so it is not touched"
+        raise InstallError(msg)
     with contextlib.suppress(pywintypes.error):
         acl.enable_privileges()
     return f'"{_copy_build(source, layout, beside=True)}"'
@@ -273,7 +277,11 @@ def clear(keep: str, layout: Layout = DEFAULT_LAYOUT) -> None:
 def start(timeout: float = 60) -> ServiceState:
     _guard()
     with _service(win32service.SERVICE_START) as service:
-        win32service.StartService(service, None)
+        try:
+            win32service.StartService(service, None)
+        except pywintypes.error as error:  # after a crash Windows may have been faster
+            if error.winerror != winerror.ERROR_SERVICE_ALREADY_RUNNING:
+                raise
     return _wait("running", timeout)
 
 
@@ -289,6 +297,24 @@ def stop(timeout: float = 60) -> ServiceState:
     state = _wait("stopped", timeout)
     _wait_for_exit(before.pid, timeout)
     return state
+
+
+def halt(timeout: float = 60) -> None:
+    """Stop the service; if it refuses or hangs, end its process."""
+    try:
+        stop(timeout)
+    except (pywintypes.error, InstallError):
+        pid = query().pid
+        if pid > 0:
+            _end(pid)
+            _wait_for_exit(pid, timeout)
+
+
+def _end(pid: int) -> None:
+    program = Path(win32api.GetSystemDirectory()) / "taskkill.exe"
+    subprocess.run(  # noqa: S603 - Windows' own program, a number
+        [str(program), "/F", "/PID", str(pid)], capture_output=True, timeout=60, check=False
+    )
 
 
 def _wait_for_exit(pid: int, timeout: float) -> None:
@@ -399,6 +425,9 @@ class SystemControl(CommonControl):
 
     def point(self, command_line: str) -> None:
         point(command_line, self.layout)
+
+    def halt(self) -> None:
+        halt()
 
     def clear(self, keep: str) -> None:
         clear(keep, self.layout)

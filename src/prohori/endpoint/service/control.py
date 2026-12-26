@@ -61,6 +61,9 @@ class CommonControl(ABC):
     def point(self, command_line: str) -> None:
         raise NotImplementedError
 
+    def halt(self) -> None:
+        raise NotImplementedError
+
     def clear(self, keep: str) -> None:
         raise NotImplementedError
 

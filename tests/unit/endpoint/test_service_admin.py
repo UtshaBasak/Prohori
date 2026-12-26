@@ -41,6 +41,9 @@ class FakeControl:
 
     def _call(self, name: str) -> None:
         self.calls.append(name)
+        if name == self.fail_once:
+            self.fail_once = None
+            raise RuntimeError(name)
         if name == self.fail_on:
             msg = f"{name} failed"
             raise RuntimeError(msg)
@@ -53,6 +56,11 @@ class FakeControl:
         self.state = ServiceState(installed=True, state="stopped")
 
     answering: bool = True
+    fail_once: str | None = None
+
+    def halt(self) -> None:
+        self._call("halt")
+        self.state = ServiceState(installed=True, state="stopped")
 
     def place(self, source: Path) -> str:
         self._call(f"place {source.name}")
@@ -154,7 +162,7 @@ def test_an_update_keeps_the_old_one_until_the_new_one_answers(tmp_path: Path) -
 def test_a_paused_service_is_updated_and_stays_paused(tmp_path: Path) -> None:
     control = _old("stopped")
     assert update(control, tmp_path / "build").code is AdminExit.OK
-    assert control.calls == ["place build", "point new", "clear new"]
+    assert control.calls == ["place build", "point new"]  # the one before is kept
 
 
 def test_a_new_one_that_does_not_answer_is_taken_back(tmp_path: Path) -> None:
@@ -163,7 +171,7 @@ def test_a_new_one_that_does_not_answer_is_taken_back(tmp_path: Path) -> None:
     done = update(control, tmp_path / "build")
     assert done.code is AdminExit.NOT_UPDATED
     assert "does not answer" in done.notes[0]
-    assert control.calls[-4:] == ["stop", "point old", "start", "clear old"]
+    assert control.calls[-4:] == ["point old", "halt", "start", "clear old"]
     assert control.state.state == "running"
 
 
@@ -171,7 +179,35 @@ def test_a_new_one_that_cannot_be_put_in_place_is_taken_back(tmp_path: Path) -> 
     control = _old("running")
     control.fail_on = "point new"
     assert update(control, tmp_path / "build").code is AdminExit.NOT_UPDATED
-    assert control.calls[-3:] == ["point old", "start", "clear old"]
+    assert control.calls[-4:] == ["point old", "halt", "start", "clear old"]
+
+
+def test_a_new_one_that_does_not_start_is_taken_back(tmp_path: Path) -> None:
+    control = _old("running")
+    control.fail_once = "start"
+    assert update(control, tmp_path / "build").code is AdminExit.NOT_UPDATED
+    # Windows starts a crashed service again by itself: it has to find the old build by then
+    assert control.calls[2:] == ["point new", "start", "point old", "halt", "start", "clear old"]
+    assert control.state.state == "running"
+
+
+def test_one_that_is_just_starting_counts_as_running(tmp_path: Path) -> None:
+    control = _old("starting")
+    update(control, tmp_path / "build")
+    assert "start" in control.calls
+
+
+def test_if_even_the_old_one_does_not_start_it_is_a_failure(tmp_path: Path) -> None:
+    control = _old("running")
+    control.fail_on = "start"
+    assert run(["update", "--source", str(tmp_path / "build")], control) == AdminExit.FAILED
+    assert "clear old" not in control.calls
+
+
+def test_leftovers_do_not_spoil_an_update(tmp_path: Path) -> None:
+    control = _old("running")
+    control.fail_on = "clear new"
+    assert update(control, tmp_path / "build").code is AdminExit.OK
 
 
 def test_a_copy_that_fails_touches_nothing(tmp_path: Path) -> None:

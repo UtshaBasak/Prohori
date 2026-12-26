@@ -6791,11 +6791,13 @@ only told to those who found the switch in the settings.
 
 - **The app compares versions.** If the service that runs is older than the app, the home page and **This PC** say so and have a button.
 - **An update is one step of the administrator** (`prohori service update`): the new build is copied beside the old one, while the old one still watches; then the service is stopped, pointed at the new one and started. It has to
-  answer with the new version within a minute. Otherwise the old build is put back and started. Only then is the other one deleted.
+  answer with the new version within a minute. Otherwise the service is pointed at the old build before anything else, since Windows restarts a crashed service by itself, then ended and started again. The build that is not used
+  is deleted last.
 - **It is not done by itself.** The app has no such rights, and a service that fetches and runs new code by itself would be a way in.
 - **The app asks once, on its home page,** whether to look for new versions. It stays offline until somebody says yes.
 
 **Consequences.** For some seconds, a minute at worst, nothing watches the PC. The new build lies where a program of the user may change it until it is copied, as at the first installation (ADR-0201). Sysmon keeps the configuration it has.
-A paused service cannot tell its version; the notice comes when it runs again.
+A paused service cannot tell its version; the notice comes when it runs again. If it is updated while paused, the new build cannot be tried, and the old one stays on the disk until the next update.
 
-**How it was tested.** Every order of steps and every failure with a stand-in for Windows. On GitHub's Windows machine the running service is updated, and an update with a broken build is taken back.
+**How it was tested.** The order of the steps and the ways it can fail, with a stand-in for Windows. A test on GitHub's Windows machine updates a running service and puts two broken builds in its place: one that cannot start, one that ends
+once it runs.

@@ -153,6 +153,9 @@ class Control(Protocol):
     def answers(self) -> bool:
         """Whether the running service answers and is of this program's own version."""
 
+    def halt(self) -> None:
+        """Stop the service, by force if it does not listen."""
+
     def clear(self, keep: str) -> None:
         """Delete every installed build but the one this command line runs."""
 
@@ -222,31 +225,39 @@ def install(control: Control, source: Path, user_sid: str | None, *, start: bool
 
 def update(control: Control, source: Path) -> Outcome:
     """Put another build in the place of the installed one; the data, the policy and what is in
-    effect stay. The old build is deleted only when the new one answers."""
+    effect stay. The build before is deleted only when the new one has answered."""
     before = control.query()
     if not before.installed:
         return Outcome(AdminExit.NOT_INSTALLED)
     new = control.place(source)  # the PC is still watched meanwhile
-    running = before.state == "running"
+    running = before.state != "stopped"
     try:
         if running:
             control.stop()
         control.point(new)
-        if running:
-            control.start()
-            if not control.answers():
-                raise RuntimeError("the new version runs but does not answer")
+        if not running:  # it cannot be tried, so the build before stays until the next update
+            return Outcome(AdminExit.OK)
+        control.start()
+        if not control.answers():
+            raise RuntimeError("the new version runs but does not answer")
     except Exception:
         why = traceback.format_exc()
-        with contextlib.suppress(Exception):  # it may have stopped by itself
-            control.stop()
+        # First of all: whatever starts the service from here on, Windows itself after a crash
+        # too, starts the build before.
         control.point(before.command_line)
+        control.halt()
         if running:
             control.start()
-        control.clear(before.command_line)
+        _clear(control, before.command_line)
         return Outcome(AdminExit.NOT_UPDATED, [why])
-    control.clear(new)
+    _clear(control, new)
     return Outcome(AdminExit.OK)
+
+
+def _clear(control: Control, keep: str) -> None:
+    """What cannot be deleted now is deleted at the next update; the update itself is done."""
+    with contextlib.suppress(Exception):
+        control.clear(keep)
 
 
 def start(control: Control) -> Outcome:

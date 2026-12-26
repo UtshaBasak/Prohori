@@ -9,6 +9,7 @@ It changes the computer it runs on, so it runs on GitHub's throw-away machines o
 
 import argparse
 import importlib
+import json
 import os
 import platform
 import shutil
@@ -100,15 +101,21 @@ def windows(packed: Path) -> None:
     said = call(cli, "service", "status")
     check("The Prohori service is running." in said, said)
     check(old not in builds.iterdir(), "the build before is gone")
-    # A new one that cannot run: the one before comes back.
-    broken = Path(tempfile.mkdtemp()) / "service"
-    shutil.copytree(place / "service", broken)
-    (broken / "_internal" / "base_library.zip").write_bytes(b"")
+    waiting = call(cli, "respond", "waiting", "-f", "json")
+    check(json.loads(waiting) == [], f"Prohori asks about its own update: {waiting}")
+    # New ones that cannot run: one that never starts, and one that ends once it runs, which
+    # Windows then starts again by itself. The one before comes back both times.
     (kept,) = builds.iterdir()
-    call(kept / "prohori-service.exe", "--admin", "update", "--source", broken, codes=(12,))
-    said = call(cli, "service", "status")
-    check("The Prohori service is running." in said, said)
-    check(list(builds.iterdir()) == [kept], "only the build before is there")
+    for number, part in enumerate(("base_library.zip", "prohori/rules")):
+        broken = Path(tempfile.mkdtemp()) / f"service{number}"
+        shutil.copytree(place / "service", broken)
+        spoiled = broken / "_internal" / part
+        check(spoiled.exists(), f"{part} is in the build")
+        spoiled.write_bytes(b"") if spoiled.is_file() else shutil.rmtree(spoiled)
+        call(kept / "prohori-service.exe", "--admin", "update", "--source", broken, codes=(12,))
+        said = call(cli, "service", "status")
+        check("The Prohori service is running." in said, said)
+        check(list(builds.iterdir()) == [kept], "only the build before is there")
     call(cli, "service", "uninstall", "--yes", "--remove-data")
     call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
     gone(place)
