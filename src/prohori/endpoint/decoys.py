@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from prohori.endpoint import moving
 from prohori.endpoint.checkup import fixes as checkup
 from prohori.endpoint.checkup.fixes import Fix, Setting
 from prohori.endpoint.credentials import FILE_SYSTEM_GUID
@@ -232,7 +233,7 @@ def _write(target: Path, data: bytes) -> None:
         with draft.open("xb") as handle:
             handle.write(data)
         _hide(draft)
-        draft.rename(target)
+        moving.rename(draft, target)
     finally:
         draft.unlink(missing_ok=True)
 
@@ -240,7 +241,7 @@ def _write(target: Path, data: bytes) -> None:
 def _take_away(path: Path) -> None:
     """Under another name first: the service knows it, so that this is no alarm (on Linux)."""
     draft = path.with_name(f".{secrets.token_hex(6)}.tmp")
-    path.rename(draft)
+    moving.rename(path, draft)
     draft.unlink()
 
 

@@ -23,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
+from prohori.endpoint import moving
 from prohori.endpoint.os.base import (
     SKIPPED_FOLDERS,
     NotPermittedError,
@@ -394,7 +395,7 @@ class LocalOS(ABC):
             with os.fdopen(fd, "wb") as handle:
                 handle.write(text.encode("utf-8"))
             temporary.chmod(rights)
-            temporary.replace(target)
+            moving.replace(temporary, target)
         except BaseException:
             temporary.unlink(missing_ok=True)
             raise

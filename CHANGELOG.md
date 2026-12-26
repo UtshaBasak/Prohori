@@ -48,6 +48,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **GitGuardian no longer scans this repository.** Its free requests were used up again and again. gitleaks looks for secrets in every pull request and before every commit, as before.
 - The documents name every way Prohori uses the network, and two findings of the package check that were missing.
 
+### Fixed
+
+- **Prohori waits when Windows holds a file for a moment.** Saving settings, taking back a fix, renewing false documents and storing lists could fail with "Access is denied" while a scanner looked at the file.
+
 ## [1.12.0] - 2026-12-26
 
 Proof. Every rule says how it was tested, everything was tried once more the way a user installs it, and the code written since 1.5.0 was reviewed for security holes.

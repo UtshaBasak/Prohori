@@ -7,6 +7,8 @@ import secrets
 import sys
 from pathlib import Path
 
+from prohori.endpoint import moving
+
 
 def config_folder() -> Path:
     """Prohori's folder for settings of this user."""
@@ -26,7 +28,7 @@ def write_private(path: Path, text: str) -> None:
         made = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(made, "w", encoding="utf-8") as handle:
             handle.write(text)
-        temporary.replace(path)
+        moving.replace(temporary, path)
     except OSError:
         temporary.unlink(missing_ok=True)
         raise
