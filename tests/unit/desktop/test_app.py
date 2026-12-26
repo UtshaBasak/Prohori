@@ -4,8 +4,10 @@
 
 import asyncio
 import io
+import os
 import re
 import sys
+import threading
 import time
 import types
 from collections.abc import AsyncIterator, Callable
@@ -353,6 +355,32 @@ def test_a_build_has_to_draw_the_page(
 
     monkeypatch.setattr(app, "show_window", show)
     assert app.main(["--window-test"]) == (0 if draws else 1)
+
+
+def test_a_window_that_does_not_close_ends_the_test_of_a_build(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ended: list[int] = []
+    over = threading.Event()
+
+    def end(code: int) -> None:
+        ended.append(code)
+        over.set()
+
+    window = Mock()
+    monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace(windows=[window]))
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    monkeypatch.setattr(app, "CLOSE_SECONDS", 0.01)
+    monkeypatch.setattr(os, "_exit", end)
+
+    def show(link: str, then: Callable[[], None]) -> bool:
+        then()
+        return over.wait(10)
+
+    monkeypatch.setattr(app, "show_window", show)
+    app.main(["--window-test"])
+    assert ended == [1]  # nothing was drawn either
+    assert "no window, but did not close" in capsys.readouterr().out
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
