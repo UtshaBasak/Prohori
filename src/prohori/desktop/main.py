@@ -3,6 +3,7 @@
 """``prohori-desktop``: a window with Prohori's pages, and the server behind it while it is open."""
 
 import argparse
+import os
 import sys
 import threading
 import time
@@ -145,6 +146,8 @@ def has_web_view() -> bool:
             except OSError:
                 continue
         return False
+    elif sys.platform == "linux":  # without a screen Qt would end the whole program
+        return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
     else:  # every branch written out, so mypy checks each platform
         return True
 
@@ -153,7 +156,7 @@ def show_window(link: str, then: Callable[[], None] | None = None) -> bool:
     """The window until it is closed; false if this PC cannot show one. ``then`` runs beside it."""
     try:
         if not has_web_view():
-            print("no window: Microsoft Edge WebView2 is missing", file=sys.stderr)  # noqa: T201
+            print("no window: Microsoft Edge WebView2, or a screen, is missing", file=sys.stderr)  # noqa: T201
             return False
         import webview
 
