@@ -11,6 +11,18 @@
 <p class="muted">Once a day the app then asks GitHub for the newest version. It sends nothing about you or this PC, and it never downloads or installs anything.</p>
 <p><button type="submit">Save</button></p>
 </form>
+{% if acts %}
+<h2>How far Prohori may go on this PC</h2>
+{% if level %}
+<ul class="levels">
+{% for value, name, what in levels %}
+<li><strong>{{ name }}</strong>{% if value == level %} <span class="badge sev-low"><span aria-hidden="true">✓</span> in use</span>{% else %} <a class="do quiet" href="/act?do=level&amp;about={{ value }}">Use this<span class="unseen">: {{ name }}</span></a>{% endif %}<br>{{ what }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Prohori's service does not run on this PC, or follows a policy of your own. <a href="/pc">See this PC</a>.</p>
+{% endif %}
+{% endif %}
 <h2>Your reports</h2>
 <p>They are in <code>{{ folder }}</code>. Removing the app leaves them there.</p>
 {% endblock %}

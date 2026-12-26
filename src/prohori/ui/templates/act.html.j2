@@ -1,0 +1,21 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}{{ plan.title }}{% endblock %}
+{% block content %}
+<h1>{{ plan.title }}</h1>
+<p class="lead">Read this first. Nothing has happened yet.</p>
+<div class="told">
+<h2>What will happen</h2>
+<p>{{ plan.what }}</p>
+<h2>What can go wrong</h2>
+<p>{{ plan.risk }}</p>
+</div>
+<p>Your system then asks whether Prohori may do this as administrator. The name there is <strong>prohori-service.exe</strong>.</p>
+<form method="post" action="/act">
+<input type="hidden" name="proof" value="{{ proof }}">
+<input type="hidden" name="do" value="{{ plan.act }}">
+<input type="hidden" name="about" value="{{ plan.about }}">
+<p><button type="submit">{{ plan.button }}</button> <a href="{{ plan.back }}">No, go back</a></p>
+</form>
+{% endblock %}
