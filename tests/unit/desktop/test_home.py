@@ -3,12 +3,14 @@
 """Copied addresses, the network switch and the state on the home page. No test reads the clipboard
 of the PC it runs on; Windows' own is tried on GitHub's machine only."""
 
+import importlib
 import os
 import subprocess
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -167,9 +169,8 @@ def test_short_forms_say_little() -> None:
     reason="reads the clipboard: on GitHub's Windows only",
 )
 def test_the_clipboard_of_windows() -> None:
-    from prohori.desktop.copied_windows import WindowsClipboard
-
-    board = WindowsClipboard()
+    windows: Any = importlib.import_module("prohori.desktop.copied_windows")
+    board = windows.WindowsClipboard()
     before = board.number()
     subprocess.run(["clip.exe"], input=MINE, text=True, check=True)  # noqa: S607 - Windows' own
     assert board.number() != before
