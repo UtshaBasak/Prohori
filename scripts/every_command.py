@@ -154,6 +154,7 @@ CASES: tuple[Case, ...] = (
     _case("service stop | --yes", 1, 2, changes=True),
     _case("service look-now", NO_SERVICE),
     _case("service test-message", NO_SERVICE),
+    _case("service update | --yes", 2),
     _case("service uninstall | --yes", 0, 1, 2, changes=True),
     _case("service sysmon"),
     _case("summary", 1),

@@ -25,6 +25,7 @@ def test_the_specification_is_a_program(platform: str) -> None:
     compile(text, "prohori.spec", "exec")
     assert ("if True:" in text) == (platform == "darwin")
     assert repr(version()) in text
+    assert ("'PySide6'" in text) == (platform != "linux")  # left out where it is not needed
 
 
 def _run(monkeypatch: pytest.MonkeyPatch, *words: str) -> list[list[str]]:

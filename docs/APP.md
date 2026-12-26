@@ -12,7 +12,10 @@ come with that release; today it starts from a clone.
 3. Read the licence, click **I accept the agreement**, **Next** and **Install**. No administrator is needed.
 4. Prohori opens. Later you find it in the Start menu under **Prohori**.
 
-To remove it: Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. It asks whether to remove your
+5. Click **Turn on protection** if Prohori is to watch the PC, and say yes when Windows asks. It only tells you what it
+   sees until you choose another level in the settings.
+
+To remove it: first, in Prohori, This PC, **Take it off this PC**. Then Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. It asks whether to remove your
 settings too. Your reports stay.
 
 ### Mac
@@ -28,7 +31,7 @@ To remove it, drag it from Applications to the Bin.
 
 1. Download `prohori-linux-x64.AppImage`.
 2. Allow it to run: `chmod +x prohori-linux-x64.AppImage`, or tick "Executable" in the file's properties.
-3. Open it. The pages come up in your browser. With words behind it, it is the command line:
+3. Open it. With words behind it, it is the command line:
    `./prohori-linux-x64.AppImage demo`.
 
 ### Why does my computer warn me?
@@ -62,13 +65,41 @@ weeks; you need a GitHub account to download them.
 - The build for Intel Macs has no `prohori team`: the package that seals its files offers nothing for them.
 - `prohori guard hook-config` and `prohori mcp wrap` write the standalone program down, so AI agents need no Python
   either.
-- The Linux build opens the pages in your browser: the web view of Linux is a package of the system and cannot be
-  carried along.
+- The window is the app's own on every system; no browser is needed. The Linux build carries Qt's web view for that,
+  which makes it larger.
 
 ## What it does
 
+- **Turn on protection:** one button has Prohori watch this PC in the background, also when the window is closed. It can
+  be paused and taken off again here. The installer for Windows brings that part along; on Linux and a Mac it is set up
+  in a terminal.
+- **Update protection:** the part that watches is a copy of its own, so a newer app does not change it by itself. The app
+  tells you when it is older, and one button replaces it. Your settings and records stay, and if the new one does not
+  work, the one before is put back.
+- **New versions:** on its first start the app asks once whether to tell you about them. It never installs one by itself.
+- **One look says how this PC stands:** whether Prohori watches it, how many things need you, and where to go.
 - **Check a log file:** drop a file on the field, or choose one. Prohori reads it on your PC, sends nothing anywhere, and
   shows what is suspicious, beginning with what happened and what to do now. No log at hand? Try the made-up one.
+- **Answer Prohori and take things back,** if the [background service](ENDPOINT.md) runs: say yes or no to its questions,
+  undo what it did, let it make a fix of the checkup, and choose how far it may go (Watch only, Ask me, Protect by
+  itself). Each button first shows what will happen and what can go wrong, and then your system asks for an
+  administrator.
+- **Has my PC been hacked?** One button looks at the last 30 days of this PC and tells you what it found. "I think I've
+  been hacked" leads you through what to do, and "Undo everything" takes back whatever Prohori did.
+- **Files that can come back:** what an AI agent deleted goes back with one button. The page also says when the service
+  last copied your folders.
+- **AI agents:** which there are, what is risky in their settings, with a button where Prohori can change it, and what
+  they did, session by session. A whole session can be taken back.
+- **Check something** before you open, click, type or install: links, messages, mails, files, passwords, old programs,
+  browser extensions, packages, AI models, addresses, and whether passwords lie open in your files.
+- **More protection:** what starts by itself, who reads your saved passwords, false documents as a trap for ransomware,
+  who talks to the internet, your router, and a harmless drill that shows whether you would be warned.
+- **More:** explanations by a language model, sending incidents by mail or to Slack, and one report of several PCs. Keys
+  and addresses for these are in the settings; nothing is sent before you use it.
+- **Network:** close the doors other devices of your network could use, with one button, and open them again.
+- **Copied addresses:** some malware exchanges a bank account or a crypto address after you copied it, so that your money
+  goes to a thief. If you switch it on, the app warns you when that happens (Windows only). It looks at what you copy
+  while it is open, keeps nothing of it and sends nothing. What a password manager marks as private is not read.
 - **Everything of [`prohori ui`](UI.md):** incidents, alerts, rules, what happens on this PC, the labs, and connecting a
   browser extension.
 - **Settings:** the app tells you about new versions, if you switch that on. It then asks GitHub once a day for the
@@ -86,11 +117,20 @@ The window keeps no history and no cookies. Closing it ends everything the app d
 
 ## What it needs
 
-It uses the web view of your system: Edge WebView2, which is part of Windows 11, WebKit on a Mac, and WebKitGTK or Qt on
-Linux. If there is none, the pages open in your browser instead.
+Nothing but the system on Windows 11 and on a Mac, whose own web views draw the window. The Linux build brings Qt's
+along. A Windows 10 without Edge WebView2 gets it from Microsoft for free; the installer offers that. Only if no window
+can be opened at all, the pages open in your browser.
 
 ## Limits
 
-- The window itself was tried on Windows only so far; on a Mac the workflow starts the app without it.
+- The window is opened on every system by the workflow that builds the app, but no person has used it on a Mac or on
+  Linux yet.
+- **Not in the app,** each for a reason that `src/prohori/desktop/coverage.py` names: deleting kept files for good, letting
+  a paused agent go on and approving changed tools of an MCP server (an AI agent could press a button), the Docker stack,
+  the tools for people who write rules, and scoring with the learned models.
+- Files out of the service's copies need an administrator's terminal.
+- An exchange of a copied address is seen when it comes within two seconds and more than a tenth of a second after the
+  copying, from another program than the one you copied in. No real malware of that kind was tried.
+- Decisions come as windows of the service and as pages here, not as buttons in a notification of Windows.
 - A file may be up to 512 MB.
 - A syslog file has no year in its lines; the app takes the one that fits today.

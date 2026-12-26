@@ -3,7 +3,8 @@
 ;
 ; The installer for Windows (Inno Setup 6), made by .github/workflows/app.yml:
 ;     ISCC /DVersion=1.2.3 packaging\windows.iss
-; For one user, without administrator rights. The background service is not part of it.
+; For one user, without administrator rights. The background service comes along as files; the app
+; switches it on after a question, behind the administrator prompt.
 
 #ifndef Version
   #error "say which version: /DVersion=1.2.3"
@@ -43,6 +44,7 @@ Name: terminal; Description: "For the terminal: let me start ""prohori"" from an
 [InstallDelete]
 ; An update must not leave libraries of the version before.
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\service"
 
 [Files]
 Source: "..\dist\Prohori\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -86,10 +88,44 @@ begin
     RegWriteExpandStringValue(HKCU, Settings, 'Path', After);
 end;
 
+{ The window needs Edge WebView2, which every Windows 11 has. }
+function HasWebView(): Boolean;
+var
+  Found: String;
+begin
+  Result := (RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Found)
+    or RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Found))
+    and (Found <> '') and (Found <> '0.0.0.0');
+end;
+
+procedure OfferWebView();
+var
+  Code: Integer;
+begin
+  if HasWebView() or WizardSilent then
+    exit;
+  if MsgBox('Prohori''s window needs a free part of Microsoft, Edge WebView2, which this Windows does not have yet.'
+    + #13#10 + #13#10 + 'Get it from Microsoft now?', mbConfirmation, MB_YESNO) = IDYES then
+    ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 procedure CurStepChanged(Step: TSetupStep);
 begin
+  if Step = ssPostInstall then
+    OfferWebView();
   if (Step = ssPostInstall) and WizardIsTaskSelected('terminal') then
     ChangePath(True);
+end;
+
+{ The protection is a service of the PC. It is taken off in the app, which can let go of what it holds. }
+function InitializeUninstall(): Boolean;
+begin
+  Result := True;
+  if RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\Prohori') and not UninstallSilent then
+    Result := MsgBox('Prohori''s protection is still on this PC and goes on without the app.' + #13#10
+      + #13#10 + 'To take it off as well, press No, open Prohori, choose This PC and then '
+      + '"Take it off this PC".' + #13#10 + #13#10 + 'Remove only the app now?',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

@@ -9,6 +9,7 @@ It changes the computer it runs on, so it runs on GitHub's throw-away machines o
 
 import argparse
 import importlib
+import json
 import os
 import platform
 import shutil
@@ -88,6 +89,34 @@ def windows(packed: Path) -> None:
             'user_path().split(";").count(str(place)) == 1',
         )
         try_programs(place / "prohori-desktop.exe", place / "prohori.exe")
+    # What the app's button does: the service out of the files that came along.
+    cli = place / "prohori.exe"
+    call(cli, "service", "install", "--from", place / "service", "--yes")
+    said = call(cli, "service", "status")
+    check("The Prohori service is running." in said, said)
+    # An update: the same build again takes the place of the one that runs, and answers.
+    builds = Path(os.environ["PROGRAMFILES"]) / "Prohori"
+    (old,) = builds.iterdir()
+    call(cli, "service", "update", "--from", place / "service", "--yes")
+    said = call(cli, "service", "status")
+    check("The Prohori service is running." in said, said)
+    check(old not in builds.iterdir(), "the build before is gone")
+    waiting = call(cli, "respond", "waiting", "-f", "json")
+    check(json.loads(waiting) == [], f"Prohori asks about its own update: {waiting}")
+    # New ones that cannot run: one that never starts, and one that ends once it runs, which
+    # Windows then starts again by itself. The one before comes back both times.
+    (kept,) = builds.iterdir()
+    for number, part in enumerate(("base_library.zip", "prohori/rules")):
+        broken = Path(tempfile.mkdtemp()) / f"service{number}"
+        shutil.copytree(place / "service", broken)
+        spoiled = broken / "_internal" / part
+        check(spoiled.exists(), f"{part} is in the build")
+        spoiled.write_bytes(b"") if spoiled.is_file() else shutil.rmtree(spoiled)
+        call(kept / "prohori-service.exe", "--admin", "update", "--source", broken, codes=(12,))
+        said = call(cli, "service", "status")
+        check("The Prohori service is running." in said, said)
+        check(list(builds.iterdir()) == [kept], "only the build before is there")
+    call(cli, "service", "uninstall", "--yes", "--remove-data")
     call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
     gone(place)
     gone(menu)
@@ -103,7 +132,11 @@ def macos(packed: Path) -> None:
     with tempfile.TemporaryDirectory() as mount:
         call("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", mount, image)
         call("cp", "-R", Path(mount) / "Prohori.app", app)
-        call("hdiutil", "detach", "-quiet", mount)
+        for _ in range(10):  # the system may still be looking at the new files
+            call("hdiutil", "detach", "-quiet", mount, codes=(0, 16))
+            if not os.path.ismount(mount):
+                break
+            time.sleep(3)
     inside = app / "Contents" / "MacOS"
     call("codesign", "--verify", "--deep", app)
     try_programs(inside / "prohori-desktop", inside / "prohori")

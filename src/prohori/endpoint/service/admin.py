@@ -43,6 +43,7 @@ one is :class:`prohori.endpoint.service.installer.SystemControl`.
 """
 
 import argparse
+import contextlib
 import re
 import subprocess
 import traceback
@@ -81,6 +82,8 @@ class AdminExit(IntEnum):
     FIX_NOT_MADE = 10
     #: The service could not do all of what was asked (or could not take it back).
     NOT_CONTAINED = 11
+    #: The new version did not work, so the one before runs again.
+    NOT_UPDATED = 12
     #: Not an exit code of ours: Windows' ERROR_CANCELLED, when the prompt was declined.
     DECLINED = 1223
 
@@ -117,6 +120,10 @@ MESSAGES = {
     ),
     AdminExit.FIX_NOT_MADE: "the change was not made; `prohori checkup fix --list` says why",
     AdminExit.NOT_CONTAINED: "the Prohori service could not do all of it",
+    AdminExit.NOT_UPDATED: (
+        "the new version did not start as it should, so the one before was put back; the Windows "
+        "event log (Application, source Prohori) says why"
+    ),
     AdminExit.DECLINED: "the administrator prompt was declined; nothing changed",
 }
 
@@ -136,6 +143,21 @@ class Control(Protocol):
 
     def install(self, source: Path, user_sid: str | None) -> None:
         """Copy the build and create the service (not started)."""
+
+    def place(self, source: Path) -> str:
+        """Copy another build beside the one in use; the command line that would run it."""
+
+    def point(self, command_line: str) -> None:
+        """Have the service run this from its next start on."""
+
+    def answers(self) -> bool:
+        """Whether the running service answers and is of this program's own version."""
+
+    def halt(self) -> None:
+        """Stop the service, by force if it does not listen."""
+
+    def clear(self, keep: str) -> None:
+        """Delete every installed build but the one this command line runs."""
 
     def start(self) -> None:
         """Start the service and wait until it runs."""
@@ -199,6 +221,43 @@ def install(control: Control, source: Path, user_sid: str | None, *, start: bool
     if start:
         control.start()
     return Outcome(AdminExit.OK)
+
+
+def update(control: Control, source: Path) -> Outcome:
+    """Put another build in the place of the installed one; the data, the policy and what is in
+    effect stay. The build before is deleted only when the new one has answered."""
+    before = control.query()
+    if not before.installed:
+        return Outcome(AdminExit.NOT_INSTALLED)
+    new = control.place(source)  # the PC is still watched meanwhile
+    running = before.state != "stopped"
+    try:
+        if running:
+            control.stop()
+        control.point(new)
+        if not running:  # it cannot be tried, so the build before stays until the next update
+            return Outcome(AdminExit.OK)
+        control.start()
+        if not control.answers():
+            raise RuntimeError("the new version runs but does not answer")
+    except Exception:
+        why = traceback.format_exc()
+        # First of all: whatever starts the service from here on, Windows itself after a crash
+        # too, starts the build before.
+        control.point(before.command_line)
+        control.halt()
+        if running:
+            control.start()
+        _clear(control, before.command_line)
+        return Outcome(AdminExit.NOT_UPDATED, [why])
+    _clear(control, new)
+    return Outcome(AdminExit.OK)
+
+
+def _clear(control: Control, keep: str) -> None:
+    """What cannot be deleted now is deleted at the next update; the update itself is done."""
+    with contextlib.suppress(Exception):
+        control.clear(keep)
 
 
 def start(control: Control) -> Outcome:
@@ -345,6 +404,8 @@ SIMPLE = {
     "reset-limit": "reset_breaker",
     "reload-policy": "reload_policy",
     "test-message": "test_message",
+    #: Everything Prohori did is taken back.
+    "release-all": "release_all",
 }
 
 
@@ -359,6 +420,7 @@ def _process(text: str) -> ProcessRef:
 
 ACTIONS = (
     "install",
+    "update",
     "start",
     "stop",
     "uninstall",
@@ -391,8 +453,8 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--level", choices=[level.value for level in Level])
     parser.add_argument("--replace", action="store_true")
     args = parser.parse_args(list(argv))
-    if (args.action == "install") != (args.source is not None):
-        parser.error("--source is for install, and install needs it")
+    if (args.action in {"install", "update"}) != (args.source is not None):
+        parser.error("--source is for install and update, and they need it")
     return args
 
 
@@ -413,6 +475,8 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
     try:
         if args.action == "install":
             outcome = install(control, args.source, args.user_sid, start=not args.no_start)
+        elif args.action == "update":
+            outcome = update(control, args.source)
         elif args.action == "start":
             outcome = start(control)
         elif args.action == "stop":

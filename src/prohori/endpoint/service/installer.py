@@ -25,6 +25,7 @@ import contextlib
 import ctypes
 import secrets
 import shutil
+import subprocess
 import sys
 import time
 import winreg
@@ -57,6 +58,7 @@ from prohori.endpoint.service.layout import (
     USER_SID_VALUE,
     Layout,
     ServiceState,
+    same_path,
     valid_user_sid,
 )
 
@@ -143,14 +145,16 @@ def _wait(target: str, timeout: float) -> ServiceState:
         time.sleep(0.25)
 
 
-def _copy_build(source: Path, layout: Layout) -> Path:
-    """Copy the build into a new folder of its own; return its executable."""
+def _copy_build(source: Path, layout: Layout, *, beside: bool = False) -> Path:
+    """Copy the build into a new folder of its own; return its executable. ``beside``: another one
+    is in use there and stays."""
     install_id = secrets.token_hex(4)
     acl.own_as_administrators()  # or the copy would be taken for somebody else's and deleted
     acl.secure_folder(layout.install_dir, SHARED_SDDL)  # takes over what is already there
-    for earlier in layout.install_dir.iterdir():  # what an earlier uninstall could not delete
-        with contextlib.suppress(OSError):
-            acl.delete_tree(earlier)
+    if not beside:
+        for earlier in layout.install_dir.iterdir():  # what an earlier uninstall could not delete
+            with contextlib.suppress(OSError):
+                acl.delete_tree(earlier)
     shutil.copytree(source, layout.install_dir / install_id)
     acl.reset_children(layout.install_dir)
     executable = layout.executable(install_id)
@@ -232,10 +236,52 @@ def install(source: Path, user_sid: str | None, layout: Layout = DEFAULT_LAYOUT)
     _set_user(user_sid)
 
 
+def place(source: Path, layout: Layout = DEFAULT_LAYOUT) -> str:
+    """Copy another build beside the installed one; the command line that would run it."""
+    _guard()
+    if not (source / EXE_NAME).is_file():
+        msg = f"{source} is not a Prohori service build (no {EXE_NAME})"
+        raise InstallError(msg)
+    if layout.installed(query().command_line) is None:
+        msg = "the installed service does not run Prohori's program, so it is not touched"
+        raise InstallError(msg)
+    with contextlib.suppress(pywintypes.error):
+        acl.enable_privileges()
+    return f'"{_copy_build(source, layout, beside=True)}"'
+
+
+def point(command_line: str, layout: Layout = DEFAULT_LAYOUT) -> None:
+    """Have the service run another build in the install folder; nothing else of it changes."""
+    _guard()
+    if layout.installed(command_line) is None:
+        msg = f"{command_line} is not Prohori's program in {layout.install_dir}"
+        raise InstallError(msg)
+    keep = win32service.SERVICE_NO_CHANGE
+    with _service(win32service.SERVICE_CHANGE_CONFIG) as service:
+        win32service.ChangeServiceConfig(
+            service, keep, keep, keep, command_line, None, False, None, None, None, None
+        )
+
+
+def clear(keep: str, layout: Layout = DEFAULT_LAYOUT) -> None:
+    """Delete every build in the install folder but the one ``keep`` runs."""
+    _guard()
+    used = layout.installed(keep)
+    if used is None:
+        return
+    for folder in layout.install_dir.iterdir():
+        if not same_path(folder, used.parent):
+            _remove_later(folder)
+
+
 def start(timeout: float = 60) -> ServiceState:
     _guard()
     with _service(win32service.SERVICE_START) as service:
-        win32service.StartService(service, None)
+        try:
+            win32service.StartService(service, None)
+        except pywintypes.error as error:  # after a crash Windows may have been faster
+            if error.winerror != winerror.ERROR_SERVICE_ALREADY_RUNNING:
+                raise
     return _wait("running", timeout)
 
 
@@ -251,6 +297,24 @@ def stop(timeout: float = 60) -> ServiceState:
     state = _wait("stopped", timeout)
     _wait_for_exit(before.pid, timeout)
     return state
+
+
+def halt(timeout: float = 60) -> None:
+    """Stop the service; if it refuses or hangs, end its process."""
+    try:
+        stop(timeout)
+    except (pywintypes.error, InstallError):
+        pid = query().pid
+        if pid > 0:
+            _end(pid)
+            _wait_for_exit(pid, timeout)
+
+
+def _end(pid: int) -> None:
+    program = Path(win32api.GetSystemDirectory()) / "taskkill.exe"
+    subprocess.run(  # noqa: S603 - Windows' own program, a number
+        [str(program), "/F", "/PID", str(pid)], capture_output=True, timeout=60, check=False
+    )
 
 
 def _wait_for_exit(pid: int, timeout: float) -> None:
@@ -355,6 +419,18 @@ class SystemControl(CommonControl):
 
     def install(self, source: Path, user_sid: str | None) -> None:
         install(source, user_sid, self.layout)
+
+    def place(self, source: Path) -> str:
+        return place(source, self.layout)
+
+    def point(self, command_line: str) -> None:
+        point(command_line, self.layout)
+
+    def halt(self) -> None:
+        halt()
+
+    def clear(self, keep: str) -> None:
+        clear(keep, self.layout)
 
     def start(self) -> None:
         start()
