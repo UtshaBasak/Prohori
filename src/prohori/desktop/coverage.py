@@ -6,6 +6,8 @@ The app is meant to have everything a person needs. So this table names every co
 fails for a new one that nobody thought about (``tests/unit/desktop/test_coverage.py``).
 """
 
+from prohori.desktop.tools import TOOLS
+
 #: The command and the page of the app that does the same.
 PLACES: dict[str, str] = {
     # logs
@@ -59,97 +61,7 @@ PLACES: dict[str, str] = {
     "guard restore": "/files",
 }
 
-#: Still to come, and the part of step 100 that brings it. Empty when the app is finished.
-COMING: dict[str, str] = {
-    **dict.fromkeys(
-        (
-            "url check",
-            "url message",
-            "file check",
-            "mail check",
-            "scan",
-            "secrets scan",
-            "password check",
-            "outdated",
-            "downloads check",
-            "downloads list",
-            "extensions check",
-            "extensions block",
-            "extensions unblock",
-            "extensions blocked",
-            "pkg check",
-            "pkg lock",
-            "pkg update",
-            "model scan",
-            "enrich",
-            "intel update",
-            "intel list",
-            "intel lookup",
-            "intel import",
-            "intel remove",
-        ),
-        "100f",
-    ),
-    **dict.fromkeys(
-        (
-            "startup list",
-            "startup disable",
-            "startup restore",
-            "credentials watch",
-            "credentials unwatch",
-            "credentials status",
-            "credentials find",
-            "decoys place",
-            "decoys list",
-            "decoys remove",
-            "decoys refresh",
-            "vault list",
-            "vault test",
-            "vault restore",
-            "checkup protect",
-            "connections",
-            "router",
-            "senses",
-            "drill pc",
-            "service look-now",
-            "service test-message",
-            "respond reset-limit",
-            "respond recovery-script",
-            "policy show",
-            "audit show",
-        ),
-        "100g",
-    ),
-    **dict.fromkeys(
-        (
-            "agents session",
-            "mcp wrap",
-            "mcp pins",
-            "mcp approve",
-            "guard status",
-            "guard destinations",
-            "guard snapshots",
-            "guard show",
-            "guard rollback",
-            "guard integrity",
-            "drill agents",
-        ),
-        "100h",
-    ),
-    **dict.fromkeys(
-        (
-            "notify",
-            "explain",
-            "ask",
-            "team new-key",
-            "team collect",
-            "team report",
-            "team word",
-            "learn reset",
-        ),
-        "100i",
-    ),
-}
+PLACES |= {tool.command: f"/tool/{tool.id}" for tool in TOOLS.values()}
 
 _SERVERS = (
     "runs the message queue and the databases of the Docker stack, which has pages of its own"
@@ -189,5 +101,11 @@ NOT_HERE: dict[str, str] = {
     **dict.fromkeys(("guard check", "guard exec", "guard shell", "guard rm", "mcp seal"), _AGENTS),
     "guard purge": "deletes for good: asked at a terminal, where no AI agent can press the button",
     "guard resume": "lets a paused AI agent go on: asked at a terminal, for the same reason",
+    "mcp approve": "approves changed tools of a server: at a terminal, for the same reason",
+    "guard rollback": "takes back one step of a session; the app takes back the whole session",
+    **dict.fromkeys(
+        ("vault list", "vault test", "vault restore"),
+        "only an administrator may read the copies; the page Files names the commands",
+    ),
     "score": "needs the learned models, which would more than double the size of the app",
 }

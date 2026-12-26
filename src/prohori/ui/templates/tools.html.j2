@@ -1,0 +1,25 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<nav class="sub" aria-label="Tools">
+<ul>
+{% for value, name in groups %}
+<li><a href="/tools/{{ value }}"{% if value == group %} aria-current="page"{% endif %}>{{ name }}</a></li>
+{% endfor %}
+{% if group == "more" %}
+<li><a href="/alerts">Alerts</a></li>
+<li><a href="/rules">Rules</a></li>
+<li><a href="/connect">Connect a browser</a></li>
+{% endif %}
+</ul>
+</nav>
+<p class="lead">{{ about }}</p>
+<ul class="cards two">
+{% for tool in rows %}
+<li><a href="/tool/{{ tool.id }}"><span class="name">{{ tool.title }}</span><span class="muted">{{ tool.about }}</span></a></li>
+{% endfor %}
+</ul>
+{% endblock %}

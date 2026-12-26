@@ -27,6 +27,10 @@
 <p>Prohori's service does not run on this PC, or follows a policy of your own. <a href="/pc">See this PC</a>.</p>
 {% endif %}
 {% endif %}
+{% if runs %}
+<h2>Keys and addresses</h2>
+<p>For looking up addresses, explanations by a language model, and sending incidents: <a href="/settings/services">set them up</a>.</p>
+{% endif %}
 <h2>Your reports</h2>
 <p>They are in <code>{{ folder }}</code>. Removing the app leaves them there.</p>
 {% endblock %}

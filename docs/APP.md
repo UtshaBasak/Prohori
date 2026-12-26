@@ -86,6 +86,12 @@ weeks; you need a GitHub account to download them.
   last copied your folders.
 - **AI agents:** which there are, what is risky in their settings, with a button where Prohori can change it, and what
   they did, session by session. A whole session can be taken back.
+- **Check something** before you open, click, type or install: links, messages, mails, files, passwords, old programs,
+  browser extensions, packages, AI models, addresses, and whether passwords lie open in your files.
+- **More protection:** what starts by itself, who reads your saved passwords, false documents as a trap for ransomware,
+  who talks to the internet, your router, and a harmless drill that shows whether you would be warned.
+- **More:** explanations by a language model, sending incidents by mail or to Slack, and one report of several PCs. Keys
+  and addresses for these are in the settings; nothing is sent before you use it.
 - **Network:** close the doors other devices of your network could use, with one button, and open them again.
 - **Copied addresses:** some malware exchanges a bank account or a crypto address after you copied it, so that your money
   goes to a thief. If you switch it on, the app warns you when that happens (Windows only). It looks at what you copy
@@ -113,7 +119,9 @@ Linux. If there is none, the pages open in your browser instead.
 ## Limits
 
 - The window itself was tried on Windows only so far; on a Mac the workflow starts the app without it.
-- Deleting kept files for good, and letting a paused agent go on, are done in a terminal: an AI agent could press a button.
+- **Not in the app,** each for a reason that `src/prohori/desktop/coverage.py` names: deleting kept files for good, letting
+  a paused agent go on and approving changed tools of an MCP server (an AI agent could press a button), the Docker stack,
+  the tools for people who write rules, and scoring with the learned models.
 - Files out of the service's copies need an administrator's terminal.
 - An exchange of a copied address is seen when it comes within two seconds and more than a tenth of a second after the
   copying, from another program than the one you copied in. No real malware of that kind was tried.

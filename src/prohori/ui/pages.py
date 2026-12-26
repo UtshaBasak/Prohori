@@ -10,6 +10,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 from urllib.parse import parse_qs, urlencode
 
@@ -24,6 +25,8 @@ from starlette.routing import Route
 from prohori.desktop.acts import LEVEL_NAMES
 from prohori.desktop.checks import CheckError
 from prohori.desktop.plans import ActError
+from prohori.desktop.running import Given
+from prohori.desktop.tools import GROUPS, TOOLS, Group, Kind, Tool, of_group
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.helpme.plans import Phase, Situation
 from prohori.endpoint.helpme.render import plan_dict
@@ -54,12 +57,16 @@ from prohori.version import __version__
 if TYPE_CHECKING:
     from prohori.desktop.desk import Desk
     from prohori.desktop.own import Own
+    from prohori.desktop.running import Runner
+    from prohori.desktop.services import Services
 
 T = TypeVar("T")
 PAGE_SIZE = 50
 MAX_PAGE = 100_000
 MAX_SEARCH = 200
 MAX_FORM = 1024
+#: The same for a form somebody types a message into; a letter can come as nine.
+MAX_TYPED = 2_000_000
 #: Lines of a lab's file shown on its page; the whole file can be kept.
 LAB_LINES = 60
 LATEST = 5
@@ -75,7 +82,16 @@ MENU = (
     ("/connect", "Connect"),
     ("/help", "Help"),
 )
-APP_MENU = (("/", "Home"), *MENU[1:], ("/settings", "Settings"))
+APP_MENU = (
+    ("/", "Home"),
+    ("/tools/checks", "Check"),
+    ("/pc", "This PC"),
+    ("/incidents", "Incidents"),
+    ("/tools/more", "More"),
+    ("/learn", "Learn"),
+    ("/help", "Help"),
+    ("/settings", "Settings"),
+)
 MEDIA = {
     ReportFormat.HTML: "text/html",
     ReportFormat.MARKDOWN: "text/markdown",
@@ -241,6 +257,8 @@ class Pages:
         self.pc = pc
         self.progress = progress
         self.desk = desk
+        if desk is not None and desk.runner is not None:
+            desk.runner.incident = self._incident_file
         self.pairing = Pairing()
         self.rules = Rules()
         self.templates = environment()
@@ -258,6 +276,7 @@ class Pages:
             #: Whether the page may offer to do something: in the app only.
             acts=self.desk is not None and self.desk.acts is not None,
             fixes=FIXES,
+            runs=self.desk is not None and self.desk.runner is not None,
             own=self.desk is not None and self.desk.own is not None,
             source=clean(self.source.name, 120) if request is not None else "",
             severities=[(s.value, MARKS[s]) for s in reversed(Severity)],
@@ -613,6 +632,108 @@ class Pages:
             doors=list(dict.fromkeys(DOORS.values())),
         )
 
+    # ------------------------------------------------------------------ the other commands
+
+    def _incident_file(self, incident_id: str) -> str | None:
+        incident = self.source.incident(incident_id)
+        return incident.model_dump_json() if incident is not None else None
+
+    def _runner(self, request: Request) -> "Runner":
+        runner = self._desk(request).runner
+        if runner is None:
+            raise HTTPException(404)
+        return runner
+
+    def tools(self, request: Request) -> Response:
+        """One group of tools."""
+        self._runner(request)
+        asked = request.path_params["id"]
+        if asked not in set(Group):
+            raise HTTPException(404)
+        group = Group(asked)
+        title, about = GROUPS[group]
+        rows = of_group(group, windows=sys.platform == "win32")
+        groups = [(g.value, GROUPS[g][0]) for g in Group]
+        return self.show(
+            "tools.html.j2",
+            request,
+            group=group.value,
+            title=title,
+            about=about,
+            rows=rows,
+            groups=groups,
+        )
+
+    def _tool(self, request: Request) -> Tool:
+        tool = TOOLS.get(request.path_params["id"])
+        if tool is None:
+            raise HTTPException(404)
+        return tool
+
+    def tool(self, request: Request, problem: str = "") -> Response:
+        """One tool: its fields, and what came of it the last time."""
+        runner, tool = self._runner(request), self._tool(request)
+        incidents = []
+        if any(f.kind is Kind.INCIDENT for f in tool.fields):
+            found = self.source.incidents(Wanted(), 0, PAGE_SIZE).items
+            incidents = [(i.id, f"{clean(i.title, 120)} ({_time(i.last_seen)})") for i in found]
+        return self.show(
+            "tool.html.j2",
+            request,
+            code=400 if problem else 200,
+            tool=tool,
+            group=GROUPS[tool.group][0],
+            job=runner.jobs.get(tool.id),
+            problem=problem,
+            incidents=incidents,
+            upload=any(f.kind is Kind.FILE for f in tool.fields),
+            proof=self.access.form_proof(),
+        )
+
+    async def use_tool(self, request: Request) -> Response:
+        runner, tool = self._runner(request), self._tool(request)
+        place: Path | None = None
+        try:
+            if any(f.kind is Kind.FILE for f in tool.fields):
+                fields, name, place = await self._desk(request).take(request)
+                if not same(fields.get("proof", ""), self.access.form_proof()):
+                    raise HTTPException(403)
+            else:
+                fields, name = await self._form(request, MAX_TYPED), ""
+            if tool.changes and fields.get("read") != "on":
+                raise ActError("Read what changes, and tick that you did.")
+            await run_in_threadpool(runner.begin, tool, Given(fields, place, name))
+        except (ActError, CheckError) as error:
+            return await run_in_threadpool(self.tool, request, clean(error))
+        finally:
+            if place is not None:
+                place.unlink(missing_ok=True)
+        return RedirectResponse(f"/tool/{tool.id}", status_code=303)
+
+    def _services(self, request: Request) -> "Services":
+        services = self._desk(request).services
+        if services is None:
+            raise HTTPException(404)
+        return services
+
+    def services(self, request: Request, problem: str = "") -> Response:
+        view = {"parts": self._services(request).view(), "problem": problem}
+        code = 400 if problem else 200
+        proof = self.access.form_proof()
+        return self.show("services.html.j2", request, code=code, proof=proof, **view)
+
+    async def save_services(self, request: Request) -> Response:
+        services = self._services(request)
+        form = await self._form(request, MAX_TYPED)
+        try:
+            await run_in_threadpool(services.save, form)
+        except ValueError as error:
+            text = f"That cannot be right: {clean(error)}."
+            return await run_in_threadpool(self.services, request, text)
+        except OSError as error:
+            raise SourceError(f"It cannot be saved: {error.strerror}") from None
+        return RedirectResponse("/settings/services", status_code=303)
+
     def _service(self) -> dict[str, Any] | None:
         """How it stands with the service itself, for the app's buttons."""
         if self.desk is None or self.desk.acts is None:
@@ -734,12 +855,12 @@ class Pages:
             raise HTTPException(404) from None
         return self.lab(request, {"number": number, "right": right})
 
-    async def _form(self, request: Request) -> dict[str, str]:
+    async def _form(self, request: Request, limit: int = MAX_FORM) -> dict[str, str]:
         """The fields of one of Prohori's own forms, and of no other page's."""
         body = b""
         async for part in request.stream():
             body += part
-            if len(body) > MAX_FORM:
+            if len(body) > limit:
                 raise HTTPException(413)
         fields = parse_qs(body.decode("ascii", "replace"), keep_blank_values=True)
         if not same(fields.get("proof", [""])[0], self.access.form_proof()):
@@ -804,6 +925,9 @@ class Pages:
             "/files": self.files,
             "/agents": self.agents,
             "/network": self.network,
+            "/tools/{id}": self.tools,
+            "/tool/{id}": self.tool,
+            "/settings/services": self.services,
         }
 
     def _failed(self, status: int, request: Request) -> Response:
@@ -847,6 +971,8 @@ class Pages:
                 "/check/sample": self.check_sample,
                 "/settings": self.change_settings,
                 "/act": self.do_act,
+                "/tool/{id}": self.use_tool,
+                "/settings/services": self.save_services,
                 "/help/look": self.start_look,
             }
         return [*(Route(p, f, methods=["POST"]) for p, f in forms.items()), *pages]

@@ -15,6 +15,8 @@ from prohori.desktop.copied import Watcher
 from prohori.desktop.look import Looks
 from prohori.desktop.own import FIX, RESTORE, ROLLBACK, UNFIX, Own
 from prohori.desktop.plans import ActError, Planned
+from prohori.desktop.running import Runner
+from prohori.desktop.services import Services
 from prohori.desktop.updates import PAGE, Updates
 from prohori.desktop.upload import UploadError, receive
 
@@ -37,6 +39,9 @@ class Desk:
     own: Own | None = None
     #: Watches copied addresses while the user wants it; nothing where that is not possible.
     copied: Watcher | None = None
+    #: The other commands, and the keys of services; nothing in tests that do not say so.
+    runner: Runner | None = None
+    services: Services | None = None
 
     async def take(self, request: Request) -> tuple[dict[str, str], str, Path]:
         """The file of the form, on the disk under a name of ours; the caller removes it.
