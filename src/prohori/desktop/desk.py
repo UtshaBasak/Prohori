@@ -20,6 +20,11 @@ from prohori.desktop.upload import UploadError, receive
 SAMPLE = "sample-sign-ins.log"
 
 
+def _new_file() -> "tempfile._TemporaryFileWrapper[bytes]":
+    """A file of ours for what comes; whoever asked for it takes it away again."""
+    return tempfile.NamedTemporaryFile(prefix="prohori-upload-", delete=False)
+
+
 @dataclass
 class Desk:
     checks: Checks
@@ -36,9 +41,7 @@ class Desk:
         Raises:
             CheckError: if it is too large or the form is not complete.
         """
-        handle = tempfile.NamedTemporaryFile(  # noqa: SIM115 - it lives on after this function
-            prefix="prohori-upload-", delete=False
-        )
+        handle = await run_in_threadpool(_new_file)
         place = Path(handle.name)
         try:
             with handle:
