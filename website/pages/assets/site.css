@@ -19,3 +19,5 @@
 #explore label { font-weight: 700; margin-right: .5rem; }
 #explore select { font: inherit; padding: .4rem; color: inherit; background: var(--md-default-bg-color); border: 1px solid var(--md-default-fg-color--light); border-radius: .3rem; max-width: 100%; }
 #explore meter { width: 8rem; }
+/* The theme's colour for these has too little contrast. */
+.md-typeset .highlight .nb, .md-typeset .highlight .kc { color: var(--md-code-fg-color); }

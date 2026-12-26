@@ -119,7 +119,7 @@ prohori-desktop = "prohori.desktop.main:main"
 # building and shipping programs under any licence
 build = ["pyinstaller>=6.22"]
 # the website (scripts/build_site.py)
-site = ["mkdocs-material>=9.8.3"]
+site = ["mkdocs-material>=9.8.3", "mkdocstrings[python]>=1.0.8"]
 dbt = [
     "dbt-core>=1.10",
     "dbt-duckdb>=1.12.0",
@@ -229,6 +229,7 @@ select = [
 "tests_live/macos/**" = ["S101", "ANN", "T201", "S603", "S607"]
 "tests_live/test_service_live.py" = ["S101", "ANN", "T201", "S603", "S607", "E402"]
 "tests_live/test_service_cli_live.py" = ["S101", "ANN", "T201", "S603", "E402"]
+"notebooks/**" = ["T201"]
 "scripts/**" = ["T201"]  # command-line scripts report on stdout/stderr
 # Windows-only module: its platform assert comes before the imports, so mypy skips it elsewhere
 "src/prohori/endpoint/service/pipe.py" = ["E402"]

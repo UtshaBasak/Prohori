@@ -26,6 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Everything else in the app, too** (ADR-0202): 65 tools for checking, protecting, AI agents, explanations, messages and several PCs, each a question in everyday words. A test keeps every command in the app, or says why it is not.
 - **The app has a window of its own on every system** and needs no browser: the Linux build carries Qt's web view, and the installer for Windows offers to get Edge WebView2 where it is missing.
 - **Turn on protection** (ADR-0201): the installer for Windows brings the background service along, and one button in the app switches it on, pauses it or takes it off again, and sets up Sysmon.
+- **Prohori as a Python library** (ADR-0209, [docs/LIBRARY.md](docs/LIBRARY.md)): `prohori.check_log(path)` and five other functions that keep their meaning until the next major version, a guide whose examples are tests, and a notebook.
+- **Prohori in a GitHub workflow** (ADR-0209, [docs/GITHUB_ACTION.md](docs/GITHUB_ACTION.md)): `uses: UtshaBasak/Prohori@...` checks log files and stops the job when something serious is in them.
 - **A website** (ADR-0208): what Prohori is, a guide for people who do not study computers, a recorded demo with an incident to explore, and all documents with a search. It loads nothing from elsewhere.
 - **Prohori in the browser** (ADR-0207, [docs/EXTENSIONS.md](docs/EXTENSIONS.md)): mark an address or a link, right-click, **Check with Prohori**, and read whether it is dangerous and what to do. For Chrome, Edge and Firefox. It talks to Prohori on your own computer and to nobody else.
 - **The lookup API answers about links** (`POST /api/v1/link`), as `prohori url check` does.

@@ -36,6 +36,20 @@ extra:
 extra_css: [assets/site.css]
 plugins:
   - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [../src]
+          options:
+            docstring_style: google
+            docstring_section_style: list
+            show_source: false
+            show_root_heading: false
+            show_root_toc_entry: false
+            members_order: source
+            show_signature_annotations: true
+            separate_signature: true
+            filters: ["!^_", "!^LATENESS$"]
 markdown_extensions:
   - admonition
   - attr_list
@@ -59,6 +73,11 @@ nav:
   - Demo:
       - demo/index.md
       - Explore an incident: demo/explore.md
+  - For developers:
+      - From Python: reference/LIBRARY.md
+      - Every function: python.md
+      - In a GitHub workflow: reference/GITHUB_ACTION.md
+      - Your own rules: reference/RULES.md
   - For your tools:
       - The desktop app: reference/APP.md
       - Browser and VS Code: reference/EXTENSIONS.md

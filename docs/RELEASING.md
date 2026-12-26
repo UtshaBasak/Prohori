@@ -93,7 +93,10 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
      with it at [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), in the folder
      `manifests/u/UtshaBasak/Prohori/2.0.0`. `wingetcreate submit winget\2.0.0` does that with one command.
 
-7. **Afterwards**, bring up to date what does not follow by itself:
+7. **The GitHub Action:** when the release is created on GitHub, tick **Publish this Action to the GitHub Marketplace** (the owner, in the browser; the first
+   time GitHub asks to accept its terms). The tag is what others write after `UtshaBasak/Prohori@`.
+
+8. **Afterwards**, bring up to date what does not follow by itself:
    - the wiki: Home, Installation, Quick Start, FAQ, Roadmap, and "not released yet" notes;
    - the repository's description and topics on GitHub, when the number of rules or the scope changed;
    - the PyPI badge: shields.io and GitHub each keep a copy for up to six hours, so it may show the previous version for

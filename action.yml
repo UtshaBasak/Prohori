@@ -1,0 +1,71 @@
+name: Prohori log check
+description: Look for attacks in log files, and stop the job when something serious is found. Nothing is sent anywhere.
+author: Utsha Basak
+branding:
+  icon: shield
+  color: blue
+inputs:
+  logs:
+    description: Log files, one on each line. Patterns such as logs/*.log work.
+    required: true
+  rules:
+    description: A file or folder with rules of your own, run with the built-in ones.
+    default: ""
+  fail-on:
+    description: "The job fails when an incident is at least this serious: low, medium, high, critical, or never."
+    default: high
+  redact:
+    description: Replace account names, ids and mail addresses in the reports and the summary.
+    default: "true"
+  online:
+    description: Ask the services named in the environment about public addresses.
+    default: "false"
+  report-name:
+    description: The name of the artifact with the reports. Empty for no artifact.
+    default: prohori-reports
+outputs:
+  incidents:
+    description: How many incidents were found.
+    value: ${{ steps.check.outputs.incidents }}
+  highest:
+    description: "How serious the worst one is: none, low, medium, high or critical."
+    value: ${{ steps.check.outputs.highest }}
+  reports:
+    description: The folder with the reports.
+    value: ${{ steps.check.outputs.reports }}
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        python-version: "3.13"
+        enable-cache: false
+    # Prohori itself is the version of the action you named; what it needs comes as the lock file
+    # says, by hash, and nothing is built.
+    - name: Get Prohori ready
+      shell: bash
+      env:
+        PROHORI: ${{ github.action_path }}
+        UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/prohori-env
+      run: uv sync --project "$PROHORI" --frozen --no-dev --no-build --no-install-project --python 3.13
+    - name: Look for attacks
+      id: check
+      shell: bash
+      env:
+        PROHORI: ${{ github.action_path }}
+        UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/prohori-env
+        PROHORI_LOGS: ${{ inputs.logs }}
+        PROHORI_RULES: ${{ inputs.rules }}
+        PROHORI_FAIL_ON: ${{ inputs.fail-on }}
+        PROHORI_REDACT: ${{ inputs.redact }}
+        PROHORI_ONLINE: ${{ inputs.online }}
+        PROHORI_REPORTS: ${{ runner.temp }}/prohori-reports
+        PYTHONUTF8: "1"
+      run: uv run --project "$PROHORI" --frozen --no-dev --no-sync python "$PROHORI/scripts/github_action.py"
+    - name: Keep the reports
+      if: always() && inputs.report-name != '' && steps.check.outputs.reports != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.report-name }}
+        path: ${{ steps.check.outputs.reports }}
+        if-no-files-found: ignore

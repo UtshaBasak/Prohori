@@ -1096,6 +1096,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Pages in the browser](docs/UI.md) | `prohori ui`: what each page shows, who can read it, and what it never does |
 | [The desktop app](docs/APP.md) | Prohori in a window: how the PC stands, checking a log file, answering and undoing, AI agents, help after an attack (in the making for v2.0.0) |
 | [Prohori in your browser and editor](docs/EXTENSIONS.md) | Asking about an address or a link in the browser, and checking a log in VS Code (in the making for v2.0.0) |
+| [Prohori from Python](docs/LIBRARY.md) and [in a GitHub workflow](docs/GITHUB_ACTION.md) | Six functions for your own programs, and one step that checks logs in CI (both from the next release) |
 | [Learn mode](docs/LEARN.md) | `prohori learn`: the labs, points and hints, and how the answers stay right |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
 | [Endpoint defense](docs/ENDPOINT.md) | The defender of your PC: installing the service on Windows and Linux, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
