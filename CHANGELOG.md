@@ -45,6 +45,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **GitGuardian no longer scans this repository.** Its free requests were used up again and again. gitleaks looks for secrets in every pull request and before every commit, as before.
 - The documents name every way Prohori uses the network, and two findings of the package check that were missing.
 
 ## [1.12.0] - 2026-12-26

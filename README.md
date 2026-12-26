@@ -10,7 +10,6 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_Prohori&metric=coverage)](https://sonarcloud.io/component_measures?id=UtshaBasak_Prohori&metric=coverage)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/UtshaBasak/Prohori/badge)](https://scorecard.dev/viewer/?uri=github.com/UtshaBasak/Prohori)
 [![Secret scanning: gitleaks](https://img.shields.io/badge/secrets-gitleaks-blue?logo=git)](https://github.com/gitleaks/gitleaks)
-[![GitGuardian scan](https://github.com/UtshaBasak/Prohori/actions/workflows/gitguardian.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/gitguardian.yml)
 [![Prowler IaC scan](https://github.com/UtshaBasak/Prohori/actions/workflows/prowler.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/prowler.yml)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot)](https://github.com/UtshaBasak/Prohori/blob/main/.github/dependabot.yml)
 
@@ -1202,7 +1201,7 @@ uv sync --group dbt && uv run pytest tests/integration/test_dbt.py  # the dbt mo
 ```
 
 CI runs on Linux and Windows with Python 3.11 to 3.14 and on macOS with 3.13, plus CodeQL,
-secret scanning (gitleaks and GitGuardian), parser fuzzing and the OpenSSF Scorecard. Super-Linter
+secret scanning (gitleaks), parser fuzzing and the OpenSSF Scorecard. Super-Linter
 checks changed workflow files (actionlint) and Dockerfiles (hadolint), and Prowler scans the
 Docker and Compose files for security misconfigurations (results in the Security tab). PR-Agent reviews the owner's
 pull requests with the Gemini API; it only reads the diff and never edits the description.
