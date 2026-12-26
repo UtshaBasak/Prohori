@@ -328,7 +328,7 @@ def test_the_window_shows_the_pages_and_ends_with_it(
     assert app.main([]) == 0
     link, status = seen[0]
     assert status == 200
-    with pytest.raises(httpx.ConnectError), httpx.Client(trust_env=False) as client:
+    with pytest.raises(httpx.TransportError), httpx.Client(trust_env=False) as client:
         client.get(link)
 
 

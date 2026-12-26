@@ -5,4 +5,4 @@
 from prohori.endpoint.guard.gshell import main
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
