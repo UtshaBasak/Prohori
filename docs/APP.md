@@ -8,6 +8,19 @@ uv sync --extra app
 uv run prohori-desktop
 ```
 
+## Without Python
+
+[A workflow](../.github/workflows/app.yml) builds the app, `prohori` and `prohori-shell` as programs that carry their own
+Python, for Windows, Macs (Apple and Intel) and Linux. Each build is started on the machine that made it, and its
+commands are tried there. Until v2.0.0 they are kept with the runs of that workflow for some
+weeks; you need a GitHub account to download them.
+
+- They hold everything but the learned models, the message queue of the Docker stack and the language model.
+- `prohori guard hook-config` and `prohori mcp wrap` write the standalone program down, so AI agents need no Python
+  either.
+- The Linux build opens the pages in your browser: the web view of Linux is a package of the system and cannot be
+  carried along.
+
 ## What it does
 
 - **Check a log file:** drop a file on the field, or choose one. Prohori reads it on your PC, sends nothing anywhere, and
@@ -34,6 +47,6 @@ Linux. If there is none, the pages open in your browser instead.
 
 ## Limits
 
-- The window was tried on Windows only so far.
+- The window itself was tried on Windows only so far; on a Mac the workflow starts the app without it.
 - A file may be up to 512 MB.
 - A syslog file has no year in its lines; the app takes the one that fits today.
