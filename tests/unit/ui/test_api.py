@@ -20,11 +20,12 @@ from prohori.cli import app as command
 from prohori.enrich import Enricher, Provider
 from prohori.enrich.addresses import IPAddress
 from prohori.enrich.provider import ProviderData, RateLimitedError
+from prohori.ownfolder import config_folder
 from prohori.schema import Incident
 from prohori.ui.access import HEADERS, Access
 from prohori.ui.data import EmptySource, Source, open_source
 from prohori.ui.lookup import RENEW_AFTER, BusyError, Lookups
-from prohori.ui.tokens import FILE_NAME, Pairing, TokenError, TokenFile, config_folder
+from prohori.ui.tokens import FILE_NAME, Pairing, TokenError, TokenFile
 from tests.unit.reports.conftest import hostile
 from tests.unit.ui.conftest import Browser, make_incident, write_database, write_folder
 

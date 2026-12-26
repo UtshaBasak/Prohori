@@ -24,3 +24,8 @@ secret:
       match: 4149b7483a1ee95586d367107adcd4a4b7ac559ea7f3adc99d3852f36a005390
     - name: rule number behind the drill password-reader
       match: 82512d80591fe4890def7fbf08721ec834c462b7a881a8205b262b29874e95a8
+    # Not a secret: the documentation address 203.0.113.211, the answer of the lab
+    # "one-password-many-people" in tests/unit/learn/test_labs.py (step 98, PR #276). The name of the
+    # lab stands before it.
+    - name: made-up address behind the lab one-password-many-people
+      match: 6b77a47ecc960f05bb9bd708cbcdd12db2f03c855ee00996d64c04c723055111

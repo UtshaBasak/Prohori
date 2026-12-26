@@ -102,6 +102,11 @@ CASES: tuple[Case, ...] = (
     _case("demo | --out demo"),
     _case("ui | nowhere", 2, says="not found"),  # it would go on until Ctrl+C
     _case("ui | --show-token"),
+    _case("learn list", says="ssh-guessing"),
+    _case("learn start | parcel-message", says="parcel"),
+    _case("learn hint | parcel-message 1", says="Hint"),
+    _case("learn answer | parcel-message 2 1", says="Right"),
+    _case("learn reset"),
     _case(f"notify | {INCIDENT} --dry-run", 2, says="no notification channel"),
     _case("scan | samples/README.md"),
     # Rules and lists

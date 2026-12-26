@@ -10,6 +10,7 @@ import typer
 from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.pipeline import DEFAULT_STATE
+from prohori.ownfolder import config_folder
 from prohori.parsers import sanitize
 
 #: Where the data usually are when none is named: what ``triage`` and ``pipeline`` write here.
@@ -68,6 +69,7 @@ def ui_command(
     The pages answer on this PC only, and only to a browser that has the printed link. They
     are there until you press Ctrl+C. Needs the ui extra.
     """
+    from prohori.cli.learn import _progress
     from prohori.enrich import ConfigError, EnrichSettings, build_enricher
     from prohori.ui import server
     from prohori.ui.access import Access, is_loopback, names_for
@@ -75,7 +77,7 @@ def ui_command(
     from prohori.ui.lookup import Lookups
     from prohori.ui.pages import build_app
     from prohori.ui.pc import ThisPc
-    from prohori.ui.tokens import FILE_NAME, TokenError, TokenFile, config_folder
+    from prohori.ui.tokens import FILE_NAME, TokenError, TokenFile
 
     tokens = TokenFile(config_folder() / FILE_NAME)
     try:
@@ -105,7 +107,7 @@ def ui_command(
     names, any_address = names_for(host, [server.own_name()])
     access = Access(listener.getsockname()[1], names, any_address)
     pc = ThisPc(service_cli.connect_service, service_cli.data_dir() / "audit")
-    app = build_app(data, access, lookups, tokens, pc)
+    app = build_app(data, access, lookups, tokens, pc, _progress())
     address = server.address_of(listener, host)
     if not is_loopback(host):
         typer.echo(

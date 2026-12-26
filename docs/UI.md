@@ -36,6 +36,10 @@ nothing to show, the pages say what to do first. The options are in [CLI.md](CLI
 
 ![An incident, beginning with what happened, how sure Prohori is and what to do now](images/ui-incident.png)
 
+**Learn** has [16 short labs](LEARN.md) on made-up data, with hints and points.
+
+![A lab: the story, a mail and the first question](images/ui-lab.png)
+
 **This PC** shows what the [Prohori service](ENDPOINT.md) sees and does, if it runs (from PyPI this needs the extra
 `endpoint` too):
 

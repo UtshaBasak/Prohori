@@ -1,0 +1,69 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}{{ lab.title }}{% endblock %}
+{% block content %}
+<p><a href="/learn">All labs</a></p>
+<h1>{{ lab.title }}</h1>
+<p class="lead">A lab: {{ lab.level }}, about {{ lab.minutes }} minutes. All names and addresses are made up.</p>
+{% for line in lab.story %}
+<p>{{ line }}</p>
+{% endfor %}
+<h2>What you have</h2>
+<p><a href="/learn/{{ lab.id }}/file" download>Keep the whole file</a> (<code>{{ evidence.name }}</code>).{% if evidence.look %} Look at it with Prohori: <code>{{ evidence.look | replace("FILE", evidence.name) }}</code>{% endif %}</p>
+<pre class="evidence" tabindex="0" role="region" aria-label="The file">{{ shown }}</pre>
+{% if more %}
+<p class="muted">{{ "{:,}".format(more) }} more lines are in the file.</p>
+{% endif %}
+<h2>Questions</h2>
+{% for q in questions %}
+{% set number = loop.index %}
+<section class="question" id="q{{ number }}">
+<h3>{{ number }}. {{ q.ask }}</h3>
+{% if said.number == number and said.right is not none %}
+<p role="status" class="note"><strong>{{ "Right." if said.right else "Not yet." }}</strong>{% if not said.right %} Look again, or ask for a hint.{% endif %}</p>
+{% endif %}
+{% for hint in q.hints %}
+<p>Hint: {{ hint }}</p>
+{% endfor %}
+{% if q.state.done %}
+<p><strong>{{ q.answer }}</strong></p>
+<p>{{ q.why }}</p>
+{% else %}
+<form method="post" action="/learn/{{ lab.id }}#q{{ number }}">
+<input type="hidden" name="proof" value="{{ proof }}">
+<input type="hidden" name="question" value="{{ number }}">
+{% if q.options %}
+<fieldset>
+<legend>Your answer</legend>
+{% for option in q.options %}
+<p><input type="radio" id="q{{ number }}-{{ loop.index }}" name="answer" value="{{ loop.index }}"> <label for="q{{ number }}-{{ loop.index }}">{{ option }}</label></p>
+{% endfor %}
+</fieldset>
+{% else %}
+<p><label for="a{{ number }}">Your answer</label><br>
+<input id="a{{ number }}" name="answer" maxlength="200" autocomplete="off"></p>
+{% endif %}
+<p><button type="submit">Check</button> <button type="submit" name="hint" value="1" class="quiet">{{ "Show the answer" if q.hints | length == lab.questions[number - 1].hints | length else "A hint" }}</button></p>
+</form>
+{% endif %}
+</section>
+{% endfor %}
+{% if points or lesson %}
+<p>{{ points }} of {{ most }} points.</p>
+{% endif %}
+{% if lesson %}
+<h2>What Prohori makes of it</h2>
+{% for rule in lesson %}
+<h3><a href="/rules/{{ rule.id }}"><code>{{ rule.id }}</code></a> {{ rule.title }}</h3>
+{% if rule.techniques %}
+<p>MITRE ATT&amp;CK: {{ rule.techniques | join(", ") }}</p>
+{% endif %}
+<ul>
+{% for action in rule.actions %}
+<li>{{ action }}</li>
+{% endfor %}
+</ul>
+{% endfor %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}Learn{% endblock %}
+{% block content %}
+<h1>Learn</h1>
+<p class="lead">Short labs on made-up data: read what happened and find out what it means. Begin at the top.</p>
+<p>{{ finished }} of {{ rows | length }} labs done, {{ points }} of {{ most }} points. Your answers stay on this PC.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Labs">
+<table>
+<thead><tr><th scope="col">Lab</th><th scope="col">Level</th><th scope="col" class="num">Minutes</th><th scope="col">Done</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td><a href="/learn/{{ row.lab.id }}">{{ row.lab.title }}</a></td><td>{{ row.lab.level }}</td><td class="num">{{ row.lab.minutes }}</td><td>{% if row.done == row.of %}<span aria-hidden="true">✓</span> all{% else %}{{ row.done }} of {{ row.of }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

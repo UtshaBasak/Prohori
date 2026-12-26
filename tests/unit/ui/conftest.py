@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 from prohori.enrich import EnrichSettings, build_enricher
+from prohori.learn.progress import Progress
 from prohori.pipeline.sink import DuckDBSink, _alert_row, _incident_row
 from prohori.pipeline.transport import MemoryTransport
 from prohori.schema import Incident
@@ -137,7 +138,7 @@ def make_app(access: Access, tokens: TokenFile, tmp_path: Path) -> Callable[...,
     def make(
         source: Source, own: Access = access, asked: Lookups = lookups, pc: ThisPc = no_service
     ) -> Any:
-        return build_app(source, own, asked, tokens, pc)
+        return build_app(source, own, asked, tokens, pc, Progress(tmp_path / "learn.json"))
 
     return make
 
