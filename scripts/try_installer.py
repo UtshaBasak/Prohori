@@ -28,9 +28,11 @@ def call(*words: str | Path, codes: tuple[int, ...] = (0,)) -> str:
             [str(w) for w in words], capture_output=True, text=True, timeout=300, check=False
         )
     except subprocess.TimeoutExpired as late:
-        said = (late.stdout or b"") + (late.stderr or b"")
-        text = said.decode("utf-8", "replace") if isinstance(said, bytes) else said
-        raise SystemExit(f"{words[0]} did not end in five minutes: {text[-1500:]}") from None
+        said: list[Any] = [late.stdout, late.stderr]
+        parts = [p.decode("utf-8", "replace") if isinstance(p, bytes) else p or "" for p in said]
+        raise SystemExit(
+            f"{words[0]} did not end in five minutes: {' '.join(parts)[-3000:]}"
+        ) from None
     print(f"[{done.returncode}] {Path(str(words[0])).name} {' '.join(str(w) for w in words[1:])}")
     if done.returncode not in codes:
         raise SystemExit(f"it ended with {done.returncode}: {(done.stdout + done.stderr)[-1500:]}")
