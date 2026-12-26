@@ -6,11 +6,14 @@ import asyncio
 import io
 import re
 import sys
+import time
 import types
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -348,6 +351,26 @@ def test_the_window_shows_the_pages_and_ends_with_it(
     assert status == 200
     with pytest.raises(httpx.TransportError), httpx.Client(trust_env=False) as client:
         client.get(link)
+
+
+@pytest.mark.parametrize("draws", [True, False])
+def test_a_build_has_to_draw_the_page(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch, draws: bool
+) -> None:
+    """A window that only fetches the page, without reading it, does not count."""
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(windows=[Mock()]))
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+
+    def show(link: str, then: Callable[[], None]) -> bool:
+        with httpx.Client(follow_redirects=True) as client:
+            assert client.get(link).status_code == 200
+            if draws:
+                client.get(httpx.URL(link).join("/static/ui.css"))
+        then()
+        return True
+
+    monkeypatch.setattr(app, "show_window", show)
+    assert app.main(["--window-test"]) == (0 if draws else 1)
 
 
 def test_a_pc_that_can_show_no_window(monkeypatch: pytest.MonkeyPatch) -> None:
