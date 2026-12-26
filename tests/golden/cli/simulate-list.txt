@@ -23,12 +23,28 @@
 |                     |                  | SSH opened to everyone and | sources=1 / 2             |
 |                     |                  | logging stopped            |                           |
 +---------------------+------------------+----------------------------+---------------------------+
+| bot-abuse           | app_json         | A scraper that runs into   | attack_at=60 / 40         |
+|                     |                  | the rate limit and the bot | attempts=200              |
+|                     |                  | check                      | duration=180              |
+|                     |                  |                            | noise=3                   |
+|                     |                  |                            | rate=20 / 2               |
+|                     |                  |                            | sources=1 / 5             |
+|                     |                  |                            | users=40                  |
++---------------------+------------------+----------------------------+---------------------------+
 | credential-stuffing | app_json         | Leaked credentials         | attack_at=50              |
 |                     |                  | replayed against the       | attempts=120              |
 |                     |                  | sign-in API                | duration=180              |
 |                     |                  |                            | noise=3                   |
 |                     |                  |                            | rate=15 / 0.5             |
 |                     |                  |                            | sources=2 / 30            |
+|                     |                  |                            | users=40                  |
++---------------------+------------------+----------------------------+---------------------------+
+| id-probing          | app_json         | A signed-in customer asks  | attack_at=60 / 40         |
+|                     |                  | for other people's orders  | attempts=60               |
+|                     |                  | one after the other        | duration=180              |
+|                     |                  |                            | noise=3                   |
+|                     |                  |                            | rate=12 / 0.6             |
+|                     |                  |                            | sources=1 / 3             |
 |                     |                  |                            | users=40                  |
 +---------------------+------------------+----------------------------+---------------------------+
 | impossible-travel   | app_json         | A phished password used    | attack_at=90              |
@@ -43,6 +59,14 @@
 |                     |                  | traversal in query strings | duration=120              |
 |                     |                  |                            | noise=6                   |
 |                     |                  |                            | rate=6                    |
++---------------------+------------------+----------------------------+---------------------------+
+| lockout-campaign    | app_json         | Guessing at many accounts  | attack_at=60 / 40         |
+|                     |                  | from many addresses until  | attempts=12               |
+|                     |                  | they lock                  | duration=180              |
+|                     |                  |                            | noise=3                   |
+|                     |                  |                            | rate=2 / 0.15             |
+|                     |                  |                            | sources=20 / 60           |
+|                     |                  |                            | users=40                  |
 +---------------------+------------------+----------------------------+---------------------------+
 | password-spraying   | app_json         | One password tried against | attack_at=60 / 40         |
 |                     |                  | many app accounts          | attempts=30               |

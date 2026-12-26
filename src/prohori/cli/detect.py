@@ -6,7 +6,7 @@ import heapq
 import json
 import sys
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
@@ -30,6 +30,10 @@ from prohori.cli.parse import (
     parsed_events,
 )
 from prohori.cli.suppressions import SuppressionsOption, load_option, print_suppressed
+from prohori.enrich.addresses import IPAddress
+from prohori.enrich.asn import from_file, with_networks
+from prohori.enrich.config import EnrichSettings
+from prohori.enrich.provider import ProviderError
 from prohori.parsers import sanitize
 from prohori.rules import CompiledRule, EngineStats, RuleEngine, builtin_rules_dir, load_rules
 from prohori.rules.model import parse_duration
@@ -126,6 +130,14 @@ def detect_command(
     keep_query: KeepQueryOption = False,
     models: ModelsOption = False,
     suppressions_path: SuppressionsOption = None,
+    asn: Annotated[
+        bool,
+        typer.Option(
+            "--asn",
+            help="Fill source.asn, the network an address belongs to, for your own rules. Reads "
+            "the GeoLite2 file named by GEOLITE2_ASN_DB; nothing is sent.",
+        ),
+    ] = False,
 ) -> None:
     """Parse a log file and run detection rules over it; print the alerts and a summary.
 
@@ -139,6 +151,7 @@ def detect_command(
     rules = load_detection_rules(rules_paths or [], builtin=not no_builtin)
     suppressor = Suppressor(load_option(suppressions_path, rules))
     engine = RuleEngine(rules, lateness=allowed_lateness, reference_time=datetime.now(UTC))
+    number_of = _networks() if asn else None
     with parsed_events(
         file,
         parser_name,
@@ -149,7 +162,8 @@ def detect_command(
         keep_query=keep_query,
     ) as parsed:
         model_run = ModelRun(models)
-        events = model_run.observe(suppressor.observe(parsed.events))
+        read = parsed.events if number_of is None else with_networks(parsed.events, number_of)
+        events = model_run.observe(suppressor.observe(read))
         alerts = suppressor.apply_all(model_run.chain(engine.run(events)))
         if output is OutputFormat.JSON:
             count = _write_json(alerts)
@@ -162,6 +176,19 @@ def detect_command(
         raise typer.Exit(ExitCode.NO_EVENTS)
     if count and not exit_zero:
         raise typer.Exit(ExitCode.ALERTS_FOUND)
+
+
+def _networks() -> Callable[[IPAddress], int | None]:
+    """How to look a network's number up; ends the command when that is not set up."""
+    path = EnrichSettings.load().geolite2_asn_db
+    if path is None:
+        raise typer.BadParameter(
+            "set GEOLITE2_ASN_DB to the path of a GeoLite2-ASN.mmdb file", param_hint="--asn"
+        )
+    try:
+        return from_file(path)
+    except (ProviderError, ImportError) as error:
+        raise typer.BadParameter(str(error), param_hint="--asn") from None
 
 
 def parse_lateness(text: str) -> timedelta:

@@ -25,7 +25,7 @@ Where attackers come from (address model 2, fixed before any rule was scored on 
 import ipaddress
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 from prohori.simulate import formats
@@ -414,6 +414,140 @@ def account_takeover(rec: Recorder, pool: AddressPool, p: Params, variant: str) 
             ),
             attack,
         )
+
+
+def _denied(when: datetime, ids: RequestIds, ip: str, account: str, path: str, agent: str) -> str:
+    return formats.app(
+        when,
+        "authz.denied",
+        "authorization",
+        "failure",
+        ip=ip,
+        request_id=ids.next(),
+        user_agent=agent,
+        method="GET",
+        route=path,
+        user=user_fields(account),
+        severity="medium",
+    )
+
+
+def bot_abuse(rec: Recorder, pool: AddressPool, p: Params, variant: str) -> None:
+    """A scraper that runs into the rate limit and the bot check. Honest clients do too: here two
+    customers whose app tries again too fast, a dozen times or so."""
+    ids, _accounts = _app_setup(rec, pool, p)
+    rng = rec.rng
+    for _ in range(2):
+        ip, start = pool.household(), rng.uniform(0, p["duration"] - 10)
+        for _ in range(rng.randint(8, 15)):
+            when = rec.at(start + rng.uniform(0, 4))
+            line = formats.app(
+                when, "ratelimit.exceeded", "abuse", "failure", ip=ip, request_id=ids.next(),
+                user_agent=BROWSERS[0], method="GET", route="/api/books",
+            )  # fmt: skip
+            rec.add(when, line)
+    sources = _sources(pool, HOSTILE, _int(p, "sources"), variant)
+    attack = rec.attack(
+        Attack(
+            id="bot-abuse-1",
+            kind="bot-abuse",
+            description="A scraper takes the whole catalogue and fails the bot check",
+            expected_rules=("PRH-ABUSE-001",),
+            sources=tuple(sources),
+        )
+    )
+    gap = 1 / (p["rate"] * len(sources))
+    for n in range(_int(p, "attempts")):
+        when = rec.at(p["attack_at"] + n * gap + rng.uniform(0, gap / 4))
+        limited = rng.random() < 0.8
+        line = formats.app(
+            when,
+            "ratelimit.exceeded" if limited else "turnstile.failed",
+            "abuse",
+            "failure",
+            ip=sources[n % len(sources)],
+            request_id=ids.next(),
+            user_agent="python-requests/2.32.3",
+            method="GET" if limited else "POST",
+            route="/api/books" if limited else "/api/auth/signin",
+        )
+        rec.add(when, line, attack)
+
+
+def lockout_campaign(rec: Recorder, pool: AddressPool, p: Params, variant: str) -> None:
+    """Many addresses guess at many accounts until those lock. Customers lock themselves out as
+    well: here three of them, at any time."""
+    ids, accounts = _app_setup(rec, pool, p)
+    rng = rec.rng
+    for account in rng.sample(accounts, 3):
+        when = rec.at(rng.uniform(0, p["duration"]))
+        line = formats.app(
+            when, "auth.lockout", "authentication", "failure", ip=pool.household(),
+            request_id=ids.next(), user_agent=BROWSERS[0], user=user_fields(account),
+            severity="medium",
+        )  # fmt: skip
+        rec.add(when, line)
+    sources = _sources(pool, HOSTILE, _int(p, "sources"), variant)
+    targets = accounts[: _int(p, "attempts")]
+    attack = rec.attack(
+        Attack(
+            id="lockout-campaign-1",
+            kind="lockout-campaign",
+            description="Guessing at many accounts from many addresses until they lock",
+            expected_rules=("PRH-AUTH-004",),
+            sources=tuple(sources),
+            accounts=tuple(targets),
+        )
+    )
+    gap = 1 / p["rate"]  # accounts locked in a minute
+    for n, account in enumerate(targets):
+        for guess in range(5):
+            when = rec.at(p["attack_at"] + (n + guess / 6) * gap)
+            last = guess == 4
+            line = formats.app(
+                when,
+                "auth.lockout" if last else "auth.signin.failure",
+                "authentication",
+                "failure",
+                ip=sources[(5 * n + guess) % len(sources)],
+                request_id=ids.next(),
+                user_agent="python-requests/2.32.3",
+                user=user_fields(account),
+                reason=None if last else "bad_password",
+                severity="medium" if last else "low",
+            )
+            rec.add(when, line, attack)
+
+
+def id_probing(rec: Recorder, pool: AddressPool, p: Params, variant: str) -> None:
+    """A signed-in customer asks for other people's orders by counting up. An old bookmark or a
+    menu of another role is refused too: here two customers, at two or three places each."""
+    ids, accounts = _app_setup(rec, pool, p)
+    rng = rec.rng
+    for account in accounts[:2]:
+        ip, start = pool.household(), rng.uniform(0, p["duration"] - 10)
+        for path in rng.sample(("/admin", "/api/reports", "/api/staff", "/api/audit"), 3):
+            when = rec.at(start + rng.uniform(0, 8))
+            rec.add(when, _denied(when, ids, ip, account, path, BROWSERS[0]))
+    sources = _sources(pool, HOSTILE, _int(p, "sources"), variant)
+    thief = accounts[-1]
+    attack = rec.attack(
+        Attack(
+            id="id-probing-1",
+            kind="id-probing",
+            description="Other people's orders asked for one number after the other",
+            expected_rules=("PRH-AUTHZ-001",),
+            sources=tuple(sources),
+            accounts=(thief,),
+        )
+    )
+    gap = 1 / p["rate"]
+    first = rng.randint(10_000, 90_000)
+    for n in range(_int(p, "attempts")):
+        when = rec.at(p["attack_at"] + n * gap + rng.uniform(0, gap / 4))
+        ip = sources[n % len(sources)]
+        path = f"/api/orders/{first + n}"
+        rec.add(when, _denied(when, ids, ip, thief, path, "python-requests/2.32.3"), attack)
 
 
 def _same_network(pool: AddressPool, address: str) -> str:
@@ -1052,6 +1186,42 @@ SCENARIOS: Final[dict[str, Scenario]] = {
                 "heldout2": "2026-10-24T08:00:00Z",
             },
             impossible_travel,
+        ),
+        Scenario(
+            "bot-abuse",
+            "A scraper that runs into the rate limit and the bot check",
+            "app_json",
+            ".jsonl",
+            {
+                "default": {**_APP, "attack_at": 60, "rate": 20, "attempts": 200, "sources": 1},
+                "heldout": {**_APP, "attack_at": 40, "rate": 2, "attempts": 200, "sources": 5},
+            },
+            {"default": "2026-10-24T06:00:00Z", "heldout": "2026-10-24T06:00:00Z"},
+            bot_abuse,
+        ),
+        Scenario(
+            "lockout-campaign",
+            "Guessing at many accounts from many addresses until they lock",
+            "app_json",
+            ".jsonl",
+            {
+                "default": {**_APP, "attack_at": 60, "rate": 2, "attempts": 12, "sources": 20},
+                "heldout": {**_APP, "attack_at": 40, "rate": 0.15, "attempts": 12, "sources": 60},
+            },
+            {"default": "2026-10-24T06:00:00Z", "heldout": "2026-10-24T06:00:00Z"},
+            lockout_campaign,
+        ),
+        Scenario(
+            "id-probing",
+            "A signed-in customer asks for other people's orders one after the other",
+            "app_json",
+            ".jsonl",
+            {
+                "default": {**_APP, "attack_at": 60, "rate": 12, "attempts": 60, "sources": 1},
+                "heldout": {**_APP, "attack_at": 40, "rate": 0.6, "attempts": 60, "sources": 3},
+            },
+            {"default": "2026-10-24T06:00:00Z", "heldout": "2026-10-24T06:00:00Z"},
+            id_probing,
         ),
         Scenario(
             "web-scanning",

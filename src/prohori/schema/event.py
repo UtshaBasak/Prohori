@@ -62,6 +62,9 @@ class SourceInfo(BaseModel):
     #: The remote host's name when the log has a name instead of an address (sshd with
     #: ``UseDNS yes``). Attacker-influenced: whoever controls the address's reverse DNS picks it.
     host: Annotated[str, Field(pattern=HOSTNAME_PATTERN, max_length=253)] | None = None
+    #: The number of the network (autonomous system) the address belongs to, where it was looked up
+    #: before detection (since 1.12). Left out of the JSON when unset.
+    asn: Annotated[int | None, Field(ge=1, le=4_294_967_295, exclude_if=_unset)] = None
 
 
 class UserInfo(BaseModel):

@@ -43,9 +43,6 @@ def test_seed_one_matches_golden_results(rules: list[CompiledRule], tmp_path: Pa
     # rules on AI agents' process trees (the simulator starts no agent), nor the process-behaviour
     # rules of 1.6 (their false positives on the simulated workstation are still counted).
     assert results["not_evaluated"] == [
-        "PRH-ABUSE-001",
-        "PRH-AUTH-004",
-        "PRH-AUTHZ-001",
         "PRH-AWS-003",
         "PRH-AWS-009",
         "PRH-AWS-010",
@@ -169,9 +166,9 @@ def test_table_marks_unevaluated_rules() -> None:
     results = json.loads((ROOT / "results" / "rules_eval.json").read_text(encoding="utf-8"))
     table = generate_results_table.render(results)
     assert (
-        "| PRH-AUTH-004 | not evaluated | not evaluated | not evaluated | not evaluated |" in table
+        "| PRH-AWS-003 | not evaluated | not evaluated | not evaluated | not evaluated |" in table
     )
-    assert "0%" not in table.split("PRH-AUTH-004")[1].splitlines()[0]
+    assert "0%" not in table.split("PRH-AWS-003")[1].splitlines()[0]
 
 
 def _alert(rule: str, event_ids: list[str]) -> Alert:

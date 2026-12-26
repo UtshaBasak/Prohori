@@ -32,6 +32,10 @@
 * LLM analyst (``llm_eval.json``): full tables in ``docs/LLM_ANALYST.md``, a summary in
   ``README.md``, between ``<!-- llm-eval:start -->`` and ``<!-- llm-eval:end -->``.
 
+- how each rule was tested and what was tried against each threat (``scripts/proof.py``) in
+  ``docs/RULES.md`` and ``README.md``, between ``<!-- rule-proof:start -->`` and
+  ``<!-- threat-proof:start -->`` and their ends.
+
 With ``--check`` nothing is written and the exit code is 1 when a document is out of date.
 
     uv run python scripts/generate_results_table.py [--check]
@@ -47,6 +51,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import proof  # noqa: E402 - found from the line above when run as a program
+
 RESULTS = ROOT / "results" / "rules_eval.json"
 DOCUMENT = ROOT / "docs" / "SIMULATOR.md"
 MODEL_CARD = ROOT / "docs" / "MODEL_CARD.md"
@@ -88,6 +97,10 @@ LOAD_START = "<!-- sysmon-load:start -->"
 LOAD_END = "<!-- sysmon-load:end -->"
 INJECTION_START = "<!-- injection-eval:start -->"
 INJECTION_END = "<!-- injection-eval:end -->"
+PROOF_START = "<!-- rule-proof:start -->"
+PROOF_END = "<!-- rule-proof:end -->"
+THREATS_START = "<!-- threat-proof:start -->"
+THREATS_END = "<!-- threat-proof:end -->"
 AGENT_DOCUMENT = ROOT / "docs" / "AGENT_BENCHMARK.md"
 AGENT_START = "<!-- agent-guard:start -->"
 AGENT_END = "<!-- agent-guard:end -->"
@@ -1672,6 +1685,9 @@ def main(argv: list[str] | None = None) -> int:
         (ENDPOINT_DOCUMENT, render_sysmon_load(load), LOAD_START, LOAD_END),
         (ENDPOINT_DOCUMENT, render_file_check(checked), FILES_START, FILES_END),
         (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
+        (RULES_DOCUMENT, proof.render_rules(), PROOF_START, PROOF_END),
+        (README, proof.render_summary(), PROOF_START, PROOF_END),
+        (README, proof.render_threats(), THREATS_START, THREATS_END),
     )
     stale: list[str] = []
     for path, block, start, end in blocks:
