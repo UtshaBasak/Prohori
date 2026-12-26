@@ -874,7 +874,7 @@ Some of what they say is an alert by itself (from 1.10, ADR-0162):
 | ---- | ------------- | ------------------- |
 | PRH-WIN-024 (high) | Microsoft Defender found malware; the alert joins the [story](#one-story) of the program that wrote or started the file | Defender's log |
 | PRH-WIN-026 (medium) | A local account was made | the Security log, event 4720 |
-| PRH-WIN-027 (medium) | A program for remote access, such as AnyDesk or TeamViewer, starts on this PC for the first time. Those that ran when Prohori began are known and not told | process starts |
+| PRH-WIN-027 (medium) | A program for remote access, such as AnyDesk or TeamViewer, starts on this PC for the first time. Those that ran when Prohori began are known and not told. A renamed one is known by the names its maker wrote into it | process starts |
 | PRH-WIN-028 (high) | A command that hides or fetches something was put into the Run window (Windows+R) or the address bar of the Explorer. False "I am not a robot" pages ask for that | Windows' own list of what was typed there, looked at every two seconds |
 
 - **What you type there stays yours.** Prohori remembers the list in memory only. Nothing but a suspicious command goes into an alert and the audit log.

@@ -998,10 +998,35 @@ def _fsutil(call: Call, out: Result) -> None:
 # ---------------------------------------------------------------- Prohori itself
 
 
+_REPORTS = ("incidents.jsonl", "summary.md", "INC-*")
+_SIMULATED = ("manifest.json", "*.labels.jsonl", "*.log", "*.jsonl")
+#: Commands that fill a folder: where they do it without ``--out``, and which names they write.
+#: Only files of these names can be replaced, so only they are copied first, not the whole folder.
+_PROHORI_FOLDERS: dict[tuple[str, ...], tuple[str, tuple[str, ...]]] = {
+    ("simulate",): ("", _SIMULATED),
+    ("triage",): ("triage", _REPORTS),
+    ("demo",): (
+        "prohori-demo",
+        (*(f"*/{name}" for name in _REPORTS), *(f"logs/*/{name}" for name in _SIMULATED)),
+    ),
+    ("team", "report"): ("team", ("team.md", *_REPORTS)),
+    ("rules", "import-sigma"): ("", ("*.yml",)),
+}
+
+
+def _prohori_folders(call: Call, pair: tuple[str, ...], out: Result) -> None:
+    default, names = _PROHORI_FOLDERS.get(pair) or _PROHORI_FOLDERS.get(pair[:1]) or ("", ())
+    folder = _option(call.args, ("-o", "--out")) or default
+    if folder and names:
+        out.path(PathKind.WRITE, [f"{folder.rstrip('/')}/{name}" for name in names], "prohori")
+
+
 def _prohori(call: Call, out: Result) -> None:
     words = [a.lower() for a in call.args if not a.startswith("-")]
     pair = tuple(words[:2])
-    if pair[:1] in (("report",), ("respond",), ("agents",)):
+    _prohori_folders(call, pair, out)
+    writes = {("report",), ("respond",), ("agents",), ("story",)}
+    if pair[:1] in writes or pair == ("team", "collect"):
         output = _option(call.args, ("-o", "--output"))
         if output:
             out.path(PathKind.WRITE, [output], "prohori")

@@ -16,8 +16,10 @@ from prohori.endpoint.scenario import builtin
 from prohori.endpoint.sensors.channels import CHANNELS
 from prohori.endpoint.service import ServiceCore
 from prohori.endpoint.service.pastewatch import PasteWatch, is_suspicious
+from prohori.endpoint.service.remotewatch import RemoteWatch
 from prohori.endpoint.service.startupwatch import Look
 from prohori.parsers.windows import WindowsRecord, to_event
+from prohori.schema import Event
 
 NOW = datetime(2026, 12, 25, 9, 0, tzinfo=UTC)
 SHELL = "power" + "shell"
@@ -152,6 +154,37 @@ def test_remote_access_is_told_the_first_time_only(rig: Rig) -> None:
     rig.run("C:\\Tools\\editor.exe")
     assert "PRH-WIN-027" not in rig.rules()
     rig.log.close()
+
+
+def test_a_renamed_program_for_remote_access_is_told(rig: Rig) -> None:
+    renamed, other = "C:\\Users\\me\\Downloads\\update.exe", "C:\\Tools\\editor.exe"
+    rig.machine.makers_names[renamed.lower()] = ("AnyDesk", "AnyDesk Software GmbH")
+    rig.machine.makers_names[other.lower()] = ("Editor for TeamViewer",)  # only names it
+    rig.core.remote_watch.seed([])
+    rig.run(other)
+    assert "PRH-WIN-027" not in rig.rules()
+    rig.run(renamed)
+    rig.run("C:\\Users\\me\\Downloads\\AnyDesk.exe")
+    assert rig.rules().count("PRH-WIN-027") == 1
+    assert rig.products() == {"AnyDesk"}
+    rig.log.close()
+
+
+def test_sysmon_tells_the_makers_names() -> None:
+    watch = RemoteWatch(lambda _data: None, lambda: NOW)
+    watch.seed([])
+    event = Event.model_validate(
+        {
+            "timestamp": NOW,
+            "log_source": "sysmon",
+            "event": {"action": "process.created", "category": "process", "outcome": "success"},
+            "process": {"pid": 7, "name": "help.exe", "executable": "C:\\x\\help.exe"},
+            "extra": {"original_file_name": "winvnc.exe", "product": "UltraVNC"},
+            "raw": "x",
+        }
+    )
+    first = watch.feed([event])[1]
+    assert (first.extra["product"], first.extra["named"]) == ("VNC", "help.exe")
 
 
 def test_a_list_that_comes_after_the_stop_writes_nothing(

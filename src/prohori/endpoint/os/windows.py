@@ -491,6 +491,11 @@ class WindowsOS(LocalOS):
 
     system = "Windows"
 
+    def made_as(self, path: str) -> tuple[str, ...]:
+        from prohori.endpoint import programs  # only when somebody asks
+
+        return programs.made_as(path)
+
     def priority_from(self, value: int) -> Priority:
         return _PRIORITY_NAMES.get(value, Priority.NORMAL)
 
