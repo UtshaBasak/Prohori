@@ -92,16 +92,17 @@ def test_a_report_to_keep(browser: Browser, fmt: str) -> None:
     assert answer.status_code == 200
     assert answer.headers["content-disposition"] == f'attachment; filename="{ID}.{fmt}"'
     assert answer.content
+    assert b"Not redacted" not in answer.content
 
 
 def test_a_report_that_cannot_be_made(browser: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
     assert browser.get(f"/incidents/{ID}/report.exe").status_code == 404
     assert browser.get("/incidents/INC-9/report.md").status_code == 404
 
-    def missing(*_: object) -> None:
+    def missing(*_: object, **__: object) -> None:
         raise MissingPdfExtraError
 
-    monkeypatch.setattr(pages, "make_report_bytes", missing)
+    monkeypatch.setattr(pages, "render_bytes", missing)
     answer = browser.get(f"/incidents/{ID}/report.pdf")
     assert answer.status_code == 503
     assert "pdf" in answer.text

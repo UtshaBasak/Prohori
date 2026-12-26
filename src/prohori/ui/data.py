@@ -79,13 +79,17 @@ class Source(Protocol):
     def hint(self) -> str:
         """What a reader has to know about its alerts."""
 
-    def overview(self, latest: int) -> Overview: ...
+    def overview(self, latest: int) -> Overview:
+        """The counts, and the ``latest`` worst incidents."""
 
-    def incidents(self, wanted: Wanted, offset: int, limit: int) -> Found[Incident]: ...
+    def incidents(self, wanted: Wanted, offset: int, limit: int) -> Found[Incident]:
+        """The incidents that fit, the worst first."""
 
-    def incident(self, incident_id: str) -> Incident | None: ...
+    def incident(self, incident_id: str) -> Incident | None:
+        """The incident of that id."""
 
-    def alerts(self, wanted: Wanted, offset: int, limit: int) -> Found[AlertHit]: ...
+    def alerts(self, wanted: Wanted, offset: int, limit: int) -> Found[AlertHit]:
+        """The alerts that fit, the newest first."""
 
     def left_out(self) -> int:
         """How many entries of the last look did not fit and were left out."""
@@ -294,7 +298,13 @@ class DatabaseSource:
         return self._left_out
 
     def _ask(self, question: "Callable[[duckdb.DuckDBPyConnection], T]") -> T:
-        import duckdb
+        try:
+            import duckdb
+        except ImportError:
+            raise SourceError(
+                f"{self.name} is a DuckDB file, and reading it needs the pipeline extra: "
+                'pip install "prohori[pipeline,ui]"'
+            ) from None
 
         # A database can hold views that read other files or load extensions; neither works here.
         settings: dict[str, Any] = {

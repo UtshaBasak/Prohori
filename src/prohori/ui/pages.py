@@ -19,7 +19,7 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from prohori.incidents.runbooks import load_guidance
-from prohori.reports import ReportFormat, build_view, clean, make_report_bytes
+from prohori.reports import RedactionNote, ReportFormat, build_view, clean, render_bytes
 from prohori.reports.pdf import MissingPdfExtraError
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
 from prohori.schema import DetectorKind, Incident, Severity
@@ -33,8 +33,8 @@ PAGE_SIZE = 50
 MAX_PAGE = 100_000
 MAX_SEARCH = 200
 LATEST = 5
-#: Said instead of the report's own sentence: a folder may have been written with ``--redact``.
-AS_STORED = "Shown as it was stored. If you redacted it when it was made, it is redacted here too."
+#: A folder may have been written with ``--redact``; nothing in it says so.
+AS_STORED = RedactionNote(users=False, ips=False, replaced=0, unknown=True)
 MENU = (
     ("/", "Overview"),
     ("/incidents", "Incidents"),
@@ -240,15 +240,13 @@ class Pages:
 
     def incident(self, request: Request) -> Response:
         incident = self._incident(request)
-        view = build_view(incident)
-        view["appendix"]["redaction"] = AS_STORED
         return self.show(
             "incident.html.j2",
             request,
             told=tell(incident),
             mark=MARKS[incident.severity],
             formats=[f.value for f in ReportFormat],
-            **view,
+            **build_view(incident, redaction=AS_STORED),
         )
 
     def report(self, request: Request) -> Response:
@@ -258,7 +256,7 @@ class Pages:
         fmt = ReportFormat(request.path_params["format"])
         incident = self._incident(request)
         try:
-            data = make_report_bytes(incident, fmt)
+            data = render_bytes(incident, fmt, redaction=AS_STORED)
         except MissingPdfExtraError as error:
             return self.problem(503, request, clean(error))
         # The id fits the pattern of the schema: letters, digits and dashes.

@@ -4,6 +4,7 @@
 
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -130,7 +131,11 @@ def test_a_real_run(tmp_path: Path) -> None:
     write_folder(tmp_path, [make_incident(1)])
     command = [sys.executable, "-m", "prohori", "ui", str(tmp_path), "--port", "0", "--no-open"]
     running = subprocess.Popen(  # noqa: S603 - this Python, our own code
-        command, stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONUNBUFFERED": "1"}
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
     )
     try:
         assert running.stdout is not None
@@ -140,6 +145,11 @@ def test_a_real_run(tmp_path: Path) -> None:
             assert answer.status_code == 200
             assert "Incident number 1" in answer.text
             assert "server" not in answer.headers
+            if sys.platform != "win32":  # Windows sends Ctrl+C to a whole console only
+                running.send_signal(signal.SIGINT)
+                assert running.wait(timeout=30) == 0
+                assert running.stderr is not None
+                assert "Traceback" not in running.stderr.read()
     finally:
         running.kill()
         running.communicate(timeout=30)

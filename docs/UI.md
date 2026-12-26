@@ -6,10 +6,12 @@ nothing can be changed there. It is new and comes with the next release; from a 
 ## Start
 
 ```bash
-pip install "prohori[ui]"
-prohori demo                # made-up attacks, if you have no log at hand
-prohori ui prohori-demo
+uv run prohori demo                 # made-up attacks, if you have no log at hand
+uv run prohori ui prohori-demo
 ```
+
+Installed from PyPI it will need the extra `ui`, and `pipeline` as well to read a DuckDB file:
+`pip install "prohori[ui,pipeline]"`.
 
 Your browser opens by itself, and one line says where the pages are and how to stop them:
 

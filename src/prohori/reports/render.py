@@ -76,6 +76,8 @@ class RedactionNote:
     users: bool
     ips: bool
     replaced: int
+    #: Nobody knows: the incident was stored earlier, perhaps after a redaction.
+    unknown: bool = False
 
 
 def clean(value: object, limit: int = MAX_TEXT) -> str:
@@ -223,6 +225,10 @@ def _list(values: list[str], limit: int = 3) -> str:
 def _redaction_text(note: RedactionNote | None) -> str:
     if note is None:
         return "Not redacted: account names, ids and IP addresses are shown as logged."
+    if note.unknown:
+        return (
+            "Shown as it was stored. If you redacted it when it was made, it is redacted here too."
+        )
     what = "account names, ids, email hashes and email addresses"
     if note.ips:
         what += " and IP addresses"
