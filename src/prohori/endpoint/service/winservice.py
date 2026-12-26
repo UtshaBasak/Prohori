@@ -57,6 +57,7 @@ from prohori.endpoint.extensions.read import Inventory
 from prohori.endpoint.journal import open_journal
 from prohori.endpoint.lookback import places_windows
 from prohori.endpoint.os import provenance
+from prohori.endpoint.os.live import live_processes
 from prohori.endpoint.os.windows import WindowsOS
 from prohori.endpoint.sensors import BookmarkStore, SensorHub
 from prohori.endpoint.sensors.poller import ProcessPoller
@@ -245,8 +246,12 @@ def intel_folder() -> Path | None:
 def read_written() -> dict[str, int]:
     """How much every running program has written so far, by its file."""
     found: dict[str, int] = {}
-    for process in psutil.process_iter(["exe", "io_counters"]):
-        name, counted = process.info["exe"], process.info["io_counters"]
+    for process in live_processes(psutil):
+        try:
+            info = process.as_dict(["exe", "io_counters"])
+        except psutil.NoSuchProcess:
+            continue
+        name, counted = info["exe"], info["io_counters"]
         if name and counted is not None:
             found[name] = found.get(name, 0) + int(counted.write_bytes)
     return found

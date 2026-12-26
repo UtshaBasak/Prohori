@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from prohori.endpoint.os.live import live_processes
 from prohori.parsers.sysmon import base_name, split_user
 from prohori.schema import Event, event_id
 
@@ -55,8 +56,11 @@ def psutil_snapshot() -> list[ProcessInfo]:
 
     found: list[ProcessInfo] = []
     fields = ["pid", "create_time", "name", "exe", "cmdline", "ppid", "username"]
-    for process in psutil.process_iter(fields):
-        info = process.info
+    for process in live_processes(psutil):
+        try:
+            info = process.as_dict(fields)
+        except psutil.NoSuchProcess:
+            continue
         if info.get("create_time") is None:
             continue
         command = info.get("cmdline")

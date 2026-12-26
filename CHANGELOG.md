@@ -50,6 +50,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A new program that got the number of one that had ended was taken for the old one.** Windows gives such numbers out again within seconds, and the library that lists programs did not look. So a new program could be missed, and one of an
+  AI agent's programs could run on when the others were frozen.
 - **Prohori waits when Windows holds a file for a moment.** Saving settings, taking back a fix, renewing false documents and storing lists could fail with "Access is denied" while a scanner looked at the file.
 
 ## [1.12.0] - 2026-12-26
