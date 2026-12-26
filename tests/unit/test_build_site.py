@@ -51,3 +51,19 @@ def test_every_word_is_explained() -> None:
     text = build_site.words()
     assert "**Incident**" in text
     assert text.count("\n:   ") == len(GLOSSARY)
+
+
+def test_a_page_allows_its_own_scripts_and_no_others() -> None:
+    page = (
+        "<meta content=\"script-src 'self' INLINE-SCRIPTS; style-src 'self' INLINE-STYLES;\">"
+        '<script src="a.js"></script><script>one()</script><td style="text-align: right;">1</td>'
+    )
+    made = build_site.allow_only_what_is_there(page)
+    one = build_site.hashes(["one()"])
+    assert f"script-src 'self'{one};" in made
+    right = build_site.hashes(["text-align: right;"])
+    assert f"style-src 'self' 'unsafe-hashes'{right};" in made
+    plain = "<meta content=\"script-src 'self' INLINE-SCRIPTS; style-src 'self' INLINE-STYLES;\">"
+    assert "script-src 'self'; style-src 'self';" in build_site.allow_only_what_is_there(plain)
+    theme = (build_site.WEBSITE / "theme" / "main.html").read_text(encoding="utf-8")
+    assert "unsafe-inline" not in theme
