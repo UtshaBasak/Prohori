@@ -31,6 +31,8 @@ class Act(StrEnum):
     FIX = "fix"
     UNFIX = "unfix"
     LEVEL = "level"
+    #: Everything at once, for when something on the PC no longer works.
+    RELEASE = "release"
 
 
 class ActError(Exception):
@@ -74,6 +76,8 @@ class Acts:
                 return self._undo(about)
             if chosen is Act.LEVEL:
                 return self._level(about)
+            if chosen is Act.RELEASE:
+                return self._release()
         except NotRunningError:
             raise ActError("Prohori's service does not run, so nothing can be done here.") from None
         except NotAnsweredError as error:
@@ -100,6 +104,17 @@ class Acts:
         what = f"Prohori {done['did']}: {done['target']}. That is taken back."
         risk = "If it was harmful, it goes on. Do this only if you know that it is honest."
         return Planned(Act.UNDO, about, "Take it back?", what, risk, "Take it back", "/pc/actions")
+
+    def _release(self) -> Planned:
+        number = sum(a["undoable"] for a in self.pc.actions())
+        if not number:
+            raise ActError("Nothing that Prohori did is in effect, so there is nothing to undo.")
+        actions = "one action" if number == 1 else f"{number} actions"
+        what = f"Everything Prohori did and that is still in effect is taken back: {actions}."
+        risk = "If something harmful was stopped, it goes on. Files that were put aside come back."
+        return Planned(
+            Act.RELEASE, "all", "Undo everything?", what, risk, "Undo everything", "/pc/actions"
+        )
 
     def _fix(self, act: Act, about: str) -> Planned:
         fix = FIXES.get(about)
@@ -167,6 +182,8 @@ class Acts:
             return admin.admin_arguments("checkup-fix", fix=planned.about, undo=undo)
         if planned.act is Act.LEVEL:
             return admin.admin_arguments("policy-level", level=planned.about)
+        if planned.act is Act.RELEASE:
+            return admin.admin_arguments("release-all")
         return admin.admin_arguments(planned.act.value, action_id=planned.about)
 
     @staticmethod
@@ -179,6 +196,7 @@ class Acts:
             Act.UNDO: f"prohori respond undo {about}",
             Act.FIX: f"prohori checkup fix {about}",
             Act.UNFIX: f"prohori checkup fix {about} --undo",
+            Act.RELEASE: "prohori respond release --all",
             Act.LEVEL: f"prohori policy init --level {about}",
         }[planned.act]
 

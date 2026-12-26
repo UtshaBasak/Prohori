@@ -5,6 +5,7 @@
 Whatever comes from a log goes through :func:`prohori.reports.clean` and Jinja's escaping.
 """
 
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -23,6 +24,10 @@ from starlette.routing import Route
 from prohori.desktop.acts import LEVEL_NAMES, ActError
 from prohori.desktop.checks import CheckError
 from prohori.endpoint.checkup.fixes import FIXES
+from prohori.endpoint.helpme.plans import Phase, Situation
+from prohori.endpoint.helpme.render import plan_dict
+from prohori.endpoint.helpme.words import SITUATIONS, UI
+from prohori.endpoint.lookback.words import Language
 from prohori.endpoint.policy.templates import WHAT, Level
 from prohori.incidents.runbooks import load_guidance
 from prohori.learn.evidence import gather
@@ -37,6 +42,7 @@ from prohori.schema import DetectorKind, Incident, Severity
 from prohori.ui.access import API_PATH, Access, Guarded, Refusal, on_this_pc, same
 from prohori.ui.api import Api
 from prohori.ui.data import AlertHit, Found, Source, SourceError, Wanted
+from prohori.ui.glossary import GLOSSARY
 from prohori.ui.lookup import Lookups
 from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc, tell_story
 from prohori.ui.plain import MARKS, Mark, tell
@@ -65,6 +71,7 @@ MENU = (
     ("/pc", "This PC"),
     ("/learn", "Learn"),
     ("/connect", "Connect"),
+    ("/help", "Help"),
 )
 APP_MENU = (("/", "Home"), *MENU[1:], ("/settings", "Settings"))
 MEDIA = {
@@ -441,6 +448,46 @@ class Pages:
     def pc_audit(self, request: Request) -> Response:
         return self.show("pc_audit.html.j2", request, found=self.pc.audit())
 
+    # ------------------------------------------------------------------ help
+
+    def help(self, request: Request) -> Response:
+        words = SITUATIONS[Language.EN]
+        return self.show(
+            "help.html.j2",
+            request,
+            situations=[(s.value, words[s]) for s in Situation],
+            glossary=GLOSSARY,
+        )
+
+    def plan(self, request: Request) -> Response:
+        """What to do after an attack, from public guidance, in English or Bangla."""
+        asked = request.path_params["id"]
+        if asked not in set(Situation):
+            raise HTTPException(404)
+        situation = Situation(asked)
+        language = Language.BN if request.query_params.get("l") == "bn" else Language.EN
+        plan = plan_dict(situation, {}, language, linux=sys.platform == "linux")
+        return self.show(
+            "plan.html.j2",
+            request,
+            plan=plan,
+            language=language.value,
+            situation=SITUATIONS[language][situation],
+            words=UI[language],
+            phases=[(p.value, UI[language][p.value]) for p in Phase],
+        )
+
+    def look(self, request: Request) -> Response:
+        looks = self.desk.looks if self.desk is not None and on_this_pc(request) else None
+        view = looks.view() if looks is not None else None
+        return self.show("look.html.j2", request, look=view, proof=self.access.form_proof())
+
+    async def start_look(self, request: Request) -> Response:
+        desk = self._desk(request)
+        await self._form(request)
+        desk.looks.start()
+        return RedirectResponse("/help/look", status_code=303)
+
     # ------------------------------------------------------------------ the desktop app
 
     async def check_file(self, request: Request) -> Response:
@@ -696,6 +743,9 @@ class Pages:
             "/pc/checkup": self._of_pc(self.pc_checkup),
             "/pc/audit": self._of_pc(self.pc_audit),
             **({"/settings": self.settings, "/act": self.act} if self.desk is not None else {}),
+            "/help": self.help,
+            "/help/look": self.look,
+            "/help/plan/{id}": self.plan,
             "/open": self.way_in,
             "/static/ui.css": self.style,
             "/static/icon.svg": self.icon,
@@ -708,6 +758,7 @@ class Pages:
                 "/check/sample": self.check_sample,
                 "/settings": self.change_settings,
                 "/act": self.do_act,
+                "/help/look": self.start_look,
             }
         return [*(Route(p, f, methods=["POST"]) for p, f in forms.items()), *pages]
 

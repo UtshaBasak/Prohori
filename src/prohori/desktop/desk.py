@@ -3,7 +3,7 @@
 """What the app has beyond the pages of ``prohori ui``: checking a file, and its settings."""
 
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
@@ -11,6 +11,7 @@ from starlette.requests import Request
 
 from prohori.desktop.acts import Acts
 from prohori.desktop.checks import MAX_LOG_BYTES, CheckError, Checks
+from prohori.desktop.look import Looks
 from prohori.desktop.updates import PAGE, Updates
 from prohori.desktop.upload import UploadError, receive
 
@@ -23,6 +24,7 @@ class Desk:
     updates: Updates
     #: What can be done about this PC; nothing where there is no such service.
     acts: Acts | None = None
+    looks: Looks = field(default_factory=Looks)
 
     async def take(self, request: Request) -> tuple[dict[str, str], str, Path]:
         """The file of the form, on the disk under a name of ours; the caller removes it.

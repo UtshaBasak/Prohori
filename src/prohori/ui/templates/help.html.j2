@@ -1,0 +1,31 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}Help{% endblock %}
+{% block content %}
+<h1>Help</h1>
+<p class="lead">If something is wrong now, begin here. Take a breath; most things can be put right.</p>
+<ul class="cards two">
+<li><a href="#hacked"><strong class="big">I think I've been hacked</strong><span class="muted">What to do now, step by step</span></a></li>
+<li><a href="/help/look"><strong class="big">Has my PC been hacked?</strong><span class="muted">Prohori looks at this PC and tells you what it finds</span></a></li>
+</ul>
+<h2 id="hacked">What happened?</h2>
+<ul>
+{% for value, words in situations %}
+<li><a href="/help/plan/{{ value }}">{{ words }}</a> <span class="muted">(<a href="/help/plan/{{ value }}?l=bn" lang="bn" hreflang="bn">বাংলা<span class="unseen">: {{ words }}</span></a>)</span></li>
+{% endfor %}
+</ul>
+{% if acts %}
+<h2>Undo everything Prohori did</h2>
+<p>If a program or the network stopped working and you think Prohori is the cause. <a class="do quiet" href="/act?do=release&amp;about=all">Undo everything</a></p>
+{% endif %}
+<h2>Try it</h2>
+<p>See what Prohori notices, without any harm: <code>prohori drill pc</code>. To learn to read what it tells you, do <a href="/learn">a lab</a>.</p>
+<h2>Words</h2>
+<dl>
+{% for word, meaning in glossary %}
+<dt>{{ word }}</dt>
+<dd>{{ meaning }}</dd>
+{% endfor %}
+</dl>
+{% endblock %}

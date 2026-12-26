@@ -345,6 +345,8 @@ SIMPLE = {
     "reset-limit": "reset_breaker",
     "reload-policy": "reload_policy",
     "test-message": "test_message",
+    #: Everything Prohori did is taken back.
+    "release-all": "release_all",
 }
 
 

@@ -213,7 +213,7 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | A website reads them through your browser | The cookie is `SameSite=Strict` and `HttpOnly`, no other origin is allowed, and a request under a name that is not this PC's is refused, which stops a website that points its own name at 127.0.0.1 |
 | A log entry becomes part of the page | Everything is cleaned and escaped; the policy allows no script at all, no frame, and no style or picture but Prohori's own |
 | The pages change something | Three addresses take something in: they make a code, a token for reading, and a learner's own answers in the labs. Every other answers reading only, the DuckDB file is opened read-only, and a test walks through them |
-| The pages are a way to steer the service | They can send five commands that only answer; everything else is refused before it is sent (`ui/pc.py`). Whoever is not the installed service is asked nothing |
+| The pages are a way to steer the service | They can send six commands that only answer; everything else is refused before it is sent (`ui/pc.py`). Whoever is not the installed service is asked nothing |
 | Another computer sees what happens on this PC | Those pages answer requests from the PC itself only, also with `--host` |
 | A prepared DuckDB file reads other files | Access to files and extensions is switched off before it is opened (`ui/data.py`) |
 | Another program takes the port first | On Windows the port is taken for Prohori alone; if it is taken already, the command says so and stops |
@@ -225,7 +225,7 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | A lookup tells an outside service what you look at | Offline by default; with `--online` the rules of [outside services](#outside-services-boundary-3) hold |
 
 | A file handed to the desktop app | Read as any other log, with a limit in size; its name is reduced to plain letters before a folder is made of it (`desktop/checks.py`); it is taken from the app's own form only |
-| Something makes the app act | Six things can be done and no other; each is looked up at the service first, comes from the app's own form after a page that explains it, and runs only behind the administrator prompt of the system, in the installed service's own program (`desktop/acts.py`). `prohori ui` cannot do any of it |
+| Something makes the app act | Seven things can be done and no other; each is looked up at the service first, comes from the app's own form after a page that explains it, and runs only behind the administrator prompt of the system, in the installed service's own program (`desktop/acts.py`). `prohori ui` cannot do any of it |
 | The app asks for updates | Off until switched on; a fixed address, once a day, without anything about the user; the answer is only compared as numbers and never opened by itself (`desktop/updates.py`) |
 
 Not covered: with `--host` the pages go through the network unencrypted. A program that runs as you can read what you can read.

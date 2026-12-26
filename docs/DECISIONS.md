@@ -6693,7 +6693,7 @@ not find it.
 
 **Decision.**
 
-- **Six things and no other:** say yes or no to a question, take something back, make or undo a fix, choose a level. What each is about is looked up at the service; a name it does not know is refused before anything starts.
+- **Seven things and no other:** say yes or no to a question, take something back, take everything back, make or undo a fix, choose a level. What each is about is looked up at the service; a name it does not know is refused before anything starts.
 - **The app never has the rights itself.** It starts the installed service's own program behind the administrator prompt, exactly as the command line does since step 45, for that one thing.
 - **A page before each prompt:** what will happen, what can go wrong, and the way back. The system's prompt only names a program; it cannot explain.
 - **One prompt at a time,** so that nobody answers a stack of them without reading.
