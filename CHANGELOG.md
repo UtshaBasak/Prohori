@@ -22,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The desktop app, first part** (ADR-0195, [docs/APP.md](docs/APP.md)): `prohori-desktop` shows Prohori in a window. Drop a log file on it and read what is suspicious; the reports are kept in your documents. It can tell you about new
   versions, if you want that. New extra `app`.
+- **The app acts, if you say so** (ADR-0198): answer Prohori's questions, take back what it did, let it make a fix, and choose the level of protection, each after a page that says what will happen and what can go wrong.
 - **Programs that need no Python** (ADR-0196): the app, `prohori` and `prohori-shell` are built for Windows, Macs and Linux, and every build is tried on its own system.
 - **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it-with-v200)): one for Windows that needs no administrator, a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
 
