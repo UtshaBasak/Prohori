@@ -91,6 +91,9 @@ class Source(Protocol):
     def alerts(self, wanted: Wanted, offset: int, limit: int) -> Found[AlertHit]:
         """The alerts that fit, the newest first."""
 
+    def about(self, address: str, limit: int) -> Found[Incident]:
+        """The incidents an IP address is part of, whole addresses only, the worst first."""
+
     def left_out(self) -> int:
         """How many entries of the last look did not fit and were left out."""
 
@@ -253,6 +256,15 @@ class FolderSource:
         hits = sorted(found.values(), key=lambda h: (-h.alert.last_seen.timestamp(), h.alert.id))
         return Found(hits[offset : offset + limit], len(hits))
 
+    def about(self, address: str, limit: int) -> Found[Incident]:
+        found = [
+            i
+            for i in self._all()
+            if any(address == indicator.value for indicator in i.indicators)
+            or any(address in values for values in i.entities.values())
+        ]
+        return Found(found[:limit], len(found))
+
 
 # ---------------------------------------------------------------------- the DuckDB file
 
@@ -261,6 +273,11 @@ _BY_SEVERITY = (
     "CASE severity "
     + " ".join(f"WHEN '{severity.value}' THEN {rank}" for severity, rank in _RANK.items())
     + " ELSE -1 END"
+)
+_WORST_FIRST = f"{_BY_SEVERITY} DESC, score DESC, last_seen DESC, id"
+_ABOUT = (
+    "(list_contains(json_extract_string(record, '$.indicators[*].value'), ?)"
+    " OR list_contains(json_extract_string(record, '$.entities.*[*]'), ?))"
 )
 #: Texts searched in each table. ``->>`` gives them as they are, without JSON's escapes.
 _SEARCHED = {
@@ -332,12 +349,12 @@ class DatabaseSource:
         self,
         table: str,
         model: type[M],
-        wanted: Wanted,
+        narrowed: tuple[str, list[str]],
         order: str,
         offset: int,
         limit: int,
     ) -> Found[M]:
-        where, values = _conditions(table, wanted)
+        where, values = narrowed
 
         def question(connection: "duckdb.DuckDBPyConnection") -> tuple[int, list[str]]:
             # Only our own words are put into the SQL; everything asked for is a parameter.
@@ -372,8 +389,12 @@ class DatabaseSource:
         )
 
     def incidents(self, wanted: Wanted, offset: int, limit: int) -> Found[Incident]:
-        order = f"{_BY_SEVERITY} DESC, score DESC, last_seen DESC, id"
-        return self._page("incidents", Incident, wanted, order, offset, limit)
+        narrowed = _conditions("incidents", wanted)
+        return self._page("incidents", Incident, narrowed, _WORST_FIRST, offset, limit)
+
+    def about(self, address: str, limit: int) -> Found[Incident]:
+        narrowed = (_ABOUT, [address, address])
+        return self._page("incidents", Incident, narrowed, _WORST_FIRST, 0, limit)
 
     def incident(self, incident_id: str) -> Incident | None:
         def question(connection: "duckdb.DuckDBPyConnection") -> str | None:
@@ -391,7 +412,8 @@ class DatabaseSource:
         return fitting[0]
 
     def alerts(self, wanted: Wanted, offset: int, limit: int) -> Found[AlertHit]:
-        found = self._page("alerts", Alert, wanted, "last_seen DESC, id", offset, limit)
+        narrowed = _conditions("alerts", wanted)
+        found = self._page("alerts", Alert, narrowed, "last_seen DESC, id", offset, limit)
         return Found([AlertHit(alert) for alert in found.items], found.total)
 
 
@@ -442,6 +464,10 @@ class EmptySource:
 
     def alerts(self, wanted: Wanted, offset: int, limit: int) -> Found[AlertHit]:
         del wanted, offset, limit
+        return Found([], 0)
+
+    def about(self, address: str, limit: int) -> Found[Incident]:
+        del address, limit
         return Found([], 0)
 
 

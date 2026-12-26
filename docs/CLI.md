@@ -2,7 +2,7 @@
 
 Every command has `--help`. Commands that read a log file also read standard input when the
 file is `-`. The log commands send nothing unless you ask: `prohori enrich` without `--offline`,
-or `--online` for `incidents`, `triage` and the `pipeline` commands, with your API keys.
+or `--online` for `incidents`, `triage`, `ui` and the `pipeline` commands, with your API keys.
 These also use the network when you run or set them up: `intel update` and `pkg update`
 (download lists), `pkg check --online`, `outdated --update`, `password check --online`,
 sending notifications (`notify`, `--notify`, the service's `notify.env`), the guard's
@@ -180,11 +180,16 @@ read. The printed link holds a key that ends with the program: only a browser th
 
 - `--port N` (default 8737; `0` takes a free one);
 - `--no-open`: only print the link;
+- `--online`: let connected programs look up public addresses with your configured providers (`--env-file`);
+  without it nothing leaves the PC;
+- `--show-token`: print the token of the [lookup API](UI.md#the-lookup-api) and end;
+- `--forget-browsers`: end every connection, make a new token and end;
 - `--host ADDRESS`: answer on another address than `127.0.0.1`. The pages then go through your network
   unencrypted, and the command warns about it.
 
-Needs the `ui` extra (`pip install "prohori[ui]"`), and the `pipeline` extra to read a DuckDB file. Exit codes: `0` stopped, `2` nothing to read at `SOURCE`, an
-address that cannot be used, or the extra is missing. See [UI.md](UI.md).
+Needs the `ui` extra (`pip install "prohori[ui]"`), and the `pipeline` extra to read a DuckDB file. Exit codes:
+`0` stopped, `2` nothing to read at `SOURCE`, an address or a token file that cannot be used, or the extra is missing.
+See [UI.md](UI.md).
 
 ## `prohori parse`
 

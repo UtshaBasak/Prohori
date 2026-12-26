@@ -23,6 +23,15 @@ from tests.unit.ui.conftest import make_incident, write_folder
 runner = CliRunner()
 
 
+@pytest.fixture(autouse=True)
+def own_folder(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """No test writes into the real folder of the person who runs it."""
+    folder = tmp_path_factory.mktemp("home")
+    for name in ("LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+        monkeypatch.setenv(name, str(folder))
+    return folder
+
+
 @pytest.fixture
 def served(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     """What would be served and opened, without doing either."""

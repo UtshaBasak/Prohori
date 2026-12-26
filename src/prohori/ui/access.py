@@ -27,6 +27,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 LOCAL_NAMES = frozenset({"localhost", "127.0.0.1", "::1"})
 #: Paths that answer without a key: the style and the icon, which hold nothing, and the way in.
 OPEN_PATHS = frozenset({"/open", "/static/ui.css", "/static/icon.svg"})
+#: The lookup API asks for a token of its own (:mod:`prohori.ui.api`); no cookie counts there.
+API_PATH = "/api/"
 
 HEADERS = {
     "Content-Security-Policy": (
@@ -115,6 +117,11 @@ class Access:
     def knows(self, request: Request) -> bool:
         return same(request.cookies.get(self.cookie, ""), self.session)
 
+    def form_proof(self) -> str:
+        """Goes into Prohori's own forms: another page on this PC gets the cookie sent along, since
+        ports do not count, but cannot read this."""
+        return hmac.new(self.session.encode(), b"form", "sha256").hexdigest()
+
     def let_in(self, target: str = "/") -> Response:
         response = RedirectResponse(target, status_code=303)
         response.set_cookie(self.cookie, self.session, httponly=True, samesite="strict", path="/")
@@ -147,7 +154,8 @@ class Guarded:
         hosts = Headers(scope=scope).getlist("host")
         if len(hosts) != 1 or not self.access.answers_to(hosts[0]):
             return self.refusal(421)
-        if scope["path"] in OPEN_PATHS or self.access.knows(Request(scope)):
+        path = scope["path"]
+        if path in OPEN_PATHS or path.startswith(API_PATH) or self.access.knows(Request(scope)):
             return self.app
         return self.refusal(401)
 

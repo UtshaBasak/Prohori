@@ -6567,7 +6567,7 @@ On Linux a program that was cut off the network and is let go after a restart of
 
 **Decision.** `prohori ui` serves pages made on the PC itself, from a triage folder or the DuckDB file.
 
-- **Reading only.** No page changes anything. Approving and undoing stay with the command line, and later the desktop app, through the service.
+- **Reading only.** No page changes anything about incidents or the PC. Approving and undoing stay with the command line, and later the desktop app, through the service.
 - **A key, also on 127.0.0.1.** The plan asked for one only when the pages are bound elsewhere. But every account and program of the PC reaches that address, while the service answers only the user who installed it; without a key the
   pages would give away what the service does not. It costs the user nothing, since the command opens the browser itself. The browser gets a ticket that works once, and the printed link another key for a second browser.
 - **The name in the address is checked,** or a website could point its own name at 127.0.0.1 and read along.
@@ -6580,3 +6580,22 @@ On Linux a program that was cut off the network and is let go after a restart of
 
 **How it was tested.** Hostile text in every field in both sources; headers on every kind of answer; every method but reading refused; a database that is in use, damaged, strange or tries to read other files; the structure of each page
 for screen readers and the contrast of its colours; and one real run over loopback on each system.
+
+## ADR-0192: A lookup API on the PC, and connecting a browser by a code (step 97, part B)
+
+**Context.** The browser extension and the desktop app of 2.0.0 want to ask what Prohori knows about an address. Whatever answers on 127.0.0.1 can be asked by every program and, through the browser, by every website.
+
+**Decision.** Three questions under `/api/v1/`, for reading, each with a token and only from the same PC.
+
+- **A token for each browser.** The plan had one for all. With one each, a browser's token counts only for the origin it was given to, so another extension cannot use it, and only its hash is kept. The user's own token is for programs and is
+  refused to anything with an origin.
+- **The origin is learned when connecting.** Firefox gives an extension another origin on every PC, so none can be written into the program. Only origins of extensions are taken, which no website can have.
+- **Six digits instead of copying a token.** A code is made when the person presses a button, lives five minutes, works once and is withdrawn after five wrong tries. The page notices by loading itself again, without a script.
+- **The button is a form with a value only the page knows.** Cookies do not tell ports apart, so another page on 127.0.0.1 would bring the cookie along. The `Origin` header does not help: with our own `no-referrer` policy the browser sends `null`.
+- **Offline unless `--online`.** An extension may ask about every site somebody visits; sending that away has to be a choice.
+- **The lookup starts afresh every quarter of an hour,** since it leaves a provider out for the rest of a run once its quota is used up, and here a run can last for days.
+
+**Consequences.** Any program that runs as the user can read the token file. It could read the incidents without it, too. Whoever sees the code on the screen can connect within its five minutes.
+
+**How it was tested.** Requests with no, wrong and foreign tokens from websites, other extensions and other computers; codes used twice, guessed, too late and sent as plain text; private addresses with a provider that writes down what it is
+asked; a damaged, missing and unwritable token file. No real extension has used it: the first one is still to be made.

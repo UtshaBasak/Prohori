@@ -212,9 +212,15 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | Another account of the PC reads your incidents | Every page needs a key, on this PC too. The browser gets it as a ticket that works once, since command lines can be seen by others; it becomes a cookie that ends with the program (`ui/access.py`) |
 | A website reads them through your browser | The cookie is `SameSite=Strict` and `HttpOnly`, no other origin is allowed, and a request under a name that is not this PC's is refused, which stops a website that points its own name at 127.0.0.1 |
 | A log entry becomes part of the page | Everything is cleaned and escaped; the policy allows no script at all, no frame, and no style or picture but Prohori's own |
-| The pages change something | There is no page that writes: every address answers reading only, the DuckDB file is opened read-only, and a test walks through them |
+| The pages change something | Two addresses take something in, and all they make is a code and a token for reading; every other answers reading only, the DuckDB file is opened read-only, and a test walks through them |
 | A prepared DuckDB file reads other files | Access to files and extensions is switched off before it is opened (`ui/data.py`) |
 | Another program takes the port first | On Windows the port is taken for Prohori alone; if it is taken already, the command says so and stops |
+
+| A website or another program asks the lookup API | Every request needs a token, from this PC only. No website's origin is ever allowed; a browser's token counts only for the extension it was given to (`ui/api.py`) |
+| Somebody guesses the six digits | A code exists only after a press on the button, for five minutes and five tries, and works once (`ui/tokens.py`) |
+| Another local page presses the button | The form carries a value only Prohori's own page can read; a cookie alone is not enough, since ports do not count for cookies |
+| The token file is read | It is made for its owner only and holds hashes of the browsers' tokens; `--forget-browsers` ends all at once |
+| A lookup tells an outside service what you look at | Offline by default; with `--online` the rules of [outside services](#outside-services-boundary-3) hold |
 
 Not covered: with `--host` the pages go through the network unencrypted. A program that runs as you can read what you can read.
 
