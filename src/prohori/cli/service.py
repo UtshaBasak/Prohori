@@ -441,6 +441,48 @@ def install_command(
         _until_it_answers()
 
 
+@service_app.command("update")
+def update_command(
+    source: Annotated[
+        Path | None,
+        typer.Option(
+            "--from",
+            help="The unpacked newer service build, the folder with prohori-service.exe.",
+            show_default=False,
+        ),
+    ] = None,
+    yes: YesOption = False,
+) -> None:
+    """Windows: put a newer build in the place of the installed service (asks for the
+    administrator prompt).
+
+    The policy, the audit log and everything in effect stay. If the new one does not start and
+    answer, the one before is put back.
+    """
+    if on_linux():
+        typer.echo(
+            "error: here the service runs from its Python environment. Update prohori there, then: "
+            "sudo prohori service stop, sudo prohori service start",
+            err=True,
+        )
+        raise typer.Exit(ExitCode.USAGE)
+    if source is None:
+        raise typer.BadParameter("name the folder of the newer build", param_hint="--from")
+    executable = source / EXE_NAME
+    if not executable.is_file():
+        raise typer.BadParameter(f"no {EXE_NAME} in {source}", param_hint="--from")
+    if not query_service().installed:
+        typer.echo(f"error: {admin.message(admin.AdminExit.NOT_INSTALLED)}", err=True)
+        raise typer.Exit(ExitCode.SERVICE_FAILED)
+    typer.echo(
+        f"This replaces the installed Prohori service with the build in {sanitize(str(source))}. "
+        "It is stopped for a moment. Windows will ask for administrator rights."
+    )
+    _confirm("Update the Prohori service?", yes)
+    args = admin.admin_arguments("update", source=source.resolve())
+    _admin(executable, args, "The Prohori service is updated.")
+
+
 def _until_it_answers() -> None:
     """Say that it runs only when it answers: the system calls it running a moment before."""
     if _wait_for_service() is None:

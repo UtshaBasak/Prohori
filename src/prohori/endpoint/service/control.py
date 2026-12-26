@@ -7,17 +7,22 @@ The part that installs, starts and removes differs: :mod:`prohori.endpoint.servi
 :mod:`prohori.endpoint.service.linux`.
 """
 
+import contextlib
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, Protocol
 
 from prohori.endpoint.os import OperatingSystem, ProcessRef
 from prohori.endpoint.service.layout import Layout
 from prohori.endpoint.service.protocol import Response
+from prohori.version import __version__
 
 #: How long a security fix may take.
 FIX_TIMEOUT = 15 * 60
+#: How long an updated service may take until it answers.
+ANSWER_SECONDS = 60.0
 
 
 class Sender(Protocol):
@@ -37,6 +42,30 @@ class CommonControl(ABC):
     @abstractmethod
     def machine(self) -> OperatingSystem:
         """This PC, for undoing without the service."""
+
+    def answers(self) -> bool:
+        deadline = time.monotonic() + ANSWER_SECONDS
+        while time.monotonic() < deadline:
+            with contextlib.suppress(Exception):  # not there yet, or not ready
+                answer = self.client().send("ping")
+                if answer.ok:
+                    return bool((answer.result or {}).get("version") == __version__)
+            time.sleep(0.5)
+        return False
+
+    # Only Windows has a build of its own to put in place; elsewhere the package is updated.
+
+    def place(self, source: Path) -> str:
+        raise NotImplementedError
+
+    def point(self, command_line: str) -> None:
+        raise NotImplementedError
+
+    def halt(self) -> None:
+        raise NotImplementedError
+
+    def clear(self, keep: str) -> None:
+        raise NotImplementedError
 
     def release_containment(self, *, running: bool) -> list[dict[str, Any]]:
         if running:

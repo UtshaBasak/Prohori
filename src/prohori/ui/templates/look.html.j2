@@ -1,0 +1,44 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}Has my PC been hacked?{% endblock %}
+{% block head %}{% if look and look.running %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block content %}
+<p><a href="/help">Help</a></p>
+<h1>Has my PC been hacked?</h1>
+<p class="lead">Prohori reads what this PC wrote down in the last 30 days, and what runs and starts by itself. It changes nothing and sends nothing.</p>
+{% if not look %}
+<p>In a terminal: <code>prohori check-pc</code>. The desktop app does it with a button.</p>
+{% elif look.running %}
+<p role="status" class="empty">Looking. This can take a minute; the page notices by itself when it is done.</p>
+{% else %}
+{% if look.problem %}
+<p role="alert" class="note">{{ look.problem }}</p>
+{% endif %}
+{% if look.verdict %}
+{% if look.verdict == "nothing" %}
+<p role="status" class="empty"><strong>Nothing suspicious found.</strong> That is good, and no proof: somebody careful leaves few traces.</p>
+{% elif look.verdict == "look" %}
+<p role="status" class="note"><strong>Some things are worth a look.</strong> Each may well be honest.</p>
+{% else %}
+<p role="status" class="note"><strong>There are signs of an attack.</strong> Read them, then <a href="/help#hacked">do this step by step</a>.</p>
+{% endif %}
+<p class="muted">Looked at {{ look.when }}.</p>
+{% for found in look.findings %}
+<h2>{{ found.what }}</h2>
+<p>{{ found.advice }}</p>
+{% if found.examples %}
+<ul>
+{% for example in found.examples %}
+<li><code>{{ example }}</code></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endfor %}
+{% endif %}
+<form method="post" action="/help/look">
+<input type="hidden" name="proof" value="{{ proof }}">
+<p><button type="submit">{{ "Look again" if look.verdict else "Look at this PC" }}</button></p>
+</form>
+{% endif %}
+{% endblock %}

@@ -12,6 +12,10 @@ on:
       - "src/**"
       - "packaging/**"
       - "scripts/build_app.py"
+      - "scripts/build_service.py"
+      - "scripts/package_managers.py"
+      - "scripts/try_installer.py"
+      - "scripts/try_managers.py"
       - "scripts/every_command.py"
       - "pyproject.toml"
       - "uv.lock"
@@ -58,11 +62,21 @@ jobs:
         run: >-
           uv sync --no-dev --no-build --no-binary-package proxy-tools --no-install-project
           --extra app --extra geoip --extra pipeline --extra evtx --extra pdf ${{ matrix.more }} --group build
+      # What Qt's window needs of the system is carried along, since not every Linux has it.
+      - name: Libraries of the window
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libegl1 libxkbcommon-x11-0 libxcb-cursor0
+          libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1
+          libxcb-util1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 libnss3 libasound2 libxcomposite1 libxdamage1
+          libxrandr2 libxtst6 libxkbfile1 libxcursor1 libxi6 > /dev/null
       - name: Build
         shell: bash
         env:
           PYTHONPATH: ${{ github.workspace }}/src
-        run: uv run --no-sync python scripts/build_app.py
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then uv run --no-sync python scripts/build_service.py; fi
+          uv run --no-sync python scripts/build_app.py
       - name: Where the programs are
         id: where
         shell: bash
@@ -76,6 +90,23 @@ jobs:
         env:
           APP: ${{ steps.where.outputs.app }}
         run: '"$APP" --self-test'
+      - name: The window opens and shows the first page
+        shell: bash
+        env:
+          APP: ${{ steps.where.outputs.app }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            timeout 120 xvfb-run -a "$APP" --window-test
+          else
+            "$APP" --window-test
+          fi
+      - name: The part that watches came along, and is whole
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $report = & dist\Prohori\service\prohori-service.exe --self-check | ConvertFrom-Json
+          if (-not $report.frozen) { throw "the service is not frozen" }
+          if ($report.outside.Count -gt 0) { throw "code from outside the build: $($report.outside)" }
       - name: The hook of an AI agent answers without a Python
         shell: bash
         env:
@@ -99,6 +130,22 @@ jobs:
       - name: Install it as a user does, start it and remove it
         shell: bash
         run: uv run --no-project --no-build --python 3.13 scripts/try_installer.py packed
+      - name: Get Scoop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Its installer at a fixed commit, by its hash: https://github.com/ScoopInstaller/Install
+          $url = "https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1"
+          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\scoop.ps1" -Algorithm SHA256).Hash
+          if ($hash -ne "4d2e09ddc6deba5268dc8125f5234c16327cc3f39b104172e91fe3838ac9c639") { throw "another file: $hash" }
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+      - name: Install and remove it with the package managers
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          version=$(PYTHONPATH=src uv run --no-sync python -c "from prohori.version import __version__; print(__version__)")
+          uv run --no-project --no-build --python 3.13 scripts/try_managers.py "$version" packed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prohori-${{ matrix.name }}

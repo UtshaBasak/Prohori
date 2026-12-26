@@ -854,11 +854,12 @@ agent included, can change the files of a Python installed for you. If the admin
 ran that Python, such a program would get administrator rights the moment you approved. So
 `start`, `stop` and `uninstall` run the installed `prohori-service.exe`, which only
 administrators can change. `install` has to run the executable of the build you downloaded,
-which is why you check where it came from first. Approve a prompt only when you started the
+which is why you check where it came from first; `update` does the same with the newer build. Approve a prompt only when you started the
 command yourself.
 
-**Updating.** Update the command line, run `prohori service uninstall`, then install the new build as above. The policy, the audit log
-and the quarantine are kept. Run `prohori service sysmon --install` again if the changelog names a new configuration.
+**Updating.** Update the command line, then run `prohori service update --from FOLDER` with the unpacked new build; the desktop app has the button **Update protection** for it. The new build is copied
+beside the old one, the service is stopped for a moment, and the old build is deleted only when the new one answers; otherwise the old one is put back. A paused service stays paused, so there the new build is not tried. The policy, the audit log, the quarantine and
+everything in effect are kept. Run `prohori service sysmon --install` again if the changelog names a new configuration.
 
 **Stopping and removing.**
 
