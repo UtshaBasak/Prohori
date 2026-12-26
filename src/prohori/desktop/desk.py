@@ -3,13 +3,17 @@
 """What the app has beyond the pages of ``prohori ui``: checking a file, and its settings."""
 
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 
+from prohori.desktop.acts import Acts
 from prohori.desktop.checks import MAX_LOG_BYTES, CheckError, Checks
+from prohori.desktop.look import Looks
+from prohori.desktop.own import FIX, RESTORE, ROLLBACK, UNFIX, Own
+from prohori.desktop.plans import ActError, Planned
 from prohori.desktop.updates import PAGE, Updates
 from prohori.desktop.upload import UploadError, receive
 
@@ -25,6 +29,11 @@ def _new_file() -> "tempfile._TemporaryFileWrapper[bytes]":
 class Desk:
     checks: Checks
     updates: Updates
+    #: What can be done about this PC; nothing where there is no such service.
+    acts: Acts | None = None
+    looks: Looks = field(default_factory=Looks)
+    #: The user's own files and agents; none in tests that do not say so.
+    own: Own | None = None
 
     async def take(self, request: Request) -> tuple[dict[str, str], str, Path]:
         """The file of the form, on the disk under a name of ours; the caller removes it.
@@ -61,6 +70,29 @@ class Desk:
             file = Path(folder) / SAMPLE
             file.write_text(gather(find_lab("ssh-guessing")).text, encoding="utf-8")
             self.checks.check(file, SAMPLE)
+
+    def plan(self, act: str, about: str) -> Planned:
+        """What is about to be done, by whoever can do it.
+
+        Raises:
+            ActError: if nobody can, or there is no such thing.
+        """
+        doer = self._doer(act)
+        return doer.plan(act, about)
+
+    def do(self, act: str, about: str, seen: str) -> Planned:
+        """Do what was read before, and only that."""
+        planned = self.plan(act, about)
+        if planned.seen != seen:
+            raise ActError("It has changed since you read it. Look at it again first.")
+        self._doer(act).do(planned)
+        return planned
+
+    def _doer(self, act: str) -> Acts | Own:
+        doer = self.own if act in (RESTORE, FIX, UNFIX, ROLLBACK) else self.acts
+        if doer is None:
+            raise ActError("There is no such thing to do.")
+        return doer
 
     @property
     def update_page(self) -> str:

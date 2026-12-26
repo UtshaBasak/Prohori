@@ -12,8 +12,10 @@ from http.cookiejar import CookieJar
 import uvicorn
 
 from prohori.cli import service as service_cli
+from prohori.desktop.acts import Acts
 from prohori.desktop.checks import Checks, reports_folder
 from prohori.desktop.desk import Desk
+from prohori.desktop.own import Own
 from prohori.desktop.updates import FILE_NAME as APP_FILE
 from prohori.desktop.updates import Updates
 from prohori.enrich import EnrichSettings, build_enricher
@@ -74,7 +76,10 @@ class Backstage:
 
 
 def make_desk() -> Desk:
-    return Desk(Checks(reports_folder()), Updates(config_folder() / APP_FILE))
+    pc = ThisPc(service_cli.connect_service, service_cli.data_dir() / "audit")
+    acts = Acts(pc, service_cli.installed_executable, service_cli.run_admin)
+    updates = Updates(config_folder() / APP_FILE)
+    return Desk(Checks(reports_folder()), updates, acts, own=Own())
 
 
 def self_test(backstage: Backstage) -> int:

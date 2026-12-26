@@ -6686,3 +6686,36 @@ not find it.
 - **The tools of the AppImage are taken by their hashes.** Inno Setup is the one on GitHub's machine.
 
 **Consequences.** Some people will stop at the warning. An update is the installer of the new version, started over the old one. The portable archive for Windows is what a package manager needs.
+
+## ADR-0198: The app's buttons go the way of the command line (step 100, part A)
+
+**Context.** The pages of `prohori ui` name the command for everything. In the app a person should press a button instead, without the app becoming a way for others to steer the service.
+
+**Decision.**
+
+- **Seven things and no other:** say yes or no to a question, take something back, take everything back, make or undo a fix, choose a level. What each is about is looked up at the service; a name it does not know is refused before anything starts.
+- **The app never has the rights itself.** It starts the installed service's own program behind the administrator prompt, exactly as the command line does since step 45, for that one thing.
+- **A page before each prompt:** what will happen, what can go wrong, and the way back. The system's prompt only names a program; it cannot explain.
+- **One prompt at a time,** so that nobody answers a stack of them without reading.
+- **Only in the app.** The code behind `prohori ui` has no such routes; the same pages show the command there.
+- **A policy somebody wrote is not replaced from here.** The service refuses it, and the app says how it can be done.
+
+**Consequences.** On Linux and a Mac the app cannot raise a prompt; it names the command with `sudo`. A program that runs as the user could ask for the same prompt; it could before.
+
+**How it was tested.** With the core of the real service on a made-up PC: yes, no, undo, a fix and a level through the pages; ten ways to ask for something else; forms of others; another computer; a prompt that is declined, fails or is still open.
+No real administrator prompt was opened.
+
+## ADR-0199: Your files and AI agents in the app (step 100, part C)
+
+**Context.** Restoring what an agent deleted, changing its settings and taking back a session need no administrator, but the command line asks at a terminal, because an agent can run commands as well.
+
+**Decision.**
+
+- **Only what can be undone is a button.** Putting files back replaces nothing; a changed setting and a rollback are recorded and can be taken back. Deleting for good and `guard resume` stay at the terminal.
+- **What was read is what is done.** The page lists every file and line. The button carries a mark of that list, and if the plan has become another one, nothing happens and the person reads again.
+- **A session that was active in the last five minutes is refused,** not only warned about: the agent would go on writing meanwhile.
+- **Copies of the service are shown, not restored.** They can be read by an administrator only, on purpose, and no step with those rights writes to a place an ordinary program names. The page says which command does it.
+
+**Consequences.** An agent that got hold of the window's key could press these buttons; it would gain nothing that cannot be undone.
+
+**How it was tested.** With real files in a test's own folder: files back, a file that is there again, a setting changed and changed back, a session taken back, an edit of the user's in between, a plan that changed after it was read.
