@@ -52,7 +52,9 @@ jobs:
       - name: Prohori itself
         working-directory: .
         run: |
-          uv sync --no-dev
+          uv sync --no-dev --no-build --no-install-project
+          uv build --quiet --wheel --out-dir built
+          uv pip install --no-deps --no-build built/*.whl
           if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD/.venv/Scripts"; else echo "$PWD/.venv/bin"; fi >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
@@ -92,7 +94,9 @@ jobs:
       - name: Prohori itself
         working-directory: .
         run: |
-          uv sync --no-dev --extra ui
+          uv sync --no-dev --extra ui --no-build --no-install-project
+          uv build --quiet --wheel --out-dir built
+          uv pip install --no-deps --no-build built/*.whl
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
@@ -100,7 +104,7 @@ jobs:
       - name: In a real Chromium, with the real Prohori
         run: |
           node node_modules/esbuild/install.js
-          npx playwright install --with-deps chromium --no-shell
+          npm run browser
           npm run real
       - name: Firefox's own checks
         run: npm run lint

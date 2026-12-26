@@ -15,6 +15,12 @@ export function thingOf(text: string): Thing | undefined {
   if (/^(?![^:]*:\d+(?:[/?#]|$))[a-z][a-z0-9+-]*:/i.test(typed) && !/\s/.test(typed)) return { kind: 'link', value: typed };
   const inside = addressesIn(typed)[0];
   if (inside) return { kind: 'address', value: inside.value };
-  const word = typed.split(/\s+/).find((w) => /^[^\s/@:]+\.[^\s/@:.]{2,}(?:[:/?#].*)?$/.test(w));
+  const word = typed.split(/\s+/).find(isSite);
   return word ? { kind: 'link', value: `https://${word}` } : undefined;
+}
+
+/** Whether a word begins with the name of a site: labels with dots between them, and no address of a mail. */
+function isSite(word: string): boolean {
+  const labels = word.split(/[/?#:]/, 1)[0]!.split('.');
+  return labels.length > 1 && !word.includes('@') && labels.every((l) => l !== '') && labels.at(-1)!.length > 1;
 }

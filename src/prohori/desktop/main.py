@@ -41,6 +41,8 @@ from prohori.version import __version__
 
 HOST = "127.0.0.1"
 START_SECONDS = 20.0
+#: How long the window of a build may take to close when a program asks it to.
+CLOSE_SECONDS = 15.0
 #: What Windows keeps for a part that was taken away; not an address.
 NO_VERSION = ".".join("0000")
 
@@ -210,12 +212,25 @@ def window_test(backstage: Backstage) -> int:
                 if set(wanted) <= set(noted.given):
                     break
         finally:
+            late.start()
             webview.windows[0].destroy()
 
+    def drawn() -> bool:
+        return [p for p in noted.given if p in wanted][:2] == wanted
+
+    def say(good: bool, more: str = "") -> int:
+        said = f"{'the window shows' if good else 'no window'}{more}"
+        print(f"prohori-desktop {__version__}: {said}", flush=True)  # noqa: T201
+        return 0 if good else 1
+
+    # On some machines a window closed by a program, not by a person, never ends.
+    late = threading.Timer(
+        CLOSE_SECONDS, lambda: os._exit(say(drawn(), ", but did not close when asked to"))
+    )
+    late.daemon = True
     shown = show_window(backstage.start(), look)
-    good = shown and [p for p in noted.given if p in wanted][:2] == wanted
-    print(f"prohori-desktop {__version__}: {'the window shows' if good else 'no window'}")  # noqa: T201
-    return 0 if good else 1
+    late.cancel()
+    return say(shown and drawn())
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
