@@ -11,5 +11,6 @@ from prohori.endpoint.service.layout import ServiceState
 
 @pytest.fixture(autouse=True)
 def _no_real_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DISPLAY", ":0")  # as on a Linux with a screen; no window is opened
     monkeypatch.setattr(service_cli, "query_service", lambda: ServiceState(installed=False))
     monkeypatch.setattr(service_cli, "query_sysmon", lambda: SysmonState(Feature.UNKNOWN))

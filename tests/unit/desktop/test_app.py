@@ -355,6 +355,15 @@ def test_a_build_has_to_draw_the_page(
     assert app.main(["--window-test"]) == (0 if draws else 1)
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
+def test_a_linux_without_a_screen_gets_no_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert app.has_web_view()
+    monkeypatch.delenv("DISPLAY")
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setitem(sys.modules, "webview", Mock())
+    assert not app.show_window("http://127.0.0.1/")
+
+
 def test_a_pc_that_can_show_no_window(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "webview", None)
     assert not app.show_window("http://127.0.0.1/")
