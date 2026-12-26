@@ -151,13 +151,11 @@ def look_up(address: str, *, online: bool = False) -> EnrichmentReport:
     Raises:
         ProhoriError: if it is no IP address, or a setting in the environment is wrong.
     """
-    enricher = _enricher(online)
-    try:
-        return enricher.enrich_ip(address)
-    except ValueError:
-        raise ProhoriError(f"{address!r} is not an IP address") from None
-    finally:
-        enricher.close()
+    with _enricher(online) as enricher:
+        try:
+            return enricher.enrich_ip(address)
+        except ValueError:
+            raise ProhoriError(f"{address!r} is not an IP address") from None
 
 
 def make_report(
