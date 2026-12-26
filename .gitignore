@@ -87,3 +87,5 @@ node_modules/
 /extensions/browser/*.zip
 /extensions/*/dist/
 *.vsix
+/website/test/test-results/
+/website/.mkdocs.built.yml

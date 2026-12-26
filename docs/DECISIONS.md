@@ -6856,3 +6856,21 @@ Edge load the unpacked folder until Prohori is in Edge's free shop.
 
 **How it was tested.** The logic in Node; the whole in a real Chromium with the real `prohori ui`: first page, code, address with incidents, links, no Prohori. axe finds nothing on any of these pages, also in the dark and at 320 pixels.
 Firefox's own checker has no complaint. It was not run in a real Firefox.
+
+## ADR-0208: A website made from what is here already (step 103)
+
+**Context.** Somebody who hears of Prohori wants to know in a minute what it does, and to see it. The README and thirty documents answer that for people who read such things.
+
+**Decision.**
+
+- **GitHub Pages, built with Material for MkDocs** from `website/pages` and `docs/` (`scripts/build_site.py`). The build is strict: a link to nowhere fails it. A document that points into the repository gets the address there.
+- **Its own guide in everyday words,** short, apart from the reference.
+- **The demo is a recording,** made at each build by the real `prohori demo` with a fixed seed: the reports in frames that can run nothing, and one page that shows an incident step by step from the data. So it cannot show what the program does not
+  do. A demo that runs in the browser is not possible: `google-re2` has no build for it.
+- **Nothing comes from elsewhere:** no fonts, no counters, no search service, and a rule in every page forbids it.
+- **A browser looks at the built site** on a phone's width, light and dark: axe, requests to elsewhere, errors, sideways scrolling.
+
+**Consequences.** Material for MkDocs ends on 2027-05-05. Its successor by the same people, Zensical, reads the same settings but is young; the site uses few extras, so that moving is little work. The theme's search box had no name for a screen
+reader; the build gives it one and fails if that part of the theme changes.
+
+**Left to the owner:** Pages has to be switched on once. Until then the site is built and tested, not published.

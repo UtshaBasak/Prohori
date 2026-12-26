@@ -1,0 +1,67 @@
+# The website, built by scripts/build_site.py, which puts the pages together first.
+site_name: Prohori
+site_url: https://utshabasak.github.io/Prohori/
+site_description: Finds attacks in your logs and on your PC, explains them in everyday words, and says what to do. Works offline.
+copyright: Copyright (c) 2026 Utsha Basak. Free for personal use under the PolyForm Strict licence.
+docs_dir: ../build/website/source
+site_dir: ../build/website/site
+strict: true
+use_directory_urls: true
+validation:
+  links:
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
+theme:
+  name: material
+  custom_dir: ../build/website/theme
+  # Nothing is loaded from elsewhere: no fonts, no counters.
+  font: false
+  logo: assets/prohori.png
+  favicon: assets/prohori.png
+  features: [navigation.tabs, navigation.top, navigation.indexes, toc.follow, content.code.copy, search.highlight]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Dark colours }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Light colours }
+extra:
+  generator: false
+extra_css: [assets/site.css]
+plugins:
+  - search
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - def_list
+  - tables
+  - pymdownx.highlight
+  # Diagrams stay as text: the theme would load what draws them from elsewhere.
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+nav:
+  - Home: index.md
+  - Guide:
+      - guide/index.md
+      - Install it: guide/install.md
+      - The first day: guide/first-day.md
+      - What Prohori tells you: guide/what-it-says.md
+      - When you were attacked: guide/attacked.md
+      - The words: guide/words.md
+  - Demo:
+      - demo/index.md
+      - Explore an incident: demo/explore.md
+  - For your tools:
+      - The desktop app: reference/APP.md
+      - Browser and VS Code: reference/EXTENSIONS.md
+      - Learn mode: reference/LEARN.md
+      - Pages in the browser: reference/UI.md
+  - Reference: # filled in by scripts/build_site.py
