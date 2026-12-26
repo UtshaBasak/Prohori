@@ -49,7 +49,7 @@ def wrap_entry(name: str, entry: dict[str, Any], python: str) -> dict[str, Any]:
     return {
         **entry,
         "command": python,
-        "args": ["-m", MODULE, "--name", name, "--", str(entry["command"]), *map(str, args)],
+        "args": ["-P", "-m", MODULE, "--name", name, "--", str(entry["command"]), *map(str, args)],
     }
 
 

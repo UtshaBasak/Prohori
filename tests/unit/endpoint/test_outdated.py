@@ -230,7 +230,7 @@ def place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     ]
     monkeypatch.setattr(outdated, "_place", lambda: tmp_path / "x" / "holes.json")
     monkeypatch.setattr(programs, "read", lambda: listed)
-    monkeypatch.setattr(outdated, "_fetch", lambda: json.dumps(_answer()).encode())
+    monkeypatch.setattr(outdated, "_fetch", lambda _start=0: json.dumps(_answer()).encode())
     return tmp_path / "x" / "holes.json"
 
 
@@ -276,7 +276,7 @@ def test_a_fetch_that_fails_keeps_the_old_list(
     result = runner.invoke(app, ["outdated", "--update"])
     assert result.exit_code == 2
     assert "HTTP 503" in result.output
-    monkeypatch.setattr(outdated, "_fetch", lambda: b"<html>")
+    monkeypatch.setattr(outdated, "_fetch", lambda _start=0: b"<html>")
     assert runner.invoke(app, ["outdated", "--update"]).exit_code == 2
     assert place.read_bytes() == before
 

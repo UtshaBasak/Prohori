@@ -34,11 +34,11 @@ from prohori.endpoint.content.injection import Sign, scan, summary
 from prohori.endpoint.guard import after
 
 #: The tools whose results are read (a regular expression, as Claude Code's matcher takes).
-MATCHER = "WebFetch|WebSearch|Bash|PowerShell|mcp__.*"
+MATCHER = "WebFetch|WebSearch|Bash|PowerShell|Monitor|mcp__.*"
 #: After a call that ended well: those, and the file tools, which are only noted.
 AFTER_MATCHER = f"{MATCHER}|{after.FILE_TOOLS}"
 #: After a call that failed: a command that failed may still have changed files.
-FAILURE_MATCHER = f"Bash|PowerShell|{after.FILE_TOOLS}"
+FAILURE_MATCHER = f"Bash|PowerShell|Monitor|{after.FILE_TOOLS}"
 
 
 def _strings(value: object, depth: int = 0) -> Iterator[str]:

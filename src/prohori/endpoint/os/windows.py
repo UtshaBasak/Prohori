@@ -491,6 +491,15 @@ class WindowsOS(LocalOS):
 
     system = "Windows"
 
+    def move_file(self, source: str, destination: str) -> None:
+        """Move a file while nobody can turn a folder on either way into a link to elsewhere."""
+        from prohori.endpoint.os import held  # only when something is moved
+
+        Path(destination).parent.mkdir(parents=True, exist_ok=True)
+        with held.folders(source), held.folders(destination) as real:
+            super().move_file(source, destination)
+            held.verify(destination, real)
+
     def made_as(self, path: str) -> tuple[str, ...]:
         from prohori.endpoint import programs  # only when somebody asks
 

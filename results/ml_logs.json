@@ -150,13 +150,13 @@
       "attack_windows": 65,
       "detectors": {
         "rules": {
-          "alerts": 772,
-          "true_positives": 477,
-          "false_alerts": 295,
-          "precision": 0.618,
+          "alerts": 840,
+          "true_positives": 531,
+          "false_alerts": 309,
+          "precision": 0.632,
           "attacks": 40,
           "attacks_caught": 40,
-          "false_alerts_per_run": 7.38,
+          "false_alerts_per_run": 7.72,
           "caught_by_scenario": {
             "account-takeover": 5,
             "admin-misuse": 5,
@@ -319,13 +319,13 @@
       "attack_windows": 495,
       "detectors": {
         "rules": {
-          "alerts": 502,
-          "true_positives": 225,
-          "false_alerts": 277,
-          "precision": 0.448,
+          "alerts": 571,
+          "true_positives": 280,
+          "false_alerts": 291,
+          "precision": 0.49,
           "attacks": 40,
           "attacks_caught": 40,
-          "false_alerts_per_run": 6.92,
+          "false_alerts_per_run": 7.28,
           "caught_by_scenario": {
             "account-takeover": 5,
             "admin-misuse": 5,

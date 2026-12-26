@@ -21,6 +21,7 @@ import json
 import os
 import re
 import zipfile
+import zlib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -48,6 +49,8 @@ PARTS = (EVENTS, FINDINGS)
 #: Limits for a bundle somebody else made.
 MAX_FILE = 256 * 1024 * 1024
 MAX_PART = 512 * 1024 * 1024
+#: The list of contents and its signature.
+MAX_SIGNED = 1024 * 1024
 MAX_EVENTS = 1_000_000
 #: Accounts every Windows, Linux or Mac has; they name nobody, and rules look for them.
 _EVERYBODY = SHARED_PRINCIPALS | {
@@ -143,6 +146,8 @@ class Names:
     def __init__(self, key: TeamKey) -> None:
         self.key = key
         self.words: dict[str, str] = {}
+        #: Names somebody only tried to sign in with.
+        self.claimed: set[str] = set()
 
     def learn(self, kind: str, value: object) -> None:
         name = str(value or "").strip()
@@ -167,7 +172,14 @@ class Names:
 
     def learn_event(self, event: Event) -> None:
         self.learn("pc", event.host)
-        for value in (event.user.name, event.user.id, event.user.email_hash):
+        if claimed(event):
+            # Whoever tries to sign in chooses this name. Learned like the others, "powershell"
+            # would be replaced in every command line, and the rules would miss them.
+            if event.user.name:
+                self.claimed.add(event.user.name)
+        else:
+            self.learn("user", event.user.name)
+        for value in (event.user.id, event.user.email_hash):
             self.learn("user", value)
         for key, extra in event.extra.items():
             if _ACCOUNT_KEYS.search(key):
@@ -183,6 +195,14 @@ class Names:
                 if match.group(1).casefold() not in _NOBODYS_HOME:
                     self.learn("user", match.group(1))
 
+    def for_claimed(self) -> "Names":
+        """Also with the names that were only tried, for the events of those tries."""
+        both = Names(self.key)
+        both.words = dict(self.words)
+        for name in sorted(self.claimed):
+            both.learn("user", name)
+        return both
+
     def replacer(self) -> Callable[[str], str]:
         if not self.words:
             return dlp.redact
@@ -196,6 +216,11 @@ class Names:
             return pattern.sub(lambda m: self.words[m.group().casefold()], dlp.redact(text))
 
         return replace
+
+
+def claimed(event: Event) -> bool:
+    """Whether nobody has shown that the account of this event is theirs."""
+    return event.event.category == "authentication" and event.event.outcome != "success"
 
 
 def _strings(value: object) -> Iterable[str]:
@@ -257,16 +282,18 @@ def seal(
     names.learn("pc", records.host)
     for event in records.events:
         names.learn_event(event)
-    change = names.replacer()
+    change, tried = names.replacer(), names.for_claimed().replacer()
     pc = names.words.get(records.host.casefold(), key.word("pc", records.host))
     # Read back as an event, so that a bundle never holds what cannot be opened.
     lines = (
-        Event.model_validate(_private(event, pc, change)).model_dump_json()
+        Event.model_validate(
+            _private(event, pc, tried if claimed(event) else change)
+        ).model_dump_json()
         for event in records.events
     )
     parts = {
         EVENTS: "".join(f"{line}\n" for line in lines).encode("utf-8"),
-        FINDINGS: json.dumps(_walk(records.findings, change), indent=1).encode("utf-8"),
+        FINDINGS: json.dumps(_walk(records.findings, tried), indent=1).encode("utf-8"),
     }
     manifest = {
         "format": FORMAT,
@@ -333,11 +360,8 @@ def open_bundle(path: Path, key: TeamKey) -> Bundle:
         raise BundleError(msg) from None
     encrypted = raw.startswith(MAGIC)
     packed = _decrypt(raw, key) if encrypted else raw
-    parts = _unpack(packed)
+    parts = _unpack(packed, key)
     signed = parts[MANIFEST]
-    if not hmac.compare_digest(key.sign(signed).encode("ascii"), parts[SIGNATURE]):
-        msg = "it was made with another key, or changed"
-        raise BundleError(msg)
     try:
         manifest = json.loads(signed)
         if manifest["format"] != FORMAT:
@@ -374,7 +398,17 @@ def _decrypt(raw: bytes, key: TeamKey) -> bytes:
         raise BundleError(msg) from None
 
 
-def _unpack(packed: bytes) -> dict[str, bytes]:
+def _part(bundle: zipfile.ZipFile, name: str, limit: int) -> bytes:
+    with bundle.open(name) as part:
+        data = part.read(limit + 1)
+    if len(data) > limit:
+        msg = "it is too large"
+        raise BundleError(msg)
+    return data
+
+
+def _unpack(packed: bytes, key: TeamKey) -> dict[str, bytes]:
+    """The parts, of which nothing large is unpacked before the signature was compared."""
     wanted = {MANIFEST, SIGNATURE, *PARTS}
     try:
         with zipfile.ZipFile(io.BytesIO(packed)) as bundle:
@@ -385,14 +419,11 @@ def _unpack(packed: bytes) -> dict[str, bytes]:
             if any(size > MAX_PART for size in listed.values()):
                 msg = "it is too large"
                 raise BundleError(msg)
-            found = {}
-            for name in wanted:
-                with bundle.open(name) as part:
-                    found[name] = part.read(MAX_PART + 1)
-                if len(found[name]) > MAX_PART:
-                    msg = "it is too large"
-                    raise BundleError(msg)
-            return found
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError):
+            found = {name: _part(bundle, name, MAX_SIGNED) for name in (MANIFEST, SIGNATURE)}
+            if not hmac.compare_digest(key.sign(found[MANIFEST]).encode("ascii"), found[SIGNATURE]):
+                msg = "it was made with another key, or changed"
+                raise BundleError(msg)
+            return found | {name: _part(bundle, name, MAX_PART) for name in PARTS}
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, zlib.error):
         msg = "this is not a team bundle"
         raise BundleError(msg) from None

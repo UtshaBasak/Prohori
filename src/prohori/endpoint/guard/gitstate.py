@@ -24,6 +24,7 @@ import subprocess
 from dataclasses import dataclass, field
 
 from prohori.endpoint import moving
+from prohori.endpoint.onpath import on_path
 
 #: More loose refs than this are not read one by one (the snapshot is not kept).
 MAX_LOOSE_REFS = 5000
@@ -210,7 +211,7 @@ def missing_commits(repo: Repository, ids: set[str]) -> set[str]:
 
 
 def _which_git() -> str:
-    git = shutil.which("git")
+    git = on_path("git")
     if git is None:
         raise GitStateError("git is not installed or not on PATH")
     return git

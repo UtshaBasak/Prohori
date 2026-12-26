@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from prohori.endpoint.lookback.places_linux import accounts
+from prohori.endpoint.plainly import read_plain
 
 DESKTOP, DOCUMENTS, PICTURES = "DESKTOP", "DOCUMENTS", "PICTURES"
 #: What the folders are called when nothing is noted, in the order they are used.
@@ -28,7 +29,7 @@ FOLDERS = {
 #: The ones that get decoys.
 WITH_DECOYS = (DESKTOP, DOCUMENTS, PICTURES)
 MAX_NOTES = 64 * 1024
-_NOTE = re.compile(r'(?m)^\s*XDG_(\w+)_DIR\s*=\s*"(\$HOME(?:/[^"\n]*)?|/[^"\n]*)"')
+_NOTE = re.compile(r'(?m)^[ \t]*XDG_(\w+)_DIR[ \t]*=[ \t]*"(\$HOME(?:/[^"\n]*)?|/[^"\n]*)"')
 
 
 @dataclass(frozen=True)
@@ -45,13 +46,14 @@ class Home:
 def home_of(path: Path) -> Home:
     """The folders of the user whose home is ``path``."""
     noted: dict[str, Path] = {}
-    file = path / ".config" / "user-dirs.dirs"
     try:
-        text = file.read_text(encoding="utf-8") if file.stat().st_size <= MAX_NOTES else ""
-    except (OSError, UnicodeDecodeError):
-        text = ""
-    for name, value in _NOTE.findall(text):
-        noted[name] = Path(value.replace("$HOME", str(path), 1))
+        # Root reads it, and the user may have put anything there: a pipe, a device, a link.
+        data = read_plain(str(path / ".config" / "user-dirs.dirs"), MAX_NOTES)
+    except OSError:
+        data = b""
+    for name, value in _NOTE.findall(data.decode("utf-8", "replace")):
+        if ".." not in value.split("/"):
+            noted[name] = Path(value.replace("$HOME", str(path), 1))
     folders = {}
     for name, usual in FOLDERS.items():
         folder = noted.get(name, path / usual)

@@ -1166,12 +1166,13 @@ you choose their shell through [`prohori-shell`](#agents-without-hooks) (step 52
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|WebFetch",
+        "matcher": "Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|WebFetch",
         "hooks": [
           {
             "type": "command",
             "command": "A:\\Prohori\\.venv\\Scripts\\python.exe",
             "args": [
+              "-P",
               "-m",
               "prohori.endpoint.guard.hook"
             ],
@@ -1183,12 +1184,13 @@ you choose their shell through [`prohori-shell`](#agents-without-hooks) (step 52
     ],
     "PostToolUse": [
       {
-        "matcher": "WebFetch|WebSearch|Bash|PowerShell|mcp__.*|Write|Edit|MultiEdit|NotebookEdit",
+        "matcher": "WebFetch|WebSearch|Bash|PowerShell|Monitor|mcp__.*|Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
             "command": "A:\\Prohori\\.venv\\Scripts\\python.exe",
             "args": [
+              "-P",
               "-m",
               "prohori.endpoint.content.hook"
             ],
@@ -1199,12 +1201,13 @@ you choose their shell through [`prohori-shell`](#agents-without-hooks) (step 52
     ],
     "PostToolUseFailure": [
       {
-        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
+        "matcher": "Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
             "command": "A:\\Prohori\\.venv\\Scripts\\python.exe",
             "args": [
+              "-P",
               "-m",
               "prohori.endpoint.content.hook"
             ],
@@ -1262,7 +1265,7 @@ Three things are the same for every agent:
   gives no answer.
 - **One command for PowerShell.** On Windows these agents run hook commands through
   PowerShell, so the command starts with the `&` call operator and a quoted path:
-  `& 'C:\...\python.exe' -m prohori.endpoint.guard.hook --agent gemini`.
+  `& 'C:\...\python.exe' -P -m prohori.endpoint.guard.hook --agent gemini`.
 
 Calls are counted, snapshotted and recorded as for Claude Code. Their session names start with
 the agent (`cursor:`, `gemini:`, `codex:`, `cline:`), so the velocity breaker keeps each agent's

@@ -47,6 +47,14 @@ def line(
     )
 
 
+def test_a_program_cannot_name_itself_after_another() -> None:
+    """Its own name stands first in the kernel's line, and it may be anything."""
+    told = line(4711, "203.0.113.9", 443).replace("my tool-", "-1 [0]-")
+    match = n._LINE.search(told)
+    assert match is not None
+    assert match["thread"] == "4711"
+
+
 class Trace:
     def __init__(self, *texts: str) -> None:
         self.waiting = deque(text.encode() for text in texts)
@@ -245,6 +253,12 @@ def test_a_name_that_does_not_exist_is_told_without_a_program(rig: Rig) -> None:
     assert event.process is None or event.process.pid is None
 
 
+ODD_ADDRESS = (
+    b'{"parameters":{"question":[{"name":"x.example"}],"answer":[{"rr":{"key":{"type":1},'
+    b'"address":[1,2,3,999]}}]}}\0'
+)
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -253,8 +267,7 @@ def test_a_name_that_does_not_exist_is_told_without_a_program(rig: Rig) -> None:
         b'{"parameters":{"ready":true}}\0',
         b'{"parameters":{"question":[{"class":1}]}}\0',
         b'{"parameters":{"question":[{"name":"x.example"}],"answer":[{"raw":"AA"},7,{"rr":{}}]}}\0',
-        b'{"parameters":{"question":[{"name":"x.example"}],"answer":[{"rr":{"key":{"type":1},'
-        b'"address":[1,2,3,999]}}]}}\0',
+        ODD_ADDRESS,
     ],
 )
 def test_odd_answers_break_nothing(rig: Rig, data: bytes) -> None:

@@ -141,3 +141,10 @@ def test_a_line_that_is_there_is_replaced() -> None:
     after, taken, put = set_line(text, "name", "7", "global")
     assert after == text.replace("Name: 1", "name = 7")
     assert back(after, taken, put) == text
+
+
+def test_a_comment_that_reads_the_same_is_left_alone() -> None:
+    text = "# audit=false\nmyaudit=false\naudit=false\n"
+    after, taken, put = set_line(text, "audit", "true")
+    assert after == "# audit=false\nmyaudit=false\naudit=true\n"
+    assert (taken, put) == ("audit=false\n", "audit=true\n")

@@ -222,7 +222,7 @@ def command_for(plan_: Plan, shell: Shell, python: str, session: str) -> str:
     unchanged, and ``'\\''`` for a quote. Missing paths are skipped (``-f``), as ``rm -rf``
     and ``Remove-Item -Force`` would.
     """
-    words = [python, "-m", "prohori", "guard", "rm", "-f"]
+    words = [python, "-P", "-m", "prohori", "guard", "rm", "-f"]
     if plan_.recursive:
         words.append("-r")
     words += ["--session", session, *plan_.paths]

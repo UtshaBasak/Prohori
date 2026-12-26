@@ -23,6 +23,7 @@ their owner could lead root anywhere.
 
 import contextlib
 import hashlib
+import itertools
 import os
 import re
 import stat
@@ -35,6 +36,7 @@ from prohori.endpoint.os.base import OSActionError, PathError
 
 MAX_FILE = 256 * 1024
 MAX_FILES = 2000
+MAX_OF_A_PERSON = 1000
 FIRST_USER = 1000
 #: An account with this shell cannot sign in.
 _NO_SHELL = re.compile(r"/(?:nologin|false|sync|shutdown|halt)$")
@@ -208,7 +210,8 @@ def read(tree: Tree) -> Places:
         *_preloaded(tree),
     ]
     for account in shells:
-        found += _of_a_person(tree, account)
+        # Everybody has a share, so that one with very many entries does not hide the others'.
+        found += itertools.islice(_of_a_person(tree, account), MAX_OF_A_PERSON)
     places.autostarts = found
     places.admins = _administrators(tree)
     places.accounts = [
@@ -261,8 +264,9 @@ def program_of(command: str) -> str:
 
 
 def _setting(text: str, name: str) -> list[str]:
-    joined = re.sub(r"\\\r?\n\s*", " ", text)
-    return [v.strip() for v in re.findall(rf"(?m)^\s*{name}\s*=(.*)$", joined) if v.strip()]
+    joined = re.sub(r"\\\r?\n[ \t]*", " ", text)
+    values = re.findall(rf"(?m)^[ \t]*{name}[ \t]*=(.*)$", joined)
+    return [v.strip() for v in values if v.strip()]
 
 
 def _command_of(text: str) -> str:

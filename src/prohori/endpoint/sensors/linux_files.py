@@ -17,6 +17,7 @@ encrypts can be frozen. It needs root and Linux 5.17 or later, and loads nothing
 import contextlib
 import ctypes
 import errno
+import itertools
 import json
 import os
 import select
@@ -189,10 +190,11 @@ class DocumentChanges:
         self._problem: OSError | None = None
         wanted = self.watched()
         marks = _Marks()
-        for path in (p for folder in wanted.folders for p in below(folder)):
-            if len(marks.folders) >= MAX_FOLDERS:
-                marks.cut = True
-                break
+        # Each folder has its share, so that somebody with very many cannot use up all.
+        share = max(1, MAX_FOLDERS // max(1, len(wanted.folders)))
+        parts = [list(itertools.islice(below(f), share + 1)) for f in wanted.folders]
+        marks.cut = any(len(part) > share for part in parts)
+        for path in (p for part in parts for p in part[:share]):
             try:
                 handle = self.kernel.handle(path)
                 self.kernel.mark(path, CHANGES, folder=True)

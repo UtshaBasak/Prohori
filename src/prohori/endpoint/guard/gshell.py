@@ -27,7 +27,6 @@ first and then runs in the real shell, unchanged:
 """
 
 import os
-import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -37,6 +36,7 @@ from typing import Any, TextIO
 from prohori.endpoint.guard import staging
 from prohori.endpoint.guard.model import Verdict
 from prohori.endpoint.guard.shell import Shell
+from prohori.endpoint.onpath import on_path
 
 #: Exit codes: refused or not approved (as ``prohori guard exec``), invalid use.
 REFUSED = 4
@@ -122,11 +122,11 @@ def real_shell(shell: Shell, env: Mapping[str, str]) -> str | None:
             return os.path.join(  # noqa: PTH118
                 windows_dir, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"
             )
-        return shutil.which("pwsh")
+        return on_path("pwsh")
     chosen = env.get("PROHORI_SHELL_BASH")
     if chosen:
         return chosen
-    return shutil.which("bash") or ("/bin/sh" if os.name != "nt" else None)
+    return on_path("bash") or ("/bin/sh" if os.name != "nt" else None)
 
 
 def raw_arguments() -> str:

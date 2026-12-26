@@ -334,7 +334,10 @@ def _reload(text: str | None) -> None:
 
 
 def _same_bytes(path: Path, data: bytes) -> bool:
-    return path.exists() and path.read_bytes() == data
+    try:
+        return path.exists() and path.read_bytes() == data
+    except PermissionError:  # it is being put back at this moment
+        return False
 
 
 def _done(action: str) -> bool:

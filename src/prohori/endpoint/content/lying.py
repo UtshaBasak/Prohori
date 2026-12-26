@@ -8,10 +8,12 @@ a passphrase, and files whose name says "passwords". The values themselves are n
 even in part: only where they are and what they are.
 """
 
+import lzma
 import os
 import re
 import stat
 import zipfile
+import zlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -91,6 +93,18 @@ class Report:
         return list(dict.fromkeys(f.path for f in self.found))
 
 
+_UNREADABLE = (
+    OSError,
+    zipfile.BadZipFile,
+    zlib.error,
+    lzma.LZMAError,
+    EOFError,
+    ValueError,
+    NotImplementedError,
+    RuntimeError,
+)
+
+
 def scan(places: Iterable[Path], *, everything: bool = False) -> Report:
     """Look through files and folders, without following links."""
     report = Report()
@@ -101,7 +115,7 @@ def scan(places: Iterable[Path], *, everything: bool = False) -> Report:
             break
         try:
             report.found += _in(path, everything=everything)
-        except (OSError, zipfile.BadZipFile, ValueError, NotImplementedError, RuntimeError):
+        except _UNREADABLE:  # one damaged file must not end the search in the others
             report.not_read += 1
     order = list(Level)
     report.found.sort(key=lambda f: (order.index(f.level), f.path, f.line))

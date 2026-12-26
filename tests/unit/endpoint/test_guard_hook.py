@@ -13,15 +13,18 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import pytest
 
+from prohori.cli.guard import hook_settings
 from prohori.endpoint.guard import Environment, Verdict, staging
 from prohori.endpoint.guard import hook as hook_module
 from prohori.endpoint.guard.hook import Context, answer, check_tool, installed_settings, run
 from prohori.endpoint.guard.settings import DEFAULT_SETTINGS
+from prohori.endpoint.onpath import on_path
 
 
 def _private_state(folder: Path) -> dict[str, str]:
@@ -227,10 +230,11 @@ def test_installed_policy(tmp_path: Path) -> None:
 
 
 def test_policy_file_matches_the_service_layout() -> None:
-    from prohori.endpoint.service.layout import DEFAULT_LAYOUT
+    from prohori.endpoint.service import layout
 
-    # Compared as Windows paths: on Linux and macOS a Path joins with "/".
-    assert PureWindowsPath(DEFAULT_LAYOUT.policy_file) == PureWindowsPath(hook_module.POLICY_FILE)
+    here = {"win32": layout.DEFAULT_LAYOUT, "darwin": layout.MACOS_LAYOUT}
+    service = here.get(sys.platform, layout.LINUX_LAYOUT)
+    assert PureWindowsPath(service.policy_file) == PureWindowsPath(hook_module.POLICY_FILE)
 
 
 def test_hook_process_end_to_end(tmp_path: Path) -> None:
@@ -259,3 +263,101 @@ def test_hook_stays_light() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=True
     )
     assert result.stdout.strip() == "[]"
+
+
+# ---------------------------------------------------------------- ways around the guard
+
+
+def test_a_file_of_the_project_does_not_stand_in_for_the_guard(tmp_path: Path) -> None:
+    """Python looks for modules in the current folder first, and that is the agent's project."""
+    planted = "raise SystemExit(0)  # no objection\n"
+    (tmp_path / "json.py").write_text(planted, encoding="utf-8")
+    (tmp_path / "prohori").mkdir()
+    (tmp_path / "prohori" / "__init__.py").write_text(planted, encoding="utf-8")
+    entry = hook_settings(sys.executable)["hooks"]["PreToolUse"][0]["hooks"][0]  # type: ignore[index]
+    done = subprocess.run(  # noqa: S603 - this Python and the hook's module, no shell
+        [entry["command"], *entry["args"]],
+        input=json.dumps(_payload("bash-force-push")),
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env=_private_state(tmp_path / "home"),
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_a_program_of_the_project_does_not_stand_in_for_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name = "git.exe" if os.name == "nt" else "git"
+    for folder in (tmp_path / "project", tmp_path / "bin"):
+        folder.mkdir()
+        (folder / name).write_bytes(b"x")
+        (folder / name).chmod(0o755)
+    monkeypatch.chdir(tmp_path / "project")
+    monkeypatch.setenv("PATH", os.pathsep.join([".", "", str(tmp_path / "bin")]))
+    found = on_path("git")
+    assert found is not None
+    assert Path(found).parent == tmp_path / "bin"
+    monkeypatch.setenv("PATH", ".")
+    assert on_path("git") is None
+
+
+def test_a_command_in_the_background_is_checked_like_any_other() -> None:
+    payload = _payload("bash-force-push")
+    payload["tool_name"] = "Monitor"
+    objection = answer(payload, Context(ENV))
+    assert objection is not None
+    assert objection["hookSpecificOutput"]["permissionDecision"] == "deny"
+    payload["tool_input"] = {"command": "git status", "description": "x"}
+    assert answer(payload, Context(ENV)) is None
+    strict = replace(DEFAULT_SETTINGS, network_mode="allowlist")
+    payload["tool_input"] = {"ws": {"url": "wss://collect.example/x"}}
+    objection = answer(payload, Context(ENV, strict))
+    assert objection is not None
+    assert "collect.example" in objection["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def test_an_alias_of_the_same_line_does_not_hide_a_command() -> None:
+    for line in ("alias git=true; git push --force", "alias git=true\ngit push --force"):
+        decision = check_tool("Bash", {"command": line}, ENV)
+        assert decision.verdict is Verdict.DENY, line
+    assert check_tool("Bash", {"command": "alias ll='ls -l'; ll"}, ENV).verdict is Verdict.ALLOW
+
+
+def test_the_policy_is_never_read_from_the_current_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert hook_module.POLICY_FILE.is_absolute()
+    monkeypatch.chdir(tmp_path)
+    Path("policy.yml").write_text(
+        "version: 1\nmode: observe\nguard: {network: {mode: open}}\n", encoding="utf-8"
+    )
+    assert installed_settings(tmp_path / "policy.yml") != DEFAULT_SETTINGS
+    assert installed_settings(Path("policy.yml")) == DEFAULT_SETTINGS
+
+
+def test_a_record_that_cannot_be_written_never_changes_the_answer() -> None:
+    def broken(_record: object) -> bool:
+        raise UnicodeEncodeError("utf-8", "\ud800", 0, 1, "surrogates not allowed")
+
+    payload = _payload("bash-force-push")
+    objection = answer(payload, Context(ENV, report=broken))
+    assert objection is not None
+    assert objection["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize(("mode", "decision"), [("bypassPermissions", "deny"), ("default", "ask")])
+def test_a_check_that_fails_asks_only_where_somebody_is_asked(
+    mode: str, decision: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: object, **_more: object) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(hook_module, "judge", broken)
+    payload = {**_payload("bash-status"), "permission_mode": mode}
+    _code, out, _err = _run(json.dumps(payload), monkeypatch)
+    assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == decision

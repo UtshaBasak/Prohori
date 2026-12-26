@@ -226,7 +226,7 @@ def _mail(data: bytes) -> EmailMessage | None:
         return None
     if not re.match(r"[\w-]+:|From ", start):
         return None
-    return read_mail(data[: 4 * MAX_CHARACTERS])
+    return read_mail(data)  # in full: a large attachment may stand before the text
 
 
 def _bodies(mail: EmailMessage) -> Iterator[str]:
@@ -263,9 +263,13 @@ def _judge_links(report: MessageReport, shown: list[Shown], store: "IntelStore |
         if address and not address.startswith("#"):
             unique.setdefault(address, []).append(link.text)
     report.count = len(unique)
+    too_long = 0
     for address, texts in list(unique.items())[:MAX_LINKS]:
         try:
             judged = links.check(address, store)
+        except links.TooLongError:
+            too_long += 1
+            continue
         except links.LinkError:
             continue
         for text in dict.fromkeys(texts):
@@ -276,6 +280,9 @@ def _judge_links(report: MessageReport, shown: list[Shown], store: "IntelStore |
         if judged.findings:
             report.links.append((address, judged))
     report.links.sort(key=lambda entry: not entry[1].serious)
+    if too_long:
+        reason = "a link in it is longer than any honest one, and was not looked at"
+        report.findings.append(Finding(Level.MEDIUM, "long-link", reason))
     if len(unique) > MAX_LINKS:
         reason = f"only the first {MAX_LINKS} of its {len(unique)} links were looked at"
         report.findings.append(Finding(Level.INFO, "many-links", reason))

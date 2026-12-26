@@ -139,36 +139,52 @@ def plan_suspend(ctx: Context, alert: Alert, _id: str, _expires: datetime) -> Pl
 
 #: Most processes frozen with the one an alert names.
 MAX_TREE = 200
+#: How often a tree is looked at while it is frozen.
+MAX_LOOKS = 3
 
 
 def _folder(path: str) -> str:
     return path_key(path).rpartition("\\")[0]
 
 
-def _climb(entry: ProcessEntry, by_pid: dict[int, ProcessEntry]) -> ProcessEntry:
+#: Asks the system for one process.
+AskFor = Callable[[int], ProcessEntry | None]
+
+
+def _climb(
+    entry: ProcessEntry, by_pid: dict[int, ProcessEntry], ask: AskFor = lambda _pid: None
+) -> ProcessEntry:
     """The highest program above ``entry`` that belongs to the same work: a script host, or a
     program from the same folder. What the user works with (the desktop, a browser, an editor) and
     Windows' own programs are left alone."""
     top = entry
     for _ in range(16):
-        parent = by_pid.get(top.parent_pid or -1)
+        above = top.parent_pid or -1
+        parent = by_pid.get(above)
+        if parent is None or parent.executable is None:  # refused for a moment, perhaps
+            parent = ask(above) or parent
         if parent is None or parent.ref.started > top.ref.started or parent.pid == top.pid:
             break
         program = parent.executable or parent.name
-        same = "\\" in program and _folder(program) == _folder(top.executable or "")
+        if parent.executable is None or top.executable is None:
+            same = parent.name.casefold() == top.name.casefold()  # nothing more is known of it
+        else:
+            same = "\\" in program and _folder(program) == _folder(top.executable)
         if is_starter(program) or not (runs_others(program) or same):
             break
         top = parent
     return top
 
 
-def tree_of(entry: ProcessEntry, running: list[ProcessEntry]) -> list[ProcessEntry]:
+def tree_of(
+    entry: ProcessEntry, running: list[ProcessEntry], ask: AskFor = lambda _pid: None
+) -> list[ProcessEntry]:
     """Everything that belongs to the work of ``entry``, itself left out, the highest first."""
     by_pid = {p.pid: p for p in running}
     children: dict[int, list[ProcessEntry]] = {}
     for process in running:
         children.setdefault(process.parent_pid or -1, []).append(process)
-    waiting, found = [_climb(entry, by_pid)], list[ProcessEntry]()
+    waiting, found = [_climb(entry, by_pid, ask)], list[ProcessEntry]()
     seen: set[int] = set()
     while waiting and len(found) < MAX_TREE:
         process = waiting.pop(0)
@@ -191,22 +207,28 @@ def plan_suspend_tree(ctx: Context, alert: Alert, id_: str, _expires: datetime) 
     def run() -> None:
         # The one that writes stands still first. Finding the others takes up to some seconds.
         ctx.machine.suspend_process(entry.ref)
-        others = []
-        for process in tree_of(entry, ctx.machine.processes()):
-            try:
-                check_process(process, ctx.own_pids)
-            except RefusedError:
-                continue
-            if not process.suspended:
-                others.append(process)
-        ctx.machine.write_text(
-            listing, _json({"processes": [_ref(p.pid, p.ref.started) for p in others]})
-        )
-        for process in others:
-            try:
-                ctx.machine.suspend_process(process.ref)
-            except (ProcessNotFoundError, ProcessChangedError, NotPermittedError):
-                continue
+        others: list[ProcessEntry] = []
+        for look in range(MAX_LOOKS):  # one that was starting meanwhile shows in the next
+            known = {p.ref for p in others}
+            new = []
+            for process in tree_of(entry, ctx.machine.processes(), ctx.machine.process):
+                try:
+                    check_process(process, ctx.own_pids)
+                except RefusedError:
+                    continue
+                if not process.suspended and process.ref not in known:
+                    new.append(process)
+            if not new and look:
+                break
+            others += new
+            ctx.machine.write_text(
+                listing, _json({"processes": [_ref(p.pid, p.ref.started) for p in others]})
+            )
+            for process in new:
+                try:
+                    ctx.machine.suspend_process(process.ref)
+                except (ProcessNotFoundError, ProcessChangedError, NotPermittedError):
+                    continue
 
     return Plan(
         f"{_describe(entry.name, entry.pid)} and what belongs to it",

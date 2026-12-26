@@ -3,6 +3,7 @@
 """The ransomware shield's second part (step 83a): the whole tree stands still, and events about
 decoys are told apart."""
 
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,7 @@ import pytest
 
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore
 from prohori.endpoint.decoys import Kind
-from prohori.endpoint.os import FakeOS
+from prohori.endpoint.os import FakeOS, ProcessEntry
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import Policy, decide, parse_policy
 from prohori.endpoint.response import ResponseEngine, Status
@@ -85,6 +86,35 @@ def test_the_whole_tree_stands_still_and_the_desktop_does_not(tmp_path: Path) ->
         assert undone.ok, undone.detail
         assert frozen() == set()
         assert "resumed 5 of 5" in undone.detail
+
+
+def test_the_parent_is_frozen_although_the_system_hides_it_for_a_moment(tmp_path: Path) -> None:
+    """In a live run the starter of the program at the decoys went on: Windows had refused to tell
+    its path. And a program that is starting is in no list yet."""
+    machine = FakeOS()
+    desktop = machine.start_process("C:\\Windows\\explorer.exe").pid
+    starter = machine.start_process(HOME + "Downloads\\work.exe", parent=desktop).pid
+    writer = machine.start_process(HOME + "Downloads\\work.exe", parent=starter).pid
+    late = machine.start_process(HOME + "Downloads\\more.exe", parent=starter).pid
+    machine.advance(1)
+    listed, looks = machine.processes, []
+
+    def processes() -> list[ProcessEntry]:
+        looks.append(1)
+        found = [p for p in listed() if p.pid != late or len(looks) > 1]
+        return [replace(p, executable=None) if p.pid == starter else p for p in found]
+
+    machine.processes = processes  # type: ignore[method-assign]
+    keys = MemoryKeyStore(b"t" * 32)
+    log = AuditLog(tmp_path, clock=machine.now, keys=keys, fsync=False)
+    with log:
+        policy = _policy("suspend_process_tree")
+        engine = ResponseEngine(machine, log, policy)
+        alert = _alert(machine, writer)
+        (result,) = engine.handle(Response(alert, decide(alert, policy))).results
+        assert result.status is Status.DONE, result
+        assert {p.pid for p in listed() if p.suspended} == {starter, writer, late}
+        assert "resumed 3 of 3" in engine.undo(result.id).detail
 
 
 def _event(path: str, action: str = "file.accessed", mask: str = "0x2", pid: int = 7) -> Event:

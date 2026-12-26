@@ -146,11 +146,11 @@ def test_command_for_quotes_every_word() -> None:
     p = Plan(("C:\\it's here\\a", "C:\\b"), recursive=True)
     bash = command_for(p, Shell.BASH, "C:\\Py 3\\python.exe", "s-1")
     assert bash == (
-        "'C:/Py 3/python.exe' '-m' 'prohori' 'guard' 'rm' '-f' '-r' '--session' 's-1' "
+        "'C:/Py 3/python.exe' '-P' '-m' 'prohori' 'guard' 'rm' '-f' '-r' '--session' 's-1' "
         "'C:/it'\\''s here/a' 'C:/b'"
     )
     ps = command_for(Plan(("C:\\it's here\\a",), recursive=False), Shell.POWERSHELL, "py", "s")
-    assert ps == "& 'py' '-m' 'prohori' 'guard' 'rm' '-f' '--session' 's' 'C:\\it''s here\\a'"
+    assert ps == "& 'py' '-P' '-m' 'prohori' 'guard' 'rm' '-f' '--session' 's' 'C:\\it''s here\\a'"
 
 
 # ---------------------------------------------------------------- the store

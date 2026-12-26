@@ -284,13 +284,19 @@ def user_name(number: int) -> str:
 
 
 class _Channel:
-    def __init__(self, connection: Any) -> None:  # noqa: ANN401 - a socket
+    """One deadline for the whole request: a byte every few seconds must not hold a place."""
+
+    def __init__(self, connection: Any, timeout: float) -> None:  # noqa: ANN401 - a socket
         self.connection = connection
+        self.timeout = timeout
+        self.until = time.monotonic() + timeout
 
     def read(self, size: int) -> bytes:
+        self.connection.settimeout(max(0.001, self.until - time.monotonic()))
         return bytes(self.connection.recv(min(size, 65536)))
 
     def write(self, data: bytes) -> None:
+        self.connection.settimeout(self.timeout)
         self.connection.sendall(data)
 
 
@@ -315,6 +321,8 @@ class SocketServer:
         self.timeout = timeout
         self._lock = threading.Lock()
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        #: Root has places of its own, so that a user's programs cannot keep it out.
+        self._roots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self._listener: Any = None
         self._thread: threading.Thread | None = None
 
@@ -345,20 +353,27 @@ class SocketServer:
             except OSError:
                 connection.close()
                 continue
-            if user not in self.admitted or not self._slots.acquire(blocking=False):
+            slots = self._roots if user == ROOT else self._slots
+            if user not in self.admitted or not slots.acquire(blocking=False):
                 connection.close()
                 continue
             caller = Caller(user_name(user), elevated=user == ROOT, pid=pid)
-            threading.Thread(target=self._serve, args=(connection, caller), daemon=True).start()
+            threading.Thread(
+                target=self._serve, args=(connection, caller, slots), daemon=True
+            ).start()
 
-    def _serve(self, connection: Any, caller: Caller) -> None:  # noqa: ANN401 - a socket
+    def _serve(
+        self,
+        connection: Any,  # noqa: ANN401 - a socket
+        caller: Caller,
+        slots: threading.BoundedSemaphore,
+    ) -> None:
         try:
-            connection.settimeout(self.timeout)
             with contextlib.suppress(OSError):  # hung up or too slow
-                serve_one(_Channel(connection), caller, self._locked)
+                serve_one(_Channel(connection, self.timeout), caller, self._locked)
         finally:
             connection.close()
-            self._slots.release()
+            slots.release()
 
     def _locked(self, request: Request, caller: Caller) -> Response:
         with self._lock:
@@ -413,7 +428,7 @@ class SocketClient:
                 msg = f"the Prohori socket is served by process {pid} of user {user}, not by root"
                 raise UntrustedServerError(msg)
             try:
-                return call(_Channel(connection), new_request(cmd, **args))
+                return call(_Channel(connection, ANSWER_TIMEOUT), new_request(cmd, **args))
             except (ConnectionError, ProtocolError):
                 raise ServiceUnavailableError(NO_ANSWER) from None
             except OSError as error:

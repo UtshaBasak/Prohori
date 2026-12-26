@@ -90,7 +90,12 @@ if TYPE_CHECKING:
 from prohori.endpoint.guard.touches import Touch, TouchKind, program_names, shell_touches
 
 #: The installed service's policy (``Layout.policy_file``); only administrators can change it.
-POLICY_FILE = Path("C:\\ProgramData\\Prohori\\policy.yml")
+POLICY_FILE = Path(
+    {
+        "win32": "C:\\ProgramData\\Prohori\\policy.yml",
+        "darwin": "/Library/Application Support/Prohori/policy.yml",
+    }.get(sys.platform, "/var/lib/prohori/policy.yml")
+)
 #: Larger input is refused rather than read (Claude Code's own calls are far smaller).
 MAX_INPUT_BYTES = 8 * 1024 * 1024
 PREFIX = "Prohori guard: "
@@ -217,6 +222,19 @@ def answer(payload: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
     return output
 
 
+def _known_shape(payload: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Claude Code's ``Monitor`` runs a command in the background, or listens to an address."""
+    if payload.get("tool_name") != "Monitor":
+        return payload
+    raw = payload.get("tool_input")
+    given = raw if isinstance(raw, Mapping) else {}
+    socket = given.get("ws")
+    address = socket.get("url") if isinstance(socket, Mapping) else None
+    if isinstance(given.get("command"), str) and address is None:
+        return {**payload, "tool_name": "Bash"}
+    return {**payload, "tool_name": "Fetch", "tool_input": {"urls": [address]}}
+
+
 def judge(
     payload: Mapping[str, Any], ctx: Context, *, can_ask: bool = True, why: str = ""
 ) -> Judged | None:
@@ -227,6 +245,7 @@ def judge(
     no delete is staged (the rewritten command would need the person's yes) and nothing is
     snapshotted for a call that will not run.
     """
+    payload = _known_shape(payload)
     raw_input = payload.get("tool_input")
     tool_input = raw_input if isinstance(raw_input, Mapping) else {}
     tool_name = str(payload.get("tool_name", ""))
@@ -251,8 +270,9 @@ def judge(
     decision, paused = _breaker(ctx, session, decision, _transcript(payload))
     if paused is not None:
         refused = Decision(Verdict.DENY, (Finding(Check.PAUSED, Verdict.DENY, paused),), True)
-        _report(ctx, payload, refused, None, Verdict.DENY, hosts)
-        with contextlib.suppress(Exception):  # the log never changes the answer
+        with contextlib.suppress(Exception):  # the record and the log never change the answer
+            _report(ctx, payload, refused, None, Verdict.DENY, hosts)
+        with contextlib.suppress(Exception):
             _log(ctx, payload, refused, None, Verdict.DENY, hosts)
         return Judged(Verdict.DENY, paused)
     staged = None
@@ -274,7 +294,8 @@ def judge(
     elif verdict is Verdict.ASK and payload.get("permission_mode") in NO_PROMPT_MODES:
         verdict = Verdict.DENY
         reason += "; Prohori would ask you first, but this session skips permission prompts"
-    _report(ctx, payload, decision, snapshot, verdict, hosts)
+    with contextlib.suppress(Exception):  # the record never changes the answer
+        _report(ctx, payload, decision, snapshot, verdict, hosts)
     if verdict is not Verdict.ASK:
         staged = None
     with contextlib.suppress(Exception):  # the log never changes the answer
@@ -724,7 +745,11 @@ def breaker_for(settings: GuardSettings) -> Breaker:
 
 def installed_settings(file: Path = POLICY_FILE) -> GuardSettings:
     """The installed policy's guard settings; the defaults when there is no readable policy."""
-    if not file.is_file():
+    try:
+        # Never a path that begins in the current folder: an agent may write there.
+        if not file.is_absolute() or not file.is_file():
+            return DEFAULT_SETTINGS
+    except OSError:  # on Linux and macOS only root may look into the folder
         return DEFAULT_SETTINGS
     from prohori.endpoint.policy import PolicyFileError, load_policy  # only when needed: slow
 
@@ -785,9 +810,11 @@ def run(stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:
     try:
         result = answer(payload, replace(context(payload), agent="claude-code"))
     except Exception as exc:
-        result = _output(
-            Verdict.ASK, f"the check failed ({type(exc).__name__}), so you are asked instead"
-        )
+        failed = f"the check failed ({type(exc).__name__})"
+        if payload.get("permission_mode") in NO_PROMPT_MODES:  # nobody would see the question
+            result = _output(Verdict.DENY, f"{failed}, so the call is refused")
+        else:
+            result = _output(Verdict.ASK, f"{failed}, so you are asked instead")
     if result is not None:
         stdout.write(json.dumps(result))
         stdout.write("\n")

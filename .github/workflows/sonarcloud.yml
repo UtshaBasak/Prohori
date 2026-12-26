@@ -43,7 +43,7 @@ jobs:
       - run: uv sync --no-build --no-install-project
       - name: Tests with coverage (for SonarQube Cloud)
         env:
-          PYTHONPATH: src
+          PYTHONPATH: ${{ github.workspace }}/src
         # The licence audit reads the installed package's metadata; the CI test job runs it.
         run: >-
           uv run --no-sync --no-build pytest --cov --cov-report=xml -q -p no:cacheprovider

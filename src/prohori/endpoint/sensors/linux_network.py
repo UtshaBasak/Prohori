@@ -58,7 +58,8 @@ EVENT = "events/sock/inet_sock_set_state"
 FILTER = "protocol == 6 && ((oldstate == 7 && newstate == 2) || (oldstate == 3 && newstate == 1))"
 BUFFER_KB = 1024
 _LINE = re.compile(
-    r"-(?P<thread>\d+)\s+\[\d+\].*?inet_sock_set_state: family=(?P<family>AF_INET6?) "
+    # A program chooses its own name, which stands first; "-1 [0]" in it is not the thread.
+    r"^.*-(?P<thread>\d+)\s+\[\d+\][^\[\]]*?inet_sock_set_state: family=(?P<family>AF_INET6?) "
     r"protocol=\S+ sport=(?P<here_port>\d+) dport=(?P<port>\d+) saddr=(?P<here>\S+) "
     r"daddr=(?P<there>\S+) saddrv6=(?P<here6>\S+) daddrv6=(?P<there6>\S+) "
     r"oldstate=\S+ newstate=(?P<state>TCP_\w+)"

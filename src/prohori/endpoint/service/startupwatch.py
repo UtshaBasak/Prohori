@@ -209,7 +209,8 @@ def _below(item: str, closed: tuple[str, ...]) -> bool:
 
 def id_of(key: str) -> str:
     """A short name for an entry, the same as long as the entry is there."""
-    return f"st-{hashlib.sha256(key.encode()).hexdigest()[:8]}"
+    digest = hashlib.sha256(key.encode("utf-8", "surrogatepass")).hexdigest()
+    return f"st-{digest[:8]}"
 
 
 @dataclass
@@ -231,6 +232,21 @@ class StartupWatch(Looks[Look]):
         self.settings_seen = False
         self._settings_recorded = False
         self._put_back: set[str] = set()
+        #: What was judged while nobody waited: a signature can take many seconds.
+        self._judged: dict[tuple[str, str], Oddity | None] = {}
+        read = self.look
+        self.look = lambda: self._judge_new(read())
+
+    def _judge_new(self, reading: Look) -> Look:
+        """Judge the entries that are new or changed, before the service's lock is taken."""
+        known = self.known or {}
+        self._judged = {}
+        for entry in reading.places.autostarts[:MAX_ENTRIES] if reading.error is None else ():
+            key, command = key_of(entry), entry.command[:MAX_COMMAND]
+            before = known.get(key)
+            if before is None or before.get("command") != command:
+                self._judged[key, command] = self._why(entry)
+        return reading
 
     def _why(self, entry: Autostart) -> Oddity | None:
         return self.judge(entry) if self.judge is not None else oddity(entry, self.signature)
@@ -290,7 +306,12 @@ class StartupWatch(Looks[Look]):
             switch = entry.place is Place.REMOTE_DESKTOP
             account = entry.place is Place.ACCOUNT
             plain = setting or admin or switch or account
-            reason = None if plain else self._why(entry)
+            if plain:
+                reason = None
+            elif (key, command) in self._judged:
+                reason = self._judged[key, command]
+            else:
+                reason = self._why(entry)
             now = {
                 "name": entry.name[:200],
                 "place": entry.place.value,

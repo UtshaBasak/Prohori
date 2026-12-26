@@ -28,6 +28,7 @@ import struct
 import tarfile
 import zipfile
 import zlib
+from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 
@@ -42,6 +43,11 @@ MAX_ENTRY = 16 * 1024 * 1024
 MAX_ENTRIES = 5000
 MAX_DEPTH = 3
 MAX_FINDINGS = 40
+#: After :data:`MAX_ENTRIES`, only the names of so many more are judged.
+MAX_NAMES = 100_000
+#: So much of an entry tells what it is; the rest is read only of what can be looked into.
+HEAD = 64 * 1024
+MAX_LISTS = 8 * 1024 * 1024
 #: So many times larger than packed, and larger than this, and it was made to blow up.
 BOMB_RATIO = 200
 BOMB_BYTES = 512 * 1024 * 1024
@@ -106,6 +112,8 @@ class Look:
     findings: list[Finding] = field(default_factory=list)
     #: The names inside, up to :data:`MAX_ENTRIES`.
     inside: list[str] = field(default_factory=list)
+    #: There was more to unpack than Prohori does.
+    cut: bool = False
 
     @property
     def serious(self) -> bool:
@@ -119,10 +127,16 @@ class _Budget:
         self.left = MAX_READ
         self.entries = 0
 
-    def take(self, wanted: int) -> int:
-        size = min(wanted, self.left, MAX_ENTRY)
-        self.left -= size
-        return size
+        #: Bytes of folder lists read from disk images.
+        self.lists = MAX_LISTS
+
+    def room(self, wanted: int) -> int:
+        """How much of so many bytes may be unpacked; :meth:`spend` says what it was in the end."""
+        return min(wanted, self.left, MAX_ENTRY)
+
+    def spend(self, data: bytes) -> bytes:
+        self.left -= len(data)
+        return data
 
 
 def look(name: str, data: bytes) -> Look:
@@ -132,13 +146,20 @@ def look(name: str, data: bytes) -> Look:
         raise FileError(msg)
     found = Look(name)
     _look(found, name, data, _Budget(), depth=0, where="")
+    if found.cut:
+        text = "there is more in it than Prohori unpacks, so a part was not looked at"
+        found.findings.append(Finding(Level.MEDIUM, "not-all", text))
     unique = dict.fromkeys(found.findings)
     found.findings = sorted(unique, key=lambda f: list(Level).index(f.level))[:MAX_FINDINGS]
     return found
 
 
-_PAGE_START = re.compile(rb"<(?:!doctype html|html|script|body|svg)\b", re.IGNORECASE)
-_SPACE = re.compile(rb"\s*")
+_PAGE_START = re.compile(
+    rb"<(?:!doctype html|html|head|title|meta|script|style|body|form|iframe|div|svg)\b",
+    re.IGNORECASE,
+)
+#: Browsers step over a mark of the character set as over blanks.
+_SPACE = re.compile(rb"(?:\xef\xbb\xbf)?\s*")
 
 
 def _is_page(data: bytes) -> bool:
@@ -167,6 +188,8 @@ def kind_of(data: bytes) -> str:
         return "tar"
     if _is_page(data):
         return "page"
+    if b"%PDF" in data[:1024]:  # PDF programs look for it, whatever stands before
+        return "pdf"
     return ""
 
 
@@ -268,6 +291,9 @@ def _judge_promise(say: _Teller, name: str, kind: str) -> None:
             f"it calls itself .{ending.group(1).lower() if ending else ''}, but is {_WORDS[kind]}"
         )
         say(level, "other-kind", text)
+    elif not kind and ending:
+        text = f"it calls itself .{ending.group(1).lower()}, but does not begin like one"
+        say(Level.MEDIUM, "unknown-kind", text)
 
 
 # ---------------------------------------------------------------------- archives
@@ -276,8 +302,11 @@ def _judge_promise(say: _Teller, name: str, kind: str) -> None:
 def _entry(task: _Task, name: str, size: int, packed: int, read: Callable[[int], bytes]) -> bool:
     """One entry of an archive or image; whether to go on."""
     task.budget.entries += 1
-    if task.budget.entries > MAX_ENTRIES:
-        task.say(Level.INFO, "many", f"only the first {MAX_ENTRIES} entries were looked at")
+    if task.budget.entries == MAX_ENTRIES + 1:
+        text = f"of its entries after the first {MAX_ENTRIES} only the names were looked at"
+        task.say(Level.INFO, "many", text)
+    if task.budget.entries > MAX_ENTRIES + MAX_NAMES:
+        task.found.cut = True
         return False
     inner = f"{task.where} > {name}" if task.where else name
     if len(task.found.inside) < MAX_ENTRIES:
@@ -288,13 +317,20 @@ def _entry(task: _Task, name: str, size: int, packed: int, read: Callable[[int],
     if size > BOMB_BYTES and packed and size / packed > BOMB_RATIO:
         say(Level.HIGH, "bomb", f"it grows from {packed:,} to {size:,} bytes when unpacked")
         return True
-    room = task.budget.take(size)
-    data = read(room) if room or not size else b""
+    if task.budget.entries > MAX_ENTRIES:
+        _judge_name(say, name)
+        return True
+    room = task.budget.room(size)
+    data = read(min(room, HEAD)) if room or not size else b""
+    if len(data) < room and kind_of(data) in _INSPECT:
+        data = read(room)
+    task.budget.spend(data)
     if task.depth + 1 >= MAX_DEPTH and kind_of(data) in _ARCHIVES:
         say(Level.MEDIUM, "deep", "an archive in an archive in an archive; nothing deeper was read")
         _judge_name(say, name)
         return True
     if size and not room:
+        task.found.cut = True
         _judge_name(say, name)
         return True
     _look(task.found, name, data, task.budget, depth=task.depth + 1, where=inner)
@@ -307,7 +343,9 @@ def _zip(task: _Task) -> None:
         names = {e.filename for e in entries}
         if "[Content_Types].xml" in names:
             _new_office(task, archive, names)
-            return
+            # An archive can hold this name as well. What is no part of a document is looked at.
+            if _OFFICE_NAME.search(task.name):
+                entries = [e for e in entries if not _OFFICE_PART.match(e.filename)]
         locked = [e for e in entries if e.flag_bits & 1]
         if locked:
             text = "it has a password, so no virus scanner can look into it"
@@ -356,13 +394,15 @@ def _tar(task: _Task) -> None:
 
 def _packed(open_: Callable[[io.BytesIO], io.BufferedIOBase]) -> Callable[[_Task], None]:
     def inspect(task: _Task) -> None:
-        room = task.budget.take(MAX_ENTRY)
+        room = task.budget.room(MAX_ENTRY)
         with open_(io.BytesIO(task.data)) as stream:
-            data = stream.read(room)
+            data = task.budget.spend(stream.read(room))
             more = len(data) == room and bool(stream.read(1))
         if more and len(data) / max(len(task.data), 1) > BOMB_RATIO:
             task.say(Level.HIGH, "bomb", "it grows more than two hundred times when unpacked")
             return
+        if more and (not room or kind_of(data) in _INSPECT):
+            task.found.cut = True
         inner = re.sub(r"\.(?:gz|bz2|xz)$", "", task.name, flags=re.IGNORECASE)
         inner = re.sub(r"\.(tgz|tbz2?|txz)$", ".tar", inner, flags=re.IGNORECASE)
         _look(
@@ -383,6 +423,15 @@ def _gzip(stream: io.BytesIO) -> io.BufferedIOBase:
     return gzip.GzipFile(fileobj=stream)
 
 
+_OFFICE_NAME = re.compile(
+    r"\.(?:doc|dot|xls|xlt|xla|ppt|pot|pps|ppa|sld|vsd|vss|vst)[xmb]$|\.(?:nupkg|vsix|appx|msix)$",
+    re.IGNORECASE,
+)
+_OFFICE_PART = re.compile(
+    r"\[Content_Types\]\.xml$|(?:word|xl|ppt|visio|docProps|docMetadata|_rels|customXml|customUI)/",
+    re.IGNORECASE,
+)
+
 SECTOR = 2048
 
 
@@ -392,17 +441,24 @@ def _image(task: _Task) -> None:
         Level.MEDIUM, "disk-image", "a disk image, a common way to bring programs past warnings"
     )
     root, wide = _volume(task.data)
-    waiting, seen = [(root, "")], set[int]()
+    waiting, seen = deque([(root, "")]), set[int]()
     while waiting:
-        (start, size), folder = waiting.pop(0)
-        if start in seen or len(seen) > MAX_ENTRIES:
+        (start, size), folder = waiting.popleft()
+        if start in seen:
             continue
+        # Folders may overlap in a made-up image, so that a small file has no end.
+        size = min(size, task.budget.lists)
+        if len(seen) >= MAX_ENTRIES or size <= 0:
+            task.found.cut = True
+            return
         seen.add(start)
-        block = task.data[start * SECTOR : start * SECTOR + min(size, MAX_ENTRY)]
+        block = task.data[start * SECTOR : start * SECTOR + size]
+        task.budget.lists -= len(block) + SECTOR
         for name, place, length, is_folder, hidden in _records(block, wide=wide):
             path = f"{folder}{name}"
             if is_folder:
-                waiting.append(((place, length), f"{path}/"))
+                if len(waiting) < MAX_ENTRIES:
+                    waiting.append(((place, length), f"{path[-300:]}/"))
                 continue
             if hidden:
                 text = "hidden in the image, so that you do not see it"
@@ -454,10 +510,13 @@ def _records(block: bytes, *, wide: bool) -> Iterator[tuple[str, int, int, bool,
 # ---------------------------------------------------------------------- documents
 
 #: A place outside the file: the internet, or another computer.
-_OUTSIDE = re.compile(rb'Target="((?:https?:|file:|\\\\)[^"]{1,500})"', re.IGNORECASE)
+_OUTSIDE = re.compile(
+    rb"\bTarget\s*=\s*[\"']((?:https?:|file:|\\\\)[^\"']{1,500})[\"']", re.IGNORECASE
+)
+_EXTERNAL = re.compile(rb"\bTargetMode\s*=\s*[\"']External[\"']")
 #: Relationships that Office follows by itself when the file is opened.
 _FETCHED = re.compile(
-    rb"/(?:attachedTemplate|oleObject|frame|externalLinkPath|subDocument)\"", re.I
+    rb"/(?:attachedTemplate|oleObject|frame|externalLinkPath|subDocument)[\"']", re.I
 )
 _FIELD = re.compile(rb"\bDDE(?:AUTO)?\b")
 
@@ -480,7 +539,10 @@ def _new_office(task: _Task, archive: zipfile.ZipFile, names: set[str]) -> None:
             task.say(Level.HIGH, "bomb", f"{name} grows to {entry.file_size:,} bytes")
             continue
         with archive.open(entry) as inner:
-            data = inner.read(task.budget.take(entry.file_size))
+            room = task.budget.room(entry.file_size)
+            data = task.budget.spend(inner.read(room))
+        if len(data) < entry.file_size:
+            task.found.cut = True
         if lower.endswith(".rels"):
             _judge_relations(task.say, data)
         elif embedded:
@@ -492,7 +554,7 @@ def _new_office(task: _Task, archive: zipfile.ZipFile, names: set[str]) -> None:
 def _judge_relations(say: _Teller, data: bytes) -> None:
     for row in re.findall(rb"<Relationship\b[^<>]*>", data):
         target = _OUTSIDE.search(row)
-        if target is None or b'"External"' not in row or not _FETCHED.search(row):
+        if target is None or not _EXTERNAL.search(row) or not _FETCHED.search(row):
             continue
         place = target.group(1).decode("utf-8", "replace")[:120]
         say(Level.HIGH, "fetches", f"on opening it fetches something from {place}")
@@ -568,13 +630,17 @@ def _pdf(task: _Task) -> None:
 def _streams(task: _Task) -> Iterator[bytes]:
     """The packed parts of a PDF that hold objects."""
     for match in re.finditer(rb"/ObjStm\b.{0,400}?stream\r?\n", task.data, re.DOTALL):
-        room = task.budget.take(1024 * 1024)
+        room = task.budget.room(MAX_ENTRY)
         if not room:
+            task.found.cut = True
             return
         try:
-            yield zlib.decompressobj().decompress(task.data[match.end() :], room)
+            packed = zlib.decompressobj()
+            data = task.budget.spend(packed.decompress(task.data[match.end() :], room))
         except zlib.error:
             continue
+        task.found.cut = task.found.cut or bool(packed.unconsumed_tail)
+        yield data
 
 
 _FILE_IN_NOTE = bytes.fromhex("e716e3bd65261145a4c48d4d0b7a9eac")

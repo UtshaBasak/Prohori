@@ -58,6 +58,7 @@ def test_wrap_shows_then_writes_with_a_backup(tmp_path: Path) -> None:
     notes = after["mcpServers"]["notes"]
     assert notes["command"] == sys.executable
     assert notes["args"] == [
+        "-P",
         "-m",
         "prohori.endpoint.mcp.run",
         "--name",

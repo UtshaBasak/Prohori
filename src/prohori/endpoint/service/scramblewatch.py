@@ -30,6 +30,7 @@ from typing import Any
 
 from prohori.endpoint.documents import DOCUMENTS, ending
 from prohori.endpoint.pathstyle import basename
+from prohori.endpoint.plainly import open_plain
 from prohori.schema import Event
 
 ACTION = "prohori.files.scrambled"
@@ -112,7 +113,7 @@ def look_at(folders: Iterable[str], now: float) -> Look:
     seen, chance, example = 0, 0, ""
     for _when, path in sorted(fresh, reverse=True)[:LOOKED_AT]:
         try:
-            with open(path, "rb") as file:  # noqa: PTH123
+            with os.fdopen(open_plain(path), "rb") as file:
                 data = file.read(READ)
         except OSError:
             continue

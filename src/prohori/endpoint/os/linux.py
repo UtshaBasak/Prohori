@@ -22,6 +22,7 @@ What it uses, all without a shell:
 
 import contextlib
 import errno
+import hashlib
 import ipaddress
 import json
 import os
@@ -29,6 +30,7 @@ import re
 import shlex
 import stat
 import subprocess
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -54,6 +56,7 @@ from prohori.endpoint.os.local import (
     RealMachineBlockedError,
 )
 from prohori.endpoint.os.packages import Packages
+from prohori.endpoint.plainly import blocks, read_plain
 
 #: Set by the unit tests' autouse fixture, as in :mod:`prohori.endpoint.os.windows`.
 REAL_MACHINE_BLOCKED = False
@@ -594,6 +597,23 @@ class LinuxOS(LocalOS):
                         raise PathError(msg) from None
             finally:
                 os.close(opened)
+
+    def read_text(self, path: str, limit: int = 4 * 1024 * 1024) -> str:
+        """A file of a user is read by its handle, so that neither a pipe in its place holds the
+        service up nor a link among its folders leads it to a file of root's."""
+        try:
+            return read_plain(path, limit).decode("utf-8")
+        except OSError as error:
+            raise _refused(path, error) from None
+
+    def file_sha256(self, path: str) -> str:
+        digest = hashlib.sha256()
+        try:
+            for block in blocks(path, sys.maxsize):
+                digest.update(block)
+        except OSError as error:
+            raise _refused(path, error) from None
+        return digest.hexdigest()
 
     def replace_text(self, path: str, text: str) -> None:
         """A new file takes the place of the old one in one step, with its owner and rights."""

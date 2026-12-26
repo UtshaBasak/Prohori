@@ -229,14 +229,16 @@ def _print(decision: Decision) -> None:
 
 
 #: The tools the guard has an opinion on; other calls (MCP, web search) do not start it.
-HOOK_MATCHER = "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|WebFetch"
+HOOK_MATCHER = "Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|WebFetch"
 
 
 def hook_settings(python: str) -> dict[str, object]:
     """The Claude Code settings that run the guard before the tools it checks.
 
     ``args`` makes Claude Code start Python directly, with no shell, so the same settings work
-    with Git Bash, PowerShell or neither, and a path with spaces needs no quoting.
+    with Git Bash, PowerShell or neither, and a path with spaces needs no quoting. ``-P`` keeps
+    Python from looking for its modules in the current folder: that is the project, where the agent
+    may write, and a file there would stand in for the guard.
     ``onFailure: block`` stops the call if the hook cannot start, fails or times out, so a
     broken guard does not let actions through. After a fetch, a search, a shell command or an
     MCP tool, a second hook reads the result for hidden instructions and warns (step 50a); it
@@ -246,7 +248,7 @@ def hook_settings(python: str) -> dict[str, object]:
     afterwards = {
         "type": "command",
         "command": python,
-        "args": ["-m", "prohori.endpoint.content.hook"],
+        "args": ["-P", "-m", "prohori.endpoint.content.hook"],
         "timeout": 30,
     }
     return {
@@ -258,7 +260,7 @@ def hook_settings(python: str) -> dict[str, object]:
                         {
                             "type": "command",
                             "command": python,
-                            "args": ["-m", "prohori.endpoint.guard.hook"],
+                            "args": ["-P", "-m", "prohori.endpoint.guard.hook"],
                             "timeout": 30,
                             "onFailure": "block",
                         }
