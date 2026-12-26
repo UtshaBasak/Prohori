@@ -8,6 +8,9 @@ of ``prohori demo``.
 """
 
 import argparse
+import base64
+import hashlib
+import html
 import importlib.util
 import json
 import posixpath
@@ -16,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -174,6 +178,26 @@ def settings() -> Path:
     return path
 
 
+def hashes(texts: Iterable[str]) -> str:
+    """The Content-Security-Policy sources of these texts."""
+    sums = {base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() for t in texts}
+    return "".join(f" 'sha256-{s}'" for s in sorted(sums))
+
+
+def allow_only_what_is_there(page: str) -> str:
+    """``page`` with the hashes of its own small scripts and styles in the place of the words."""
+
+    def inside(tag: str) -> list[str]:
+        return re.findall(rf"<{tag}(?![^>]*\ssrc=)[^>]*>(.*?)</{tag}>", page, re.DOTALL)
+
+    marks = [html.unescape(t) for t in re.findall(r'<[^<>]*\sstyle="([^"]*)"', page)]
+    styles = hashes(inside("style") + marks)
+    if marks:  # those of single elements, such as a column of numbers, need the word as well
+        styles = f" 'unsafe-hashes'{styles}"
+    page = page.replace(" INLINE-SCRIPTS", hashes(inside("script")), 1)
+    return page.replace(" INLINE-STYLES", styles, 1)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--stage", action="store_true", help="only put the pages together")
@@ -185,7 +209,12 @@ def main(argv: list[str] | None = None) -> int:
     config = settings()
     try:
         command = [sys.executable, "-m", "mkdocs", "build", "--strict", "-f", str(config)]
-        return subprocess.run(command, check=False).returncode  # noqa: S603 - a fixed command
+        code = subprocess.run(command, check=False).returncode  # noqa: S603 - a fixed command
+        if code == 0:
+            for path in (BUILD / "site").rglob("*.html"):
+                text = allow_only_what_is_there(path.read_text(encoding="utf-8"))
+                path.write_text(text, encoding="utf-8", newline="\n")
+        return code
     finally:
         config.unlink()
 
