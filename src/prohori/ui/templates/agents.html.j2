@@ -1,0 +1,46 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}AI agents{% endblock %}
+{% block content %}
+<h1>AI agents</h1>
+{{ parts.pc_menu(here, own) }}
+<p class="lead">The AI helpers on this PC, what is risky in their settings, and what they did.</p>
+{% if agents %}
+<p>Found: {{ agents | join(", ") }}.</p>
+{% else %}
+<p>No AI agent was found on this PC.</p>
+{% endif %}
+<h2>What needs attention</h2>
+{% if findings %}
+<ul class="levels">
+{% for f in findings %}
+<li><span class="badge {{ {"high": "sev-high", "medium": "sev-medium", "low": "sev-low"}[f.risk] }}"><span aria-hidden="true">{{ {"high": "◆", "medium": "▲", "low": "○"}[f.risk] }}</span> {{ f.risk | capitalize }}</span> <strong>{{ f.title }}</strong><br>{{ f.why }}{% if f.path %}<br><code>{{ f.path }}</code>{% endif %}<br>{{ parts.commands(f.fix) }}{% if f.can %}<br><a class="do" href="/act?do=agent-fix&amp;about={{ f.id }}">Let Prohori do it<span class="unseen">: {{ f.title }}</span></a>{% endif %}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nothing.</p>
+{% endif %}
+{% if made %}
+<h2>Changed by Prohori</h2>
+<ul>
+{% for row in made %}
+<li><code>{{ row.target }}</code>, {{ row.time | replace("T", " ") }}<br><a class="do quiet" href="/act?do=agent-unfix&amp;about={{ row.id | urlencode }}">Undo<span class="unseen">: {{ row.target }}</span></a></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if runs %}
+<p>More: <a href="/tools/ai">tools for AI agents</a>.</p>
+{% endif %}
+<h2>What they did</h2>
+{% if sessions %}
+<ul>
+{% for s in sessions %}
+<li>{{ s.what }}{% if s.can %}<br><a class="do quiet" href="/act?do=rollback&amp;about={{ s.id | urlencode }}">Take it back<span class="unseen">: {{ s.what }}</span></a>{% endif %}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nothing recorded. Prohori sees the agents that have its guard; the list above says which do not.</p>
+{% endif %}
+{% endblock %}

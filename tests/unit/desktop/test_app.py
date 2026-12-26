@@ -6,11 +6,14 @@ import asyncio
 import io
 import re
 import sys
+import time
 import types
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -314,8 +317,8 @@ def test_the_window_shows_the_pages_and_ends_with_it(
 ) -> None:
     seen: list[tuple[str, int]] = []
 
-    def start(**options: object) -> None:
-        assert options == {"private_mode": True}
+    def start(_then: object, **options: object) -> None:
+        assert options["private_mode"] is True
         with httpx.Client(trust_env=False, follow_redirects=True) as client:
             seen.append((seen_link[0], client.get(seen_link[0]).status_code))
 
@@ -330,6 +333,35 @@ def test_the_window_shows_the_pages_and_ends_with_it(
     assert status == 200
     with pytest.raises(httpx.TransportError), httpx.Client(trust_env=False) as client:
         client.get(link)
+
+
+@pytest.mark.parametrize("draws", [True, False])
+def test_a_build_has_to_draw_the_page(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch, draws: bool
+) -> None:
+    """A window that only fetches the page, without reading it, does not count."""
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(windows=[Mock()]))
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+
+    def show(link: str, then: Callable[[], None]) -> bool:
+        with httpx.Client(follow_redirects=True) as client:
+            assert client.get(link).status_code == 200
+            if draws:
+                client.get(httpx.URL(link).join("/static/ui.css"))
+        then()
+        return True
+
+    monkeypatch.setattr(app, "show_window", show)
+    assert app.main(["--window-test"]) == (0 if draws else 1)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
+def test_a_linux_without_a_screen_gets_no_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert app.has_web_view()
+    monkeypatch.delenv("DISPLAY")
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setitem(sys.modules, "webview", Mock())
+    assert not app.show_window("http://127.0.0.1/")
 
 
 def test_a_pc_that_can_show_no_window(monkeypatch: pytest.MonkeyPatch) -> None:
