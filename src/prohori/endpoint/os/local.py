@@ -36,6 +36,7 @@ from prohori.endpoint.os.base import (
     ProcessRef,
     ResourceUse,
 )
+from prohori.endpoint.os.live import live_processes
 
 COMMAND_TIMEOUT = 60.0
 
@@ -258,14 +259,17 @@ class LocalOS(ABC):
             return None
 
     def processes(self) -> list[ProcessEntry]:
-        found = [self._entry(p) for p in self.ps.process_iter()]
+        found = [self._entry(p) for p in live_processes(self.ps)]
         return sorted((e for e in found if e is not None), key=lambda e: e.pid)
 
     def resource_use(self) -> list[ResourceUse]:
         found = []
         fields = ["pid", "create_time", "name", "exe", "cpu_times", "memory_info"]
-        for process in self.ps.process_iter(fields):
-            info = process.info
+        for process in live_processes(self.ps):
+            try:
+                info = process.as_dict(fields)
+            except self.ps.NoSuchProcess:
+                continue
             times, memory = info.get("cpu_times"), info.get("memory_info")
             if not info.get("pid") or info.get("create_time") is None or not times or not memory:
                 continue
