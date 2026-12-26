@@ -83,7 +83,7 @@
 {% macro pc_menu(here, own=false) %}
 <nav class="sub" aria-label="This PC">
 <ul>
-{% for path, name in (("/pc", "Protection"), ("/pc/stories", "What happened"), ("/pc/actions", "What Prohori did"), ("/pc/checkup", "Checkup"), ("/pc/audit", "Audit log")) + ((("/files", "Files"), ("/agents", "AI agents")) if own else ()) %}
+{% for path, name in (("/pc", "Protection"), ("/pc/stories", "What happened"), ("/pc/actions", "What Prohori did"), ("/pc/checkup", "Checkup"), ("/pc/audit", "Audit log")) + ((("/files", "Files"), ("/agents", "AI agents"), ("/network", "Network")) if own else ()) %}
 <li><a href="{{ path }}"{% if here == path %} aria-current="page"{% endif %}>{{ name }}</a></li>
 {% endfor %}
 </ul>

@@ -18,6 +18,7 @@ from pathlib import Path
 import typer
 
 from prohori.desktop.plans import ActError, Planned
+from prohori.endpoint import neighbours
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.templates import WHAT, Level
 from prohori.endpoint.service import admin
@@ -101,7 +102,8 @@ class Acts:
         )
 
     def _fix(self, act: Act, about: str) -> Planned:
-        fix = FIXES.get(about)
+        fix = neighbours.refuse_fix() if about == neighbours.FIX_ID else FIXES.get(about)
+        back = "/network" if about == neighbours.FIX_ID else "/pc/checkup"
         if fix is None:
             raise ActError("Prohori cannot do that by itself. The checkup says how you can.")
         changes = "; ".join(s.label for s in fix.settings)
@@ -109,10 +111,10 @@ class Acts:
         if act is Act.UNFIX:
             what = f"What was set before Prohori's fix is put back: {changes}.{later}"
             risk = "The protection is as weak as before."
-            return Planned(act, about, "Undo this fix?", what, risk, "Undo the fix", "/pc/checkup")
+            return Planned(act, about, "Undo this fix?", what, risk, "Undo the fix", back)
         risk = fix.warning or "None that is known. You can undo it here."
         what = f"{fix.summary} It changes: {changes}.{later}"
-        return Planned(act, about, "Make this fix?", what, risk, "Make the fix", "/pc/checkup")
+        return Planned(act, about, "Make this fix?", what, risk, "Make the fix", back)
 
     def _level(self, about: str) -> Planned:
         if about not in set(Level):

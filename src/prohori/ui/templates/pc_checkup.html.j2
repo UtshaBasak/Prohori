@@ -28,6 +28,14 @@
 {% else %}
 <p>Nothing.</p>
 {% endif %}
+{% if acts and made %}
+<h2>Fixed by Prohori</h2>
+<ul>
+{% for row in made %}
+<li><code>{{ row.id }}</code>, {{ row.time }}{% if row.id in fixes %}<br><a class="do quiet" href="/act?do=unfix&amp;about={{ row.id | urlencode }}">Undo<span class="unseen">: {{ row.id }}</span></a>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
 <h2>Everything else</h2>
 {{ check_table(others, "Everything else", false, acts, fixes) }}
 {% else %}

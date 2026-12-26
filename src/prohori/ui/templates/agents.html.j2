@@ -16,7 +16,7 @@
 {% if findings %}
 <ul class="levels">
 {% for f in findings %}
-<li><span class="badge {{ {"high": "sev-high", "medium": "sev-medium", "low": "sev-low"}[f.risk] }}"><span aria-hidden="true">{{ {"high": "◆", "medium": "▲", "low": "○"}[f.risk] }}</span> {{ f.risk | capitalize }}</span> <strong>{{ f.title }}</strong><br>{{ f.why }}{% if f.path %}<br><code>{{ f.path }}</code>{% endif %}<br>{{ f.fix }}{% if f.can %}<br><a class="do" href="/act?do=agent-fix&amp;about={{ f.id }}">Let Prohori do it<span class="unseen">: {{ f.title }}</span></a>{% endif %}</li>
+<li><span class="badge {{ {"high": "sev-high", "medium": "sev-medium", "low": "sev-low"}[f.risk] }}"><span aria-hidden="true">{{ {"high": "◆", "medium": "▲", "low": "○"}[f.risk] }}</span> {{ f.risk | capitalize }}</span> <strong>{{ f.title }}</strong><br>{{ f.why }}{% if f.path %}<br><code>{{ f.path }}</code>{% endif %}<br>{{ parts.commands(f.fix) }}{% if f.can %}<br><a class="do" href="/act?do=agent-fix&amp;about={{ f.id }}">Let Prohori do it<span class="unseen">: {{ f.title }}</span></a>{% endif %}</li>
 {% endfor %}
 </ul>
 {% else %}

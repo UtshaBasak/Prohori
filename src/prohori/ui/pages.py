@@ -29,6 +29,7 @@ from prohori.endpoint.helpme.plans import Phase, Situation
 from prohori.endpoint.helpme.render import plan_dict
 from prohori.endpoint.helpme.words import SITUATIONS, UI
 from prohori.endpoint.lookback.words import Language
+from prohori.endpoint.neighbours import DOORS, FIX_ID
 from prohori.endpoint.policy.templates import WHAT, Level
 from prohori.incidents.runbooks import load_guidance
 from prohori.learn.evidence import gather
@@ -287,6 +288,8 @@ class Pages:
                 last=self.desk.checks.last,
                 newer=self.desk.updates.newer(),
                 update_page=self.desk.update_page,
+                state=self._state(),
+                swap=self.desk.copied.last if self.desk.copied is not None else None,
                 proof=self.access.form_proof(),
                 latest=[_incident_row(i) for i in found.latest],
                 total=sum(found.severities.values()),
@@ -445,7 +448,9 @@ class Pages:
         return self.show("pc_actions.html.j2", request, rows=self.pc.actions())
 
     def pc_checkup(self, request: Request) -> Response:
-        return self.show("pc_checkup.html.j2", request, **self.pc.checkup())
+        return self.show(
+            "pc_checkup.html.j2", request, made=self._fixes_made(), **self.pc.checkup()
+        )
 
     def pc_audit(self, request: Request) -> Response:
         return self.show("pc_audit.html.j2", request, found=self.pc.audit())
@@ -560,6 +565,53 @@ class Pages:
             raise HTTPException(404)
         return own
 
+    def _state(self) -> dict[str, Any]:
+        """This PC in one line and a few cards, for the home page."""
+        nothing = {"watched": False, "problem": "", "things": 0, "weak": 0}
+        try:
+            status = self.pc.status()
+        except NotRunningError:
+            return nothing
+        except NotAnsweredError as error:
+            return nothing | {"problem": clean(error)}
+        try:
+            weak = len(self.pc.checkup()["flagged"])
+        except (NotRunningError, NotAnsweredError):
+            weak = 0  # this service makes no checkup; its page says so
+        return {
+            "watched": True,
+            "problem": "",
+            "things": len(status["waiting"]) + len(status["problems"]),
+            "waiting": len(status["waiting"]),
+            "weak": weak,
+            "mode": status["mode"],
+            "in_effect": status["in_effect"],
+        }
+
+    def _fixes_made(self) -> list[dict[str, str]]:
+        """For the app's buttons; without an answer there are none."""
+        if self.desk is None:
+            return []
+        try:
+            return self.pc.fixes()
+        except (NotRunningError, NotAnsweredError):
+            return []
+
+    def network(self, request: Request) -> Response:
+        """Who in the network may reach this PC."""
+        self._desk(request)
+        try:
+            made = [f["id"] for f in self.pc.fixes()]
+        except (NotRunningError, NotAnsweredError):
+            made = None
+        return self.show(
+            "network.html.j2",
+            request,
+            refused=made is not None and FIX_ID in made,
+            running=made is not None,
+            doors=list(dict.fromkeys(DOORS.values())),
+        )
+
     def _level(self) -> str:
         """The level in force, for the settings; empty without a service."""
         try:
@@ -573,6 +625,8 @@ class Pages:
             "settings.html.j2",
             request,
             look=desk.updates.choices().look_for_updates,
+            watch=desk.updates.choices().watch_copied,
+            can_watch=desk.copied is not None,
             folder=str(desk.checks.folder),
             level=self._level(),
             levels=[(v.value, LEVEL_NAMES[v], WHAT[v]) for v in Level],
@@ -583,9 +637,11 @@ class Pages:
         desk = self._desk(request)
         form = await self._form(request)
         try:
-            await run_in_threadpool(desk.updates.choose, form.get("updates") == "on")
+            chosen = (form.get("updates") == "on", form.get("copied") == "on")
+            await run_in_threadpool(desk.updates.choose, *chosen)
         except OSError as error:
             raise SourceError(f"The settings cannot be saved: {error.strerror}") from None
+        desk.follow_choices()
         await run_in_threadpool(desk.updates.look)
         return RedirectResponse("/settings", status_code=303)
 
@@ -740,6 +796,7 @@ class Pages:
             "/act": self.act,
             "/files": self.files,
             "/agents": self.agents,
+            "/network": self.network,
         }
 
     def _failed(self, status: int, request: Request) -> Response:

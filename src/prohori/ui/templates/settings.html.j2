@@ -9,6 +9,10 @@
 <input type="hidden" name="proof" value="{{ proof }}">
 <p><input type="checkbox" id="updates" name="updates" value="on"{% if look %} checked{% endif %}> <label for="updates">Tell me when there is a new version</label></p>
 <p class="muted">Once a day the app then asks GitHub for the newest version. It sends nothing about you or this PC, and it never downloads or installs anything.</p>
+{% if can_watch %}
+<p><input type="checkbox" id="copied" name="copied" value="on"{% if watch %} checked{% endif %}> <label for="copied">Warn me when a bank or crypto address that I copied is exchanged</label></p>
+<p class="muted">While the app is open it then looks at what you copy. It keeps nothing of it and sends nothing; what your password manager marks as private is not read.</p>
+{% endif %}
 <p><button type="submit">Save</button></p>
 </form>
 {% if acts %}

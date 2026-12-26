@@ -187,7 +187,7 @@ def test_these_pages_can_be_used_by_everybody(browser: Browser, path: str) -> No
 def test_the_service_is_only_asked(browser: Browser, client: Watched) -> None:
     for path in PATHS:
         browser.get(path)
-    assert set(client.sent) == READS - {"vault"}  # the app asks for that one
+    assert set(client.sent) == READS - {"vault", "checkup_fixes"}  # the app asks for those
     for path in PATHS:
         for method in ("POST", "PUT", "DELETE"):
             assert browser.ask(method, path).status_code == 405

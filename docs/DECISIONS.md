@@ -6719,3 +6719,20 @@ No real administrator prompt was opened.
 **Consequences.** An agent that got hold of the window's key could press these buttons; it would gain nothing that cannot be undone.
 
 **How it was tested.** With real files in a test's own folder: files back, a file that is there again, a setting changed and changed back, a session taken back, an edit of the user's in between, a plan that changed after it was read.
+
+## ADR-0200: Watching over copied addresses (step 100, part D)
+
+**Context.** Malware that exchanges a copied bank or crypto address is simple and costs people money that never comes back. No log of Windows tells of it. Whoever wants to see it has to look at the clipboard, which is private.
+
+**Decision.**
+
+- **In the app, not in the service.** The clipboard belongs to the person in front of the PC. The service runs as SYSTEM, sees none of it, and should not.
+- **Off until switched on,** with a sentence about what is looked at.
+- **As little as possible is read:** only after a change, no more characters than an address has, and nothing that a password manager marks as private. Only a whole address is held, for two seconds, in memory.
+- **An exchange is another address of the same kind, within two seconds, by another program's window or none.** A person needs longer; a program that copies twice itself is not told about; the check digits of a bank account have to be right.
+- **A window at once, and a warning on the home page,** with the first and last six characters of both.
+
+**Consequences.** Malware that is faster than a tenth of a second is not seen: the app then finds only the thief's address and has nothing to compare it with. One that waits longer than two seconds is not seen either. Windows only.
+
+**How it was tested.** With a made-up clipboard: exchanges, ordinary copying in six forms, an address that is not kept. The clipboard of Windows is read by a test on GitHub's machine only. No real malware was tried, and how often honest programs look
+like this on real PCs is not known.
