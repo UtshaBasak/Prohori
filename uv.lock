@@ -2978,6 +2978,7 @@ app = [
     { name = "keyring" },
     { name = "psutil" },
     { name = "pyside6-addons", marker = "sys_platform == 'linux'" },
+    { name = "pyside6-webengine", marker = "sys_platform == 'linux'" },
     { name = "pywebview" },
     { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "qtpy", marker = "sys_platform == 'linux'" },
@@ -3095,7 +3096,8 @@ requires-dist = [
     { name = "pyarrow", marker = "extra == 'all'", specifier = ">=18.0" },
     { name = "pyarrow", marker = "extra == 'ml'", specifier = ">=18.0" },
     { name = "pydantic", specifier = ">=2.12" },
-    { name = "pyside6-addons", marker = "sys_platform == 'linux' and extra == 'app'", specifier = ">=6.8" },
+    { name = "pyside6-addons", marker = "sys_platform == 'linux' and extra == 'app'", specifier = ">=6.12" },
+    { name = "pyside6-webengine", marker = "sys_platform == 'linux' and extra == 'app'", specifier = ">=6.12" },
     { name = "pywebview", marker = "extra == 'app'", specifier = ">=6.2" },
     { name = "pywin32", marker = "sys_platform == 'win32' and extra == 'all'", specifier = ">=311" },
     { name = "pywin32", marker = "sys_platform == 'win32' and extra == 'app'", specifier = ">=311" },
@@ -3906,6 +3908,18 @@ dependencies = [
 wheels = [
     { url = "https://files.pythonhosted.org/packages/84/58/7ecca315073e1ef37bacc1d5afcf005cb91a9ca1c98224d17cfd7bb252f4/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2", size = 84588205, upload-time = "2026-12-01T07:44:21.52Z" },
     { url = "https://files.pythonhosted.org/packages/39/0d/1c7559f3bd46a3b2edbf721e55a0bf573a0b6d2e1a111ff6f82594f8ac31/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:4974e608791e40f5280a5f6f001151705be0a3f5624c789b953a54ca56939b55", size = 83999011, upload-time = "2026-12-01T07:44:30.036Z" },
+]
+
+[[package]]
+name = "pyside6-webengine"
+version = "6.12.1.140"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyside6-addons" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e0/7b/73f8ff53d41a89348ab63a83699662bda365810c3fe975f8169e4a255cfb/pyside6_webengine-6.12.1.140-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:f45705ea632c2d54fab512cb158b98e33a6fa7c682c31b5680191c3d67507572", size = 117038031, upload-time = "2026-12-01T07:39:53.951Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/64/a9b3a597f5b608699ca33a9248b6cc4732ba87a332b7f9fd1da99881185c/pyside6_webengine-6.12.1.140-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:f6e6b33617dfb28612bba2a24c78c5126748599dbdfd385b2fe8efa9d2bfc733", size = 114342851, upload-time = "2026-12-01T07:40:40.332Z" },
 ]
 
 [[package]]

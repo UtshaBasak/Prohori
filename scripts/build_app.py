@@ -80,7 +80,12 @@ def specification(platform: str) -> str:
     kind = "icns" if platform == "darwin" else "ico"
     more = {
         "win32": ["win32timezone"],
-        "linux": ["webview.platforms.qt", "PySide6.QtWebEngineWidgets", "PySide6.QtWebChannel"],
+        "linux": [
+            "webview.platforms.qt",
+            "PySide6.QtWebEngineCore",
+            "PySide6.QtWebEngineWidgets",
+            "PySide6.QtWebChannel",
+        ],
     }.get(platform, [])
     return SPEC.format(
         programs=programs,
