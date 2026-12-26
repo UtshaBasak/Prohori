@@ -1,0 +1,24 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}What happened on this PC{% endblock %}
+{% block content %}
+<h1>What happened on this PC</h1>
+{{ parts.pc_menu(here) }}
+<p class="lead">Suspicious signs that belong together, told as one story each, the latest first.</p>
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stories">
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">Program</th><th scope="col">Last sign</th><th scope="col" class="num">Signs</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td>{{ parts.badge(row.mark) }}</td><td><a href="/pc/stories/{{ row.id | urlencode }}">{{ row.program }}</a></td><td class="when">{{ row.last }}</td><td class="num">{{ row.alerts }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="empty">Nothing suspicious since the service started to look. That is no proof that nothing happened.</p>
+{% endif %}
+{% endblock %}

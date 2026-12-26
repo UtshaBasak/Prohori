@@ -54,6 +54,8 @@ class Told:
     sure: str
     now: tuple[str, ...]
     more_actions: int
+    #: Whether what stands between backticks in ``now`` is a command of ours.
+    commands: bool = False
 
 
 def _named(values: list[str]) -> str:

@@ -33,48 +33,7 @@
 </div>
 {% endif %}
 
-<h2>Alerts</h2>
-<div class="table-wrap">
-<table>
-<thead><tr><th scope="col">Time</th><th scope="col">Severity</th><th scope="col">What</th></tr></thead>
-<tbody>
-{% for alert in alerts %}
-<tr><td class="mono">{{ alert.time }}</td><td>{{ alert.severity }}</td><td>{{ alert.rule }}: {{ alert.title }}{% if alert.program %}<br><code>{{ alert.program }}</code>{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-</table>
-</div>
-{% if more_alerts %}
-<p class="muted">{{ more_alerts }} more alerts are counted, not listed.</p>
-{% endif %}
-{% for part in touched %}
-
-<h2>{{ part.title }} ({{ part.count }})</h2>
-<ul>
-{% for what in part.listed %}
-<li class="mono">{{ what }}</li>
-{% endfor %}
-</ul>
-{% if part.more %}
-<p class="muted">{{ part.more }} more are counted, not listed.</p>
-{% endif %}
-{% endfor %}
-
-<h2>What Prohori did</h2>
-<ul>
-{% for action in actions %}
-<li>{{ action }}</li>
-{% else %}
-<li>Nothing: it only told you.</li>
-{% endfor %}
-</ul>
-
-<h2>About this report</h2>
-<ul>
-{% for note in notes %}
-<li>{{ note }}</li>
-{% endfor %}
-</ul>
+{% include "story_body.html.j2" %}
 </main>
 </body>
 </html>

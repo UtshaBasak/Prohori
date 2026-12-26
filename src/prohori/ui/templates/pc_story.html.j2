@@ -1,0 +1,23 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Story {{ id }}{% endblock %}
+{% block content %}
+<p><a href="/pc/stories">All stories</a></p>
+<h1>What happened with {{ program }}</h1>
+<p class="lead">One story: what happened, how sure Prohori is, what you can do, and everything it reached.</p>
+<div class="meta">
+<span>{{ parts.badge(mark) }} {{ mark.meaning }}</span>
+<span>Story <code>{{ id }}</code></span>
+{% if starter %}
+<span>Started by <code>{{ starter }}</code></span>
+{% endif %}
+{% if signs %}
+<span>Signs: {{ signs | join(", ") }}</span>
+{% endif %}
+</div>
+{{ parts.told_box(told) }}
+
+{% include "story_body.html.j2" %}
+{% endblock %}

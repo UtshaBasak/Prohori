@@ -13,7 +13,7 @@ talks to your own router only.
 | --------- | -------------- |
 | [`prohori demo`](#prohori-demo) | Simulate attacks, triage them and show the results; no configuration, offline |
 | [`prohori triage FILE`](#prohori-triage) | Log file in, incidents and a report for each out |
-| [`prohori ui`](#prohori-ui) | Read incidents, alerts and rules in the browser; nothing can be changed there (`ui` extra) |
+| [`prohori ui`](#prohori-ui) | Read incidents, alerts, rules and what happens on this PC in the browser; nothing can be changed there (`ui` extra) |
 | [`prohori parse FILE`](#prohori-parse) | Parse and normalise a log |
 | [`prohori detect FILE`](#prohori-detect) | Run the detection rules over a log |
 | [`prohori incidents FILE`](#prohori-incidents) | Group alerts into scored incidents |
@@ -174,7 +174,8 @@ prohori ui prohori-demo             # what `prohori demo` wrote
 prohori ui .prohori/pipeline/prohori.duckdb --no-open
 ```
 
-Opens pages with your incidents, alerts and the built-in rules in the browser, until you press Ctrl+C.
+Opens pages with your incidents, alerts, the built-in rules and what the service saw and did on this PC in the
+browser, until you press Ctrl+C.
 `SOURCE` is a folder of `triage` or `demo`, a file of incidents, or the DuckDB file of `pipeline`; it is only
 read. The printed link holds a key that ends with the program: only a browser that opened it gets the pages.
 

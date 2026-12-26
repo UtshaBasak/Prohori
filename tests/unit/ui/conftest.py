@@ -19,6 +19,7 @@ from prohori.ui.access import Access
 from prohori.ui.data import Source
 from prohori.ui.lookup import Lookups
 from prohori.ui.pages import build_app
+from prohori.ui.pc import ThisPc
 from prohori.ui.tokens import TokenFile
 
 PORT = 8737
@@ -131,8 +132,12 @@ def make_app(access: Access, tokens: TokenFile, tmp_path: Path) -> Callable[...,
     settings = EnrichSettings(cache_path=tmp_path / "cache" / "enrich.sqlite3")
     lookups = Lookups(lambda: build_enricher(settings, offline=True))
 
-    def make(source: Source, own: Access = access, asked: Lookups = lookups) -> Any:
-        return build_app(source, own, asked, tokens)
+    no_service = ThisPc(lambda: None, tmp_path / "no audit")
+
+    def make(
+        source: Source, own: Access = access, asked: Lookups = lookups, pc: ThisPc = no_service
+    ) -> Any:
+        return build_app(source, own, asked, tokens, pc)
 
     return make
 

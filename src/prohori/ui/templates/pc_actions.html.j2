@@ -1,0 +1,24 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}What Prohori did{% endblock %}
+{% block content %}
+<h1>What Prohori did</h1>
+{{ parts.pc_menu(here) }}
+<p class="lead">Every action on this PC, the newest first, and whether it is still in effect.</p>
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Actions">
+<table>
+<thead><tr><th scope="col">Time</th><th scope="col">What Prohori did</th><th scope="col">With</th><th scope="col">Now</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td class="when">{{ row.time }}</td><td>{{ row.did }}<br><code>{{ row.rule }}</code></td><td><code>{{ row.target }}</code></td><td>{{ row.state }}{% if row.error %}: {{ row.error }}{% endif %}{% if row.undoable %}<br>Take it back: <code>prohori respond undo {{ row.id }}</code>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="empty">Nothing: it only told you what it saw.</p>
+{% endif %}
+{% endblock %}

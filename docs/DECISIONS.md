@@ -6599,3 +6599,20 @@ for screen readers and the contrast of its colours; and one real run over loopba
 
 **How it was tested.** Requests with no, wrong and foreign tokens from websites, other extensions and other computers; codes used twice, guessed, too late and sent as plain text; private addresses with a provider that writes down what it is
 asked; a damaged, missing and unwritable token file. No real extension has used it: the first one is still to be made.
+
+## ADR-0193: The pages about this PC only ask the service (step 97, part C)
+
+**Context.** The service knows what happened on the PC, and can be told to undo, fix and stop. The pages should show the first without becoming a way to the second.
+
+**Decision.**
+
+- **Five commands, in one place.** `status`, `stories`, `actions`, `proposals` and `checkup` can be sent, none of them needs an administrator, and anything else is refused before it leaves the program. A checkup is shown, not started.
+- **The command instead of a button.** Where something can be answered or taken back, the page names the command. A button would need a way to write, and the desktop app will have one that goes through the administrator prompt.
+- **Never to another computer,** even when the pages are bound to another address: what runs on a PC is nobody else's business.
+- **A story has the same box** as an incident: what happened, how sure, what to do. How sure depends on how many kinds of signs it has. Account names and secrets are taken out, as in the saved story.
+- **The audit log is checked when its page is opened,** without the key, which only an administrator may read. The page says so.
+
+**Consequences.** Without a service these pages say how to start one. A long audit log takes a moment to check.
+
+**How it was tested.** With the core of the real service on a made-up PC: every page, every other command refused, a service that is missing, broken or not ours, hostile names, a log with a record taken out, and a request from another
+computer. A live test opens each page against the installed service on GitHub's Windows machine; on Linux and Macs that was not tried.
