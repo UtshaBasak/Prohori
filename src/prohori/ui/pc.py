@@ -225,6 +225,7 @@ def _problems(status: dict[str, Any]) -> list[str]:
 def _check(result: Result) -> dict[str, str]:
     sign, style = CHECK_MARKS.get(result.status, ("?", "sev-unknown"))
     return {
+        "id": result.id,
         "title": clean(result.title),
         "sign": sign,
         "style": style,
