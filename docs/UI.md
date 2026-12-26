@@ -40,12 +40,15 @@ nothing to show, the pages say what to do first. The options are in [CLI.md](CLI
 
 ![A lab: the story, a mail and the first question](images/ui-lab.png)
 
+**Help** has what to do when you think you were hacked, step by step from public guidance, in English and Bangla, and
+explains the words of the pages.
+
 **This PC** shows what the [Prohori service](ENDPOINT.md) sees and does, if it runs (from PyPI this needs the extra
 `endpoint` too):
 
 | Page | What it is for |
 | ------ | ---------------- |
-| Protection | Whether Prohori watches this PC, what waits for your answer, what is wrong, and what it cannot see |
+| Protection | Whether Prohori watches this PC, what waits for your answer, what is wrong, the last seven days in short, and what it cannot see |
 | What happened | Alerts that belong together as one story, in everyday words, with the programs, files, settings and connections it reached |
 | What Prohori did | Every action, whether it is still in effect, and the command that takes it back |
 | Checkup | Which protections of the PC are on, the last time the service looked, and what to do about the others |
@@ -53,7 +56,7 @@ nothing to show, the pages say what to do first. The options are in [CLI.md](CLI
 
 ![One story of this PC, on a made-up machine](images/ui-story.png)
 
-Answering, undoing and fixing are not done here: the pages name the command for it. They ask the service five
+Answering, undoing and fixing are not done here: the pages name the command for it. They ask the service seven
 questions and can send it nothing else.
 
 - The everyday words are put together from the incident. No language model writes them.

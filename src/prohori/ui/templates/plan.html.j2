@@ -1,0 +1,43 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}{{ words.title }}{% endblock %}
+{% block content %}
+<p><a href="/help">Help</a></p>
+<div lang="{{ language }}">
+<h1>{{ words.title }}</h1>
+<p class="lead">{{ situation }}</p>
+<p>{{ words.calm }}</p>
+{% for phase, title in phases %}
+{% set steps = plan.steps | selectattr("phase", "equalto", phase) | list %}
+{% if steps %}
+<h2>{{ title }}</h2>
+<ol>
+{% for step in steps %}
+<li><strong>{{ step.what }}</strong><br>{{ step.how }}</li>
+{% endfor %}
+</ol>
+{% endif %}
+{% endfor %}
+<h2>{{ words.contacts }}</h2>
+<ul>
+{% for contact in plan.contacts %}
+<li><strong>{{ contact.number }}</strong>: {{ contact.for }}</li>
+{% endfor %}
+</ul>
+<p>{{ words.elsewhere }}</p>
+<ul>
+{% for contact in plan.abroad %}
+<li><strong>{{ contact.number }}</strong>: {{ contact.for }}</li>
+{% endfor %}
+</ul>
+<p>{{ words.doubt }}</p>
+</div>
+<h2>Where this comes from</h2>
+<ul>
+{% for source in plan.sources %}
+<li>{{ source.publisher }}: <a href="{{ source.url }}" target="_blank" rel="noreferrer">{{ source.url }}</a></li>
+{% endfor %}
+</ul>
+<p class="muted">Looked up on {{ plan.reviewed }}. With questions, and a file for your bank or the police: <code>prohori help-me</code>.</p>
+{% endblock %}
