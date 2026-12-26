@@ -6,10 +6,12 @@ nothing can be changed there. It is new and comes with the next release; from a 
 ## Start
 
 ```bash
-pip install "prohori[ui]"
-prohori demo                # made-up attacks, if you have no log at hand
-prohori ui prohori-demo
+uv run prohori demo                 # made-up attacks, if you have no log at hand
+uv run prohori ui prohori-demo
 ```
+
+Installed from PyPI it will need the extra `ui`, and `pipeline` as well to read a DuckDB file:
+`pip install "prohori[ui,pipeline]"`.
 
 Your browser opens by itself, and one line says where the pages are and how to stop them:
 
@@ -34,7 +36,8 @@ nothing to show, the pages say what to do first. The options are in [CLI.md](CLI
 
 ![An incident, beginning with what happened, how sure Prohori is and what to do now](images/ui-incident.png)
 
-**This PC** shows what the [Prohori service](ENDPOINT.md) sees and does, if it runs:
+**This PC** shows what the [Prohori service](ENDPOINT.md) sees and does, if it runs (from PyPI this needs the extra
+`endpoint` too):
 
 | Page | What it is for |
 | ------ | ---------------- |

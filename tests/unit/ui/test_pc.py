@@ -224,7 +224,7 @@ def test_no_service_is_said_plainly(make_app: MakeApp, access: Access) -> None:
         (ServiceUnavailableError("gone"), "does not answer"),
         (OSError(5, "broken pipe"), "does not answer"),
         (Response.failure("r", ErrorCode.FAILED, f"no {SCRIPT}"), "no &lt;script&gt;"),
-        (ImportError("psutil"), "not watching this PC"),
+        (ImportError("psutil"), "do not know whether it watches this PC"),
     ],
 )
 def test_a_service_that_cannot_answer(
@@ -310,11 +310,13 @@ def test_the_pages_load_without_the_parts_for_a_pc() -> None:
         "    sys.modules[name] = None\n"
         "import prohori.ui.pages, prohori.cli.ui\n"
         "from prohori.cli import service\n"
-        "from prohori.ui.pc import ThisPc, NotRunningError\n"
+        "from prohori.ui.pc import ThisPc, NotAnsweredError, NotRunningError\n"
         "try:\n"
         "    ThisPc(service.connect_service, service.data_dir()).ask('status')\n"
         "except NotRunningError:\n"
-        "    print('fine')\n"
+        "    print('fine' if sys.platform != 'win32' else 'says that nothing runs')\n"
+        "except NotAnsweredError as error:\n"
+        "    print('fine' if 'prohori[endpoint,ui]' in str(error) else error)\n"
     )
     done = subprocess.run(  # noqa: S603 - this Python, our own code
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False

@@ -188,8 +188,9 @@ read. The printed link holds a key that ends with the program: only a browser th
 - `--host ADDRESS`: answer on another address than `127.0.0.1`. The pages then go through your network
   unencrypted, and the command warns about it.
 
-Needs the `ui` extra (`pip install "prohori[ui]"`). Exit codes: `0` stopped, `2` nothing to read at `SOURCE`, an
-address or a token file that cannot be used, or the extra is missing. See [UI.md](UI.md).
+Needs the `ui` extra (`pip install "prohori[ui]"`), the `pipeline` extra to read a DuckDB file and the
+`endpoint` extra to ask the service. Exit codes: `0` stopped, `2` nothing to read at `SOURCE`, an address or a token file that cannot be used, or the extra is missing.
+See [UI.md](UI.md).
 
 ## `prohori parse`
 

@@ -56,6 +56,13 @@ class NotRunningError(Exception):
     """There is no service to ask."""
 
 
+NO_PART = (
+    "These pages cannot ask the Prohori service, so they do not know whether it watches this PC: "
+    "the part of Prohori for that is not installed. Install it with: "
+    'pip install "prohori[endpoint,ui]"'
+)
+
+
 def _words(table: Mapping[Action, str], action: object) -> str:
     try:
         return table.get(Action(str(action)), clean(action, 60))
@@ -80,16 +87,16 @@ class ThisPc:
         """The answer to one of :data:`READS`.
 
         Raises:
-            NotRunningError: if no service runs, or its commands are not installed.
-            NotAnsweredError: if it cannot or will not answer.
+            NotRunningError: if no service runs.
+            NotAnsweredError: if it cannot be asked, or cannot or will not answer.
         """
         if command not in READS:
             raise ValueError(command)
         try:
             client = self.connect()
             answer = client.send(command, **args) if client is not None else None
-        except ImportError:  # the endpoint extra
-            raise NotRunningError from None
+        except ImportError:  # the service may well run: this must not sound as if it did not
+            raise NotAnsweredError(NO_PART) from None
         except UntrustedServerError:
             raise NotAnsweredError(
                 "Something answers in the place of the Prohori service that is not the installed "
