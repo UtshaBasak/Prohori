@@ -34,6 +34,19 @@ To remove it, drag it from Applications to the Bin.
 3. Open it. With words behind it, it is the command line:
    `./prohori-linux-x64.AppImage demo`.
 
+### With a package manager
+
+If you use one of these, it installs Prohori with one command, and updates it with your other programs:
+
+| Tool | Install | Update |
+| ---- | ------- | ------ |
+| [winget](https://learn.microsoft.com/windows/package-manager/) (part of Windows 11) | `winget install UtshaBasak.Prohori` | `winget upgrade UtshaBasak.Prohori` |
+| [Scoop](https://scoop.sh/) | `scoop bucket add prohori https://github.com/UtshaBasak/Prohori`, then `scoop install prohori/prohori` | `scoop update prohori` |
+| [Homebrew](https://brew.sh/) on a Mac | `brew tap utshabasak/prohori https://github.com/UtshaBasak/Prohori`, then `brew install --cask utshabasak/prohori/prohori` | `brew upgrade --cask prohori` |
+
+Each brings the app and the command `prohori`. winget follows some days after a release, since Microsoft looks at every
+new version first. If the protection is on, click **Update protection** in the app after an update.
+
 ### Why does my computer warn me?
 
 The warning says that nobody paid for a certificate, not that something is wrong with the file. Such certificates cost

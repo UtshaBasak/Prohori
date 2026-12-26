@@ -12,6 +12,10 @@ on:
       - "src/**"
       - "packaging/**"
       - "scripts/build_app.py"
+      - "scripts/build_service.py"
+      - "scripts/package_managers.py"
+      - "scripts/try_installer.py"
+      - "scripts/try_managers.py"
       - "scripts/every_command.py"
       - "pyproject.toml"
       - "uv.lock"
@@ -119,6 +123,22 @@ jobs:
       - name: Install it as a user does, start it and remove it
         shell: bash
         run: uv run --no-project --no-build --python 3.13 scripts/try_installer.py packed
+      - name: Get Scoop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Its installer at a fixed commit, by its hash: https://github.com/ScoopInstaller/Install
+          $url = "https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1"
+          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\scoop.ps1" -Algorithm SHA256).Hash
+          if ($hash -ne "4d2e09ddc6deba5268dc8125f5234c16327cc3f39b104172e91fe3838ac9c639") { throw "another file: $hash" }
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+      - name: Install and remove it with the package managers
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          version=$(PYTHONPATH=src uv run --no-sync python -c "from prohori.version import __version__; print(__version__)")
+          uv run --no-project --no-build --python 3.13 scripts/try_managers.py "$version" packed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prohori-${{ matrix.name }}
