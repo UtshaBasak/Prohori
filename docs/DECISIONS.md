@@ -6670,3 +6670,19 @@ not find it.
 - **Every build is tried before it is kept:** the app answers with its pages, the drill for AI agents runs, and so does every command that changes nothing or may on a throw-away machine.
 
 **Consequences.** The programs are not signed with a paid certificate; Windows and macOS warn at the first start. Builds of `main` and of releases carry a signed record of where they were made.
+
+## ADR-0197: Installers without a paid certificate (step 99, part C)
+
+**Context.** The programs have to reach people who install by a double click. Certificates for signing cost money every year, and the project is free of cost.
+
+**Decision.**
+
+- **Windows: Inno Setup, for one user.** No administrator, a place in the Start menu, and a remover. The terminal's search path is changed only if asked for, and put back exactly. The background service is not part of it: it needs an administrator
+  and a decision of its own.
+- **Mac: a disk image** with the app and the folder Applications. **Linux: an AppImage,** which is the app without a word behind it and the command line with one.
+- **The warning is explained, not avoided.** The guide says why it comes, what to click, and how to check the file by its signed record or its sum.
+- **Settings are removed only after a question,** reports never.
+- **Every installer is tried as a user would:** installed, installed again over itself, started, removed, and looked for what is left.
+- **The tools of the AppImage are taken by their hashes.** Inno Setup is the one on GitHub's machine.
+
+**Consequences.** Some people will stop at the warning. An update is the installer of the new version, started over the old one. The portable archive for Windows is what a package manager needs.

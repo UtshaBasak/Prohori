@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Prohori
+Comment=Check a log file and see what is suspicious
+Exec=prohori-desktop
+Icon=prohori
+Categories=System;Security;
+Terminal=false

@@ -89,18 +89,16 @@ jobs:
           CLI: ${{ steps.where.outputs.cli }}
           NAME: ${{ matrix.name }}
         run: uv run --no-project --no-build --python 3.13 scripts/every_command.py run "$CLI" --bare --out "programs-$NAME.json"
-      - name: Pack them
+      - name: Make the installer
         shell: bash
         env:
           NAME: ${{ matrix.name }}
         run: |
-          mkdir packed
-          case "$NAME" in
-            windows*) (cd dist && 7z a -tzip -bso0 "../packed/prohori-$NAME.zip" Prohori) ;;
-            macos*) ditto -c -k --keepParent dist/Prohori.app "packed/prohori-$NAME.zip" ;;
-            linux*) tar -C dist -czf "packed/prohori-$NAME.tar.gz" Prohori ;;
-          esac
-          ls -l packed
+          version=$(PYTHONPATH=src uv run --no-sync python -c "from prohori.version import __version__; print(__version__)")
+          bash packaging/pack.sh "$NAME" "$version"
+      - name: Install it as a user does, start it and remove it
+        shell: bash
+        run: uv run --no-project --no-build --python 3.13 scripts/try_installer.py packed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prohori-${{ matrix.name }}

@@ -1,7 +1,50 @@
 # The desktop app
 
-Prohori in a window of its own, for people who do not want a terminal. It is in the making for v2.0.0: today it starts
-from a clone, and installers come next.
+Prohori in a window of its own, for people who do not want a terminal. It is in the making for v2.0.0. The installers below
+come with that release; today it starts from a clone.
+
+## Install it (with v2.0.0)
+
+### Windows 10 and 11
+
+1. On the [releases page](https://github.com/UtshaBasak/Prohori/releases) click `prohori-setup-windows-x64.exe`.
+2. Open the downloaded file. Windows says "Windows protected your PC". Click **More info**, then **Run anyway**.
+3. Read the licence, click **I accept the agreement**, **Next** and **Install**. No administrator is needed.
+4. Prohori opens. Later you find it in the Start menu under **Prohori**.
+
+To remove it: Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. It asks whether to remove your
+settings too. Your reports stay.
+
+### Mac
+
+1. Download `prohori-macos-arm64.dmg` (M1 and newer) or `prohori-macos-x64.dmg` (Intel) and open it.
+2. Drag Prohori onto the folder Applications.
+3. Open it from there. The Mac says that it cannot check the app. Close that message, open System Settings, Privacy &
+   Security, scroll down and click **Open Anyway**.
+
+To remove it, drag it from Applications to the Bin.
+
+### Linux
+
+1. Download `prohori-linux-x64.AppImage`.
+2. Allow it to run: `chmod +x prohori-linux-x64.AppImage`, or tick "Executable" in the file's properties.
+3. Open it. The pages come up in your browser. With words behind it, it is the command line:
+   `./prohori-linux-x64.AppImage demo`.
+
+### Why does my computer warn me?
+
+The warning says that nobody paid for a certificate, not that something is wrong with the file. Such certificates cost
+money every year, and Prohori is free. You can check that the file is the one that was built here:
+
+- With GitHub's own tool: `gh attestation verify FILE --owner UtshaBasak`.
+- Or compare its SHA-256 sum with the one on the releases page. In PowerShell:
+  `Get-FileHash .\prohori-setup-windows-x64.exe`.
+
+If neither fits, do not open it, and [tell us](https://github.com/UtshaBasak/Prohori/security/policy).
+
+There is also a portable archive for Windows and Linux: unpack it anywhere and start `prohori-desktop`.
+
+## Start it from a clone
 
 ```bash
 uv sync --extra app

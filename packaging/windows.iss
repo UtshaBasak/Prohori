@@ -1,0 +1,108 @@
+; SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+; Copyright (c) 2026 Utsha Basak
+;
+; The installer for Windows (Inno Setup 6), made by .github/workflows/app.yml:
+;     ISCC /DVersion=1.2.3 packaging\windows.iss
+; For one user, without administrator rights. The background service is not part of it.
+
+#ifndef Version
+  #error "say which version: /DVersion=1.2.3"
+#endif
+
+[Setup]
+AppId={{6E0B3C0F-6B0C-4C0E-9B57-0C7C3E1D9A42}
+AppName=Prohori
+AppVersion={#Version}
+AppPublisher=Utsha Basak
+AppPublisherURL=https://github.com/UtshaBasak/Prohori
+AppSupportURL=https://github.com/UtshaBasak/Prohori/issues
+VersionInfoVersion={#Version}
+DefaultDirName={localappdata}\Programs\Prohori
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0.17763
+LicenseFile=..\LICENSE
+SetupIconFile=icons\prohori.ico
+UninstallDisplayIcon={app}\prohori-desktop.exe
+UninstallDisplayName=Prohori
+OutputDir=..\packed
+OutputBaseFilename=prohori-setup-windows-x64
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ChangesEnvironment=yes
+CloseApplications=yes
+
+[Tasks]
+Name: desktop; Description: "Put an icon on the desktop"; Flags: unchecked
+Name: terminal; Description: "For the terminal: let me start ""prohori"" from any folder"; Flags: unchecked
+
+[InstallDelete]
+; An update must not leave libraries of the version before.
+Type: filesandordirs; Name: "{app}\_internal"
+
+[Files]
+Source: "..\dist\Prohori\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[Icons]
+Name: "{userprograms}\Prohori"; Filename: "{app}\prohori-desktop.exe"
+Name: "{userdesktop}\Prohori"; Filename: "{app}\prohori-desktop.exe"; Tasks: desktop
+
+[Run]
+Filename: "{app}\prohori-desktop.exe"; Description: "Open Prohori"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  Settings = 'Environment';
+
+{ The user's PATH without our folder. }
+function Without(Path, Folder: String): String;
+begin
+  Result := ';' + Path + ';';
+  StringChangeEx(Result, ';' + Folder + ';', ';', True);
+  while (Length(Result) > 0) and (Result[1] = ';') do
+    Delete(Result, 1, 1);
+  while (Length(Result) > 0) and (Result[Length(Result)] = ';') do
+    Delete(Result, Length(Result), 1);
+end;
+
+procedure ChangePath(Add: Boolean);
+var
+  Before, After: String;
+begin
+  if not RegQueryStringValue(HKCU, Settings, 'Path', Before) then
+    Before := '';
+  After := Without(Before, ExpandConstant('{app}'));
+  if Add then
+  begin
+    if After <> '' then
+      After := After + ';';
+    After := After + ExpandConstant('{app}');
+  end;
+  if After <> Before then
+    RegWriteExpandStringValue(HKCU, Settings, 'Path', After);
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+begin
+  if (Step = ssPostInstall) and WizardIsTaskSelected('terminal') then
+    ChangePath(True);
+end;
+
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Own: String;
+begin
+  if Step <> usPostUninstall then
+    exit;
+  ChangePath(False);
+  Own := ExpandConstant('{localappdata}\prohori');
+  if DirExists(Own) and not UninstallSilent then
+    if MsgBox('Remove Prohori''s settings and your progress in the labs as well?' + #13#10 + #13#10
+      + 'Your reports in the folder "Prohori reports" stay in either case.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      DelTree(Own, True, True, True);
+end;

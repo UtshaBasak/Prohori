@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+# Copyright (c) 2026 Utsha Basak
+"""Install Prohori from its installer as a user would, start it, remove it, and look what is left.
+
+It changes the computer it runs on, so it runs on GitHub's throw-away machines only.
+
+    python scripts/try_installer.py packed
+"""
+
+import argparse
+import importlib
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+
+def call(*words: str | Path, codes: tuple[int, ...] = (0,)) -> str:
+    done = subprocess.run(  # noqa: S603 - the installer and the programs under test
+        [str(w) for w in words], capture_output=True, text=True, timeout=300, check=False
+    )
+    print(f"[{done.returncode}] {Path(str(words[0])).name} {' '.join(str(w) for w in words[1:])}")
+    if done.returncode not in codes:
+        raise SystemExit(f"it ended with {done.returncode}: {(done.stdout + done.stderr)[-1500:]}")
+    return done.stdout
+
+
+def check(true: bool, what: str) -> None:
+    if not true:
+        raise SystemExit(f"not so: {what}")
+
+
+def try_programs(app: Path, cli: Path) -> None:
+    check(
+        "the pages answer" in call(app, "--self-test"),
+        '"the pages answer" in call(app, "--self-test")',
+    )
+    check(
+        call(cli, "--version").startswith("prohori "),
+        'call(cli, "--version").startswith("prohori ")',
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        call(cli, "demo", "--out", Path(folder) / "demo")
+
+
+def one(folder: Path, pattern: str) -> Path:
+    (found,) = folder.glob(pattern)
+    return found.absolute()
+
+
+def gone(path: Path) -> None:
+    """The remover of Windows ends a moment before its last file."""
+    for _ in range(60):
+        if not path.exists():
+            return
+        time.sleep(1)
+    raise SystemExit(f"still there: {path}")
+
+
+def user_path() -> str:
+    winreg: Any = importlib.import_module("winreg")  # Windows only
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+        try:
+            return str(winreg.QueryValueEx(key, "Path")[0])
+        except FileNotFoundError:
+            return ""
+
+
+def windows(packed: Path) -> None:
+    setup = one(packed, "prohori-setup-*.exe")
+    place = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Prohori"
+    menu = Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/Prohori.lnk")
+    reports = Path.home() / "Documents" / "Prohori reports" / "kept.txt"
+    reports.parent.mkdir(parents=True, exist_ok=True)
+    reports.write_text("mine", encoding="utf-8")
+    before = user_path()
+    for tasks in ("terminal", "terminal,desktop"):  # the second time over the first: an update
+        call(setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/TASKS={tasks}")
+        check(menu.is_file(), "menu.is_file()")
+        check(
+            user_path().split(";").count(str(place)) == 1,
+            'user_path().split(";").count(str(place)) == 1',
+        )
+        try_programs(place / "prohori-desktop.exe", place / "prohori.exe")
+    call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
+    gone(place)
+    gone(menu)
+    check(user_path() == before.strip(";"), 'user_path() == before.strip(";")')
+    check(
+        reports.read_text(encoding="utf-8") == "mine",
+        'reports.read_text(encoding="utf-8") == "mine"',
+    )
+
+
+def macos(packed: Path) -> None:
+    image, app = one(packed, "prohori-*.dmg"), Path("/Applications/Prohori.app")
+    with tempfile.TemporaryDirectory() as mount:
+        call("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", mount, image)
+        call("cp", "-R", Path(mount) / "Prohori.app", app)
+        call("hdiutil", "detach", "-quiet", mount)
+    inside = app / "Contents" / "MacOS"
+    call("codesign", "--verify", "--deep", app)
+    try_programs(inside / "prohori-desktop", inside / "prohori")
+    shutil.rmtree(app)
+
+
+def linux(packed: Path) -> None:
+    image = one(packed, "prohori-*.AppImage")
+    image.chmod(0o755)
+    os.environ["APPIMAGE_EXTRACT_AND_RUN"] = "1"  # the machine may have no FUSE
+    check(
+        "the pages answer" in call(image, "--app", "--self-test"),
+        '"the pages answer" in call(image, "--app", "--self-test")',
+    )
+    check(
+        call(image, "--version").startswith("prohori "),
+        'call(image, "--version").startswith("prohori ")',
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("packed", type=Path)
+    args = parser.parse_args(argv)
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print("this installs and removes programs; it runs on GitHub only", file=sys.stderr)
+        return 2
+    kinds: dict[str, Callable[[Path], None]] = {
+        "Windows": windows,
+        "Darwin": macos,
+        "Linux": linux,
+    }
+    kinds[platform.system()](args.packed)
+    print("installed, started and removed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
