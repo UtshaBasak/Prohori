@@ -26,6 +26,7 @@ from prohori.desktop.services import Services
 from prohori.desktop.updates import FILE_NAME as APP_FILE
 from prohori.desktop.updates import Updates
 from prohori.enrich import EnrichSettings, build_enricher
+from prohori.intel.store import IntelStore
 from prohori.learn.progress import FILE_NAME as LEARN_FILE
 from prohori.learn.progress import Progress
 from prohori.ownfolder import config_folder
@@ -55,7 +56,10 @@ class Backstage:
         self.access = Access(self.listener.getsockname()[1])
         # No .env of whatever folder the app was started in: lookups stay offline here.
         settings = EnrichSettings.load(env_file=None)
-        self.lookups = Lookups(lambda: build_enricher(settings, offline=True))
+        self.lookups = Lookups(
+            lambda: build_enricher(settings, offline=True),
+            lists=IntelStore(settings.intel_directory),
+        )
         self.app: Guarded = build_app(
             FolderSource(desk.checks.folder),
             self.access,

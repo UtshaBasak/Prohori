@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+   Copyright (c) 2026 Utsha Basak */
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#fff, #16191d);
+  --text: light-dark(#1c2024, #edeef0);
+  --soft: light-dark(#5b6370, #b0b4ba);
+  --line: light-dark(#8b8d98, #696e77);
+  --main: light-dark(#0b57d0, #a8c7fa);
+  --on: light-dark(#fff, #062e6f);
+  --bad: light-dark(#b42318, #ff9592);
+  --odd: light-dark(#8a4b00, #ffca16);
+  --good: light-dark(#18794e, #3dd68c);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--back); color: var(--text); font: 100%/1.5 system-ui, sans-serif; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+.card { width: 25rem; max-width: 100%; }
+h1 { font-size: 1.25rem; margin: 0 0 .75rem; }
+h2 { font-size: 1.1rem; margin: 1.25rem 0 .5rem; }
+h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
+p { margin: .5rem 0; overflow-wrap: anywhere; }
+a { color: var(--main); }
+label { display: block; font-weight: 600; }
+.row { display: flex; gap: .5rem; margin-top: .25rem; }
+input { flex: 1; min-width: 0; font: inherit; padding: .5rem; color: inherit; background: var(--back); border: 1px solid var(--line); border-radius: .4rem; }
+button { font: inherit; padding: .5rem .9rem; color: var(--on); background: var(--main); border: 1px solid var(--main); border-radius: .4rem; cursor: pointer; }
+button.quiet { color: var(--main); background: transparent; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+code { padding: .15rem .4rem; border: 1px solid var(--line); border-radius: .3rem; }
+.sign { display: inline-block; min-width: 1.5rem; }
+.verdict.bad { color: var(--bad); }
+.verdict.odd, .verdict.unclear { color: var(--odd); }
+.verdict.fine, .verdict.own { color: var(--good); }
+.about, .muted { color: var(--soft); }

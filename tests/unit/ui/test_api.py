@@ -197,6 +197,52 @@ class Outside(Provider):
         return {"country_code": "US"}
 
 
+LINK = "/api/v1/link"
+
+
+def test_what_is_odd_about_a_link(let_in: LetIn, tokens: TokenFile) -> None:
+    browser = let_in(EmptySource())
+    token = tokens.connect(CHROME)
+    headers = bearer(token, CHROME)
+    found = browser.ask("POST", LINK, headers=headers, json={"url": "https://paypa1.com/login"})
+    assert found.status_code == 200
+    assert found.json()["host"] == "paypa1.com"
+    assert found.json()["serious"] is True
+    assert "paypal.com" in found.json()["findings"][0]["reason"]
+    assert found.headers["access-control-allow-origin"] == CHROME
+    fine = browser.ask("POST", LINK, headers=headers, json={"url": "https://example.com"}).json()
+    assert (fine["serious"], fine["findings"]) == (False, [])
+    before = browser.ask("OPTIONS", LINK, headers={"Origin": CHROME})
+    assert before.headers["access-control-allow-methods"] == "POST"
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        (b"{}", 400),
+        (b'{"url": 7}', 400),
+        (b"[", 400),
+        (json.dumps({"url": ""}).encode(), 400),
+        (json.dumps({"url": "https://x.example/" + "a" * 20_000}).encode(), 400),
+        (b'"' + b"a" * 70_000 + b'"', 413),
+    ],
+)
+def test_what_is_no_link(let_in: LetIn, tokens: TokenFile, body: bytes, status: int) -> None:
+    headers = {**bearer(tokens.connect("")), "Content-Type": "application/json"}
+    assert (
+        let_in(EmptySource()).ask("POST", LINK, headers=headers, content=body).status_code == status
+    )
+
+
+def test_no_link_without_a_token(let_in: LetIn, tokens: TokenFile, make_app: MakeApp) -> None:
+    browser, good = let_in(EmptySource()), tokens.connect(CHROME)
+    for headers in ({}, bearer("x"), bearer(good, SITE), bearer(good, OTHER)):
+        answer = browser.ask("POST", LINK, headers=headers, json={"url": "https://example.com"})
+        assert answer.status_code == 401
+        assert cors(answer) == []
+    assert browser.ask("OPTIONS", LINK, headers={"Origin": SITE}).status_code == 403
+
+
 def test_a_private_address_is_never_looked_up_online(make_app: MakeApp, tokens: TokenFile) -> None:
     asked: list[str] = []
     lookups = Lookups(lambda: Enricher([Outside(asked)]), online=True)

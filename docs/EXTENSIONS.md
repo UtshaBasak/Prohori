@@ -1,9 +1,47 @@
-# Prohori in your editor
+# Prohori in your browser and your editor
 
-Prohori can sit where you read logs already. The extension for VS Code is in the making for v2.0.0 and comes with that
-release; [a workflow](../.github/workflows/extensions.yml) builds it today.
+Prohori can sit where you read already: in the browser, and in VS Code. Both extensions are in the making for v2.0.0 and
+come with that release; [a workflow](../.github/workflows/extensions.yml) builds them today.
 
-An extension for browsers follows.
+## Browsers
+
+Mark an address or a link on any page, click it with the right mouse button, choose **Check with Prohori**, and read
+whether it is dangerous and what to do.
+
+### Chrome, Edge and Brave (with v2.0.0)
+
+1. On the [releases page](https://github.com/UtshaBasak/Prohori/releases) click `prohori-chrome.zip` and unpack it: in the
+   Explorer, click it with the right mouse button, **Extract All**. Keep that folder; the browser reads it at every start.
+2. Type `chrome://extensions` into the address bar (`edge://extensions` in Edge) and press Enter.
+3. Switch on **Developer mode**.
+4. Click **Load unpacked** and choose the unpacked folder.
+5. Prohori's first page opens. It leads you through the connection.
+
+The browser reminds you now and then that developer mode is on. That is so for every extension that does not come from
+its shop.
+
+### Firefox
+
+Firefox takes only extensions that Mozilla has signed. The signed file comes with v2.0.0.
+
+### Connect it
+
+1. Open the [Prohori app](APP.md), or run `prohori ui` in a terminal.
+2. The extension's first page notices it. Click **Open that page** there, or open **Connect** in Prohori.
+3. Click **Show a code** and type the six digits into the extension.
+
+That is needed once. To end it, click **End the connection** on the same page, or run `prohori ui --forget-browsers`.
+
+### What it may do
+
+| Permission | What for |
+| ---------- | -------- |
+| The page you are on, when you click (`activeTab`) | To read what you marked, and nothing else |
+| An entry in the right-click menu (`contextMenus`) | **Check with Prohori** |
+| Keeping something (`storage`) | The proof that this browser is connected |
+| Talking to `127.0.0.1` | Your own computer, where Prohori runs. No other address is ever asked |
+
+It does not see your pages, your history or your passwords. A link is not opened to check it.
 
 ## VS Code
 
@@ -51,3 +89,4 @@ are never sent.
   is marked.
 - "Nothing suspicious" is no proof that nothing happened.
 - In English only for now.
+- The browser extension asks at the usual port 8737. If another program has it, the extension does not find Prohori.

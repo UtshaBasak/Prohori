@@ -12,7 +12,7 @@ EXTENSIONS = ROOT / "extensions"
 
 
 def test_they_are_of_the_same_version_and_licence() -> None:
-    for name in ("vscode",):
+    for name in ("vscode", "browser"):
         folder = EXTENSIONS / name
         manifest = json.loads((folder / "package.json").read_text(encoding="utf-8"))
         assert manifest["version"] == __version__

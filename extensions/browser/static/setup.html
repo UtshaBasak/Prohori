@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Prohori</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="setup.js"></script>
+</head>
+<body>
+<main>
+<h1 data-text="setup"></h1>
+<p data-text="setup.what"></p>
+<p data-text="setup.where"></p>
+<p data-text="setup.read"></p>
+<h2><span id="sign" class="sign" aria-hidden="true">…</span><span data-text="step.run"></span></h2>
+<div id="running" role="status"></div>
+<section id="connect" hidden>
+<h2 data-text="step.code"></h2>
+<p><span data-text="step.where"></span> <button type="button" id="open" class="quiet" data-text="step.open"></button></p>
+<form id="form">
+<label for="code" data-text="code"></label>
+<div class="row"><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9"><button type="submit" data-text="connect"></button></div>
+</form>
+</section>
+<p id="said" role="alert"></p>
+</main>
+</body>
+</html>

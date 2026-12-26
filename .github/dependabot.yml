@@ -19,7 +19,7 @@ updates:
 
   # The extensions for editors and browsers.
   - package-ecosystem: npm
-    directories: [/extensions/vscode]
+    directories: [/extensions/vscode, /extensions/browser]
     schedule:
       interval: weekly
     ignore:

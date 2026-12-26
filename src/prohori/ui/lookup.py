@@ -12,7 +12,9 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from prohori.endpoint.content import links
 from prohori.enrich import Enricher, EnrichmentReport
+from prohori.intel.store import IntelStore
 
 RENEW_AFTER = 15 * 60.0
 #: How long a lookup waits for those before it.
@@ -29,6 +31,8 @@ class Lookups:
     online: bool = False
     clock: Callable[[], float] = time.monotonic
     patience: float = PATIENCE
+    #: The blocklists on this PC, for links.
+    lists: IntelStore | None = None
     _enricher: Enricher | None = None
     _made: float = 0.0
     _lock: threading.Lock = field(default_factory=threading.Lock)
@@ -50,6 +54,14 @@ class Lookups:
             return self._enricher.enrich_ip(address)
         finally:
             self._lock.release()
+
+    def look_at(self, link: str) -> links.Report:
+        """What is odd about a link. It is not opened, and nobody is asked about it.
+
+        Raises:
+            links.LinkError: if it is no address of a page.
+        """
+        return links.check(link, self.lists)
 
     def _close(self) -> None:
         if self._enricher is not None:

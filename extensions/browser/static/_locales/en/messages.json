@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Prohori: check addresses and links" },
+  "description": { "message": "Is this address or link dangerous, and what should I do? Asks the program Prohori on your own computer, and nobody else." },
+  "menu": { "message": "Check with Prohori" }
+}
