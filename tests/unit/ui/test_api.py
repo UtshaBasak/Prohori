@@ -208,7 +208,8 @@ def test_what_is_odd_about_a_link(let_in: LetIn, tokens: TokenFile) -> None:
     assert found.status_code == 200
     assert found.json()["host"] == "paypa1.com"
     assert found.json()["serious"] is True
-    assert "paypal.com" in found.json()["findings"][0]["reason"]
+    reason = "the name looks the same as paypal.com and is not it"
+    assert found.json()["findings"][0]["reason"] == reason
     assert found.headers["access-control-allow-origin"] == CHROME
     fine = browser.ask("POST", LINK, headers=headers, json={"url": "https://example.com"}).json()
     assert (fine["serious"], fine["findings"]) == (False, [])
