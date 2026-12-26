@@ -401,6 +401,30 @@ def test_a_window_that_does_not_close_ends_the_test_of_a_build(
     assert "no window, but did not close" in capsys.readouterr().out
 
 
+def test_a_thread_that_still_waits_does_not_keep_the_program(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ended: list[int] = []
+    free = threading.Event()
+    window = Mock(destroy=lambda: free.wait(10))
+    monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace(windows=[window]))
+    monkeypatch.setattr(app, "CLOSE_SECONDS", 0.5)
+    monkeypatch.setattr(os, "_exit", ended.append)
+
+    def show(link: str, then: Callable[[], None]) -> bool:
+        with httpx.Client(follow_redirects=True) as client:
+            client.get(link)
+            client.get(httpx.URL(link).join("/static/ui.css"))
+        threading.Thread(target=then, daemon=True).start()
+        return True
+
+    monkeypatch.setattr(app, "show_window", show)
+    app.main(["--window-test"])
+    free.set()
+    assert ended[0] == 0
+    assert "the window shows" in capsys.readouterr().out
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
 def test_a_linux_without_a_screen_gets_no_window(monkeypatch: pytest.MonkeyPatch) -> None:
     assert app.has_web_view()
