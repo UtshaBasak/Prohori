@@ -2,8 +2,9 @@
     Copyright (c) 2026 Utsha Basak -#}
 {% extends "base.html" %}
 {% block extrahead %}
-{#- The theme brings small scripts inside its pages; nothing may come from or go to elsewhere. -#}
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+{#- Nothing may come from or go to elsewhere. The theme brings small scripts and styles inside its pages: scripts/build_site.py
+    puts the hash of each in the place of the words in capitals, so that no other one runs. -#}
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' INLINE-SCRIPTS; style-src 'self' INLINE-STYLES; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 {% endblock %}
 {% block content %}

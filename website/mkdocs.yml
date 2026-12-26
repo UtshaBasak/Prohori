@@ -34,6 +34,7 @@ theme:
 extra:
   generator: false
 extra_css: [assets/site.css]
+extra_javascript: [assets/tables.js]
 plugins:
   - search
   - mkdocstrings:
