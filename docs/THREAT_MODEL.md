@@ -213,6 +213,8 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | A website reads them through your browser | The cookie is `SameSite=Strict` and `HttpOnly`, no other origin is allowed, and a request under a name that is not this PC's is refused, which stops a website that points its own name at 127.0.0.1 |
 | A log entry becomes part of the page | Everything is cleaned and escaped; the policy allows no script at all, no frame, and no style or picture but Prohori's own |
 | The pages change something | Two addresses take something in, and all they make is a code and a token for reading; every other answers reading only, the DuckDB file is opened read-only, and a test walks through them |
+| The pages are a way to steer the service | They can send five commands that only answer; everything else is refused before it is sent (`ui/pc.py`). Whoever is not the installed service is asked nothing |
+| Another computer sees what happens on this PC | Those pages answer requests from the PC itself only, also with `--host` |
 | A prepared DuckDB file reads other files | Access to files and extensions is switched off before it is opened (`ui/data.py`) |
 | Another program takes the port first | On Windows the port is taken for Prohori alone; if it is taken already, the command says so and stops |
 

@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori ui`: your incidents in the browser** (ADR-0191, [docs/UI.md](docs/UI.md)). A list you can search, every incident with what happened, how sure Prohori is and what to do now in
   everyday words before the full report, the alerts, and the built-in rules. It reads a folder of `triage` or `demo` or the DuckDB file of the pipeline, on this PC only, and can change nothing. Needs the new
   `ui` extra.
+- **This PC, in the same pages:** whether Prohori watches it, what waits for your answer, each story with all it reached, every action with the command that takes it back, the last checkup, and whether the audit log is whole.
+  The pages only ask the service; other computers never see them.
 - **A lookup API for programs on the same PC** (ADR-0192, [docs/UI.md](docs/UI.md#the-lookup-api)), made for the browser extension and the desktop app of 2.0.0: what is known about an address, and the incidents it is
   part of. It needs a token; a browser gets one by typing six digits from the page **Connect**. Offline unless started with `prohori ui --online`; websites and other computers get no answer.
 

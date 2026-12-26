@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""``prohori ui``: read incidents, alerts and rules in the browser (step 97, ADR-0191)."""
+"""``prohori ui``: read incidents, alerts, rules and this PC in the browser (step 97, ADR-0191)."""
 
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from prohori.cli import service as service_cli
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.pipeline import DEFAULT_STATE
 from prohori.parsers import sanitize
@@ -61,7 +62,8 @@ def ui_command(
         ),
     ] = False,
 ) -> None:
-    """Read incidents, alerts and rules in your browser. Nothing can be changed there.
+    """Read incidents, alerts, rules and what happens on this PC in your browser. Nothing can be
+    changed there.
 
     The pages answer on this PC only, and only to a browser that has the printed link. They
     are there until you press Ctrl+C. Needs the ui extra.
@@ -72,6 +74,7 @@ def ui_command(
     from prohori.ui.data import SourceError, open_source, usual_source
     from prohori.ui.lookup import Lookups
     from prohori.ui.pages import build_app
+    from prohori.ui.pc import ThisPc
     from prohori.ui.tokens import FILE_NAME, TokenError, TokenFile, config_folder
 
     tokens = TokenFile(config_folder() / FILE_NAME)
@@ -101,7 +104,8 @@ def ui_command(
         raise typer.BadParameter(sanitize(str(error)), param_hint="--port") from None
     names, any_address = names_for(host, [server.own_name()])
     access = Access(listener.getsockname()[1], names, any_address)
-    app = build_app(data, access, lookups, tokens)
+    pc = ThisPc(service_cli.connect_service, service_cli.data_dir() / "audit")
+    app = build_app(data, access, lookups, tokens, pc)
     address = server.address_of(listener, host)
     if not is_loopback(host):
         typer.echo(

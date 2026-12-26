@@ -36,6 +36,22 @@ nothing to show, the pages say what to do first. The options are in [CLI.md](CLI
 
 ![An incident, beginning with what happened, how sure Prohori is and what to do now](images/ui-incident.png)
 
+**This PC** shows what the [Prohori service](ENDPOINT.md) sees and does, if it runs (from PyPI this needs the extra
+`endpoint` too):
+
+| Page | What it is for |
+| ------ | ---------------- |
+| Protection | Whether Prohori watches this PC, what waits for your answer, what is wrong, and what it cannot see |
+| What happened | Alerts that belong together as one story, in everyday words, with the programs, files, settings and connections it reached |
+| What Prohori did | Every action, whether it is still in effect, and the command that takes it back |
+| Checkup | Which protections of the PC are on, the last time the service looked, and what to do about the others |
+| Audit log | Checks now whether anything in Prohori's own log was changed or removed |
+
+![One story of this PC, on a made-up machine](images/ui-story.png)
+
+Answering, undoing and fixing are not done here: the pages name the command for it. They ask the service five
+questions and can send it nothing else.
+
 - The everyday words are put together from the incident. No language model writes them.
 - A severity is always a colour, a sign and a word. The pages work with a keyboard, a screen reader and without
   scripts, and follow the light or dark style of your system.
@@ -48,7 +64,7 @@ nothing to show, the pages say what to do first. The options are in [CLI.md](CLI
 - **Only a browser that opened the link.** The link holds a key, made anew at every start. Other people with an
   account on the PC, and websites you visit, get nothing.
 - **Only this PC,** unless you use `--host`. Then the pages go through your network unencrypted: do that only in a
-  network you trust.
+  network you trust. The pages about this PC are never shown to another computer.
 - **Only while the command runs.** Ctrl+C ends it.
 
 The link is as good as the pages: do not send it to anybody. A browser keeps it in its history, where it is worth
@@ -96,6 +112,8 @@ Your token and the hashes of the others are in `ui.json` in Prohori's settings f
 
 ## Limits
 
+- The audit log's signatures are not checked: their key is for administrators only. `prohori audit verify`, run as
+  administrator, checks them.
 - One source at a time; there are no accounts and no comments.
 - While a pipeline writes to the DuckDB file, the pages may say that it is in use. Load them again a moment later.
 - Rules of your own are listed with their alerts, but have no page.

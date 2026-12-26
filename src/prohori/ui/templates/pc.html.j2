@@ -1,0 +1,38 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}This PC{% endblock %}
+{% block content %}
+<h1>This PC</h1>
+{{ parts.pc_menu(here) }}
+<p class="lead">Whether Prohori watches this PC, and what needs your attention.</p>
+<p class="state"><span class="badge sev-low"><span aria-hidden="true">✓</span> On</span> Prohori has been watching this PC since {{ since }}. {{ mode }}{% if level %} The level is <strong>{{ level }}</strong>.{% endif %}</p>
+<h2>What needs your attention</h2>
+{% if waiting %}
+<p>Prohori asks you:</p>
+<ul>
+{% for ask in waiting %}
+<li>May it {{ ask.wants }}? <code>{{ ask.target }}</code><br>{{ ask.title }}. The question ends {{ ask.until }}.<br>Yes: <code>prohori respond approve {{ ask.id }}</code>, no: <code>prohori respond decline {{ ask.id }}</code></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if problems %}
+<ul>
+{% for line in problems %}
+<li>{{ parts.commands(line) }}</li>
+{% endfor %}
+</ul>
+{% elif not waiting %}
+<p>Nothing.</p>
+{% endif %}
+<p>{{ in_effect }} {{ "action" if in_effect == 1 else "actions" }} of Prohori {{ "is" if in_effect == 1 else "are" }} in effect: <a href="/pc/actions">what Prohori did</a>.</p>
+{% if blind %}
+<h2>What Prohori cannot see</h2>
+<ul>
+{% for line in blind %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

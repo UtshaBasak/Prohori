@@ -1,0 +1,20 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}This PC{% endblock %}
+{% block content %}
+<h1>This PC</h1>
+{{ parts.pc_menu(here) }}
+<p class="lead">Whether Prohori watches this PC, and what it saw and did.</p>
+{% if text %}
+<p class="note">{{ text }}</p>
+{% else %}
+<p class="note"><strong>Prohori is not watching this PC.</strong> Its service does not run, so there is nothing to show here. Your incidents from log files are not affected.</p>
+<ol>
+<li>See whether it is installed: <code>prohori service status</code>.</li>
+<li>If it is, start it: <code>prohori service start</code>. If not: <code>prohori service install --help</code>.</li>
+<li>To check this PC once without it: <code>prohori checkup</code>.</li>
+</ol>
+{% endif %}
+{% endblock %}

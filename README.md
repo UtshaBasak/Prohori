@@ -377,7 +377,7 @@ What it cannot do yet, and how to take everything back without Prohori: [Linux](
 | --------- | -------------- | ------ |
 | `prohori demo` | Simulate attacks, triage them and show the results; no configuration, offline | [CLI.md](docs/CLI.md#prohori-demo) |
 | `prohori triage FILE` | Log in, incidents and a report per incident out (`--format`, `--redact`, `--online`) | [CLI.md](docs/CLI.md#prohori-triage) |
-| `prohori ui [SOURCE]` | Read incidents, alerts and rules in your browser, on this PC only and for reading only (`ui` extra; in the next release) | [UI.md](docs/UI.md) |
+| `prohori ui [SOURCE]` | Read incidents, alerts, rules, and what the service saw and did on this PC in your browser; on this PC only and for reading only (`ui` extra; in the next release) | [UI.md](docs/UI.md) |
 | `prohori parse FILE` | Parse and normalise a log; table or JSON Lines | [PARSERS.md](docs/PARSERS.md) |
 | `prohori detect FILE` | Run the 158 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |

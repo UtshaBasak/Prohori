@@ -70,6 +70,11 @@ def is_address(name: str) -> bool:
     return True
 
 
+def on_this_pc(request: Request) -> bool:
+    """Whether the request comes from this PC itself, whatever address the server is bound to."""
+    return request.client is not None and is_loopback(request.client.host)
+
+
 def is_loopback(name: str) -> bool:
     return name == "localhost" or (is_address(name) and ipaddress.ip_address(name).is_loopback)
 

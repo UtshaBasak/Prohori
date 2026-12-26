@@ -29,6 +29,8 @@ PATHS = (
     "/rules",
     "/rules/PRH-AUTH-001",
     "/connect",
+    "/pc",
+    "/pc/audit",
     "/no",
 )
 

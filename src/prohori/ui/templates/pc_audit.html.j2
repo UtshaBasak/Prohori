@@ -1,0 +1,26 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+{{ parts.pc_menu(here) }}
+<p class="lead">Prohori writes down everything it sees and does. This page checks now whether anything in it was changed or removed.</p>
+{% if not found %}
+<p class="note">There is no audit log on this PC that you may read. It is made when the service is installed.</p>
+{% elif found.ok %}
+<p><span class="badge sev-low"><span aria-hidden="true">✓</span> Whole</span> {{ "{:,}".format(found.records) }} records in {{ found.files }} {{ "file" if found.files == 1 else "files" }} follow each other without a break.</p>
+<p>The signatures were not checked: only an administrator may read their key. For that, run <code>prohori audit verify</code> as administrator.</p>
+{% else %}
+<p><span class="badge sev-critical"><span aria-hidden="true">■</span> Broken</span> {{ found.problem }}</p>
+<p>Somebody may have changed the log{% if found.last_good is not none %} after record {{ found.last_good }}{% endif %}. Do not trust what comes after it. <code>prohori help-me</code> leads you through what to do.</p>
+{% endif %}
+{% if found and found.warnings %}
+<ul>
+{% for line in found.warnings %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

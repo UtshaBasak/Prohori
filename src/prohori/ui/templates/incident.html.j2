@@ -13,23 +13,7 @@
 <span>Incident <code>{{ id }}</code></span>
 <span>Status: {{ status }}</span>
 </div>
-<div class="told">
-<h2>What happened</h2>
-{% for line in told.what %}
-<p>{{ line }}</p>
-{% endfor %}
-<h2>How sure are we</h2>
-<p>{{ told.sure }}</p>
-<h2>What to do now</h2>
-<ol>
-{% for line in told.now %}
-<li>{{ line }}</li>
-{% endfor %}
-</ol>
-{% if told.more_actions %}
-<p class="muted">{{ told.more_actions }} more under "Recommended actions" below.</p>
-{% endif %}
-</div>
+{{ parts.told_box(told) }}
 <p>Keep it as a file:
 {% for format in formats %}
 <a href="/incidents/{{ id | urlencode }}/report.{{ format }}" download>{{ format | upper }}</a>{% if not loop.last %}, {% endif %}

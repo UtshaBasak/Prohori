@@ -7,7 +7,6 @@ token. A token by a code belongs to the origin that sent the code; no website ev
 no answer allows one to read it.
 """
 
-import ipaddress
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,6 +19,7 @@ from prohori.enrich import parse_ip
 from prohori.enrich.addresses import canonical
 from prohori.reports import clean
 from prohori.schema import Incident
+from prohori.ui.access import on_this_pc
 from prohori.ui.data import Source, SourceError
 from prohori.ui.lookup import BusyError, Lookups
 from prohori.ui.plain import MARKS, tell
@@ -39,13 +39,6 @@ def _refused(status: int, text: str) -> Response:
 def _bearer(request: Request) -> str:
     kind, _, token = request.headers.get("authorization", "").partition(" ")
     return token.strip() if kind.lower() == "bearer" else ""
-
-
-def _on_this_pc(request: Request) -> bool:
-    try:
-        return request.client is not None and ipaddress.ip_address(request.client.host).is_loopback
-    except ValueError:
-        return False
 
 
 def _brief(incident: Incident) -> dict[str, object]:
@@ -77,7 +70,7 @@ class Api:
 
         def checked(request: Request) -> Response:
             origin = request.headers.get("origin", "")
-            if not _on_this_pc(request):
+            if not on_this_pc(request):
                 return _refused(403, "only programs on the same PC may ask")
             try:
                 if not self.tokens.admits(_bearer(request), origin):
@@ -97,7 +90,7 @@ class Api:
             known = pairing or any(b.origin == origin for b in self.tokens.connected())
         except TokenError:
             known = False
-        if not (is_extension(origin) and known and _on_this_pc(request)):
+        if not (is_extension(origin) and known and on_this_pc(request)):
             return _refused(403, "not allowed from there")
         response = Response(status_code=204)
         response.headers["Access-Control-Allow-Methods"] = "POST" if pairing else "GET"
@@ -132,7 +125,7 @@ class Api:
     async def pair(self, request: Request) -> Response:
         """A code for a token. The one address here that changes something: who may ask."""
         origin = request.headers.get("origin", "")
-        if not _on_this_pc(request) or (origin and not is_extension(origin)):
+        if not on_this_pc(request) or (origin and not is_extension(origin)):
             return _refused(403, "not allowed from there")
         kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
         body = b""

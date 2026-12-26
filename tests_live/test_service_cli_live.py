@@ -18,6 +18,7 @@ import winreg
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
@@ -106,6 +107,32 @@ def test_stop_and_start_through_the_prompt() -> None:
     assert "It is installed (stopped)" in stopped.output
     _invoke("start")
     assert installer.query().state == "running"
+
+
+def test_the_pages_in_the_browser_show_the_service(tmp_path: Path) -> None:
+    """``prohori ui`` as a user starts it: it asks the installed service and finds its audit log."""
+    command = [sys.executable, "-m", "prohori", "ui", "--port", "0", "--no-open"]
+    environment = {**os.environ, "PYTHONUNBUFFERED": "1", "LOCALAPPDATA": str(tmp_path)}
+    running = subprocess.Popen(command, stdout=subprocess.PIPE, text=True, env=environment)
+    try:
+        assert running.stdout is not None
+        link = running.stdout.readline().split("link: ")[1].split(" ")[0]
+        with httpx.Client(trust_env=False, timeout=60, follow_redirects=True) as client:
+            client.get(link).raise_for_status()
+            base = link.partition("/open")[0]
+            shown = {
+                name: client.get(f"{base}/pc{name}").raise_for_status().text
+                for name in ("", "/stories", "/actions", "/checkup", "/audit")
+            }
+    finally:
+        running.kill()
+        running.communicate(timeout=30)
+    assert "Prohori has been watching this PC since" in shown[""]
+    assert "Whole" in shown["/audit"]
+    for name, text in shown.items():
+        assert "is not watching this PC" not in text, name
+        assert "does not answer" not in text, name
+        print(f"/pc{name}: {len(text)} characters")
 
 
 def test_the_policy_is_reloaded_through_the_prompt() -> None:

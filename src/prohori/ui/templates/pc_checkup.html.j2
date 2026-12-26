@@ -1,0 +1,36 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% macro check_table(rows, label, advice) %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}">
+<table>
+<thead><tr><th scope="col">Is it on?</th><th scope="col">Protection</th><th scope="col">{{ "What to do" if advice else "Found" }}</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td><span class="badge {{ row.style }}"><span aria-hidden="true">{{ row.sign }}</span> {{ row.word }}</span></td><td><strong>{{ row.title }}</strong><br><span class="muted">{{ row.state if advice else row.area }}</span></td><td>{% if advice %}{{ row.why }}<br>{{ row.advice }}{% else %}{{ row.state }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endmacro %}
+{% block title %}Checkup{% endblock %}
+{% block content %}
+<h1>Checkup</h1>
+{{ parts.pc_menu(here) }}
+<p class="lead">Which protections of this PC are on, as the service last found them.</p>
+{% if time %}
+<p>Looked at {{ time }}{% if system %}: {{ system }}{% endif %}. To look again now, run <code>prohori checkup</code>.</p>
+<h2>What needs attention</h2>
+{% if flagged %}
+<p>The most important first. <code>prohori checkup fix --list</code> shows what Prohori can switch on for you.</p>
+{{ check_table(flagged, "What needs attention", true) }}
+{% else %}
+<p>Nothing.</p>
+{% endif %}
+<h2>Everything else</h2>
+{{ check_table(others, "Everything else", false) }}
+{% else %}
+<p class="empty">The service has not looked yet. It does so a few minutes after its start, and then every day.</p>
+{% endif %}
+{% endblock %}

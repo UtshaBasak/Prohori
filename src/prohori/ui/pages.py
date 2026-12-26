@@ -6,6 +6,7 @@ Whatever comes from a log goes through :func:`prohori.reports.clean` and Jinja's
 """
 
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
@@ -20,14 +21,16 @@ from starlette.routing import Route
 
 from prohori.incidents.runbooks import load_guidance
 from prohori.reports import RedactionNote, ReportFormat, build_view, clean, render_bytes
+from prohori.reports import story as story_report
 from prohori.reports.pdf import MissingPdfExtraError
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
 from prohori.schema import DetectorKind, Incident, Severity
-from prohori.ui.access import API_PATH, Access, Guarded, Refusal, same
+from prohori.ui.access import API_PATH, Access, Guarded, Refusal, on_this_pc, same
 from prohori.ui.api import Api
 from prohori.ui.data import AlertHit, Found, Source, SourceError, Wanted
 from prohori.ui.lookup import Lookups
-from prohori.ui.plain import MARKS, tell
+from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc, tell_story
+from prohori.ui.plain import MARKS, Mark, tell
 from prohori.ui.tokens import Pairing, TokenError, TokenFile
 from prohori.version import __version__
 
@@ -44,6 +47,7 @@ MENU = (
     ("/incidents", "Incidents"),
     ("/alerts", "Alerts"),
     ("/rules", "Rules"),
+    ("/pc", "This PC"),
     ("/connect", "Connect"),
 )
 MEDIA = {
@@ -105,6 +109,20 @@ class Rules:
 
 def _time(value: Any) -> str:  # noqa: ANN401 - a datetime
     return f"{value:%Y-%m-%d %H:%M} UTC"
+
+
+#: What the service leaves out of a story in its list.
+_NO_DETAILS: dict[str, Any] = {
+    "starter": "",
+    "alerts": [],
+    "touched": {kind: {"count": 0, "listed": []} for kind in story_report.KINDS},
+    "actions": [],
+    "proposals": [],
+}
+
+
+def _mark(severity: str) -> Mark:
+    return MARKS[Severity(severity)] if severity in set(Severity) else MARKS[Severity.MEDIUM]
 
 
 def _incident_row(incident: Incident) -> dict[str, Any]:
@@ -181,10 +199,11 @@ def _pager(path: str, wanted: Wanted, page: int, total: int) -> dict[str, Any]:
 class Pages:
     """The pages over one source."""
 
-    def __init__(self, source: Source, access: Access, tokens: TokenFile) -> None:
+    def __init__(self, source: Source, access: Access, tokens: TokenFile, pc: ThisPc) -> None:
         self.source = source
         self.access = access
         self.tokens = tokens
+        self.pc = pc
         self.pairing = Pairing()
         self.rules = Rules()
         self.templates = environment()
@@ -324,6 +343,59 @@ class Pages:
             actions=[clean(a) for a in guidance.actions],
         )
 
+    # ------------------------------------------------------------------ this PC
+
+    def _of_pc(self, page: Callable[[Request], Response]) -> Callable[[Request], Response]:
+        """``page`` for somebody at this PC, and a plain word when there is nothing to ask."""
+
+        def shown(request: Request) -> Response:
+            if not on_this_pc(request):
+                text = "What happens on this PC is shown on this PC only, not to other computers."
+                return self.problem(403, request, text)
+            try:
+                return page(request)
+            except NotRunningError:
+                return self.show("pc_off.html.j2", request, text="")
+            except NotAnsweredError as error:
+                return self.show("pc_off.html.j2", request, text=clean(error))
+
+        return shown
+
+    def pc_status(self, request: Request) -> Response:
+        return self.show("pc.html.j2", request, **self.pc.status())
+
+    def pc_stories(self, request: Request) -> Response:
+        rows = []
+        for story in self.pc.stories():
+            view = story_report.build_view({**_NO_DETAILS, **story}, exported=0)
+            rows.append(
+                {
+                    "id": view["id"],
+                    "program": view["program"],
+                    "mark": _mark(view["severity"]),
+                    "last": f"{clean(story.get('last_alert'), 40)[:16].replace('T', ' ')} UTC",
+                    "alerts": int(story.get("alert_count") or 0),
+                }
+            )
+        return self.show("pc_stories.html.j2", request, rows=rows)
+
+    def pc_story(self, request: Request) -> Response:
+        """One story with everything it reached; account names and secrets are taken out."""
+        story = self.pc.story(request.path_params["id"])
+        view = story_report.build_view(story, exported=time.time())
+        told = tell_story(view, story)
+        mark = _mark(view["severity"])
+        return self.show("pc_story.html.j2", request, told=told, mark=mark, **view)
+
+    def pc_actions(self, request: Request) -> Response:
+        return self.show("pc_actions.html.j2", request, rows=self.pc.actions())
+
+    def pc_checkup(self, request: Request) -> Response:
+        return self.show("pc_checkup.html.j2", request, **self.pc.checkup())
+
+    def pc_audit(self, request: Request) -> Response:
+        return self.show("pc_audit.html.j2", request, found=self.pc.audit())
+
     # ------------------------------------------------------------------ connecting a browser
 
     def connect(self, request: Request) -> Response:
@@ -398,6 +470,12 @@ class Pages:
             "/rules": self.rule_list,
             "/rules/{id}": self.rule,
             "/connect": self.connect,
+            "/pc": self._of_pc(self.pc_status),
+            "/pc/stories": self._of_pc(self.pc_stories),
+            "/pc/stories/{id}": self._of_pc(self.pc_story),
+            "/pc/actions": self._of_pc(self.pc_actions),
+            "/pc/checkup": self._of_pc(self.pc_checkup),
+            "/pc/audit": self._of_pc(self.pc_audit),
             "/open": self.way_in,
             "/static/ui.css": self.style,
             "/static/icon.svg": self.icon,
@@ -406,9 +484,11 @@ class Pages:
         return [Route("/connect", self.new_code, methods=["POST"]), *pages]
 
 
-def build_app(source: Source, access: Access, lookups: Lookups, tokens: TokenFile) -> Guarded:
+def build_app(
+    source: Source, access: Access, lookups: Lookups, tokens: TokenFile, pc: ThisPc
+) -> Guarded:
     """The whole application, ready for a server."""
-    pages = Pages(source, access, tokens)
+    pages = Pages(source, access, tokens, pc)
     api = Api(source, lookups, tokens, pages.pairing)
     app = Starlette(
         routes=[*api.routes(), *pages.routes()],

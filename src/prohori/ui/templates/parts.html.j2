@@ -59,3 +59,35 @@
 </ol>
 </div>
 {% endmacro %}
+
+{% macro told_box(told) %}
+<div class="told">
+<h2>What happened</h2>
+{% for line in told.what %}
+<p>{{ line }}</p>
+{% endfor %}
+<h2>How sure are we</h2>
+<p>{{ told.sure }}</p>
+<h2>What to do now</h2>
+<ol>
+{% for line in told.now %}
+<li>{{ commands(line) if told.commands else line }}</li>
+{% endfor %}
+</ol>
+{% if told.more_actions %}
+<p class="muted">{{ told.more_actions }} more under "Recommended actions" below.</p>
+{% endif %}
+</div>
+{% endmacro %}
+
+{% macro pc_menu(here) %}
+<nav class="sub" aria-label="This PC">
+<ul>
+{% for path, name in (("/pc", "Protection"), ("/pc/stories", "What happened"), ("/pc/actions", "What Prohori did"), ("/pc/checkup", "Checkup"), ("/pc/audit", "Audit log")) %}
+<li><a href="{{ path }}"{% if here == path %} aria-current="page"{% endif %}>{{ name }}</a></li>
+{% endfor %}
+</ul>
+</nav>
+{% endmacro %}
+
+{% macro commands(text) %}{% for part in text.split("`") %}{% if loop.index is even %}<code>{{ part }}</code>{% else %}{{ part }}{% endif %}{% endfor %}{% endmacro %}
