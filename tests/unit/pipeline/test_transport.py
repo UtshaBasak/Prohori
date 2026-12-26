@@ -182,3 +182,25 @@ def test_replace_retries_a_briefly_locked_file_on_windows(
     failures[:] = [PermissionError("denied")]
     with pytest.raises(PermissionError):  # elsewhere it is a real error, raised at once
         transport_module.replace(source, target)
+
+
+def test_what_every_reader_has_taken_is_let_go() -> None:
+    transport = MemoryTransport()
+    for number in range(10):
+        transport.publish(Topic.EVENTS, str(number), {"n": number})
+        transport.publish(Topic.DEAD_LETTER, str(number), {"n": number})  # nobody reads it
+    fast = transport.poll(Topic.EVENTS, "fast", 8)
+    slow = transport.poll(Topic.EVENTS, "slow", 3)
+    transport.commit(slow[-1], "slow")
+    transport.forget_read()
+    assert [r.position for r in fast] == list(range(1, 9))
+    assert transport.size(Topic.EVENTS) == 10
+    assert [r.value["n"] for r in transport.poll(Topic.EVENTS, "slow", 99) if r.value] == [
+        *range(3, 10)
+    ]
+    assert [r.position for r in transport.poll(Topic.EVENTS, "fast", 99)] == [9, 10]
+    transport.forget_read()
+    transport.publish(Topic.EVENTS, "x", {"n": 10})
+    transport.rewind(Topic.EVENTS, "slow")  # what is gone does not come back
+    assert [r.position for r in transport.poll(Topic.EVENTS, "slow", 99)] == [11]
+    assert transport.poll(Topic.DEAD_LETTER, "late", 99) == []

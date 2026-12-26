@@ -146,13 +146,18 @@ def _wait(target: str, timeout: float) -> ServiceState:
 def _copy_build(source: Path, layout: Layout) -> Path:
     """Copy the build into a new folder of its own; return its executable."""
     install_id = secrets.token_hex(4)
+    acl.own_as_administrators()  # or the copy would be taken for somebody else's and deleted
     acl.secure_folder(layout.install_dir, SHARED_SDDL)  # takes over what is already there
     for earlier in layout.install_dir.iterdir():  # what an earlier uninstall could not delete
         with contextlib.suppress(OSError):
             acl.delete_tree(earlier)
     shutil.copytree(source, layout.install_dir / install_id)
     acl.reset_children(layout.install_dir)
-    return layout.executable(install_id)
+    executable = layout.executable(install_id)
+    if not executable.is_file():
+        msg = f"{executable} is missing after the copy, so no service was created"
+        raise InstallError(msg)
+    return executable
 
 
 def _set_user(user_sid: str | None) -> None:

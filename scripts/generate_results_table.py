@@ -45,6 +45,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -54,7 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts import proof  # noqa: E402 - found from the line above when run as a program
+from scripts import every_command, proof  # noqa: E402 - found from the line above when run as a program
 
 RESULTS = ROOT / "results" / "rules_eval.json"
 DOCUMENT = ROOT / "docs" / "SIMULATOR.md"
@@ -87,6 +88,7 @@ PERF_START = "<!-- performance:start -->"
 PERF_END = "<!-- performance:end -->"
 LLM_DOCUMENT = ROOT / "docs" / "LLM_ANALYST.md"
 ENDPOINT_DOCUMENT = ROOT / "docs" / "ENDPOINT.md"
+INSTALLED_DOCUMENT = ROOT / "docs" / "AS_INSTALLED.md"
 LATENCY_START = "<!-- endpoint-latency:start -->"
 LATENCY_END = "<!-- endpoint-latency:end -->"
 DRILLS_START = "<!-- live-drills:start -->"
@@ -1377,6 +1379,90 @@ def render_sysmon_load(results: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def render_installed(results: dict[str, Any] | None) -> str:
+    """Every command as a user gets it, for docs/AS_INSTALLED.md."""
+    if results is None:
+        return "Not measured yet."
+    runs = results["runs"]
+    lines = [
+        f"Generated from `results/as_installed.json`, written by the workflow (version "
+        f"{results['version']}, {results['measured']}). Do not edit by hand.",
+        "",
+        "| System | Installed | Tried | As expected | Needs an extra, and says so | Failed |",
+        "| --- | --- | ---: | ---: | ---: | ---: |",
+    ]
+    for run in runs:
+        counts = Counter(row["result"] for row in run["rows"])
+        lines.append(
+            f"| {run['system'].capitalize()} | {run['variant']} | {len(run['rows'])} | "
+            f"{counts['ok']} | {counts['needs a part']} | {counts['failed']} |"
+        )
+    commands = [r for r in runs if not r["variant"].startswith("updated")]
+    return "\n".join([*lines, "", every_command.show(commands).rstrip("\n")])
+
+
+def render_work(work: dict[str, Any] | None) -> str:
+    """Real programs under the level ``protect``, for docs/AS_INSTALLED.md."""
+    if work is None:
+        return "Not measured yet."
+    alerts = ", ".join(f"{rule} ({count})" for rule, count in work["alerts"].items()) or "none"
+    held = ", ".join(f"{what} ({count})" for what, count in work["actions"].items()) or "none"
+    before, after = work["before"], work["after"]
+    used = after["processor_seconds"] - before["processor_seconds"]
+    share = 100 * used / (60 * work["minutes"])
+    return "\n".join(
+        [
+            "Generated from `results/ordinary_work.json`: builds with Git, Node.js, Python, .NET "
+            "and Go, a browser, PowerShell scripts, archives and the installation of a program on "
+            "GitHub's Windows, over and over. Do not edit by hand.",
+            "",
+            "| Measured | Result |",
+            "| --- | --- |",
+            f"| Time, rounds of work | {work['minutes']} minutes, {work['rounds']} |",
+            f"| Events the rules looked at | {work['events']:,} |",
+            f"| Alerts, all of them false | {alerts} |",
+            f"| Actions, each against an honest program | {held} |",
+            f"| Memory of the service | {before['memory_mb']} MB before, "
+            f"{after['memory_mb']} MB afterwards |",
+            f"| Processor time of the service | {used:.0f} s, {share:.1f} % of one processor |",
+        ]
+    )
+
+
+def render_week(week: dict[str, Any] | None) -> str:
+    """The made-up week, for docs/AS_INSTALLED.md."""
+    if week is None:
+        return "Not measured yet."
+    days = week["days"]
+    alerts = ", ".join(f"{r} ({n})" for r, n in week["alerts"].items()) or "no alert"
+    actions = ", ".join(f"{a} ({n})" for a, n in week["actions"].items()) or "no action"
+    lines = [
+        f"Generated from `results/ordinary_week.json`: {len(days)} days of surfing, writing, "
+        f"building, playing and updating on a made-up PC under the level `protect`, "
+        f"{sum(d['events'] for d in days):,} events. Result: {alerts}, {actions}. The same person "
+        "wrote the rules and this week, so it shows less than real work does. Do not edit by hand.",
+        "",
+        "| Day | Events | Memory of the service's core |",
+        "| ---: | ---: | ---: |",
+    ]
+    lines += [f"| {d['day']} | {d['events']:,} | {d['memory_mb']} MB |" for d in days]
+    lines += [
+        "",
+        "What still grows is the list of the last 100,000 events, which has its limit there "
+        "(about 14 MB).",
+    ]
+    return "\n".join(lines)
+
+
+def _marks(name: str) -> tuple[str, str]:
+    return f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+
+
+def _result(name: str) -> dict[str, Any] | None:
+    path = RESULTS.parent / name
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
 def render_performance(results: dict[str, Any]) -> str:
     """The tables for docs/PERFORMANCE.md."""
     machine = results["machine"]
@@ -1685,6 +1771,9 @@ def main(argv: list[str] | None = None) -> int:
         (ENDPOINT_DOCUMENT, render_sysmon_load(load), LOAD_START, LOAD_END),
         (ENDPOINT_DOCUMENT, render_file_check(checked), FILES_START, FILES_END),
         (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
+        (INSTALLED_DOCUMENT, render_installed(_result("as_installed.json")), *_marks("installed")),
+        (INSTALLED_DOCUMENT, render_work(_result("ordinary_work.json")), *_marks("work")),
+        (INSTALLED_DOCUMENT, render_week(_result("ordinary_week.json")), *_marks("week")),
         (RULES_DOCUMENT, proof.render_rules(), PROOF_START, PROOF_END),
         (README, proof.render_summary(), PROOF_START, PROOF_END),
         (README, proof.render_threats(), THREATS_START, THREATS_END),

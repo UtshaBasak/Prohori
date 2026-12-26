@@ -31,8 +31,9 @@ from typing import Any, TypeVar
 from prohori.endpoint.guard import staging
 
 FILE_NAME = "sessions.db"
-#: A hook waits this long for another hook's write, then goes on without the row.
-BUSY_TIMEOUT_SECONDS = 1.0
+#: A hook waits this long for other hooks' writes, then goes on without the row. Agents allow a
+#: hook 30 seconds or more; with one second, one of nine at once lost its row on a slow disk.
+BUSY_TIMEOUT_SECONDS = 5.0
 MAX_ROWS = 50_000
 #: Old rows are looked for once per this many rows written.
 PRUNE_EVERY = 200

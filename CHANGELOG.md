@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Three more simulated attacks:** a scraper, a campaign that locks accounts, and somebody who counts through other people's orders. The slow, spread-out versions get past two of the three rules; the results say so.
 - **`prohori detect --asn`** fills `source.asn`, the network an address belongs to, from a GeoLite2 file on your computer, so that rules of your own can count by it.
 - **Stories name devices** that were plugged in shortly before or meanwhile, and there is [an example](docs/examples/story.html) of the page.
+- **Tried as a user gets it** (ADR-0188, [results](docs/AS_INSTALLED.md)): a workflow installs the published package, runs every command with and without extras, with a service and in the Docker image, updates 1.8.0 with its data, and looks
+  for what a removal leaves behind.
 - **Scenario files can check what was done,** not only what was decided: `expect.actions` has the response engine act on the made-up machine and take everything back.
 
 ### Changed
@@ -32,6 +34,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The service kept every event in memory** for as long as it ran, about 1.2 KB each: on a busy PC more than 100 MB a day, in every version since 1.3.0. It now keeps the last 100,000 names of events and nothing else.
+- **On Windows, `service install` from a Git Bash with administrator rights deleted its own fresh copy** and left a service that could not start. New files now belong to the administrators, and the
+  installer checks its copy before it creates the service.
+- Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
+- **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
+- `prohori drill pc` says what to switch on when Windows does not write down which programs start.
+- `prohori checkup protect` takes a folder written with `/` as well.
+- `prohori guard exec` says that a program could not be started instead of ending with an error of Python.
+- On a Mac, another user who asks the service gets the clear answer every time, not now and then "Socket is not connected".
+- On a Mac, `service uninstall --remove-data` also removes the service's log file and its empty folder in `/var/run`.
 - **A limit for processor time was measured from the beginning again** whenever Windows left the program out of one reading. In one of nine live runs it was told after 141 instead of 16 seconds; this is the likely cause.
 
 ## [1.11.0] - 2026-12-25
