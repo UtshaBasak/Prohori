@@ -8,6 +8,7 @@ import re
 import stat
 import sys
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -184,6 +185,7 @@ class Outside(Provider):
     external = True
 
     def __init__(self, asked: list[str], *, limited: bool = False) -> None:
+        super().__init__(timedelta(0))  # keeps nothing
         self.asked = asked
         self.limited = limited
 
@@ -192,13 +194,6 @@ class Outside(Provider):
         if self.limited:
             raise RateLimitedError("quota used up")
         return {"country_code": "US"}
-
-
-@pytest.fixture(autouse=True)
-def _outside_keeps_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    from datetime import timedelta
-
-    monkeypatch.setattr(Outside, "ttl", timedelta(0), raising=False)
 
 
 def test_a_private_address_is_never_looked_up_online(make_app: MakeApp, tokens: TokenFile) -> None:
@@ -422,4 +417,6 @@ def test_the_folder_without_the_variables(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_forms_of_another_run_are_worth_nothing() -> None:
-    assert Access(1).form_proof() != Access(1).form_proof()
+    one, other = Access(1), Access(1)
+    assert one.form_proof() != other.form_proof()
+    assert one.form_proof() == Access(1, session=one.session).form_proof()
