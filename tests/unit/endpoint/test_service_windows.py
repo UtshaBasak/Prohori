@@ -6,6 +6,7 @@ Windows only. Nothing here creates, starts or stops a service (R8, R12): the ins
 blocked by an autouse fixture, and the service class is built without registering with the
 service control manager. The live test on a GitHub runner installs the real build."""
 
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -130,6 +131,33 @@ def test_the_entry_point(capsys: pytest.CaptureFixture[str]) -> None:
     assert winservice.main(["--bogus"]) == 2
 
 
+def test_an_update_copies_beside_and_clears_the_one_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(installer, "SCM_BLOCKED", False)  # nothing below asks Windows' manager
+    for name in ("own_as_administrators", "enable_privileges", "secure_folder", "reset_children"):
+        monkeypatch.setattr(acl, name, lambda *_: None)
+    monkeypatch.setattr(installer, "_delete_at_restart", lambda _: False)
+    monkeypatch.setattr(acl, "delete_tree", shutil.rmtree)
+    layout = Layout(tmp_path / "installed", tmp_path / "data")
+    before = layout.executable("old")
+    source = tmp_path / "source"
+    for folder in (before.parent, source):
+        folder.mkdir(parents=True)
+        (folder / before.name).write_bytes(b"MZ")
+    new = installer.place(source, layout)
+    assert before.is_file()  # it may be running
+    installer.clear(new, layout)
+    assert not before.parent.exists()
+    assert (layout.installed(new) or tmp_path / "none").is_file()
+    installer.clear("C:\\other.exe", layout)  # not ours: nothing is deleted
+    assert len(list(layout.install_dir.iterdir())) == 1
+    with pytest.raises(installer.InstallError, match="not a Prohori service build"):
+        installer.place(tmp_path, layout)
+    with pytest.raises(installer.InstallError, match="is not Prohori's program"):
+        installer.point("C:\\other.exe", layout)
+
+
 def test_the_installer_is_blocked_in_tests(tmp_path: Path) -> None:
     with pytest.raises(installer.RealServiceManagerBlockedError):
         installer.install(tmp_path, None)
@@ -139,6 +167,8 @@ def test_the_installer_is_blocked_in_tests(tmp_path: Path) -> None:
         installer.stop()
     with pytest.raises(installer.RealServiceManagerBlockedError):
         installer.uninstall()
+    with pytest.raises(installer.RealServiceManagerBlockedError):
+        installer.point("x")
 
 
 def test_new_files_belong_to_the_administrators_even_from_git_bash(tmp_path: Path) -> None:

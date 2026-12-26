@@ -24,6 +24,7 @@ from prohori.endpoint.service.admin import (
     start,
     stop,
     uninstall,
+    update,
 )
 from prohori.endpoint.service.layout import ServiceState
 
@@ -50,6 +51,21 @@ class FakeControl:
     def install(self, source: Path, user_sid: str | None) -> None:
         self._call(f"install {source.name} {user_sid}")
         self.state = ServiceState(installed=True, state="stopped")
+
+    answering: bool = True
+
+    def place(self, source: Path) -> str:
+        self._call(f"place {source.name}")
+        return "new"
+
+    def point(self, command_line: str) -> None:
+        self._call(f"point {command_line}")
+
+    def answers(self) -> bool:
+        return self.answering
+
+    def clear(self, keep: str) -> None:
+        self._call(f"clear {keep}")
 
     def start(self) -> None:
         self._call("start")
@@ -123,6 +139,49 @@ def test_install_copies_creates_and_starts(tmp_path: Path) -> None:
     control = FakeControl()
     assert install(control, tmp_path / "build", SID, start=True).code is AdminExit.OK
     assert control.calls == [f"install build {SID}", "start"]
+
+
+def _old(state: str) -> FakeControl:
+    return FakeControl(state=ServiceState(installed=True, state=state, command_line="old"))
+
+
+def test_an_update_keeps_the_old_one_until_the_new_one_answers(tmp_path: Path) -> None:
+    control = _old("running")
+    assert update(control, tmp_path / "build").code is AdminExit.OK
+    assert control.calls == ["place build", "stop", "point new", "start", "clear new"]
+
+
+def test_a_paused_service_is_updated_and_stays_paused(tmp_path: Path) -> None:
+    control = _old("stopped")
+    assert update(control, tmp_path / "build").code is AdminExit.OK
+    assert control.calls == ["place build", "point new", "clear new"]
+
+
+def test_a_new_one_that_does_not_answer_is_taken_back(tmp_path: Path) -> None:
+    control = _old("running")
+    control.answering = False
+    done = update(control, tmp_path / "build")
+    assert done.code is AdminExit.NOT_UPDATED
+    assert "does not answer" in done.notes[0]
+    assert control.calls[-4:] == ["stop", "point old", "start", "clear old"]
+    assert control.state.state == "running"
+
+
+def test_a_new_one_that_cannot_be_put_in_place_is_taken_back(tmp_path: Path) -> None:
+    control = _old("running")
+    control.fail_on = "point new"
+    assert update(control, tmp_path / "build").code is AdminExit.NOT_UPDATED
+    assert control.calls[-3:] == ["point old", "start", "clear old"]
+
+
+def test_a_copy_that_fails_touches_nothing(tmp_path: Path) -> None:
+    control = _old("running")
+    control.fail_on = "place build"
+    words = ["update", "--source", str(tmp_path / "build")]
+    assert run(words, control) == AdminExit.FAILED
+    assert control.calls == ["place build"]
+    assert run(["update"], control) == AdminExit.USAGE
+    assert run(words, FakeControl()) == AdminExit.NOT_INSTALLED
 
 
 def test_install_can_leave_it_stopped(tmp_path: Path) -> None:
@@ -230,7 +289,7 @@ def test_every_code_has_a_message() -> None:
         assert message(code)
     assert "declined" in message(1223)
     assert "code 77" in message(77)
-    changing = {"install", "start", "stop", "uninstall", "sysmon", "checkup-fix"}
+    changing = {"install", "update", "start", "stop", "uninstall", "sysmon", "checkup-fix"}
     answers = {
         "undo",
         "approve",

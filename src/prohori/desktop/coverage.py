@@ -28,6 +28,7 @@ PLACES: dict[str, str] = {
     "service status": "/pc",
     "service install": "/pc",
     "service start": "/pc",
+    "service update": "/pc",
     "service stop": "/pc",
     "service uninstall": "/pc",
     "service sysmon": "/pc",

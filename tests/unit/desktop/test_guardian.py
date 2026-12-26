@@ -16,6 +16,7 @@ from prohori.endpoint.sensors.sysmon import Feature, SysmonState
 from prohori.endpoint.service import admin
 from prohori.endpoint.service.layout import EXE_NAME, ServiceState
 from prohori.ui.pc import ThisPc
+from prohori.version import __version__
 from tests.unit.desktop.test_acts import EXE, Prompt, acts, browser, follow, make, service
 from tests.unit.ui.conftest import Browser, access, tokens
 from tests.unit.ui.test_pages import Page
@@ -148,3 +149,60 @@ def test_what_came_along_lies_beside_the_app(build: Path, monkeypatch: pytest.Mo
     assert brought_along() is None
     monkeypatch.setattr(sys, "executable", str(build.parent / "prohori-desktop.exe"))
     assert brought_along() == build
+
+
+@pytest.fixture
+def old(acts: Acts, service: tuple[Watched, Prompt], build: Path) -> Acts:
+    """A service of an earlier version runs; the app brought a newer one."""
+    client = service[0]
+    status = client.inner.send("status").result
+    client.instead["status"] = {**status, "version": "1.0.0"}
+    acts.guardian = Guardian(
+        lambda: RUNNING, lambda: build, lambda: SID, lambda: SysmonState(Feature.UNKNOWN)
+    )
+    return acts
+
+
+def test_an_older_protection_is_told_and_updated(
+    browser: Browser, old: Acts, started: Started, build: Path
+) -> None:
+    old.run_admin = started
+    for page in ("/", "/pc"):
+        text = browser.get(page).text
+        assert "The protection is older than this app" in text
+        assert "Update protection" in text
+        assert Page(text).problems == []
+    assert "nothing needs you" not in browser.get("/").text
+    assert "1.0.0" in browser.get("/act?do=update&about=pc").text
+    assert follow(browser, "/pc", "update").status_code == 303
+    ((program, words),) = started.calls
+    assert program == build / EXE_NAME
+    assert words == ["--admin", "update", "--source", str(build.resolve())]
+    assert admin.parse(words[1:]).action == "update"
+
+
+def test_a_failed_update_says_that_the_old_one_is_back(old: Acts, started: Started) -> None:
+    old.run_admin = started
+    started.answer = int(admin.AdminExit.NOT_UPDATED)
+    with pytest.raises(ActError, match="the one before was put back"):
+        old.do(old.plan("update", "pc"))
+
+
+def test_without_a_newer_build_there_is_no_button(browser: Browser, old: Acts) -> None:
+    old.guardian.build = lambda: None
+    text = browser.get("/pc").text
+    assert "Update it where you installed it" in text
+    assert "Update protection" not in text
+    with pytest.raises(ActError, match="did not come with this app"):
+        old.plan("update", "pc")
+
+
+def test_one_of_the_same_version_is_left_alone(browser: Browser, acts: Acts) -> None:
+    assert "older than this app" not in browser.get("/pc").text
+    with pytest.raises(ActError, match="not older"):
+        acts.plan("update", "pc")
+
+
+def test_only_a_known_older_version_counts() -> None:
+    found = [Guardian.outdated(v) for v in ("0.9.9", __version__, "999.0.0", "", "odd")]
+    assert found == [True, False, False, False, False]

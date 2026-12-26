@@ -132,6 +132,7 @@ class ThisPc:
             "mode": MODES.get(mode, mode),
             "level": clean(status.get("level"), 20) if status.get("level") else "",
             "since": _time(status.get("started")),
+            "runs_version": clean(status.get("version"), 20) if status.get("version") else "",
             "in_effect": int(status.get("in_effect") or 0),
             "waiting": waiting,
             "problems": _problems(status),

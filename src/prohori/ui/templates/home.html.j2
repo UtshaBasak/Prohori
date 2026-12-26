@@ -14,6 +14,18 @@
 {% if swap %}
 <p role="alert" class="note"><strong>A copied address was exchanged.</strong> The {{ swap.kind }} address you copied was <code>{{ swap.before }}</code>, and a moment later{% if swap.program %} {{ swap.program }} put{% else %} there was{% endif %} <code>{{ swap.after }}</code>. Do not pay to it. <a href="/help">Get help</a>.</p>
 {% endif %}
+{% if state.outdated %}
+{{ parts.outdated(service) }}
+{% endif %}
+{% if newer %}
+<p class="note">Version {{ newer }} is there: <a href="{{ update_page }}" target="_blank" rel="noreferrer">look at it and download it</a>. New versions also mend faults in the protection.</p>
+{% elif ask_updates %}
+<form class="note" method="post" action="/updates">
+<input type="hidden" name="proof" value="{{ proof }}">
+<p><strong>Shall Prohori tell you when there is a new version?</strong> New versions mend faults, also in the protection. Once a day the app then asks GitHub for the newest version. It sends nothing about you or this PC, and installs nothing.</p>
+<p><button type="submit" name="updates" value="on">Yes, tell me</button> <button type="submit" name="updates" value="off" class="quiet">No, thank you</button></p>
+</form>
+{% endif %}
 {% if state.watched %}
 <ul class="cards">
 <li><a href="/pc"><strong>{{ state.waiting }}</strong><span>{{ "question waits" if state.waiting == 1 else "questions wait" }} for you</span></a></li>
@@ -27,9 +39,6 @@
 {% endif %}
 <h2>Check a log file</h2>
 <p class="lead">Prohori reads it on this PC, sends nothing anywhere, and tells you what is suspicious in it.</p>
-{% if newer %}
-<p class="note">Version {{ newer }} is there: <a href="{{ update_page }}" target="_blank" rel="noreferrer">look at it and download it</a>.</p>
-{% endif %}
 {% if problem %}
 <p role="alert" class="note"><strong>That did not work.</strong> {{ problem }}</p>
 {% elif last %}

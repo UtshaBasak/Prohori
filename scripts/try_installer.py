@@ -93,6 +93,22 @@ def windows(packed: Path) -> None:
     call(cli, "service", "install", "--from", place / "service", "--yes")
     said = call(cli, "service", "status")
     check("The Prohori service is running." in said, said)
+    # An update: the same build again takes the place of the one that runs, and answers.
+    builds = Path(os.environ["PROGRAMFILES"]) / "Prohori"
+    (old,) = builds.iterdir()
+    call(cli, "service", "update", "--from", place / "service", "--yes")
+    said = call(cli, "service", "status")
+    check("The Prohori service is running." in said, said)
+    check(old not in builds.iterdir(), "the build before is gone")
+    # A new one that cannot run: the one before comes back.
+    broken = Path(tempfile.mkdtemp()) / "service"
+    shutil.copytree(place / "service", broken)
+    (broken / "_internal" / "base_library.zip").write_bytes(b"")
+    (kept,) = builds.iterdir()
+    call(kept / "prohori-service.exe", "--admin", "update", "--source", broken, codes=(12,))
+    said = call(cli, "service", "status")
+    check("The Prohori service is running." in said, said)
+    check(list(builds.iterdir()) == [kept], "only the build before is there")
     call(cli, "service", "uninstall", "--yes", "--remove-data")
     call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
     gone(place)

@@ -28,6 +28,7 @@ from prohori.endpoint.service import admin
 from prohori.endpoint.service.layout import EXE_NAME
 from prohori.reports import clean
 from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc
+from prohori.version import __version__
 
 
 class Act(StrEnum):
@@ -41,6 +42,7 @@ class Act(StrEnum):
     RELEASE = "release"
     #: The background service: on, paused, taken away; and Microsoft's tool that tells it more.
     WATCH = "watch"
+    UPDATE = "update"
     PAUSE = "pause"
     LEAVE = "leave"
     SYSMON = "sysmon"
@@ -73,6 +75,8 @@ class Acts:
                 return self._level(about)
             if chosen in (Act.WATCH, Act.PAUSE, Act.LEAVE, Act.SYSMON):
                 return self._service(chosen)
+            if chosen is Act.UPDATE:
+                return self._update()
             if chosen is Act.RELEASE:
                 return self._release()
         except NotRunningError:
@@ -152,6 +156,25 @@ class Acts:
         risk = f"It writes more into Windows' logs and uses a little more of the PC.{restart}"
         return Planned(act, "pc", "See more with Sysmon?", what, risk, "Set it up", "/pc")
 
+    def _update(self) -> Planned:
+        version = self.pc.status()["runs_version"]
+        if not self.guardian.outdated(version):
+            raise ActError("The protection is not older than this app, so there is nothing to do.")
+        if self.guardian.build() is None:
+            raise ActError(
+                "The newer protection did not come with this app. Update it where you installed it."
+            )
+        what = (
+            f"The part that watches this PC is of version {version}. The newer one that came with "
+            f"this app, {__version__}, takes its place. Your settings and records stay, and so "
+            "does what Prohori stopped."
+        )
+        risk = (
+            "Nothing watches this PC for up to a minute. If the new version does not work, the "
+            "one before is put back."
+        )
+        return Planned(Act.UPDATE, "pc", "Update the protection?", what, risk, "Update it", "/pc")
+
     def _release(self) -> Planned:
         number = sum(a["undoable"] for a in self.pc.actions())
         if not number:
@@ -228,6 +251,8 @@ class Acts:
     def _program(self, planned: Planned) -> Path:
         """The installed service's own program, or, to install it, the one that came along."""
         build = self.guardian.build()
+        if planned.act == Act.UPDATE and build is not None:
+            return build / EXE_NAME
         if planned.act == Act.WATCH and not self.guardian.query().installed and build is not None:
             return build / EXE_NAME
         return self.executable()
@@ -239,6 +264,11 @@ class Acts:
                 return admin.admin_arguments("start")
             user = self.guardian.user()
             return admin.admin_arguments("install", source=build.resolve(), user_sid=user)
+        if planned.act == Act.UPDATE:
+            build = self.guardian.build()
+            if build is None:
+                raise ActError("The newer protection is no longer beside the app.")
+            return admin.admin_arguments("update", source=build.resolve())
         if planned.act == Act.PAUSE:
             return admin.admin_arguments("stop")
         if planned.act == Act.LEAVE:
@@ -265,6 +295,7 @@ class Acts:
             Act.FIX.value: f"prohori checkup fix {about}",
             Act.UNFIX.value: f"prohori checkup fix {about} --undo",
             Act.WATCH.value: "prohori service start",
+            Act.UPDATE.value: "prohori service update --from FOLDER",
             Act.PAUSE.value: "prohori service stop",
             Act.LEAVE.value: "prohori service uninstall",
             Act.SYSMON.value: "prohori service sysmon --install",

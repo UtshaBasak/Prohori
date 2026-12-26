@@ -467,6 +467,26 @@ def test_install_asks_first_and_checks_the_build(
     assert admin.calls == []
 
 
+def test_update_runs_the_newer_build(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, build: Path
+) -> None:
+    admin = Admin(monkeypatch)
+    words = ["service", "update", "--from", str(build), "--yes"]
+    _state(monkeypatch, installed=False)
+    assert "is not installed" in runner.invoke(app, words).stderr
+    _state(monkeypatch, installed=True)
+    assert runner.invoke(app, ["service", "update"]).exit_code == ExitCode.USAGE
+    empty = runner.invoke(app, ["service", "update", "--from", str(tmp_path)])
+    assert empty.exit_code == ExitCode.USAGE
+    assert admin.calls == []
+    result = runner.invoke(app, words)
+    assert result.exit_code == 0, result.output
+    assert "is updated" in result.stdout
+    assert admin.calls == [(EXE_NAME, ["--admin", "update", "--source", str(build.resolve())])]
+    monkeypatch.setattr(service_cli, "on_linux", lambda: True)
+    assert "Update prohori there" in runner.invoke(app, words).stderr
+
+
 def test_a_declined_prompt_changes_nothing(monkeypatch: pytest.MonkeyPatch, build: Path) -> None:
     Admin(monkeypatch, code=AdminExit.DECLINED)
     _state(monkeypatch, installed=False)

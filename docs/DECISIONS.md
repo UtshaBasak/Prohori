@@ -6781,3 +6781,21 @@ like this on real PCs is not known.
 - **The browser is the last resort only,** if no window can be opened at all. Then somebody still reaches the protection of the PC.
 
 This replaces the line of ADR-0196 that has Linux open the browser.
+
+## ADR-0204: The app updates the protection, and asks once about new versions (step 100, part H)
+
+**Context.** The service runs from a copy that only administrators may change. A newer app replaced its own files, but not that copy, and said nothing: a fault mended in the service stayed on the PC. New versions were
+only told to those who found the switch in the settings.
+
+**Decision.**
+
+- **The app compares versions.** If the service that runs is older than the app, the home page and **This PC** say so and have a button.
+- **An update is one step of the administrator** (`prohori service update`): the new build is copied beside the old one, while the old one still watches; then the service is stopped, pointed at the new one and started. It has to
+  answer with the new version within a minute. Otherwise the old build is put back and started. Only then is the other one deleted.
+- **It is not done by itself.** The app has no such rights, and a service that fetches and runs new code by itself would be a way in.
+- **The app asks once, on its home page,** whether to look for new versions. It stays offline until somebody says yes.
+
+**Consequences.** For some seconds, a minute at worst, nothing watches the PC. The new build lies where a program of the user may change it until it is copied, as at the first installation (ADR-0201). Sysmon keeps the configuration it has.
+A paused service cannot tell its version; the notice comes when it runs again.
+
+**How it was tested.** Every order of steps and every failure with a stand-in for Windows. On GitHub's Windows machine the running service is updated, and an update with a broken build is taken back.

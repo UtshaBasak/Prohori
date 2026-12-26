@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from prohori.cli import service as service_cli
+from prohori.desktop.updates import numbers
 from prohori.endpoint.sensors.sysmon import Plan, SysmonState, plan
 from prohori.endpoint.service.layout import EXE_NAME, ServiceState
+from prohori.version import __version__
 
 FOLDER = "service"
 
@@ -32,6 +34,12 @@ class Guardian:
     user: Callable[[], str | None] = service_cli.current_user
     sysmon: Callable[[], SysmonState] = service_cli.query_sysmon
 
+    @staticmethod
+    def outdated(version: str) -> bool:
+        """Whether the service that runs is older than this app; unknown counts as no."""
+        found = numbers(version)
+        return bool(found) and found < numbers(__version__)
+
     def view(self) -> dict[str, Any]:
         state = self.query()
         running = state.state == "running"
@@ -41,5 +49,7 @@ class Guardian:
             "running": running,
             #: Whether a button can do it: it is there already, or its build came along.
             "can": state.installed or self.build() is not None,
+            #: Only a build that came along can take the place of the one that runs.
+            "can_update": state.installed and self.build() is not None,
             "sysmon": running and step in (Plan.INSTALL, Plan.ENABLE_AND_INSTALL),
         }
