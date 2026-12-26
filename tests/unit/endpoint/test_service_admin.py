@@ -56,6 +56,7 @@ class FakeControl:
         self.state = ServiceState(installed=True, state="stopped")
 
     answering: bool = True
+    asked: int = 0
     fail_once: str | None = None
 
     def halt(self) -> None:
@@ -70,6 +71,7 @@ class FakeControl:
         self._call(f"point {command_line}")
 
     def answers(self) -> bool:
+        self.asked += 1
         return self.answering
 
     def clear(self, keep: str) -> None:
@@ -189,6 +191,7 @@ def test_a_new_one_that_does_not_start_is_taken_back(tmp_path: Path) -> None:
     # Windows starts a crashed service again by itself: it has to find the old build by then
     assert control.calls[2:] == ["point new", "start", "point old", "halt", "start", "clear old"]
     assert control.state.state == "running"
+    assert control.asked == 1  # the old one was waited for
 
 
 def test_one_that_is_just_starting_counts_as_running(tmp_path: Path) -> None:
