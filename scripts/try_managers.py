@@ -88,7 +88,7 @@ def with_winget(version: str, files: Path, made: Path) -> None:
         raise
     place = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Prohori"
     answers(place / "prohori.exe", version)
-    call("winget", "uninstall", "--manifest", folder, "--silent", *quiet)
+    call("winget", "uninstall", "--manifest", folder, "--silent", agreed[1], *quiet)
     gone(place)
 
 
