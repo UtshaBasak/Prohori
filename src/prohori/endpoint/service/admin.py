@@ -248,6 +248,7 @@ def update(control: Control, source: Path) -> Outcome:
         control.halt()
         if running:
             control.start()
+            control.answers()  # it needs a moment; whoever looks at once should find it watching
         _clear(control, before.command_line)
         return Outcome(AdminExit.NOT_UPDATED, [why])
     _clear(control, new)
