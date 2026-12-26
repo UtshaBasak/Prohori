@@ -6,6 +6,7 @@ import asyncio
 import io
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -401,28 +402,35 @@ def test_a_window_that_does_not_close_ends_the_test_of_a_build(
     assert "no window, but did not close" in capsys.readouterr().out
 
 
-def test_a_thread_that_still_waits_does_not_keep_the_program(
-    own_place: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_the_program_ends_whatever_still_waits(own_place: Path) -> None:
+    """A thread of the system's window that never ends must not keep the closed app alive."""
+    code = (
+        "import sys, threading\n"
+        "from prohori.desktop import main as app\n"
+        "threading.Thread(target=threading.Event().wait).start()\n"
+        "sys.argv = ['prohori-desktop', '--self-test']\n"
+        "app.run()\n"
+    )
+    done = subprocess.run(  # noqa: S603 - our own words
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False
+    )
+    assert (done.returncode, "the pages answer" in done.stdout) == (0, True), done.stderr
+
+
+def test_tidying_up_does_not_take_for_ever(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ended: list[int] = []
-    free = threading.Event()
-    window = Mock(destroy=lambda: free.wait(10))
-    monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace(windows=[window]))
-    monkeypatch.setattr(app, "CLOSE_SECONDS", 0.5)
-    monkeypatch.setattr(os, "_exit", ended.append)
+    over = threading.Event()
 
-    def show(link: str, then: Callable[[], None]) -> bool:
-        with httpx.Client(follow_redirects=True) as client:
-            client.get(link)
-            client.get(httpx.URL(link).join("/static/ui.css"))
-        threading.Thread(target=then, daemon=True).start()
-        return True
+    def end(code: int) -> None:
+        ended.append(code)
+        over.set()
 
-    monkeypatch.setattr(app, "show_window", show)
-    app.main(["--window-test"])
-    free.set()
-    assert ended[0] == 0
-    assert "the window shows" in capsys.readouterr().out
+    monkeypatch.setattr(app, "TIDY_SECONDS", 0.05)
+    monkeypatch.setattr(app.Backstage, "stop", lambda _self: over.wait(10))
+    assert app.main(["--self-test"], end) == 0
+    assert ended == [0]
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
