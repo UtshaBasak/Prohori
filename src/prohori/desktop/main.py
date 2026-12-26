@@ -168,25 +168,45 @@ def show_window(link: str, then: Callable[[], None] | None = None) -> bool:
     return True
 
 
+class Noted:
+    """The app, and which of its answers were asked for and given."""
+
+    def __init__(self, app: Any) -> None:  # noqa: ANN401 - an ASGI app
+        self.app = app
+        self.given: list[str] = []
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:  # noqa: ANN401
+        async def note(message: Any) -> None:  # noqa: ANN401
+            if message["type"] == "http.response.start" and message["status"] == 200:
+                self.given.append(scope["path"])
+            await send(message)
+
+        await self.app(scope, receive, note)
+
+
 def window_test(backstage: Backstage) -> int:
-    """For builds: a real window that has to show the first page, and is closed again."""
-    seen: list[str] = []
+    """For builds: a real window that has to show the first page, and is closed again.
+
+    The pages allow no script, not even the window's own, so the page cannot be asked. But only
+    something that reads and draws it asks for the style sheet it names.
+    """
+    noted = Noted(backstage.app)
+    backstage.server.config.app = noted
+    wanted = ["/", "/static/ui.css"]
 
     def look() -> None:
         import webview
 
-        window = webview.windows[0]
         try:
             for _ in range(60):
                 time.sleep(0.5)
-                seen.append(str(window.evaluate_js("document.title")))
-                if seen[-1] == "Home - Prohori":
+                if set(wanted) <= set(noted.given):
                     break
         finally:
-            window.destroy()
+            webview.windows[0].destroy()
 
     shown = show_window(backstage.start(), look)
-    good = shown and "Home - Prohori" in seen
+    good = shown and [p for p in noted.given if p in wanted][:2] == wanted
     print(f"prohori-desktop {__version__}: {'the window shows' if good else 'no window'}")  # noqa: T201
     return 0 if good else 1
 
