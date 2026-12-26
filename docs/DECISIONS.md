@@ -6686,3 +6686,21 @@ not find it.
 - **The tools of the AppImage are taken by their hashes.** Inno Setup is the one on GitHub's machine.
 
 **Consequences.** Some people will stop at the warning. An update is the installer of the new version, started over the old one. The portable archive for Windows is what a package manager needs.
+
+## ADR-0198: The app's buttons go the way of the command line (step 100, part A)
+
+**Context.** The pages of `prohori ui` name the command for everything. In the app a person should press a button instead, without the app becoming a way for others to steer the service.
+
+**Decision.**
+
+- **Seven things and no other:** say yes or no to a question, take something back, take everything back, make or undo a fix, choose a level. What each is about is looked up at the service; a name it does not know is refused before anything starts.
+- **The app never has the rights itself.** It starts the installed service's own program behind the administrator prompt, exactly as the command line does since step 45, for that one thing.
+- **A page before each prompt:** what will happen, what can go wrong, and the way back. The system's prompt only names a program; it cannot explain.
+- **One prompt at a time,** so that nobody answers a stack of them without reading.
+- **Only in the app.** The code behind `prohori ui` has no such routes; the same pages show the command there.
+- **A policy somebody wrote is not replaced from here.** The service refuses it, and the app says how it can be done.
+
+**Consequences.** On Linux and a Mac the app cannot raise a prompt; it names the command with `sudo`. A program that runs as the user could ask for the same prompt; it could before.
+
+**How it was tested.** With the core of the real service on a made-up PC: yes, no, undo, a fix and a level through the pages; ten ways to ask for something else; forms of others; another computer; a prompt that is declined, fails or is still open.
+No real administrator prompt was opened.

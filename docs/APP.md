@@ -69,6 +69,12 @@ weeks; you need a GitHub account to download them.
 
 - **Check a log file:** drop a file on the field, or choose one. Prohori reads it on your PC, sends nothing anywhere, and
   shows what is suspicious, beginning with what happened and what to do now. No log at hand? Try the made-up one.
+- **Answer Prohori and take things back,** if the [background service](ENDPOINT.md) runs: say yes or no to its questions,
+  undo what it did, let it make a fix of the checkup, and choose how far it may go (Watch only, Ask me, Protect by
+  itself). Each button first shows what will happen and what can go wrong, and then your system asks for an
+  administrator.
+- **Has my PC been hacked?** One button looks at the last 30 days of this PC and tells you what it found. "I think I've
+  been hacked" leads you through what to do, and "Undo everything" takes back whatever Prohori did.
 - **Everything of [`prohori ui`](UI.md):** incidents, alerts, rules, what happens on this PC, the labs, and connecting a
   browser extension.
 - **Settings:** the app tells you about new versions, if you switch that on. It then asks GitHub once a day for the

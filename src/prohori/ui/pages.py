@@ -5,6 +5,7 @@
 Whatever comes from a log goes through :func:`prohori.reports.clean` and Jinja's escaping.
 """
 
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -20,7 +21,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
+from prohori.desktop.acts import LEVEL_NAMES, ActError
 from prohori.desktop.checks import CheckError
+from prohori.endpoint.checkup.fixes import FIXES
+from prohori.endpoint.helpme.plans import Phase, Situation
+from prohori.endpoint.helpme.render import plan_dict
+from prohori.endpoint.helpme.words import SITUATIONS, UI
+from prohori.endpoint.lookback.words import Language
+from prohori.endpoint.policy.templates import WHAT, Level
 from prohori.incidents.runbooks import load_guidance
 from prohori.learn.evidence import gather
 from prohori.learn.lesson import lesson
@@ -34,6 +42,7 @@ from prohori.schema import DetectorKind, Incident, Severity
 from prohori.ui.access import API_PATH, Access, Guarded, Refusal, on_this_pc, same
 from prohori.ui.api import Api
 from prohori.ui.data import AlertHit, Found, Source, SourceError, Wanted
+from prohori.ui.glossary import GLOSSARY
 from prohori.ui.lookup import Lookups
 from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc, tell_story
 from prohori.ui.plain import MARKS, Mark, tell
@@ -41,6 +50,7 @@ from prohori.ui.tokens import Pairing, TokenError, TokenFile
 from prohori.version import __version__
 
 if TYPE_CHECKING:
+    from prohori.desktop.acts import Acts
     from prohori.desktop.desk import Desk
 
 T = TypeVar("T")
@@ -61,6 +71,7 @@ MENU = (
     ("/pc", "This PC"),
     ("/learn", "Learn"),
     ("/connect", "Connect"),
+    ("/help", "Help"),
 )
 APP_MENU = (("/", "Home"), *MENU[1:], ("/settings", "Settings"))
 MEDIA = {
@@ -79,6 +90,7 @@ ERRORS = {
     403: ("Not possible from there", "Open the page of Prohori again and use its own button."),
     404: ("Not found", "There is nothing here. It may have been removed since the list was made."),
     405: ("Not possible", "These pages only show things; nothing can be changed here."),
+    409: ("That was not done", ""),
     413: ("Too long", "More was sent than Prohori reads here."),
     421: (
         "Wrong address",
@@ -241,6 +253,9 @@ class Pages:
             here=request.url.path if request is not None else "",
             version=__version__,
             # whoever is not let in is not told what there would be
+            #: Whether the page may offer to do something: in the app only.
+            acts=self.desk is not None and self.desk.acts is not None,
+            fixes=FIXES,
             source=clean(self.source.name, 120) if request is not None else "",
             severities=[(s.value, MARKS[s]) for s in reversed(Severity)],
             **view,
@@ -433,6 +448,46 @@ class Pages:
     def pc_audit(self, request: Request) -> Response:
         return self.show("pc_audit.html.j2", request, found=self.pc.audit())
 
+    # ------------------------------------------------------------------ help
+
+    def help(self, request: Request) -> Response:
+        words = SITUATIONS[Language.EN]
+        return self.show(
+            "help.html.j2",
+            request,
+            situations=[(s.value, words[s]) for s in Situation],
+            glossary=GLOSSARY,
+        )
+
+    def plan(self, request: Request) -> Response:
+        """What to do after an attack, from public guidance, in English or Bangla."""
+        asked = request.path_params["id"]
+        if asked not in set(Situation):
+            raise HTTPException(404)
+        situation = Situation(asked)
+        language = Language.BN if request.query_params.get("l") == "bn" else Language.EN
+        plan = plan_dict(situation, {}, language, linux=sys.platform == "linux")
+        return self.show(
+            "plan.html.j2",
+            request,
+            plan=plan,
+            language=language.value,
+            situation=SITUATIONS[language][situation],
+            words=UI[language],
+            phases=[(p.value, UI[language][p.value]) for p in Phase],
+        )
+
+    def look(self, request: Request) -> Response:
+        looks = self.desk.looks if self.desk is not None and on_this_pc(request) else None
+        view = looks.view() if looks is not None else None
+        return self.show("look.html.j2", request, look=view, proof=self.access.form_proof())
+
+    async def start_look(self, request: Request) -> Response:
+        desk = self._desk(request)
+        await self._form(request)
+        desk.looks.start()
+        return RedirectResponse("/help/look", status_code=303)
+
     # ------------------------------------------------------------------ the desktop app
 
     async def check_file(self, request: Request) -> Response:
@@ -459,6 +514,42 @@ class Pages:
             return await run_in_threadpool(self.overview, request, clean(error))
         return RedirectResponse("/", status_code=303)
 
+    def act(self, request: Request) -> Response:
+        """What somebody is about to do, to be read before it is done."""
+        asked = request.query_params
+        try:
+            planned = self._acts(request).plan(asked.get("do", ""), asked.get("about", ""))
+        except ActError as error:
+            return self.problem(409, request, clean(error))
+        return self.show("act.html.j2", request, plan=planned, proof=self.access.form_proof())
+
+    async def do_act(self, request: Request) -> Response:
+        acts = self._acts(request)
+        form = await self._form(request)
+
+        def go() -> str:
+            planned = acts.plan(form.get("do", ""), form.get("about", ""))
+            acts.do(planned)
+            return planned.back
+
+        try:
+            return RedirectResponse(await run_in_threadpool(go), status_code=303)
+        except ActError as error:
+            return self.problem(409, request, clean(error, 600))
+
+    def _acts(self, request: Request) -> "Acts":
+        acts = self._desk(request).acts
+        if acts is None:
+            raise HTTPException(404)
+        return acts
+
+    def _level(self) -> str:
+        """The level in force, for the settings; empty without a service."""
+        try:
+            return str(self.pc.status()["level"])
+        except (NotRunningError, NotAnsweredError):
+            return ""
+
     def settings(self, request: Request) -> Response:
         desk = self._desk(request)
         return self.show(
@@ -466,6 +557,8 @@ class Pages:
             request,
             look=desk.updates.choices().look_for_updates,
             folder=str(desk.checks.folder),
+            level=self._level(),
+            levels=[(v.value, LEVEL_NAMES[v], WHAT[v]) for v in Level],
             proof=self.access.form_proof(),
         )
 
@@ -649,7 +742,10 @@ class Pages:
             "/pc/actions": self._of_pc(self.pc_actions),
             "/pc/checkup": self._of_pc(self.pc_checkup),
             "/pc/audit": self._of_pc(self.pc_audit),
-            **({"/settings": self.settings} if self.desk is not None else {}),
+            **({"/settings": self.settings, "/act": self.act} if self.desk is not None else {}),
+            "/help": self.help,
+            "/help/look": self.look,
+            "/help/plan/{id}": self.plan,
             "/open": self.way_in,
             "/static/ui.css": self.style,
             "/static/icon.svg": self.icon,
@@ -661,6 +757,8 @@ class Pages:
                 "/check": self.check_file,
                 "/check/sample": self.check_sample,
                 "/settings": self.change_settings,
+                "/act": self.do_act,
+                "/help/look": self.start_look,
             }
         return [*(Route(p, f, methods=["POST"]) for p, f in forms.items()), *pages]
 
