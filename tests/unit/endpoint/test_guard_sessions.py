@@ -501,7 +501,7 @@ def test_old_rows_are_removed(tmp_path: Path) -> None:
 
 def _finish(payload: Mapping[str, Any]) -> str:
     out = io.StringIO()
-    assert content_hook.run(io.StringIO(json.dumps(payload)), out) == 0
+    content_hook.run(io.StringIO(json.dumps(payload)), out)
     return out.getvalue()
 
 

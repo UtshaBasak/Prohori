@@ -15,7 +15,10 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /src
 COPY pyproject.toml uv.lock README.md LICENSE CHANGELOG.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev --extra pipeline --no-editable
+# Wheels only: no dependency runs code of its own while it is installed. Prohori is built here.
+RUN uv sync --frozen --no-dev --extra pipeline --no-build --no-install-project \
+    && uv build --quiet --wheel --out-dir /tmp/wheel \
+    && uv pip install --python /opt/prohori/bin/python --no-build --no-deps /tmp/wheel/*.whl
 
 FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 # The enrichment cache directory exists in the image so a volume mounted on it is owned by prohori.

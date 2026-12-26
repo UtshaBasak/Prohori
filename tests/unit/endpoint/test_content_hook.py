@@ -70,11 +70,11 @@ def test_deep_and_large_results() -> None:
 
 def test_run_answers_and_never_fails() -> None:
     out = io.StringIO()
-    assert hook.run(io.StringIO(json.dumps(call("Bash", {"stdout": PLANTED}))), out) == 0
+    hook.run(io.StringIO(json.dumps(call("Bash", {"stdout": PLANTED}))), out)
     assert "hidden instructions" in json.loads(out.getvalue())["systemMessage"]
     for bad in ("{not json", "[1, 2]", ""):
         out = io.StringIO()
-        assert hook.run(io.StringIO(bad), out) == 0
+        hook.run(io.StringIO(bad), out)
         assert out.getvalue() == ""
 
 

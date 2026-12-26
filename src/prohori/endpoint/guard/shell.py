@@ -19,6 +19,9 @@ from enum import StrEnum
 
 #: Longer lines are not read; the guard asks about them.
 MAX_LENGTH = 64 * 1024
+#: Commands read in one line; the guard asks about what comes after. Agents go on without a hook
+#: that takes too long (30 seconds), so a line of 20,000 commands must not keep it busy.
+MAX_COMMANDS = 2000
 #: Shells inside shells (``bash -c``, ``powershell -Command``, ``cmd /c``) and substitutions are
 #: read this many levels deep; deeper is opaque.
 MAX_DEPTH = 4
@@ -75,12 +78,17 @@ def parse(text: str, shell: Shell, depth: int = 0) -> list[Command]:
         return [Command((), shell, opaque="a command line too long to read", depth=depth)]
     try:
         if shell is Shell.BASH:
-            return _Bash(text, depth).run()
-        if shell is Shell.POWERSHELL:
-            return _PowerShell(text, depth).run()
-        return _Cmd(text, depth).run()
+            commands = _Bash(text, depth).run()
+        elif shell is Shell.POWERSHELL:
+            commands = _PowerShell(text, depth).run()
+        else:
+            commands = _Cmd(text, depth).run()
     except _UnreadableError as exc:
         return [Command((), shell, opaque=str(exc), depth=depth)]
+    if len(commands) > MAX_COMMANDS:
+        rest = Command((), shell, opaque="more commands in one line than are read", depth=depth)
+        return [*commands[:MAX_COMMANDS], rest]
+    return commands
 
 
 class _UnreadableError(Exception):

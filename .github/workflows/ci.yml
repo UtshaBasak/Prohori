@@ -19,6 +19,9 @@ env:
   # The lock file must match pyproject.toml: a stale uv.lock fails the run instead of shipping.
   UV_LOCKED: "1"
   PYTHONUTF8: "1"
+  # Dependencies are installed from wheels only (--no-build), so none of them runs code of its own
+  # while it is installed. Prohori itself is used from the checkout.
+  PYTHONPATH: ${{ github.workspace }}/src
 
 jobs:
   lint:
@@ -33,13 +36,13 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync
+      - run: uv sync --no-build --no-install-project
       - name: Ruff (lint)
-        run: uv run ruff check --output-format=github .
+        run: uv run --no-sync --no-build ruff check --output-format=github .
       - name: Ruff (format)
-        run: uv run ruff format --check .
+        run: uv run --no-sync --no-build ruff format --check .
       - name: Mypy (strict)
-        run: uv run mypy
+        run: uv run --no-sync --no-build mypy
       - name: Markdown (rules in .markdownlint-cli2.jsonc)
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
@@ -69,20 +72,26 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
-      - run: uv sync
+      - run: uv sync --no-build --no-install-project
+      # The licence test reads an installed package's facts, and the last step starts its command.
+      - name: Prohori itself, from its wheel
+        shell: bash
+        run: |
+          uv build --quiet --wheel
+          uv pip install --no-build --no-deps dist/*.whl
       - name: Pytest with coverage
         if: env.COVERAGE == 'true'
-        run: uv run pytest --cov --cov-report=term-missing --cov-report=xml
+        run: uv run --no-sync --no-build pytest --cov --cov-report=term-missing --cov-report=xml
       - name: Pytest
         if: env.COVERAGE != 'true'
         run: uv run --no-sync --no-build pytest
       - name: Coverage of the core packages (at least 85 %)
         if: env.COVERAGE == 'true'
         run: >-
-          uv run coverage report --fail-under=85
+          uv run --no-sync --no-build coverage report --fail-under=85
           --include=src/prohori/schema/*,src/prohori/parsers/*,src/prohori/rules/*,src/prohori/enrich/*,src/prohori/intel/*,src/prohori/incidents/*,src/prohori/reports/*,src/prohori/cli/*,src/prohori/endpoint/*
       - name: CLI smoke test
-        run: uv run prohori --version
+        run: uv run --no-sync --no-build prohori --version
 
   dbt:
     name: dbt (DuckDB)
@@ -96,9 +105,9 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --group dbt
+      - run: sh scripts/install_dbt.sh
       - name: Build a lite warehouse, the dbt models and their checks
-        run: uv run pytest tests/integration/test_dbt.py -v -p no:cacheprovider
+        run: uv run --no-sync --no-build pytest tests/integration/test_dbt.py -v -p no:cacheprovider
 
   llm:
     name: LLM extra (google-genai)
@@ -112,9 +121,9 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --extra llm
+      - run: uv sync --no-build --no-install-project --extra llm
       - name: LLM analyst tests with the real SDK installed (no network, no key)
-        run: uv run pytest tests/unit/llm tests/unit/cli/test_explain_cli.py -v -p no:cacheprovider
+        run: uv run --no-sync --no-build pytest tests/unit/llm tests/unit/cli/test_explain_cli.py -v -p no:cacheprovider
 
   dags:
     name: Airflow DAGs
@@ -128,10 +137,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install Airflow 3.3.2 (its own environment, with Airflow's constraints)
-        run: |
-          uv venv --python 3.13 /tmp/airflow-env
-          uv pip install --python /tmp/airflow-env "apache-airflow==3.3.2" pytest \
-            --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.13.txt
+        run: sh scripts/install_airflow.sh /tmp/airflow-env
       - name: DAG integrity (imports, no cycles, settings)
         env:
           AIRFLOW_HOME: /tmp/airflow-home
@@ -149,11 +155,11 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync
+      - run: uv sync --no-build --no-install-project
       - name: Fuzz the parsers
         run: |
           mkdir -p corpus && cp samples/logs/* corpus/
-          uv run --with atheris==3.1.0 python fuzz/fuzz_parsers.py -max_total_time=60 corpus
+          uv run --no-sync --no-build --with atheris==3.1.0 python fuzz/fuzz_parsers.py -max_total_time=60 corpus
 
   build:
     name: Build distributions
@@ -172,7 +178,10 @@ jobs:
         shell: bash
         run: |
           uv venv /tmp/wheel-env
-          uv pip install --python /tmp/wheel-env dist/*.whl
+          uv export --quiet --no-dev --no-emit-project --output-file /tmp/requirements.txt
+          uv pip install --no-build --require-hashes --python /tmp/wheel-env -r /tmp/requirements.txt
+          uv pip install --no-build --no-deps --python /tmp/wheel-env dist/*.whl
+          unset PYTHONPATH # the wheel, not the checkout
           /tmp/wheel-env/bin/prohori --version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

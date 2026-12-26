@@ -29,7 +29,7 @@ NOTICE = (
     "of The MITRE Corporation."
 )
 
-_CITATION = re.compile(r"\s*\(Citation:[^)]*\)")
+_CITATION = re.compile(r"(?<!\s)\s*+\(Citation:[^)]*+\)")
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 _CODE = re.compile(r"<code>(.*?)</code>")
 

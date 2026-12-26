@@ -28,7 +28,9 @@ MAX_ERROR_EXAMPLES = 10
 # ANSI escape sequences (CSI and OSC); C0/C1 control characters except tab; and invisible
 # formatting characters (zero-width, bidirectional overrides, BOM) that can disguise text.
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]")
-_CONTROL_RE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f​-‏‪-‮⁦-⁩﻿]")
+_CONTROL_RE = re.compile(
+    r"[\x00-\x08\x0a-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]"
+)
 
 
 class ParseError(ValueError):

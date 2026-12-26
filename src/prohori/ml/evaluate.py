@@ -49,9 +49,7 @@ def threshold_for_fpr(benign_scores: np.ndarray, fpr: float) -> float:
     if scores.size == 0:
         msg = "no benign flows to choose a threshold on"
         raise ValueError(msg)
-    allowed = math.floor(fpr * scores.size)
-    if allowed >= scores.size:  # pragma: no cover - fpr < 1 makes this impossible
-        return float(scores[-1])
+    allowed = min(math.floor(fpr * scores.size), scores.size - 1)  # the product may round up
     return float(np.nextafter(scores[allowed], np.inf))
 
 

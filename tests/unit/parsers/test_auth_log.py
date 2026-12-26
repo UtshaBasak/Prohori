@@ -665,7 +665,8 @@ class TestIdsAndFiles:
 
     def test_ids_are_deterministic(self) -> None:
         line = f"{HDR} sshd[1]: Failed password for root from 203.0.113.7 port 22 ssh2"
-        assert parse(line)[0][0].id == parse(line)[0][0].id
+        first, second = parse(line)[0][0], parse(line)[0][0]
+        assert first.id == second.id
 
     def test_sample_file(self) -> None:
         stats = ParseStats()

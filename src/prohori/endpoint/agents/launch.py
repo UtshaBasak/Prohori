@@ -147,7 +147,7 @@ def _npm_pinned(spec: str) -> bool:
 
 
 def _python_pinned(spec: str) -> bool:
-    match = re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[^\]]*\])?\s*(.*)$", spec)
+    match = re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*+(?:\[[^\]]*+\])?+(.*)$", spec)
     return bool(match and _EXACT_PY.match(match.group(1).strip()))
 
 

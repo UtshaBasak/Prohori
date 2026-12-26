@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -362,6 +363,23 @@ def test_cline_search_replace_blocks_become_edits() -> None:
     assert call is not None
     assert call.payload["tool_input"]["edits"] is None  # unknown, never "no change"
     assert call.payload["tool_input"]["file_path"] == "C:\\Users\\me\\proj\\src\\app.py"
+
+
+def test_cline_blocks_keep_their_lines_and_unfinished_ones_are_none() -> None:
+    block = "------- SEARCH\r\na\r\n\r\nb\r\n=======\r\n\r\nc\r\n+++++++ REPLACE\r\n"
+    assert adapters.cline_edits(block) == [{"old_string": "a\r\n\r\nb\n", "new_string": "\r\nc\n"}]
+    assert adapters.cline_edits("------- SEARCH\na\n=======\nb\n") == []
+
+
+def test_long_made_up_text_does_not_keep_the_guard_busy() -> None:
+    """Agents go on without a hook that takes too long; these took minutes before."""
+    size = 200_000
+    began = time.perf_counter()
+    assert adapters.parse_patch("*** Add File: a" + " " * size + "b")[0]["whole"]
+    assert adapters.parse_patch("*** Update File: a" + " " * size)[0]["file_path"] == "a"
+    assert adapters.cline_edits("------- SEARCH\n" * (size // 15)) == []
+    assert adapters.cline_edits("------- SEARCH\n" + "===\n" * (size // 4)) == []
+    assert time.perf_counter() - began < 10
 
 
 def test_cline_absolute_paths_and_other_tools() -> None:
