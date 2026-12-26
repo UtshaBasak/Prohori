@@ -62,7 +62,7 @@ PLACES: dict[str, str] = {
     "guard restore": "/files",
 }
 
-PLACES |= {tool.command: f"/tool/{tool.id}" for tool in TOOLS.values()}
+PLACES.update({tool.command: f"/tool/{tool.id}" for tool in TOOLS.values()})
 
 _SERVERS = (
     "runs the message queue and the databases of the Docker stack, which has pages of its own"

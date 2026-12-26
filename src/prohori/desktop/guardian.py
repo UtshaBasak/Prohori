@@ -6,7 +6,7 @@
 
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -29,10 +29,10 @@ def brought_along() -> Path | None:
 class Guardian:
     """How it stands with the service, and what is needed to change that."""
 
-    query: Callable[[], ServiceState] = service_cli.query_service
+    query: Callable[[], ServiceState] = field(default_factory=lambda: service_cli.query_service)
     build: Callable[[], Path | None] = brought_along
     user: Callable[[], str | None] = service_cli.current_user
-    sysmon: Callable[[], SysmonState] = service_cli.query_sysmon
+    sysmon: Callable[[], SysmonState] = field(default_factory=lambda: service_cli.query_sysmon)
 
     @staticmethod
     def outdated(version: str) -> bool:
