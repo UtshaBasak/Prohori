@@ -16,6 +16,7 @@ commands are tried there. Until v2.0.0 they are kept with the runs of that workf
 weeks; you need a GitHub account to download them.
 
 - They hold everything but the learned models, the message queue of the Docker stack and the language model.
+- The build for Intel Macs has no `prohori team`: the package that seals its files offers nothing for them.
 - `prohori guard hook-config` and `prohori mcp wrap` write the standalone program down, so AI agents need no Python
   either.
 - The Linux build opens the pages in your browser: the web view of Linux is a package of the system and cannot be

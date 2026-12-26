@@ -38,11 +38,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-x64, os: windows-latest }
-          - { name: macos-arm64, os: macos-latest }
-          - { name: macos-x64, os: macos-15-intel }
+          - { name: windows-x64, os: windows-latest, more: --extra team }
+          - { name: macos-arm64, os: macos-latest, more: --extra team }
+          # cryptography, for the sealed files of `prohori team`, has no wheel for Intel Macs any more.
+          - { name: macos-x64, os: macos-15-intel, more: "" }
           # An older system on purpose: what is built here runs on newer ones, not the other way.
-          - { name: linux-x64, os: ubuntu-22.04 }
+          - { name: linux-x64, os: ubuntu-22.04, more: --extra team }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,7 +57,7 @@ jobs:
       - name: Install what the programs are made of
         run: >-
           uv sync --no-dev --no-build --no-binary-package proxy-tools --no-install-project
-          --extra app --extra geoip --extra pipeline --extra evtx --extra pdf --extra team --group build
+          --extra app --extra geoip --extra pipeline --extra evtx --extra pdf ${{ matrix.more }} --group build
       - name: Build
         shell: bash
         env:
