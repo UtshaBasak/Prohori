@@ -6560,3 +6560,23 @@ On Linux a program that was cut off the network and is let go after a restart of
 
 **How it was tested.** On the made-up PC with a program everything waits for, a full disk, a lost journal and undos that fail; the start of a program and its time limit for real; an hour of ordinary work at the level `protect` with a stand-in for the person at the PC
 ([AS_INSTALLED.md](AS_INSTALLED.md#ordinary-work)).
+
+## ADR-0191: Pages in the browser, for reading only (step 97)
+
+**Context.** Whoever wants to look through incidents had single HTML files, or the Docker stack with Grafana. The desktop app and the browser extension of 2.0.0 need something to show and to ask as well.
+
+**Decision.** `prohori ui` serves pages made on the PC itself, from a triage folder or the DuckDB file.
+
+- **Reading only.** No page changes anything. Approving and undoing stay with the command line, and later the desktop app, through the service.
+- **A key, also on 127.0.0.1.** The plan asked for one only when the pages are bound elsewhere. But every account and program of the PC reaches that address, while the service answers only the user who installed it; without a key the
+  pages would give away what the service does not. It costs the user nothing, since the command opens the browser itself. The browser gets a ticket that works once, and the printed link another key for a second browser.
+- **The name in the address is checked,** or a website could point its own name at 127.0.0.1 and read along.
+- **No scripts at all.** Then none has to be allowed, and nothing in a log can become one. Filters are plain forms.
+- **Starlette instead of FastAPI.** FastAPI is built on it and adds descriptions of the API, checks of request bodies and, by now, a package for telemetry. None of that is used here, and each package is one more to trust.
+- **The report's own text is shared** with the page (`report_body.html.j2`), so both always say the same. Reports did not change by a byte.
+- **Plain words are made from the incident,** not by a language model.
+
+**Consequences.** One more extra with two packages of its own. The pages end with the command. Over `--host` they are not encrypted; the command says so. A stored folder does not say whether it was redacted, so the page does not claim either.
+
+**How it was tested.** Hostile text in every field in both sources; headers on every kind of answer; every method but reading refused; a database that is in use, damaged, strange or tries to read other files; the structure of each page
+for screen readers and the contrast of its colours; and one real run over loopback on each system.

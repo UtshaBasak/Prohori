@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`prohori ui`: your incidents in the browser** (ADR-0191, [docs/UI.md](docs/UI.md)). A list you can search, every incident with what happened, how sure Prohori is and what to do now in
+  everyday words before the full report, the alerts, and the built-in rules. It reads a folder of `triage` or `demo` or the DuckDB file of the pipeline, on this PC only, and can change nothing. Needs the new
+  `ui` extra.
+
+### Changed
+
+- The documents name every way Prohori uses the network, and two findings of the package check that were missing.
+
 ## [1.12.0] - 2026-12-26
 
 Proof. Every rule says how it was tested, everything was tried once more the way a user installs it, and the code written since 1.5.0 was reviewed for security holes.

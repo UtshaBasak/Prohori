@@ -13,6 +13,7 @@ talks to your own router only.
 | --------- | -------------- |
 | [`prohori demo`](#prohori-demo) | Simulate attacks, triage them and show the results; no configuration, offline |
 | [`prohori triage FILE`](#prohori-triage) | Log file in, incidents and a report for each out |
+| [`prohori ui`](#prohori-ui) | Read incidents, alerts and rules in the browser; nothing can be changed there (`ui` extra) |
 | [`prohori parse FILE`](#prohori-parse) | Parse and normalise a log |
 | [`prohori detect FILE`](#prohori-detect) | Run the detection rules over a log |
 | [`prohori incidents FILE`](#prohori-incidents) | Group alerts into scored incidents |
@@ -164,6 +165,26 @@ new redacted ones. With `--redact` or `--redact-ips` every file, including `inci
 redacted with one key per run, so an account has the same pseudonym in all of them. If redaction cannot hide every
 value, nothing is written. Other options: `--no-enrich`, `--gap`, `--env-file` and the shared
 options above.
+
+## `prohori ui`
+
+```bash
+prohori ui                          # ./triage, else the file of `prohori pipeline` here
+prohori ui prohori-demo             # what `prohori demo` wrote
+prohori ui .prohori/pipeline/prohori.duckdb --no-open
+```
+
+Opens pages with your incidents, alerts and the built-in rules in the browser, until you press Ctrl+C.
+`SOURCE` is a folder of `triage` or `demo`, a file of incidents, or the DuckDB file of `pipeline`; it is only
+read. The printed link holds a key that ends with the program: only a browser that opened it gets the pages.
+
+- `--port N` (default 8737; `0` takes a free one);
+- `--no-open`: only print the link;
+- `--host ADDRESS`: answer on another address than `127.0.0.1`. The pages then go through your network
+  unencrypted, and the command warns about it.
+
+Needs the `ui` extra (`pip install "prohori[ui]"`). Exit codes: `0` stopped, `2` nothing to read at `SOURCE`, an
+address that cannot be used, or the extra is missing. See [UI.md](UI.md).
 
 ## `prohori parse`
 

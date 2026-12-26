@@ -74,6 +74,8 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
    pipeline.
 8. **The endpoint service.** Programs of ordinary users talk to a process that runs as SYSTEM (root on Linux and macOS).
 9. **AI coding agents.** The guard judges what an agent proposes; the agent may have been misled by what it read.
+10. **The pages in the browser.** `prohori ui` answers on a port of this PC, which every account, every program and,
+    through the browser, every website can reach.
 
 ## Threats and controls
 
@@ -203,6 +205,19 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | Orders hidden in what an agent reads | Results of outside tools are scanned, and MCP servers run behind a proxy that pins their tools (`endpoint/content/`, `endpoint/mcp/`) |
 | Measured, not assumed | A published benchmark with held-out attacks and every miss ([AGENT_BENCHMARK.md](AGENT_BENCHMARK.md)) |
 
+### The pages in the browser (boundary 10)
+
+| Threat | Controls |
+| -------- | ---------- |
+| Another account of the PC reads your incidents | Every page needs a key, on this PC too. The browser gets it as a ticket that works once, since command lines can be seen by others; it becomes a cookie that ends with the program (`ui/access.py`) |
+| A website reads them through your browser | The cookie is `SameSite=Strict` and `HttpOnly`, no other origin is allowed, and a request under a name that is not this PC's is refused, which stops a website that points its own name at 127.0.0.1 |
+| A log entry becomes part of the page | Everything is cleaned and escaped; the policy allows no script at all, no frame, and no style or picture but Prohori's own |
+| The pages change something | There is no page that writes: every address answers reading only, the DuckDB file is opened read-only, and a test walks through them |
+| A prepared DuckDB file reads other files | Access to files and extensions is switched off before it is opened (`ui/data.py`) |
+| Another program takes the port first | On Windows the port is taken for Prohori alone; if it is taken already, the command says so and stops |
+
+Not covered: with `--host` the pages go through the network unencrypted. A program that runs as you can read what you can read.
+
 ## Residual risks
 
 - **An administrator can defeat the service.** Whoever has administrator rights can stop it, change its policy or delete its
@@ -235,4 +250,4 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 
 - Attackers who already control the analyst's machine or account.
 - Denial of service against the outside services themselves.
-- Making Prohori safe to expose as a network service: it is not one.
+- Making Prohori safe to expose as a network service: it is not one. `prohori ui --host` is for a network you trust.

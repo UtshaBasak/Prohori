@@ -105,6 +105,16 @@ See what your PC's protections look like (read-only, nothing is changed; also on
 prohori checkup
 ```
 
+Read the incidents of the demo in your browser (new, in the next release; from a clone today:
+`uv run prohori ui prohori-demo`):
+
+```bash
+pipx install --force "prohori[endpoint,ui]"
+prohori ui prohori-demo
+```
+
+![An incident in the browser: what happened, how sure Prohori is, and what to do now](docs/images/ui-incident.png)
+
 To have Prohori watch the PC all the time, install the background service: the steps, starting
 with a restore point, are in [Endpoint defense](#endpoint-defense-for-your-windows-pc).
 
@@ -166,7 +176,8 @@ on macOS (Python 3.13), and every release is installed and its demo run on all t
   the streaming pipeline (DuckDB, confluent-kafka, psycopg), `pip install "prohori[llm]"` for the
   Gemini provider of the LLM analyst (google-genai), `pip install "prohori[evtx]"` for native
   Windows `.evtx` files (evtx), `pip install "prohori[pdf]"` for PDF reports (ReportLab with
-  HarfBuzz shaping), `pip install "prohori[team]"` for encrypted files of several PCs (cryptography), and
+  HarfBuzz shaping), `pip install "prohori[team]"` for encrypted files of several PCs (cryptography),
+  `pip install "prohori[ui]"` for the pages in the browser (Starlette, uvicorn; in the next release), and
   `pip install "prohori[all]"` for all
   of them. The base install never needs them.
 - **As a Docker image:** `docker run --rm ghcr.io/utshabasak/prohori:latest demo` runs the same
@@ -196,7 +207,8 @@ uv run prohori simulate account-takeover --seed 1 --out out/      # your own lab
 ```
 
 `prohori triage` writes `triage/summary.md`, `triage/incidents.jsonl` and an HTML report per
-incident. Open a report in a browser: one file, no scripts, no external resources. For your own
+incident. Open a report in a browser: one file, no scripts, no external resources. `prohori ui`
+shows all of them as [pages you can search](docs/UI.md). For your own
 logs, `prohori triage /var/log/auth.log --year 2026 -o triage/` works the same way (add
 `--redact-ips` before sharing the output).
 
@@ -365,6 +377,7 @@ What it cannot do yet, and how to take everything back without Prohori: [Linux](
 | --------- | -------------- | ------ |
 | `prohori demo` | Simulate attacks, triage them and show the results; no configuration, offline | [CLI.md](docs/CLI.md#prohori-demo) |
 | `prohori triage FILE` | Log in, incidents and a report per incident out (`--format`, `--redact`, `--online`) | [CLI.md](docs/CLI.md#prohori-triage) |
+| `prohori ui [SOURCE]` | Read incidents, alerts and rules in your browser, on this PC only and for reading only (`ui` extra; in the next release) | [UI.md](docs/UI.md) |
 | `prohori parse FILE` | Parse and normalise a log; table or JSON Lines | [PARSERS.md](docs/PARSERS.md) |
 | `prohori detect FILE` | Run the 158 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |
@@ -1052,6 +1065,8 @@ How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORM
 - **Logs are untrusted input.** Parsers cap line lengths and strip control characters; reports
   escape every value for their format (HTML, Markdown, CSV formulas) and are tested with hostile
   input.
+- **The pages in the browser stay yours.** `prohori ui` answers on this PC only and only to the browser that has
+  its link, runs no scripts, loads nothing from elsewhere and cannot change anything ([docs/UI.md](docs/UI.md)).
 - **Shareable reports.** `--redact` / `--redact-ips` use keyed pseudonyms and fail closed.
 - **No secrets in the repository.** API keys live in the environment or a git-ignored `.env`;
   gitleaks runs on every commit and in CI.
@@ -1077,6 +1092,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Enrichment](docs/ENRICHMENT.md) | Providers, privacy, cache, limits and configuration |
 | [Incidents](docs/INCIDENTS.md) | Grouping, the scoring table, confidence and limitations |
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
+| [Pages in the browser](docs/UI.md) | `prohori ui`: what each page shows, who can read it, and what it never does |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
 | [Endpoint defense](docs/ENDPOINT.md) | The defender of your PC: installing the service on Windows and Linux, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
 | [Several PCs](docs/TEAM.md) | Small teams without a server: sealed files from each PC, one report, how to keep the key and the files safe |

@@ -13,6 +13,7 @@
 | [ENRICHMENT.md](ENRICHMENT.md) | IP enrichment providers, privacy, cache and rate limits |
 | [INCIDENTS.md](INCIDENTS.md) | Incident grouping, scoring table, confidence and limitations |
 | [REPORTS.md](REPORTS.md) | Report formats and sections, redaction and output safety |
+| [UI.md](UI.md) | The pages in the browser: `prohori ui`, what they show and who can read them |
 | [NOTIFY.md](NOTIFY.md) | Notifications: what is sent, the webhook, Slack and email channels, settings, retries and limits |
 | [SIMULATOR.md](SIMULATOR.md) | Attack scenarios, labels, and rule precision and recall |
 | [DATASETS.md](DATASETS.md) | ML datasets: sources, licences, download, leakage controls, measured effects |
