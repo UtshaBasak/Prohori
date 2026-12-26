@@ -187,6 +187,22 @@ def meaning(status: int) -> Signature:
     return Signature.UNKNOWN if code in _NOT_CHECKED else Signature.BROKEN
 
 
+def local_signature(path: str) -> Signature:
+    """For the service: a program on another computer is not opened with the rights of SYSTEM."""
+    return check_signature(path) if _LOCAL.fullmatch(path) else Signature.UNKNOWN
+
+
+def stamp(path: str) -> tuple[int, int] | None:
+    """Size and time of a file on this PC: when they differ, it is another file now."""
+    if not _LOCAL.fullmatch(path):
+        return None
+    try:
+        facts = Path(path).stat()
+    except OSError:
+        return None
+    return facts.st_size, facts.st_mtime_ns
+
+
 def check_signature(path: str) -> Signature:
     """Whether the file itself carries a signature that Windows trusts."""
     if os.name != "nt":

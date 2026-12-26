@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Any
 
 from prohori.endpoint.lookback.places import OPEN_PLACE
-from prohori.endpoint.os.provenance import Signature
+from prohori.endpoint.os.provenance import Signature, stamp
 from prohori.schema import Event
 
 LOG_SOURCE = "prohori-beacons"
@@ -62,7 +62,7 @@ class Beacons:
         self.plain = plain
         self._times: OrderedDict[tuple[str, str], deque[datetime]] = OrderedDict()
         self._told: OrderedDict[tuple[str, str], None] = OrderedDict()
-        self._vouched: OrderedDict[str, bool] = OrderedDict()
+        self._vouched: OrderedDict[tuple[str, tuple[int, int] | None], bool] = OrderedDict()
 
     def feed(self, events: Iterable[Event]) -> list[Event]:
         """``events``, with what was found after the connection that completed it."""
@@ -112,8 +112,8 @@ class Beacons:
         )
 
     def _trusted(self, path: str) -> bool:
-        """Whether somebody vouches for it; asked once for each program while the service runs."""
-        key = path.casefold()
+        """Whether somebody vouches for it; asked again only when the file is another one."""
+        key = (path.casefold(), stamp(path))
         if key not in self._vouched:
             try:
                 nobody = self.plain(path) and self.signature(path) in _NOBODY

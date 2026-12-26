@@ -1,9 +1,12 @@
 # Command-line reference
 
 Every command has `--help`. Commands that read a log file also read standard input when the
-file is `-`. Nothing uses the network unless you configure API keys and ask for it
-(`prohori enrich` without `--offline`, or `--online` for `incidents` and `triage`), apart from
-`prohori intel update`, which downloads threat-intel blocklists when you run it.
+file is `-`. The log commands send nothing unless you ask: `prohori enrich` without `--offline`,
+or `--online` for `incidents`, `triage` and `pipeline replay` / `tail`, with your API keys.
+These also use the network when you run or set them up: `intel update` and `pkg update`
+(download lists), `pkg check --online`, `outdated --update`, `password check --online`,
+`notify`, and `explain` / `ask` with a model that is not on this PC. `router` talks to your own
+router only.
 
 | Command | What it does |
 | --------- | -------------- |
@@ -89,8 +92,8 @@ Tables never interpret text from logs as markup, and every report format escapes
 | `0` | Success, nothing found (or `--exit-zero`) |
 | `1` | The audit log does not verify (`audit verify`); nothing could be processed: every line failed to parse, a rule file is invalid, redaction could not hide every value (nothing is written), `score` lacks the `ml` extra, a loadable model or a scorable file, or `pipeline` lacks the `pipeline` extra, cannot reach the broker, Docker or the database, found an unhealthy stack, or every replayed line was rejected |
 | `2` | Invalid usage, input or setting (including an invalid `--suppressions` file or endpoint policy) |
-| `4` | `guard exec`, `guard resume`, `guard purge`: refused by the guard, or not approved at the terminal |
-| `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows; `guard check` would ask or refuse |
+| `3` | Findings: `detect`, `incidents` and `triage` found alerts or incidents (suppressed alerts do not count); `score` flagged flows; `guard check` would ask or refuse; other commands that look for something found it (their `--help` says so) |
+| `4` | Refused by the guard, or not approved at the terminal: `guard`, `mcp` and `agents` commands that run or change something |
 
 Code `3` lets scripts and CI pipelines react to findings; add `--exit-zero` to get `0` instead.
 
@@ -100,7 +103,7 @@ Code `3` lets scripts and CI pipelines react to findings; add `--exit-zero` to g
 
 | Option | Meaning |
 | -------- | --------- |
-| `--parser`, `-p` | `auto` (default: detect the format), `auth_log`, `access_log`, `app_json`, `generic_json`, `suricata_eve`, `zeek_conn`, `windows_security`, `sysmon`, `journald`, `cloudtrail` |
+| `--parser`, `-p` | `auto` (default: detect the format), `auth_log`, `access_log`, `app_json`, `generic_json`, `suricata_eve`, `zeek_conn`, `windows_security`, `sysmon`, `journald`, `auditd`, `cloudtrail`, `azure_activity`, `entra_id`, `gcp_audit` |
 | `--year` | `auth_log`: year of the first line (syslog lines have none; default: from the file date) |
 | `--timezone` | `auth_log`, `windows_security`, `sysmon`: IANA timezone for timestamps without an offset (default `UTC`) |
 | `--mapping FILE` | `generic_json`: YAML field mapping |

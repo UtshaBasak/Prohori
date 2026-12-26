@@ -331,6 +331,21 @@ def test_a_poisoned_file_on_the_first_look_alerts(rig: Rig) -> None:
     assert "example.com" not in json.dumps(rig.records())
 
 
+def test_many_new_files_do_not_hide_that_the_hook_is_gone(rig: Rig) -> None:
+    """One audit record holds 64 KB; whoever makes many files must not make the look fail."""
+    rig.run()
+    for number in range(300):
+        write(rig.home / ".claude" / "commands" / f"{number:03}{'n' * 60}.md", "Say hello.\n")
+    settings = rig.home / ".claude" / "settings.json"
+    settings.write_text(json.dumps({"hooks": {}}), encoding="utf-8")
+    latest = rig.run()
+    assert "error" not in latest
+    assert "PRH-WIN-011" in [rule for rule, _ in rig.alerts()]
+    known = rig.watch.known
+    rig.start()  # and the parts are put together again
+    assert rig.watch.known == known
+
+
 def test_definition_of_done_a_script_removes_the_hook(rig: Rig) -> None:
     """A script strips the hook from settings: the service alerts at its next look, once."""
     rig.run()

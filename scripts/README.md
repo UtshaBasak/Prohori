@@ -23,3 +23,17 @@ Scripts are run explicitly; nothing is downloaded at import time.
 | `build_attack_corpus.py` | Build `src/prohori/llm/data/attack.jsonl` from the pinned ATT&CK STIX bundle (network access, about 50 MB) |
 | `build_llm_eval_set.py` | Rebuild the LLM evaluation cases in `evaluation/llm/cases/` from the simulator |
 | `verify_attack.py` | Check `prohori.rules.attack` against the pinned official ATT&CK STIX bundle (network access, about 50 MB) |
+| `evaluate_injection.py` | Measure the hidden-instruction scanner on its labelled texts and write `results/injection_eval.json` |
+| `evaluate_files.py` | Measure `prohori file check` and `mail check` on made-up files and mails and write `results/file_check.json` |
+| `evaluate_unrecovered.py` | Derive the threshold of PRH-AUTH-012, score it once on fresh held-out runs, and keep both in `results/unrecovered_eval.json` |
+| `benign_maxima.py` | Measure how far the benign background goes, to set the thresholds of PRH-AUTH-005 to PRH-AUTH-010 |
+| `proof.py` | Put together what shows that each rule and protection works; `generate_results_table.py` writes the tables |
+| `ordinary_week.py` | Run a week of made-up ordinary work on the made-up PC and count false alerts, memory and processor time |
+| `ordinary_work.py` | Ordinary work with real programs under protection; **changes the computer**, for GitHub's throw-away machines |
+| `every_command.py` | Run every command of an installed Prohori once and write a table of the results (`as-installed.yml`) |
+| `update_check.py` | Update an older Prohori with a service and data to a newer one; **changes the computer**, for GitHub's machines |
+| `traces.py` | List services, start-up places, folders and firewall rules before an install and after removal, and compare |
+| `build_lite_warehouse.py` | Build a lite-mode warehouse from the simulator, for the dbt models |
+| `install_dbt.sh` | Install the locked dependencies with dbt, for the workflows and the Airflow image |
+| `install_airflow.sh` | Install Airflow with its constraints into an environment, for the test of the DAGs |
+| `licence_headers.py` | Check, or add, the licence header of Prohori's own source files |

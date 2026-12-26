@@ -6015,6 +6015,10 @@ it could start another.
 
 **Consequences.** Placing and removing now ask for administrator rights once each. A backup program that opens the false passwords is told until an `allow` entry names it.
 
+**Added on 2026-12-25.** Two things that were planned were not built. The decoys are hidden and left out of Windows' search, but not out of backups: each backup program has its own list of what to
+leave out, and a few small files do no harm there. And how fast a program writes is not measured: a copy or an unpacked archive writes just as fast, so the speed says nothing that
+the random content does not say better.
+
 ## ADR-0161: Looking at what is left (step 83, part B)
 
 **Context.** Until now files were counted: decoys touched, a hundred documents deleted. A slow program, or one that leaves the decoys out, stayed below that. And whether
@@ -6492,11 +6496,11 @@ folder, and whether the vault of older file versions should be encrypted.
 **Decision.**
 
 - **One script calls every command** (`scripts/every_command.py`) with real arguments and an expected answer. It knows nothing of the checkout and is given only sample files. A test fails when a command is missing in it.
-- **A workflow runs it as a user would:** the wheel with the newest dependencies on Windows, Ubuntu and macOS, with and without extras, in the Docker image, and with a service. Run by hand with a version, it takes that version from PyPI
-  and the GitHub release. It runs every week, since a new version of a dependency can break an old package.
+- **A workflow runs it as a user would:** the wheel with the newest dependencies on Windows, Ubuntu and macOS, with and without extras, in the Docker image, and with a service. Every week, and by hand, it takes
+  a published version instead, from PyPI, the GitHub release and ghcr.io, since a new version of a dependency can break an old package.
 - **The update is tried from 1.8.0** with its policy, exceptions and audit log.
 - **Removal is compared, not believed:** names of services, tasks, folders, rules and audit settings before and afterwards.
-- **Ordinary work with real programs** under the level `protect` for half an hour, and a made-up week for memory. Both results are published, false alerts included.
+- **Ordinary work with real programs** under the level `protect` for an hour, and a made-up week for memory. Both results are published, false alerts included.
 
 **What it found.** The service kept every event in memory for as long as it ran, about 1.2 KB each; now it lets go of what all readers have taken. On Windows, installing from a Git Bash with administrator rights
 deleted the fresh copy, because files made from there belong to the user and the installer trusts only what administrators own.
@@ -6517,5 +6521,10 @@ The review found 34 holes, several shown with a harmless call. It was an automat
 - **One person's things do not use up what is there for all:** connections, watched folders and entries have a share for each.
 - **Time grows with the length, not with its square,** for every text of a stranger.
 
-**Left out.** Not reviewed: the shell reader, the store of approved agent files, undoing a session, the process tracker, the installer, the audit log's own code, and the changes in the log parsers. An
-end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.
+**The second round (2026-12-25).** What the first had left out was read before the release: the guard's command reader, undoing a session, the approved agent files, the process tracker, the installer, the audit
+log, every watcher of the service and the changes in the log parsers. It found more than the first round had in its areas, among it that a program of any user could stop the service by holding one file
+open. So one more rule: **nothing a user's program does may end a part of the service that others depend on.** Each part of its loop fails by itself, a record that does not fit is split or shortened, and an
+alert never waits for its record.
+
+**Left out.** Not read in either round: the wording of `help-me` and `check-pc`, and the LLM analyst. Both rounds were automated reviews with every finding
+checked by hand or by a test; no outside expert has looked at Prohori. An end-to-end trial of a renamed thread on Linux and of the race with a junction was not made; the code paths have tests.

@@ -76,7 +76,10 @@ def _below(named: str, old: Known) -> Known:
         folder = waiting.pop()
         with os.scandir(folder) as entries:
             for entry in entries:
-                info = os.lstat(entry.path)
+                try:
+                    info = os.lstat(entry.path)
+                except FileNotFoundError:
+                    continue  # gone meanwhile: one short-lived file must not end the whole look
                 if entry.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
                     continue  # a link leads elsewhere
                 if stat.S_ISDIR(info.st_mode):
@@ -120,6 +123,7 @@ class FileWatch(Looks[Seen]):
         self.known: dict[str, Known] = {}
         self.not_read: dict[str, str] = {}
         self._writers: dict[str, tuple[datetime, str]] = {}
+        self._told_blind: set[str] = set()
         if self.store is not None:
             try:
                 data = json.loads(self.store.read_text(encoding="utf-8"))
@@ -167,6 +171,11 @@ class FileWatch(Looks[Seen]):
             self.feed(
                 [self._event(path, what, len(changes), now) for path, what in changes[:MAX_EVENTS]]
             )
+        blind = [p for p in reading.not_read if p in named and p not in self._told_blind]
+        self._told_blind = {p for p in reading.not_read if p in named}
+        known = [p for p in blind if self.known.get(p)]
+        if known:  # it could be read before: too many files, or its rights were changed
+            self.feed([self._event(p, "not readable", len(known), now) for p in known[:MAX_EVENTS]])
 
     def _save(self, store: Path) -> None:
         temporary = store.with_name(store.name + ".tmp")
@@ -198,8 +207,9 @@ class FileWatch(Looks[Seen]):
 
 
 def _changes(before: Known, now: Known) -> list[tuple[str, str]]:
-    found = [(path, "gone") for path in before if path not in now]
-    found += [(path, "new") for path in now if path not in before]
+    """What changed first, then what is gone, then what is new: only the first few are told, and new
+    files must not hide a changed one."""
+    found: list[tuple[str, str]] = []
     for path, state in now.items():
         old = before.get(path)
         if old is None or old == state or not old[1]:  # it could not be read when it came
@@ -207,4 +217,6 @@ def _changes(before: Known, now: Known) -> list[tuple[str, str]]:
         # The same content with another time is no change; without a content, any difference is.
         if not old[2] or not state[2] or old[2] != state[2] or old[0] != state[0]:
             found.append((path, "changed"))
+    found += [(path, "gone") for path in before if path not in now]
+    found += [(path, "new") for path in now if path not in before]
     return found

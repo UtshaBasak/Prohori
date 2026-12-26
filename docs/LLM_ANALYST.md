@@ -410,7 +410,7 @@ answers had gone stale when the simulator moved to address model 2 (ADR-0038).
 - **It hedged on false positives** rather than calling them likely benign: it listed the
   owner's own change as a possible cause and said to confirm with the owner. The point "the
   owner may have made the change" is credited for that, which is lenient.
-- **One run is not a guarantee.** Answers vary between runs and models, 30 synthetic cases are
+- **One run is not a guarantee.** Answers vary between runs and models, 31 synthetic cases are
   few, and the patterns are proxies. The recording was spread over several days because of the
   free tier's daily budget and Google's temporary "high demand" errors, which the recorder
   resumes from. Read the recorded answers in

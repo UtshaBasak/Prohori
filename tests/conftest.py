@@ -12,6 +12,7 @@ from keyring.backend import KeyringBackend
 
 from prohori.endpoint.os import linux as linux_backend
 from prohori.endpoint.os import windows as windows_backend
+from prohori.endpoint.service import core as service_core
 
 #: Windows-only test modules, left out elsewhere (their platform asserts would fail).
 collect_ignore = (
@@ -78,6 +79,12 @@ def no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
     something on the developer's machine."""
     monkeypatch.setattr(windows_backend, "REAL_MACHINE_BLOCKED", True)
     monkeypatch.setattr(linux_backend, "REAL_MACHINE_BLOCKED", True)
+
+
+@pytest.fixture(autouse=True)
+def errors_in_the_service_are_raised(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The running service writes down that a part of it failed and goes on; a test must see it."""
+    monkeypatch.setattr(service_core, "GUARDED", False)
 
 
 @pytest.fixture(autouse=True)

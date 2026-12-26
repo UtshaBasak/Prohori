@@ -44,21 +44,24 @@ point takes one lock, because those calls come from different threads.
   invalid file is refused and the policy in force stays.
 """
 
+import contextlib
 import functools
 import json
 import os
 import threading
 from collections import deque
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
 from prohori.endpoint import stories, tally
 from prohori.endpoint.attribution import Attribution, FolderSnapshots
 from prohori.endpoint.attribution.firewall import AgentFirewall
-from prohori.endpoint.audit import AuditLog, AuditRecord, read_records
+from prohori.endpoint.audit import AuditError, AuditLog, AuditRecord, read_records
+from prohori.endpoint.audit.fitting import shortened
 from prohori.endpoint.audit.log import HEAD, write_atomic
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.bootstate import BootState
@@ -252,6 +255,10 @@ AnyLooks = (
 )
 
 
+#: Off in the unit tests, so that an error there is not only written down.
+GUARDED = True
+
+
 class ServiceCore:
     """Runs on ``machine``, records in ``audit``, follows the policy in ``policy_file``."""
 
@@ -365,6 +372,10 @@ class ServiceCore:
         self.tally = tally.Tally()
         self.tally.load(read_records(audit.directory))
         audit.listener = self._count
+        #: Parts of the service that fail at the moment, and why.
+        self.failures: dict[str, str] = {}
+        self.records_lost = 0
+        self._audit_problem: str | None = None
         #: The last heartbeat before this start, if no stop, shutdown or sleep followed it.
         self.unclean: datetime | None = None
         self.gap = self._find_gap()
@@ -613,21 +624,31 @@ class ServiceCore:
         for teller in self._tellers:
             teller.week(lines)
 
+    def _record(self, kind: str, data: dict[str, Any]) -> str:
+        """Write down what a watcher saw. Whatever keeps the record from being written (a full disk)
+        must not keep the watcher from raising its alert."""
+        try:
+            return self.audit.append(kind, shortened(data)).time
+        except (OSError, AuditError) as error:
+            self.records_lost += 1
+            self.failures[f"record {kind}"] = f"{type(error).__name__}: {str(error)[:200]}"
+            return self.machine.now().isoformat()
+
     def _record_hardening(self, data: dict[str, Any]) -> str:
         if self.decoy_watch is not None and data.get("fix") == DECOY_FIX:
             self.decoy_watch.soon()
         if self.checkups is not None and isinstance(data.get("fix"), str):
             self.checkups.note_fix(data["fix"])
-        return self.audit.append("hardening", data).time
+        return self._record("hardening", data)
 
     def _record_checkup(self, data: dict[str, Any]) -> str:
-        return self.audit.append(checkup_runs.RECORD_KIND, data).time
+        return self._record(checkup_runs.RECORD_KIND, data)
 
     def _record_agent_files(self, data: dict[str, Any]) -> str:
-        return self.audit.append(agentwatch.RECORD_KIND, data).time
+        return self._record(agentwatch.RECORD_KIND, data)
 
     def _record_extensions(self, data: dict[str, Any]) -> str:
-        return self.audit.append(extensionwatch.RECORD_KIND, data).time
+        return self._record(extensionwatch.RECORD_KIND, data)
 
     def _quotas(self) -> tuple[Quota, ...]:
         return self.path.policy.quotas
@@ -637,13 +658,13 @@ class ServiceCore:
         return self.path.policy.vault
 
     def _record_startup(self, data: dict[str, Any]) -> str:
-        return self.audit.append(startupwatch.RECORD_KIND, data).time
+        return self._record(startupwatch.RECORD_KIND, data)
 
     def _record_self(self, data: dict[str, Any]) -> str:
-        return self.audit.append(selfwatch.RECORD_KIND, data).time
+        return self._record(selfwatch.RECORD_KIND, data)
 
     def _record_listeners(self, data: dict[str, Any]) -> str:
-        return self.audit.append(listenwatch.RECORD_KIND, data).time
+        return self._record(listenwatch.RECORD_KIND, data)
 
     def _parent_of(self, pid: int) -> int | None:
         try:
@@ -653,34 +674,34 @@ class ServiceCore:
         return entry.parent_pid if entry is not None else None
 
     def _record_remote(self, data: dict[str, Any]) -> str:
-        return self.audit.append(remotewatch.RECORD_KIND, data).time
+        return self._record(remotewatch.RECORD_KIND, data)
 
     def _record_shadows(self, data: dict[str, Any]) -> str:
-        return self.audit.append(shadowwatch.RECORD_KIND, data).time
+        return self._record(shadowwatch.RECORD_KIND, data)
 
     def _record_devices(self, data: dict[str, Any]) -> str:
-        return self.audit.append(devicewatch.RECORD_KIND, data).time
+        return self._record(devicewatch.RECORD_KIND, data)
 
     def _record_drivers(self, data: dict[str, Any]) -> str:
-        return self.audit.append(driverwatch.RECORD_KIND, data).time
+        return self._record(driverwatch.RECORD_KIND, data)
 
     def _record_boot(self, data: dict[str, Any]) -> str:
-        return self.audit.append(bootwatch.RECORD_KIND, data).time
+        return self._record(bootwatch.RECORD_KIND, data)
 
     def _record_network(self, data: dict[str, Any]) -> str:
-        return self.audit.append(netwatch.RECORD_KIND, data).time
+        return self._record(netwatch.RECORD_KIND, data)
 
     def _record_senses(self, data: dict[str, Any]) -> str:
-        return self.audit.append(sensewatch.RECORD_KIND, data).time
+        return self._record(sensewatch.RECORD_KIND, data)
 
     def _record_vault(self, data: dict[str, Any]) -> str:
-        return self.audit.append(vaultwatch.RECORD_KIND, data).time
+        return self._record(vaultwatch.RECORD_KIND, data)
 
     def _record_programs(self, data: dict[str, Any]) -> str:
-        return self.audit.append(trust.RECORD_KIND, data).time
+        return self._record(trust.RECORD_KIND, data)
 
     def _record_downloads(self, data: dict[str, Any]) -> str:
-        return self.audit.append(downloads.RECORD_KIND, data).time
+        return self._record(downloads.RECORD_KIND, data)
 
     @property
     def _looks(self) -> tuple[AnyLooks, ...]:
@@ -796,64 +817,98 @@ class ServiceCore:
     def tick(self) -> None:
         """Call about once a second: heartbeats and expiry when due."""
         now = self.machine.now()
-        if now - self._last_beat >= self.heartbeat_interval:
-            self.audit.append("heartbeat", {"phase": "beat"})
-            self._last_beat = now
-            self._tell_the_week()
+        for name, part in self._parts(now):
+            self._safely(name, part)
+
+    def _safely(self, name: str, part: Callable[[], object]) -> None:
+        """One part that fails must neither end the service nor keep the others from their turn."""
+        try:
+            part()
+        except Exception as error:
+            if not GUARDED:
+                raise
+            if name not in self.failures:  # told once, not every second
+                with contextlib.suppress(Exception):  # it may be the audit log that fails
+                    self.note("a part of the service failed", part=name, error=type(error).__name__)
+            self.failures[name] = f"{type(error).__name__}: {str(error)[:200]}"
+        else:
+            self.failures.pop(name, None)
+
+    def _parts(self, now: datetime) -> Iterator[tuple[str, Callable[[], object]]]:
+        """What is due about once a second, each with a name for :attr:`failures`."""
+        yield "heartbeat", lambda: self._beat(now)
+        yield "expiry", lambda: self._expire(now)
+        if self.attribution is not None:
+            yield "processes", lambda: self._refresh(now)
+        if self.paste_watch is not None:
+            yield "pasted commands", partial(self._feed_from, partial(self.paste_watch.poll, now))
+        if self.blocked_log is not None:
+            yield "firewall log", partial(self._feed_from, self.blocked_log.poll)
+        if self.key_watch is not None:
+            yield "keyboard", partial(self._feed_from, self.key_watch.poll)
+        ticking = (
+            self.list_watch,
+            self.rename_watch,
+            self.decoy_watch,
+            self.checkups,
+            self.agent_watch,
+            self.extension_watch,
+            self.quota_watch,
+            self.sense_watch,
+            self.net_watch,
+            self.listen_watch,
+            self.file_watch if self.path.policy.watch or self.file_watch.known else None,
+            self.boot_watch,
+            self.driver_watch,
+            self.device_watch,
+            self.shadow_watch,
+            self.startup_watch,
+        )
+        for watch in ticking:
+            if watch is not None:
+                yield type(watch).__name__, partial(watch.tick, now)
+        yield "stories", self.save_stories
+        yield "own state", lambda: self._look_at_itself(now)
+        if self.vault_watch is not None:
+            yield "vault", lambda: self._keep_copies(now)
+        if self.agent_firewall is not None and self.attribution is not None:
+            firewall, roots = self.agent_firewall, self.attribution.roots
+            yield "agent firewall", lambda: firewall.tick(now, list(roots.values()))
+
+    def _beat(self, now: datetime) -> None:
+        if now - self._last_beat < self.heartbeat_interval:
+            return
+        self._last_beat = now
+        self.audit.append("heartbeat", {"phase": "beat"})
+        self._tell_the_week()
+
+    def _expire(self, now: datetime) -> None:
         if now - self._last_expire >= self.expire_every:
-            self.engine.expire()
             self._last_expire = now
-        if self.attribution is not None and (
-            self._seed_due or now - self._last_refresh >= REFRESH_EVERY
-        ):
+            self.engine.expire()
+
+    def _refresh(self, now: datetime) -> None:
+        if self._seed_due or now - self._last_refresh >= REFRESH_EVERY:
             self._list_processes(first=self._seed_due)
             self._seed_due = False
             self._last_refresh = now
-        if self.paste_watch is not None and (typed := self.paste_watch.poll(now)):
-            self.feed(typed)
-        if self.blocked_log is not None and (blocked := self.blocked_log.poll()):
-            self.feed(blocked)
-        if self.key_watch is not None and (followed := self.key_watch.poll()):
-            self.feed(followed)
-        if self.list_watch is not None:
-            self.list_watch.tick(now)
-        if self.rename_watch is not None:
-            self.rename_watch.tick(now)
-        if self.decoy_watch is not None:
-            self.decoy_watch.tick(now)
-        if self.checkups is not None:
-            self.checkups.tick(now)
-        if self.agent_watch is not None:
-            self.agent_watch.tick(now)
-        if self.extension_watch is not None:
-            self.extension_watch.tick(now)
-        self.quota_watch.tick(now)
-        if self.sense_watch is not None:
-            self.sense_watch.tick(now)
-        if self.net_watch is not None:
-            self.net_watch.tick(now)
-        if self.listen_watch is not None:
-            self.listen_watch.tick(now)
-        if self.path.policy.watch or self.file_watch.known:
-            self.file_watch.tick(now)
-        if self.boot_watch is not None:
-            self.boot_watch.tick(now)
-        if self.driver_watch is not None:
-            self.driver_watch.tick(now)
-        if self.device_watch is not None:
-            self.device_watch.tick(now)
-        if self.shadow_watch is not None:
-            self.shadow_watch.tick(now)
-        if self.startup_watch is not None:
-            self.startup_watch.tick(now)
-        self.save_stories()
+
+    def _feed_from(self, poll: Callable[[], list[Event]]) -> None:
+        if events := poll():
+            self.feed(events)
+
+    def _look_at_itself(self, now: datetime) -> None:
         if self.sensor_status is not None and self.self_watch.due(now):
             self.feed(self.self_watch.look(self.sensor_status()))
+        problem = self.audit.problem
+        if problem is not None and self._audit_problem is None:
+            self.note("the audit log could not be kept in order", problem=problem)
+        self._audit_problem = problem
+
+    def _keep_copies(self, now: datetime) -> None:
         if self.vault_watch is not None:
             self.vault_watch.every = self.vault_settings().every
             self.vault_watch.tick(now)
-        if self.agent_firewall is not None and self.attribution is not None:
-            self.agent_firewall.tick(now, list(self.attribution.roots.values()))
 
     def _list_processes(self, *, first: bool) -> None:
         """List the running processes on a thread of its own (it takes seconds as SYSTEM, and
@@ -981,7 +1036,7 @@ class ServiceCore:
 
     def save_stories(self, *, wait: bool = True) -> None:
         for data in self.stories.unsaved(self.machine.now(), wait=wait):
-            self.audit.append(stories.RECORD_KIND, data)
+            self._record(stories.RECORD_KIND, data)
 
     # ------------------------------------------------------------------ MCP proxy alerts
 
@@ -1126,6 +1181,9 @@ class ServiceCore:
             "journal_problems": list(self.engine.journal_problems),
             "last_gap": self.gap.as_dict() if self.gap else None,
             "audit_seq": self.audit.seq,
+            "audit_problem": self.audit.problem,
+            "failures": dict(self.failures),
+            "records_lost": self.records_lost,
             "audit_copy": (
                 {"folder": str(self.audit.second_copy), "state": self.audit.second_state}
                 if self.audit.second_copy is not None

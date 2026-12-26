@@ -103,7 +103,10 @@ def look_at(folders: Iterable[str], now: float) -> Look:
         try:
             with os.scandir(folder) as entries:
                 for entry in entries:
-                    info = os.lstat(entry.path)
+                    try:
+                        info = os.lstat(entry.path)
+                    except FileNotFoundError:
+                        continue  # renamed meanwhile, which is just what is looked for
                     linked = getattr(info, "st_file_attributes", 0) & 0x400  # a link or online only
                     new = now - info.st_mtime <= FRESH_SECONDS
                     if stat.S_ISREG(info.st_mode) and not linked and new:

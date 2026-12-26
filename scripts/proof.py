@@ -92,6 +92,9 @@ _COUNT = "Its count was not waited for in a live test; a stricter rule speaks be
 _FLOOD = "Would flood a network or somebody's name server"
 _OWN = "Would switch off a protection of the test machine that later tests need"
 _SELF = "Tried with a made-up service only"
+_BY_HAND = (
+    "The live test puts in such an entry and has it taken out; the alert itself was made by hand"
+)
 _ADMIN = "Would change accounts or rights of the test machine; not tried there yet"
 #: Why there are only examples.
 REASONS: dict[str, str] = {
@@ -134,9 +137,10 @@ REASONS: dict[str, str] = {
     ),
     **dict.fromkeys(
         ("PRH-LNX-008", "PRH-LNX-010", "PRH-LNX-011", "PRH-WIN-005", "PRH-WIN-006",
-         "PRH-WIN-021"),
+        ),
         _ADMIN,
     ),
+    "PRH-WIN-021": _BY_HAND,
 }  # fmt: skip
 
 #: Which proofs stand behind each row of the threat table, besides the drills of that sector:

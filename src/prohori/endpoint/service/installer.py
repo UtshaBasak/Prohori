@@ -199,6 +199,11 @@ def _create(executable: Path) -> None:
                     "Actions": [(win32service.SC_ACTION_RESTART, RESTART_AFTER_MS)] * 3,
                 },
             )
+            # Without this Windows starts it again only after a crash, not when it reports that it
+            # stopped because of an error.
+            win32service.ChangeServiceConfig2(
+                service, win32service.SERVICE_CONFIG_FAILURE_ACTIONS_FLAG, True
+            )
             descriptor = win32security.ConvertStringSecurityDescriptorToSecurityDescriptor(
                 SERVICE_SDDL, win32security.SDDL_REVISION_1
             )
