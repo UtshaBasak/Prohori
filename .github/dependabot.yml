@@ -17,6 +17,18 @@ updates:
       github-actions:
         patterns: ["*"]
 
+  # The extensions for editors and browsers.
+  - package-ecosystem: npm
+    directories: [/extensions/vscode]
+    schedule:
+      interval: weekly
+    ignore:
+      # The types say which VS Code is the oldest that works; that is a decision.
+      - dependency-name: "@types/vscode"
+    groups:
+      extensions:
+        patterns: ["*"]
+
   - package-ecosystem: pre-commit
     directory: /
     schedule:

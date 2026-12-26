@@ -1,0 +1,8 @@
+**
+!dist/extension.cjs
+!media/**
+!samples/**
+!package.json
+!package.nls.json
+!README.md
+!LICENSE

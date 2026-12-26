@@ -6820,3 +6820,21 @@ the version before.
 
 **How it is tested.** winget's own checker accepts the files. The workflow of the app installs and removes the freshly built programs with all three tools on GitHub's machines, from a server on the same machine; `brew audit` and `brew style` look at the
 cask.
+
+## ADR-0206: The extension for VS Code asks the program, not the network (step 102, part A)
+
+**Context.** People who read a log in an editor want to know what is wrong in it without a terminal. An extension runs with all rights of the editor, in folders that may come from anybody.
+
+**Decision.**
+
+- **It runs `prohori` on the PC** and makes no network call itself. What it can say is what the command line says, in the words of the pages.
+- **No shell, and a folder of its own.** The words are a list; the program does not run in the user's project, so a `.env` or a file named `prohori` there has no say. A Prohori inside the project's own environment is used only if the user
+  trusts the folder. Where the program is and whether it may go online can be set for the PC only, not by a folder.
+- **Text of a log is shown as text,** never as a link, a picture or a command.
+- **The lines come from the log itself:** what `prohori parse` keeps of an entry is looked up in the open file. Logs that are one large document give findings without lines; they are in the list all the same.
+- **One shared part** (`extensions/shared`) holds the verdict, the addresses and the texts for this extension and the one for browsers. The texts are in files, so a translation is a file.
+- **Few tools:** TypeScript, esbuild and Microsoft's own packages for testing and packing. The tests of the logic run in Node itself.
+
+**Consequences.** Prohori has to be on the PC. The extension shows the command that installs it and runs it only after a yes. A log is read twice, for the findings and for the lines; logs above 100 MB are left to the app.
+
+**How it was tested.** The logic with tests, the whole in a real VS Code with the real program: the sample, its marks, an address, an explanation.
