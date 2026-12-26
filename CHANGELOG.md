@@ -27,6 +27,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The app has a window of its own on every system** and needs no browser: the Linux build carries Qt's web view, and the installer for Windows offers to get Edge WebView2 where it is missing.
 - **Turn on protection** (ADR-0201): the installer for Windows brings the background service along, and one button in the app switches it on, pauses it or takes it off again, and sets up Sysmon.
 - **Ready for winget, Scoop and Homebrew** (ADR-0205, [docs/APP.md](docs/APP.md#with-a-package-manager)): one command installs the app and `prohori`, from the first release that has installers.
+- **A service without its rules does not start any more.** Before, a damaged installation ran, found nothing and looked healthy.
 - **Update protection** (ADR-0204): the app says when the service is older than itself and replaces it with one button, or with `prohori service update`; a new version that does not answer is taken back. On its first start the app asks once whether
   to tell you about new versions.
 - **Help in the pages and the app:** what to do when you think you were hacked, step by step, in English and Bangla; a look at the PC for signs of an attack with one button; "Undo everything"; the last seven days in short; and the words of the pages
