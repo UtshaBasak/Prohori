@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from prohori.cli.service import SYSMON_TERMS
 from prohori.desktop.acts import Acts
 from prohori.desktop.guardian import Guardian, brought_along
 from prohori.desktop.plans import ActError
@@ -139,7 +140,7 @@ def test_a_restart_is_asked_for(acts: Acts, started: Started) -> None:
     started.answer = int(admin.AdminExit.RESTART_NEEDED)
     planned = acts.plan("sysmon", "pc")
     assert "restart" in planned.risk
-    assert "https://learn.microsoft.com" in planned.what
+    assert SYSMON_TERMS in planned.what
     with pytest.raises(ActError, match="has to be restarted"):
         acts.do(planned)
 
