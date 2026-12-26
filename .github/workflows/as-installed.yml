@@ -121,6 +121,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
+          enable-cache: false # nothing here comes from the lock file
       # As a user: the newest versions of the dependencies, not those of the lock file.
       - name: Install it and run every command
         shell: bash
@@ -161,6 +162,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
+          enable-cache: false # nothing here comes from the lock file
       - name: Install, use and remove it (Windows)
         if: runner.os == 'Windows'
         shell: bash
@@ -217,6 +219,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
+          enable-cache: false # nothing here comes from the lock file
       - name: Get the old and the new version (Windows)
         if: runner.os == 'Windows'
         shell: bash
@@ -270,6 +273,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
+          enable-cache: false # nothing here comes from the lock file
       - name: Install it
         shell: bash
         run: |
