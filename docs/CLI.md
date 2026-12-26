@@ -193,6 +193,8 @@ Needs the `ui` extra (`pip install "prohori[ui]"`), the `pipeline` extra to read
 `endpoint` extra to ask the service. Exit codes: `0` stopped, `2` nothing to read at `SOURCE`, an address or a token file that cannot be used, or the extra is missing.
 See [UI.md](UI.md).
 
+The [desktop app](APP.md) shows the same pages in a window: `prohori-desktop` (`app` extra).
+
 ## `prohori learn`
 
 ```bash

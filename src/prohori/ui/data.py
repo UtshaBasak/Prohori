@@ -187,6 +187,8 @@ class FolderSource:
     def files(self) -> list[Path]:
         if self.path.is_file():
             return [self.path]
+        if not self.path.exists():  # the app before its first check
+            return []
         try:
             inner = sorted(p for p in self.path.iterdir() if p.is_dir())[:MAX_FOLDERS]
         except OSError as error:

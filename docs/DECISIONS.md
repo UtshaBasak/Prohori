@@ -6634,3 +6634,23 @@ computer. A live test opens each page against the installed service on GitHub's 
 
 **How it was tested.** Every lab solved by its test, in the terminal and in the browser; damaged and unwritable progress files. **Not done:** a try with a person who has never used Prohori, which the plan asks for. It is on the list of
 what only people can try.
+
+## ADR-0195: The desktop app is a window over the pages (step 99, part A)
+
+**Context.** Somebody who has never used a terminal should be able to check a log. The pages of `prohori ui` exist already.
+
+**Decision.**
+
+- **pywebview and the web view of the system.** No second browser is shipped, as Electron does, and no second language is needed, as with Tauri. The app is the same server and the same pages, with a home page and settings of its own.
+- **A file comes through an ordinary form.** The field takes a dropped file without any script, so the policy that forbids scripts stays. The form is read piece by piece by some hundred lines of our own instead of one more package; it understands
+  that one form and refuses the rest.
+- **No icon beside the clock.** The plan had one. The library for it has had no release since 2023, is under the LGPL, and wants the first thread on a Mac, which the window needs. What it was for is there without it: the service sends messages
+  itself, and closing the window ends the app. Pausing the service is a matter for step 100.
+- **Lookups stay offline in the app,** and no `.env` is read from whatever folder it is started in.
+- **Updates are told, not made,** and only after a switch: asking tells GitHub that somebody at this address uses Prohori.
+- **Reports go to the user's documents,** where they stay when the app is removed.
+
+**Consequences.** On Linux the web view is a package of the system. One package of the app has no wheel and is built from its source, with its hash in the lock file. If port 8737 is taken, the app takes another one, and a browser extension does
+not find it.
+
+**How it was tested.** Forms cut at every place, damaged and too large; files that are no logs; names that try to leave the folder; one real window on Windows 11 that opened, showed the home page and closed. Not yet on a Mac or Linux.

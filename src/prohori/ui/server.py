@@ -6,9 +6,13 @@ import os
 import socket
 import sys
 import webbrowser
+from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
 from starlette.types import ASGIApp
+
+if TYPE_CHECKING:
+    import uvicorn
 
 DEFAULT_PORT = 8737
 
@@ -75,17 +79,17 @@ def open_browser(url: str) -> bool:
         return False
 
 
-def serve(app: ASGIApp, listener: socket.socket) -> None:
-    """Answer until Ctrl+C."""
+def configured(app: ASGIApp) -> "uvicorn.Config":
     import uvicorn
 
-    config = uvicorn.Config(
+    return uvicorn.Config(
         app,
         loop="asyncio",
         http="h11",
         ws="none",
         lifespan="off",
         interface="asgi3",
+        log_config=None,  # a window has no terminal to write to
         log_level="error",
         access_log=False,  # the links hold keys
         server_header=False,
@@ -93,8 +97,14 @@ def serve(app: ASGIApp, listener: socket.socket) -> None:
         limit_concurrency=64,
         timeout_graceful_shutdown=2,
     )
+
+
+def serve(app: ASGIApp, listener: socket.socket) -> None:
+    """Answer until Ctrl+C."""
+    import uvicorn
+
     try:
-        uvicorn.Server(config).run(sockets=[listener])
+        uvicorn.Server(configured(app)).run(sockets=[listener])
     except KeyboardInterrupt:  # how uvicorn hands Ctrl+C on once it has stopped
         pass
     finally:

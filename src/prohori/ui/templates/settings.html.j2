@@ -1,0 +1,16 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="lead">What the app may do by itself. Everything is off until you switch it on.</p>
+<form method="post" action="/settings">
+<input type="hidden" name="proof" value="{{ proof }}">
+<p><input type="checkbox" id="updates" name="updates" value="on"{% if look %} checked{% endif %}> <label for="updates">Tell me when there is a new version</label></p>
+<p class="muted">Once a day the app then asks GitHub for the newest version. It sends nothing about you or this PC, and it never downloads or installs anything.</p>
+<p><button type="submit">Save</button></p>
+</form>
+<h2>Your reports</h2>
+<p>They are in <code>{{ folder }}</code>. Removing the app leaves them there.</p>
+{% endblock %}

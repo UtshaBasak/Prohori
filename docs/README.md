@@ -14,6 +14,7 @@
 | [INCIDENTS.md](INCIDENTS.md) | Incident grouping, scoring table, confidence and limitations |
 | [REPORTS.md](REPORTS.md) | Report formats and sections, redaction and output safety |
 | [UI.md](UI.md) | The pages in the browser: `prohori ui`, what they show and who can read them |
+| [APP.md](APP.md) | The desktop app: a window for checking log files |
 | [LEARN.md](LEARN.md) | Learn mode: 16 labs on made-up data |
 | [NOTIFY.md](NOTIFY.md) | Notifications: what is sent, the webhook, Slack and email channels, settings, retries and limits |
 | [SIMULATOR.md](SIMULATOR.md) | Attack scenarios, labels, and rule precision and recall |

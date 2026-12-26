@@ -20,6 +20,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`prohori learn`: 16 short labs** (ADR-0194, [docs/LEARN.md](docs/LEARN.md)) teach to read security events on made-up data, from password guessing to ransomware, a false mail and a text with hidden orders for an AI.
   Stories, hints, points and explanations, in the terminal and in `prohori ui`; the progress stays on the PC.
 
+- **The desktop app, first part** (ADR-0195, [docs/APP.md](docs/APP.md)): `prohori-desktop` shows Prohori in a window. Drop a log file on it and read what is suspicious; the reports are kept in your documents. It can tell you about new
+  versions, if you want that. New extra `app`; installers follow.
+
 ### Changed
 
 - The documents name every way Prohori uses the network, and two findings of the package check that were missing.

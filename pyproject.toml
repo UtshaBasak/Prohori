@@ -85,6 +85,9 @@ endpoint = ["keyring>=25", "psutil>=7", "pywin32>=311; sys_platform == 'win32'"]
 team = ["cryptography>=50"]
 # the pages in the browser (step 97): what FastAPI is built on, without what it adds (ADR-0191)
 ui = ["starlette>=1.6", "uvicorn>=0.40"]
+# the desktop app (step 99): the pages in a window of the system's own web view. Not in "all": it is
+# meant to be installed as a program, and on Linux it needs packages of the system.
+app = ["prohori[ui,endpoint]", "pywebview>=6.2"]
 all = ["prohori[geoip,ml,pipeline,llm,evtx,pdf,endpoint,team,ui]"]
 
 [project.urls]
@@ -99,6 +102,10 @@ Security = "https://github.com/UtshaBasak/Prohori/security/policy"
 prohori = "prohori.cli:main"
 # the guarded shell agents can be pointed at (step 52b)
 prohori-shell = "prohori.endpoint.guard.gshell:main"
+
+[project.gui-scripts]
+# the desktop app (step 99)
+prohori-desktop = "prohori.desktop.main:main"
 
 [dependency-groups]
 # the frozen Windows service (scripts/build_service.py); GPL with an exception that allows
@@ -303,6 +310,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # Apache Airflow is not a dependency: only tests/dags imports it, in a Linux CI job.
 module = ["airflow", "airflow.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# pywebview (the app extra) is imported only in prohori.desktop.main.show_window.
+module = ["webview"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
