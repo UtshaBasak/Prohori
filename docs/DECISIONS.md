@@ -6677,8 +6677,8 @@ not find it.
 
 **Decision.**
 
-- **Windows: Inno Setup, for one user.** No administrator, a place in the Start menu, and a remover. The terminal's search path is changed only if asked for, and put back exactly. The background service is not part of it: it needs an administrator
-  and a decision of its own.
+- **Windows: Inno Setup, for one user.** No administrator, a place in the Start menu, and a remover. The terminal's search path is changed only if asked for, and put back exactly. The background service comes along as files
+  and is switched on by a button of its own (ADR-0201).
 - **Mac: a disk image** with the app and the folder Applications. **Linux: an AppImage,** which is the app without a word behind it and the command line with one.
 - **The warning is explained, not avoided.** The guide says why it comes, what to click, and how to check the file by its signed record or its sum.
 - **Settings are removed only after a question,** reports never.
@@ -6686,3 +6686,173 @@ not find it.
 - **The tools of the AppImage are taken by their hashes.** Inno Setup is the one on GitHub's machine.
 
 **Consequences.** Some people will stop at the warning. An update is the installer of the new version, started over the old one. The portable archive for Windows is what a package manager needs.
+
+## ADR-0198: The app's buttons go the way of the command line (step 100, part A)
+
+**Context.** The pages of `prohori ui` name the command for everything. In the app a person should press a button instead, without the app becoming a way for others to steer the service.
+
+**Decision.**
+
+- **Seven things and no other:** say yes or no to a question, take something back, take everything back, make or undo a fix, choose a level. What each is about is looked up at the service; a name it does not know is refused before anything starts.
+- **The app never has the rights itself.** It starts the installed service's own program behind the administrator prompt, exactly as the command line does since step 45, for that one thing.
+- **A page before each prompt:** what will happen, what can go wrong, and the way back. The system's prompt only names a program; it cannot explain.
+- **One prompt at a time,** so that nobody answers a stack of them without reading.
+- **Only in the app.** The code behind `prohori ui` has no such routes; the same pages show the command there.
+- **A policy somebody wrote is not replaced from here.** The service refuses it, and the app says how it can be done.
+
+**Consequences.** On Linux and a Mac the app cannot raise a prompt; it names the command with `sudo`. A program that runs as the user could ask for the same prompt; it could before.
+
+**How it was tested.** With the core of the real service on a made-up PC: yes, no, undo, a fix and a level through the pages; ten ways to ask for something else; forms of others; another computer; a prompt that is declined, fails or is still open.
+No real administrator prompt was opened.
+
+## ADR-0199: Your files and AI agents in the app (step 100, part C)
+
+**Context.** Restoring what an agent deleted, changing its settings and taking back a session need no administrator, but the command line asks at a terminal, because an agent can run commands as well.
+
+**Decision.**
+
+- **Only what can be undone is a button.** Putting files back replaces nothing; a changed setting and a rollback are recorded and can be taken back. Deleting for good and `guard resume` stay at the terminal.
+- **What was read is what is done.** The page lists every file and line. The button carries a mark of that list, and if the plan has become another one, nothing happens and the person reads again.
+- **A session that was active in the last five minutes is refused,** not only warned about: the agent would go on writing meanwhile.
+- **Copies of the service are shown, not restored.** They can be read by an administrator only, on purpose, and no step with those rights writes to a place an ordinary program names. The page says which command does it.
+
+**Consequences.** An agent that got hold of the window's key could press these buttons; it would gain nothing that cannot be undone.
+
+**How it was tested.** With real files in a test's own folder: files back, a file that is there again, a setting changed and changed back, a session taken back, an edit of the user's in between, a plan that changed after it was read.
+
+## ADR-0200: Watching over copied addresses (step 100, part D)
+
+**Context.** Malware that exchanges a copied bank or crypto address is simple and costs people money that never comes back. No log of Windows tells of it. Whoever wants to see it has to look at the clipboard, which is private.
+
+**Decision.**
+
+- **In the app, not in the service.** The clipboard belongs to the person in front of the PC. The service runs as SYSTEM, sees none of it, and should not.
+- **Off until switched on,** with a sentence about what is looked at.
+- **As little as possible is read:** only after a change, no more characters than an address has, and nothing that a password manager marks as private. Only a whole address is held, for two seconds, in memory.
+- **An exchange is another address of the same kind, within two seconds, by another program's window or none.** A person needs longer; a program that copies twice itself is not told about; the check digits of a bank account have to be right.
+- **A window at once, and a warning on the home page,** with the first and last six characters of both.
+
+**Consequences.** Malware that is faster than a tenth of a second is not seen: the app then finds only the thief's address and has nothing to compare it with. One that waits longer than two seconds is not seen either. Windows only.
+
+**How it was tested.** With a made-up clipboard: exchanges, ordinary copying in six forms, an address that is not kept. The clipboard of Windows is read by a test on GitHub's machine only. No real malware was tried, and how often honest programs look
+like this on real PCs is not known.
+
+## ADR-0201: The app has everything, and turns the protection on (step 100, part E)
+
+**Context.** The first installer left the background service out, since it needs an administrator. So the app of somebody who had installed it by a double click could check a log, but not watch the PC, and most of its buttons had nothing to act on.
+
+**Decision.**
+
+- **The service comes with the installer for Windows,** as files beside the app. The app itself still needs no administrator.
+- **One button turns the protection on,** after a page that says what it does. It goes the way of `prohori service install`: the build's own program copies itself to a folder only administrators may write. It begins with telling only.
+- **It is paused and taken off in the app too.** The remover of the app does not do it silently: it says that the protection goes on without it, and where it is taken off. Only the app can first let go of what is held.
+- **A table names the place of every command in the app, or the reason it has none** (`desktop/coverage.py`), and a test fails for a new command nobody thought about.
+
+**Consequences.** The installer grows by the size of the service. Until protection is turned on, its files lie where a program of the user may change them; the threat model says so. Linux and a Mac have no such prompt; the app names the command.
+
+**How it was tested.** The words for the administrator, with every state of the service; on GitHub's Windows machine the service is installed out of the installed app, answers, and is taken off again.
+
+## ADR-0202: The other commands as questions in the app (step 100, parts F to I)
+
+**Context.** Some seventy commands were still on the command line only. Building a screen for each would have taken long, and each would have been a second way of saying the same, with mistakes of its own.
+
+**Decision.**
+
+- **A table describes each tool** (`desktop/tools.py`): the question it answers, its fields, what it changes and what it sends. One page draws them all.
+- **The app runs Prohori's own command line** and shows what it says. Those answers were written for people who do not know the subject, so they need no translation, and app and command line can never disagree.
+- **A list of words, never a line of text.** The command is fixed by the table. What somebody types stands behind `--` or `--option=`; there is no shell. A password goes in through the input, a file as a copy in a folder that is deleted afterwards.
+- **What changes something has to be ticked,** after a sentence that says what it is. Where an administrator is needed, the system asks as it does for the command line.
+- **Keys of services** are kept in one private file in the form of `.env`, for the same code to read.
+- **A test fills in every tool** and has the real command read the words, so an option that is renamed breaks the build and not the app.
+
+**Consequences.** Answers look like text, not like designed screens. A long look runs in the background, one of each kind at a time.
+
+**How it was tested.** All 65 tools with every field and with only the needed ones, against the real commands; seven ways to type an option or a command; five tools run for real; files, passwords and keys that must not stay or be shown.
+
+## ADR-0203: A window of its own on every system (step 100, part G)
+
+**Context.** The first Linux build opened the pages in the browser, since GTK's web view cannot be carried along, and a Windows without WebView2 did the same. An app that depends on a browser is not what somebody expects who installed a program.
+
+**Decision.**
+
+- **Qt's web view comes along on Linux.** It is under the LGPL, unmodified, and lies in the folder as libraries of its own. It makes that build clearly larger; a window of one's own is worth it.
+- **Windows without WebView2 is told so by the installer,** which offers Microsoft's free download. The older engine of Windows is never used: it cannot show these pages.
+- **Every build has to open a real window** and find the first page in it before it is kept, on all systems.
+- **The browser is the last resort only,** if no window can be opened at all. Then somebody still reaches the protection of the PC.
+
+This replaces the line of ADR-0196 that has Linux open the browser.
+
+## ADR-0204: The app updates the protection, and asks once about new versions (step 100, part H)
+
+**Context.** The service runs from a copy that only administrators may change. A newer app replaced its own files, but not that copy, and said nothing: a fault mended in the service stayed on the PC. New versions were
+only told to those who found the switch in the settings.
+
+**Decision.**
+
+- **The app compares versions.** If the service that runs is older than the app, the home page and **This PC** say so and have a button.
+- **An update is one step of the administrator** (`prohori service update`): the new build is copied beside the old one, while the old one still watches; then the service is stopped, pointed at the new one and started. It has to
+  answer with the new version within a minute. Otherwise the service is pointed at the old build before anything else, since Windows restarts a crashed service by itself, then ended and started again. The build that is not used
+  is deleted last.
+- **It is not done by itself.** The app has no such rights, and a service that fetches and runs new code by itself would be a way in.
+- **The app asks once, on its home page,** whether to look for new versions. It stays offline until somebody says yes.
+
+**Consequences.** For some seconds, a minute at worst, nothing watches the PC. The new build lies where a program of the user may change it until it is copied, as at the first installation (ADR-0201). Sysmon keeps the configuration it has.
+A paused service cannot tell its version; the notice comes when it runs again. If it is updated while paused, the new build cannot be tried, and the old one stays on the disk until the next update.
+
+**How it was tested.** The order of the steps and the ways it can fail, with a stand-in for Windows. A test on GitHub's Windows machine updates a running service and puts two broken builds in its place: one that cannot start, one that ends
+once it runs.
+
+## ADR-0205: Package managers without repositories or tokens of their own (step 101)
+
+**Context.** winget, Scoop and Homebrew install a program with one command. The plan had a repository each for Scoop and Homebrew, and a token with which the release workflow would write into them. That token would have been the first one in this
+project that can change a repository from a workflow (ADR-0018).
+
+**Decision.**
+
+- **This repository is the bucket and the tap.** Scoop reads `bucket/`, Homebrew `Casks/`, both from any address. No other repository and no token are needed.
+- **A script writes all files from the released ones** (`scripts/package_managers.py`), with their SHA-256 sums. They come in with a pull request after a release, like every other change.
+- **Nothing is there before the first release with installers.** Files that point to downloads that do not exist would only fail.
+- **On a Mac the app brings the command line along,** so there is one cask and no formula. A formula would build some sixty packages from source on every Mac to give the same command.
+- **winget's files go to Microsoft's repository by hand,** from the owner's account, as its rules ask for.
+
+**Consequences.** Homebrew's official collection takes only apps that a Mac opens without a warning, so Prohori stays in its own tap, and Homebrew wants its full name. Between a release and the pull request after it, Scoop and Homebrew still install
+the version before.
+
+**How it is tested.** winget's own checker accepts the files. The workflow of the app installs and removes the freshly built programs with all three tools on GitHub's machines, from a server on the same machine; `brew audit` and `brew style` look at the
+cask.
+
+## ADR-0206: The extension for VS Code asks the program, not the network (step 102, part A)
+
+**Context.** People who read a log in an editor want to know what is wrong in it without a terminal. An extension runs with all rights of the editor, in folders that may come from anybody.
+
+**Decision.**
+
+- **It runs `prohori` on the PC** and makes no network call itself. What it can say is what the command line says, in the words of the pages.
+- **No shell, and a folder of its own.** The words are a list; the program does not run in the user's project, so a `.env` or a file named `prohori` there has no say. A Prohori inside the project's own environment is used only if the user
+  trusts the folder. Where the program is and whether it may go online can be set for the PC only, not by a folder.
+- **Text of a log is shown as text,** never as a link, a picture or a command.
+- **The lines come from the log itself:** what `prohori parse` keeps of an entry is looked up in the open file. Logs that are one large document give findings without lines; they are in the list all the same.
+- **One shared part** (`extensions/shared`) holds the verdict, the addresses and the texts for this extension and the one for browsers. The texts are in files, so a translation is a file.
+- **Few tools:** TypeScript, esbuild and Microsoft's own packages for testing and packing. The tests of the logic run in Node itself.
+
+**Consequences.** Prohori has to be on the PC. The extension shows the command that installs it and runs it only after a yes. A log is read twice, for the findings and for the lines; logs above 100 MB are left to the app.
+
+**How it was tested.** The logic with tests, the whole in a real VS Code with the real program: the sample, its marks, an address, an explanation.
+
+## ADR-0207: The browser extension sees only what it is asked about (step 102, part B)
+
+**Context.** Most browser extensions that check links read every page. That is what makes them dangerous when they are sold or taken over.
+
+**Decision.**
+
+- **No access to pages.** It has a menu entry and a card. What somebody marked or clicked comes from the browser with the click. So it cannot warn on its own before a link is opened; it answers when asked, and then shows a sign on its icon.
+- **One address:** `127.0.0.1:8737`. The extension's own rules let it reach no other, and it holds no code from elsewhere.
+- **Connected by six digits** (ADR-0192). The token is bound to the extension's origin.
+- **The link goes in the body** of `POST /api/v1/link`, so it stands in no address and no record of addresses. Prohori does not open it.
+- **One code for Chromium and Firefox,** two manifests. Answers become text on the page, never HTML.
+
+**Consequences.** Another program on port 8737 would be asked, and would get what somebody checks, since the extension cannot tell who answers there; the token it would get opens only the lookups. Chrome's own shop costs a fee, so Chrome and
+Edge load the unpacked folder until Prohori is in Edge's free shop.
+
+**How it was tested.** The logic in Node; the whole in a real Chromium with the real `prohori ui`: first page, code, address with incidents, links, no Prohori. axe finds nothing on any of these pages, also in the dark and at 320 pixels.
+Firefox's own checker has no complaint. It was not run in a real Firefox.

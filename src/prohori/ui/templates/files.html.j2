@@ -1,0 +1,40 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Files that can come back{% endblock %}
+{% block content %}
+<h1>Files that can come back</h1>
+{{ parts.pc_menu(here, own) }}
+<p class="lead">What an AI agent deleted, what Prohori put aside, and the copies the service keeps.</p>
+<h2>Deleted by an AI agent</h2>
+{% if rows %}
+<ul>
+{% for row in rows %}
+<li>{{ row.when }}: {{ row.files }} {{ "file" if row.files == 1 else "files" }}<br>{% for item in row["items"] %}<code>{{ item }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}{% if row.more %}<br>and {{ row.more }} more{% endif %}<br><a class="do quiet" href="/act?do=restore&amp;about={{ row.id | urlencode }}">Put back<span class="unseen">: {{ row.when }}</span></a></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nothing is kept.</p>
+{% endif %}
+<h2>Put aside by Prohori</h2>
+<p>Files that looked harmful are under <a href="/pc/actions">what Prohori did</a>, each with "Take it back".</p>
+<h2>Copies of your folders</h2>
+{% if vault is none %}
+<p>Prohori's service does not run, so there are no new copies.</p>
+{% elif not vault.folders %}
+<p>No folder is chosen for copies. The levels "Ask me" and "Protect by itself" in the <a href="/settings">settings</a> name your documents.</p>
+{% else %}
+{% if vault.changed %}
+<p class="note"><strong>Most of your files changed or vanished since the copy before.</strong> If that was not you, <a href="/help">get help now</a>. The older copy is kept.</p>
+{% endif %}
+{% if vault.error %}
+<p class="note">The last copy failed: {{ vault.error }}</p>
+{% elif vault.last %}
+<p>The last copy, {{ vault.last }}, holds {{ "{:,}".format(vault.files) }} files from {{ vault.folders }} {{ "folder" if vault.folders == 1 else "folders" }}.</p>
+{% else %}
+<p>The first copy is still to come. The service makes it some minutes after its start.</p>
+{% endif %}
+<p>Getting them back needs an administrator, since no program of yours may touch the copies: in a terminal opened as administrator, <code>prohori vault list</code>, then <code>prohori vault restore RUN --to NEW-FOLDER</code>.</p>
+{% endif %}
+{% endblock %}

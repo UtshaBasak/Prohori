@@ -29,6 +29,10 @@ INCLUDE = (
     "*.sql",
     "*.ps1",
     "*Dockerfile",
+    "extensions/*.ts",
+    "extensions/*.mjs",
+    "extensions/*.js",
+    "extensions/*.css",
     "src/prohori/reports/templates/*.j2",
     "src/prohori/ui/templates/*.j2",
     "src/prohori/rules/builtin/*.yml",
@@ -48,6 +52,10 @@ def comment_lines(path: str) -> tuple[str, str]:
     if path.endswith(".j2"):
         # A Jinja comment that also eats the newline after it, so rendered output is unchanged.
         return f"{{#- SPDX-License-Identifier: {SPDX_ID}", f"    {COPYRIGHT} -#}}"
+    if path.endswith(".css"):
+        return f"/* SPDX-License-Identifier: {SPDX_ID}", f"   {COPYRIGHT} */"
+    if path.endswith((".ts", ".mjs", ".js")):
+        return f"// SPDX-License-Identifier: {SPDX_ID}", f"// {COPYRIGHT}"
     prefix = "--" if path.endswith(".sql") else "#"
     return f"{prefix} SPDX-License-Identifier: {SPDX_ID}", f"{prefix} {COPYRIGHT}"
 

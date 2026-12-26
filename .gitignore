@@ -75,3 +75,15 @@ Thumbs.db
 /prohori-demo/
 /triage/
 pipeline/.env
+
+# Files for microsoft/winget-pkgs (scripts/package_managers.py)
+/winget/
+/packed/
+
+# Extensions for editors and browsers
+node_modules/
+.vscode-test/
+/extensions/browser/test-results/
+/extensions/browser/*.zip
+/extensions/*/dist/
+*.vsix

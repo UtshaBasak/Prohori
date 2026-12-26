@@ -1,0 +1,115 @@
+name: Extensions
+
+# Checks the extensions for editors and browsers, tries them in real programs, and keeps the packages.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "extensions/**"
+      - "src/prohori/cli/**"
+      - "src/prohori/ui/**"
+      - "uv.lock"
+      - ".github/workflows/extensions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  vscode:
+    name: VS Code (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Prohori itself
+        working-directory: .
+        run: |
+          uv sync --no-dev
+          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD/.venv/Scripts"; else echo "$PWD/.venv/bin"; fi >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm run unit
+      - name: In a real VS Code
+        run: |
+          node node_modules/esbuild/install.js
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npm run host; else npm run host; fi
+      - name: Package
+        run: npm run vsix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: prohori-vscode
+          path: extensions/vscode/prohori.vsix
+          if-no-files-found: error
+
+  browser:
+    name: Browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: extensions/browser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Prohori itself
+        working-directory: .
+        run: |
+          uv sync --no-dev --extra ui
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm run unit
+      - name: In a real Chromium, with the real Prohori
+        run: |
+          node node_modules/esbuild/install.js
+          npx playwright install --with-deps chromium --no-shell
+          npm run real
+      - name: Firefox's own checks
+        run: npm run lint
+      - name: Package
+        run: |
+          (cd dist/chrome && zip -qr ../../prohori-chrome.zip .)
+          (cd dist/firefox && zip -qr ../../prohori-firefox.zip .)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prohori-browser
+          path: extensions/browser/prohori-*.zip
+          if-no-files-found: error

@@ -1,0 +1,26 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Network{% endblock %}
+{% block content %}
+<h1>Network</h1>
+{{ parts.pc_menu(here, own) }}
+<p class="lead">Who in your network may reach this PC.</p>
+<p>Other devices at home or in a café can knock at this PC. If one of them is infected, that is how it spreads. Most people never need these doors:</p>
+<ul>
+{% for door in doors %}
+<li>{{ door }}</li>
+{% endfor %}
+</ul>
+{% if refused %}
+<p><span class="badge sev-low"><span aria-hidden="true">✓</span> Closed</span> Prohori refuses other devices there. What you open on other computers works as before.</p>
+<p><a class="do quiet" href="/act?do=unfix&amp;about=neighbours">Open them again</a></p>
+{% elif running %}
+<p><span class="badge sev-medium"><span aria-hidden="true">▲</span> Not closed by Prohori</span> If you share folders or a printer from this PC, leave it so.</p>
+<p><a class="do" href="/act?do=fix&amp;about=neighbours">Close them</a></p>
+{% else %}
+<p>Prohori's service does not run, so this cannot be changed here. <a href="/pc">See this PC</a>.</p>
+{% endif %}
+<p>A new router, an odd Wi-Fi or a false certificate is told as a story under <a href="/pc/stories">what happened</a>.</p>
+{% endblock %}

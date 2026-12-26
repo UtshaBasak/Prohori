@@ -11,10 +11,12 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
+from prohori.endpoint.content.links import LinkError
 from prohori.enrich import parse_ip
 from prohori.enrich.addresses import canonical
 from prohori.reports import clean
@@ -27,6 +29,8 @@ from prohori.ui.tokens import Pairing, TokenError, TokenFile, is_extension
 from prohori.version import __version__
 
 MAX_BODY = 1024
+#: A link may be long; a longer one than this is refused by the check itself.
+MAX_LINK_BODY = 64 * 1024
 MAX_INCIDENTS = 20
 Answer = Callable[[Request], Response]
 
@@ -34,6 +38,22 @@ Answer = Callable[[Request], Response]
 def _refused(status: int, text: str) -> Response:
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
     return JSONResponse({"error": text}, status, headers=headers)
+
+
+async def _sent(request: Request, name: str, most: int) -> str | None:
+    """The text ``name`` of a JSON body, if it is one of at most ``most`` bytes."""
+    kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    body = b""
+    async for part in request.stream():
+        body += part
+        if len(body) > most:
+            raise OverflowError
+    try:
+        document = json.loads(body) if kind == "application/json" else None
+        value = document[name] if isinstance(document, dict) else None
+    except (ValueError, KeyError, RecursionError):
+        return None
+    return value if isinstance(value, str) else None
 
 
 def _bearer(request: Request) -> str:
@@ -65,16 +85,23 @@ class Api:
 
     # ------------------------------------------------------------------ who may ask
 
+    def _turned_away(self, request: Request) -> Response | None:
+        """The refusal for who may not ask; ``TokenError`` if that cannot be told."""
+        if not on_this_pc(request):
+            return _refused(403, "only programs on the same PC may ask")
+        if not self.tokens.admits(_bearer(request), request.headers.get("origin", "")):
+            return _refused(401, "a valid token is needed; connect again")
+        return None
+
     def _with_token(self, answer: Answer) -> Answer:
         """``answer`` for those who have a token; the CORS headers for its own origin only."""
 
         def checked(request: Request) -> Response:
             origin = request.headers.get("origin", "")
-            if not on_this_pc(request):
-                return _refused(403, "only programs on the same PC may ask")
             try:
-                if not self.tokens.admits(_bearer(request), origin):
-                    return _refused(401, "a valid token is needed; connect again")
+                refused = self._turned_away(request)
+                if refused is not None:
+                    return refused
                 response = answer(request)
             except (TokenError, SourceError) as error:
                 response = _refused(503, clean(error))
@@ -86,6 +113,7 @@ class Api:
         """The question a browser asks before the real one (a CORS preflight)."""
         origin = request.headers.get("origin", "")
         pairing = request.url.path.endswith("/pair")
+        posted = pairing or request.url.path.endswith("/link")
         try:
             known = pairing or any(b.origin == origin for b in self.tokens.connected())
         except TokenError:
@@ -93,7 +121,7 @@ class Api:
         if not (is_extension(origin) and known and on_this_pc(request)):
             return _refused(403, "not allowed from there")
         response = Response(status_code=204)
-        response.headers["Access-Control-Allow-Methods"] = "POST" if pairing else "GET"
+        response.headers["Access-Control-Allow-Methods"] = "POST" if posted else "GET"
         response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type"
         response.headers["Access-Control-Max-Age"] = "600"
         return _readable_by(response, origin)
@@ -122,23 +150,42 @@ class Api:
             {"ip": address, "total": found.total, "incidents": [_brief(i) for i in found.items]}
         )
 
+    async def link(self, request: Request) -> Response:
+        """What is odd about a link. It comes in the body, so that it stands in no address."""
+        origin = request.headers.get("origin", "")
+        try:
+            refused = await run_in_threadpool(self._turned_away, request)
+            if refused is not None:
+                return refused
+            link = await _sent(request, "url", MAX_LINK_BODY)
+            if link is None:
+                return _readable_by(_refused(400, 'send {"url": "https://..."} as JSON'), origin)
+            found = await run_in_threadpool(self.lookups.look_at, link)
+        except OverflowError:
+            return _readable_by(_refused(413, "too long"), origin)
+        except LinkError as error:
+            return _readable_by(_refused(400, clean(error)), origin)
+        except (TokenError, ValueError, OSError) as error:  # a list on the disk is damaged
+            return _readable_by(_refused(503, clean(error)), origin)
+        findings = [
+            {"level": f.level.value, "kind": f.kind, "reason": clean(f.reason, 400)}
+            for f in found.findings
+        ]
+        answer = {"host": clean(found.host, 260), "site": clean(found.site, 260)}
+        return _readable_by(
+            JSONResponse({**answer, "serious": found.serious, "findings": findings}), origin
+        )
+
     async def pair(self, request: Request) -> Response:
         """A code for a token. The one address here that changes something: who may ask."""
         origin = request.headers.get("origin", "")
         if not on_this_pc(request) or (origin and not is_extension(origin)):
             return _refused(403, "not allowed from there")
-        kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
-        body = b""
-        async for part in request.stream():
-            body += part
-            if len(body) > MAX_BODY:
-                return _readable_by(_refused(413, "too long"), origin)
         try:
-            document = json.loads(body) if kind == "application/json" else None
-            code = document["code"] if isinstance(document, dict) else None
-        except (ValueError, KeyError, RecursionError):
-            code = None
-        if not isinstance(code, str):
+            code = await _sent(request, "code", MAX_BODY)
+        except OverflowError:
+            return _readable_by(_refused(413, "too long"), origin)
+        if code is None:
             return _readable_by(_refused(400, 'send {"code": "123456"} as JSON'), origin)
         if not self.pairing.use(code.strip()):
             text = "wrong code, or it has ended; ask for a new one on Prohori's page"
@@ -157,10 +204,12 @@ class Api:
         }
         asked = [Route(p, self._with_token(a), methods=["GET"]) for p, a in places.items()]
         before = [Route(p, self.before, methods=["OPTIONS"]) for p in places]
-        pair = "/api/v1/pair"
+        pair, link = "/api/v1/pair", "/api/v1/link"
         return [
             *asked,
             *before,
+            Route(link, self.link, methods=["POST"]),
+            Route(link, self.before, methods=["OPTIONS"]),
             Route(pair, self.pair, methods=["POST"]),
             Route(pair, self.before, methods=["OPTIONS"]),
         ]

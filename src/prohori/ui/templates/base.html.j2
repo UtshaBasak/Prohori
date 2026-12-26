@@ -30,7 +30,7 @@
 {% block content %}{% endblock %}
 </main>
 <footer>
-<p>These pages change nothing on this PC but your own answers in the labs. {% if source %}Data: {{ source }}. {% endif %}Times are in UTC. Prohori {{ version }}.</p>
+<p>{% if acts %}Nothing on this PC is changed without a question first.{% else %}These pages change nothing on this PC but your own answers in the labs.{% endif %} {% if source %}Data: {{ source }}. {% endif %}Times are in UTC. Prohori {{ version }}.</p>
 </footer>
 </body>
 </html>

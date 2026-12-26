@@ -3,20 +3,30 @@
 """``prohori-desktop``: a window with Prohori's pages, and the server behind it while it is open."""
 
 import argparse
+import os
 import sys
 import threading
+import time
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from http.cookiejar import CookieJar
+from typing import Any
 
 import uvicorn
 
 from prohori.cli import service as service_cli
+from prohori.desktop.acts import Acts
 from prohori.desktop.checks import Checks, reports_folder
+from prohori.desktop.copied import Watcher
 from prohori.desktop.desk import Desk
+from prohori.desktop.own import Own
+from prohori.desktop.running import Runner
+from prohori.desktop.services import FILE_NAME as SERVICES_FILE
+from prohori.desktop.services import Services
 from prohori.desktop.updates import FILE_NAME as APP_FILE
 from prohori.desktop.updates import Updates
 from prohori.enrich import EnrichSettings, build_enricher
+from prohori.intel.store import IntelStore
 from prohori.learn.progress import FILE_NAME as LEARN_FILE
 from prohori.learn.progress import Progress
 from prohori.ownfolder import config_folder
@@ -31,6 +41,8 @@ from prohori.version import __version__
 
 HOST = "127.0.0.1"
 START_SECONDS = 20.0
+#: What Windows keeps for a part that was taken away; not an address.
+NO_VERSION = ".".join("0000")
 
 
 class Backstage:
@@ -44,7 +56,10 @@ class Backstage:
         self.access = Access(self.listener.getsockname()[1])
         # No .env of whatever folder the app was started in: lookups stay offline here.
         settings = EnrichSettings.load(env_file=None)
-        self.lookups = Lookups(lambda: build_enricher(settings, offline=True))
+        self.lookups = Lookups(
+            lambda: build_enricher(settings, offline=True),
+            lists=IntelStore(settings.intel_directory),
+        )
         self.app: Guarded = build_app(
             FolderSource(desk.checks.folder),
             self.access,
@@ -74,7 +89,30 @@ class Backstage:
 
 
 def make_desk() -> Desk:
-    return Desk(Checks(reports_folder()), Updates(config_folder() / APP_FILE))
+    pc = ThisPc(service_cli.connect_service, service_cli.data_dir() / "audit")
+    acts = Acts(pc, service_cli.installed_executable, service_cli.run_admin)
+    updates = Updates(config_folder() / APP_FILE)
+    services = Services(config_folder() / SERVICES_FILE)
+    runner = Runner(reports_folder(), services.path, service_cli.data_dir() / "audit")
+    return Desk(
+        Checks(reports_folder()),
+        updates,
+        acts,
+        own=Own(),
+        copied=make_watcher(),
+        runner=runner,
+        services=services,
+    )
+
+
+def make_watcher() -> Watcher | None:
+    """What watches copied addresses, on Windows only."""
+    if sys.platform == "win32":
+        from prohori.desktop import copied_windows
+
+        return Watcher(copied_windows.WindowsClipboard(), copied_windows.tell)
+    else:  # every branch written out, so mypy checks each platform
+        return None
 
 
 def self_test(backstage: Backstage) -> int:
@@ -90,32 +128,112 @@ def self_test(backstage: Backstage) -> int:
     return 0 if good else 1
 
 
-def show_window(link: str) -> bool:
-    """The window until it is closed; false if this PC cannot show one."""
+def has_web_view() -> bool:
+    """Whether this system can draw the pages in the app's own window.
+
+    Windows 11 has Edge WebView2; an older one may not, and the engine it has instead cannot show
+    these pages. The installer offers to get it.
+    """
+    if sys.platform == "win32":
+        import winreg
+
+        key = "Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        for root, folder in (
+            (winreg.HKEY_LOCAL_MACHINE, f"SOFTWARE\\WOW6432Node\\{key}"),
+            (winreg.HKEY_LOCAL_MACHINE, f"SOFTWARE\\{key}"),
+            (winreg.HKEY_CURRENT_USER, f"Software\\{key}"),
+        ):
+            try:
+                with winreg.OpenKey(root, folder) as opened:
+                    if str(winreg.QueryValueEx(opened, "pv")[0]) not in ("", NO_VERSION):
+                        return True
+            except OSError:
+                continue
+        return False
+    elif sys.platform == "linux":  # without a screen Qt would end the whole program
+        return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    else:  # every branch written out, so mypy checks each platform
+        return True
+
+
+def show_window(link: str, then: Callable[[], None] | None = None) -> bool:
+    """The window until it is closed; false if this PC cannot show one. ``then`` runs beside it."""
     try:
+        if not has_web_view():
+            print("no window: Microsoft Edge WebView2, or a screen, is missing", file=sys.stderr)  # noqa: T201
+            return False
         import webview
 
         webview.settings["ALLOW_DOWNLOADS"] = True  # "Keep it as a file"
         webview.create_window("Prohori", link, width=1120, height=820, min_size=(420, 480))
+        gui: Any = {"win32": "edgechromium", "linux": "qt"}.get(sys.platform)
         # Private: the window keeps no cookies and no history on the disk.
-        webview.start(private_mode=True)
+        webview.start(then, gui=gui, private_mode=True)
     except Exception as error:  # each system fails in its own way
-        print(f"no window: {type(error).__name__}", file=sys.stderr)  # noqa: T201
+        print(f"no window: {type(error).__name__}: {error}", file=sys.stderr)  # noqa: T201
         return False
     return True
+
+
+class Noted:
+    """The app, and which of its answers were asked for and given."""
+
+    def __init__(self, app: Any) -> None:  # noqa: ANN401 - an ASGI app
+        self.app = app
+        self.given: list[str] = []
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:  # noqa: ANN401
+        async def note(message: Any) -> None:  # noqa: ANN401
+            if message["type"] == "http.response.start" and message["status"] == 200:
+                self.given.append(scope["path"])
+            await send(message)
+
+        await self.app(scope, receive, note)
+
+
+def window_test(backstage: Backstage) -> int:
+    """For builds: a real window that has to show the first page, and is closed again.
+
+    The pages allow no script, not even the window's own, so the page cannot be asked. But only
+    something that reads and draws it asks for the style sheet it names.
+    """
+    noted = Noted(backstage.app)
+    backstage.server.config.app = noted
+    wanted = ["/", "/static/ui.css"]
+
+    def look() -> None:
+        import webview
+
+        try:
+            for _ in range(60):
+                time.sleep(0.5)
+                if set(wanted) <= set(noted.given):
+                    break
+        finally:
+            webview.windows[0].destroy()
+
+    shown = show_window(backstage.start(), look)
+    good = shown and [p for p in noted.given if p in wanted][:2] == wanted
+    print(f"prohori-desktop {__version__}: {'the window shows' if good else 'no window'}")  # noqa: T201
+    return 0 if good else 1
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prohori-desktop", description="Prohori in a window.")
     parser.add_argument("--version", action="version", version=f"prohori {__version__}")
     parser.add_argument("--self-test", action="store_true", help="answer once and end")
+    parser.add_argument("--window-test", action="store_true", help="show the window, then end")
     given = parser.parse_args(arguments)
+    trying = given.self_test or given.window_test
     desk = make_desk()
-    backstage = Backstage(desk, 0 if given.self_test else server.DEFAULT_PORT)
+    backstage = Backstage(desk, 0 if trying else server.DEFAULT_PORT)
     try:
         if given.self_test:
             return self_test(backstage)
+        if given.window_test:
+            return window_test(backstage)
         link = backstage.start()
+        desk.follow_choices()
         threading.Thread(target=desk.updates.look, name="prohori-updates", daemon=True).start()
         if not show_window(link):
             # The browser every PC has; the app then ends with the terminal or the task manager.
@@ -125,6 +243,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     except KeyboardInterrupt:
         return 0
     finally:
+        if desk.copied is not None:
+            desk.copied.stop()
         backstage.stop()
 
 
