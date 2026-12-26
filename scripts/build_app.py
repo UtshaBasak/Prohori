@@ -58,10 +58,11 @@ for name, entry, terminal in {programs!r}:
     one = Analysis([entry], hiddenimports=hidden + {more!r}, datas=data, excludes={excludes!r})
     made += [one.binaries, one.datas]
     programs.append(EXE(PYZ(one.pure), one.scripts, [], exclude_binaries=True, name=name,
-                        console=terminal, upx=False))
+                        console=terminal, upx=False, icon={icon!r}))
 folder = COLLECT(*programs, *made, name={name!r}, upx=False)
 if {mac!r}:
-    BUNDLE(folder, name={name!r} + '.app', bundle_identifier='io.github.utshabasak.prohori',
+    BUNDLE(folder, name={name!r} + '.app', icon={icon!r},
+           bundle_identifier='io.github.utshabasak.prohori',
            version={version!r}, info_plist={{'NSHighResolutionCapable': True}})
 """
 
@@ -74,6 +75,7 @@ def version() -> str:
 
 def specification(platform: str) -> str:
     programs = [(n, str(ROOT / "packaging" / e), t) for n, e, t in PROGRAMS]
+    kind = "icns" if platform == "darwin" else "ico"
     more = ["win32timezone"] if platform == "win32" else []
     return SPEC.format(
         programs=programs,
@@ -82,6 +84,7 @@ def specification(platform: str) -> str:
         name=NAME,
         mac=platform == "darwin",
         version=version(),
+        icon=str(ROOT / "packaging" / "icons" / f"prohori.{kind}"),
     )
 
 
