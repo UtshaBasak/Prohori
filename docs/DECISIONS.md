@@ -6677,8 +6677,8 @@ not find it.
 
 **Decision.**
 
-- **Windows: Inno Setup, for one user.** No administrator, a place in the Start menu, and a remover. The terminal's search path is changed only if asked for, and put back exactly. The background service is not part of it: it needs an administrator
-  and a decision of its own.
+- **Windows: Inno Setup, for one user.** No administrator, a place in the Start menu, and a remover. The terminal's search path is changed only if asked for, and put back exactly. The background service comes along as files
+  and is switched on by a button of its own (ADR-0201).
 - **Mac: a disk image** with the app and the folder Applications. **Linux: an AppImage,** which is the app without a word behind it and the command line with one.
 - **The warning is explained, not avoided.** The guide says why it comes, what to click, and how to check the file by its signed record or its sum.
 - **Settings are removed only after a question,** reports never.
@@ -6686,3 +6686,68 @@ not find it.
 - **The tools of the AppImage are taken by their hashes.** Inno Setup is the one on GitHub's machine.
 
 **Consequences.** Some people will stop at the warning. An update is the installer of the new version, started over the old one. The portable archive for Windows is what a package manager needs.
+
+## ADR-0198: The app's buttons go the way of the command line (step 100, part A)
+
+**Context.** The pages of `prohori ui` name the command for everything. In the app a person should press a button instead, without the app becoming a way for others to steer the service.
+
+**Decision.**
+
+- **Seven things and no other:** say yes or no to a question, take something back, take everything back, make or undo a fix, choose a level. What each is about is looked up at the service; a name it does not know is refused before anything starts.
+- **The app never has the rights itself.** It starts the installed service's own program behind the administrator prompt, exactly as the command line does since step 45, for that one thing.
+- **A page before each prompt:** what will happen, what can go wrong, and the way back. The system's prompt only names a program; it cannot explain.
+- **One prompt at a time,** so that nobody answers a stack of them without reading.
+- **Only in the app.** The code behind `prohori ui` has no such routes; the same pages show the command there.
+- **A policy somebody wrote is not replaced from here.** The service refuses it, and the app says how it can be done.
+
+**Consequences.** On Linux and a Mac the app cannot raise a prompt; it names the command with `sudo`. A program that runs as the user could ask for the same prompt; it could before.
+
+**How it was tested.** With the core of the real service on a made-up PC: yes, no, undo, a fix and a level through the pages; ten ways to ask for something else; forms of others; another computer; a prompt that is declined, fails or is still open.
+No real administrator prompt was opened.
+
+## ADR-0199: Your files and AI agents in the app (step 100, part C)
+
+**Context.** Restoring what an agent deleted, changing its settings and taking back a session need no administrator, but the command line asks at a terminal, because an agent can run commands as well.
+
+**Decision.**
+
+- **Only what can be undone is a button.** Putting files back replaces nothing; a changed setting and a rollback are recorded and can be taken back. Deleting for good and `guard resume` stay at the terminal.
+- **What was read is what is done.** The page lists every file and line. The button carries a mark of that list, and if the plan has become another one, nothing happens and the person reads again.
+- **A session that was active in the last five minutes is refused,** not only warned about: the agent would go on writing meanwhile.
+- **Copies of the service are shown, not restored.** They can be read by an administrator only, on purpose, and no step with those rights writes to a place an ordinary program names. The page says which command does it.
+
+**Consequences.** An agent that got hold of the window's key could press these buttons; it would gain nothing that cannot be undone.
+
+**How it was tested.** With real files in a test's own folder: files back, a file that is there again, a setting changed and changed back, a session taken back, an edit of the user's in between, a plan that changed after it was read.
+
+## ADR-0200: Watching over copied addresses (step 100, part D)
+
+**Context.** Malware that exchanges a copied bank or crypto address is simple and costs people money that never comes back. No log of Windows tells of it. Whoever wants to see it has to look at the clipboard, which is private.
+
+**Decision.**
+
+- **In the app, not in the service.** The clipboard belongs to the person in front of the PC. The service runs as SYSTEM, sees none of it, and should not.
+- **Off until switched on,** with a sentence about what is looked at.
+- **As little as possible is read:** only after a change, no more characters than an address has, and nothing that a password manager marks as private. Only a whole address is held, for two seconds, in memory.
+- **An exchange is another address of the same kind, within two seconds, by another program's window or none.** A person needs longer; a program that copies twice itself is not told about; the check digits of a bank account have to be right.
+- **A window at once, and a warning on the home page,** with the first and last six characters of both.
+
+**Consequences.** Malware that is faster than a tenth of a second is not seen: the app then finds only the thief's address and has nothing to compare it with. One that waits longer than two seconds is not seen either. Windows only.
+
+**How it was tested.** With a made-up clipboard: exchanges, ordinary copying in six forms, an address that is not kept. The clipboard of Windows is read by a test on GitHub's machine only. No real malware was tried, and how often honest programs look
+like this on real PCs is not known.
+
+## ADR-0201: The app has everything, and turns the protection on (step 100, part E)
+
+**Context.** The first installer left the background service out, since it needs an administrator. So the app of somebody who had installed it by a double click could check a log, but not watch the PC, and most of its buttons had nothing to act on.
+
+**Decision.**
+
+- **The service comes with the installer for Windows,** as files beside the app. The app itself still needs no administrator.
+- **One button turns the protection on,** after a page that says what it does. It goes the way of `prohori service install`: the build's own program copies itself to a folder only administrators may write. It begins with telling only.
+- **It is paused and taken off in the app too.** The remover of the app does not do it silently: it says that the protection goes on without it, and where it is taken off. Only the app can first let go of what is held.
+- **A table names the place of every command in the app, or the reason it has none** (`desktop/coverage.py`), and a test fails for a new command nobody thought about.
+
+**Consequences.** The installer grows by the size of the service. Until protection is turned on, its files lie where a program of the user may change them; the threat model says so. Linux and a Mac have no such prompt; the app names the command.
+
+**How it was tested.** The words for the administrator, with every state of the service; on GitHub's Windows machine the service is installed out of the installed app, answers, and is taken off again.

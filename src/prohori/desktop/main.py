@@ -12,8 +12,11 @@ from http.cookiejar import CookieJar
 import uvicorn
 
 from prohori.cli import service as service_cli
+from prohori.desktop.acts import Acts
 from prohori.desktop.checks import Checks, reports_folder
+from prohori.desktop.copied import Watcher
 from prohori.desktop.desk import Desk
+from prohori.desktop.own import Own
 from prohori.desktop.updates import FILE_NAME as APP_FILE
 from prohori.desktop.updates import Updates
 from prohori.enrich import EnrichSettings, build_enricher
@@ -74,7 +77,20 @@ class Backstage:
 
 
 def make_desk() -> Desk:
-    return Desk(Checks(reports_folder()), Updates(config_folder() / APP_FILE))
+    pc = ThisPc(service_cli.connect_service, service_cli.data_dir() / "audit")
+    acts = Acts(pc, service_cli.installed_executable, service_cli.run_admin)
+    updates = Updates(config_folder() / APP_FILE)
+    return Desk(Checks(reports_folder()), updates, acts, own=Own(), copied=make_watcher())
+
+
+def make_watcher() -> Watcher | None:
+    """What watches copied addresses, on Windows only."""
+    if sys.platform == "win32":
+        from prohori.desktop import copied_windows
+
+        return Watcher(copied_windows.WindowsClipboard(), copied_windows.tell)
+    else:  # every branch written out, so mypy checks each platform
+        return None
 
 
 def self_test(backstage: Backstage) -> int:
@@ -116,6 +132,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         if given.self_test:
             return self_test(backstage)
         link = backstage.start()
+        desk.follow_choices()
         threading.Thread(target=desk.updates.look, name="prohori-updates", daemon=True).start()
         if not show_window(link):
             # The browser every PC has; the app then ends with the terminal or the task manager.
@@ -125,6 +142,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     except KeyboardInterrupt:
         return 0
     finally:
+        if desk.copied is not None:
+            desk.copied.stop()
         backstage.stop()
 
 
