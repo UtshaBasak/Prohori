@@ -1,0 +1,25 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<p class="lead">What Prohori found in your logs, the most serious first.</p>
+{{ parts.left_out_note(left_out) }}
+{% if total %}
+<ul class="cards">
+{% for value, mark, count in counts %}
+<li><a href="/incidents?severity={{ value }}"><strong>{{ count }}</strong> {{ parts.badge(mark) }}<span class="muted">{{ mark.meaning }}</span></a></li>
+{% endfor %}
+</ul>
+<p>{{ total }} {{ "incident" if total == 1 else "incidents" }}, made from <a href="/alerts">{{ alerts }} {{ "alert" if alerts == 1 else "alerts" }}</a>. An alert is one suspicious sign; an incident is a group of signs that belong together.</p>
+<h2>Look at these first</h2>
+{{ parts.incident_table(latest) }}
+<p><a href="/incidents">All incidents</a></p>
+{% elif source %}
+<p class="empty">No incidents. Prohori found nothing suspicious in this data. That is no proof that nothing happened.</p>
+{% else %}
+{{ parts.nothing_yet() }}
+{% endif %}
+{% endblock %}

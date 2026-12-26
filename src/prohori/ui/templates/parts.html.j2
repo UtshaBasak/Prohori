@@ -1,0 +1,61 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% macro badge(mark) %}<span class="badge {{ mark.style }}"><span aria-hidden="true">{{ mark.sign }}</span> {{ mark.word }}</span>{% endmacro %}
+
+{% macro left_out_note(number) %}
+{% if number %}
+<p class="note">{{ number }} {{ "entry" if number == 1 else "entries" }} could not be read and {{ "is" if number == 1 else "are" }} not shown.</p>
+{% endif %}
+{% endmacro %}
+
+{% macro filters(path, wanted, severities, what) %}
+<form class="filters" method="get" action="{{ path }}" role="search">
+<p><label for="q">Search</label>
+<input id="q" name="q" type="search" maxlength="200" value="{{ wanted.text }}" placeholder="{{ what }}"></p>
+<p><label for="severity">Severity</label>
+<select id="severity" name="severity">
+<option value="">All</option>
+{% for value, mark in severities %}
+<option value="{{ value }}"{% if wanted.severity == value %} selected{% endif %}>{{ mark.word }}</option>
+{% endfor %}
+</select></p>
+{% if wanted.rule %}
+<p><label for="rule">Rule</label>
+<input id="rule" name="rule" maxlength="64" value="{{ wanted.rule }}"></p>
+{% endif %}
+<p><button type="submit">Show</button> <a href="{{ path }}">Show everything</a></p>
+</form>
+{% endmacro %}
+
+{% macro pages(pager) %}
+{% if pager.last > 1 %}
+<nav class="pager" aria-label="Pages of this list">
+{% if pager.before %}<a href="{{ pager.before }}" rel="prev">Previous</a>{% endif %}
+<span>Page {{ pager.page }} of {{ pager.last }}</span>
+{% if pager.after %}<a href="{{ pager.after }}" rel="next">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro incident_table(rows) %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Incidents">
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">What</th><th scope="col">Last seen</th><th scope="col" class="num">Signs</th><th scope="col" class="num">Score</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td>{{ badge(row.mark) }}</td><td><a href="/incidents/{{ row.id | urlencode }}">{{ row.title }}</a></td><td class="when">{{ row.last }}</td><td class="num">{{ row.alerts }}</td><td class="num">{{ row.score }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% macro nothing_yet() %}
+<div class="empty">
+<p>Prohori has not looked at any log file yet, or not in this folder.</p>
+<ol>
+<li>Try it with made-up data: <code>prohori demo</code>, then <code>prohori ui prohori-demo</code>.</li>
+<li>Or check a log of your own: <code>prohori triage FILE</code>, then <code>prohori ui</code>.</li>
+</ol>
+</div>
+{% endmacro %}

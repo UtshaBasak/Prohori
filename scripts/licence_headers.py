@@ -30,6 +30,7 @@ INCLUDE = (
     "*.ps1",
     "*Dockerfile",
     "src/prohori/reports/templates/*.j2",
+    "src/prohori/ui/templates/*.j2",
     "src/prohori/rules/builtin/*.yml",
 )
 #: Data, generated output and other people's files: never touched.

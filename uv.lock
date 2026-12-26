@@ -2950,6 +2950,8 @@ all = [
     { name = "reportlab", extra = ["shaping"] },
     { name = "scikit-learn" },
     { name = "skops" },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 endpoint = [
     { name = "keyring" },
@@ -2982,6 +2984,10 @@ pipeline = [
 ]
 team = [
     { name = "cryptography" },
+]
+ui = [
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -3018,10 +3024,12 @@ dev = [
     { name = "ruff" },
     { name = "scikit-learn" },
     { name = "skops" },
+    { name = "starlette" },
     { name = "types-psutil" },
     { name = "types-pywin32" },
     { name = "types-pyyaml" },
     { name = "types-reportlab" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
@@ -3064,10 +3072,14 @@ requires-dist = [
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.6" },
     { name = "skops", marker = "extra == 'all'", specifier = ">=0.16" },
     { name = "skops", marker = "extra == 'ml'", specifier = ">=0.16" },
+    { name = "starlette", marker = "extra == 'all'", specifier = ">=1.6" },
+    { name = "starlette", marker = "extra == 'ui'", specifier = ">=1.6" },
     { name = "typer", specifier = ">=0.29.4" },
     { name = "tzdata", specifier = ">=2024.1" },
+    { name = "uvicorn", marker = "extra == 'all'", specifier = ">=0.40" },
+    { name = "uvicorn", marker = "extra == 'ui'", specifier = ">=0.40" },
 ]
-provides-extras = ["all", "endpoint", "evtx", "geoip", "llm", "ml", "pdf", "pipeline", "team"]
+provides-extras = ["all", "endpoint", "evtx", "geoip", "llm", "ml", "pdf", "pipeline", "team", "ui"]
 
 [package.metadata.requires-dev]
 build = [{ name = "pyinstaller", specifier = ">=6.22" }]
@@ -3101,10 +3113,12 @@ dev = [
     { name = "ruff", specifier = ">=0.17.7" },
     { name = "scikit-learn", specifier = ">=1.6" },
     { name = "skops", specifier = ">=0.16" },
+    { name = "starlette", specifier = ">=1.6" },
     { name = "types-psutil", specifier = ">=7.2.2.20261216" },
     { name = "types-pywin32", specifier = ">=312.0.0.20261215" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261216" },
     { name = "types-reportlab", specifier = ">=5.1.0.20261204" },
+    { name = "uvicorn", specifier = ">=0.40" },
 ]
 
 [[package]]
@@ -4581,6 +4595,19 @@ wheels = [
 ]
 
 [[package]]
+name = "starlette"
+version = "1.11.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/91/87/250059077b15ef8892c054aa12a5cf4c7dc9e546c5d91bc07ccfb04c6e56/starlette-1.11.2.tar.gz", hash = "sha256:1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc", size = 2752172, upload-time = "2026-12-19T14:19:32.972Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/c5/fe416a5a1e7666ad242bfe3fc875a3e0bc41636d0dbe55392ea6cabdda36/starlette-1.11.2-py3-none-any.whl", hash = "sha256:90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1", size = 81601, upload-time = "2026-12-19T14:19:31.431Z" },
+]
+
+[[package]]
 name = "tabulate"
 version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -4741,6 +4768,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63", size = 458972, upload-time = "2026-09-15T19:29:36.253Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
+]
+
+[[package]]
+name = "uvicorn"
+version = "0.58.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "click" },
+    { name = "h11" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2c/8f/89bff6f7703a2663a234374ee3ae9ec6b99815cb4cfbec2b9f78f781b749/uvicorn-0.58.0.tar.gz", hash = "sha256:fa388b2da85283ab6fe2d656cff2c5e067c510b10db907ef71b5903deca4c62f", size = 119380, upload-time = "2026-12-16T10:15:27.532Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0c/91/6f86d2781c752382f77f9b7f1dbbbaafd5172e9cc7b36a9804f99a0d9007/uvicorn-0.58.0-py3-none-any.whl", hash = "sha256:438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e", size = 89603, upload-time = "2026-12-16T10:15:26.102Z" },
 ]
 
 [[package]]

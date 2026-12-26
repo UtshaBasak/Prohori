@@ -1,0 +1,40 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<p><a href="/incidents">All incidents</a></p>
+<h1>{{ title }}</h1>
+<p class="lead">One incident: what happened, how sure Prohori is, and what you can do.</p>
+<div class="meta">
+<span>{{ parts.badge(mark) }} {{ mark.meaning }}</span>
+<span>Score {{ score }}</span>
+<span>Incident <code>{{ id }}</code></span>
+<span>Status: {{ status }}</span>
+</div>
+<div class="told">
+<h2>What happened</h2>
+{% for line in told.what %}
+<p>{{ line }}</p>
+{% endfor %}
+<h2>How sure are we</h2>
+<p>{{ told.sure }}</p>
+<h2>What to do now</h2>
+<ol>
+{% for line in told.now %}
+<li>{{ line }}</li>
+{% endfor %}
+</ol>
+{% if told.more_actions %}
+<p class="muted">{{ told.more_actions }} more under "Recommended actions" below.</p>
+{% endif %}
+</div>
+<p>Keep it as a file:
+{% for format in formats %}
+<a href="/incidents/{{ id | urlencode }}/report.{{ format }}" download>{{ format | upper }}</a>{% if not loop.last %}, {% endif %}
+{% endfor %}
+</p>
+
+{% include "report_body.html.j2" %}
+{% endblock %}

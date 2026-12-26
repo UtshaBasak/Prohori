@@ -30,6 +30,7 @@ PLACES = {
     "triage": "prohori.cli.triage:triage_command",
     "demo": "prohori.cli.demo:demo_command",
     "notify": "prohori.cli.notify:notify_command",
+    "ui": "prohori.cli.ui:ui_command",
     "scan": "prohori.cli.scan:scan_command",
     "summary": "prohori.cli.summary:summary_command",
     "senses": "prohori.cli.senses:senses_command",
@@ -132,6 +133,8 @@ EXTRAS = {
     "keyring": "endpoint",
     "cryptography": "team",
     "duckdb": "pipeline",
+    "starlette": "ui",
+    "uvicorn": "ui",
 }
 
 

@@ -1,0 +1,18 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
+{% block title %}Incidents{% endblock %}
+{% block content %}
+<h1>Incidents</h1>
+<p class="lead">Groups of suspicious signs that belong together, the most serious first.</p>
+{{ parts.filters("/incidents", wanted, severities, "a name, an address, a rule") }}
+{{ parts.left_out_note(left_out) }}
+<p role="status">{{ total }} {{ "incident" if total == 1 else "incidents" }}{% if wanted.text or wanted.severity %} for your search{% endif %}.</p>
+{% if rows %}
+{{ parts.incident_table(rows) }}
+{{ parts.pages(pager) }}
+{% elif not source %}
+{{ parts.nothing_yet() }}
+{% endif %}
+{% endblock %}
