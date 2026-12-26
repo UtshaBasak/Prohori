@@ -3,6 +3,7 @@
 """Incidents and alerts from a folder and from the DuckDB file, which are only read."""
 
 import hashlib
+import sys
 from pathlib import Path
 
 import duckdb
@@ -151,6 +152,13 @@ def test_a_database_in_use_says_so(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(duckdb, "connect", busy)
     with pytest.raises(SourceError, match="in use"):
         source.overview(1)
+
+
+def test_a_database_without_the_extra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = write_database(tmp_path / "p.duckdb", [])
+    monkeypatch.setitem(sys.modules, "duckdb", None)
+    with pytest.raises(SourceError, match=r"prohori\[pipeline,ui\]"):
+        usual_source([path]).overview(1)
 
 
 def test_what_is_no_database_of_ours(tmp_path: Path) -> None:

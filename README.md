@@ -105,12 +105,12 @@ See what your PC's protections look like (read-only, nothing is changed; also on
 prohori checkup
 ```
 
-Read the incidents of the demo in your browser (new, in the next release; from a clone today:
-`uv run prohori ui prohori-demo`):
+Read the incidents of the demo in your browser. This is new and not in v1.12.0 yet, so it needs a
+[clone](#install) today; the next release has it as the extra `ui`:
 
 ```bash
-pipx install --force "prohori[endpoint,ui]"
-prohori ui prohori-demo
+uv run prohori demo
+uv run prohori ui prohori-demo
 ```
 
 ![An incident in the browser: what happened, how sure Prohori is, and what to do now](docs/images/ui-incident.png)
