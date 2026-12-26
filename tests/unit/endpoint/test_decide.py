@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from prohori.endpoint.policy import (
@@ -16,6 +16,7 @@ from prohori.endpoint.policy import (
     Outcome,
     Policy,
     decide,
+    never_touch,
     never_touch_reason,
     parse_policy,
     process_key,
@@ -357,7 +358,57 @@ _ANY_POLICY = _policy(
 def test_never_touch_processes_never_get_an_action(
     entities: dict[str, str], severity: Severity, rule: str
 ) -> None:
+    # A name counts only where Windows keeps such a program (ADR-0190).
+    assume(not never_touch._elsewhere(entities.get("process.executable", "")))
     decision = decide(_alert(rule=rule, severity=severity, entities=entities), _ANY_POLICY)
     assert decision.actions == ()
     assert decision.outcome is Outcome.NOTHING
     assert not decision.acts
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "C:\\Users\\me\\AppData\\Local\\Temp\\svchost.exe",
+        "c:/users/me/lsass.exe",
+        "C:\\ProgramData\\csrss.exe",
+        "C:\\Windows\\Temp\\explorer.exe",
+        "C:\\Windows\\System32\\spool\\printers\\winlogon.exe",
+        "Q:\\Tools\\MsMpEng.exe",
+    ],
+)
+def test_a_borrowed_name_protects_nobody(path: str) -> None:
+    assert never_touch_reason({"process.name": path[-9:], "process.executable": path}) is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "C:\\Windows\\System32\\svchost.exe",
+        "C:\\Windows\\explorer.exe",
+        "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.1\\MsMpEng.exe",
+        "C:\\Program Files\\Windows Defender\\NisSrv.exe",
+        "\\Device\\HarddiskVolume3\\Windows\\System32\\lsass.exe",
+        "lsass.exe",
+        "",
+    ],
+)
+def test_the_real_ones_and_those_without_a_place_stay_protected(path: str) -> None:
+    name = path.rsplit("\\", 1)[-1] or "lsass.exe"
+    assert never_touch_reason({"process.name": name, "process.executable": path}) is not None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "C:\\Windows\\System32\\sysmon.exe",
+        "c:/windows/Sysmon64.exe",
+        "\\\\?\\C:\\Windows\\System32\\WUDFHost.exe",
+        "C:\\Windows\\servicing\\TrustedInstaller.exe",
+    ],
+)
+def test_what_the_whole_pc_waits_for_is_never_touched(path: str) -> None:
+    """A frozen Sysmon held up every program that started, and with them the PC."""
+    assert never_touch_reason({"process.executable": path, "process.pid": "77"}) is not None
+    copied = "C:\\Users\\me\\AppData\\Local\\Temp\\" + path.replace("/", "\\").rsplit("\\", 1)[-1]
+    assert never_touch_reason({"process.executable": copied, "process.pid": "77"}) is None

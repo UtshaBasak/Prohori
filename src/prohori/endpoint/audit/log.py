@@ -226,6 +226,14 @@ def read_records(directory: Path) -> list[dict[str, Any]]:
     return records
 
 
+def _is_record(line: bytes) -> bool:
+    try:
+        record = json.loads(line)
+        return isinstance(record, dict) and isinstance(record.get("seq"), int)
+    except ValueError:
+        return False
+
+
 def _last_line(path: Path) -> bytes | None:
     data = path.read_bytes()
     lines = [line for line in data.split(b"\n") if line]
@@ -327,6 +335,8 @@ class AuditLog:
                     handle.flush()
                     if self.fsync:
                         os.fsync(handle.fileno())
+        if current.exists():
+            dropped = self._cut_damaged(current) or dropped
         for path in reversed(log_files(self.directory)):
             last = _last_line(path)
             if last is None:
@@ -338,6 +348,26 @@ class AuditLog:
         first = _last_line_first(current) if current.exists() else None
         self._first_seq_in_file = first if first is not None else self._seq + 1
         return dropped
+
+    def _cut_damaged(self, current: Path) -> dict[str, Any] | None:
+        """Lines at the end that are no records (a fault of the disk) must not keep the log, and
+        with it the service, from starting. They are put beside it, not thrown away."""
+        data = current.read_bytes()
+        end = len(data)
+        while end:
+            start = data.rfind(b"\n", 0, end - 1) + 1
+            line = data[start:end].strip()
+            if line and _is_record(line):
+                break
+            end = start
+        tail = data[end:]
+        if not tail.strip():
+            return None
+        found = hashlib.sha256(tail).hexdigest()
+        (self.directory / f"damaged-{found[:16]}.txt").write_bytes(tail)
+        with current.open("r+b") as handle:
+            handle.truncate(end)
+        return {"dropped_bytes": len(tail), "sha256": found}
 
     # ------------------------------------------------------------------ writing
 

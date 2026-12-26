@@ -13,11 +13,13 @@ it runs on, so it runs on GitHub's throw-away Windows only.
     python scripts/ordinary_work.py path/to/prohori --answer --out answers.json
 
 Somebody sits at a real PC and lets go what was held for nothing. That is this second form: started
-on its own beforehand (what is held takes its own programs with it), it looks every few seconds,
-waits :data:`THINKS` seconds, undoes the action and writes down which it was.
+on its own beforehand, by Windows itself (what is held takes its own programs with it, and GitHub
+ends what a step leaves behind). It looks every few seconds, waits :data:`THINKS` seconds, undoes
+the action and writes down which it was.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -26,11 +28,14 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from collections import Counter
 from pathlib import Path
 from typing import Any, NoReturn
 
 POWERSHELL = ("powershell", "-NoProfile", "-Command")
+#: Through cmd: a program without a full path is looked for where this script runs.
+OF_ENV = ("cmd", "/c", r"env\Scripts\python")
 EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 AUDIT = Path(os.environ.get("PROGRAMDATA", "C:/ProgramData")) / "Prohori" / "audit"
 GO = 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("hello") }\n'
@@ -56,8 +61,8 @@ WORK: dict[str, list[tuple[str, ...]]] = {
     ],
     "python": [
         (sys.executable, "-m", "venv", "env"),
-        ("env/Scripts/python", "-m", "pip", "install", "--quiet", "requests", "pandas"),
-        ("env/Scripts/python", "-c", "import pandas; pandas.DataFrame({'a': [1]}).to_csv('a.csv')"),
+        (*OF_ENV, "-m", "pip", "install", "--quiet", "requests", "pandas"),
+        (*OF_ENV, "-c", "import pandas; pandas.DataFrame({'a': [1]}).to_csv('a.csv')"),
     ],
     "dotnet": [
         ("dotnet", "new", "console", "--force", "-o", "app"),
@@ -165,17 +170,24 @@ def answer(program: str, out: Path) -> NoReturn:
     """The person at the PC."""
     let_go: list[dict[str, Any]] = []
     asked: set[str] = set()
+    last = ""
     out.write_text("[]\n", encoding="utf-8")
     while True:
         time.sleep(5)
-        said = subprocess.run(  # noqa: S603 - the installed program
-            [program, "respond", "list", "-f", "json"],
-            capture_output=True, encoding="utf-8", errors="replace", check=False,
-        )  # fmt: skip
         try:
+            said = subprocess.run(  # noqa: S603 - the installed program
+                [program, "respond", "list", "-f", "json"],
+                capture_output=True, encoding="utf-8", errors="replace", check=False, timeout=60,
+            )  # fmt: skip
             held = [a for a in json.loads(said.stdout)["actions"] if a["id"] not in asked]
+            now = "it answers"
+        except subprocess.TimeoutExpired:
+            held, now = [], "no answer within a minute"
         except (ValueError, KeyError):  # the service does not run yet, or no longer
-            continue
+            held, now = [], (said.stdout + said.stderr).strip()[-300:]
+        if now != last:
+            print(time.strftime("%H:%M:%S"), now, flush=True)
+            last = now
         if not held:
             continue
         time.sleep(THINKS)
@@ -204,7 +216,13 @@ def main() -> int:
         raise SystemExit("this changes the computer; it runs on GitHub's throw-away Windows only")
     program = str(Path(args.program).absolute())
     if args.answer:
-        answer(program, args.out)
+        log = args.out.with_suffix(".log").open("w", encoding="utf-8")
+        with log, contextlib.redirect_stdout(log):
+            try:
+                answer(program, args.out)
+            except Exception:
+                print(traceback.format_exc(), flush=True)
+                raise
     _call(program, "service", "install", "--from", args.build, "--yes")
     _call(program, "service", "sysmon", "--install", "--yes")
     _call(program, "policy", "init", "--level", "protect", "--yes")
@@ -220,7 +238,7 @@ def main() -> int:
     result = {
         "minutes": round(took / 60, 1),
         "rounds": rounds,
-        "events": status.get("path", {}).get("events"),
+        "events": status.get("events"),
         "alerts": dict(Counter(a["rule"] for a in alerts).most_common()),
         "examples": sorted({f"{a['rule']}: {a.get('title')}" for a in alerts}),
         "about": sorted(

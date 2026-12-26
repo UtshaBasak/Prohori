@@ -255,6 +255,8 @@ AnyLooks = (
 )
 
 
+#: How often firewall rules are asked for their end while the journal cannot be trusted.
+SWEEP_EVERY = timedelta(minutes=5)
 #: Off in the unit tests, so that an error there is not only written down.
 GUARDED = True
 
@@ -317,6 +319,7 @@ class ServiceCore:
         self.mcp_seals = McpSeals(seals_file)
         self.heartbeat_interval = heartbeat_interval
         self.expire_every = expire_every
+        self._last_sweep = machine.now()
         self.policy_problems: tuple[str, ...] = ()
         policy = self._read_policy() or DEFAULT_POLICY
         #: Which processes belong to AI agents (step 52c); ``None`` turns it off.
@@ -809,6 +812,7 @@ class ServiceCore:
         # with its command line takes seconds, and neither the pipe nor events may wait.
         self._seed_due = self.attribution is not None
         settled = self.engine.recover() + self.engine.expire()
+        self._safely("old firewall rules", self.engine.sweep)
         policy = self.engine.context.policy
         self.feed([*self.self_watch.started(self.unclean), *self.self_watch.policy_read(policy)])
         return settled
@@ -886,6 +890,9 @@ class ServiceCore:
         if now - self._last_expire >= self.expire_every:
             self._last_expire = now
             self.engine.expire()
+            if self.engine.journal_problems and now - self._last_sweep >= SWEEP_EVERY:
+                self._last_sweep = now  # the journal does not say what is to end
+                self.engine.sweep()
 
     def _refresh(self, now: datetime) -> None:
         if self._seed_due or now - self._last_refresh >= REFRESH_EVERY:

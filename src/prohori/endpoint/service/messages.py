@@ -331,7 +331,9 @@ class Teller:
                     del self._told[next(iter(self._told))]
                 self._told[note.key] = now
                 while len(self._notes) >= MAX_NOTES:
-                    del self._notes[next(iter(self._notes))]
+                    # A question goes last: many alerts must not push it out of the window.
+                    told = (k for k, n in self._notes.items() if n.kind is not Kind.ASKED)
+                    del self._notes[next(told, next(iter(self._notes)))]
                     self.dropped += 1
                 self._notes[note.key] = note
             if self._notes:

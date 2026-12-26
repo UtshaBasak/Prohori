@@ -7,6 +7,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-26
+
+Proof. Every rule says how it was tested, everything was tried once more the way a user installs it, and the code written since 1.5.0 was reviewed for security holes.
+
+### Highlights
+
+- **Security fixes: please update.** Three rounds of review found more than 100 holes and faults in the guard for AI agents, the MCP proxy, the service, the audit log and the checks of files and mails. They are repaired, with tests (ADR-0189).
+  The worst: a program of any user could stop the Windows service, and undoing an agent's work could write through a link into another folder. **Afterwards print
+  `prohori guard hook-config` again and wrap your MCP servers again:** the commands changed.
+- **`protect` could stop the whole PC.** It froze Sysmon, which every starting program on Windows waits for. Now every freeze is tried out and taken back when the PC stands still, Windows' own programs are left alone,
+  and what honest programs do as well is asked about (ADR-0190). Every version with the level `protect` and Sysmon has this fault.
+- **The service no longer grows in memory.** Every version since 1.3.0 kept each event it had seen, on a busy PC more than 100 MB a day.
+- **How each rule was tested** stands in [a table](docs/RULES.md#how-each-rule-was-tested), with the rules that have examples only (ADR-0186).
+- **Tried as a user gets it** (ADR-0188): every command on Windows, Linux and Macs, with a service, in the Docker image, after an update and after a removal. [The results](docs/AS_INSTALLED.md) are made from those runs.
+
+No new detection rules; it stays at 158. To get the fixes of the service on Windows, take it out and install the new build: `prohori service uninstall`, then `prohori service install`. The data stay.
+
 ### Added
 
 - **How each rule was tested** (ADR-0186): [a table](docs/RULES.md#how-each-rule-was-tested) says for each of the 158 rules whether it was scored on simulated attacks, measured in a live drill, raised in a live test, or has
@@ -64,8 +81,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Installing the service from a prompt that already has administrator rights says why it failed, instead of naming an event log that holds nothing.
 - **An agent that calls many tools at once lost entries of its session log** when the disk was slow: a hook waits up to five seconds for the others now, not one.
 - `prohori ... | head` on Windows ended in a long error report when the other program stopped reading.
-- **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Only the program that deletes stands still now. Found by an hour of
-  ordinary work, which stood still itself.
+- **Under the level `protect` Prohori could freeze Sysmon, and with it the whole PC.** Sysmon looks up the names of the addresses others connect to, and the rule for made-up names (PRH-C2-003) took that for malware.
+  Found by an hour of ordinary work on GitHub's machine, which stood still. Four things changed (ADR-0190): the rule leaves Sysmon out; in Windows' own folder only script hosts and administration tools can be held;
+  after every freeze Prohori tries whether the PC still starts programs, and lets go at once if not; and a signed service, such as another antivirus, is only frozen after you said yes.
+- **The name of a file or folder could run a command.** PowerShell takes the typographic quotes of a word processor for plain ones. `prohori checkup protect` of a folder with one in its name, or a staged delete of such a
+  file, ran what stood behind it, the first with the rights of the system.
+- **MCP:** one more argument switched the search for keys off, and allow-lists for paths and hosts could be passed with very many or deeply nested arguments. `prohori mcp wrap` keeps the rights of the settings file on Linux and macOS.
+- **Files for `prohori team`** could hold the name of an account in findings and logs, or half of one with a blank in it.
+- **Prohori could be turned against its owner at the level `protect`.** A file in an archive that was only named like a decoy had the program that unpacked it frozen, and a picture in a mail the mail program. Only decoys that were
+  placed count now, signed programs are asked about first, and what a stranger can bring about has no hard answer any more.
+- **The way back could fail.** Uninstalling left programs frozen, a damaged log made a block of the network permanent, a full disk or one stuck program stopped every undo, and `respond release --all` took away files that had been put back
+  for you. None of that happens any more (ADR-0190).
+- Undoing a fix of the checkup leaves a setting alone that somebody changed since.
+- The package check reads every way to call pip through Python, versioned names and corepack.
+- **Malware could not be held if it took the name of a part of Windows,** such as `svchost.exe`, wherever it lay. The name protects a program only where Windows keeps it.
+- **Under the level `protect` a clean-up that deleted a hundred pictures** had every script above it frozen and cut off the network. Prohori asks now, also about a program that
+  may read a browser's memory: ordinary work showed that honest programs do both. What leaves scrambled files behind is still held at once.
+- **A script could slip past on Windows** when its PowerShell got the process number of one that Prohori had just used, and the script was told before the start. What Prohori takes for its own is judged again now when the
+  number turns out to be somebody else's.
+- **Windows reading its own sign-in store was a critical alert** (PRH-PROC-004): the rule looked for `WmiPrvSE.exe` in the wrong folder.
+- **Four programs that asked the service on Windows something and never read the answer** made it deaf for every command, `prohori respond undo` too. They are hung up on after five seconds now,
+  and a command that gets no answer says so after three minutes instead of waiting for ever.
+- **A program started by the short name of its folder** (`RUNNER~1`), or from a drive that Windows tells by the name of its device, was never held: the alert wrote the name out, the list of running programs did not, and so it passed for another program.
 - `prohori drill pc` says what to switch on when Windows does not write down which programs start.
 - `prohori checkup protect` takes a folder written with `/` as well.
 - `prohori audit verify` could speak of removed records when the service wrote one during the check. It looks again before it says so.
@@ -1949,7 +1986,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/UtshaBasak/Prohori/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/UtshaBasak/Prohori/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/UtshaBasak/Prohori/compare/v1.8.0...v1.9.0

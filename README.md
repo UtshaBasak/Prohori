@@ -75,13 +75,13 @@ are telling them. It has two halves that share one rule engine:
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
-> **Status: v1.11.0, stable.** The log toolkit is complete: one command from a log file to
+> **Status: v1.12.0, stable.** The log toolkit is complete: one command from a log file to
 > incidents and reports, a labelled attack simulator that measures the rules for logs, anomaly detection,
 > a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
 > ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
-> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.11: it
-> holds [AI agents and MCP servers](docs/ENDPOINT.md#ai-agent-guard) closer, does on [Linux](docs/ENDPOINT.md#linux) most of what it does on Windows, and has a small service for
-> [Macs](docs/ENDPOINT.md#macos). The new rules are experimental. See the [CHANGELOG](CHANGELOG.md), the
+> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.12: proof.
+> Every rule says [how it was tested](docs/RULES.md#how-each-rule-was-tested), everything was tried [as a user gets it](docs/AS_INSTALLED.md), and three rounds of a security review closed more than 100 holes and faults. Rules marked
+> experimental have not proved themselves on many PCs. See the [CHANGELOG](CHANGELOG.md), the
 > [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
 
 ## 60-second demo
@@ -251,7 +251,7 @@ flowchart LR
     E --> G
 ```
 
-| Part | Today (v1.11.0) |
+| Part | Today (v1.12.0) |
 | ---- | -------------- |
 | **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
@@ -1022,12 +1022,12 @@ Measured on logs of more than a million lines each, one process per run:
 <!-- performance:start -->
 | Run | Lines | Lines a second | Peak memory |
 | ----- | ------: | ------: | ------: |
-| `incidents`, nginx/Apache access log | 1,068,041 | 7,121 | 146 MiB |
-| `pipeline replay` (lite mode), access log | 1,068,041 | 1,761 | 987 MiB |
-| `incidents`, auth.log (sshd) | 1,000,591 | 12,828 | 177 MiB |
-| `incidents`, JSON Lines app log | 1,036,150 | 6,495 | 275 MiB |
+| `incidents`, nginx/Apache access log | 1,068,041 | 9,602 | 141 MiB |
+| `pipeline replay` (lite mode), access log | 1,068,041 | 2,014 | 1,098 MiB |
+| `incidents`, auth.log (sshd) | 1,000,591 | 13,957 | 172 MiB |
+| `incidents`, JSON Lines app log | 1,036,150 | 7,244 | 271 MiB |
 
-One run each on Windows 11 with 12 logical CPUs, Python 3.13.14, offline enrichment; `prohori demo` took 1.9 s. The batch command peaked at 275 MiB.
+One run each on Windows 11 with 12 logical CPUs, Python 3.13.14, offline enrichment; `prohori demo` took 2.0 s. The batch command peaked at 271 MiB.
 <!-- performance:end -->
 
 How it is measured and what the numbers mean: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
@@ -1159,7 +1159,7 @@ Prohori is honest about what it does not do:
 | v1.9.0 | Protection you do not have to write: [messages](docs/ENDPOINT.md#messages-on-your-screen) on the screen and a weekly summary; [ready-made policies](docs/ENDPOINT.md#ready-made-policies); switching off [what starts by itself](docs/ENDPOINT.md#what-starts-by-itself), with undo; a stronger [ransomware](docs/ENDPOINT.md#ransomware) shield; faster commands | Released |
 | v1.10.0 | Seeing more: checks of [files](docs/ENDPOINT.md#may-i-open-this-file), [mails](docs/ENDPOINT.md#is-this-mail-what-it-seems) and [programs with holes attackers use](docs/ENDPOINT.md#programs-with-holes-attackers-use); more of [Windows' own logs](docs/ENDPOINT.md#live-windows-events); who follows the keyboard; blocklists for live connections; [sticks and disk images](docs/ENDPOINT.md#programs-on-sticks-and-disk-images) | Released |
 | v1.11.0 | Agents, Linux and Macs: hidden orders recognised by what they do, sealed MCP servers, Rust and Go packages; on [Linux](docs/ENDPOINT.md#linux) what starts by itself, decoys and the ransomware shield, connections by program, one program cut off, `check-pc` and `help-me`; a small service for [Macs](docs/ENDPOINT.md#macos); [team files](docs/TEAM.md) from all three | Released |
-| v1.12.0 | Proof: every rule and protection measured; everything tried once more as a user installs it | Planned |
+| v1.12.0 | Proof: [how each rule was tested](docs/RULES.md#how-each-rule-was-tested); every command, update and removal tried [as a user gets it](docs/AS_INSTALLED.md); a security review of the code since 1.5.0; a service that no longer grows in memory | Released |
 | v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
 
 ## Development

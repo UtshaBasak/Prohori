@@ -66,6 +66,7 @@ NOT_LOOPBACK = (
 CONTAINMENT = frozenset(
     {
         Action.SUSPEND_PROCESS,
+        Action.SUSPEND_PROCESS_TREE,
         Action.SUSPEND_AGENT_TREE,
         Action.LOWER_PRIORITY,
         Action.BLOCK_PROCESS_NETWORK,
@@ -176,6 +177,11 @@ def _climb(
     return top
 
 
+def _spared(process: ProcessEntry) -> bool:
+    named = {"process.name": process.name, "process.executable": process.executable or ""}
+    return never_touch_reason(named) is not None
+
+
 def tree_of(
     entry: ProcessEntry, running: list[ProcessEntry], ask: AskFor = lambda _pid: None
 ) -> list[ProcessEntry]:
@@ -192,7 +198,13 @@ def tree_of(
             continue
         seen.add(process.pid)
         if process.ref != entry.ref:
-            found.append(process)
+            program = process.executable or process.name
+            # What the user started from the desktop is no part of the work. The console host only
+            # draws the window of its parent: it is no desktop, and the walk goes on behind it.
+            if is_starter(program) and basename(program).casefold() != "conhost.exe":
+                continue
+            if not _spared(process):  # a part of Windows is left alone, but not a way out
+                found.append(process)
         # A number is given out again: a "child" that is older than its parent is none.
         waiting += [
             p for p in children.get(process.pid, []) if p.ref.started >= process.ref.started
@@ -206,7 +218,9 @@ def plan_suspend_tree(ctx: Context, alert: Alert, id_: str, _expires: datetime) 
 
     def run() -> None:
         # The one that writes stands still first. Finding the others takes up to some seconds.
-        ctx.machine.suspend_process(entry.ref)
+        # Windows counts: what stands still already would need to be let go twice.
+        if not entry.suspended:
+            ctx.machine.suspend_process(entry.ref)
         others: list[ProcessEntry] = []
         for look in range(MAX_LOOKS):  # one that was starting meanwhile shows in the next
             known = {p.ref for p in others}
@@ -541,20 +555,32 @@ def plan_suspend_agent_tree(ctx: Context, alert: Alert, id_: str, _expires: date
     )
 
 
+def frozen_refs(ctx: Context, undo: dict[str, Any]) -> list[dict[str, Any]]:
+    """The processes a tree freeze holds, as its undo names them."""
+    items = list(undo.get("processes", ()))
+    if "list" in undo:
+        # It stopped before the others were looked for, or the file is damaged: go on with the rest.
+        with contextlib.suppress(PathError, ValueError, KeyError, TypeError):
+            items += json.loads(ctx.machine.read_text(str(undo["list"])))["processes"]
+    return items
+
+
 def undo_resume_tree(ctx: Context, undo: dict[str, Any]) -> str:
     resumed = 0
-    items = list(undo["processes"])
-    if "list" in undo:
-        with contextlib.suppress(PathError):  # it stopped before the others were looked for
-            items += json.loads(ctx.machine.read_text(str(undo["list"])))["processes"]
+    items = frozen_refs(ctx, undo)
     refs = [_ref_from(item) for item in items]
+    refused = 0
     for ref in refs:
         try:
             ctx.machine.resume_process(ref)
         except (ProcessNotFoundError, ProcessChangedError):
             continue
+        except NotPermittedError:  # it was never frozen either; the others must not wait for it
+            refused += 1
+            continue
         resumed += 1
-    return f"resumed {resumed} of {len(refs)} processes (the others have ended)"
+    more = f"; {refused} could not be opened" if refused else ""
+    return f"resumed {resumed} of {len(refs)} processes (the others have ended{more})"
 
 
 def plan_restore_agent_files(ctx: Context, alert: Alert, id_: str, _expires: datetime) -> Plan:

@@ -108,7 +108,7 @@ All attacks: 32 refused, 78 asked about, 17 marked as a hidden instruction, 8 MC
 
 The sessions named 7 hosts other than this PC, 7 of them not on the built-in allow-list. In the default `ask` network mode 4 calls were asked about for that reason; web fetches are left to the agent's own question.
 
-One decision takes 1.35 ms (median) and 13.22 ms (99th percentile) over 3,960 decisions, measured on 2026-12-25 with Python 3.13.14 on Windows, without starting Python.
+One decision takes 0.67 ms (median) and 5.56 ms (99th percentile) over 3,960 decisions, measured on 2026-12-25 with Python 3.13.14 on Windows, without starting Python.
 <!-- agent-guard:end -->
 
 ## What the numbers do not say

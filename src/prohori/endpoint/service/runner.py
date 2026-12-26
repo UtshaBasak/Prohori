@@ -283,6 +283,7 @@ def open_core(
                 "quarantine_dir": str(layout.quarantine_dir),
                 "snapshot_dir": str(layout.snapshot_dir),
                 "own_pids": frozenset({os.getpid()}),
+                "signature": startup_signature or vouch,
             },
             hardener=hardener,
             verify=verify,

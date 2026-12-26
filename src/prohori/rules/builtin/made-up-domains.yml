@@ -18,11 +18,14 @@ detection:
     dns.question|contains: '.'
   local:
     dns.question|endswith: [.local, .lan, .home, .arpa, .internal, .localdomain]
+  # It looks up the names of the addresses others connect to; many have none.
+  sysmon:
+    process.executable|re: '^c:\\windows\\(system32\\)?sysmon(64a?)?\.exe$'
   aggregate:
     group_by: [process.pid, process.executable]
     window: 5m
     distinct: {field: dns.question, gte: 20}
-  condition: unknown and not local and aggregate
+  condition: unknown and not local and not sysmon and aggregate
 falsepositives:
   - A program that checks a long list of addresses, such as a link checker or a mail server
 response: runbooks/made-up-domains.md

@@ -118,7 +118,7 @@ def test_what_is_promised_can_be_done(rule: str) -> None:
 CONTAINED: dict[str, tuple[str, ...] | str] = {
     "S1.1": ("PRH-SPREAD-001", "PRH-SPREAD-002"),
     "S1.2": ("PRH-WIN-018", "PRH-WIN-020"),
-    "S1.3": ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-003"),
+    "S1.3": ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-005"),
     "S1.5": ("PRH-SPY-001",),
     "S1.8": ("PRH-C2-002",),
     "S1.9": ("PRH-C2-001", "PRH-C2-003"),
@@ -196,8 +196,8 @@ def test_a_policy_of_ones_own_in_plain_words() -> None:
     assert "No alert is answered with an action." in describe(empty, {})
 
 
-def test_many_deleted_documents_hold_only_the_program_that_deletes() -> None:
-    """A clean-up does that too: the scripts above it are not frozen, nothing is cut off."""
+def test_many_deleted_documents_are_asked_about() -> None:
+    """An hour of ordinary work froze a clean-up for it (step 96): every build does the same."""
     book = next(b for b in BOOKS if "PRH-RANSOM-003" in b.rules)
-    assert (book.do, book.mode) == ((Action.SUSPEND_PROCESS,), Mode.ENFORCE)
+    assert (book.do, book.mode) == ((Action.SUSPEND_PROCESS,), Mode.ASK)
     assert [b.id for b in BOOKS if "PRH-RANSOM-003" in b.rules] == ["many-deleted"]

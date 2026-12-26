@@ -1,0 +1,42 @@
+{
+ "minutes": 60.8,
+ "rounds": 27,
+ "events": null,
+ "alerts": {
+  "PRH-RANSOM-003": 27,
+  "PRH-ADMIN-002": 18,
+  "PRH-PROC-003": 4,
+  "PRH-WIN-019": 3,
+  "PRH-SPY-006": 1,
+  "PRH-SELF-003": 1
+ },
+ "examples": [
+  "PRH-ADMIN-002: Admin action at an unusual hour",
+  "PRH-PROC-003: New Windows service",
+  "PRH-RANSOM-003: One program deleted many documents and pictures",
+  "PRH-SELF-003: A log that Prohori reads fell silent",
+  "PRH-SPY-006: A program may read the memory of your browser",
+  "PRH-WIN-019: A program nobody vouches for was started for the first time"
+ ],
+ "about": [
+  "PRH-ADMIN-002: ",
+  "PRH-PROC-003: ",
+  "PRH-RANSOM-003: C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\python.exe",
+  "PRH-SELF-003: ",
+  "PRH-SPY-006: C:\\Users\\runneradmin\\AppData\\Local\\Temp\\provjobd.exe879610386",
+  "PRH-WIN-019: C:\\ProgramData\\chocolatey\\bin\\7z.exe",
+  "PRH-WIN-019: C:\\Users\\runneradmin\\.cargo\\bin\\rustc.exe",
+  "PRH-WIN-019: C:\\Users\\runneradmin\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\rustc.exe"
+ ],
+ "actions": {},
+ "let_go": [],
+ "troubles": [],
+ "before": {
+  "memory_mb": 63.2,
+  "processor_seconds": 6.4
+ },
+ "after": {
+  "memory_mb": 108.6,
+  "processor_seconds": 300.4
+ }
+}

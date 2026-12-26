@@ -7,6 +7,7 @@ taken. Everything happens in temporary folders; no command text is run."""
 import os
 import stat
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -190,7 +191,14 @@ def test_guard_rm_takes_its_paths_as_written(
 
 def _swap(folder: Path, elsewhere: Path) -> None:
     """``folder`` moves away and a link to ``elsewhere`` takes its place."""
-    folder.rename(folder.with_name(folder.name + "-old"))
+    for left in reversed(range(20)):
+        try:
+            folder.rename(folder.with_name(folder.name + "-old"))
+            break
+        except PermissionError:  # a virus scanner may still look at the new file
+            if not left:
+                raise
+            time.sleep(0.1)
     _link(elsewhere, folder)
 
 

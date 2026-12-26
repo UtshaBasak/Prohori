@@ -15,6 +15,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -57,17 +58,21 @@ class Runner(Protocol):
 def run_command(args: list[str], *, env: Mapping[str, str] | None = None) -> Completed:
     """Run a program with an argument list (never a shell) and capture its output."""
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    done = subprocess.run(  # noqa: S603 - fixed executables, argument list
-        args,
-        env=dict(env) if env is not None else None,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=COMMAND_TIMEOUT,
-        check=False,
-        creationflags=flags,
-    )
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed executables, argument list
+            args,
+            env=dict(env) if env is not None else None,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=COMMAND_TIMEOUT,
+            check=False,
+            creationflags=flags,
+        )
+    except subprocess.TimeoutExpired:
+        msg = f"{Path(args[0]).name} did not answer within {COMMAND_TIMEOUT:g} s"
+        raise OSActionError(msg) from None
     return Completed(done.returncode, done.stdout, done.stderr)
 
 
@@ -180,6 +185,35 @@ class LocalOS(ABC):
     def join_command(self, arguments: list[str]) -> str:
         """A command line as one text."""
 
+    # ------------------------------------------------------------------ is the PC well?
+
+    #: Starts, does nothing and ends.
+    nothing_program: tuple[str, ...] = ("/usr/bin/true",)
+
+    def starts_programs(self, within: float) -> bool:
+        # On a thread: while a driver waits for a frozen program, the start itself never returns.
+        done = threading.Event()
+
+        def start() -> None:
+            try:
+                subprocess.run(  # noqa: S603 - a program of the system
+                    self.nothing_program,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    timeout=within,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return
+            except OSError:
+                pass  # it is not there or not allowed: that says nothing about the PC
+            done.set()
+
+        threading.Thread(target=start, name="prohori-is-the-pc-well", daemon=True).start()
+        return done.wait(within)
+
     # ------------------------------------------------------------------ clock and processes
 
     def now(self) -> datetime:
@@ -192,6 +226,10 @@ class LocalOS(ABC):
         except (self.ps.AccessDenied, self.ps.ZombieProcess, OSError):
             return otherwise
 
+    def full_name(self, path: str) -> str:
+        """``path`` as the alerts write it. Windows has two names for many folders."""
+        return path
+
     def _entry(self, proc: Any) -> ProcessEntry | None:  # noqa: ANN401
         ps = self.ps
         try:
@@ -200,7 +238,7 @@ class LocalOS(ABC):
                 name = proc.name()
                 # One fact the system does not tell leaves that fact out, never the process: one
                 # that is missing from the list is not frozen with its tree.
-                exe = self._told(proc.exe, "") or None
+                exe = self.full_name(self._told(proc.exe, "")) or None
                 command = self._told(proc.cmdline, [])
                 user = self._told(proc.username, None)
                 nice = self._told(proc.nice, None)
@@ -233,7 +271,7 @@ class LocalOS(ABC):
             started = datetime.fromtimestamp(info["create_time"], UTC)
             seconds = (times.user + times.system) / (os.cpu_count() or 1)
             ref = ProcessRef(info["pid"], started)
-            name, path = info.get("name") or "", info.get("exe") or None
+            name, path = info.get("name") or "", self.full_name(info.get("exe") or "") or None
             found.append(ResourceUse(ref, name, path, seconds, int(memory.rss)))
         return found
 

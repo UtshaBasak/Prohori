@@ -286,5 +286,9 @@ class OperatingSystem(Protocol):
     def devices(self) -> list[Device]:
         """Connected devices, ordered by id."""
 
+    def starts_programs(self, within: float) -> bool:
+        """Whether a small program can still be started and ends within so many seconds. After a
+        freeze this tells whether the rest of the PC waits for what was frozen."""
+
     def lock_screen(self) -> None:
         """Show the Windows lock screen; the user signs in again as usual (R7)."""

@@ -448,9 +448,14 @@ def table(files: list[Path], out: Path) -> int:
 MARKS = {"ok": "yes", "needs a part": "needs an extra", "failed": "**no**", "left out": "-"}
 
 
+def system_name(run: dict[str, Any]) -> str:
+    return {"macos": "macOS"}.get(run["system"], str(run["system"]).capitalize())
+
+
 def show(runs: list[dict[str, Any]]) -> str:
-    """The joined results as Markdown: one line for each command, one column for each run."""
-    names = [f"{r['system'].capitalize()}, {r['variant']}" for r in runs]
+    """The joined results as Markdown: one line for each command, one column for each run.
+    ``-``: not tried there."""
+    names = [f"{system_name(r)}, {r['variant']}" for r in runs]
     marks: dict[str, dict[str, str]] = {}
     for name, result in zip(names, runs, strict=True):
         for row in result["rows"]:
@@ -461,7 +466,7 @@ def show(runs: list[dict[str, Any]]) -> str:
     head = ["| Command | " + " | ".join(names) + " |", "| --- |" + " --- |" * len(names)]
     order = {c.command: i for i, c in enumerate(CASES)}
     body = [
-        f"| `{command}` | " + " | ".join(marks[command].get(n, "") for n in names) + " |"
+        f"| `{command}` | " + " | ".join(marks[command].get(n, "-") for n in names) + " |"
         for command in sorted(marks, key=lambda c: (order.get(c, len(order)), c))
     ]
     return "\n".join([*head, *body]) + "\n"

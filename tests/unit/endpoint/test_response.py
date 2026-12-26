@@ -690,7 +690,8 @@ def test_a_tampered_journal_is_not_acted_on(bench: Make) -> None:
     engine = ResponseEngine(b.machine, b.log, b.policy)
     assert engine.journal_problems
     assert engine.actions == {}
-    assert engine.release_all() == []
+    told = [(r.record.id, r.ok) for r in engine.release_all()]
+    assert told == [("journal", False)]  # it says that it cannot know what is held
     assert engine.expire() == []
 
 

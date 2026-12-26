@@ -6,11 +6,11 @@ keep its **blast radius** small. This page is the design every endpoint feature 
 threats it covers, what it adds to Windows Security, the safety rules for your PC, the speed
 targets, the policy file and how to recover.
 
-> **Status: v1.11.0.** The service watches live Windows
+> **Status: v1.12.0.** The service watches live Windows
 > events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
 > checkup; the response engine acts only under a policy you write. The
 > [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Version
-> 1.12.0 (coming) is about proof and testing; v2.0.0 adds the end products ([roadmap](../README.md#roadmap)).
+> 2.0.0 adds the end products ([roadmap](../README.md#roadmap)).
 
 ## Contents
 
@@ -188,11 +188,11 @@ of 50 ms at the 95th percentile; the rest is left for Windows and Sysmon to deli
 loaded:
 
 <!-- endpoint-latency:start -->
-Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-25 with Prohori 1.11.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 158 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
+Generated from `results/endpoint_latency.json` by `scripts/endpoint_latency.py`, run on 2026-12-25 with Prohori 1.12.0 and Python 3.13.14 on Windows 11 (AMD64, 12 logical CPUs). 2,000 events after 200 warm-up events, 158 rules loaded, alerting on PRH-PROC-002. Do not edit by hand.
 
 | p50 | p95 | p99 | Slowest | Target (p95) |
 | ----: | ----: | ----: | --------: | -------------: |
-| 1.00 ms | 1.45 ms | 3.06 ms | 10.72 ms | under 50 ms (meets) |
+| 0.41 ms | 0.61 ms | 0.93 ms | 2.06 ms | under 50 ms (meets) |
 <!-- endpoint-latency:end -->
 
 This is measured on `FakeOS`, so it leaves out reading events from Windows; the
@@ -295,7 +295,7 @@ several-signs: Several different signs of an attack belong together
 
 - **Begin with `watch`,** look at `prohori story list` and `prohori summary` for some days, then go up. The three differ in their modes only, so you see
   beforehand what `protect` would have done.
-- **`protect` can stop an honest program,** most likely a downloaded one without a signature, an administrator's own scripts, or a clean-up that deletes a hundred documents or pictures in one go. It stands still until
+- **`protect` can stop an honest program,** most likely a downloaded one without a signature, or an administrator's own scripts. About a clean-up that deletes a hundred documents in one go it asks. A held program stands still until
   `prohori respond undo ID`; the [window](#messages-on-your-screen) says so. An `allow` entry keeps it from happening again.
 - **The policy before it is kept** beside it as `policy.before-<time>.yml`. A policy you wrote by hand is only put aside with `--replace`. If you add folders,
   exceptions or limits to a level, it stays that level.
@@ -395,10 +395,36 @@ Defender and Windows Security (MsMpEng, NisSrv, MpDefenderCoreService, MpCmdRun,
 SecurityHealthService, SecurityHealthSystray, smartscreen); process ids 0 and 4; and anything
 under `C:\Program Files\Prohori\`.
 
-Matching by name is deliberately cautious: a program that copies a protected name, such as an
-`svchost.exe` in a user folder, is also left alone by the response engine. It still raises its
-alerts, and detecting such look-alikes is a detection rule's job. The opposite mistake,
-suspending the real `lsass.exe`, would break Windows.
+**Everything else in Windows' own folder is left alone too,** whatever it is called, except programs that
+run what somebody else wrote (PowerShell, the command prompt, script hosts) and the tools for
+administration that attackers use as well. Up to 1.11 only the list above counted, and at the level
+`protect` Prohori froze Sysmon, for which every program that starts waits: the whole PC stood still.
+
+A name counts where Windows keeps such a program, or where the place is not known. An `svchost.exe` in a
+user folder is no part of Windows and can be held like any other program.
+
+**Two more safeguards, for what no list can know** (ADR-0190):
+
+- **Every freeze is tried out.** A small program has to start and end within 8 seconds afterwards. If it
+  does not, the PC is waiting for what was frozen: it is let go at once, the audit log says so, and it is
+  not frozen again until the service restarts.
+- **A signed program is asked about first.** Browsers, mail programs, backups and other security programs are
+  signed by their makers. Under the ready-made levels Prohori freezes one or cuts it off only after you said
+  yes, except for the few signs no honest program gives: a real decoy changed, documents replaced by
+  unreadable files, backups destroyed, or several different signs together. For a signed service of Windows
+  that holds under any policy. A signature says nothing about what PowerShell, Python or Node.js run, so
+  those are held like unsigned programs.
+
+**The way back depends on nothing** (ADR-0190):
+
+- An undo is carried out also when it cannot be written down, as on a full disk, and one that fails does not
+  keep the others.
+- Firewall rules carry their end with them. When the service starts, and every five minutes while its journal
+  cannot be trusted, it removes those whose time is over. `respond release --all` and `service uninstall`
+  remove every rule of Prohori, whatever the journal says, and uninstall stops if one is left.
+- What you let go is not held again after the same rule; Prohori asks from then on. Another start of the
+  program is judged anew.
+- `respond release --all` does not take away files Prohori put back for you. `respond undo ID` does.
 
 ## Commands
 
@@ -805,7 +831,7 @@ what Windows itself logs, which on a home PC is little ([Live Windows events](#l
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
 2. **Get the build.** Download `prohori-service-windows-x64.zip` from the newest
    [release](https://github.com/UtshaBasak/Prohori/releases) (from v1.3.0), and install the
-   same version of the command line (`pipx install "prohori[endpoint]==1.11.0"`). Unzip it, for example to
+   same version of the command line (`pipx install "prohori[endpoint]==1.12.0"`). Unzip it, for example to
    `Downloads\prohori-service`. A build of unreleased changes is the
    **prohori-service-windows-x64** artifact of the newest successful *Endpoint live (Windows)*
    run of `main`, under the repository's **Actions** tab (kept for 90 days).
@@ -838,8 +864,8 @@ and the quarantine are kept. Run `prohori service sysmon --install` again if the
 
 - `prohori service stop` stops watching until `prohori service start` (both ask for the prompt);
   actions in effect stay.
-- `prohori service uninstall` first undoes temporary containment (frozen processes, network
-  blocks, isolation) and removes nothing if that fails, so Prohori is never removed while your
+- `prohori service uninstall` first undoes temporary containment (frozen programs with all that belongs to
+  them, network blocks, isolation) and removes nothing if that fails, so Prohori is never removed while your
   PC is still cut off. Quarantined files and disabled startup entries stay as they are; the data
   folder with the audit log, the quarantine and the snapshots is kept, so you can still check
   the log or restore files with the recovery script.
@@ -3912,8 +3938,8 @@ Before you install the service or turn on `enforce`, create a System Restore poi
 - Questions (`ask`) are kept in memory, so a restart of the service drops them.
 - Prohori's containment reacts after an event, not before it; up-front blocking comes from the
   Windows features it turns on.
-- The never-touch list matches by name, so malware that copies a protected name is left alone
-  by the response engine (it still raises alerts).
+- Malware that works inside a program of Windows, or as a signed service, is told but not frozen by itself
+  ([why](#the-never-touch-list)).
 - An attacker with administrator rights can stop Prohori; the audit log makes that visible but
   does not prevent it.
 - Run from an ordinary prompt, `prohori checkup` needs an administrator prompt to read a few

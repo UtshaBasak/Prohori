@@ -28,7 +28,7 @@ from prohori.endpoint.os import RegistryData
 from prohori.endpoint.os.windows import ADD_RULE, WindowsOS
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import Policy, decide, parse_policy
-from prohori.endpoint.response import NOT_LOOPBACK, ResponseEngine, Status
+from prohori.endpoint.response import NOT_LOOPBACK, ResponseEngine, Status, UndoReason
 from prohori.schema import Alert, Severity
 from tests_live.conftest import LIVE
 
@@ -157,7 +157,8 @@ def test_suspend_is_fast_and_resume_works(
             timings.append(time.perf_counter() - started)
             assert [r.status for r in handled.results] == [Status.DONE], handled
             assert not helper.running(), "the helper kept writing while suspended"
-            assert engine.undo(handled.results[0].id).ok
+            # As if its time were up: what the user lets go is asked about the next time.
+            assert engine.undo(handled.results[0].id, UndoReason.EXPIRED).ok
             assert helper.running(within=5), "the helper did not continue after resume"
     # "inclusive": never beyond the slowest one measured, whatever the disk did once.
     p95 = statistics.quantiles(timings, n=20, method="inclusive")[-1]

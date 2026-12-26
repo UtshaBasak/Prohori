@@ -4,7 +4,7 @@ What Prohori protects, who might attack it, how, and what stops them. Every cont
 exists in the code, with the file it lives in. The residual risks are the ones the other
 documents already admit. To report a problem, see [SECURITY.md](../SECURITY.md).
 
-Reviewed for v1.11.0 on 2026-12-25.
+Reviewed for v1.12.0 on 2026-12-25.
 
 ## Contents
 
@@ -183,6 +183,8 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | The service names, freezes or blocks the wrong program because numbers differ | On Linux it opens one connection of its own and compares; in WSL and containers the channel stays off (`endpoint/sensors/linux_network.py`) |
 | A path or name becomes a command of the firewall | Groups are named by a fingerprint, comments are checked letter by letter, everything else goes in as JSON (`endpoint/os/cages.py`) |
 | Somebody changes the code that runs as root on Linux or a Mac | Every file and folder of the Python environment has to belong to root; checked at the install and at every start (`endpoint/service/linux.py`) |
+| A file is swapped while the service looks at it or moves it | It is opened first, without following a link, and judged by its handle; on Windows every folder on the way is held open meanwhile (`endpoint/plainly.py`, `endpoint/os/held.py`) |
+| One user takes up what is there for all | Connections, watched folders and entries have a share for each user (`endpoint/service/`) |
 | A program holds the audit log open to stop the service | The head and the rotation wait, records go on, a signed checkpoint covers the gap; the lock lies where users cannot open it (`endpoint/audit/log.py`) |
 | Many files or long names keep the service from telling something | Records are split by their size, and an alert never waits for its record (`endpoint/audit/fitting.py`) |
 | Prohori itself is ended, blinded or loosened | The next start tells that the service was ended, a silent log is told after 30 seconds, and a policy that lets more through is told when it is read (`endpoint/service/selfwatch.py`) |
@@ -196,6 +198,8 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | An agent hides a command in quoting, nested shells or encodings | Commands are parsed and looked into; what cannot be seen into is asked about, and the check never answers "allow" by itself (`endpoint/guard/`) |
 | An agent switches the guard off | Turning Prohori off, taking its hook out and rolling back a session are refused to agents; the service alerts when the hook is removed. Only administrators can loosen the installed policy |
 | An agent confirms in the user's place | `help-me` acts only after answers at a terminal and Windows' prompt; no option answers for the user (`cli/contain.py`) |
+| Something in the project folder stands in for the guard, git or a server | Python starts with `-P`, and programs are looked for in `PATH` only (`endpoint/onpath.py`) |
+| A made-up text keeps the guard busy until the agent goes on without it | Its patterns take time in step with the length; a line is judged up to 2,000 commands and the rest is asked about (`endpoint/guard/`) |
 | Orders hidden in what an agent reads | Results of outside tools are scanned, and MCP servers run behind a proxy that pins their tools (`endpoint/content/`, `endpoint/mcp/`) |
 | Measured, not assumed | A published benchmark with held-out attacks and every miss ([AGENT_BENCHMARK.md](AGENT_BENCHMARK.md)) |
 

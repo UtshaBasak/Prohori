@@ -23,6 +23,7 @@ What it uses, all without a shell:
 
 import base64
 import json
+import ntpath
 import os
 import re
 import subprocess
@@ -46,6 +47,8 @@ from prohori.endpoint.os.base import (
 )
 from prohori.endpoint.os.local import LocalOS, Runner, run_command
 from prohori.endpoint.os.local import RealMachineBlockedError as RealMachineBlockedError
+from prohori.endpoint.pathstyle import SHORT_NAME
+from prohori.endpoint.plainly import long_path
 
 #: Full paths, so a program planted earlier on ``PATH`` is never run with Prohori's rights.
 _SYSTEM32 = os.environ.get("SYSTEMROOT", "C:\\Windows") + "\\System32\\"
@@ -455,6 +458,12 @@ class WindowsOS(LocalOS):
     """The PC Prohori runs on. Every argument exists so the unit tests can replace the part that
     would reach the real machine; leave them out to use the real one."""
 
+    nothing_program = (
+        ntpath.join(os.environ.get("SYSTEMROOT", "C:\\Windows"), "System32", "where.exe"),
+        "/q",
+        "where.exe",
+    )
+
     def __init__(
         self,
         *,
@@ -504,6 +513,9 @@ class WindowsOS(LocalOS):
         from prohori.endpoint import programs  # only when somebody asks
 
         return programs.made_as(path)
+
+    def full_name(self, path: str) -> str:
+        return long_path(path) if SHORT_NAME.match(path) else path
 
     def priority_from(self, value: int) -> Priority:
         return _PRIORITY_NAMES.get(value, Priority.NORMAL)

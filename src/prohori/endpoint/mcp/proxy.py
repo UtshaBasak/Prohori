@@ -47,6 +47,12 @@ MAX_READ = 512 * 1024
 MAX_SENT = 8 * 1024 * 1024
 #: Tools that put a text into a file, where a key may belong (``.env``).
 _WRITES_FILES = re.compile(r"write|edit|creat|sav|append|updat|patch|replac|insert", re.IGNORECASE)
+#: What a tool that writes a file calls the text, and how to write it.
+_CONTENT = re.compile(
+    r"(?:file_?)?(?:content|contents|text|data)|(?:old|new)_?(?:text|str|string)|edits?|encoding|mode"
+    r"|append|overwrite|create|dry_?run",
+    re.IGNORECASE,
+)
 _SENDS = re.compile(r"send|post|upload|mail|publish|http|fetch|request|share|push", re.IGNORECASE)
 #: What brings the agent a text of the server's.
 _READS = frozenset({"prompts/get", "resources/read"})
@@ -197,13 +203,21 @@ class Proxy:
         """Whether the call names, under a path argument, a file where keys belong (``.env``,
         a key file) or one the policy exempts: writing a key there is what the guard allows
         the agent's own file tools too."""
-        return any(
-            allow.PLACE_KEY.search(key)
-            and text
+        if not isinstance(arguments, dict):
+            return False
+        places = [v for k, v in arguments.items() if allow.PLACE_KEY.search(k)]
+        # Nothing but the file and what goes into it: a tool that also takes a title or a body does
+        # something else, and one more argument must not switch the search off.
+        others = [k for k in arguments if not allow.PLACE_KEY.search(k)]
+        if len(places) != 1 or not all(_CONTENT.fullmatch(k) for k in others):
+            return False
+        text = places[0]
+        return (
+            isinstance(text, str)
+            and bool(text)
             and "\n" not in text
             and len(text) < 4096
             and (dlp.secret_file(text) or dlp.allowed(text, self.secret_allow_paths))
-            for key, text in allow.strings(arguments)
         )
 
     # ------------------------------------------------------------------ from the server

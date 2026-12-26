@@ -33,6 +33,7 @@ from pathlib import Path
 from prohori.endpoint.checkup import fixes as checkup
 from prohori.endpoint.checkup.fixes import Fix, Setting
 from prohori.endpoint.credentials import FILE_SYSTEM_GUID
+from prohori.endpoint.plainly import read_plain
 
 MARKER = "prohori-decoy"
 #: Programs go through a folder by name from either end, so one is first and one is last.
@@ -161,12 +162,25 @@ def user_documents() -> Path | None:
 
 def state(path: Path) -> State:
     try:
-        found = path.read_bytes() if path.stat().st_size == SIZE else b""
+        found = read_plain(str(path), SIZE + 1)  # as the service: no link, no pipe, no more
     except FileNotFoundError:
         return State.MISSING
     except OSError:
         return State.CHANGED
     return State.INTACT if found == content(path.name) else State.CHANGED
+
+
+def disturbed(path: Path) -> bool:
+    """Whether a file named like a decoy was one: it is changed or gone, while another of its folder
+    still is as :func:`place` wrote it. A name alone says nothing; anybody can put such a file into
+    an archive or a repository, and whoever unpacks it has done nothing."""
+    if state(path) is State.INTACT:
+        return False
+    return any(
+        state(path.with_name(name)) is State.INTACT
+        for name in (*NAMES, *FIRST)
+        if name != path.name
+    )
 
 
 def look(folders: Iterable[Path]) -> list[Decoy]:

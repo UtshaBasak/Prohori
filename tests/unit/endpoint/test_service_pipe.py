@@ -7,6 +7,7 @@ PC and elevated on GitHub's runners, so none of them depends on the caller's ele
 import os
 import secrets
 import sys
+import threading
 from collections.abc import Iterator
 from typing import Any
 
@@ -101,6 +102,42 @@ def test_a_stalled_client_is_dropped(server: p.PipeServer) -> None:
     finally:
         win32api.CloseHandle(handle)
     assert p.PipeClient(server.name, verify=_trusting).send("ping").ok
+
+
+def _connected(name: str) -> Any:
+    access = win32file.GENERIC_READ | win32file.GENERIC_WRITE
+    return win32file.CreateFile(name, access, 0, None, win32file.OPEN_EXISTING, 0, None)
+
+
+def test_clients_that_never_read_do_not_make_the_service_deaf(server: p.PipeServer) -> None:
+    idle = [_connected(server.name) for _ in range(p.DEFAULT_INSTANCES)]
+    try:
+        body = b'{"v":1,"id":"r1","cmd":"ping","args":{}}'
+        for handle in idle:
+            win32file.WriteFile(handle, HEADER.pack(len(body)) + body)
+        assert p.PipeClient(server.name, verify=_trusting, timeout_ms=8000).send("status").ok
+    finally:
+        for handle in idle:
+            win32api.CloseHandle(handle)
+
+
+def test_a_command_does_not_wait_for_ever_for_an_answer() -> None:
+    name = rf"\\.\pipe\prohori-test-{secrets.token_hex(8)}"
+    go_on = threading.Event()
+
+    def slow(request: Request, _caller: Caller) -> Response:
+        go_on.wait(10)
+        return Response(request.id, ok=True, result=None)
+
+    running = p.PipeServer(slow, name=name, user_sid=p.current_user_sid())
+    running.start()
+    try:
+        client = p.PipeClient(name, verify=_trusting, answer_ms=300)
+        with pytest.raises(ServiceUnavailableError, match="does not answer"):
+            client.send("status")
+    finally:
+        go_on.set()
+        running.stop()
 
 
 def test_a_second_server_cannot_take_the_name(server: p.PipeServer) -> None:

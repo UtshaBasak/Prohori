@@ -6,12 +6,14 @@ The list is part of the code, not of the policy file, so no policy can shrink it
 on it when any of its identities says so: its name, the file name of its executable, process
 id 0 or 4, or an executable under Prohori's own install folder.
 
-Matching by name is deliberately cautious: a program that copies a protected name (an
-``svchost.exe`` in a user folder) is also left alone by the response engine. It still raises
-its alerts; catching such look-alikes is the detection rules' job (step 63). The opposite
-mistake, suspending the real ``lsass.exe`` because its path looked odd, could break Windows.
+A name counts where Windows keeps such a program, and where the place is not known. A
+``svchost.exe`` in a user's folder is no part of Windows: up to 1.11 it was left alone like the
+real one, so whoever took such a name could not be held. The real ``lsass.exe`` is protected twice,
+by its name and by its place.
 """
 
+import os
+import re
 from collections.abc import Mapping
 
 from prohori.endpoint.pathstyle import is_posix, is_under, path_key
@@ -46,8 +48,60 @@ NEVER_TOUCH_NAMES: frozenset[str] = frozenset(
         "securityhealthservice",
         "securityhealthsystray",
         "smartscreen",
+        # What every program that starts waits for, or every key and every sound.
+        "sysmon",
+        "sysmon64",
+        "sysmon64a",
+        "wudfhost",
+        "audiodg",
+        "ctfmon",
+        "sihost",
+        "logonui",
+        "trustedinstaller",
     }
 )
+
+#: What may be held of the programs in Windows' own folder: those that run what somebody else
+#: wrote, and tools that attackers use for their work. Everything else there is left alone,
+#: whatever it is called: Prohori once froze Sysmon, for which every program that starts waits, and
+#: with it the whole PC. A list of what is vital would always miss something.
+HOLDABLE_IN_WINDOWS: frozenset[str] = frozenset(
+    {
+        "aspnet_compiler", "aspnet_regbrowsers", "addinprocess", "addinprocess32", "addinutil",
+        "microsoft.workflow.compiler", "ilasm", "manage-bde", "diskpart", "msdt", "winrs",
+        "pnputil", "rasautou", "tttracer", "verclsid", "workfolders", "xwizard", "runonce",
+        "fltmc", "te",
+        "desktopimgdownldr", "scriptrunner", "stordiag", "ttdinject", "pktmon", "dnscmd", "ntsd",
+        "powershell", "powershell_ise", "pwsh", "cmd", "wscript", "cscript", "mshta", "rundll32",
+        "regsvr32", "regasm", "regsvcs", "installutil", "msbuild", "csc", "vbc", "jsc", "msiexec",
+        "bitsadmin", "certutil", "certreq", "curl", "ftp", "tar", "expand", "extrac32", "makecab",
+        "wmic", "vssadmin", "wbadmin", "diskshadow", "bcdedit", "wevtutil", "cipher", "fsutil",
+        "esentutl", "ntdsutil", "reg", "regedit", "regini", "schtasks", "at", "sc", "net", "net1",
+        "netsh", "nltest", "psr", "forfiles", "pcalua", "cmstp", "odbcconf", "hh",
+        "infdefaultinstall",
+        "mavinject", "presentationhost", "ieexec", "robocopy", "xcopy", "ssh", "scp", "sftp",
+        "takeown", "icacls", "cacls", "attrib", "taskkill", "print", "replace",
+        "findstr", "notepad",
+        "calc", "dfsvc", "syncappvpublishingserver", "wsl", "bash", "wusa", "dism", "nslookup",
+        "ping", "tracert", "arp", "ipconfig", "whoami", "systeminfo", "tasklist", "cmdkey",
+    }
+)  # fmt: skip
+#: Programs that run what somebody else wrote: their maker's signature says nothing about it.
+_INTERPRETERS = re.compile(
+    r"(?:python[\d.]*w?|pythonw[\d.]*|py|pyw|node|deno|bun|javaw?|ruby|perl|php|lua[\d.]*|rscript"
+    r"|autohotkey\w*|autoit3\w*|dotnet|bash|sh|zsh|busybox|electron|wine\w*)"
+)
+#: The drive Windows is on; any where that is not known (tests, another system). On another drive a
+#: user may make a folder called Windows.
+_DRIVE = re.escape(os.environ.get("SYSTEMDRIVE", "").casefold()) if os.name == "nt" else ""
+#: Places in Windows' own folder where any program may put files.
+_OPEN_TO_ALL = (
+    r"temp|tasks|debug|tracing|registration\\crmlog"
+    r"|sys(?:tem32|wow64)\\(?:tasks|com\\dmp|fxstmp|spool\\(?:drivers\\color|printers|servers)"
+    r"|microsoft\\crypto\\rsa\\machinekeys)"
+)
+#: Windows' own folder, without those.
+WINDOWS_DIR = re.compile(rf"{_DRIVE or '[a-z]:'}\\windows\\(?!(?:{_OPEN_TO_ALL})\\)")
 
 #: What a Linux PC needs to keep running, to show its desktop and to let its user in. On Linux a
 #: program can give itself any name, so these count only for a file in :data:`LINUX_SYSTEM_DIRS`,
@@ -61,10 +115,15 @@ LINUX_NEVER_TOUCH: frozenset[str] = frozenset(
         "sshd", "sshd-session", "login", "agetty", "sudo", "su", "nft", "loginctl",
         "xorg", "xwayland", "gdm3", "gdm", "gdm-session-worker", "gdm-wayland-session", "lightdm",
         "sddm", "gnome-shell", "gnome-session-binary", "kwin_wayland", "kwin_x11", "plasmashell",
-        "cinnamon", "mutter", "sway", "pipewire", "clamd",
+        "cinnamon", "mutter", "sway", "pipewire", "pipewire-pulse", "wireplumber", "pulseaudio",
+        "ibus-daemon", "fcitx5", "at-spi2-registryd", "orca", "dockerd", "containerd",
+        "clamd",
     }
 )  # fmt: skip
 LINUX_SYSTEM_DIRS = ("/bin", "/sbin", "/lib", "/lib64", "/usr")
+#: What belongs to macOS: its own programs lie on a volume nobody can write to. Shells, scripts and
+#: the tools for administration lie in /bin and /usr/bin and are not meant.
+MACOS_OWN = ("/system/", "/usr/libexec/", "/sbin/launchd/")
 #: Where Prohori lies on Linux.
 PROHORI_LINUX_DIR = "/opt/prohori"
 
@@ -77,6 +136,23 @@ PROHORI_INSTALL_DIR = "c:\\program files\\prohori\\"
 #: The alert entity fields that name the process an action would act on. The parent process is
 #: left out on purpose: ``explorer.exe`` starts nearly every program the user opens.
 PROCESS_FIELDS = ("process.name", "process.executable", "process.pid")
+
+
+#: Where Microsoft Defender and Windows Security lie.
+_SECURITY_DIRS = re.compile(
+    r"[a-z]:\\(?:program files(?: \(x86\))?\\windows (?:defender|security)"
+    r"|programdata\\microsoft\\windows (?:defender|security health))\\"
+)
+
+
+def _elsewhere(executable: str) -> bool:
+    """Whether a program certainly lies in a place where Windows keeps none of its own."""
+    path = _path_key(executable)
+    if path.startswith("\\\\"):
+        return True  # on another computer
+    if re.match(r"[a-z]:\\", path) is None or "\\..\\" in path:
+        return False  # no place, or one written in another way: the name counts
+    return not (WINDOWS_DIR.match(path) or _SECURITY_DIRS.match(path))
 
 
 def _path_key(value: str) -> str:
@@ -96,6 +172,12 @@ def process_key(value: str) -> str:
     return name.removesuffix(".exe").rstrip(". ")
 
 
+def runs_what_others_wrote(executable: str) -> bool:
+    """Script hosts, interpreters and the tools for administration in Windows' own folder."""
+    name = process_key(executable)
+    return name in HOLDABLE_IN_WINDOWS or _INTERPRETERS.fullmatch(name) is not None
+
+
 def never_touch_reason(entities: Mapping[str, str]) -> str | None:
     """Why the process named in ``entities`` must not be touched, or ``None`` if it may be."""
     executable = entities.get("process.executable", "")
@@ -105,8 +187,14 @@ def never_touch_reason(entities: Mapping[str, str]) -> str | None:
         value = entities.get(field)
         if not value:
             continue
-        if process_key(value) in NEVER_TOUCH_NAMES:
+        if process_key(value) in NEVER_TOUCH_NAMES and not _elsewhere(executable):
             return f"{field} '{value}' is on the built-in never-touch list"
+        if (
+            field == "process.executable"
+            and WINDOWS_DIR.match(_path_key(value))
+            and process_key(value) not in HOLDABLE_IN_WINDOWS
+        ):
+            return f"{field} '{value}' is a part of Windows"
         if field == "process.executable" and _path_key(value).startswith(PROHORI_INSTALL_DIR):
             return f"{field} '{value}' is Prohori itself"
     pid = entities.get("process.pid", "").strip()
@@ -119,6 +207,8 @@ def _linux_reason(executable: str) -> str | None:
     key = path_key(executable)
     if is_under(key, PROHORI_LINUX_DIR):
         return f"process.executable '{executable}' is Prohori itself"
+    if f"{key.casefold()}/".startswith(MACOS_OWN):
+        return f"process.executable '{executable}' is a part of macOS"
     name = key.rsplit("/", 1)[-1].casefold()
     if name in LINUX_NEVER_TOUCH and any(is_under(key, d) for d in LINUX_SYSTEM_DIRS):
         return f"process.executable '{executable}' is on the built-in never-touch list"

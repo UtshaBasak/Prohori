@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from prohori.endpoint.keys import WORDS, KeySource, KeyUse, Way
 from prohori.endpoint.os import ProcessEntry
 from prohori.endpoint.os.provenance import Signature
+from prohori.endpoint.programs import made_as
 from prohori.endpoint.service.loadwatch import LANGUAGES, RUNNERS
 from prohori.endpoint.service.trust import installed
 from prohori.schema import Event
@@ -54,8 +55,8 @@ class KeyWatch:
             yield _event(entry, use.way, self._clock())
 
     def _vouched(self, program: str) -> bool:
-        name = ntpath.basename(program).lower()
-        if name in RUNNERS or name in LANGUAGES:
+        names = {ntpath.basename(p).lower() for p in (program, *made_as(program))}  # renamed, too
+        if any(name in RUNNERS or name in LANGUAGES for name in names):
             return False
         return installed(program) or self.signature(program) is Signature.VALID
 
