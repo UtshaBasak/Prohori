@@ -5,7 +5,7 @@
 {% block title %}Audit log{% endblock %}
 {% block content %}
 <h1>Audit log</h1>
-{{ parts.pc_menu(here) }}
+{{ parts.pc_menu(here, own) }}
 <p class="lead">Prohori writes down everything it sees and does. This page checks now whether anything in it was changed or removed.</p>
 {% if not found %}
 <p class="note">There is no audit log on this PC that you may read. It is made when the service is installed.</p>

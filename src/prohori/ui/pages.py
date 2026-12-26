@@ -21,8 +21,9 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from prohori.desktop.acts import LEVEL_NAMES, ActError
+from prohori.desktop.acts import LEVEL_NAMES
 from prohori.desktop.checks import CheckError
+from prohori.desktop.plans import ActError
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.helpme.plans import Phase, Situation
 from prohori.endpoint.helpme.render import plan_dict
@@ -50,8 +51,8 @@ from prohori.ui.tokens import Pairing, TokenError, TokenFile
 from prohori.version import __version__
 
 if TYPE_CHECKING:
-    from prohori.desktop.acts import Acts
     from prohori.desktop.desk import Desk
+    from prohori.desktop.own import Own
 
 T = TypeVar("T")
 PAGE_SIZE = 50
@@ -256,6 +257,7 @@ class Pages:
             #: Whether the page may offer to do something: in the app only.
             acts=self.desk is not None and self.desk.acts is not None,
             fixes=FIXES,
+            own=self.desk is not None and self.desk.own is not None,
             source=clean(self.source.name, 120) if request is not None else "",
             severities=[(s.value, MARKS[s]) for s in reversed(Severity)],
             **view,
@@ -518,30 +520,45 @@ class Pages:
         """What somebody is about to do, to be read before it is done."""
         asked = request.query_params
         try:
-            planned = self._acts(request).plan(asked.get("do", ""), asked.get("about", ""))
+            planned = self._desk(request).plan(asked.get("do", ""), asked.get("about", ""))
         except ActError as error:
             return self.problem(409, request, clean(error))
         return self.show("act.html.j2", request, plan=planned, proof=self.access.form_proof())
 
     async def do_act(self, request: Request) -> Response:
-        acts = self._acts(request)
+        desk = self._desk(request)
         form = await self._form(request)
-
-        def go() -> str:
-            planned = acts.plan(form.get("do", ""), form.get("about", ""))
-            acts.do(planned)
-            return planned.back
-
+        words = (form.get("do", ""), form.get("about", ""), form.get("seen", ""))
         try:
-            return RedirectResponse(await run_in_threadpool(go), status_code=303)
+            planned = await run_in_threadpool(desk.do, *words)
         except ActError as error:
             return self.problem(409, request, clean(error, 600))
+        return RedirectResponse(planned.back, status_code=303)
 
-    def _acts(self, request: Request) -> "Acts":
-        acts = self._desk(request).acts
-        if acts is None:
+    def files(self, request: Request) -> Response:
+        """Files that can come back: deleted by an agent, put aside, or copied by the service."""
+        own = self._own(request)
+        try:
+            vault = self.pc.vault()
+        except (NotRunningError, NotAnsweredError):
+            vault = None
+        return self.show("files.html.j2", request, rows=own.stagings(), vault=vault)
+
+    def agents(self, request: Request) -> Response:
+        own = self._own(request)
+        return self.show(
+            "agents.html.j2",
+            request,
+            made=own.made(),
+            sessions=own.history(),
+            **own.findings(),
+        )
+
+    def _own(self, request: Request) -> "Own":
+        own = self._desk(request).own
+        if own is None:
             raise HTTPException(404)
-        return acts
+        return own
 
     def _level(self) -> str:
         """The level in force, for the settings; empty without a service."""
@@ -717,6 +734,14 @@ class Pages:
     def on_crash(self, request: Request, _error: Exception) -> Response:
         return self._failed(500, request)
 
+    def _app_places(self) -> dict[str, Callable[[Request], Response]]:
+        return {
+            "/settings": self.settings,
+            "/act": self.act,
+            "/files": self.files,
+            "/agents": self.agents,
+        }
+
     def _failed(self, status: int, request: Request) -> Response:
         """An error page, or for a program the same in short."""
         if request.url.path.startswith(API_PATH):
@@ -742,7 +767,7 @@ class Pages:
             "/pc/actions": self._of_pc(self.pc_actions),
             "/pc/checkup": self._of_pc(self.pc_checkup),
             "/pc/audit": self._of_pc(self.pc_audit),
-            **({"/settings": self.settings, "/act": self.act} if self.desk is not None else {}),
+            **(self._app_places() if self.desk is not None else {}),
             "/help": self.help,
             "/help/look": self.look,
             "/help/plan/{id}": self.plan,

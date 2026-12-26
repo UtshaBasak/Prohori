@@ -6704,3 +6704,18 @@ not find it.
 
 **How it was tested.** With the core of the real service on a made-up PC: yes, no, undo, a fix and a level through the pages; ten ways to ask for something else; forms of others; another computer; a prompt that is declined, fails or is still open.
 No real administrator prompt was opened.
+
+## ADR-0199: Your files and AI agents in the app (step 100, part C)
+
+**Context.** Restoring what an agent deleted, changing its settings and taking back a session need no administrator, but the command line asks at a terminal, because an agent can run commands as well.
+
+**Decision.**
+
+- **Only what can be undone is a button.** Putting files back replaces nothing; a changed setting and a rollback are recorded and can be taken back. Deleting for good and `guard resume` stay at the terminal.
+- **What was read is what is done.** The page lists every file and line. The button carries a mark of that list, and if the plan has become another one, nothing happens and the person reads again.
+- **A session that was active in the last five minutes is refused,** not only warned about: the agent would go on writing meanwhile.
+- **Copies of the service are shown, not restored.** They can be read by an administrator only, on purpose, and no step with those rights writes to a place an ordinary program names. The page says which command does it.
+
+**Consequences.** An agent that got hold of the window's key could press these buttons; it would gain nothing that cannot be undone.
+
+**How it was tested.** With real files in a test's own folder: files back, a file that is there again, a setting changed and changed back, a session taken back, an edit of the user's in between, a plan that changed after it was read.

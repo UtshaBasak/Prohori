@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
-from prohori.desktop.acts import ActError, Acts
+from prohori.desktop.acts import Acts
 from prohori.desktop.look import Looks, look
+from prohori.desktop.plans import ActError
 from prohori.endpoint.helpme.plans import Situation
 from prohori.endpoint.lookback import render
 from prohori.endpoint.service.admin import SIMPLE

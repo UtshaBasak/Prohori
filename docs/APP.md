@@ -75,6 +75,10 @@ weeks; you need a GitHub account to download them.
   administrator.
 - **Has my PC been hacked?** One button looks at the last 30 days of this PC and tells you what it found. "I think I've
   been hacked" leads you through what to do, and "Undo everything" takes back whatever Prohori did.
+- **Files that can come back:** what an AI agent deleted goes back with one button. The page also says when the service
+  last copied your folders.
+- **AI agents:** which there are, what is risky in their settings, with a button where Prohori can change it, and what
+  they did, session by session. A whole session can be taken back.
 - **Everything of [`prohori ui`](UI.md):** incidents, alerts, rules, what happens on this PC, the labs, and connecting a
   browser extension.
 - **Settings:** the app tells you about new versions, if you switch that on. It then asks GitHub once a day for the
@@ -98,5 +102,7 @@ Linux. If there is none, the pages open in your browser instead.
 ## Limits
 
 - The window itself was tried on Windows only so far; on a Mac the workflow starts the app without it.
+- Deleting kept files for good, and letting a paused agent go on, are done in a terminal: an AI agent could press a button.
+- Files out of the service's copies need an administrator's terminal.
 - A file may be up to 512 MB.
 - A syslog file has no year in its lines; the app takes the one that fits today.

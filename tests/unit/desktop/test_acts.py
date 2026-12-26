@@ -13,9 +13,10 @@ import httpx
 import pytest
 import typer
 
-from prohori.desktop.acts import Act, ActError, Acts
+from prohori.desktop.acts import Act, Acts
 from prohori.desktop.checks import Checks
 from prohori.desktop.desk import Desk
+from prohori.desktop.plans import ActError
 from prohori.desktop.updates import Updates
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore
 from prohori.endpoint.checkup import Status
@@ -300,4 +301,4 @@ def test_no_service_no_buttons(
     assert "does not run on this PC" in browser.get("/settings").text
     answer = browser.get("/act", params={"do": "undo", "about": "act-1"})
     assert "service does not run" in answer.text
-    assert make(None, nobody).get("/act").status_code == 404
+    assert make(None, nobody).get("/act").status_code == 409

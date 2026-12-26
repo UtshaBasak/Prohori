@@ -56,7 +56,7 @@ explains the words of the pages.
 
 ![One story of this PC, on a made-up machine](images/ui-story.png)
 
-Answering, undoing and fixing are not done here: the pages name the command for it. They ask the service six
+Answering, undoing and fixing are not done here: the pages name the command for it. They ask the service seven
 questions and can send it nothing else.
 
 - The everyday words are put together from the incident. No language model writes them.
