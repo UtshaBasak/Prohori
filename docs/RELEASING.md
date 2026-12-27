@@ -79,7 +79,20 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    The workflow does not do this itself on purpose: creating a release needs a token that can
    write to the repository, and no job in the release workflow has one.
 
-6. **Afterwards**, bring up to date what does not follow by itself:
+6. **Tell the package managers**, once the release has the installers. Download them from the release, then:
+
+   ```bash
+   gh release download v2.0.0 --pattern "prohori-setup-*" --pattern "prohori-portable-*" --pattern "*.dmg" --dir packed
+   uv run python scripts/package_managers.py 2.0.0 --files packed --out .
+   ```
+
+   - `bucket/prohori.json` and `Casks/prohori.rb` go into this repository with a pull request. Scoop and Homebrew read them from
+     there, so no other repository and no token is needed.
+   - `winget/2.0.0/` is not committed. The owner checks it with `winget validate --manifest winget\2.0.0` and opens a pull request
+     with it at [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), in the folder
+     `manifests/u/UtshaBasak/Prohori/2.0.0`. `wingetcreate submit winget\2.0.0` does that with one command.
+
+7. **Afterwards**, bring up to date what does not follow by itself:
    - the wiki: Home, Installation, Quick Start, FAQ, Roadmap, and "not released yet" notes;
    - the repository's description and topics on GitHub, when the number of rules or the scope changed;
    - the PyPI badge: shields.io and GitHub each keep a copy for up to six hours, so it may show the previous version for

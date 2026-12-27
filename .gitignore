@@ -75,3 +75,7 @@ Thumbs.db
 /prohori-demo/
 /triage/
 pipeline/.env
+
+# Files for microsoft/winget-pkgs (scripts/package_managers.py)
+/winget/
+/packed/

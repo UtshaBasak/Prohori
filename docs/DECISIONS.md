@@ -6801,3 +6801,22 @@ A paused service cannot tell its version; the notice comes when it runs again. I
 
 **How it was tested.** The order of the steps and the ways it can fail, with a stand-in for Windows. A test on GitHub's Windows machine updates a running service and puts two broken builds in its place: one that cannot start, one that ends
 once it runs.
+
+## ADR-0205: Package managers without repositories or tokens of their own (step 101)
+
+**Context.** winget, Scoop and Homebrew install a program with one command. The plan had a repository each for Scoop and Homebrew, and a token with which the release workflow would write into them. That token would have been the first one in this
+project that can change a repository from a workflow (ADR-0018).
+
+**Decision.**
+
+- **This repository is the bucket and the tap.** Scoop reads `bucket/`, Homebrew `Casks/`, both from any address. No other repository and no token are needed.
+- **A script writes all files from the released ones** (`scripts/package_managers.py`), with their SHA-256 sums. They come in with a pull request after a release, like every other change.
+- **Nothing is there before the first release with installers.** Files that point to downloads that do not exist would only fail.
+- **On a Mac the app brings the command line along,** so there is one cask and no formula. A formula would build some sixty packages from source on every Mac to give the same command.
+- **winget's files go to Microsoft's repository by hand,** from the owner's account, as its rules ask for.
+
+**Consequences.** Homebrew's official collection takes only apps that a Mac opens without a warning, so Prohori stays in its own tap, and Homebrew wants its full name. Between a release and the pull request after it, Scoop and Homebrew still install
+the version before.
+
+**How it is tested.** winget's own checker accepts the files. The workflow of the app installs and removes the freshly built programs with all three tools on GitHub's machines, from a server on the same machine; `brew audit` and `brew style` look at the
+cask.
