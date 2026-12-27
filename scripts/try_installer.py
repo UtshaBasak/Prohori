@@ -61,8 +61,8 @@ def running() -> str:
         "ForEach-Object { '{0} from {1}: {2}' -f $_.ProcessId, $_.ParentProcessId, $_.CommandLine }"
     )
     shell = ["powershell", "-NoProfile", "-Command", script]
-    done = subprocess.run(shell, capture_output=True, text=True, timeout=60, check=False)  # noqa: S603
-    return done.stdout
+    done = subprocess.run(shell, capture_output=True, timeout=60, check=False)  # noqa: S603
+    return done.stdout.decode("utf-8", "replace")
 
 
 #: Where the installer for Windows puts the app: for administrators to change only.
