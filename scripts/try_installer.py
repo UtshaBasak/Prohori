@@ -83,13 +83,43 @@ def machine_path() -> str:
         return str(winreg.QueryValueEx(key, "Path")[0])
 
 
-def only_administrators_change(folder: Path) -> None:
-    """Nobody but Windows' own accounts may write there: not the user, not everybody."""
-    said = call("icacls", folder)
+def who_may_change(place: Path) -> list[str]:
+    """What is wrong with the rights: nobody but Windows' own accounts may write there, not the
+    user and not everybody, and none of it may belong to them, since an owner can change the rights.
+    A list, so that one fault does not hide what the rest of the trial would find."""
+    wrong = []
+    for path in (
+        place,
+        place / "prohori-desktop.exe",
+        place / "unins000.exe",
+        place / "service",
+        place / "service" / "prohori-service.exe",
+        place / "service" / "_internal",
+    ):
+        wrong += writers(path)
+    script = (
+        f"@(Get-Item -LiteralPath '{place}') + @(Get-ChildItem -LiteralPath '{place}' -Recurse "
+        "-Force) | Get-Acl | "
+        "ForEach-Object { $_.GetOwner([Security.Principal.SecurityIdentifier]).Value } | "
+        "Group-Object | ForEach-Object { $_.Name + ' ' + $_.Count }"
+    )
+    owners = call("powershell", "-NoProfile", "-Command", script).split("\n")
+    print("owners:", owners)
+    found = [line for line in owners if line.strip()]
+    if not found or any(not line.startswith("S-1-5-32-544 ") for line in found):
+        wrong.append(f"owners {found}")
+    return wrong
+
+
+def writers(path: Path) -> list[str]:
+    said = call("icacls", path)
     print(said)
+    wrong = []
     for who in ("Users:", "Everyone:", "Authenticated Users:", f"{os.environ['USERNAME']}:"):
         rights = [ln.rpartition(who)[2] for ln in said.splitlines() if who in ln]
-        check(not any(re.search(r"\((F|M|W|WD|AD)[,)]", r) for r in rights), f"{who} {rights}")
+        if any(re.search(r"\((F|M|W|WD|AD)[,)]", r) for r in rights):
+            wrong.append(f"{path}: {who} {rights}")
+    return wrong
 
 
 def windows(packed: Path) -> None:
@@ -108,8 +138,7 @@ def windows(packed: Path) -> None:
             'machine_path().split(";").count(str(place)) == 1',
         )
         try_programs(place / "prohori-desktop.exe", place / "prohori.exe")
-    for folder in (place, place / "service", place / "service" / "_internal"):
-        only_administrators_change(folder)
+    wrong = who_may_change(place)
     # What the app's button does: the service out of the files that came along.
     cli = place / "prohori.exe"
     call(cli, "service", "install", "--from", place / "service", "--yes")
@@ -146,6 +175,7 @@ def windows(packed: Path) -> None:
         reports.read_text(encoding="utf-8") == "mine",
         'reports.read_text(encoding="utf-8") == "mine"',
     )
+    check(not wrong, f"only administrators change the app: {wrong}")
 
 
 def macos(packed: Path) -> None:

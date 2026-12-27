@@ -96,6 +96,8 @@ def test_nothing_is_installed_here(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
 def test_the_app_is_put_where_only_administrators_may_change_it() -> None:
     """The app starts the service that lies beside it as administrator (ADR-0210)."""
     installer = (ROOT / "packaging" / "windows.iss").read_text(encoding="utf-8")
+    # The administrators' group owns every file, and the rights come from Program Files again.
+    assert "Icacls('/setowner *S-1-5-32-544') and Icacls('/reset')" in installer
     assert "\nPrivilegesRequired=admin\n" in installer
     assert "\nDefaultDirName={autopf}\\Prohori App\n" in installer  # not the service's own folder
     assert "\nDisableDirPage=yes\n" in installer

@@ -6904,6 +6904,7 @@ could exchange it and wait for the next yes. With ADR-0204 that came back at eve
 **Decision.**
 
 - **The app goes into `C:\Program Files\Prohori App`.** Windows asks for an administrator once at each installation or update of the app. This replaces that part of ADR-0197.
+- **The installer makes the administrators' group the owner of every file and takes the rights from Program Files again.** The first trial on GitHub showed why: Program Files gives the owner of a file every right to it, and where Windows' question about administrators is switched off, the owner is the user who installed. With the question on, as on ordinary PCs, the group is the owner from the start.
 - **Not into `C:\Program Files\Prohori`:** that is the folder of the installed service, which deletes every other build in it.
 - **The search path of the PC, not of the user,** if somebody wants the command in the terminal. If it cannot be read it is not written, and without anything of ours in it, it is left alone.
 - **Settings are not deleted by the remover.** Whoever gives the administrator's password may be somebody else, and their folder would be the one that is emptied. The guide says where the settings lie.

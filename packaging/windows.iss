@@ -114,10 +114,35 @@ begin
     ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
+{ Program Files gives whoever owns a file every right to it. Mostly that is the group of the
+  administrators, but with Windows' question about administrators switched off it is the user. So
+  the group is made the owner, and then the rights are taken from the folder above once more. The
+  groups are named by their numbers: their names are translated. }
+function Icacls(What: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{app}') + '" ' + What + ' /T /Q', '',
+    SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+procedure OnlyAdministratorsChange();
+begin
+  if not (Icacls('/setowner *S-1-5-32-544') and Icacls('/reset')) then
+  begin
+    Log('The rights of the folder could not be set.');
+    SuppressibleMsgBox('Prohori is installed, but Windows did not let its folder be closed to other programs. '
+      + 'Please install it again before you turn on the protection.', mbError, MB_OK, IDOK);
+  end;
+end;
+
 procedure CurStepChanged(Step: TSetupStep);
 begin
   if Step = ssPostInstall then
+  begin
+    OnlyAdministratorsChange();
     OfferWebView();
+  end;
   if (Step = ssPostInstall) and WizardIsTaskSelected('terminal') then
     ChangePath(True);
 end;
