@@ -127,6 +127,8 @@ class Acts:
                 "away here. If you want to be able to go back to how the PC is now, make a restore "
                 "point of Windows first."
             )
+            if not state.installed:
+                risk += self.guardian.warning()
             return Planned(act, "pc", "Turn on protection?", what, risk, "Turn it on", "/pc")
         if not state.installed:
             raise ActError("Prohori's protection is not on this PC.")
@@ -173,6 +175,7 @@ class Acts:
             "Nothing watches this PC for up to a minute. If the new version does not work, the "
             "one before is put back."
         )
+        risk += self.guardian.warning()
         return Planned(Act.UPDATE, "pc", "Update the protection?", what, risk, "Update it", "/pc")
 
     def _release(self) -> Planned:

@@ -106,7 +106,7 @@ jobs:
           node node_modules/esbuild/install.js
           npm run browser
           npm run real
-      - name: Firefox's own checks
+      - name: What Firefox would refuse
         run: npm run lint
       - name: Package
         run: |

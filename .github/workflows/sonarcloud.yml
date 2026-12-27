@@ -48,7 +48,10 @@ jobs:
         run: >-
           uv run --no-sync --no-build pytest --cov --cov-report=xml -q -p no:cacheprovider
           --deselect tests/unit/test_licensing.py::test_no_runtime_dependency_has_a_strong_copyleft_or_non_commercial_licence
+      # GitHub gives Dependabot's pull requests no secrets, so there is no token to scan with: the
+      # tests above still run, and the scan follows on main after the merge.
       - name: SonarQube Cloud scan
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
