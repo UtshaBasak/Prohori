@@ -48,7 +48,7 @@ def test_a_serious_incident_fails_the_job(
     text = (tmp_path / "summary").read_text(encoding="utf-8")
     assert "2 log file(s), 2 incident(s)." in text
     assert text.index("critical") < text.index("high ")
-    reports = sorted((tmp_path / "reports").iterdir())
+    reports = sorted((tmp_path / "reports").glob("run-*/*"))
     assert len(reports) == 2
     assert all(b"u-2001" not in p.read_bytes() for p in reports)
     assert "::error::Prohori found an incident of the level critical" in capsys.readouterr().out
@@ -64,7 +64,7 @@ def test_the_limit_decides(run: Run, logs: str, limit: str, code: int) -> None:
 
 def test_names_stay_if_wanted(run: Run, tmp_path: Path) -> None:
     run(logs="account-takeover.jsonl", redact="false")
-    (report,) = (tmp_path / "reports").iterdir()
+    (report,) = (tmp_path / "reports").glob("run-*/*")
     assert b"u-2001" in report.read_bytes()
 
 
@@ -76,7 +76,6 @@ def test_names_stay_if_wanted(run: Run, tmp_path: Path) -> None:
         ({"logs": "auth.log", "fail_on": "odd"}, "fail-on is one of"),
         ({"logs": "auth.log", "redact": "yes"}, "redact is true or false"),
         ({"logs": "auth.log", "rules": "none"}, "not found"),
-        ({"logs": "text.txt"}, "log format"),
     ],
 )
 def test_a_wrong_input_is_told(
@@ -86,10 +85,36 @@ def test_a_wrong_input_is_told(
     inputs: dict[str, str],
     said: str,
 ) -> None:
-    (tmp_path / "work" / "text.txt").write_text("hello\n", encoding="utf-8")
     assert run(**inputs) == 2
     assert said in capsys.readouterr().out
     assert not (tmp_path / "output").exists()
+
+
+def test_a_second_use_does_not_hand_out_what_the_first_kept(run: Run, tmp_path: Path) -> None:
+    run(logs="account-takeover.jsonl", redact="false")
+    (tmp_path / "output").unlink()
+    run(logs="account-takeover.jsonl", redact="true")
+    output = (tmp_path / "output").read_text(encoding="utf-8")
+    second = Path(re.findall(r"reports=(.+)", output)[0])
+    assert list(second.iterdir())
+    assert all(b"u-2001" not in p.read_bytes() for p in second.iterdir())
+
+
+def test_one_bad_log_does_not_hide_the_others(
+    run: Run, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "work" / "a-text.txt").write_text("hello\n", encoding="utf-8")
+    (tmp_path / "work" / "b-new.log").write_bytes(b"")
+    logs = "a-text.txt\nb-new.log\nauth.log"
+    assert run(logs=logs, fail_on="never") == 2
+    said = capsys.readouterr().out
+    assert "::error::Prohori: a-text.txt:" in said
+    text = (tmp_path / "summary").read_text(encoding="utf-8")
+    assert "a-text.txt: **not checked**" in text
+    assert "b-new.log: empty" in text
+    assert "incidents=1\n" in (tmp_path / "output").read_text(encoding="utf-8")
+    assert run(logs=logs, fail_on="high") == 1  # an attack counts more than a bad log
+    assert run(logs="b-new.log") == 0
 
 
 def test_a_log_gives_github_no_orders(

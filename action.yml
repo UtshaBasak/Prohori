@@ -38,7 +38,6 @@ runs:
   steps:
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        python-version: "3.13"
         enable-cache: false
     # Prohori itself is the version of the action you named; what it needs comes as the lock file
     # says, by hash, and nothing is built.
@@ -47,6 +46,7 @@ runs:
       env:
         PROHORI: ${{ github.action_path }}
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/prohori-env
+        UV_PYTHON: "3.13" # for this step only; the rest of the job keeps its own
       run: uv sync --project "$PROHORI" --frozen --no-dev --no-build --no-install-project --python 3.13
     - name: Look for attacks
       id: check
@@ -54,6 +54,7 @@ runs:
       env:
         PROHORI: ${{ github.action_path }}
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/prohori-env
+        UV_PYTHON: "3.13" # for this step only; the rest of the job keeps its own
         PROHORI_LOGS: ${{ inputs.logs }}
         PROHORI_RULES: ${{ inputs.rules }}
         PROHORI_FAIL_ON: ${{ inputs.fail-on }}

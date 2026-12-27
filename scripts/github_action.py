@@ -10,6 +10,7 @@ titles only, as text.
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -73,13 +74,23 @@ def check() -> int:
     logs = files(os.environ.get("PROHORI_LOGS", ""), folder)
     out = Path(os.environ.get("PROHORI_REPORTS") or "prohori-reports")
     out.mkdir(parents=True, exist_ok=True)
+    # Of its own: another use in the same job may have written reports that nobody is to see.
+    out = Path(tempfile.mkdtemp(prefix="run-", dir=out))
     rows: list[tuple[int, float, str]] = []
-    unread = []
+    unread, broken = [], []
     for number, log in enumerate(logs, 1):
         name = log.relative_to(folder).as_posix() if log.is_relative_to(folder) else log.name
-        found = prohori.check_log(log, rules=rules, online=online)
-        if found.events == 0 and found.unread:
-            raise prohori.ProhoriError(f"{name}: not one line could be read")
+        if not log.stat().st_size:  # a log that was just begun
+            unread.append(f"{md_escape(name)}: empty")
+            continue
+        try:
+            found = prohori.check_log(log, rules=rules, online=online)
+            if found.events == 0 and found.unread:
+                raise prohori.ProhoriError("not one line could be read")
+        except prohori.ProhoriError as error:  # what the other logs hold is told all the same
+            broken.append(f"{name}: {error}")
+            unread.append(f"{md_escape(name)}: **not checked**")
+            continue
         if found.unread:
             unread.append(f"{md_escape(name)}: {found.unread:,} line(s) not understood")
         for incident in found.incidents:
@@ -93,11 +104,13 @@ def check() -> int:
     highest = LEVELS[rows[0][0]] if rows else "none"
     write("GITHUB_STEP_SUMMARY", summary(len(logs), [r[2] for r in rows], unread))
     write("GITHUB_OUTPUT", f"incidents={len(rows)}\nhighest={highest}\nreports={out.absolute()}\n")
+    for problem in broken:
+        say("error", f"Prohori: {problem}")
     print(f"{len(logs)} log file(s), {len(rows)} incident(s), the worst: {highest}")
     if rows and limit != "never" and rows[0][0] >= LEVELS.index(limit):
         say("error", f"Prohori found an incident of the level {highest}; see the summary.")
         return 1
-    return 0
+    return 2 if broken else 0
 
 
 def summary(logs: int, rows: list[str], unread: list[str]) -> str:
