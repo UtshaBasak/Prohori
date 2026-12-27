@@ -92,14 +92,15 @@ async function prohori(): Promise<string> {
 }
 
 before(async () => {
-  programs.push(spawn('geckodriver', ['--port', '4455'], { stdio: 'ignore' }));
+  programs.push(spawn('geckodriver', ['--port', '4455', '--allow-system-access'], { stdio: 'ignore' }));
   await until('geckodriver', () => ask('GET', '/status'));
   const made = await ask('POST', '/session', {
     capabilities: {
       alwaysMatch: {
         browserName: 'firefox',
         'moz:firefoxOptions': {
-          args: ['-headless', '-remote-allow-system-access'],
+          args: ['-headless'],
+          ...(process.env['FIREFOX'] ? { binary: process.env['FIREFOX'] } : {}),
           prefs: { 'extensions.webextensions.uuids': JSON.stringify({ [ID]: UUID }) },
         },
       },
