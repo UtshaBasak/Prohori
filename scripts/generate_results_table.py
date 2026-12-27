@@ -1415,6 +1415,23 @@ def render_installed(results: dict[str, Any] | None) -> str:
     return "\n".join([*lines, "", "A dash means that the command was not tried there.", "", table])
 
 
+def render_products(results: dict[str, Any] | None) -> str:
+    """The app, the extensions and the rest, for docs/AS_INSTALLED.md."""
+    if results is None:
+        return "Not measured yet."
+    lines = [
+        "Generated from `results/end_products.json`, written by `scripts/end_products.py` "
+        f"(version {results['version']}, {results['measured']}). Do not edit by hand.",
+        "",
+        "| What | Where | Tried, and it passed | Did not pass |",
+        "| --- | --- | --- | --- |",
+    ]
+    for row in results["rows"]:
+        tried, missing = "; ".join(row["tried"]) or "-", "; ".join(row["missing"]) or "-"
+        lines.append(f"| {row['product']} | {row['system']} | {tried} | {missing} |")
+    return "\n".join(lines)
+
+
 def render_work(work: dict[str, Any] | None) -> str:
     """Real programs under the level ``protect``, for docs/AS_INSTALLED.md."""
     if work is None:
@@ -1788,6 +1805,7 @@ def main(argv: list[str] | None = None) -> int:
         (ENDPOINT_DOCUMENT, render_file_check(checked), FILES_START, FILES_END),
         (ENDPOINT_DOCUMENT, render_injection(injection), INJECTION_START, INJECTION_END),
         (INSTALLED_DOCUMENT, render_installed(_result("as_installed.json")), *_marks("installed")),
+        (INSTALLED_DOCUMENT, render_products(_result("end_products.json")), *_marks("products")),
         (INSTALLED_DOCUMENT, render_work(_result("ordinary_work.json")), *_marks("work")),
         (INSTALLED_DOCUMENT, render_week(_result("ordinary_week.json")), *_marks("week")),
         (RULES_DOCUMENT, proof.render_rules(), PROOF_START, PROOF_END),

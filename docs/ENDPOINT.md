@@ -3039,6 +3039,8 @@ playbooks:
   with a stolen signature, or inside a program of Windows, is missed.
 - **A connection that stays open has no rhythm,** and only answered connections are seen.
 - **The list of pools is short and will age.** The lists of `prohori intel` are longer, but only as fresh as your last update.
+- **The numbers above** (nine visits, 20 names, 200 connections) were tried with programs made for it on GitHub's machines, never on PCs people work with. Expect to correct one for a program of yours.
+- **Lists kept in a folder of your own choice** (`--dir` of `prohori intel`) are not found by the service.
 
 ## Limits for programs
 

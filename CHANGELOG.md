@@ -54,7 +54,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   AI agent's programs could run on when the others were frozen.
 - **Prohori waits when Windows holds a file for a moment.** Saving settings, taking back a fix, renewing false documents and storing lists could fail with "Access is denied" while a scanner looked at the file.
 - **A false name in front of another site was missed when a letter was exchanged, too.** `paypa1.com.secure-login.example` (the digit 1 for the letter l) was only called "not encrypted". Now it is reported high, as
-  `paypal.com.secure-login.example` was: by `prohori url check`, `url message`, `mail check`, the guard for AI agents, the app and the browser extension.
+  `paypal.com.secure-login.example` was: by `prohori url check`, `url message`, `mail check`, the guard for AI agents, the app and the browser extension. The same goes for a disguised name anywhere else, such as `paypa1-login.example`, and for a
+  whole known site in front of a name that is known, too.
 
 ## [1.12.0] - 2026-12-26
 

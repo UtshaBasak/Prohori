@@ -173,6 +173,13 @@ A dash means that the command was not tried there.
 | `team word` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
 <!-- installed:end -->
 
+## The app, the extensions and the rest
+
+What is not a command is tried in workflows of its own. Each row names what GitHub's machines did with the finished product: the installer that a user opens, a real VS Code, a real browser.
+
+<!-- products:start -->
+<!-- products:end -->
+
 ## Ordinary work
 
 <!-- work:start -->

@@ -63,6 +63,12 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    gh run download <run-id> --name sbom-package --dir dist
    gh run download <run-id> --name sbom-image-published --dir dist
    gh run download <live-run-id> --name prohori-service-windows-x64 --dir dist
+   for name in windows-x64 macos-arm64 macos-x64 linux-x64; do
+     gh run download <app-run-id> --name "prohori-$name" --dir dist
+   done
+   gh run download <extensions-run-id> --name prohori-vscode --dir dist
+   gh run download <extensions-run-id> --name prohori-browser --dir dist
+   uv run python scripts/release_files.py dist 0.2.0   # stops if one that the documents promise is missing
    uv run python scripts/release_notes.py 0.2.0 > notes.md
    gh release create v0.2.0 dist/* --title "Prohori 0.2.0" --notes-file notes.md --verify-tag
    ```
@@ -76,6 +82,10 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    `<live-run-id>` is the *Endpoint live (Windows)* run of the tag: a `v*` tag builds the
    Windows service and attests it (`gh attestation verify prohori-service-windows-x64.zip
    --repo UtshaBasak/Prohori`); wait for it to succeed before creating the release.
+
+   `<app-run-id>` and `<extensions-run-id>` are the runs *Desktop app* and *Extensions* of the tag. They build and attest the
+   installers, the archives and the extensions. `prohori-firefox.zip` is only what Mozilla signs: hand it in at
+   [addons.mozilla.org](https://addons.mozilla.org/developers/) ("On your own"), and attach the signed `.xpi` in its place.
 
    The workflow does not do this itself on purpose: creating a release needs a token that can
    write to the repository, and no job in the release workflow has one.
@@ -97,7 +107,8 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    time GitHub asks to accept its terms). The tag is what others write after `UtshaBasak/Prohori@`.
 
 8. **Afterwards**, bring up to date what does not follow by itself:
-   - the website: "Comes with version X" turns into "Works today" by itself, but not the sentences in
+   - the website, which is not published between the merge and the release: start it with
+     `gh workflow run website.yml --ref main`. "Comes with version X" turns into "Works today" by itself, but not the sentences in
      `website/pages/guide/install.md`, `docs/APP.md` and `docs/EXTENSIONS.md` that say "not out yet";
      take new pictures if the app looks different (`website/test/pictures.ts`);
    - the wiki: Home, Installation, Quick Start, FAQ, Roadmap, and "not released yet" notes;
