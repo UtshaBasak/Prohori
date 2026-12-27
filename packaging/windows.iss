@@ -3,7 +3,8 @@
 ;
 ; The installer for Windows (Inno Setup 6), made by .github/workflows/app.yml:
 ;     ISCC /DVersion=1.2.3 packaging\windows.iss
-; For one user, without administrator rights. The background service is not part of it.
+; For one user, without administrator rights. The background service comes along as files; the app
+; switches it on after a question, behind the administrator prompt.
 
 #ifndef Version
   #error "say which version: /DVersion=1.2.3"
@@ -43,6 +44,7 @@ Name: terminal; Description: "For the terminal: let me start ""prohori"" from an
 [InstallDelete]
 ; An update must not leave libraries of the version before.
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\service"
 
 [Files]
 Source: "..\dist\Prohori\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -90,6 +92,17 @@ procedure CurStepChanged(Step: TSetupStep);
 begin
   if (Step = ssPostInstall) and WizardIsTaskSelected('terminal') then
     ChangePath(True);
+end;
+
+{ The protection is a service of the PC. It is taken off in the app, which can let go of what it holds. }
+function InitializeUninstall(): Boolean;
+begin
+  Result := True;
+  if RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\Prohori') and not UninstallSilent then
+    Result := MsgBox('Prohori''s protection is still on this PC and goes on without the app.' + #13#10
+      + #13#10 + 'To take it off as well, press No, open Prohori, choose This PC and then '
+      + '"Take it off this PC".' + #13#10 + #13#10 + 'Remove only the app now?',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

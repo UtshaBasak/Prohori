@@ -11,10 +11,18 @@
 <p class="note">{{ text }}</p>
 {% else %}
 <p class="note"><strong>Prohori is not watching this PC.</strong> Its service does not run, so there is nothing to show here. Your incidents from log files are not affected.</p>
+{% if service and service.can %}
+<p>Turned on, it watches in the background for harmful programs, attacks and changes nobody asked for, and tells you.</p>
+<p><a class="do" href="/act?do=watch&amp;about=pc">Turn on protection</a></p>
+{% if service.installed %}
+<p><a class="do quiet" href="/act?do=leave&amp;about=pc">Take it off this PC</a></p>
+{% endif %}
+{% else %}
 <ol>
 <li>See whether it is installed: <code>prohori service status</code>.</li>
 <li>If it is, start it: <code>prohori service start</code>. If not: <code>prohori service install --help</code>.</li>
 <li>To check this PC once without it: <code>prohori checkup</code>.</li>
 </ol>
+{% endif %}
 {% endif %}
 {% endblock %}

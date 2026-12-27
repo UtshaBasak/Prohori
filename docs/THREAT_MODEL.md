@@ -225,10 +225,11 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | A lookup tells an outside service what you look at | Offline by default; with `--online` the rules of [outside services](#outside-services-boundary-3) hold |
 
 | A file handed to the desktop app | Read as any other log, with a limit in size; its name is reduced to plain letters before a folder is made of it (`desktop/checks.py`); it is taken from the app's own form only |
-| Something makes the app act | Seven kinds of things can be done and no other; each is looked up at the service first, comes from the app's own form after a page that explains it, and runs only behind the administrator prompt of the system, in the installed service's own program (`desktop/acts.py`). `prohori ui` cannot do any of it |
+| Something makes the app act | A fixed list of things can be done and no other; each is looked up at the service first, comes from the app's own form after a page that explains it, and runs only behind the administrator prompt of the system, in the installed service's own program (`desktop/acts.py`). `prohori ui` cannot do any of it |
 | An AI agent uses the app to undo what holds it back | What the app does without an administrator can all be undone; deleting kept files for good and letting a paused agent go on are asked at a terminal only (`desktop/own.py`) |
 | Something changes between reading and pressing | The button carries a mark of what was read; if the plan is another one by then, nothing is done |
 | The watch over copied addresses becomes a spy itself | Off until switched on, only while the app is open; at most 122 characters are looked at, only a whole address is held, in memory and for two seconds; nothing is written or sent, and what is marked as private is not read (`desktop/copied.py`) |
+| Somebody exchanges the service's files before protection is turned on | They lie in the user's own folder until then, so a program that runs as the user could change them, and the administrator prompt would run what it left there. That is so for every installer without an administrator. Once turned on, the service runs from a folder only administrators may write. Turn it on right after installing |
 | The app asks for updates | Off until switched on; a fixed address, once a day, without anything about the user; the answer is only compared as numbers and never opened by itself (`desktop/updates.py`) |
 
 Not covered: with `--host` the pages go through the network unencrypted. A program that runs as you can read what you can read.

@@ -88,6 +88,12 @@ def windows(packed: Path) -> None:
             'user_path().split(";").count(str(place)) == 1',
         )
         try_programs(place / "prohori-desktop.exe", place / "prohori.exe")
+    # What the app's button does: the service out of the files that came along.
+    cli = place / "prohori.exe"
+    call(cli, "service", "install", "--from", place / "service", "--yes")
+    said = call(cli, "service", "status")
+    check("The Prohori service is running." in said, said)
+    call(cli, "service", "uninstall", "--yes", "--remove-data")
     call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
     gone(place)
     gone(menu)

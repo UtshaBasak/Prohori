@@ -17,11 +17,15 @@ from pathlib import Path
 
 import typer
 
+from prohori.cli import service as service_cli
+from prohori.desktop.guardian import Guardian
 from prohori.desktop.plans import ActError, Planned
 from prohori.endpoint import neighbours
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.templates import WHAT, Level
+from prohori.endpoint.sensors.sysmon import Plan, plan
 from prohori.endpoint.service import admin
+from prohori.endpoint.service.layout import EXE_NAME
 from prohori.reports import clean
 from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc
 
@@ -35,6 +39,11 @@ class Act(StrEnum):
     LEVEL = "level"
     #: Everything at once, for when something on the PC no longer works.
     RELEASE = "release"
+    #: The background service: on, paused, taken away; and Microsoft's tool that tells it more.
+    WATCH = "watch"
+    PAUSE = "pause"
+    LEAVE = "leave"
+    SYSMON = "sysmon"
 
 
 @dataclass
@@ -43,6 +52,7 @@ class Acts:
     #: The installed service's program, and the way to start it as administrator.
     executable: Callable[[], Path]
     run_admin: Callable[[Path, list[str]], int]
+    guardian: Guardian = field(default_factory=Guardian)
     _one: threading.Lock = field(default_factory=threading.Lock)
 
     def plan(self, act: str, about: str) -> Planned:
@@ -61,6 +71,8 @@ class Acts:
                 return self._undo(about)
             if chosen is Act.LEVEL:
                 return self._level(about)
+            if chosen in (Act.WATCH, Act.PAUSE, Act.LEAVE, Act.SYSMON):
+                return self._service(chosen)
             if chosen is Act.RELEASE:
                 return self._release()
         except NotRunningError:
@@ -89,6 +101,56 @@ class Acts:
         what = f"Prohori {done['did']}: {done['target']}. That is taken back."
         risk = "If it was harmful, it goes on. Do this only if you know that it is honest."
         return Planned(Act.UNDO, about, "Take it back?", what, risk, "Take it back", "/pc/actions")
+
+    def _service(self, act: Act) -> Planned:
+        state = self.guardian.query()
+        if act is Act.WATCH:
+            if state.state == "running":
+                raise ActError("Prohori watches this PC already.")
+            if not state.installed and self.guardian.build() is None:
+                raise ActError(
+                    "The part that watches did not come with this app. The installer for Windows "
+                    "has it; on Linux and a Mac it is set up in a terminal: "
+                    "sudo prohori service install."
+                )
+            what = (
+                "Prohori watches this PC in the background, also when this window is closed, and "
+                "starts with it. It only tells you what it sees, until you choose another level in "
+                "the settings."
+            )
+            risk = (
+                "It uses a little of the PC. If anything goes wrong, you can pause it or take it "
+                "away here. If you want to be able to go back to how the PC is now, make a restore "
+                "point of Windows first."
+            )
+            return Planned(act, "pc", "Turn on protection?", what, risk, "Turn it on", "/pc")
+        if not state.installed:
+            raise ActError("Prohori's protection is not on this PC.")
+        if act is Act.PAUSE:
+            if state.state != "running":
+                raise ActError("It is paused already.")
+            what = "Nothing watches this PC until you turn the protection on again."
+            risk = "What happens meanwhile is not seen. What Prohori stopped before stays stopped."
+            return Planned(act, "pc", "Pause protection?", what, risk, "Pause it", "/pc")
+        if act is Act.LEAVE:
+            what = (
+                "Everything Prohori holds at the moment is let go, and the part that watches is "
+                "taken off this PC. Its records and the files it put aside are kept."
+            )
+            risk = "Nothing of Prohori protects this PC then. The app itself stays."
+            title = "Take the protection off this PC?"
+            return Planned(act, "pc", title, what, risk, "Take it off", "/pc")
+        step = plan(self.guardian.sysmon())
+        if step not in (Plan.INSTALL, Plan.ENABLE_AND_INSTALL):
+            raise ActError("There is nothing to set up: Sysmon is here already, or not available.")
+        what = (
+            "Sysmon, a free tool of Microsoft that is part of Windows, writes down which programs "
+            "start and what they connect to. With it Prohori sees much more. Turning it on accepts "
+            f"Microsoft's terms: {service_cli.SYSMON_TERMS}"
+        )
+        restart = " Windows may need a restart." if step is Plan.ENABLE_AND_INSTALL else ""
+        risk = f"It writes more into Windows' logs and uses a little more of the PC.{restart}"
+        return Planned(act, "pc", "See more with Sysmon?", what, risk, "Set it up", "/pc")
 
     def _release(self) -> Planned:
         number = sum(a["undoable"] for a in self.pc.actions())
@@ -140,7 +202,7 @@ class Acts:
         if not self._one.acquire(blocking=False):
             raise ActError("Another question of the system is still open. Answer that one first.")
         try:
-            code = self.run_admin(self.executable(), self._words(planned))
+            code = self.run_admin(self._program(planned), self._words(planned))
         except typer.Exit:
             msg = (
                 "This needs an administrator, and the app cannot ask for one here. In a terminal: "
@@ -151,6 +213,8 @@ class Acts:
             raise ActError(f"It could not be started: {clean(error)}") from None
         finally:
             self._one.release()
+        if code == admin.AdminExit.RESTART_NEEDED:
+            raise ActError("Windows has to be restarted first. Then do this once more.")
         if code == admin.AdminExit.DECLINED:
             raise ActError("You said no to the system's question, so nothing was changed.")
         if planned.act == Act.LEVEL and code == admin.AdminExit.NOT_CONTAINED:
@@ -161,8 +225,26 @@ class Acts:
         if code != admin.AdminExit.OK:
             raise ActError(f"It was not done: {admin.message(code)}.")
 
-    @staticmethod
-    def _words(planned: Planned) -> list[str]:
+    def _program(self, planned: Planned) -> Path:
+        """The installed service's own program, or, to install it, the one that came along."""
+        build = self.guardian.build()
+        if planned.act == Act.WATCH and not self.guardian.query().installed and build is not None:
+            return build / EXE_NAME
+        return self.executable()
+
+    def _words(self, planned: Planned) -> list[str]:
+        if planned.act == Act.WATCH:
+            build = self.guardian.build()
+            if self.guardian.query().installed or build is None:
+                return admin.admin_arguments("start")
+            user = self.guardian.user()
+            return admin.admin_arguments("install", source=build.resolve(), user_sid=user)
+        if planned.act == Act.PAUSE:
+            return admin.admin_arguments("stop")
+        if planned.act == Act.LEAVE:
+            return admin.admin_arguments("uninstall")
+        if planned.act == Act.SYSMON:
+            return [*admin.admin_arguments("sysmon"), "--accept-eula"]
         if planned.act in (Act.FIX, Act.UNFIX):
             undo = planned.act == Act.UNFIX
             return admin.admin_arguments("checkup-fix", fix=planned.about, undo=undo)
@@ -182,6 +264,10 @@ class Acts:
             Act.UNDO.value: f"prohori respond undo {about}",
             Act.FIX.value: f"prohori checkup fix {about}",
             Act.UNFIX.value: f"prohori checkup fix {about} --undo",
+            Act.WATCH.value: "prohori service start",
+            Act.PAUSE.value: "prohori service stop",
+            Act.LEAVE.value: "prohori service uninstall",
+            Act.SYSMON.value: "prohori service sysmon --install",
             Act.RELEASE.value: "prohori respond release --all",
             Act.LEVEL.value: f"prohori policy init --level {about}",
         }[planned.act]

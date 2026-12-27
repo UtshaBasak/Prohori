@@ -22,7 +22,8 @@
 <li><a href="/pc/stories"><strong class="big">What happened</strong><span class="muted">{{ state.mode }}</span></a></li>
 </ul>
 {% else %}
-<p>{{ state.problem or "You can check log files here all the same." }} <a href="/pc">How to have it watched</a>.</p>
+<p>{{ state.problem or "You can check log files here all the same." }}</p>
+<p>{% if service and service.can and not state.problem %}<a class="do" href="/act?do=watch&amp;about=pc">Turn on protection</a>{% else %}<a href="/pc">How to have it watched</a>{% endif %}</p>
 {% endif %}
 <h2>Check a log file</h2>
 <p class="lead">Prohori reads it on this PC, sends nothing anywhere, and tells you what is suspicious in it.</p>

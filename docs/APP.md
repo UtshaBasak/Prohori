@@ -12,7 +12,10 @@ come with that release; today it starts from a clone.
 3. Read the licence, click **I accept the agreement**, **Next** and **Install**. No administrator is needed.
 4. Prohori opens. Later you find it in the Start menu under **Prohori**.
 
-To remove it: Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. It asks whether to remove your
+5. Click **Turn on protection** if Prohori is to watch the PC, and say yes when Windows asks. It only tells you what it
+   sees until you choose another level in the settings.
+
+To remove it: first, in Prohori, This PC, **Take it off this PC**. Then Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. It asks whether to remove your
 settings too. Your reports stay.
 
 ### Mac
@@ -67,6 +70,9 @@ weeks; you need a GitHub account to download them.
 
 ## What it does
 
+- **Turn on protection:** one button has Prohori watch this PC in the background, also when the window is closed. It can
+  be paused and taken off again here. The installer for Windows brings that part along; on Linux and a Mac it is set up
+  in a terminal.
 - **One look says how this PC stands:** whether Prohori watches it, how many things need you, and where to go.
 - **Check a log file:** drop a file on the field, or choose one. Prohori reads it on your PC, sends nothing anywhere, and
   shows what is suspicious, beginning with what happened and what to do now. No log at hand? Try the made-up one.
