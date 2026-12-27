@@ -211,6 +211,11 @@ def test_what_is_odd_about_a_link(let_in: LetIn, tokens: TokenFile) -> None:
     reason = "the name looks the same as paypal.com and is not it"
     assert found.json()["findings"][0]["reason"] == reason
     assert found.headers["access-control-allow-origin"] == CHROME
+    front = {"url": "http://paypa1.com.secure-login.example/confirm"}
+    both = browser.ask("POST", LINK, headers=headers, json=front).json()
+    assert both["serious"] is True
+    reason = "it starts like paypal.com, but the site is secure-login.example"
+    assert reason in [f["reason"] for f in both["findings"]]
     fine = browser.ask("POST", LINK, headers=headers, json={"url": "https://example.com"}).json()
     assert (fine["serious"], fine["findings"]) == (False, [])
     before = browser.ask("OPTIONS", LINK, headers={"Origin": CHROME})

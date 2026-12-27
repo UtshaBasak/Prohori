@@ -72,6 +72,7 @@ def test_ordinary_mail_is_left_alone() -> None:
     ("sender", "level", "words"),
     [
         ("service@paypa1.com", "high", "looks the same as paypal.com"),
+        ("service@paypa1.com.secure-login.example", "high", "starts like paypal.com"),
         ('"service@paypal.com" <x@other.example>', "high", "shows an address at paypal.com"),
         ("Microsoft account team <x@other.example>", "medium", "and not microsoft.com"),
     ],
@@ -123,6 +124,17 @@ def test_plain_text_and_markdown() -> None:
     unclosed = "<html><form action='https://paypa1.com/post'><a href='https://goggle.com'>x"
     found = messages.check(unclosed.encode()).links
     assert {r.host for _a, r in found} == {"paypa1.com", "goggle.com"}
+
+
+def test_an_imitated_site_in_front_of_another() -> None:
+    """Told of the link itself, also where no text beside it names the real site."""
+    address = "http://paypa1.com.secure-login.example/confirm"
+    page = f"<html><body><a href='{address}'>Confirm</a></body></html>"
+    for data in (f"See {address}".encode(), mail("Rahim <rahim@example.com>", page=page)):
+        ((_address, judged),) = messages.check(data).links
+        assert judged.serious
+        reason = "it starts like paypal.com, but the site is secure-login.example"
+        assert reason in [f.reason for f in judged.findings]
 
 
 def test_words_alone_are_only_told() -> None:
