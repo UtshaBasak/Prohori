@@ -328,7 +328,7 @@ def service_process(name: str = SERVICE_NAME) -> tuple[int | None, str | None]:
     finally:
         win32service.CloseServiceHandle(service)
         win32service.CloseServiceHandle(manager)
-    pid = status["ProcessId"]  # type: ignore[index]  # a dict, typed as a tuple
+    pid = status["ProcessId"]
     return int(pid), str(config[3])
 
 

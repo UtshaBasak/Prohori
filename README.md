@@ -50,6 +50,7 @@
 [![Discussions](https://img.shields.io/github/discussions/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/discussions)
 [![Top language](https://img.shields.io/github/languages/top/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori/search?l=python)
 [![Code size](https://img.shields.io/github/languages/code-size/UtshaBasak/Prohori)](https://github.com/UtshaBasak/Prohori)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Futshabasak.github.io%2FProhori%2F&label=website)](https://utshabasak.github.io/Prohori/)
 [![Wiki](https://img.shields.io/badge/docs-wiki-blue?logo=github)](https://github.com/UtshaBasak/Prohori/wiki)
 
 **A security operations center that fits on one laptop: turn raw logs into scored,
@@ -1084,6 +1085,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 
 | Document | Contents |
 | ---------- | ---------- |
+| [Website](https://utshabasak.github.io/Prohori/) | What Prohori is, a guide in everyday words, a recorded demo and these documents with a search |
 | [CLI reference](docs/CLI.md) | Every command, the shared options, formats and exit codes |
 | [Architecture](docs/ARCHITECTURE.md) | Components, data flow and run modes |
 | [Event schema](docs/SCHEMA.md) | Event, Alert and Incident fields |

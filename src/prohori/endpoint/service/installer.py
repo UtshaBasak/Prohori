@@ -124,11 +124,11 @@ def query() -> ServiceState:
         if error.winerror == winerror.ERROR_SERVICE_DOES_NOT_EXIST:
             return ServiceState(installed=False)
         raise
-    state = status["CurrentState"]  # type: ignore[index]  # a dict, typed as a tuple
+    state = status["CurrentState"]
     return ServiceState(
         installed=True,
         state=_STATES.get(state, str(state)),
-        pid=int(status["ProcessId"]),  # type: ignore[index]  # a dict, typed as a tuple
+        pid=int(status["ProcessId"]),
         command_line=str(config[3]),
     )
 
