@@ -6874,3 +6874,20 @@ Firefox's own checker has no complaint. It was not run in a real Firefox.
 reader; the build gives it one and fails if that part of the theme changes.
 
 **Left to the owner:** Pages has to be switched on once. Until then the site is built and tested, not published.
+
+## ADR-0209: A small library that stays, and a GitHub Action (step 104)
+
+**Context.** Developers want to use Prohori in their own programs and in CI. The package has hundreds of names, made for the command line, and promising to keep them all would stop every improvement.
+
+**Decision.**
+
+- **Six functions, eight types and the version,** all in `prohori` itself (`prohori/library.py`). They keep their meaning until the next major version. A test lists them with their arguments; everything else is internal.
+- **They go the way of the command line,** so both give the same answer. What goes wrong is one kind of error with a sentence. `.env` files are not read; `online` is off.
+- **`import prohori` loads nothing:** a name is loaded when it is first used, so the command line starts as fast as before.
+- **The Action runs the version somebody names,** from the repository at that commit, with what it needs by hash from `uv.lock`, and builds nothing. So there is no input for a version, and nothing to keep in step.
+- **It needs no token.** Its settings go through the environment, not into a command. Nothing of a log is printed, since GitHub reads orders from the output; titles go into the summary as text.
+- **Redaction is on by default,** since anybody can read the artifacts of a public repository.
+
+**Consequences.** The names are a promise for years. The licence stays: the Action is for noncommercial use, and its guide says so.
+
+**How it was tested.** Every example of the guide and the notebook run as tests on the sample logs. The Action's script is tested with wrong inputs and a log that tries to give orders; a workflow uses the Action itself on Linux, Windows and a Mac.

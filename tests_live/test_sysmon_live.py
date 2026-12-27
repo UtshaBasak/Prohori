@@ -1252,7 +1252,7 @@ while time.monotonic() < end:
     shutil.copytree(pathlib.Path(zipfile.__file__).parent, work / "src")
     compileall.compile_dir(work / "src", quiet=2)
     shutil.rmtree(work / "src")
-    shutil.rmtree(work)
+    shutil.rmtree(work, ignore_errors=True)
 print(turn)
 """
 

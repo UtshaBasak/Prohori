@@ -10,7 +10,6 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_Prohori&metric=coverage)](https://sonarcloud.io/component_measures?id=UtshaBasak_Prohori&metric=coverage)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/UtshaBasak/Prohori/badge)](https://scorecard.dev/viewer/?uri=github.com/UtshaBasak/Prohori)
 [![Secret scanning: gitleaks](https://img.shields.io/badge/secrets-gitleaks-blue?logo=git)](https://github.com/gitleaks/gitleaks)
-[![GitGuardian scan](https://github.com/UtshaBasak/Prohori/actions/workflows/gitguardian.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/gitguardian.yml)
 [![Prowler IaC scan](https://github.com/UtshaBasak/Prohori/actions/workflows/prowler.yml/badge.svg)](https://github.com/UtshaBasak/Prohori/actions/workflows/prowler.yml)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot)](https://github.com/UtshaBasak/Prohori/blob/main/.github/dependabot.yml)
 
@@ -1096,6 +1095,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Pages in the browser](docs/UI.md) | `prohori ui`: what each page shows, who can read it, and what it never does |
 | [The desktop app](docs/APP.md) | Prohori in a window: how the PC stands, checking a log file, answering and undoing, AI agents, help after an attack (in the making for v2.0.0) |
 | [Prohori in your browser and editor](docs/EXTENSIONS.md) | Asking about an address or a link in the browser, and checking a log in VS Code (in the making for v2.0.0) |
+| [Prohori from Python](docs/LIBRARY.md) and [in a GitHub workflow](docs/GITHUB_ACTION.md) | Six functions for your own programs, and one step that checks logs in CI (both from the next release) |
 | [Learn mode](docs/LEARN.md) | `prohori learn`: the labs, points and hints, and how the answers stay right |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
 | [Endpoint defense](docs/ENDPOINT.md) | The defender of your PC: installing the service on Windows and Linux, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
@@ -1201,7 +1201,7 @@ uv sync --group dbt && uv run pytest tests/integration/test_dbt.py  # the dbt mo
 ```
 
 CI runs on Linux and Windows with Python 3.11 to 3.14 and on macOS with 3.13, plus CodeQL,
-secret scanning (gitleaks and GitGuardian), parser fuzzing and the OpenSSF Scorecard. Super-Linter
+secret scanning (gitleaks), parser fuzzing and the OpenSSF Scorecard. Super-Linter
 checks changed workflow files (actionlint) and Dockerfiles (hadolint), and Prowler scans the
 Docker and Compose files for security misconfigurations (results in the Security tab). PR-Agent reviews the owner's
 pull requests with the Gemini API; it only reads the diff and never edits the description.

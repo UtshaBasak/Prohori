@@ -1,0 +1,61 @@
+name: GitHub Action
+
+# Uses action.yml of this repository as somebody else would, on the sample logs.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "action.yml"
+      - "scripts/github_action.py"
+      - "src/prohori/**"
+      - "uv.lock"
+      - ".github/workflows/action.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  use:
+    name: Use it (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Something serious
+        id: serious
+        continue-on-error: true
+        uses: ./
+        with:
+          logs: |
+            samples/logs/account-takeover.jsonl
+            samples/logs/auth*.log
+          report-name: prohori-reports-${{ matrix.os }}
+      - name: Told, but not stopped
+        id: told
+        uses: ./
+        with:
+          logs: samples/logs/access.log
+          fail-on: never
+          report-name: ""
+      - name: As expected
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.serious.outcome }}
+          HIGHEST: ${{ steps.serious.outputs.highest }}
+          NUMBER: ${{ steps.told.outputs.incidents }}
+        run: |
+          echo "$OUTCOME $HIGHEST $NUMBER"
+          [ "$OUTCOME" = failure ] && [ "$HIGHEST" = critical ] && [ "$NUMBER" -ge 1 ]

@@ -25,6 +25,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from prohori.endpoint import moving
 from prohori.intel.formats import (
     ListType,
     ParsedList,
@@ -174,7 +175,7 @@ def _atomic_write(path: Path, data: bytes) -> None:
         # mkstemp creates the file for its owner only; lists are not secret, and in the Docker
         # stack the job that downloads them and the stage that reads them share a volume.
         Path(temporary).chmod(0o644)
-        Path(temporary).replace(path)
+        moving.replace(temporary, path)
     except BaseException:
         with suppress(OSError):
             Path(temporary).unlink()

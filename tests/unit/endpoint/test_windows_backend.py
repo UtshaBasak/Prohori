@@ -122,6 +122,9 @@ class FakeProc:
     def oneshot(self) -> Iterator[None]:
         yield
 
+    def is_running(self) -> bool:
+        return self.ps.table.get(self.pid) is self
+
     def create_time(self) -> float:
         return self.started
 
@@ -554,6 +557,18 @@ def test_without_anyone_at_the_screen_locking_is_refused(console: int) -> None:
 
 
 # ---------------------------------------------------------------------- agents' folders
+
+
+def test_a_number_that_was_given_out_again_names_the_new_program() -> None:
+    """psutil still lists the one that ended; an agent's tree was frozen without its new cmd.exe."""
+    ps = FakePs()
+    old = FakeProc(ps, 6492, 1000.0, "C:\\Tools\\long-gone.exe")
+    gone = FakeProc(ps, 77, 1000.0)
+    ps.table[6492] = FakeProc(ps, 6492, 2000.0, "C:\\Windows\\System32\\cmd.exe")
+    ps.process_iter = lambda: iter([gone, old])  # type: ignore[method-assign]
+    (entry,) = _machine(processes=ps).processes()
+    assert (entry.pid, entry.name) == (6492, "cmd.exe")
+    assert entry.ref.started.timestamp() == 2000.0
 
 
 def test_a_process_folder_is_read_only_for_the_same_process() -> None:

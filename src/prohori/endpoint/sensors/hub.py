@@ -57,6 +57,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
+from prohori.endpoint import moving
 from prohori.endpoint.sensors.channels import (
     CHANNELS,
     SECURITY_CHANNEL,
@@ -294,7 +295,7 @@ class BookmarkStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(".tmp")
         temporary.write_text(json.dumps(dict(sorted(marks.items()))), encoding="utf-8")
-        temporary.replace(self.path)
+        moving.replace(temporary, self.path)
 
 
 class _Records:

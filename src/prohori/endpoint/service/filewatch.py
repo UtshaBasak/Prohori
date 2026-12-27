@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 
+from prohori.endpoint import moving
 from prohori.endpoint.pathstyle import basename
 from prohori.endpoint.plainly import blocks
 from prohori.endpoint.service.looks import Looks
@@ -182,7 +183,7 @@ class FileWatch(Looks[Seen]):
         try:
             store.parent.mkdir(parents=True, exist_ok=True)
             temporary.write_text(json.dumps(self.known), encoding="utf-8")
-            temporary.replace(store)
+            moving.replace(temporary, store)
         except OSError as error:
             self.not_read[str(store)] = (error.strerror or str(error))[:200]
 

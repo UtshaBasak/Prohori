@@ -1,4 +1,6 @@
 name: GitGuardian scan
+# Switched off on GitHub since 2026-12-26: its free requests were used up. To use it again:
+#   gh workflow enable gitguardian.yml   (or Actions > GitGuardian scan > Enable workflow)
 # Every pull request and main; not each push to a branch as well, which scanned the same commits twice.
 on:
   push:

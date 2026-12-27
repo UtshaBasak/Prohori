@@ -13,7 +13,7 @@ import typer
 
 from prohori.cli.exit_codes import ExitCode
 from prohori.cli.parse import OutputFormat
-from prohori.endpoint import holes, programs
+from prohori.endpoint import holes, moving, programs
 from prohori.endpoint.holes import Found, ListError
 from prohori.parsers import sanitize
 
@@ -66,7 +66,7 @@ def _update(path: Path) -> None:
         handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".holes.")
         with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as file:
             json.dump(kept, file)
-        Path(temporary).replace(path)
+        moving.replace(temporary, path)
     except (DownloadError, OSError, ValueError) as error:
         typer.echo(f"error: the list could not be fetched: {sanitize(str(error))}", err=True)
         raise typer.Exit(ExitCode.USAGE) from None

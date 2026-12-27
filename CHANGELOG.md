@@ -26,6 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Everything else in the app, too** (ADR-0202): 65 tools for checking, protecting, AI agents, explanations, messages and several PCs, each a question in everyday words. A test keeps every command in the app, or says why it is not.
 - **The app has a window of its own on every system** and needs no browser: the Linux build carries Qt's web view, and the installer for Windows offers to get Edge WebView2 where it is missing.
 - **Turn on protection** (ADR-0201): the installer for Windows brings the background service along, and one button in the app switches it on, pauses it or takes it off again, and sets up Sysmon.
+- **Prohori as a Python library** (ADR-0209, [docs/LIBRARY.md](docs/LIBRARY.md)): `prohori.check_log(path)` and five other functions that keep their meaning until the next major version, a guide whose examples are tests, and a notebook.
+- **Prohori in a GitHub workflow** (ADR-0209, [docs/GITHUB_ACTION.md](docs/GITHUB_ACTION.md)): `uses: UtshaBasak/Prohori@...` checks log files and stops the job when something serious is in them.
 - **A website** (ADR-0208): what Prohori is, a guide for people who do not study computers, a recorded demo with an incident to explore, and all documents with a search. It loads nothing from elsewhere.
 - **Prohori in the browser** (ADR-0207, [docs/EXTENSIONS.md](docs/EXTENSIONS.md)): mark an address or a link, right-click, **Check with Prohori**, and read whether it is dangerous and what to do. For Chrome, Edge and Firefox. It talks to Prohori on your own computer and to nobody else.
 - **The lookup API answers about links** (`POST /api/v1/link`), as `prohori url check` does.
@@ -43,7 +45,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **GitGuardian is switched off for now:** its free requests were used up. Its workflow stays in the repository. gitleaks looks for secrets in every pull request and before every commit, as before.
 - The documents name every way Prohori uses the network, and two findings of the package check that were missing.
+
+### Fixed
+
+- **A new program that got the number of one that had ended was taken for the old one.** Windows gives such numbers out again within seconds, and the library that lists programs did not look. So a new program could be missed, and one of an
+  AI agent's programs could run on when the others were frozen.
+- **Prohori waits when Windows holds a file for a moment.** Saving settings, taking back a fix, renewing false documents and storing lists could fail with "Access is denied" while a scanner looked at the file.
 
 ## [1.12.0] - 2026-12-26
 

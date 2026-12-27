@@ -53,7 +53,8 @@ SLUGS = """
       slugify: !!python/object/apply:pymdownx.slugs.slugify { kwds: { case: lower } }"""
 LINK = re.compile(r"(\]\()([^)\s#]+)((?:#[^)\s]*)?\))")
 #: Already in the menu, under a name of their own.
-NAMED = {"APP.md", "EXTENSIONS.md", "LEARN.md", "UI.md", "README.md"}
+NAMED = {"APP.md", "EXTENSIONS.md", "GITHUB_ACTION.md", "LEARN.md", "LIBRARY.md", "README.md"}
+NAMED |= {"RULES.md", "UI.md"}
 
 
 def outside(text: str, page: str) -> str:

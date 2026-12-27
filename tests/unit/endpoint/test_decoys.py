@@ -3,6 +3,7 @@
 """Decoy files (step 64b); only in temporary folders."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -97,10 +98,10 @@ def test_the_service_finds_them_by_name_and_content(tmp_path: Path) -> None:
 
 
 def test_a_failed_placing_leaves_no_draft(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def refuse(self: Path, target: Path) -> Path:
+    def refuse(_source: Path, _target: Path) -> None:
         raise PermissionError(13, "refused")
 
-    monkeypatch.setattr(Path, "rename", refuse)
+    monkeypatch.setattr(os, "rename", refuse)
     with pytest.raises(PermissionError):
         decoys.place(tmp_path)
     assert list(tmp_path.iterdir()) == []
