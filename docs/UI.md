@@ -101,6 +101,7 @@ yours.
 | `GET /api/v1/status` | The version, and whether lookups may use the network |
 | `GET /api/v1/enrich/{ip}` | What `prohori enrich` knows about the address |
 | `GET /api/v1/incidents?ip=` | The incidents the address is part of, the most serious 20, each in everyday words |
+| `POST /api/v1/link` | `{"url": "https://..."}` as JSON gives which site the link goes to and what is odd about it, as `prohori url check`; it is not opened |
 | `POST /api/v1/pair` | `{"code": "123456"}` as JSON gives `{"token": "..."}` |
 
 ```bash

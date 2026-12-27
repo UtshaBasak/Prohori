@@ -83,5 +83,7 @@ pipeline/.env
 # Extensions for editors and browsers
 node_modules/
 .vscode-test/
+/extensions/browser/test-results/
+/extensions/browser/*.zip
 /extensions/*/dist/
 *.vsix

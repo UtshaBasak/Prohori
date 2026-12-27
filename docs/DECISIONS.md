@@ -6838,3 +6838,21 @@ cask.
 **Consequences.** Prohori has to be on the PC. The extension shows the command that installs it and runs it only after a yes. A log is read twice, for the findings and for the lines; logs above 100 MB are left to the app.
 
 **How it was tested.** The logic with tests, the whole in a real VS Code with the real program: the sample, its marks, an address, an explanation.
+
+## ADR-0207: The browser extension sees only what it is asked about (step 102, part B)
+
+**Context.** Most browser extensions that check links read every page. That is what makes them dangerous when they are sold or taken over.
+
+**Decision.**
+
+- **No access to pages.** It has a menu entry and a card. What somebody marked or clicked comes from the browser with the click. So it cannot warn on its own before a link is opened; it answers when asked, and then shows a sign on its icon.
+- **One address:** `127.0.0.1:8737`. The extension's own rules let it reach no other, and it holds no code from elsewhere.
+- **Connected by six digits** (ADR-0192). The token is bound to the extension's origin.
+- **The link goes in the body** of `POST /api/v1/link`, so it stands in no address and no record of addresses. Prohori does not open it.
+- **One code for Chromium and Firefox,** two manifests. Answers become text on the page, never HTML.
+
+**Consequences.** Another program on port 8737 would be asked, and would get what somebody checks, since the extension cannot tell who answers there; the token it would get opens only the lookups. Chrome's own shop costs a fee, so Chrome and
+Edge load the unpacked folder until Prohori is in Edge's free shop.
+
+**How it was tested.** The logic in Node; the whole in a real Chromium with the real `prohori ui`: first page, code, address with incidents, links, no Prohori. axe finds nothing on any of these pages, also in the dark and at 320 pixels.
+Firefox's own checker has no complaint. It was not run in a real Firefox.

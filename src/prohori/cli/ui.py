@@ -71,6 +71,7 @@ def ui_command(
     """
     from prohori.cli.learn import _progress
     from prohori.enrich import ConfigError, EnrichSettings, build_enricher
+    from prohori.intel.store import IntelStore
     from prohori.ui import server
     from prohori.ui.access import Access, is_loopback, names_for
     from prohori.ui.data import SourceError, open_source, usual_source
@@ -95,7 +96,11 @@ def ui_command(
         settings = EnrichSettings.load(env_file=env_file)
     except ConfigError as error:
         raise typer.BadParameter(str(error)) from None
-    lookups = Lookups(lambda: build_enricher(settings, offline=not online), online=online)
+    lookups = Lookups(
+        lambda: build_enricher(settings, offline=not online),
+        online=online,
+        lists=IntelStore(settings.intel_directory),
+    )
     try:
         data = open_source(source) if source is not None else usual_source(USUAL)
     except SourceError as error:
