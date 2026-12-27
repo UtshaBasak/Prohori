@@ -1,4 +1,22 @@
-# Install it
+---
+description: The app, the command line or Docker. Which one suits you, and how to install it on Windows, Mac and Linux.
+hide: [navigation]
+search:
+  boost: 3
+---
+
+<!-- markdownlint-disable MD033 -->
+
+# Get Prohori
+
+| | Good for | When |
+| --- | --- | --- |
+| [**The app**](#the-app) | Most people. A window with everything in it | <!-- app state --> |
+| [**The command line**](#the-command-line) | You are not afraid of a terminal | <!-- today --> |
+| [**Docker**](#docker) | Checking log files on a server | <!-- today --> |
+
+Personal and other non-commercial use is free. The [licence](https://github.com/UtshaBasak/Prohori/blob/main/LICENSE)
+says it exactly.
 
 ## The app
 
@@ -25,7 +43,14 @@ This works today, on Windows, Mac and Linux. You need [Python](https://www.pytho
     prohori demo
     ```
 
-All commands are in the [command reference](../reference/CLI.md).
+4. Look how safe your PC is. This only reads, too:
+
+    ```bash
+    prohori checkup
+    ```
+
+What you can do next stands in [the first day](first-day.md) and in [What Prohori does](../features.md). All commands are
+in the [command reference](../reference/CLI.md).
 
 ## Docker
 

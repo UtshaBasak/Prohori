@@ -5,7 +5,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const PAGES = ['', 'guide/', 'guide/install/', 'guide/first-day/', 'guide/what-it-says/', 'guide/attacked/', 'guide/words/', 'demo/', 'demo/explore/', 'reference/AS_INSTALLED/', 'python/'];
+const PAGES = ['', 'features/', 'guide/', 'guide/install/', 'guide/first-day/', 'guide/what-it-says/', 'guide/attacked/', 'guide/words/', 'demo/', 'demo/explore/', 'reference/AS_INSTALLED/', 'python/'];
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of PAGES) {
@@ -43,5 +43,38 @@ test('an incident can be explored, and a word can be searched', async ({ page })
   await page.goto('');
   await page.keyboard.press('/');
   await page.keyboard.type('ransomware');
-  await expect(page.locator('.md-search-result__item').first()).toBeVisible();
+  // The page for everybody comes before the long documents.
+  await expect(page.locator('.md-search-result__item a').first()).toHaveAttribute('href', /features\//);
+});
+
+test('everything on the first page leads somewhere, and to the right place on it', async ({ page, request }) => {
+  await page.goto('');
+  const links = await page.locator('.home a, .ends a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
+  expect(links.length).toBeGreaterThan(70);
+  await page.goto('features/');
+  links.push(...(await page.locator('.md-content a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))));
+  const pages = new Map<string, string>();
+  const nowhere: string[] = [];
+  for (const link of new Set(links.filter((l) => l.startsWith('http://127.0.0.1:8799/')))) {
+    const [address, part] = link.split('#');
+    if (!pages.has(address)) {
+      const answer = await request.get(address);
+      pages.set(address, answer.ok() ? await answer.text() : '');
+    }
+    const text = pages.get(address) ?? '';
+    if (!text || (part && !text.includes(`id="${decodeURIComponent(part)}"`))) nowhere.push(link);
+  }
+  expect(nowhere).toEqual([]);
+});
+
+test('a feature is found by a word', async ({ page }) => {
+  await page.goto('features/');
+  const all = await page.locator('.feature:visible').count();
+  await page.getByLabel('Find a feature').fill('camera');
+  await expect(page.getByRole('heading', { name: 'Camera and microphone' })).toBeVisible();
+  expect(await page.locator('.feature:visible').count()).toBeLessThan(5);
+  await page.getByLabel('Find a feature').fill('nothing like this');
+  await expect(page.getByRole('status').first()).toContainText('Nothing with these words');
+  await page.getByLabel('Find a feature').fill('');
+  expect(await page.locator('.feature:visible').count()).toBe(all);
 });

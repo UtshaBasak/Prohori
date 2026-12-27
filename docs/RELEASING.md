@@ -97,6 +97,9 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    time GitHub asks to accept its terms). The tag is what others write after `UtshaBasak/Prohori@`.
 
 8. **Afterwards**, bring up to date what does not follow by itself:
+   - the website: "Comes with version X" turns into "Works today" by itself, but not the sentences in
+     `website/pages/guide/install.md`, `docs/APP.md` and `docs/EXTENSIONS.md` that say "not out yet";
+     take new pictures if the app looks different (`website/test/pictures.ts`);
    - the wiki: Home, Installation, Quick Start, FAQ, Roadmap, and "not released yet" notes;
    - the repository's description and topics on GitHub, when the number of rules or the scope changed;
    - the PyPI badge: shields.io and GitHub each keep a copy for up to six hours, so it may show the previous version for

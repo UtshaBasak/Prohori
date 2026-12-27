@@ -1,7 +1,7 @@
 # The website, built by scripts/build_site.py, which puts the pages together first.
 site_name: Prohori
 site_url: https://utshabasak.github.io/Prohori/
-site_description: Finds attacks in your logs and on your PC, explains them in everyday words, and says what to do. Works offline.
+site_description: Prohori watches your PC, checks links, mails and files before you open them, and says in everyday words what is wrong and what to do.
 copyright: Copyright (c) 2026 Utsha Basak. Free for personal use under the PolyForm Strict licence.
 docs_dir: ../build/website/source
 site_dir: ../build/website/site
@@ -19,7 +19,7 @@ theme:
   font: false
   logo: assets/prohori.png
   favicon: assets/prohori.png
-  features: [navigation.tabs, navigation.top, navigation.indexes, toc.follow, content.code.copy, search.highlight]
+  features: [navigation.tabs, navigation.tabs.sticky, navigation.top, navigation.indexes, navigation.footer, toc.follow, content.code.copy, search.highlight, search.suggest]
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -64,13 +64,18 @@ markdown_extensions:
       permalink: true
 nav:
   - Home: index.md
+  - What it does: features.md
+  - Get it: guide/install.md
+  - I was attacked: guide/attacked.md
   - Guide:
       - guide/index.md
-      - Install it: guide/install.md
       - The first day: guide/first-day.md
       - What Prohori tells you: guide/what-it-says.md
-      - When you were attacked: guide/attacked.md
       - The words: guide/words.md
+      - The desktop app: reference/APP.md
+      - Browser and VS Code: reference/EXTENSIONS.md
+      - Learn mode: reference/LEARN.md
+      - Pages in the browser: reference/UI.md
   - Demo:
       - demo/index.md
       - Explore an incident: demo/explore.md
@@ -79,9 +84,4 @@ nav:
       - Every function: python.md
       - In a GitHub workflow: reference/GITHUB_ACTION.md
       - Your own rules: reference/RULES.md
-  - For your tools:
-      - The desktop app: reference/APP.md
-      - Browser and VS Code: reference/EXTENSIONS.md
-      - Learn mode: reference/LEARN.md
-      - Pages in the browser: reference/UI.md
-  - Reference: # filled in by scripts/build_site.py
+  - Documents: # filled in by scripts/build_site.py

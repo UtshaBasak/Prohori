@@ -6913,3 +6913,21 @@ could exchange it and wait for the next yes. With ADR-0204 that came back at eve
 **Consequences.** People without an administrator's password cannot install the app; they can unpack the archive and check logs with it. winget installs for the whole PC.
 
 **How it was tested.** The warning, with a folder that can be written to and one that cannot. On GitHub's Windows machine the rights of the installed folders are read, and the path of the PC has to be the same after removing the app as before.
+
+## ADR-0211: The website is made for visitors, and names everything (step 104, part C)
+
+**Context.** The first website (ADR-0208) looked like a manual, and its first page named a small part of what Prohori does. Somebody who did not read the documents could not know that the rest exists.
+
+**Decision.**
+
+- **The first page asks what somebody needs** and leads there with one click, shows the app, how fast it notices, every feature by its name, the limits, and how to get it.
+- **One page lists every feature** in everyday words, with a field to find one. It is made from `scripts/site_features.py`. A test fails when a command of `prohori` is in none of them, so a new command cannot be forgotten.
+- **What is not out yet says so.** Each feature names the version it comes with; after the release the page says "Works today" by itself.
+- **Numbers come from the program and from `results/`,** never from a sentence somebody wrote.
+- **The pictures show a made-up PC.** `scripts/app_on_a_made_up_pc.py` starts the app's pages over a stand-in for the service and an empty home folder; `website/test/pictures.ts` takes the pictures.
+- **The search shows the pages for everybody first,** then the documents, and the log of decisions last.
+- **Material for MkDocs stays, with a first page of its own.** Search, dark colours and the strict check of links work already. The headings use Hind Siliguri, which the PDF reports have too, since it has Latin and Bangla letters.
+
+**Consequences.** Material for MkDocs gets security updates until May 2027; before that the site has to move to its successor or another builder. The pictures have to be taken again by hand when the app looks different.
+
+**How it was tested.** In a real browser at the width of a phone, in light and dark: no serious problem for people who use a screen reader or a keyboard, nothing loaded from elsewhere, nothing wider than the screen. Every link of the first page and of the list leads to a page and to a place on it that exist.
