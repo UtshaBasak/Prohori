@@ -1,7 +1,7 @@
 # Prohori from Python
 
 Everything Prohori does with a log you can do in your own program. Install it with `pip install prohori`; the functions
-below come with the version after 1.12.0.
+below are there since 2.0.0.
 
 ## In five lines
 

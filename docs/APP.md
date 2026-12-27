@@ -1,9 +1,8 @@
 # The desktop app
 
-Prohori in a window of its own, for people who do not want a terminal. It is in the making for v2.0.0. The installers below
-come with that release; today it starts from a clone.
+Prohori in a window of its own, for people who do not want a terminal.
 
-## Install it (with v2.0.0)
+## Install it
 
 ### Windows 10 and 11
 
@@ -73,7 +72,7 @@ uv run prohori-desktop
 
 [A workflow](../.github/workflows/app.yml) builds the app, `prohori` and `prohori-shell` as programs that carry their own
 Python, for Windows, Macs (Apple and Intel) and Linux. Each build is started on the machine that made it, and its
-commands are tried there. Until v2.0.0 they are kept with the runs of that workflow for some
+commands are tried there. Those of a release lie on the releases page; others are kept with the runs of that workflow for some
 weeks; you need a GitHub account to download them.
 
 - They hold everything but the learned models, the message queue of the Docker stack and the language model.

@@ -11,6 +11,8 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
    - sets the same version in `extensions/*/package.json` (`npm version 0.2.0 --no-git-tag-version` in each folder); a test compares them;
    - turns `## [Unreleased]` in `CHANGELOG.md` into `## [0.2.0] - YYYY-MM-DD`, adds a new empty
      `## [Unreleased]` above it and updates the comparison links at the bottom;
+   - takes "not out yet", "next release" and the like out of README, `docs/`, `website/pages/` and
+     `scripts/site_features.py`: what is said there goes into the tag and onto PyPI;
    - regenerates what records the version: the sample incident
      (`prohori incidents samples/logs/account-takeover.jsonl -f json`, saved to
      `samples/incidents/`), the golden files (`PROHORI_UPDATE_GOLDEN=1 uv run pytest`) and the
@@ -108,9 +110,7 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
 
 8. **Afterwards**, bring up to date what does not follow by itself:
    - the website, which is not published between the merge and the release: start it with
-     `gh workflow run website.yml --ref main`. "Comes with version X" turns into "Works today" by itself, but not the sentences in
-     `website/pages/guide/install.md`, `docs/APP.md` and `docs/EXTENSIONS.md` that say "not out yet";
-     take new pictures if the app looks different (`website/test/pictures.ts`);
+     `gh workflow run website.yml --ref main`. "Comes with version X" turns into "Works today" by itself; take new pictures if the app looks different (`website/test/pictures.ts`);
    - the wiki: Home, Installation, Quick Start, FAQ, Roadmap, and "not released yet" notes;
    - the repository's description and topics on GitHub, when the number of rules or the scope changed;
    - the PyPI badge: shields.io and GitHub each keep a copy for up to six hours, so it may show the previous version for
@@ -128,16 +128,16 @@ one:
 
 ```bash
 # A wheel, sdist or other file attached to a GitHub release (needs the GitHub CLI):
-gh attestation verify prohori-1.12.0-py3-none-any.whl --owner UtshaBasak
+gh attestation verify prohori-2.0.0-py3-none-any.whl --owner UtshaBasak
 # The container image:
-gh attestation verify oci://ghcr.io/utshabasak/prohori:1.12.0 --owner UtshaBasak
+gh attestation verify oci://ghcr.io/utshabasak/prohori:2.0.0 --owner UtshaBasak
 # The release tag (after git fetch --tags):
-git verify-tag v1.12.0
+git verify-tag v2.0.0
 ```
 
 Without the GitHub CLI, compare the file's SHA-256 with the one GitHub shows next to the asset
-on the release page: `Get-FileHash .\prohori-1.12.0-py3-none-any.whl` in PowerShell, or
-`sha256sum prohori-1.12.0-py3-none-any.whl` on Linux and macOS. PyPI shows the same attestation
+on the release page: `Get-FileHash .\prohori-2.0.0-py3-none-any.whl` in PowerShell, or
+`sha256sum prohori-2.0.0-py3-none-any.whl` on Linux and macOS. PyPI shows the same attestation
 under the file's *Verified details*.
 
 ## Signing tags

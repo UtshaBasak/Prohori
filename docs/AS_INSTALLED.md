@@ -14,6 +14,9 @@ pull request; every week, and by hand, it is what is published: the package from
 
 What is not covered: a PC that is used by a person for months, other language versions of Windows, and what `help-me` does after somebody answers its questions.
 
+**Only people with real devices can try these, and nobody has yet:** a new keyboard or stick being plugged in, a false or weaker Wi-Fi, an update of the firmware, a flood of connections from another computer, a sign-in by Remote Desktop from another PC, cutting a real PC off the network, a real Slack or
+mail account for the messages, several PCs of a team, a day of package updates on a Linux PC in use, and somebody without a technical background using the app, the labs and the extensions. The app's window was opened on Macs and Linux by tests only.
+
 ## Results
 
 <!-- installed:start -->
@@ -178,6 +181,7 @@ A dash means that the command was not tried there.
 What is not a command is tried in workflows of its own. Each row names what GitHub's machines did with the finished product: the installer that a user opens, a real VS Code, a real browser.
 
 <!-- products:start -->
+Not measured yet.
 <!-- products:end -->
 
 ## Ordinary work

@@ -1,13 +1,14 @@
 # Pages in the browser
 
 `prohori ui` shows what Prohori found as pages in your browser. They are made on your PC, from files on your PC, and
-nothing can be changed there. It is new and comes with the next release; from a clone it works today.
+nothing can be changed there. It is there since 2.0.0 and needs the
+extra `ui`: `pipx install "prohori[endpoint,ui]"`.
 
 ## Start
 
 ```bash
-uv run prohori demo                 # made-up attacks, if you have no log at hand
-uv run prohori ui prohori-demo
+prohori demo                 # made-up attacks, if you have no log at hand
+prohori ui prohori-demo
 ```
 
 Installed from PyPI it will need the extra `ui`, and `pipeline` as well to read a DuckDB file:

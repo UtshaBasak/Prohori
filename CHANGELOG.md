@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-28
+
+The finished product. Prohori has a window, installers, extensions, labs and a library, all on top of what 1.x built. Nothing of 1.x was taken away: commands, options, rules and files stay as they are.
+
+### Highlights
+
+- **The app:** no terminal, no Python. It says how your PC stands, checks what you are about to open, turns on the protection with one button, asks before it acts, and takes everything back.
+- **In your browser and in VS Code:** click a link with the right button and read whether it is dangerous; open a log and see what looks like an attack.
+- **Learn it:** 16 short labs on made-up data.
+- **For developers:** six Python functions and a GitHub Action.
+- **A last review** of everything new by readers who had not written it.
+
 ### Added
 
 - **`prohori ui`: your incidents in the browser** (ADR-0191, [docs/UI.md](docs/UI.md)). A list you can search, every incident with what happened, how sure Prohori is and what to do now in
@@ -41,7 +53,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Your files and AI agents in the app** (ADR-0199): put back what an agent deleted, let Prohori change a risky setting, and take back a whole session, each after a list of what will happen.
 - **The app's home page says how the PC stands,** closes the doors to the network with one button, and can warn when a bank or crypto address you copied is exchanged by another program (ADR-0200, Windows, off until switched on).
 - **Programs that need no Python** (ADR-0196): the app, `prohori` and `prohori-shell` are built for Windows, Macs and Linux, and every build is tried on its own system.
-- **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it-with-v200)): one for Windows, which puts the app where only administrators can change it (ADR-0210), a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
+- **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it)): one for Windows, which puts the app where only administrators can change it (ADR-0210), a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
 
 ### Changed
 
@@ -2040,7 +2052,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/UtshaBasak/Prohori/compare/v1.12.0...v2.0.0
 [1.12.0]: https://github.com/UtshaBasak/Prohori/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/UtshaBasak/Prohori/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...v1.10.0
