@@ -8,6 +8,7 @@ The workflow is [`.github/workflows/release.yml`](../.github/workflows/release.y
 
 1. **Prepare a pull request** that:
    - sets `__version__` in `src/prohori/version.py` (for example `0.2.0`);
+   - sets the same version in `extensions/*/package.json` (`npm version 0.2.0 --no-git-tag-version` in each folder); a test compares them;
    - turns `## [Unreleased]` in `CHANGELOG.md` into `## [0.2.0] - YYYY-MM-DD`, adds a new empty
      `## [Unreleased]` above it and updates the comparison links at the bottom;
    - regenerates what records the version: the sample incident

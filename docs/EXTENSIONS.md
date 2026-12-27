@@ -1,0 +1,53 @@
+# Prohori in your editor
+
+Prohori can sit where you read logs already. The extension for VS Code is in the making for v2.0.0 and comes with that
+release; [a workflow](../.github/workflows/extensions.yml) builds it today.
+
+An extension for browsers follows.
+
+## VS Code
+
+### Install it (with v2.0.0)
+
+1. On the [releases page](https://github.com/UtshaBasak/Prohori/releases) click `prohori-vscode.vsix` to download it.
+2. Open VS Code. On the left, click the four squares (**Extensions**).
+3. At the top of that list click the three dots, then **Install from VSIX...**, and choose the downloaded file.
+4. A page with three small steps opens. Follow it. If it does not, press `F1`, type `Prohori: Get started` and press
+   Enter.
+
+### Get Prohori
+
+The extension asks the program Prohori on your PC. If it is not there, the first step has a button for it: you see the
+command, and it runs after your yes. Without a tool for that, install [the app](APP.md); the extension finds it by itself.
+
+At the bottom right you always see how it stands: **Prohori: ready**, **Prohori: online** or **Prohori: not installed**.
+
+### Use it
+
+- **Check a log:** open it and click the shield at the top right. Or right-click in the text, **Check this log**.
+- **Read what was found:** entries that look like an attack have a wavy line. The shield on the left lists them, the
+  most serious first. A click goes to the entry; the question mark beside it explains the sign and says what to do.
+- **Ask about an address:** rest the mouse on it in a log, or press `F1` and type `Prohori: Check an address`.
+- **Keep a report:** the button above the list writes one that opens in your browser.
+
+Everything works with the keyboard: `F1`, then type `Prohori`.
+
+### Which files work
+
+Logs of web servers (Apache, nginx), sign-ins on Linux (`auth.log`), Windows events as XML or JSON, AWS, Azure, Google
+Cloud, Entra ID, Suricata, Zeek, and apps that write one JSON entry on each line. The [log formats](PARSERS.md) have
+the details. If Prohori cannot read a file, it says so and changes nothing.
+
+### What it sends
+
+Nothing. The extension makes no network calls, and Prohori runs offline. If you switch on **Prohori: Online** in the
+settings, Prohori asks the services you have set up about public addresses you point at. Addresses of your own network
+are never sent.
+
+### Limits
+
+- Logs above 100 MB: use the app or the command line.
+- In a log that is one single document, such as some exports of AWS CloudTrail, the findings are listed, but no line
+  is marked.
+- "Nothing suspicious" is no proof that nothing happened.
+- In English only for now.

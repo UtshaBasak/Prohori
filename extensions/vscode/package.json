@@ -1,0 +1,88 @@
+{
+  "name": "prohori",
+  "displayName": "%name%",
+  "description": "%description%",
+  "version": "1.12.0",
+  "publisher": "utshabasak",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "type": "module",
+  "repository": { "type": "git", "url": "https://github.com/UtshaBasak/Prohori.git", "directory": "extensions/vscode" },
+  "homepage": "https://github.com/UtshaBasak/Prohori/blob/main/docs/EXTENSIONS.md",
+  "bugs": "https://github.com/UtshaBasak/Prohori/issues",
+  "icon": "media/icon.png",
+  "categories": ["Other", "Linters"],
+  "keywords": ["security", "log", "attack", "ip address"],
+  "engines": { "vscode": "^1.100.0" },
+  "main": "./dist/extension.cjs",
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": "limited", "description": "%trust%" },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "commands": [
+      { "command": "prohori.checkLog", "title": "%command.checkLog%", "category": "Prohori", "icon": "$(shield)" },
+      { "command": "prohori.checkAddress", "title": "%command.checkAddress%", "category": "Prohori" },
+      { "command": "prohori.trySample", "title": "%command.trySample%", "category": "Prohori" },
+      { "command": "prohori.report", "title": "%command.report%", "category": "Prohori", "icon": "$(file-text)" },
+      { "command": "prohori.explain", "title": "%command.explain%", "category": "Prohori", "icon": "$(question)" },
+      { "command": "prohori.start", "title": "%command.start%", "category": "Prohori" },
+      { "command": "prohori.install", "title": "%command.install%", "category": "Prohori" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "prohori.checkLog", "group": "navigation", "when": "resourceExtname =~ /^\\.(log|jsonl|xml)$/ || resourceLangId == log" }
+      ],
+      "editor/context": [{ "command": "prohori.checkLog", "group": "z_prohori" }],
+      "explorer/context": [{ "command": "prohori.checkLog", "group": "z_prohori", "when": "!explorerResourceIsFolder" }],
+      "view/title": [
+        { "command": "prohori.checkLog", "group": "navigation", "when": "view == prohori.findings" },
+        { "command": "prohori.report", "group": "navigation", "when": "view == prohori.findings && prohori.found" }
+      ],
+      "view/item/context": [{ "command": "prohori.explain", "group": "inline", "when": "view == prohori.findings && viewItem == finding" }],
+      "commandPalette": [
+        { "command": "prohori.explain", "when": "false" },
+        { "command": "prohori.report", "when": "prohori.found" }
+      ]
+    },
+    "viewsContainers": { "activitybar": [{ "id": "prohori", "title": "Prohori", "icon": "media/shield.svg" }] },
+    "views": { "prohori": [{ "id": "prohori.findings", "name": "%view.findings%" }] },
+    "viewsWelcome": [{ "view": "prohori.findings", "contents": "%view.welcome%" }],
+    "configuration": {
+      "title": "Prohori",
+      "properties": {
+        "prohori.online": { "type": "boolean", "default": false, "scope": "machine", "description": "%setting.online%" },
+        "prohori.hover": { "type": "boolean", "default": true, "description": "%setting.hover%" },
+        "prohori.program": { "type": "string", "default": "", "scope": "machine", "description": "%setting.program%" }
+      }
+    },
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "%walk.title%",
+        "description": "%walk.description%",
+        "steps": [
+          { "id": "install", "title": "%walk.install.title%", "description": "%walk.install.text%", "media": { "markdown": "media/install.md" }, "completionEvents": ["onContext:prohori.ready"] },
+          { "id": "sample", "title": "%walk.sample.title%", "description": "%walk.sample.text%", "media": { "markdown": "media/sample.md" }, "completionEvents": ["onCommand:prohori.trySample"] },
+          { "id": "own", "title": "%walk.own.title%", "description": "%walk.own.text%", "media": { "markdown": "media/own.md" }, "completionEvents": ["onCommand:prohori.checkLog"] }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "unit": "node --test ../shared/test/*.test.ts test/unit/*.test.ts",
+    "build": "node build.mjs",
+    "host": "npm run build && node test/host/run.ts",
+    "vsix": "npm run build && vsce package --no-dependencies --out prohori.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "~1.100.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
