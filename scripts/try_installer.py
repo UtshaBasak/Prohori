@@ -155,6 +155,10 @@ def windows(packed: Path) -> None:
     reports.parent.mkdir(parents=True, exist_ok=True)
     reports.write_text("mine", encoding="utf-8")
     before = machine_path()
+    # Another folder is refused, and nothing of it is touched.
+    other = Path(tempfile.mkdtemp())
+    call(setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/DIR={other}", codes=(1, 7, 8))
+    check(list(other.iterdir()) == [] and not place.exists(), "another folder is refused")
     for tasks in ("terminal", "terminal,desktop"):  # the second time over the first: an update
         call(setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/TASKS={tasks}")
         check(menu.is_file(), "menu.is_file()")
@@ -191,9 +195,15 @@ def windows(packed: Path) -> None:
         said = call(cli, "service", "status")
         check("The Prohori service is running." in said, said)
         check(list(builds.iterdir()) == [kept], "only the build before is there")
-    call(cli, "service", "uninstall", "--yes", "--remove-data")
+    # A removal that asks nobody, as winget's, takes the protection off, too, and keeps the records.
     call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
     gone(place)
+    # The remover's own program cannot delete itself; Windows does it at the next start.
+    check(not builds.exists() or list(builds.iterdir()) == [kept], "nothing but that is left")
+    call("sc.exe", "query", "Prohori", codes=(1060,))
+    records = Path(os.environ["PROGRAMDATA"]) / "Prohori"
+    check(records.is_dir(), "the records are kept")
+    shutil.rmtree(records, ignore_errors=True)
     gone(menu)
     check(machine_path() == before, "machine_path() == before")
     check(

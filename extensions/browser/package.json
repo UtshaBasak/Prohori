@@ -10,7 +10,8 @@
     "build": "node build.mjs",
     "lint": "node --test test/built/*.test.ts",
     "browser": "playwright install --with-deps chromium --no-shell",
-    "real": "npm run build && playwright test"
+    "real": "npm run build && playwright test",
+    "firefox": "node --test test/real/firefox.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

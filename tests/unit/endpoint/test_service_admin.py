@@ -3,7 +3,8 @@
 """The administrator step behind ``prohori service install|start|stop|uninstall``, on a fake
 machine: what each action does, the uninstall order and its refusals, exit codes, arguments."""
 
-from collections.abc import Sequence
+import contextlib
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from prohori.endpoint.sensors.sysmon import Feature, SysmonState
 from prohori.endpoint.service.admin import (
     ACTIONS,
     AdminExit,
+    BusyError,
     admin_arguments,
     checkup_fix,
     command_line,
@@ -70,9 +72,22 @@ class FakeControl:
     def point(self, command_line: str) -> None:
         self._call(f"point {command_line}")
 
-    def answers(self) -> bool:
+    #: Whether the build before answers once it is back.
+    old_answers: bool = True
+    busy: bool = False
+    held: bool = False
+
+    @contextlib.contextmanager
+    def alone(self) -> Iterator[None]:
+        if self.busy:
+            raise BusyError
+        self.held = True
+        yield
+        self.held = False
+
+    def answers(self, *, any_version: bool = False) -> bool:
         self.asked += 1
-        return self.answering
+        return self.old_answers if any_version else self.answering
 
     def clear(self, keep: str) -> None:
         self._call(f"clear {keep}")
@@ -205,6 +220,26 @@ def test_if_even_the_old_one_does_not_start_it_is_a_failure(tmp_path: Path) -> N
     control.fail_on = "start"
     assert run(["update", "--source", str(tmp_path / "build")], control) == AdminExit.FAILED
     assert "clear old" not in control.calls
+
+
+def test_an_old_one_that_stays_silent_is_not_called_back(tmp_path: Path) -> None:
+    control = _old("running")
+    control.answering = control.old_answers = False
+    done = update(control, tmp_path / "build")
+    assert done.code is AdminExit.FAILED
+    assert "clear old" not in control.calls
+
+
+@pytest.mark.parametrize("action", ["install", "update", "uninstall"])
+def test_never_two_of_these_at_once(tmp_path: Path, action: str) -> None:
+    source = [] if action == "uninstall" else ["--source", str(tmp_path / "build")]
+    control = FakeControl(busy=True) if action == "install" else _old("running")
+    control.busy = True
+    assert run([action, *source], control) == AdminExit.BUSY
+    assert control.calls == []
+    control.busy = False
+    assert run([action, *source], control) == AdminExit.OK
+    assert not control.held
 
 
 def test_leftovers_do_not_spoil_an_update(tmp_path: Path) -> None:

@@ -21,6 +21,7 @@ AppSupportURL=https://github.com/UtshaBasak/Prohori/issues
 VersionInfoVersion={#Version}
 DefaultDirName={autopf}\Prohori App
 DisableDirPage=yes
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
@@ -111,7 +112,7 @@ begin
     exit;
   if MsgBox('Prohori''s window needs a free part of Microsoft, Edge WebView2, which this Windows does not have yet.'
     + #13#10 + #13#10 + 'Get it from Microsoft now?', mbConfirmation, MB_YESNO) = IDYES then
-    ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+    ShellExecAsOriginalUser('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 { Program Files gives whoever owns a file every right to it. Mostly that is the group of the
@@ -136,6 +137,15 @@ begin
   end;
 end;
 
+{ /DIR=... would have the rights of that whole folder changed, whoever's files lie there. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), ExpandConstant('{autopf}\Prohori App')) <> 0 then
+    Result := 'Prohori can only be installed in its own folder, ' + ExpandConstant('{autopf}\Prohori App')
+      + ', which other programs cannot change. For another place, use the portable archive.';
+end;
+
 procedure CurStepChanged(Step: TSetupStep);
 begin
   if Step = ssPostInstall then
@@ -147,11 +157,32 @@ begin
     ChangePath(True);
 end;
 
-{ The protection is a service of the PC. It is taken off in the app, which can let go of what it holds. }
+{ Without anybody to ask (winget, or a program that manages many PCs) the protection goes with the app:
+  otherwise it would stay with nothing left to answer it or to take it off. Its own program lets go of
+  what it holds first, and refuses to go if it cannot; then the app stays, too. The records are kept. }
+function TakeOffProtection(): Boolean;
+var
+  Line: String;
+  Code: Integer;
+begin
+  Result := False;
+  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\Prohori', 'ImagePath', Line) then
+    exit;
+  StringChangeEx(Line, '"', '', True);
+  Result := Exec(Line, '--admin uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+  if not Result then
+    Log('The protection could not be taken off (code ' + IntToStr(Code) + '), so the app stays.');
+end;
+
+{ The protection is a service of the PC. A person takes it off in the app, which says what it holds. }
 function InitializeUninstall(): Boolean;
 begin
   Result := True;
-  if RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\Prohori') and not UninstallSilent then
+  if not RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\Prohori') then
+    exit;
+  if UninstallSilent then
+    Result := TakeOffProtection()
+  else
     Result := MsgBox('Prohori''s protection is still on this PC and goes on without the app.' + #13#10
       + #13#10 + 'To take it off as well, press No, open Prohori, choose This PC and then '
       + '"Take it off this PC".' + #13#10 + #13#10 + 'Remove only the app now?',

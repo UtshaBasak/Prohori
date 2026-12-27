@@ -66,6 +66,7 @@ def test_an_updated_service_has_to_answer_with_its_version(
     assert control.answers()
     control.service.answers["ping"] = [{"version": "0.0.1"}]
     assert not control.answers()
+    assert control.answers(any_version=True)
     control.service.answers["ping"] = ["not ready"]
     assert not control.answers()
 

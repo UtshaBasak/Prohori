@@ -9,15 +9,18 @@ start of one that had ended: it was not told as new, and was missing from the tr
 was frozen.
 """
 
+import sys
 from collections.abc import Iterator
 from typing import Any
 
 
 def live_processes(ps: Any) -> Iterator[Any]:  # noqa: ANN401 - psutil, or a stand-in for it
     """Every running process. Its name and the like are still kept from the last time; only whether
-    it is the same program is asked anew."""
+    it is the same program is asked anew. On Linux and a Mac a process can become another program
+    and keep number and start (``exec``), so there everything is asked anew."""
+    kept = sys.platform == "win32"
     for process in ps.process_iter():
-        if process.is_running():
+        if kept and process.is_running():
             yield process
             continue
         try:  # another program has the number now, or nobody

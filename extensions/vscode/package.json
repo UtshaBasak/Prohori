@@ -75,7 +75,7 @@
     "unit": "node --test ../shared/test/*.test.ts test/unit/*.test.ts",
     "build": "node build.mjs",
     "host": "npm run build && node test/host/run.ts",
-    "vsix": "npm run build && vsce package --no-dependencies --out prohori.vsix"
+    "vsix": "npm run build && vsce package --no-dependencies --out prohori-vscode.vsix"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

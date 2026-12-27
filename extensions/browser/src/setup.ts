@@ -33,8 +33,7 @@ function ready(): Node[] {
     location.href = 'card.html';
   });
   const leave = button(t('leave'), async () => {
-    await keep.forget();
-    said.textContent = t('left');
+    said.textContent = (await prohori.leave()) ? t('left') : t('left.away');
     await look();
   }, 'quiet');
   return [make('p', t('done')), go, make('span', ' '), leave];

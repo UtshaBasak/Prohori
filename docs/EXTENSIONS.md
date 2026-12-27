@@ -30,7 +30,7 @@ Firefox takes only extensions that Mozilla has signed. The signed file comes wit
 2. The extension's first page notices it. Click **Open that page** there, or open **Connect** in Prohori.
 3. Click **Show a code** and type the six digits into the extension.
 
-That is needed once. To end it, click **End the connection** on the same page, or run `prohori ui --forget-browsers`.
+That is needed once. To end it, click **End the connection** on the same page while Prohori runs, or run `prohori ui --forget-browsers`, which ends the connection of every browser.
 
 ### What it may do
 
@@ -56,7 +56,7 @@ It does not see your pages, your history or your passwords. A link is not opened
 ### Get Prohori
 
 The extension asks the program Prohori on your PC. If it is not there, the first step has a button for it: you see the
-command, and it runs after your yes. Without a tool for that, install [the app](APP.md); the extension finds it by itself.
+command, and it runs after your yes. Without a tool for that, install [the app](APP.md); on Windows and a Mac the extension finds it by itself. For the AppImage on Linux, write its place into the setting `prohori.program`.
 
 At the bottom right you always see how it stands: **Prohori: ready**, **Prohori: online** or **Prohori: not installed**.
 
@@ -84,7 +84,7 @@ are never sent.
 
 ### Limits
 
-- Logs above 100 MB: use the app or the command line.
+- Logs above 50 MB: VS Code hands them to no extension. Use the app or the command line.
 - In a log that is one single document, such as some exports of AWS CloudTrail, the findings are listed, but no line
   is marked.
 - "Nothing suspicious" is no proof that nothing happened.

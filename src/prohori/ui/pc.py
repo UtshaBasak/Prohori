@@ -167,7 +167,8 @@ class ThisPc:
         return dict(self.ask("stories", id=story_id))
 
     def actions(self) -> list[dict[str, Any]]:
-        """Everything Prohori did, the newest first."""
+        """What Prohori did, the newest first: whatever can still be taken back, however old, and
+        of the rest as many as a page holds."""
         rows = [
             {
                 "id": clean(a.get("id"), 60),
@@ -181,7 +182,16 @@ class ThisPc:
             }
             for a in self.ask("actions", all=True)
         ]
-        return rows[::-1][:MAX_ROWS]
+        rows.reverse()
+        room = MAX_ROWS - sum(bool(r["undoable"]) for r in rows)
+        kept = []
+        for row in rows:
+            if not row["undoable"]:
+                room -= 1
+                if room < 0:
+                    continue
+            kept.append(row)
+        return kept
 
     def checkup(self) -> dict[str, Any]:
         """The last run of the service's own checkup; none is started here."""

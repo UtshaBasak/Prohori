@@ -9,6 +9,8 @@ service control manager. The live test on a GitHub runner installs the real buil
 import contextlib
 import shutil
 import sys
+import threading
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -20,11 +22,12 @@ import winreg
 
 import pywintypes
 import win32api
+import win32event
 import win32security
 import win32service
 
 from prohori.endpoint.service import acl, elevate, installer, winservice
-from prohori.endpoint.service.admin import AdminExit
+from prohori.endpoint.service.admin import AdminExit, BusyError
 from prohori.endpoint.service.layout import EXE_NAME, Layout, ServiceState
 from prohori.endpoint.service.runner import (
     PBT_APMSUSPEND,
@@ -156,6 +159,9 @@ def test_an_update_copies_beside_and_clears_the_one_before(
     new = installer.place(source, layout)
     assert before.is_file()  # it may be running
     installer.clear(new, layout)
+    assert before.is_file()  # the service still runs it, whatever somebody else believes
+    state = ServiceState(True, "running", 5, new)
+    installer.clear(new, layout)
     assert not before.parent.exists()
     assert (layout.installed(new) or tmp_path / "none").is_file()
     installer.clear("C:\\other.exe", layout)  # not ours: nothing is deleted
@@ -164,6 +170,51 @@ def test_an_update_copies_beside_and_clears_the_one_before(
         installer.place(tmp_path, layout)
     with pytest.raises(installer.InstallError, match="is not Prohori's program"):
         installer.point("C:\\other.exe", layout)
+    with pytest.raises(installer.InstallError, match="is not there"):
+        installer.point(f'"{before}"', layout)
+    monkeypatch.setattr(shutil, "copytree", _half_a_copy)
+    with pytest.raises(OSError, match="disk is full"):
+        installer.place(source, layout)
+    assert len(list(layout.install_dir.iterdir())) == 1  # the half is gone again
+
+
+def _half_a_copy(_source: Path, target: Path) -> None:
+    target.mkdir()
+    (target / "half").write_bytes(b"x")
+    raise OSError("the disk is full")
+
+
+def test_only_one_at_a_time_puts_a_build_in_place() -> None:
+    name, everybody = f"Local\\prohori-test-{uuid.uuid4().hex}", "D:P(A;;GA;;;WD)"
+    said: list[str] = []
+
+    def other() -> None:
+        try:
+            with installer.alone(name, everybody):
+                said.append("in")
+        except BusyError:
+            said.append("busy")
+
+    def ask() -> None:
+        thread = threading.Thread(target=other)  # the lock belongs to a thread
+        thread.start()
+        thread.join(10)
+
+    with installer.alone(name, everybody):
+        ask()
+    ask()
+    assert said == ["busy", "in"]
+
+
+def test_a_program_that_took_the_name_cannot_forbid_an_update(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(*_: object) -> None:
+        raise pywintypes.error(5, "CreateMutex", "Access is denied.")
+
+    monkeypatch.setattr(win32event, "CreateMutex", refuse)
+    with installer.alone():
+        pass
 
 
 def test_a_service_that_does_not_listen_is_ended(monkeypatch: pytest.MonkeyPatch) -> None:

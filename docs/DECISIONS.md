@@ -6931,3 +6931,23 @@ could exchange it and wait for the next yes. With ADR-0204 that came back at eve
 **Consequences.** Material for MkDocs gets security updates until May 2027; before that the site has to move to its successor or another builder. The pictures have to be taken again by hand when the app looks different.
 
 **How it was tested.** In a real browser at the width of a phone, in light and dark: no serious problem for people who use a screen reader or a keyboard, nothing loaded from elsewhere, nothing wider than the screen. Every link of the first page and of the list leads to a page and to a place on it that exist.
+
+## ADR-0212: What the last review changed (step 105, part A)
+
+**Context.** Everything since v1.12.0, about 18,000 lines, was written after the last review of security and harm. Before 2.0.0 three readers who had not written it went through the service and the installer, the app and its pages, and the extensions, the Action and the library. They
+found nothing critical, and five faults that would have hurt people.
+
+**Decision.** Every finding is fixed or named as a limit. The choices behind the fixes:
+
+- **One program is named in the settings of others:** `prohori`, never the app beside it, and for an AppImage the image itself, since its unpacked folder is gone after each run (`prohori/ownprogram.py`).
+- **A file that is judged keeps its name.** Only what the disk cannot take is changed; of a long name the middle goes and not the end.
+- **A link is judged by where it leads.** What was marked is its text, which anybody can write. If the text names another site, the card says so.
+- **Installing, updating and removing the service hold one lock for the whole PC.** Any program could take the lock's name first; then it goes on without the lock, as before, so nobody can forbid an update that way.
+- **After a failed update the old build has to answer** before anybody is told that it is back.
+- **A removal without questions takes the protection off,** after letting go of what it holds. Otherwise it would go on with nothing left to answer it.
+- **The installer takes one folder only.** With `/DIR` it would change the rights of whatever lies there.
+- **A release is checked for its files** (`scripts/release_files.py`), and the website is published only when its version is out.
+
+**Left as limits,** said in [THREAT_MODEL.md](THREAT_MODEL.md): another account on the same PC that gets the cookie of a browser, or that takes the port of the extension while Prohori does not run.
+
+**How it was tested.** Each finding has a test with the case that was wrong. The installer's trial on GitHub removes the app without questions while the service runs, and tries another folder; the browser extension runs in a real Firefox.

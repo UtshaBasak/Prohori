@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 import winreg
+from collections.abc import Iterator
 from pathlib import Path
 
 assert sys.platform == "win32"  # noqa: S101 - mypy and imports: this module is Windows only
@@ -44,6 +45,7 @@ import winerror
 from prohori.endpoint.os import OperatingSystem
 from prohori.endpoint.sensors.sysmon import SysmonState
 from prohori.endpoint.service import acl
+from prohori.endpoint.service.admin import BusyError
 from prohori.endpoint.service.control import CommonControl, Sender
 from prohori.endpoint.service.layout import (
     DEFAULT_LAYOUT,
@@ -155,7 +157,12 @@ def _copy_build(source: Path, layout: Layout, *, beside: bool = False) -> Path:
         for earlier in layout.install_dir.iterdir():  # what an earlier uninstall could not delete
             with contextlib.suppress(OSError):
                 acl.delete_tree(earlier)
-    shutil.copytree(source, layout.install_dir / install_id)
+    try:
+        shutil.copytree(source, layout.install_dir / install_id)
+    except BaseException:  # half a build would only fill the disk
+        with contextlib.suppress(OSError):
+            acl.delete_tree(layout.install_dir / install_id)
+        raise
     acl.reset_children(layout.install_dir)
     executable = layout.executable(install_id)
     if not executable.is_file():
@@ -253,8 +260,12 @@ def place(source: Path, layout: Layout = DEFAULT_LAYOUT) -> str:
 def point(command_line: str, layout: Layout = DEFAULT_LAYOUT) -> None:
     """Have the service run another build in the install folder; nothing else of it changes."""
     _guard()
-    if layout.installed(command_line) is None:
+    program = layout.installed(command_line)
+    if program is None:
         msg = f"{command_line} is not Prohori's program in {layout.install_dir}"
+        raise InstallError(msg)
+    if not program.is_file():
+        msg = f"{program} is not there, so the service is not pointed to it"
         raise InstallError(msg)
     keep = win32service.SERVICE_NO_CHANGE
     with _service(win32service.SERVICE_CHANGE_CONFIG) as service:
@@ -264,13 +275,16 @@ def point(command_line: str, layout: Layout = DEFAULT_LAYOUT) -> None:
 
 
 def clear(keep: str, layout: Layout = DEFAULT_LAYOUT) -> None:
-    """Delete every build in the install folder but the one ``keep`` runs."""
+    """Delete every build in the install folder but the one ``keep`` runs, and never the one the
+    service runs."""
     _guard()
     used = layout.installed(keep)
     if used is None:
         return
+    in_use = layout.installed(query().command_line)
+    kept = [used.parent, *([in_use.parent] if in_use is not None else [])]
     for folder in layout.install_dir.iterdir():
-        if not same_path(folder, used.parent):
+        if not any(same_path(folder, other) for other in kept):
             _remove_later(folder)
 
 
@@ -398,8 +412,48 @@ def uninstall(layout: Layout = DEFAULT_LAYOUT, *, keep_data: bool = True) -> Non
         _remove_later(layout.data_dir)
 
 
+#: One name for the whole PC, and who may use it: administrators and Windows itself.
+LOCK_NAME = "Global\\Prohori-service-setup"
+LOCK_SDDL = "O:BAG:BAD:P(A;;GA;;;BA)(A;;GA;;;SY)"
+
+
+@contextlib.contextmanager
+def alone(name: str = LOCK_NAME, sddl: str = LOCK_SDDL) -> Iterator[None]:
+    """Held while the service is installed, updated or removed. Two at once would delete each
+    other's build (ADR-0212).
+
+    Raises:
+        BusyError: if somebody else holds it.
+    """
+    attributes = pywintypes.SECURITY_ATTRIBUTES()
+    attributes.SECURITY_DESCRIPTOR = (
+        win32security.ConvertStringSecurityDescriptorToSecurityDescriptor(
+            sddl, win32security.SDDL_REVISION_1
+        )
+    )
+    try:
+        lock = win32event.CreateMutex(attributes, False, name)
+    except pywintypes.error:
+        # Any program may take the name first. It must not be able to forbid an update that way;
+        # without the lock it is as it was before there was one.
+        yield
+        return
+    try:
+        if win32event.WaitForSingleObject(int(lock), 0) == win32event.WAIT_TIMEOUT:
+            raise BusyError
+        try:
+            yield
+        finally:
+            win32event.ReleaseMutex(int(lock))
+    finally:
+        lock.Close()
+
+
 class SystemControl(CommonControl):
     """The real :class:`~prohori.endpoint.service.admin.Control`: this PC, as an administrator."""
+
+    def alone(self) -> contextlib.AbstractContextManager[None]:
+        return alone()
 
     def __init__(self, layout: Layout = DEFAULT_LAYOUT) -> None:
         self.layout = layout

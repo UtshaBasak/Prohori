@@ -4,7 +4,9 @@
 {% import "parts.html.j2" as parts %}
 {% block title %}Home{% endblock %}
 {% block content %}
-{% if state.watched and not state.things and not state.weak %}
+{% if state.watched and not state.things and state.unread %}
+<h1>This PC is watched. Its checkup could not be read</h1>
+{% elif state.watched and not state.things and not state.weak %}
 <h1>This PC is watched, and nothing needs you</h1>
 {% elif state.watched %}
 <h1>{{ state.things + state.weak }} {{ "thing needs" if state.things + state.weak == 1 else "things need" }} your attention</h1>
@@ -29,7 +31,7 @@
 {% if state.watched %}
 <ul class="cards">
 <li><a href="/pc"><strong>{{ state.waiting }}</strong><span>{{ "question waits" if state.waiting == 1 else "questions wait" }} for you</span></a></li>
-<li><a href="/pc/checkup"><strong>{{ state.weak }}</strong><span>{{ "protection of the PC needs" if state.weak == 1 else "protections of the PC need" }} attention</span></a></li>
+<li><a href="/pc/checkup"><strong>{{ "?" if state.unread else state.weak }}</strong><span>{{ "protection of the PC needs" if state.weak == 1 else "protections of the PC need" }} attention</span></a></li>
 <li><a href="/pc/actions"><strong>{{ state.in_effect }}</strong><span>{{ "action" if state.in_effect == 1 else "actions" }} of Prohori in effect</span></a></li>
 <li><a href="/pc/stories"><strong class="big">What happened</strong><span class="muted">{{ state.mode }}</span></a></li>
 </ul>

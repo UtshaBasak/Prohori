@@ -10,6 +10,7 @@ is never confused with the AI agents that Prohori guards (``prohori agents`` in 
 
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -107,6 +108,9 @@ def run_admin(executable: Path, args: list[str]) -> int:
     if sys.platform == "win32":
         from prohori.endpoint.service import elevate
 
+        if elevate.is_elevated() and args[1:2] == ["update"]:
+            # The new build judges itself: it knows which version has to answer.
+            return subprocess.run([str(executable), *args], check=False).returncode  # noqa: S603
         if elevate.is_elevated() and os.environ.get(ALWAYS_PROMPT) != "1":
             from prohori.endpoint.service import acl, installer
 
@@ -479,8 +483,12 @@ def update_command(
         "It is stopped for a moment. Windows will ask for administrator rights."
     )
     _confirm("Update the Prohori service?", yes)
+    paused = query_service().state == "stopped"
     args = admin.admin_arguments("update", source=source.resolve())
-    _admin(executable, args, "The Prohori service is updated.")
+    done = "The Prohori service is updated."
+    if paused:
+        done += " It is stopped, so the new version is tried when you start it."
+    _admin(executable, args, done)
 
 
 def _until_it_answers() -> None:

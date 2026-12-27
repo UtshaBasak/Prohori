@@ -35,5 +35,7 @@ You get a table of what was found in the summary of the run, and the reports as 
   comes by hash from its lock file.
 - **In a public repository everybody can read the artifact and the summary.** The titles of incidents are in the summary; keep
   `redact` on, and set `report-name` to nothing if the reports should not be there.
+- **Each use has a folder of its own for its reports.** If you use it twice in one job and keep both artifacts, give them different names with `report-name`.
+- **A log that cannot be read** is named in the summary, the other logs are checked all the same, and the job fails.
 - A log cannot give GitHub orders: nothing of it is printed.
 - Prohori is free for personal and other noncommercial use ([licence](../LICENSE)).

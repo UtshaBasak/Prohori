@@ -228,7 +228,14 @@ class Acts:
         if not self._one.acquire(blocking=False):
             raise ActError("Another question of the system is still open. Answer that one first.")
         try:
-            code = self.run_admin(self._program(planned), self._words(planned))
+            try:
+                program = self._program(planned)
+            except typer.Exit:
+                raise ActError(
+                    "The service on this PC is not there, or does not run Prohori's own program, "
+                    "so nothing was started. `prohori service status` says more."
+                ) from None
+            code = self.run_admin(program, self._words(planned))
         except typer.Exit:
             msg = (
                 "This needs an administrator, and the app cannot ask for one here. In a terminal: "

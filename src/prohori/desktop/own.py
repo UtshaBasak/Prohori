@@ -21,7 +21,6 @@ from prohori.endpoint.guard.staging import Staging, StagingError, Store
 from prohori.reports import clean
 
 RESTORE, FIX, UNFIX, ROLLBACK = "restore", "agent-fix", "agent-unfix", "rollback"
-MAX_LINES = 30
 
 
 def _snapshots() -> SnapshotStore:
@@ -115,7 +114,7 @@ class Own:
             risk,
             "Put them back",
             "/files",
-            lines=_short(lines),
+            lines=tuple(lines),
             admin=False,
         )
 
@@ -135,7 +134,7 @@ class Own:
             clean(risk),
             "Change it",
             "/agents",
-            lines=_short([clean(x) for x in plan.lines]),
+            lines=tuple([clean(x) for x in plan.lines]),
             admin=False,
         )
 
@@ -175,7 +174,7 @@ class Own:
             risk,
             "Take it back",
             "/agents",
-            lines=_short([clean(x, 300) for x in lines]),
+            lines=tuple([clean(x, 300) for x in lines]),
             admin=False,
         )
 
@@ -212,9 +211,3 @@ class Own:
         left = [i for i in staging.items if i.state == "staged"]
         if left:
             raise ActError(f"{len(left)} could not be put back: {clean(left[0].error, 200)}.")
-
-
-def _short(lines: list[str]) -> tuple[str, ...]:
-    if len(lines) <= MAX_LINES:
-        return tuple(lines)
-    return (*lines[:MAX_LINES], f"and {len(lines) - MAX_LINES} more")

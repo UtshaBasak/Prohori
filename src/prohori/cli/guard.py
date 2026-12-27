@@ -65,6 +65,7 @@ from prohori.endpoint.guard.snapshot import Limits, SnapshotError, SnapshotStore
 from prohori.endpoint.guard.staging import Staging, StagingError, Store
 from prohori.endpoint.guard.state import BreakerBusyError, BreakerResetError
 from prohori.endpoint.guard.touches import Touch, TouchKind
+from prohori.ownprogram import own_interpreter
 from prohori.parsers import sanitize
 
 guard_app = typer.Typer(
@@ -292,16 +293,16 @@ def hook_config_cmd(
     error. The command uses this Python, so Prohori must stay installed there.
     """
     if agent.lower() == "claude":
-        typer.echo(json.dumps(hook_settings(sys.executable), indent=2))
+        typer.echo(json.dumps(hook_settings(own_interpreter()), indent=2))
         return
     which = adapters.agent_named(agent)
     if which is None:
         raise typer.BadParameter("use claude, cursor, gemini, codex or cline", param_hint="--agent")
     windows = sys.platform == "win32"
     if which is adapters.Agent.CLINE:
-        typer.echo(adapters.cline_script(sys.executable, windows), nl=False)
+        typer.echo(adapters.cline_script(own_interpreter(), windows), nl=False)
     else:
-        command = adapters.hook_command(sys.executable, which, windows)
+        command = adapters.hook_command(own_interpreter(), which, windows)
         build = {
             adapters.Agent.CURSOR: adapters.cursor_settings,
             adapters.Agent.GEMINI: adapters.gemini_settings,

@@ -97,6 +97,17 @@ def test_deleted_files_come_back(browser: Browser, tmp_path: Path) -> None:
     assert "Nothing is kept" in fine(browser, "/files")
 
 
+def test_a_long_list_is_shown_to_its_end(browser: Browser, tmp_path: Path) -> None:
+    names = [tmp_path / f"note {n}.txt" for n in range(34)]
+    for file in names:
+        file.write_text("mine", encoding="utf-8")
+    Store().stage([str(f) for f in names], recursive=False)
+    link = re.findall(r'href="(/act\?[^"]+)"', fine(browser, "/files"))[0].replace("&amp;", "&")
+    text = fine(browser, link)
+    assert "And 4 more" in text
+    assert all(f"note {n}.txt" in text for n in range(34))
+
+
 def test_a_file_that_is_there_again_is_not_replaced(browser: Browser, tmp_path: Path) -> None:
     file = tmp_path / "a.txt"
     file.write_text("old", encoding="utf-8")

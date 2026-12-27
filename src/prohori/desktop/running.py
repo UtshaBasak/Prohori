@@ -2,12 +2,15 @@
 # Copyright (c) 2026 Utsha Basak
 """Running a tool of :mod:`.tools`: Prohori's own program, a list of words, in the background."""
 
+import contextlib
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -16,11 +19,21 @@ from pathlib import Path
 from prohori.desktop.checks import safe_name
 from prohori.desktop.plans import ActError
 from prohori.desktop.tools import Field, Kind, Tool
+from prohori.ownprogram import own_interpreter
 from prohori.parsers import sanitize
 
 MAX_TEXT = 200_000
 MAX_VALUE = 4000
 MAX_MESSAGE = 200_000
+#: Folders and files of ours in the temporary folder that a crash may have left.
+LEFTOVERS = ("prohori-tool-*", "prohori-upload-*")
+#: Older than any tool may run, so nobody uses them any more.
+LEFT_SECONDS = 6 * 3600
+#: How long the tools may take to end when the app is closed.
+END_SECONDS = 5.0
+_NOT_IN_NAMES = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')
+_DEVICES = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
+MAX_NAME = 120
 FOUND = 3  # what a command ends with when something needs a closer look
 
 
@@ -36,7 +49,8 @@ class Given:
 @dataclass
 class Job:
     running: bool = True
-    code: int = 0
+    #: How the command ended; until it has, nothing that could be taken for success.
+    code: int = -1
     text: str = ""
     problem: str = ""
 
@@ -52,9 +66,33 @@ class Job:
 def own_program() -> list[str]:
     """The way to start ``prohori`` from here."""
     if getattr(sys, "frozen", False):
-        name = "prohori.exe" if sys.platform == "win32" else "prohori"
-        return [str(Path(sys.executable).parent / name)]
+        return [own_interpreter()]
     return [sys.executable, "-P", "-m", "prohori"]
+
+
+def file_name(name: str) -> str:
+    """The name of a file somebody hands over, as it is: the name is judged as well, its letters,
+    its end and tricks in it. Only what cannot be a name on this disk is changed, and a long one
+    loses its middle, not its end."""
+    last = _NOT_IN_NAMES.sub("-", name.replace("\\", "/").rsplit("/", 1)[-1]).rstrip(" .")
+    if len(last) > MAX_NAME:
+        last = f"{last[: MAX_NAME // 2]}{last[-MAX_NAME // 2 :]}"
+    return f"_{last}" if not last or _DEVICES.match(last) else last
+
+
+def sweep(older_than: float = LEFT_SECONDS) -> None:
+    """Take away what an app that crashed left behind; it may be a copy of somebody's passwords."""
+    for pattern in LEFTOVERS:
+        for left in Path(tempfile.gettempdir()).glob(pattern):
+            with contextlib.suppress(OSError):
+                if time.time() - left.lstat().st_mtime < older_than:
+                    continue
+                shutil.rmtree(left) if left.is_dir() and not left.is_symlink() else left.unlink()
+
+
+#: What runs now, to be ended with the app.
+_started: set[subprocess.Popen[bytes]] = set()
+_started_lock = threading.Lock()
 
 
 def start(words: Sequence[str], typed: str, folder: Path, seconds: int) -> tuple[int, str]:
@@ -68,20 +106,37 @@ def start(words: Sequence[str], typed: str, folder: Path, seconds: int) -> tuple
     }
     # Without a window of its own; the system's question for an administrator has one.
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    done = subprocess.run(  # noqa: S603 - our own program, a list of words, no shell
-        [*own_program(), *words],
-        input=typed,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        errors="replace",
-        cwd=folder,
-        env=environment,
-        timeout=seconds,
-        creationflags=flags,
-        check=False,
-    )
-    return done.returncode, done.stdout
+    # The answer goes to the disk, so that a long one does not fill the memory.
+    with tempfile.TemporaryFile() as answer:
+        program = subprocess.Popen(  # noqa: S603 - our own program, a list of words, no shell
+            [*own_program(), *words],
+            stdin=subprocess.PIPE,
+            stdout=answer,
+            stderr=subprocess.STDOUT,
+            cwd=folder,
+            env=environment,
+            creationflags=flags,
+        )
+        with _started_lock:
+            _started.add(program)
+        try:
+            program.communicate(typed.encode("utf-8"), timeout=seconds)
+        finally:
+            if program.poll() is None:
+                program.kill()
+                program.wait()
+            with _started_lock:
+                _started.discard(program)
+        answer.seek(0)
+        text = answer.read(4 * MAX_TEXT).decode("utf-8", "replace")
+    return program.returncode, text.replace("\r\n", "\n")
+
+
+def end_all() -> None:
+    with _started_lock:
+        for program in _started:
+            with contextlib.suppress(OSError):
+                program.kill()
 
 
 @dataclass
@@ -95,6 +150,16 @@ class Runner:
     now: Callable[[], datetime] = datetime.now
     jobs: dict[str, Job] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    _folders: set[Path] = field(default_factory=set)
+
+    def stop(self) -> None:
+        """The app is closed: end what runs, and leave no copy behind."""
+        end_all()
+        late = time.monotonic() + END_SECONDS
+        while self._folders and time.monotonic() < late:
+            time.sleep(0.05)
+        for folder in list(self._folders):
+            shutil.rmtree(folder, ignore_errors=True)
 
     def begin(self, tool: Tool, given: Given) -> None:
         """Start ``tool`` with what was filled in, unless it is running.
@@ -113,6 +178,7 @@ class Runner:
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
+        self._folders.add(folder)
         work = (tool, job, words, typed, folder)
         threading.Thread(target=self._go, args=work, name="prohori-tool", daemon=True).start()
 
@@ -124,11 +190,17 @@ class Runner:
             lines = [sanitize(line, keep_tabs=True) for line in text[:MAX_TEXT].splitlines()]
             job.text = "\n".join(lines).strip("\n")
         except subprocess.TimeoutExpired:
-            job.problem = "It took too long and was ended."
+            job.problem = (
+                "It took too long and was ended. If you had said yes to the system's question, "
+                "look whether it was done all the same."
+            )
         except OSError as error:
             job.problem = f"It could not be started: {error.strerror or error}."
+        except Exception as error:  # a fault of ours: it must not look like an answer
+            job.problem = f"Something went wrong in the app: {type(error).__name__}."
         finally:
             shutil.rmtree(folder, ignore_errors=True)
+            self._folders.discard(folder)
             job.running = False
 
     # ------------------------------------------------------------------ from fields to words
@@ -199,7 +271,7 @@ class Runner:
         if given.file is None or not given.file_name:
             raise ActError("Choose a file first.")
         # Its own name says what it is meant to be, and is judged as well.
-        place = folder / safe_name(given.file_name)
+        place = folder / file_name(given.file_name)
         shutil.move(given.file, place)
         return str(place)
 

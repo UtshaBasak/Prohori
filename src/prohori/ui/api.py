@@ -113,7 +113,7 @@ class Api:
         """The question a browser asks before the real one (a CORS preflight)."""
         origin = request.headers.get("origin", "")
         pairing = request.url.path.endswith("/pair")
-        posted = pairing or request.url.path.endswith("/link")
+        posted = pairing or request.url.path.endswith(("/link", "/leave"))
         try:
             known = pairing or any(b.origin == origin for b in self.tokens.connected())
         except TokenError:
@@ -176,6 +176,12 @@ class Api:
             JSONResponse({**answer, "serious": found.serious, "findings": findings}), origin
         )
 
+    def leave(self, request: Request) -> Response:
+        """The browser that asks ends its own connection."""
+        if not self.tokens.disconnect(_bearer(request)):
+            return _refused(400, "this token is not one of a browser")
+        return JSONResponse({"ended": True})
+
     async def pair(self, request: Request) -> Response:
         """A code for a token. The one address here that changes something: who may ask."""
         origin = request.headers.get("origin", "")
@@ -204,12 +210,14 @@ class Api:
         }
         asked = [Route(p, self._with_token(a), methods=["GET"]) for p, a in places.items()]
         before = [Route(p, self.before, methods=["OPTIONS"]) for p in places]
-        pair, link = "/api/v1/pair", "/api/v1/link"
+        pair, link, leave = "/api/v1/pair", "/api/v1/link", "/api/v1/leave"
         return [
             *asked,
             *before,
             Route(link, self.link, methods=["POST"]),
             Route(link, self.before, methods=["OPTIONS"]),
+            Route(leave, self._with_token(self.leave), methods=["POST"]),
+            Route(leave, self.before, methods=["OPTIONS"]),
             Route(pair, self.pair, methods=["POST"]),
             Route(pair, self.before, methods=["OPTIONS"]),
         ]

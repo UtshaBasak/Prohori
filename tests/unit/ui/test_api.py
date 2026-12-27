@@ -311,6 +311,22 @@ def test_a_browser_is_connected_by_a_code(let_in: LetIn, tokens: TokenFile, orig
     assert known.headers["access-control-allow-methods"] == "GET"
 
 
+def test_a_browser_ends_its_own_connection(let_in: LetIn, tokens: TokenFile) -> None:
+    browser = let_in(EmptySource())
+    first = pair(browser, code_on(browser)).json()["token"]
+    second = pair(browser, code_on(browser), FIREFOX).json()["token"]
+    path = "/api/v1/leave"
+    asked = browser.ask("OPTIONS", path, headers={"Origin": CHROME})
+    assert asked.headers["access-control-allow-methods"] == "POST"
+    assert browser.ask("POST", path, headers=bearer(first, FIREFOX)).status_code == 401
+    assert browser.ask("POST", path, headers=bearer(first, CHROME)).json() == {"ended": True}
+    assert not tokens.admits(first, CHROME)
+    assert tokens.admits(second, FIREFOX)
+    assert len(tokens.connected()) == 1
+    # the user's own token ends in the terminal only
+    assert browser.ask("POST", path, headers=bearer(tokens.token())).status_code == 400
+
+
 def test_a_program_is_connected_too(let_in: LetIn) -> None:
     browser = let_in(EmptySource())
     answer = pair(browser, code_on(browser), origin="")

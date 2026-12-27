@@ -858,7 +858,7 @@ which is why you check where it came from first; `update` does the same with the
 command yourself.
 
 **Updating.** Update the command line, then run `prohori service update --from FOLDER` with the unpacked new build; the desktop app has the button **Update protection** for it. The new build is copied
-beside the old one, the service is stopped for a moment, and the old build is deleted only when the new one answers; otherwise the old one is put back. A paused service stays paused, so there the new build is not tried. The policy, the audit log, the quarantine and
+beside the old one, the service is stopped for a moment, and the old build is deleted only when the new one answers; otherwise the old one is put back. A paused service stays paused, so there the new build is not tried. If the power fails in that minute, Windows starts the new build; the old one still lies beside it, and running the update again puts things in order. The policy, the audit log, the quarantine and
 everything in effect are kept. Run `prohori service sysmon --install` again if the changelog names a new configuration.
 
 **Stopping and removing.**
@@ -3039,6 +3039,8 @@ playbooks:
   with a stolen signature, or inside a program of Windows, is missed.
 - **A connection that stays open has no rhythm,** and only answered connections are seen.
 - **The list of pools is short and will age.** The lists of `prohori intel` are longer, but only as fresh as your last update.
+- **The numbers above** (nine visits, 20 names, 200 connections) were tried with programs made for it on GitHub's machines, never on PCs people work with. Expect to correct one for a program of yours.
+- **Lists kept in a folder of your own choice** (`--dir` of `prohori intel`) are not found by the service.
 
 ## Limits for programs
 

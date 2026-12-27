@@ -6,7 +6,7 @@ import { say, type Key } from '../../shared/messages.ts';
 import { tell } from '../../shared/verdict.ts';
 import { button, byId, fill, GUIDE, keep, make, t, type Text } from './page.ts';
 import { Prohori, TroubleError } from './prohori.ts';
-import { type Thing, thingOf } from './thing.ts';
+import { saysAnother, type Thing, thingOf } from './thing.ts';
 
 const prohori = new Prohori(keep);
 const answer = byId('answer');
@@ -24,13 +24,14 @@ function show(sign: keyof typeof SIGNS, title: string, about: string, why: strin
   answer.replaceChildren(head, make('p', about, 'about'), ...list, make('h3', say('label.todo')), make('p', todo));
 }
 
-async function address(value: string): Promise<void> {
+async function address(value: string, turn: number): Promise<void> {
   const [report, { online }, known] = await Promise.all([
     prohori.address(value),
     prohori.online(),
     // Without incidents the verdict is still worth something.
     prohori.incidents(value).catch(() => ({ total: 0, incidents: [] })),
   ]);
+  if (turn !== last) return; // something else was asked meanwhile
   const told = tell(report, online);
   show(told.verdict, told.title, say('label.address', { address: told.address }), told.why, told.todo);
   const worst = known.incidents[0];
@@ -45,11 +46,14 @@ async function address(value: string): Promise<void> {
   );
 }
 
-async function link(value: string): Promise<void> {
+async function link(value: string, turn: number, marked: string): Promise<void> {
   const found = await prohori.link(value);
+  if (turn !== last) return;
+  const said = saysAnother(marked, found.host, found.site);
   const bad = found.findings.some((f) => f.level === 'critical' || f.level === 'high');
-  const kind = bad ? 'bad' : found.serious ? 'odd' : 'fine';
+  const kind = bad ? 'bad' : found.serious || said ? 'odd' : 'fine';
   const why = found.host ? [t('link.goes', { host: found.host })] : [];
+  if (said) why.push(t('link.differs', { said, host: found.host }));
   why.push(...found.findings.map((f) => `${f.reason.charAt(0).toUpperCase()}${f.reason.slice(1)}.`));
   if (kind === 'fine') why.push(t('link.fine.why'));
   show(kind, t(`link.${kind}`), value.length > 200 ? `${value.slice(0, 199)}…` : value, why, t(`todo.link.${kind}` as Text));
@@ -69,7 +73,7 @@ function trouble(error: unknown, again: () => unknown): void {
   answer.replaceChildren(...said, button(t('again'), again), make('span', ' '), help);
 }
 
-async function check(text: string): Promise<void> {
+async function check(text: string, marked = ''): Promise<void> {
   const turn = ++last;
   const thing: Thing | undefined = thingOf(text);
   if (!thing) {
@@ -78,9 +82,9 @@ async function check(text: string): Promise<void> {
   }
   answer.replaceChildren(make('p', t('asking')));
   try {
-    await (thing.kind === 'address' ? address(thing.value) : link(thing.value));
+    await (thing.kind === 'address' ? address(thing.value, turn) : link(thing.value, turn, marked));
   } catch (error) {
-    if (turn === last) trouble(error, () => check(text));
+    if (turn === last) trouble(error, () => check(text, marked));
   }
 }
 
@@ -89,11 +93,11 @@ byId('form').addEventListener('submit', (event) => {
   event.preventDefault();
   void check(field.value);
 });
-const { asked } = await chrome.storage.session.get('asked');
+const { asked, marked } = await chrome.storage.session.get(['asked', 'marked']);
 if (typeof asked === 'string' && asked) {
-  await chrome.storage.session.remove('asked');
+  await chrome.storage.session.remove(['asked', 'marked']);
   field.value = asked.slice(0, 16_000);
-  await check(asked);
+  await check(asked, typeof marked === 'string' ? marked : '');
 } else {
   field.focus();
 }

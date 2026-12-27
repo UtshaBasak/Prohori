@@ -97,6 +97,22 @@ def test_what_goes_wrong_is_one_kind_of_error(tmp_path: Path) -> None:
             act()
 
 
+def test_a_log_that_cannot_be_opened(monkeypatch: pytest.MonkeyPatch) -> None:
+    from prohori import library
+
+    def refuse(*_: object, **__: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(library, "run_incidents", refuse)
+    with pytest.raises(prohori.ProhoriError, match=r"cannot read .*Permission denied"):
+        prohori.check_log(LOG)
+
+
+def test_a_layout_of_ones_own_is_for_the_command_line() -> None:
+    with pytest.raises(prohori.ProhoriError, match="prohori triage LOG --mapping"):
+        prohori.check_log(LOG, parser="generic_json")
+
+
 def test_a_redacted_report_names_nobody() -> None:
     incident = prohori.check_log(LOG).incidents[0]
     assert b"u-2001" in prohori.make_report(incident, "md")

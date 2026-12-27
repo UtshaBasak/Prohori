@@ -28,6 +28,7 @@ from prohori.endpoint.mcp import config
 from prohori.endpoint.mcp.pins import Server, tool_hash
 from prohori.endpoint.mcp.seal import CHANGED, Print, SealedPins, print_of, server_key
 from prohori.endpoint.service import admin
+from prohori.ownprogram import own_interpreter
 from prohori.parsers import sanitize
 
 mcp_app = typer.Typer(
@@ -60,7 +61,7 @@ def wrap_cmd(
         typer.echo(f"error: {sanitize(str(file))} is not a file", err=True)
         raise typer.Exit(ExitCode.USAGE)
     try:
-        changes, backup = config.wrap_file(file, sys.executable, write=write, undo=undo)
+        changes, backup = config.wrap_file(file, own_interpreter(), write=write, undo=undo)
     except (ValueError, OSError) as error:
         typer.echo(f"error: {sanitize(str(error))}", err=True)
         raise typer.Exit(ExitCode.USAGE) from None

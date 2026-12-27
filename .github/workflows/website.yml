@@ -40,6 +40,8 @@ jobs:
     name: Build and look at it
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      out: ${{ steps.release.outputs.out }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +72,18 @@ jobs:
         with:
           args: --no-progress --max-concurrency 8 --accept 200..=299,403,429 --exclude '^https://utshabasak\.github\.io/Prohori/' --exclude '^http://127\.0\.0\.1' --exclude-path 404.html --exclude-path build/website/site/search build/website/site
           fail: true
+      # The pages say "Works today" for what a version brings. Between the merge of a release and the
+      # release itself there is nothing to download yet, so nothing is published then; after the
+      # release this workflow is started by hand (docs/RELEASING.md).
+      - name: Is this version out
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(PYTHONPATH=src uv run --no-sync python -c "from prohori.version import __version__; print(__version__)")
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then out=yes; else out=no; fi
+          echo "version $version is out: $out"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'schedule'
         with:
@@ -78,7 +92,7 @@ jobs:
   publish:
     name: Publish
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' && github.event.repository.has_pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' && github.event.repository.has_pages && needs.build.outputs.out == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

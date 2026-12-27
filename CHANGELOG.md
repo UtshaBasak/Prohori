@@ -50,11 +50,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Found by the review before 2.0.0** (ADR-0212), all in parts that were in no release yet: the app wrote itself into the hook of an AI agent, which then was refused every call; it judged files by a changed name, so that a script with a Bangla or a long name passed; the
+  browser extension checked the text of a link and not where it leads; "Undo everything" missed old actions behind 200 newer ones; a closed app left copies of what it was checking; two updates of the service at once could delete each other's files; and a removal
+  without questions left the service running.
+- **The GitHub Action** keeps the reports of each use apart, and one log it cannot read no longer hides what the others hold.
 - **A new program that got the number of one that had ended was taken for the old one.** Windows gives such numbers out again within seconds, and the library that lists programs did not look. So a new program could be missed, and one of an
   AI agent's programs could run on when the others were frozen.
 - **Prohori waits when Windows holds a file for a moment.** Saving settings, taking back a fix, renewing false documents and storing lists could fail with "Access is denied" while a scanner looked at the file.
 - **A false name in front of another site was missed when a letter was exchanged, too.** `paypa1.com.secure-login.example` (the digit 1 for the letter l) was only called "not encrypted". Now it is reported high, as
-  `paypal.com.secure-login.example` was: by `prohori url check`, `url message`, `mail check`, the guard for AI agents, the app and the browser extension.
+  `paypal.com.secure-login.example` was: by `prohori url check`, `url message`, `mail check`, the guard for AI agents, the app and the browser extension. The same goes for a disguised name anywhere else, such as `paypa1-login.example`, and for a
+  whole known site in front of a name that is known, too.
 
 ## [1.12.0] - 2026-12-26
 

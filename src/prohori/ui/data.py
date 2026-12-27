@@ -135,6 +135,8 @@ class _Read:
     stamp: tuple[int, int]
     incidents: tuple[Incident, ...]
     left_out: int
+    #: Why nothing of the file could be read.
+    problem: str = ""
 
 
 def _read_file(path: Path, stamp: tuple[int, int]) -> _Read:
@@ -190,7 +192,9 @@ class FolderSource:
         if not self.path.exists():  # the app before its first check
             return []
         try:
-            inner = sorted(p for p in self.path.iterdir() if p.is_dir())[:MAX_FOLDERS]
+            # The app names them by their date: the newest are the ones somebody looks for.
+            inner = sorted((p for p in self.path.iterdir() if p.is_dir()), reverse=True)
+            inner = inner[:MAX_FOLDERS]
         except OSError as error:
             msg = f"the folder {self.name} cannot be read: {error.strerror or error}"
             raise SourceError(msg) from None
@@ -207,11 +211,16 @@ class FolderSource:
                     continue
                 stamp = (info.st_mtime_ns, info.st_size)
                 before = self._seen.get(path)
-                now[path] = (
-                    before
-                    if before is not None and before.stamp == stamp
-                    else _read_file(path, stamp)
-                )
+                if before is not None and before.stamp == stamp:
+                    now[path] = before
+                    continue
+                try:
+                    now[path] = _read_file(path, stamp)
+                except SourceError as error:
+                    if path == self.path:
+                        raise
+                    # One bad file does not hide the others.
+                    now[path] = _Read(stamp, (), 1, str(error))
             self._seen = now
         found: dict[str, Incident] = {}
         for read in now.values():
@@ -222,6 +231,10 @@ class FolderSource:
     def left_out(self) -> int:
         with self._lock:
             return sum(read.left_out for read in self._seen.values())
+
+    def problems(self) -> list[str]:
+        with self._lock:
+            return [read.problem for read in self._seen.values() if read.problem]
 
     def overview(self, latest: int) -> Overview:
         every = self._all()
@@ -495,6 +508,8 @@ def open_source(path: Path) -> Source:
             f"no {INCIDENTS_FILE} in {path}; `prohori triage LOG -o FOLDER` makes one"
         )
     if not folder._all() and folder.left_out():
+        if folder.problems():
+            raise SourceError(folder.problems()[0])
         raise SourceError(f"nothing in {path} is an incident of Prohori")
     return folder
 
