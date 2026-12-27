@@ -274,7 +274,7 @@ take about a minute.
 | `incidents` | `prohori:local` | `... --stage incidents --idle-close 60` | 384 MB |
 | `sink` | `prohori:local` | `... --stage sink`, into PostgreSQL | 256 MB |
 | `warehouse-init` | PostgreSQL 17.12 (Alpine) | Runs once per `up`: schemas and Grafana's read-only role | 64 MB |
-| `grafana` | Grafana 13.4.0 | Provisioned dashboards ([DASHBOARD.md](DASHBOARD.md)) | 512 MB |
+| `grafana` | Grafana 13.4.1 | Provisioned dashboards ([DASHBOARD.md](DASHBOARD.md)) | 512 MB |
 | `airflow` (orchestration profile) | Airflow 3.3.2 with Prohori and dbt | Scheduled jobs ([ORCHESTRATION.md](ORCHESTRATION.md)) | 3 GB |
 
 The limits add up to about 3.9 GB, or 6.9 GB with `--orchestration`. Measured with `docker stats` on the development laptop:
