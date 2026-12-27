@@ -1085,7 +1085,7 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 
 | Document | Contents |
 | ---------- | ---------- |
-| [Website](https://utshabasak.github.io/Prohori/) | What Prohori is, a guide in everyday words, a recorded demo and these documents with a search |
+| [Website](https://utshabasak.github.io/Prohori/) | Every feature in everyday words, a guide, a recorded demo and these documents with a search |
 | [CLI reference](docs/CLI.md) | Every command, the shared options, formats and exit codes |
 | [Architecture](docs/ARCHITECTURE.md) | Components, data flow and run modes |
 | [Event schema](docs/SCHEMA.md) | Event, Alert and Incident fields |
