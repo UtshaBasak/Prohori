@@ -169,6 +169,7 @@ Checked on **2026-11-02** from each installed package's own metadata (the versio
 | anyio, h11, click (their dependencies) | `ui` extra | MIT, MIT, BSD 3-Clause (checked 2026-12-26) |
 | pywebview | `app` extra | BSD 3-Clause (checked 2026-12-26) |
 | bottle, proxy-tools; pythonnet, clr-loader (Windows); pyobjc (macOS) (its dependencies) | `app` extra | MIT (checked 2026-12-26) |
+| MkDocs, Material for MkDocs and its icons | the website, only to build it; its scripts and styles are on the site | BSD 2-Clause, MIT; icons Apache 2.0, CC BY 4.0, CC0 (checked 2026-12-26) |
 | PySide6 (Essentials, Addons) with Qt and Qt WebEngine (Chromium); shiboken6; QtPy | `app` extra, Linux only | LGPL 3.0 (Qt, PySide6), BSD and others (Chromium), MIT (QtPy) (checked 2026-12-26) |
 | types-pywin32 | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
 | types-psutil | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |

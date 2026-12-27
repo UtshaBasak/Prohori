@@ -1,5 +1,9 @@
 name: GitGuardian scan
-on: [push, pull_request]
+# Every pull request and main; not each push to a branch as well, which scanned the same commits twice.
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:

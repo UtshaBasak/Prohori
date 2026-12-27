@@ -17,9 +17,9 @@ updates:
       github-actions:
         patterns: ["*"]
 
-  # The extensions for editors and browsers.
+  # The extensions for editors and browsers, and the tests of the website.
   - package-ecosystem: npm
-    directories: [/extensions/vscode, /extensions/browser]
+    directories: [/extensions/vscode, /extensions/browser, /website/test]
     schedule:
       interval: weekly
     ignore:

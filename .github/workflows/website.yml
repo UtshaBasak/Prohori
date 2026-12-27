@@ -1,0 +1,86 @@
+name: Website
+
+# Builds the website from the documents and a recording of the demo, looks at it in a browser, and
+# publishes it from main once GitHub Pages is switched on (Settings > Pages > Source: GitHub Actions).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "docs/**"
+      - "website/**"
+      - "src/prohori/cli/demo.py"
+      - "src/prohori/reports/**"
+      - "src/prohori/ui/glossary.py"
+      - "scripts/build_site.py"
+      - "uv.lock"
+      - ".github/workflows/website.yml"
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  build:
+    name: Build and look at it
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: uv sync --group site --no-build --no-install-project
+      - name: Build
+        env:
+          PYTHONPATH: src
+        run: uv run --no-sync python scripts/build_site.py
+      - name: In a real browser
+        working-directory: website/test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run browser
+          npm test
+      # Pages of others move; that must not hold up unrelated work, so only once a week.
+      - name: Links to elsewhere
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --no-progress --max-concurrency 8 --accept 200..=299,403,429 --exclude-path build/website/site/search build/website/site
+          fail: true
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name != 'schedule'
+        with:
+          path: build/website/site
+
+  publish:
+    name: Publish
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' && github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write # proves to Pages where the site comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

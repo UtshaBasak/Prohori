@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+   Copyright (c) 2026 Utsha Basak */
+:root, [data-md-color-scheme] {
+  --md-primary-fg-color: #0b4fae;
+  --md-primary-fg-color--dark: #083b82;
+  --md-primary-bg-color: #fff;
+  --md-accent-fg-color: #0b4fae;
+  --md-typeset-a-color: #0b4fae;
+}
+[data-md-color-scheme="slate"] { --md-accent-fg-color: #a8c7fa; --md-typeset-a-color: #a8c7fa; }
+[data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary) { color: #a8c7fa; border-color: #a8c7fa; }
+.md-typeset .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; padding: 0; margin: 1.5rem 0; }
+.md-typeset .ways > div { border: 1px solid var(--md-default-fg-color--lighter); border-radius: .4rem; padding: .25rem 1rem 1rem; }
+.md-typeset a, .md-footer a { text-underline-offset: .15em; }
+.md-typeset p a:not(.md-button), .md-typeset li a, .md-typeset td a { text-decoration: underline; }
+.report { width: 100%; height: 36rem; border: 1px solid var(--md-default-fg-color--light); border-radius: .4rem; background: #fff; }
+.md-typeset .terminal { overflow-x: auto; }
+.md-typeset .terminal img { min-width: 40rem; }
+#explore label { font-weight: 700; margin-right: .5rem; }
+#explore select { font: inherit; padding: .4rem; color: inherit; background: var(--md-default-bg-color); border: 1px solid var(--md-default-fg-color--light); border-radius: .3rem; max-width: 100%; }
+#explore meter { width: 8rem; }
