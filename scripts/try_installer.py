@@ -8,6 +8,7 @@ It changes the computer it runs on, so it runs on GitHub's throw-away machines o
 """
 
 import argparse
+import contextlib
 import importlib
 import json
 import os
@@ -23,20 +24,44 @@ from pathlib import Path
 from typing import Any
 
 
-def call(*words: str | Path, codes: tuple[int, ...] = (0,)) -> str:
-    try:
-        done = subprocess.run(  # noqa: S603 - the installer and the programs under test
-            [str(w) for w in words], capture_output=True, text=True, timeout=300, check=False
+def call(*words: str | Path, codes: tuple[int, ...] = (0,), seconds: float = 300) -> str:
+    """Run a program and return what it said. The words go into a file and not through a pipe: a
+    program that it started may keep a pipe open, and then the time limit of Python never ends."""
+    name = Path(str(words[0])).name
+    line = f"{name} {' '.join(str(w) for w in words[1:])}"
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        started = subprocess.Popen(  # noqa: S603 - the installer and the programs under test
+            [str(w) for w in words], stdin=subprocess.DEVNULL, stdout=out, stderr=err
         )
-    except subprocess.TimeoutExpired as late:
-        said: list[Any] = [late.stdout, late.stderr]
-        parts = [p.decode("utf-8", "replace") if isinstance(p, bytes) else p or "" for p in said]
-        raise SystemExit(
-            f"{words[0]} did not end in five minutes: {' '.join(parts)[-3000:]}"
-        ) from None
-    print(f"[{done.returncode}] {Path(str(words[0])).name} {' '.join(str(w) for w in words[1:])}")
-    if done.returncode not in codes:
-        raise SystemExit(f"it ended with {done.returncode}: {(done.stdout + done.stderr)[-1500:]}")
+        late = False
+        try:
+            code = started.wait(seconds)
+        except subprocess.TimeoutExpired:
+            late, code = True, -1
+            if sys.platform == "win32":
+                with contextlib.suppress(OSError, subprocess.SubprocessError):
+                    print(running(), flush=True)
+            started.kill()
+        texts = []
+        for file in (out, err):
+            file.seek(0)
+            texts.append(file.read().decode("utf-8", "replace").replace("\r\n", "\n"))
+    print(f"[{'late' if late else code}] {line}", flush=True)
+    if late:
+        raise SystemExit(f"{line} did not end in {seconds:g} seconds: {' '.join(texts)[-3000:]}")
+    if code not in codes:
+        raise SystemExit(f"it ended with {code}: {''.join(texts)[-1500:]}")
+    return texts[0]
+
+
+def running() -> str:
+    """Our programs that run right now, to see what something waits for."""
+    script = (
+        "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'prohori' } | "
+        "ForEach-Object { '{0} from {1}: {2}' -f $_.ProcessId, $_.ParentProcessId, $_.CommandLine }"
+    )
+    shell = ["powershell", "-NoProfile", "-Command", script]
+    done = subprocess.run(shell, capture_output=True, text=True, timeout=60, check=False)  # noqa: S603
     return done.stdout
 
 
