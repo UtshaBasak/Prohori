@@ -300,7 +300,7 @@ def _without_administrators() -> Any:
     return win32security.CreateRestrictedToken(
         token,
         win32security.DISABLE_MAX_PRIVILEGE,
-        ((_sid("S-1-5-32-544"), 0),),  # type: ignore[arg-type]  # (PySID, attributes)
+        ((_sid("S-1-5-32-544"), 0),),  # (PySID, attributes)
         (),
         (),
     )
