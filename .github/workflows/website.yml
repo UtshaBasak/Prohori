@@ -58,11 +58,12 @@ jobs:
           npm run browser
           npm test
       # Pages of others move; that must not hold up unrelated work, so only once a week.
+      # Our own pages are left out: the build checks them, and a new one is not online yet.
       - name: Links to elsewhere
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'schedule'
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
-          args: --no-progress --max-concurrency 8 --accept 200..=299,403,429 --exclude-path build/website/site/search build/website/site
+          args: --no-progress --max-concurrency 8 --accept 200..=299,403,429 --exclude '^https://utshabasak\.github\.io/Prohori/' --exclude-path build/website/site/search build/website/site
           fail: true
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'schedule'
