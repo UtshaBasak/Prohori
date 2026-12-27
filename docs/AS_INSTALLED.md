@@ -178,6 +178,7 @@ A dash means that the command was not tried there.
 What is not a command is tried in workflows of its own. Each row names what GitHub's machines did with the finished product: the installer that a user opens, a real VS Code, a real browser.
 
 <!-- products:start -->
+Not measured yet.
 <!-- products:end -->
 
 ## Ordinary work
