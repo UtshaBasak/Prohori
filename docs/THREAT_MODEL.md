@@ -209,10 +209,10 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 
 | Threat | Controls |
 | -------- | ---------- |
-| Another account of the PC reads your incidents | Every page needs a key, on this PC too. The browser gets it as a ticket that works once, since command lines can be seen by others; it becomes a cookie that ends with the program (`ui/access.py`) |
+| Another account of the PC reads your incidents | Every page needs a key, on this PC too. The browser gets it as a ticket that works once, since command lines can be seen by others; it becomes a cookie that ends with the program (`ui/access.py`). See also what is not covered below |
 | A website reads them through your browser | The cookie is `SameSite=Strict` and `HttpOnly`, no other origin is allowed, and a request under a name that is not this PC's is refused, which stops a website that points its own name at 127.0.0.1 |
 | A log entry becomes part of the page | Everything is cleaned and escaped; the policy allows no script at all, no frame, and no style or picture but Prohori's own |
-| The pages change something | Three addresses take something in: they make a code, a token for reading, and a learner's own answers in the labs. Every other answers reading only, the DuckDB file is opened read-only, and a test walks through them |
+| The pages change something | Four addresses take something in: they make a code, make and end a token for reading, and take a learner's own answers in the labs. Every other answers reading only, the DuckDB file is opened read-only, and a test walks through them |
 | The pages are a way to steer the service | They can send seven commands that only answer; everything else is refused before it is sent (`ui/pc.py`). Whoever is not the installed service is asked nothing |
 | Another computer sees what happens on this PC | Those pages answer requests from the PC itself only, also with `--host` |
 | A prepared DuckDB file reads other files | Access to files and extensions is switched off before it is opened (`ui/data.py`) |
@@ -224,7 +224,7 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | The token file is read | It is made for its owner only and holds hashes of the browsers' tokens; `--forget-browsers` ends all at once |
 | A lookup tells an outside service what you look at | Offline by default; with `--online` the rules of [outside services](#outside-services-boundary-3) hold |
 
-| A file handed to the desktop app | Read as any other log, with a limit in size; its name is reduced to plain letters before a folder is made of it (`desktop/checks.py`); it is taken from the app's own form only |
+| A file handed to the desktop app | Read as any other log, with a limit in size; its name is reduced to plain letters before a folder is made of it (`desktop/checks.py`), but a file that is to be judged keeps its own, since the name is judged as well; it is taken from the app's own form only |
 | Something makes the app act | A fixed list of things can be done and no other; each is looked up at the service first, comes from the app's own form after a page that explains it, and runs only behind the administrator prompt of the system, in the installed service's own program (`desktop/acts.py`). `prohori ui` cannot do any of it |
 | An AI agent uses the app to undo what holds it back | What the app does without an administrator can all be undone; deleting kept files for good and letting a paused agent go on are asked at a terminal only (`desktop/own.py`) |
 | Something changes between reading and pressing | The button carries a mark of what was read; if the plan is another one by then, nothing is done |
@@ -234,7 +234,12 @@ than tell. Hooks check what AI coding agents do before it runs. What the service
 | Somebody exchanges the service's files before **Turn on protection** or **Update protection** starts them as administrator | The installer for Windows puts the app into `C:\Program Files\Prohori App`, which only administrators may change; a test on GitHub's machine reads its rights. An unpacked archive and Scoop's folder can be changed by every program of the user; the app says so before it goes on (`desktop/guardian.py`). The downloaded installer itself can be exchanged before it is opened; its sum and signature of origin can be checked ([APP.md](APP.md#why-does-my-computer-warn-me)). Malware that runs as the user can also show a false question of its own |
 | The app asks for updates | Off until switched on; a fixed address, once a day, without anything about the user; the answer is only compared as numbers and never opened by itself (`desktop/updates.py`) |
 
-Not covered: with `--host` the pages go through the network unencrypted. A program that runs as you can read what you can read.
+Not covered:
+
+- **Another account on the same PC that lures your browser to a page of its own.** Browsers give a cookie of 127.0.0.1 to every port of it, so a server of that account could take the cookie of a browser that has Prohori's pages open. The app's own window
+  keeps its cookies to itself; this concerns `prohori ui`, and the app only where no window can be opened. On a PC you share, close them when you are done.
+- **Another account that takes port 8737 while Prohori does not run.** The browser extension would show its token to that program and believe its answers. **End the connection**, or `prohori ui --forget-browsers`, ends the token.
+- With `--host` the pages go through the network unencrypted. A program that runs as you can read what you can read.
 
 ## Residual risks
 

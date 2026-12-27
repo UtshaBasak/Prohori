@@ -16,7 +16,7 @@ come with that release; today it starts from a clone.
 5. Click **Turn on protection** if Prohori is to watch the PC, and say yes when Windows asks. It only tells you what it
    sees until you choose another level in the settings.
 
-To remove it: first, in Prohori, This PC, **Take it off this PC**. Then Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. Your
+To remove it: first, in Prohori, This PC, **Take it off this PC**. Then Settings, Apps, Installed apps, the three dots beside Prohori, **Uninstall**. A removal that asks nothing, such as `winget uninstall`, takes the protection off, too. Your
 settings and your progress in the labs stay in the folder `%LOCALAPPDATA%\prohori`, and your reports in **Prohori reports**; delete them if you do not want them any more.
 
 ### Mac

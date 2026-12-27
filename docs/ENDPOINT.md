@@ -858,7 +858,7 @@ which is why you check where it came from first; `update` does the same with the
 command yourself.
 
 **Updating.** Update the command line, then run `prohori service update --from FOLDER` with the unpacked new build; the desktop app has the button **Update protection** for it. The new build is copied
-beside the old one, the service is stopped for a moment, and the old build is deleted only when the new one answers; otherwise the old one is put back. A paused service stays paused, so there the new build is not tried. The policy, the audit log, the quarantine and
+beside the old one, the service is stopped for a moment, and the old build is deleted only when the new one answers; otherwise the old one is put back. A paused service stays paused, so there the new build is not tried. If the power fails in that minute, Windows starts the new build; the old one still lies beside it, and running the update again puts things in order. The policy, the audit log, the quarantine and
 everything in effect are kept. Run `prohori service sysmon --install` again if the changelog names a new configuration.
 
 **Stopping and removing.**
