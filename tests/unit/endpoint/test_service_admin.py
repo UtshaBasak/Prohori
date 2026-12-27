@@ -239,6 +239,7 @@ def test_every_code_has_a_message() -> None:
         "reset-limit",
         "reload-policy",
         "test-message",
+        "release-all",
         "policy-level",
         "startup-disable",
     }

@@ -27,6 +27,14 @@
 <p>Nothing.</p>
 {% endif %}
 <p>{{ in_effect }} {{ "action" if in_effect == 1 else "actions" }} of Prohori {{ "is" if in_effect == 1 else "are" }} in effect: <a href="/pc/actions">what Prohori did</a>.</p>
+{% if week %}
+<h2>The last seven days</h2>
+<ul class="week">
+{% for line in week %}
+<li>{{ parts.commands(line) }}</li>
+{% endfor %}
+</ul>
+{% endif %}
 {% if blind %}
 <h2>What Prohori cannot see</h2>
 <ul>

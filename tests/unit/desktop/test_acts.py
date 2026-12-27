@@ -55,6 +55,9 @@ class Prompt:
         if words[1] in COMMANDS:
             done = self.client.send(COMMANDS[words[1]], id=words[words.index("--id") + 1])
             return 0 if done.ok else int(admin.AdminExit.NOT_CONTAINED)
+        if words[1] == "release-all":
+            done = self.client.send("release_all")
+            return 0 if done.ok and all(r["ok"] for r in done.result) else 11
         if words[1] == "policy-level":
             done = self.client.send("policy_level", level=words[words.index("--level") + 1])
             # as the administrator's step reads it: a refusal is an answer with problems
@@ -285,7 +288,7 @@ def test_the_command_line_says_the_same(acts: Acts) -> None:
         f"prohori checkup fix {fix} --undo",
     ]
     assert Acts.command(acts.plan("level", "ask")) == "prohori policy init --level ask"
-    assert len(Act) == 6
+    assert len(Act) == 7
 
 
 def test_no_service_no_buttons(
