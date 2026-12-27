@@ -37,7 +37,8 @@ def reused() -> Iterator[int]:
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows gives numbers out again soon")
 def test_psutil_itself_names_the_program_that_ended(reused: int) -> None:
     """If this fails one day, psutil looks again, and live_processes is no longer needed."""
-    assert {p.pid: p.name() for p in psutil.process_iter()}[reused] == "long-gone.exe"
+    # Only this one is asked for its name: any other program may end while the list is read.
+    assert {p.pid: p for p in psutil.process_iter()}[reused].name() == "long-gone.exe"
 
 
 def test_the_list_names_the_program_that_runs(reused: int) -> None:
