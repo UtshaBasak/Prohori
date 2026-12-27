@@ -117,7 +117,7 @@ services:
     mem_limit: 128m
 
   postgres:
-    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
       POSTGRES_USER: prohori
       POSTGRES_PASSWORD: ${PROHORI_POSTGRES_PASSWORD:-prohori}
@@ -140,7 +140,7 @@ services:
     # Runs once per 'up' and exits, as the superuser: creates the application role and the
     # schemas it owns, and Grafana's and Airflow's roles. Idempotent, so it also upgrades a
     # database created by an earlier version of the stack (ownership moves to prohori_app).
-    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     user: postgres
     depends_on:
       postgres:
@@ -163,7 +163,7 @@ services:
     mem_limit: 64m
 
   grafana:
-    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     depends_on:
       warehouse-init:
         condition: service_completed_successfully
