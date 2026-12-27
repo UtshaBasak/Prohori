@@ -84,6 +84,8 @@ class AdminExit(IntEnum):
     NOT_CONTAINED = 11
     #: The new version did not work, so the one before runs again.
     NOT_UPDATED = 12
+    #: Another of these steps is going on.
+    BUSY = 13
     #: Not an exit code of ours: Windows' ERROR_CANCELLED, when the prompt was declined.
     DECLINED = 1223
 
@@ -124,6 +126,10 @@ MESSAGES = {
         "the new version did not start as it should, so the one before was put back; the Windows "
         "event log (Application, source Prohori) says why"
     ),
+    AdminExit.BUSY: (
+        "another window is installing, updating or removing the service right now; wait until it "
+        "is done, then look at `prohori service status`"
+    ),
     AdminExit.DECLINED: "the administrator prompt was declined; nothing changed",
 }
 
@@ -135,8 +141,16 @@ def message(code: int) -> str:
         return f"the administrator step ended with code {code}"
 
 
+class BusyError(Exception):
+    """Somebody else installs, updates or removes the service at this moment."""
+
+
 class Control(Protocol):
     """What the elevated step does to the machine."""
+
+    def alone(self) -> contextlib.AbstractContextManager[None]:
+        """Held while the service is installed, updated or removed; :class:`BusyError` if
+        somebody else holds it."""
 
     def query(self) -> ServiceState:
         """The service's state."""
@@ -150,8 +164,9 @@ class Control(Protocol):
     def point(self, command_line: str) -> None:
         """Have the service run this from its next start on."""
 
-    def answers(self) -> bool:
-        """Whether the running service answers and is of this program's own version."""
+    def answers(self, *, any_version: bool = False) -> bool:
+        """Whether the running service answers, and is of this program's own version or, with
+        ``any_version``, of whichever."""
 
     def halt(self) -> None:
         """Stop the service, by force if it does not listen."""
@@ -248,7 +263,9 @@ def update(control: Control, source: Path) -> Outcome:
         control.halt()
         if running:
             control.start()
-            control.answers()  # it needs a moment; whoever looks at once should find it watching
+            # It needs a moment, and nobody may be told that it is back when it is not.
+            if not control.answers(any_version=True):
+                return Outcome(AdminExit.FAILED, [why, "the build before does not answer either"])
         _clear(control, before.command_line)
         return Outcome(AdminExit.NOT_UPDATED, [why])
     _clear(control, new)
@@ -463,6 +480,15 @@ def _ignore(_text: str) -> None:
     return None
 
 
+def _whole(control: Control, args: argparse.Namespace) -> Outcome:
+    """What puts a build in place or takes it away; never two of these at once."""
+    if args.action == "install":
+        return install(control, args.source, args.user_sid, start=not args.no_start)
+    if args.action == "update":
+        return update(control, args.source)
+    return uninstall(control, remove_data=args.remove_data)
+
+
 def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _ignore) -> int:
     """The elevated step: perform one action and return its :class:`AdminExit` code.
 
@@ -474,10 +500,9 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
     except SystemExit:
         return AdminExit.USAGE
     try:
-        if args.action == "install":
-            outcome = install(control, args.source, args.user_sid, start=not args.no_start)
-        elif args.action == "update":
-            outcome = update(control, args.source)
+        if args.action in {"install", "update", "uninstall"}:
+            with control.alone():
+                outcome = _whole(control, args)
         elif args.action == "start":
             outcome = start(control)
         elif args.action == "stop":
@@ -501,8 +526,10 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
         elif args.action in SIMPLE:
             wanted = SIMPLE[args.action]
             outcome = _through_service(control, lambda: control.request(wanted))
-        else:
-            outcome = uninstall(control, remove_data=args.remove_data)
+        else:  # pragma: no cover - the parser knows no other
+            raise AssertionError(args.action)
+    except BusyError:
+        return AdminExit.BUSY
     except Exception:
         report(f"prohori-service.exe --admin {args.action} failed:\n{traceback.format_exc()}")
         return AdminExit.FAILED

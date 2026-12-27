@@ -43,13 +43,18 @@ class CommonControl(ABC):
     def machine(self) -> OperatingSystem:
         """This PC, for undoing without the service."""
 
-    def answers(self) -> bool:
+    def alone(self) -> contextlib.AbstractContextManager[None]:
+        """Only Windows has a prompt that somebody may answer twice."""
+        return contextlib.nullcontext()
+
+    def answers(self, *, any_version: bool = False) -> bool:
         deadline = time.monotonic() + ANSWER_SECONDS
         while time.monotonic() < deadline:
             with contextlib.suppress(Exception):  # not there yet, or not ready
                 answer = self.client().send("ping")
                 if answer.ok:
-                    return bool((answer.result or {}).get("version") == __version__)
+                    version = (answer.result or {}).get("version")
+                    return any_version or bool(version == __version__)
             time.sleep(0.5)
         return False
 
