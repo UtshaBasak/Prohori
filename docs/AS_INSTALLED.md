@@ -20,22 +20,22 @@ mail account for the messages, several PCs of a team, a day of package updates o
 ## Results
 
 <!-- installed:start -->
-Generated from `results/as_installed.json`, written by the workflow (version 1.12.0, 2026-12-25). Do not edit by hand.
+Generated from `results/as_installed.json`, written by the workflow (version 2.0.0, 2026-12-27). Do not edit by hand.
 
 | System | Installed | Tried | As expected | Needs an extra, and says so | Failed |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Windows | updated from 1.8.0 | 9 | 9 | 0 | 0 |
 | Windows | with a service | 49 | 49 | 0 | 0 |
-| Windows | with extras | 133 | 133 | 0 | 0 |
-| Windows | without extras | 133 | 87 | 46 | 0 |
-| Linux | Docker image | 135 | 133 | 2 | 0 |
+| Windows | with extras | 141 | 141 | 0 | 0 |
+| Windows | without extras | 141 | 93 | 48 | 0 |
+| Linux | Docker image | 143 | 139 | 4 | 0 |
 | Linux | updated from 1.8.0 | 9 | 9 | 0 | 0 |
 | Linux | with a service | 33 | 33 | 0 | 0 |
-| Linux | with extras | 135 | 135 | 0 | 0 |
-| Linux | without extras | 135 | 127 | 8 | 0 |
+| Linux | with extras | 143 | 143 | 0 | 0 |
+| Linux | without extras | 143 | 133 | 10 | 0 |
 | macOS | with a service | 28 | 28 | 0 | 0 |
-| macOS | with extras | 133 | 133 | 0 | 0 |
-| macOS | without extras | 133 | 125 | 8 | 0 |
+| macOS | with extras | 141 | 141 | 0 | 0 |
+| macOS | without extras | 141 | 131 | 10 | 0 |
 
 A dash means that the command was not tried there.
 
@@ -53,6 +53,12 @@ A dash means that the command was not tried there.
 | `score` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
 | `triage` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
 | `demo` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
+| `ui` | - | yes | needs an extra | needs an extra | - | yes | needs an extra | - | yes | needs an extra |
+| `learn list` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
+| `learn start` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
+| `learn hint` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
+| `learn answer` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
+| `learn reset` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
 | `notify` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
 | `scan` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
 | `rules list` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
@@ -96,6 +102,7 @@ A dash means that the command was not tried there.
 | `service stop` | yes | yes | needs an extra | yes | yes | yes | yes | yes | yes | yes |
 | `service look-now` | yes | yes | needs an extra | yes | yes | yes | yes | yes | yes | yes |
 | `service test-message` | yes | yes | needs an extra | yes | yes | yes | yes | yes | yes | yes |
+| `service update` | - | yes | yes | yes | - | yes | yes | - | yes | yes |
 | `service uninstall` | yes | yes | needs an extra | yes | yes | yes | yes | yes | yes | yes |
 | `service sysmon` | - | yes | needs an extra | yes | - | yes | yes | - | yes | yes |
 | `summary` | yes | yes | needs an extra | yes | yes | yes | yes | yes | yes | yes |
@@ -181,7 +188,25 @@ A dash means that the command was not tried there.
 What is not a command is tried in workflows of its own. Each row names what GitHub's machines did with the finished product: the installer that a user opens, a real VS Code, a real browser.
 
 <!-- products:start -->
-Not measured yet.
+Generated from `results/end_products.json`, written by `scripts/end_products.py` (version 2.0.0, 2026-12-27). Do not edit by hand.
+
+| What | Where | Tried, and it passed | Did not pass |
+| --- | --- | --- | --- |
+| The app | Windows | the window opens; every command; installed, protection turned on and updated, two broken updates taken back, removed; installed and removed with winget and Scoop | - |
+| The app | macOS (Apple) | the window opens; every command; disk image; installed and removed with Homebrew | - |
+| The app | macOS (Intel) | the window opens; every command; disk image; installed and removed with Homebrew | - |
+| The app | Linux | the window opens; every command; AppImage | - |
+| Browser extension | Chromium | connected with a code, addresses and links | - |
+| Browser extension | Firefox | connected with a code, an address, a link | - |
+| VS Code extension | Windows | a log checked and marked | - |
+| VS Code extension | Linux | a log checked and marked | - |
+| GitHub Action | Linux | stops at something serious, tells only when asked to | - |
+| GitHub Action | Windows | stops at something serious, tells only when asked to | - |
+| GitHub Action | macOS | stops at something serious, tells only when asked to | - |
+| Website | Chromium | every kind of page on a phone's width, light and dark; its links | - |
+| Python library, labs, pages in the browser | Windows | the guide's examples, all labs, every page | - |
+| Python library, labs, pages in the browser | Linux | the guide's examples, all labs, every page | - |
+| Python library, labs, pages in the browser | macOS | the guide's examples, all labs, every page | - |
 <!-- products:end -->
 
 ## Ordinary work
@@ -191,12 +216,13 @@ Generated from `results/ordinary_work.json`: builds with Git, Node.js, Python, .
 
 | Measured | Result |
 | --- | --- |
-| Time, rounds of work | 60.8 minutes, 27 |
-| Alerts, all of them false | PRH-RANSOM-003 (27), PRH-ADMIN-002 (18), PRH-PROC-003 (4), PRH-WIN-019 (3), PRH-SPY-006 (1), PRH-SELF-003 (1) |
+| Time, rounds of work | 61.8 minutes, 30 |
+| Events the rules looked at | 455,153 |
+| Alerts, all of them false | PRH-RANSOM-003 (30), PRH-PROC-003 (4), PRH-WIN-019 (3), PRH-SPY-006 (1), PRH-SELF-003 (1) |
 | Actions, each against an honest program | none |
 | Let go again by a stand-in for the person at the PC, after 20 s | 0 |
-| Memory of the service | 63.2 MB before, 108.6 MB afterwards |
-| Processor time of the service | 294 s, 8.1 % of one processor |
+| Memory of the service | 68.1 MB before, 106.9 MB afterwards |
+| Processor time of the service | 236 s, 6.4 % of one processor |
 <!-- work:end -->
 
 What the alerts were about: PRH-RANSOM-003 is the script of this test, which deletes its own pictures after each round; under `protect` Prohori asks about that and holds nothing. PRH-ADMIN-002 is work as an administrator at night,
