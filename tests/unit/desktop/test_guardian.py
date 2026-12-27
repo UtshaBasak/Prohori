@@ -207,3 +207,25 @@ def test_one_of_the_same_version_is_left_alone(browser: Browser, acts: Acts) -> 
 def test_only_a_known_older_version_counts() -> None:
     found = [Guardian.outdated(v) for v in ("0.9.9", __version__, "999.0.0", "", "odd")]
     assert found == [True, False, False, False, False]
+
+
+def test_files_that_anybody_may_change_are_warned_about(
+    old: Acts, build: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unpacked archive lies where every program of the user may write; the installer's folder
+    does not."""
+    words = "every program of yours may change"
+    assert words in old.plan("update", "pc").risk
+    old.guardian.query = lambda: NONE
+    assert words in old.plan("watch", "pc").risk
+    old.guardian.query = lambda: STOPPED
+    assert words not in old.plan("watch", "pc").risk  # what is installed already is started
+
+    def refuse(**_: object) -> None:
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr("prohori.desktop.guardian.tempfile.TemporaryFile", refuse)
+    old.guardian.query = lambda: RUNNING
+    assert words not in old.plan("update", "pc").risk
+    old.guardian.build = lambda: None
+    assert old.guardian.warning() == ""

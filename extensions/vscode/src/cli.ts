@@ -29,8 +29,8 @@ export function candidates({ platform, home, variables, chosen, trusted = [] }: 
   const folders = path.map((p) => p.replace(/^"|"$/g, '')).filter((p) => isAbsolute(p));
   folders.push(join(home, '.local', 'bin'));
   if (windows) {
-    const local = variables['LOCALAPPDATA'] ?? join(home, 'AppData', 'Local');
-    folders.push(join(local, 'Programs', 'Prohori'), join(home, 'scoop', 'shims'));
+    const programs = variables['ProgramFiles'] ?? variables['PROGRAMFILES'] ?? 'C:\\Program Files';
+    folders.push(join(programs, 'Prohori App'), join(home, 'scoop', 'shims'));
   }
   if (platform === 'darwin') {
     folders.push('/Applications/Prohori.app/Contents/MacOS', '/opt/homebrew/bin', '/usr/local/bin');

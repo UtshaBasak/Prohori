@@ -6,7 +6,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
-FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
+FROM python:3.13.18-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -20,7 +20,7 @@ RUN uv sync --frozen --no-dev --extra pipeline --no-build --no-install-project \
     && uv build --quiet --wheel --out-dir /tmp/wheel \
     && uv pip install --python /opt/prohori/bin/python --no-build --no-deps /tmp/wheel/*.whl
 
-FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.13.18-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 # The enrichment cache directory exists in the image so a volume mounted on it is owned by prohori.
 RUN useradd --create-home --uid 10001 prohori \
     && install -d -o prohori -g prohori /home/prohori/.cache/prohori

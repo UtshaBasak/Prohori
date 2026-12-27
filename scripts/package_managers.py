@@ -51,7 +51,8 @@ def winget(version: str, base: str, setup: str) -> dict[str, str]:
 
     installer = f"""\
 InstallerType: inno
-Scope: user
+Scope: machine
+ElevationRequirement: elevatesSelf
 UpgradeBehavior: install
 MinimumOSVersion: 10.0.17763.0
 ProductCode: '{PRODUCT}'

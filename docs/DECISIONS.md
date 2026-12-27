@@ -6855,7 +6855,11 @@ cask.
 Edge load the unpacked folder until Prohori is in Edge's free shop.
 
 **How it was tested.** The logic in Node; the whole in a real Chromium with the real `prohori ui`: first page, code, address with incidents, links, no Prohori. axe finds nothing on any of these pages, also in the dark and at 320 pixels.
-Firefox's own checker has no complaint. It was not run in a real Firefox.
+Firefox's own checker (`web-ext`) had no complaint on 2026-12-27. It was taken out the same day: it
+brings in `cheerio`, `domutils` and `css-what` in versions with published weaknesses, and it stops
+working with the repaired ones. `test/built/firefox.test.ts` looks for the same kinds of fault in
+the built extension, though for fewer of them; Mozilla runs its checker itself when the extension is
+handed in. It was not run in a real Firefox.
 
 ## ADR-0208: A website made from what is here already (step 103)
 
@@ -6891,3 +6895,21 @@ reader; the build gives it one and fails if that part of the theme changes.
 **Consequences.** The names are a promise for years. The licence stays: the Action is for noncommercial use, and its guide says so.
 
 **How it was tested.** Every example of the guide and the notebook run as tests on the sample logs. The Action's script is tested with wrong inputs and a log that tries to give orders; a workflow uses the Action itself on Linux, Windows and a Mac.
+
+## ADR-0210: The app is installed where only administrators may change it (step 104, part B)
+
+**Context.** The installer put the app into the user's own folder, so that installing needed no administrator (ADR-0197). But **Turn on protection** and **Update protection** start the service's program from there as administrator. Malware that runs as the user
+could exchange it and wait for the next yes. With ADR-0204 that came back at every update.
+
+**Decision.**
+
+- **The app goes into `C:\Program Files\Prohori App`.** Windows asks for an administrator once at each installation or update of the app. This replaces that part of ADR-0197.
+- **The installer makes the administrators' group the owner of every file and takes the rights from Program Files again.** The first trial on GitHub showed why: Program Files gives the owner of a file every right to it, and where Windows' question about administrators is switched off, the owner is the user who installed. With the question on, as on ordinary PCs, the group is the owner from the start.
+- **Not into `C:\Program Files\Prohori`:** that is the folder of the installed service, which deletes every other build in it.
+- **The search path of the PC, not of the user,** if somebody wants the command in the terminal. If it cannot be read it is not written, and without anything of ours in it, it is left alone.
+- **Settings are not deleted by the remover.** Whoever gives the administrator's password may be somebody else, and their folder would be the one that is emptied. The guide says where the settings lie.
+- **An unpacked archive and Scoop stay possible.** The app tries whether it may write beside itself, and says before the administrator's question that others may, too.
+
+**Consequences.** People without an administrator's password cannot install the app; they can unpack the archive and check logs with it. winget installs for the whole PC.
+
+**How it was tested.** The warning, with a folder that can be written to and one that cannot. On GitHub's Windows machine the rights of the installed folders are read, and the path of the PC has to be the same after removing the app as before.
