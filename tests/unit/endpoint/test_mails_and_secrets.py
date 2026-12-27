@@ -72,6 +72,15 @@ def test_where_a_mail_came_from() -> None:
     assert [f.kind for f in check(mail(noted=other)).findings] == ["other-signer"]
 
 
+def test_a_link_with_an_imitated_site_in_front(tmp_path: Path) -> None:
+    saved = tmp_path / "parcel.eml"
+    head = b"From: a@example.org\nTo: b@example.org\nSubject: x\n\n"
+    saved.write_bytes(head + b"See http://paypa1.com.secure-login.example/confirm\n")
+    done = runner.invoke(app, ["mail", "check", str(saved), "--dir", str(tmp_path / "none")])
+    assert "it starts like paypal.com, but the site is secure-login.example" in done.output
+    assert check(saved.read_bytes()).serious
+
+
 def test_attachments_are_looked_into() -> None:
     files = (("scan.zip", zipped({"letter.scr": program()})), ("a.txt", b"hello"))
     first, second = check(mail(files=files)).attachments

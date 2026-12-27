@@ -53,6 +53,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A new program that got the number of one that had ended was taken for the old one.** Windows gives such numbers out again within seconds, and the library that lists programs did not look. So a new program could be missed, and one of an
   AI agent's programs could run on when the others were frozen.
 - **Prohori waits when Windows holds a file for a moment.** Saving settings, taking back a fix, renewing false documents and storing lists could fail with "Access is denied" while a scanner looked at the file.
+- **A false name in front of another site was missed when a letter was exchanged, too.** `paypa1.com.secure-login.example` (the digit 1 for the letter l) was only called "not encrypted". Now it is reported high, as
+  `paypal.com.secure-login.example` was: by `prohori url check`, `url message`, `mail check`, the guard for AI agents, the app and the browser extension.
 
 ## [1.12.0] - 2026-12-26
 

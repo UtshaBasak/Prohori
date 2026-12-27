@@ -238,6 +238,17 @@ def _shapes() -> dict[str, str]:
     return {skeleton(name): site for name, site in known_names().items()}
 
 
+def _shape(host: str) -> str:
+    """How a host looks, part by part: ``paypa1.com`` has the shape of ``paypal.com``."""
+    return ".".join(skeleton(_plain(label)) for label in host.split("."))
+
+
+@functools.lru_cache(maxsize=1)
+def _site_shapes() -> dict[str, str]:
+    """The shapes of the known sites with their endings, each with its site."""
+    return {_shape(site): site for site in sorted(KNOWN)}
+
+
 def _is_address(host: str) -> bool:
     try:
         ipaddress.ip_address(host)
@@ -380,10 +391,11 @@ def _name_inside(host: str, site: str) -> Finding | None:
     """A known site or its name used as a part of somebody else's address."""
     before = host[: -len(site)].rstrip(".")
     parts = before.split(".") if before else []
+    shapes = [_shape(part) for part in parts]
     for start in range(len(parts)):
         for size in (2, 3):
-            if ".".join(parts[start : start + size]) in KNOWN:
-                known = ".".join(parts[start : start + size])
+            known = _site_shapes().get(".".join(shapes[start : start + size]))
+            if known is not None:
                 reason = f"it starts like {known}, but the site is {site}"
                 return Finding(Level.HIGH, "name-inside", reason, site)
     words = [w for part in [*parts, _name(site)] for w in _plain(part).split("-") if w]

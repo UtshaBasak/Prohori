@@ -2704,7 +2704,7 @@ https://paypal.com.secure-login.example/a
 | Finding | Level | Meaning |
 | ------- | ----- | ------- |
 | `look-alike`, `mixed-letters` | high or medium | The name looks the same as a well-known one (`1` for `l`, `rn` for `m`, Cyrillic letters), or is a typing slip away (medium) |
-| `name-inside` | high or medium | A well-known site or its name is part of somebody else's address |
+| `name-inside` | high or medium | A well-known site, or one that looks the same (`paypa1.com.secure-login.example`), stands in front of somebody else's address, or its name is part of it |
 | `before-at`, `number`, `backslash` | high or medium | The address is written to hide the site it goes to |
 | `ip-address` | medium | It names a computer by its number |
 | `listed` | high | It is on a list you downloaded with `prohori intel` |

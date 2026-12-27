@@ -85,12 +85,48 @@ def test_odd_links(address: str, kind: str, level: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("front", "known"),
+    [
+        ("paypal.com", "paypal.com"),
+        ("paypa1.com", "paypal.com"),
+        ("www.paypa1.com", "paypal.com"),
+        ("paypa1.com.account", "paypal.com"),
+        ("g00gle.com", "google.com"),
+        ("rnicrosoft.com", "microsoft.com"),
+        ("vvellsfargo.com", "wellsfargo.com"),
+        ("face-book.com", "facebook.com"),
+        ("paypal.c0m", "paypal.com"),
+        ("dh1.com", "dhl.com"),
+        ("g\u00f6ogle.com", "google.com"),
+        (f"p{CYRILLIC_A}ypal.com", "paypal.com"),
+        ("xn--pypal-4ve.com", "paypal.com"),
+        (f"login.n{CYRILLIC_A}gad.com.bd", "nagad.com.bd"),
+    ],
+)
+def test_an_imitated_site_in_front_of_another(front: str, known: str) -> None:
+    findings = links.check(f"http://{front}.secure-login.example/confirm").findings
+    (inside,) = [f for f in findings if f.kind == "name-inside"]
+    assert inside.level.value == "high"
+    assert inside.reason == f"it starts like {known}, but the site is secure-login.example"
+
+
+def test_no_two_known_sites_look_the_same() -> None:
+    assert len(links._site_shapes()) == len(knownsites.KNOWN)
+
+
+@pytest.mark.parametrize(
     "address",
     [
         "https://www.paypal.com/signin?country=BD",
         "https://mail.google.com/mail/u/0/#inbox",
         "https://github.com/UtshaBasak/Prohori/pull/1",
         "https://github.company.example/login",
+        "https://github.internal.company.example/login",
+        "https://login.eu-1.company.example/",
+        "https://web01.shop.company.example/",
+        "https://www.company.com.cdn.example/",
+        "https://pay-1.com-services.company.example/",
+        "https://wikimedia.org.proxy.example/",
         "https://support.example.co.uk/account",
         "https://amazon-river.example",
         "https://pineapple.example/support",
