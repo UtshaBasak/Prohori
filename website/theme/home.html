@@ -1,0 +1,14 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{#- The first page: bands over the whole width, without the columns of the other pages. -#}
+{% extends "main.html" %}
+{% block site_nav %}
+{%- if nav %}
+<div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" hidden>
+<div class="md-sidebar__scrollwrap"><div class="md-sidebar__inner">{% include "partials/nav.html" %}</div></div>
+</div>
+{%- endif %}
+{% endblock %}
+{% block container %}
+<div class="home md-content" data-md-component="content"><article class="md-typeset">{{ page.content }}</article></div>
+{% endblock %}

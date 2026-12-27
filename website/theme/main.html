@@ -11,5 +11,27 @@
 {{ super() }}
 {%- if page.url.startswith("demo/explore") %}
 <script src="{{ 'assets/explore.js' | url }}" defer></script>
+{%- elif page.url.startswith("features") %}
+<script src="{{ 'assets/find.js' | url }}" defer></script>
 {%- endif %}
+{% endblock %}
+{% block footer %}
+{%- set ends = [
+  ("Start here", [("What Prohori does", "features/"), ("Get Prohori", "guide/install/"), ("The first day", "guide/first-day/"), ("See the demo", "demo/")]),
+  ("Something is wrong", [("I was attacked", "guide/attacked/"), ("What Prohori tells you", "guide/what-it-says/"), ("The words", "guide/words/")]),
+  ("For developers", [("From Python", "reference/LIBRARY/"), ("In a GitHub workflow", "reference/GITHUB_ACTION/"), ("Every command", "reference/CLI/"), ("All documents", "reference/")]),
+  ("The project", [("The code on GitHub", "https://github.com/UtshaBasak/Prohori"), ("Downloads", "https://github.com/UtshaBasak/Prohori/releases"), ("Report a problem", "https://github.com/UtshaBasak/Prohori/issues"), ("The licence", "https://github.com/UtshaBasak/Prohori/blob/main/LICENSE")]),
+] %}
+<nav class="ends" aria-label="The most important pages">
+<div class="md-grid">
+{%- for title, links in ends %}
+<section><h2>{{ title }}</h2><ul>
+{%- for name, to in links %}
+<li><a href="{{ to if "://" in to else to | url }}">{{ name }}</a></li>
+{%- endfor %}
+</ul></section>
+{%- endfor %}
+</div>
+</nav>
+{{ super() }}
 {% endblock %}

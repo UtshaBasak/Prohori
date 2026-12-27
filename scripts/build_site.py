@@ -26,6 +26,10 @@ from typing import Any
 from prohori.ui.glossary import GLOSSARY
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:  # run as a program, this folder stands there and not the one above
+    sys.path.insert(0, str(ROOT))
+from scripts import site_pages  # noqa: E402
+
 WEBSITE = ROOT / "website"
 BUILD = ROOT / "build" / "website"
 SOURCE = BUILD / "source"
@@ -55,6 +59,37 @@ LINK = re.compile(r"(\]\()([^)\s#]+)((?:#[^)\s]*)?\))")
 #: Already in the menu, under a name of their own.
 NAMED = {"APP.md", "EXTENSIONS.md", "GITHUB_ACTION.md", "LEARN.md", "LIBRARY.md", "README.md"}
 NAMED |= {"RULES.md", "UI.md"}
+#: The other documents, by what somebody comes for. One that is in no list stands under "More".
+MENU = {
+    "Protecting a PC": ("ENDPOINT.md", "THREAT_MODEL.md", "NOTIFY.md", "TEAM.md"),
+    "Looking into logs": (
+        "INCIDENTS.md",
+        "REPORTS.md",
+        "ENRICHMENT.md",
+        "PARSERS.md",
+        "SCHEMA.md",
+        "LLM_ANALYST.md",
+        "SIMULATOR.md",
+    ),
+    "How well it works": (
+        "AS_INSTALLED.md",
+        "AGENT_BENCHMARK.md",
+        "PERFORMANCE.md",
+        "ANOMALY.md",
+        "MODEL_CARD.md",
+        "DATASETS.md",
+    ),
+    "On servers": ("PIPELINE.md", "DASHBOARD.md", "WAREHOUSE.md", "ORCHESTRATION.md"),
+    "How it is made": (
+        "ARCHITECTURE.md",
+        "DECISIONS.md",
+        "SUPPLY_CHAIN.md",
+        "RELEASING.md",
+        "LICENSES.md",
+    ),
+}
+#: Found last by the search: long, and not about using Prohori.
+BEHIND = {"DECISIONS.md", "LICENSES.md", "RELEASING.md"}
 
 
 def outside(text: str, page: str) -> str:
@@ -72,6 +107,12 @@ def outside(text: str, page: str) -> str:
         return f"{match[1]}{REPOSITORY}/{kind}/main/{path}{match[3]}"
 
     return LINK.sub(turn, text)
+
+
+def quieter(page: str) -> str:
+    """The head of a document: a search shows the pages for everybody before it, and those about
+    how Prohori was made last."""
+    return f"---\nsearch:\n  boost: {0.2 if page in BEHIND else 0.6}\n---\n\n"
 
 
 def words() -> str:
@@ -123,6 +164,10 @@ def title(path: Path) -> str:
 def stage() -> None:
     shutil.rmtree(BUILD, ignore_errors=True)
     shutil.copytree(WEBSITE / "pages", SOURCE)
+    for path in SOURCE.rglob("*.md"):
+        text = site_pages.fill(path.read_text(encoding="utf-8"))
+        path.write_text(text, encoding="utf-8", newline="\n")
+    shutil.copyfile(ROOT / "src/prohori/reports/fonts/OFL.txt", SOURCE / "assets/fonts/OFL.txt")
     reference = SOURCE / "reference"
     tracked = subprocess.run(
         ["git", "ls-files", "-z", "docs"],  # noqa: S607
@@ -137,7 +182,8 @@ def stage() -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         if page.endswith(".md"):
             text = (ROOT / name).read_text(encoding="utf-8")
-            target.write_text(outside(text, page), encoding="utf-8", newline="\n")
+            text = quieter(page) + outside(text, page)
+            target.write_text(text, encoding="utf-8", newline="\n")
         else:
             shutil.copyfile(ROOT / name, target)
     shutil.copyfile(ROOT / "packaging" / "icons" / "prohori.png", SOURCE / "assets" / "prohori.png")
@@ -160,7 +206,7 @@ def name_the_search() -> None:
         raise SystemExit("the search box of the theme changed: look at name_the_search")
     shutil.copytree(WEBSITE / "theme", BUILD / "theme")
     part = BUILD / "theme" / "partials" / "search.html"
-    part.parent.mkdir()
+    part.parent.mkdir(exist_ok=True)
     part.write_text(text.replace('role="dialog"', 'role="dialog" aria-label="Search"'), "utf-8")
 
 
@@ -171,9 +217,17 @@ def settings() -> Path:
     if text.count(place) != 1:
         raise SystemExit("website/mkdocs.yml: the place for the names of headings is gone")
     text = text.replace(place, place + SLUGS)
-    pages = sorted(p for p in (SOURCE / "reference").glob("*.md") if p.name not in NAMED)
+    pages = {p.name: p for p in sorted((SOURCE / "reference").glob("*.md")) if p.name not in NAMED}
     menu = ["      - reference/README.md"]
-    menu += [f"      - {json.dumps(title(p))}: reference/{p.name}" for p in pages]
+    if "CLI.md" in pages:
+        menu.append("      - Every command: reference/CLI.md")
+        del pages["CLI.md"]
+    parts = {name: [pages.pop(page) for page in listed] for name, listed in MENU.items()}
+    if pages:
+        parts["More"] = list(pages.values())
+    for name, listed in parts.items():
+        menu.append(f"      - {name}:")
+        menu += [f"          - {json.dumps(title(p))}: reference/{p.name}" for p in listed]
     path = WEBSITE / ".mkdocs.built.yml"
     path.write_text(text.rstrip() + "\n" + "\n".join(menu) + "\n", encoding="utf-8", newline="\n")
     return path

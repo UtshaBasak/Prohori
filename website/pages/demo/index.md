@@ -1,11 +1,27 @@
-# The demo
+---
+description: Three made-up attacks, and what Prohori finds, explains and advises.
+search:
+  boost: 2
+---
 
 <!-- markdownlint-disable MD033 -->
 
-This is a **recording**. Prohori made up three attacks and looked for them; nothing here is about real people, and every
-address belongs to nobody. The pages are made anew from the program with every change, so they show what it does today.
+# See it find an attack
 
-On your own PC the same takes some seconds:
+Prohori made up three attacks and looked for them. This is the **recording**: nothing here is about real people, and
+every address belongs to nobody. It is made anew from the program with every change, so it shows what Prohori does today.
+
+[Explore an incident step by step](explore.md){ .md-button .md-button--primary }
+
+## The three attacks
+
+Each one is a report as you would get it: what happened, how sure Prohori is, and what to do.
+
+<!-- reports -->
+
+## Try it on your own PC
+
+It takes some seconds and changes nothing. [Get Prohori](../guide/install.md) first, then type:
 
 ```bash
 prohori demo
@@ -16,13 +32,3 @@ prohori demo
 ![The terminal after prohori demo: a table of three attacks with the number of alerts and incidents for each](../reference/images/demo.svg)
 
 </div>
-
-## The three attacks
-
-<!-- reports -->
-
-## Look closer
-
-[Explore an incident](explore.md){ .md-button .md-button--primary }
-
-It shows the steps of an attack in their order, and why Prohori gave it so many points.

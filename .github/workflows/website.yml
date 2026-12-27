@@ -14,6 +14,11 @@ on:
       - "src/prohori/reports/**"
       - "src/prohori/ui/glossary.py"
       - "scripts/build_site.py"
+      - "scripts/site_*.py"
+      - "src/prohori/version.py"
+      - "src/prohori/rules/**"
+      - "src/prohori/learn/**"
+      - "results/live_drills.json"
       - "uv.lock"
       - ".github/workflows/website.yml"
   schedule:
