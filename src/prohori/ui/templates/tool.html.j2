@@ -1,0 +1,67 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% block title %}{{ tool.title }}{% endblock %}
+{% block head %}{% if job and job.running %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% block content %}
+<p><a href="/tools/{{ tool.group }}">{{ group }}</a></p>
+<h1>{{ tool.title }}</h1>
+<p class="lead">{{ tool.about }}</p>
+{% if problem %}
+<p role="alert" class="note"><strong>That did not work.</strong> {{ problem }}</p>
+{% endif %}
+{% if job %}
+<div role="status">
+{% if job.verdict == "running" %}
+<p class="empty">Working on it. This page notices by itself when it is done.</p>
+{% elif job.verdict == "fine" %}
+<p class="empty"><strong>Done.</strong></p>
+{% elif job.verdict == "found" %}
+<p class="note"><strong>Something needs a closer look.</strong></p>
+{% else %}
+<p class="note"><strong>It did not work.</strong> {{ job.problem }}</p>
+{% endif %}
+</div>
+{% if job.text %}
+<pre class="evidence" tabindex="0" role="region" aria-label="The answer">{{ job.text }}</pre>
+{% endif %}
+{% endif %}
+{% if not (job and job.running) %}
+<form method="post" action="/tool/{{ tool.id }}"{% if upload %} enctype="multipart/form-data"{% endif %}>
+<input type="hidden" name="proof" value="{{ proof }}">
+{% for f in tool.fields if f.kind != "file" %}
+{% if f.kind == "check" %}
+<p><input type="checkbox" id="f-{{ f.name }}" name="{{ f.name }}" value="on"> <label for="f-{{ f.name }}">{{ f.label }}</label>{% if f.hint %}<br><span class="muted">{{ f.hint }}</span>{% endif %}</p>
+{% elif f.kind == "choice" or f.kind == "incident" %}
+<p><label for="f-{{ f.name }}">{{ f.label }}</label><br>
+<select id="f-{{ f.name }}" name="{{ f.name }}">
+{% for value, name in (incidents if f.kind == "incident" else f.choices) %}
+<option value="{{ value }}">{{ name }}</option>
+{% endfor %}
+</select></p>
+{% elif f.kind == "long" %}
+<p><label for="f-{{ f.name }}">{{ f.label }}</label><br>
+<textarea id="f-{{ f.name }}" name="{{ f.name }}" rows="7" required></textarea></p>
+{% else %}
+<p><label for="f-{{ f.name }}">{{ f.label }}</label><br>
+<input class="wide" id="f-{{ f.name }}" name="{{ f.name }}" type="{{ "password" if f.kind == "secret" else "text" }}" value="{{ f.start }}" autocomplete="off"{% if f.needed %} required{% endif %}>{% if f.hint %}<br><span class="muted">{{ f.hint }}</span>{% endif %}</p>
+{% endif %}
+{% endfor %}
+{% if tool.sends %}
+<p><strong>What is sent:</strong> {{ tool.sends }}</p>
+{% endif %}
+{% if tool.changes %}
+<p><strong>What changes:</strong> {{ tool.changes }}</p>
+<p><input type="checkbox" id="read" name="read" value="on" required> <label for="read">I have read what changes</label></p>
+{% endif %}
+{% for f in tool.fields if f.kind == "file" %}
+<p><label for="f-file">{{ f.label }}: drop it on the field, or choose it</label><br>
+<input class="wide" id="f-file" name="file" type="file" required></p>
+{% endfor %}
+<p><button type="submit">{{ tool.button }}</button></p>
+</form>
+{% endif %}
+{% if tool.settings %}
+<p class="muted">Keys and addresses for this are in the <a href="/settings/services">settings</a>.</p>
+{% endif %}
+{% endblock %}

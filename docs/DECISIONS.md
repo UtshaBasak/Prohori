@@ -6751,3 +6751,20 @@ like this on real PCs is not known.
 **Consequences.** The installer grows by the size of the service. Until protection is turned on, its files lie where a program of the user may change them; the threat model says so. Linux and a Mac have no such prompt; the app names the command.
 
 **How it was tested.** The words for the administrator, with every state of the service; on GitHub's Windows machine the service is installed out of the installed app, answers, and is taken off again.
+
+## ADR-0202: The other commands as questions in the app (step 100, parts F to I)
+
+**Context.** Some seventy commands were still on the command line only. Building a screen for each would have taken long, and each would have been a second way of saying the same, with mistakes of its own.
+
+**Decision.**
+
+- **A table describes each tool** (`desktop/tools.py`): the question it answers, its fields, what it changes and what it sends. One page draws them all.
+- **The app runs Prohori's own command line** and shows what it says. Those answers were written for people who do not know the subject, so they need no translation, and app and command line can never disagree.
+- **A list of words, never a line of text.** The command is fixed by the table. What somebody types stands behind `--` or `--option=`; there is no shell. A password goes in through the input, a file as a copy in a folder that is deleted afterwards.
+- **What changes something has to be ticked,** after a sentence that says what it is. Where an administrator is needed, the system asks as it does for the command line.
+- **Keys of services** are kept in one private file in the form of `.env`, for the same code to read.
+- **A test fills in every tool** and has the real command read the words, so an option that is renamed breaks the build and not the app.
+
+**Consequences.** Answers look like text, not like designed screens. A long look runs in the background, one of each kind at a time.
+
+**How it was tested.** All 65 tools with every field and with only the needed ones, against the real commands; seven ways to type an option or a command; five tools run for real; files, passwords and keys that must not stay or be shown.

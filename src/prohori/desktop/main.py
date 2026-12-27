@@ -17,6 +17,9 @@ from prohori.desktop.checks import Checks, reports_folder
 from prohori.desktop.copied import Watcher
 from prohori.desktop.desk import Desk
 from prohori.desktop.own import Own
+from prohori.desktop.running import Runner
+from prohori.desktop.services import FILE_NAME as SERVICES_FILE
+from prohori.desktop.services import Services
 from prohori.desktop.updates import FILE_NAME as APP_FILE
 from prohori.desktop.updates import Updates
 from prohori.enrich import EnrichSettings, build_enricher
@@ -80,7 +83,17 @@ def make_desk() -> Desk:
     pc = ThisPc(service_cli.connect_service, service_cli.data_dir() / "audit")
     acts = Acts(pc, service_cli.installed_executable, service_cli.run_admin)
     updates = Updates(config_folder() / APP_FILE)
-    return Desk(Checks(reports_folder()), updates, acts, own=Own(), copied=make_watcher())
+    services = Services(config_folder() / SERVICES_FILE)
+    runner = Runner(reports_folder(), services.path, service_cli.data_dir() / "audit")
+    return Desk(
+        Checks(reports_folder()),
+        updates,
+        acts,
+        own=Own(),
+        copied=make_watcher(),
+        runner=runner,
+        services=services,
+    )
 
 
 def make_watcher() -> Watcher | None:
