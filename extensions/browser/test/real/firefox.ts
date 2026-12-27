@@ -21,7 +21,11 @@ const programs: ChildProcess[] = [];
 let session = '';
 
 async function ask(method: string, path: string, body?: object): Promise<any> {
-  const answer = await fetch(`${DRIVER}${path}`, { method, body: body ? JSON.stringify(body) : null });
+  const answer = await fetch(`${DRIVER}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : null,
+  });
   const { value } = await answer.json() as { value: any };
   if (!answer.ok) throw new Error(`${method} ${path}: ${value.error}: ${value.message}`);
   return value;

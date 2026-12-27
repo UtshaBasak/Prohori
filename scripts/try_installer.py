@@ -198,7 +198,8 @@ def windows(packed: Path) -> None:
     # A removal that asks nobody, as winget's, takes the protection off, too, and keeps the records.
     call(place / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
     gone(place)
-    gone(builds)
+    # The remover's own program cannot delete itself; Windows does it at the next start.
+    check(not builds.exists() or list(builds.iterdir()) == [kept], "nothing but that is left")
     call("sc.exe", "query", "Prohori", codes=(1060,))
     records = Path(os.environ["PROGRAMDATA"]) / "Prohori"
     check(records.is_dir(), "the records are kept")
