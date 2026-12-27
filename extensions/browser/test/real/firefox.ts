@@ -138,4 +138,10 @@ test('from the first page to an answer', { timeout: 180_000 }, async () => {
   await type('input[type=text], input:not([type])', 'https://paypa1.com/login');
   await click('css selector', 'button[type=submit]');
   await says('Do not open it');
+
+  await go(setup);
+  await click('xpath', '//button[contains(., "End the connection")]');
+  await says('The connection has ended');
+  await go('http://127.0.0.1:8737/connect');
+  assert.ok(!(await text()).includes('Extension in Firefox'));
 });

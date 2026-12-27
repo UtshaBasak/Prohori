@@ -69,7 +69,7 @@ jobs:
         if: runner.os == 'Linux'
         with:
           name: prohori-vscode
-          path: extensions/vscode/prohori.vsix
+          path: extensions/vscode/prohori-vscode.vsix
           if-no-files-found: error
 
   browser:

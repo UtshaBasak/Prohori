@@ -4,7 +4,7 @@
 
 import { keep } from './page.ts';
 import { Prohori } from './prohori.ts';
-import { thingOf } from './thing.ts';
+import { clicked, thingOf } from './thing.ts';
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   chrome.contextMenus.create({
@@ -16,9 +16,9 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 });
 
 chrome.contextMenus.onClicked.addListener((click) => {
-  // A marked text says more about what is meant than the link it stands in.
-  const text = click.selectionText?.trim() || click.linkUrl || '';
-  const asked = chrome.storage.session.set({ asked: text });
+  const marked = click.selectionText?.trim() ?? '';
+  const text = clicked(marked, click.linkUrl);
+  const asked = chrome.storage.session.set({ asked: text, marked: text === marked ? '' : marked });
   // The browser opens the card only right after the click, so nothing is waited for before.
   void chrome.action.openPopup().catch(async () => {
     await asked;

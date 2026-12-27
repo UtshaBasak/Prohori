@@ -15,6 +15,7 @@
   "link.odd": "Look twice",
   "link.fine": "Nothing odd found",
   "link.goes": "It leads to {host}.",
+  "link.differs": "The text you see says {said}, but the link leads to {host}.",
   "link.fine.why": "That does not mean that it is safe. If the link came unasked, ask the sender in another way.",
   "todo.link.bad": "Do not open it and enter nothing there. If you did already, change that password now, on the real page.",
   "todo.link.odd": "Go to the site by typing its name yourself, instead of using the link.",
@@ -42,5 +43,6 @@
   "done": "Connected. Try it: is 203.0.113.7 dangerous?",
   "done.do": "Check 203.0.113.7",
   "leave": "End the connection",
-  "left": "The connection has ended."
+  "left": "The connection has ended.",
+  "left.away": "This browser has forgotten the connection. Prohori does not run right now, so its page Connect still lists this browser; click End there, or run: prohori ui --forget-browsers"
 }

@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { BASE, Prohori, TroubleError } from '../../src/prohori.ts';
-import { thingOf } from '../../src/thing.ts';
+import { clicked, saysAnother, thingOf } from '../../src/thing.ts';
 
 const read = (name: string) => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
 
@@ -18,6 +18,10 @@ test('what somebody marked is an address, a link or nothing', () => {
     ['javascript:alert(1)', 'link javascript:alert(1)'],
     ['go to paypa1.com/login now', 'link https://paypa1.com/login'],
     ['example.com:8080/x', 'link https://example.com:8080/x'],
+    ['paypal.com: sign in at https://paypa1-login.example/x', 'link https://paypa1-login.example/x'],
+    ['Visit https://evil.example/login now', 'link https://evil.example/login'],
+    ['Go to evil.example.', 'link https://evil.example'],
+    ['(see "https://evil.example/a?b=1").', 'link https://evil.example/a?b=1'],
     ['hello world', undefined],
     ['', undefined],
     ['me@example.com', undefined],
@@ -26,6 +30,22 @@ test('what somebody marked is an address, a link or nothing', () => {
     const thing = thingOf(text);
     assert.equal(thing && `${thing.kind} ${thing.value}`, wanted, text);
   }
+});
+
+test('a link is judged by where it leads, not by its text', () => {
+  const target = 'https://paypa1-login.example/x';
+  assert.equal(clicked('www.paypal.com', target), target);
+  assert.equal(clicked('click here', target), target);
+  assert.equal(clicked('', target), target);
+  assert.equal(clicked('203.0.113.7', 'https://example.com/wiki'), '203.0.113.7');
+  assert.equal(clicked('www.paypal.com', undefined), 'www.paypal.com');
+  const says = (marked: string) => saysAnother(marked, 'www.evil.example', 'evil.example');
+  assert.equal(says('www.paypal.com'), 'www.paypal.com');
+  assert.equal(says('https://paypal.com/login'), 'paypal.com');
+  for (const honest of ['click here', 'evil.example', 'shop.evil.example/x', 'report.pdf', 'Node.js', '203.0.113.7', '']) {
+    assert.equal(says(honest), undefined, honest);
+  }
+  assert.equal(saysAnother('www.paypal.com', '', ''), undefined);
 });
 
 function answering(status: number, body: unknown, token = 'secret') {
@@ -49,6 +69,18 @@ test('it is asked on this computer only, with the token in a header', async () =
     assert.equal((init.headers as Record<string, string>)['Authorization'], 'Bearer secret');
     assert.deepEqual([init.credentials, init.redirect], ['omit', 'error']);
   }
+});
+
+test('a connection ends on both sides', async () => {
+  const told = answering(200, { ended: true });
+  assert.equal(await told.prohori.leave(), true);
+  assert.equal(told.asked[0]!.url, `${BASE}/api/v1/leave`);
+  assert.equal(told.asked[0]!.init.method, 'POST');
+  assert.equal(told.kept(), '');
+  assert.equal(await answering(401, { error: 'no' }).prohori.leave(), true); // it had ended before
+  const away = answering(200, '<html>');
+  assert.equal(await away.prohori.leave(), false);
+  assert.equal(away.kept(), '');
 });
 
 test('each trouble has its name', async () => {

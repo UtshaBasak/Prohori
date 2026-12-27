@@ -124,6 +124,19 @@ class TokenFile:
             self._write(token, [*kept, Connected(origin, now, _hash(fresh))])
             return fresh
 
+    def disconnect(self, token: str) -> bool:
+        """End the token of one browser or program; the user's own ends only with ``forget``."""
+        with self._lock:
+            found = self._read()
+            if found is None:
+                return False
+            given = _hash(token)
+            kept = [b for b in found[1] if not same(given, b.sha256)]
+            if len(kept) == len(found[1]):
+                return False
+            self._write(found[0], kept)
+            return True
+
     def forget(self) -> int:
         """Every token ends here, the user's own too; returns how many browsers there were."""
         with self._lock:

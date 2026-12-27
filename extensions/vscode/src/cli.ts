@@ -112,8 +112,8 @@ export function run(program: string, words: string[], options: Run): Promise<Ran
 
 /** The command that installs Prohori, with the best tool there is. */
 export function installer(has: (tool: string) => boolean): string | undefined {
-  if (has('pipx')) return 'pipx install "prohori[endpoint]"';
-  if (has('uv')) return 'uv tool install "prohori[endpoint]"';
+  if (has('pipx')) return 'pipx install "prohori[endpoint,ui]"';
+  if (has('uv')) return 'uv tool install "prohori[endpoint,ui]"';
   const python = ['python3', 'python'].find(has);
-  return python && `${python} -m pip install --user "prohori[endpoint]"`;
+  return python && `${python} -m pip install --user "prohori[endpoint,ui]"`;
 }

@@ -113,6 +113,14 @@ export class Prohori {
     return this.asked('/api/v1/link', { url });
   }
 
+  /** End the connection on Prohori's side, too; false if nobody answered. */
+  async leave(): Promise<boolean> {
+    const token = await this.keep.token();
+    const told = await this.send('/api/v1/leave', token, {}).then(() => true, (error: unknown) => error instanceof TroubleError && error.trouble === 'stranger');
+    await this.keep.forget();
+    return told;
+  }
+
   async pair(code: string): Promise<string> {
     return (await this.send<{ token: string }>('/api/v1/pair', '', { code })).token;
   }
