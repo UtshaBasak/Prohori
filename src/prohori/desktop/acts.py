@@ -17,6 +17,7 @@ from pathlib import Path
 
 import typer
 
+from prohori.desktop.plans import ActError, Planned
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.templates import WHAT, Level
 from prohori.endpoint.service import admin
@@ -33,23 +34,6 @@ class Act(StrEnum):
     LEVEL = "level"
     #: Everything at once, for when something on the PC no longer works.
     RELEASE = "release"
-
-
-class ActError(Exception):
-    """It was not done; the message says why."""
-
-
-@dataclass(frozen=True)
-class Planned:
-    """One thing somebody is about to do, in words for them to read first."""
-
-    act: Act
-    about: str
-    title: str
-    what: str
-    risk: str
-    button: str
-    back: str
 
 
 @dataclass
@@ -167,7 +151,7 @@ class Acts:
             self._one.release()
         if code == admin.AdminExit.DECLINED:
             raise ActError("You said no to the system's question, so nothing was changed.")
-        if planned.act is Act.LEVEL and code == admin.AdminExit.NOT_CONTAINED:
+        if planned.act == Act.LEVEL and code == admin.AdminExit.NOT_CONTAINED:
             raise ActError(
                 "The level was not changed. If Prohori follows a policy that you wrote yourself, "
                 "it is not replaced from here; `prohori policy init --replace` puts it aside."
@@ -178,26 +162,26 @@ class Acts:
     @staticmethod
     def _words(planned: Planned) -> list[str]:
         if planned.act in (Act.FIX, Act.UNFIX):
-            undo = planned.act is Act.UNFIX
+            undo = planned.act == Act.UNFIX
             return admin.admin_arguments("checkup-fix", fix=planned.about, undo=undo)
-        if planned.act is Act.LEVEL:
+        if planned.act == Act.LEVEL:
             return admin.admin_arguments("policy-level", level=planned.about)
-        if planned.act is Act.RELEASE:
+        if planned.act == Act.RELEASE:
             return admin.admin_arguments("release-all")
-        return admin.admin_arguments(planned.act.value, action_id=planned.about)
+        return admin.admin_arguments(planned.act, action_id=planned.about)
 
     @staticmethod
     def command(planned: Planned) -> str:
         """The same on the command line."""
         about = planned.about
         return {
-            Act.APPROVE: f"prohori respond approve {about}",
-            Act.DECLINE: f"prohori respond decline {about}",
-            Act.UNDO: f"prohori respond undo {about}",
-            Act.FIX: f"prohori checkup fix {about}",
-            Act.UNFIX: f"prohori checkup fix {about} --undo",
-            Act.RELEASE: "prohori respond release --all",
-            Act.LEVEL: f"prohori policy init --level {about}",
+            Act.APPROVE.value: f"prohori respond approve {about}",
+            Act.DECLINE.value: f"prohori respond decline {about}",
+            Act.UNDO.value: f"prohori respond undo {about}",
+            Act.FIX.value: f"prohori checkup fix {about}",
+            Act.UNFIX.value: f"prohori checkup fix {about} --undo",
+            Act.RELEASE.value: "prohori respond release --all",
+            Act.LEVEL.value: f"prohori policy init --level {about}",
         }[planned.act]
 
 

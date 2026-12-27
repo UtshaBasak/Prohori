@@ -25,6 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The app acts, if you say so** (ADR-0198): answer Prohori's questions, take back what it did, let it make a fix, and choose the level of protection, each after a page that says what will happen and what can go wrong.
 - **Help in the pages and the app:** what to do when you think you were hacked, step by step, in English and Bangla; a look at the PC for signs of an attack with one button; "Undo everything"; the last seven days in short; and the words of the pages
   explained.
+- **Your files and AI agents in the app** (ADR-0199): put back what an agent deleted, let Prohori change a risky setting, and take back a whole session, each after a list of what will happen.
 - **Programs that need no Python** (ADR-0196): the app, `prohori` and `prohori-shell` are built for Windows, Macs and Linux, and every build is tried on its own system.
 - **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it-with-v200)): one for Windows that needs no administrator, a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
 
