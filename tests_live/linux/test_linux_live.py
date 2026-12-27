@@ -253,6 +253,7 @@ def test_one_program_is_really_cut_off_and_no_other(
         )
 
     def lately(name: str) -> set[str]:
+        time.sleep(0.5)  # a knock from before the change waits up to 0.3 s for its answer
         said[name].write_text("")
         time.sleep(1.5)
         return set(said[name].read_text().split())
