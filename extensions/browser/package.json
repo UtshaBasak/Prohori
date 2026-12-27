@@ -8,7 +8,7 @@
     "check": "tsc --noEmit",
     "unit": "node --test test/unit/*.test.ts",
     "build": "node build.mjs",
-    "lint": "web-ext lint --source-dir dist/firefox --self-hosted --warnings-as-errors",
+    "lint": "node --test test/built/*.test.ts",
     "browser": "playwright install --with-deps chromium --no-shell",
     "real": "npm run build && playwright test"
   },
@@ -18,10 +18,6 @@
     "@types/chrome": "^0.3.10",
     "@types/node": "^24.0.0",
     "esbuild": "^0.28.2",
-    "typescript": "^7.1.2",
-    "web-ext": "^10.10.0"
-  },
-  "overrides": {
-    "minimatch@10": "^11.0.8"
+    "typescript": "^7.1.2"
   }
 }

@@ -6855,7 +6855,11 @@ cask.
 Edge load the unpacked folder until Prohori is in Edge's free shop.
 
 **How it was tested.** The logic in Node; the whole in a real Chromium with the real `prohori ui`: first page, code, address with incidents, links, no Prohori. axe finds nothing on any of these pages, also in the dark and at 320 pixels.
-Firefox's own checker has no complaint. It was not run in a real Firefox.
+Firefox's own checker (`web-ext`) had no complaint on 2026-12-27. It was taken out the same day: it
+brings in `cheerio`, `domutils` and `css-what` in versions with published weaknesses, and it stops
+working with the repaired ones. `test/built/firefox.test.ts` looks for the same kinds of fault in
+the built extension, though for fewer of them; Mozilla runs its checker itself when the extension is
+handed in. It was not run in a real Firefox.
 
 ## ADR-0208: A website made from what is here already (step 103)
 
