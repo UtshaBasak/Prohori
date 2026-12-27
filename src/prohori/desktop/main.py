@@ -20,7 +20,7 @@ from prohori.desktop.checks import Checks, reports_folder
 from prohori.desktop.copied import Watcher
 from prohori.desktop.desk import Desk
 from prohori.desktop.own import Own
-from prohori.desktop.running import Runner
+from prohori.desktop.running import Runner, sweep
 from prohori.desktop.services import FILE_NAME as SERVICES_FILE
 from prohori.desktop.services import Services
 from prohori.desktop.updates import FILE_NAME as APP_FILE
@@ -263,6 +263,8 @@ def main(arguments: Sequence[str] | None = None, end: Callable[[int], object] | 
             late.start()
         if desk.copied is not None:
             desk.copied.stop()
+        if desk.runner is not None:
+            desk.runner.stop()
         backstage.stop()
     return code
 
@@ -271,10 +273,13 @@ def open_app(desk: Desk, backstage: Backstage) -> None:
     """The window until somebody closes it."""
     link = backstage.start()
     desk.follow_choices()
+    sweep()
     threading.Thread(target=desk.updates.look, name="prohori-updates", daemon=True).start()
     if not show_window(link):
-        # The browser every PC has; the app then ends with the terminal or the task manager.
-        server.open_browser(server.link(link.partition("open?")[0], backstage.access.key))
+        # The browser every PC has; the app then ends with the terminal or the task manager. Others
+        # on this PC may read the browser's command line, so the key in it works once.
+        address = link.partition("open?")[0]
+        server.open_browser(server.link(address, backstage.access.ticket()))
         backstage.thread.join()
 
 

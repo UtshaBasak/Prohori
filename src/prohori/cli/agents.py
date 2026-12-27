@@ -19,7 +19,6 @@ the guard watches did, session by session. They only read. ``prohori agents roll
 import json
 import os
 import sqlite3
-import sys
 import time
 from collections.abc import Mapping
 from datetime import tzinfo
@@ -46,6 +45,7 @@ from prohori.endpoint.guard.sessionlog import SessionLog
 from prohori.endpoint.guard.snapshot import Outcome, SnapshotStore
 from prohori.endpoint.guard.staging import Store
 from prohori.endpoint.os.local import Completed
+from prohori.ownprogram import own_interpreter
 from prohori.parsers import sanitize
 
 if TYPE_CHECKING:
@@ -148,12 +148,13 @@ def make_fixer() -> fixes.Fixer:
     from prohori.endpoint.os.windows import WindowsOS
 
     registry = _user_registry()
+    program = own_interpreter()  # not the app, which may be what runs this
     env_changed = _broadcast_environment if registry is not None else _no_broadcast
     return fixes.Fixer(
         WindowsOS(runner=_no_runner, processes=object(), registry=_NoRegistry(), lock=_no_lock),
         root=fixes.default_root(),
-        python=sys.executable,
-        hook_settings=guard_cli.hook_settings(sys.executable),
+        python=program,
+        hook_settings=guard_cli.hook_settings(program),
         registry=registry,
         credential_store=KeyringCredentials(),
         env_changed=env_changed,

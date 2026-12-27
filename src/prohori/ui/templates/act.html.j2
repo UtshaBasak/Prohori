@@ -10,10 +10,20 @@
 <p>{{ plan.what }}</p>
 {% if plan.lines %}
 <ul>
-{% for line in plan.lines %}
+{% for line in plan.lines[:30] %}
 <li><code>{{ line }}</code></li>
 {% endfor %}
 </ul>
+{% if plan.lines | length > 30 %}
+<details>
+<summary>And {{ plan.lines | length - 30 }} more. Open this and read them, too</summary>
+<ul>
+{% for line in plan.lines[30:] %}
+<li><code>{{ line }}</code></li>
+{% endfor %}
+</ul>
+</details>
+{% endif %}
 {% endif %}
 <h2>What can go wrong</h2>
 <p>{{ plan.risk }}</p>

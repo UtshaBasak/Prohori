@@ -591,6 +591,7 @@ class Pages:
     def _state(self) -> dict[str, Any]:
         """This PC in one line and a few cards, for the home page."""
         nothing = {"watched": False, "outdated": False, "problem": "", "things": 0, "weak": 0}
+        unread = False
         try:
             status = self.pc.status()
         except NotRunningError:
@@ -600,7 +601,7 @@ class Pages:
         try:
             weak = len(self.pc.checkup()["flagged"])
         except (NotRunningError, NotAnsweredError):
-            weak = 0  # this service makes no checkup; its page says so
+            weak, unread = 0, True  # not known, and that is said
         old = self._outdated(status["runs_version"])
         return {
             "watched": True,
@@ -609,6 +610,7 @@ class Pages:
             "outdated": old,
             "waiting": len(status["waiting"]),
             "weak": weak,
+            "unread": unread,
             "mode": status["mode"],
             "in_effect": status["in_effect"],
         }

@@ -252,7 +252,7 @@ def test_a_file_is_handed_over_and_taken_away(browser: Browser, runner: Runner, 
     files = {"file": ("../my report.docx", b"inside")}
     assert browser.ask("POST", "/tool/file", data=fields, files=files).status_code == 303
     wait(runner, "file")
-    assert fake.held == {"my-report.docx": b"inside"}
+    assert fake.held == {"my report.docx": b"inside"}
     (words, _) = fake.calls[0]
     assert not Path(words[-1]).parent.exists()
 
