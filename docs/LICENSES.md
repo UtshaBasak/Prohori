@@ -169,6 +169,7 @@ Checked on **2026-11-02** from each installed package's own metadata (the versio
 | anyio, h11, click (their dependencies) | `ui` extra | MIT, MIT, BSD 3-Clause (checked 2026-12-26) |
 | pywebview | `app` extra | BSD 3-Clause (checked 2026-12-26) |
 | bottle, proxy-tools; pythonnet, clr-loader (Windows); pyobjc (macOS) (its dependencies) | `app` extra | MIT (checked 2026-12-26) |
+| PySide6 (Essentials, Addons) with Qt and Qt WebEngine (Chromium); shiboken6; QtPy | `app` extra, Linux only | LGPL 3.0 (Qt, PySide6), BSD and others (Chromium), MIT (QtPy) (checked 2026-12-26) |
 | types-pywin32 | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
 | types-psutil | development only (type stubs) | Apache 2.0 (checked 2026-12-05) |
 | pyinstaller | `build` group only (makes the frozen service) | GPL 2.0 or later with the bootloader exception (checked 2026-12-05) |
@@ -198,7 +199,7 @@ carry a signed provenance record.
 ### The standalone programs
 
 `prohori-desktop`, `prohori` and `prohori-shell` (built by `scripts/build_app.py`, see [APP.md](APP.md#without-python))
-bundle CPython (PSF License), PyInstaller's bootloader (GPL with the exception named above) and the packages of the extras
+bundle CPython (PSF License), on Linux Qt under the LGPL 3.0 (unmodified, as libraries of their own that can be exchanged), PyInstaller's bootloader (GPL with the exception named above) and the packages of the extras
 `app`, `endpoint`, `geoip`, `pipeline` without confluent-kafka and psycopg, `evtx`, `pdf`, `team` and `ui`, all listed
 above and under permissive licences but certifi (MPL 2.0, unmodified). On Windows the bundle holds Microsoft's
 `WebView2Loader` and its .NET libraries, which come with pywebview under Microsoft's BSD-style licence.

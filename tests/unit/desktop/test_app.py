@@ -4,13 +4,19 @@
 
 import asyncio
 import io
+import os
 import re
+import subprocess
 import sys
+import threading
+import time
 import types
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -314,8 +320,8 @@ def test_the_window_shows_the_pages_and_ends_with_it(
 ) -> None:
     seen: list[tuple[str, int]] = []
 
-    def start(**options: object) -> None:
-        assert options == {"private_mode": True}
+    def start(_then: object, **options: object) -> None:
+        assert options["private_mode"] is True
         with httpx.Client(trust_env=False, follow_redirects=True) as client:
             seen.append((seen_link[0], client.get(seen_link[0]).status_code))
 
@@ -330,6 +336,92 @@ def test_the_window_shows_the_pages_and_ends_with_it(
     assert status == 200
     with pytest.raises(httpx.TransportError), httpx.Client(trust_env=False) as client:
         client.get(link)
+
+
+@pytest.mark.parametrize("draws", [True, False])
+def test_a_build_has_to_draw_the_page(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch, draws: bool
+) -> None:
+    """A window that only fetches the page, without reading it, does not count."""
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(windows=[Mock()]))
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+
+    def show(link: str, then: Callable[[], None]) -> bool:
+        with httpx.Client(follow_redirects=True) as client:
+            assert client.get(link).status_code == 200
+            if draws:
+                client.get(httpx.URL(link).join("/static/ui.css"))
+        then()
+        return True
+
+    monkeypatch.setattr(app, "show_window", show)
+    assert app.main(["--window-test"]) == (0 if draws else 1)
+
+
+def test_a_window_that_does_not_close_ends_the_test_of_a_build(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ended: list[int] = []
+    over = threading.Event()
+
+    def end(code: int) -> None:
+        ended.append(code)
+        over.set()
+
+    window = Mock()
+    monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace(windows=[window]))
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    monkeypatch.setattr(app, "CLOSE_SECONDS", 0.01)
+    monkeypatch.setattr(os, "_exit", end)
+
+    def show(link: str, then: Callable[[], None]) -> bool:
+        then()
+        return over.wait(10)
+
+    monkeypatch.setattr(app, "show_window", show)
+    app.main(["--window-test"])
+    assert ended == [1]  # nothing was drawn either
+    assert "no window, but did not close" in capsys.readouterr().out
+
+
+def test_the_program_ends_whatever_still_waits(own_place: Path) -> None:
+    """A thread of the system's window that never ends must not keep the closed app alive."""
+    code = (
+        "import sys, threading\n"
+        "from prohori.desktop import main as app\n"
+        "threading.Thread(target=threading.Event().wait).start()\n"
+        "sys.argv = ['prohori-desktop', '--self-test']\n"
+        "app.run()\n"
+    )
+    done = subprocess.run(  # noqa: S603 - our own words
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False
+    )
+    assert (done.returncode, "the pages answer" in done.stdout) == (0, True), done.stderr
+
+
+def test_tidying_up_does_not_take_for_ever(
+    own_place: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ended: list[int] = []
+    over = threading.Event()
+
+    def end(code: int) -> None:
+        ended.append(code)
+        over.set()
+
+    monkeypatch.setattr(app, "TIDY_SECONDS", 0.05)
+    monkeypatch.setattr(app.Backstage, "stop", lambda _self: over.wait(10))
+    assert app.main(["--self-test"], end) == 0
+    assert ended == [0]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
+def test_a_linux_without_a_screen_gets_no_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert app.has_web_view()
+    monkeypatch.delenv("DISPLAY")
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setitem(sys.modules, "webview", Mock())
+    assert not app.show_window("http://127.0.0.1/")
 
 
 def test_a_pc_that_can_show_no_window(monkeypatch: pytest.MonkeyPatch) -> None:

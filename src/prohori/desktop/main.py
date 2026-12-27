@@ -3,11 +3,14 @@
 """``prohori-desktop``: a window with Prohori's pages, and the server behind it while it is open."""
 
 import argparse
+import os
 import sys
 import threading
+import time
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from http.cookiejar import CookieJar
+from typing import Any
 
 import uvicorn
 
@@ -37,6 +40,12 @@ from prohori.version import __version__
 
 HOST = "127.0.0.1"
 START_SECONDS = 20.0
+#: How long the window of a build may take to close when a program asks it to.
+CLOSE_SECONDS = 15.0
+#: How long the app may take to tidy up after its window is closed.
+TIDY_SECONDS = 20.0
+#: What Windows keeps for a part that was taken away; not an address.
+NO_VERSION = ".".join("0000")
 
 
 class Backstage:
@@ -119,46 +128,162 @@ def self_test(backstage: Backstage) -> int:
     return 0 if good else 1
 
 
-def show_window(link: str) -> bool:
-    """The window until it is closed; false if this PC cannot show one."""
+def has_web_view() -> bool:
+    """Whether this system can draw the pages in the app's own window.
+
+    Windows 11 has Edge WebView2; an older one may not, and the engine it has instead cannot show
+    these pages. The installer offers to get it.
+    """
+    if sys.platform == "win32":
+        import winreg
+
+        key = "Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        for root, folder in (
+            (winreg.HKEY_LOCAL_MACHINE, f"SOFTWARE\\WOW6432Node\\{key}"),
+            (winreg.HKEY_LOCAL_MACHINE, f"SOFTWARE\\{key}"),
+            (winreg.HKEY_CURRENT_USER, f"Software\\{key}"),
+        ):
+            try:
+                with winreg.OpenKey(root, folder) as opened:
+                    if str(winreg.QueryValueEx(opened, "pv")[0]) not in ("", NO_VERSION):
+                        return True
+            except OSError:
+                continue
+        return False
+    elif sys.platform == "linux":  # without a screen Qt would end the whole program
+        return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    else:  # every branch written out, so mypy checks each platform
+        return True
+
+
+def show_window(link: str, then: Callable[[], None] | None = None) -> bool:
+    """The window until it is closed; false if this PC cannot show one. ``then`` runs beside it."""
     try:
+        if not has_web_view():
+            print("no window: Microsoft Edge WebView2, or a screen, is missing", file=sys.stderr)  # noqa: T201
+            return False
         import webview
 
         webview.settings["ALLOW_DOWNLOADS"] = True  # "Keep it as a file"
         webview.create_window("Prohori", link, width=1120, height=820, min_size=(420, 480))
+        gui: Any = {"win32": "edgechromium", "linux": "qt"}.get(sys.platform)
         # Private: the window keeps no cookies and no history on the disk.
-        webview.start(private_mode=True)
+        webview.start(then, gui=gui, private_mode=True)
     except Exception as error:  # each system fails in its own way
-        print(f"no window: {type(error).__name__}", file=sys.stderr)  # noqa: T201
+        print(f"no window: {type(error).__name__}: {error}", file=sys.stderr)  # noqa: T201
         return False
     return True
 
 
-def main(arguments: Sequence[str] | None = None) -> int:
+class Noted:
+    """The app, and which of its answers were asked for and given."""
+
+    def __init__(self, app: Any) -> None:  # noqa: ANN401 - an ASGI app
+        self.app = app
+        self.given: list[str] = []
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:  # noqa: ANN401
+        async def note(message: Any) -> None:  # noqa: ANN401
+            if message["type"] == "http.response.start" and message["status"] == 200:
+                self.given.append(scope["path"])
+            await send(message)
+
+        await self.app(scope, receive, note)
+
+
+def window_test(backstage: Backstage) -> int:
+    """For builds: a real window that has to show the first page, and is closed again.
+
+    The pages allow no script, not even the window's own, so the page cannot be asked. But only
+    something that reads and draws it asks for the style sheet it names.
+    """
+    noted = Noted(backstage.app)
+    backstage.server.config.app = noted
+    wanted = ["/", "/static/ui.css"]
+
+    def look() -> None:
+        import webview
+
+        try:
+            for _ in range(60):
+                time.sleep(0.5)
+                if set(wanted) <= set(noted.given):
+                    break
+        finally:
+            late.start()
+            webview.windows[0].destroy()
+
+    def drawn() -> bool:
+        return [p for p in noted.given if p in wanted][:2] == wanted
+
+    def say(good: bool, more: str = "") -> int:
+        said = f"{'the window shows' if good else 'no window'}{more}"
+        print(f"prohori-desktop {__version__}: {said}", flush=True)  # noqa: T201
+        return 0 if good else 1
+
+    # On some machines a window closed by a program, not by a person, never ends.
+    late = threading.Timer(
+        CLOSE_SECONDS, lambda: os._exit(say(drawn(), ", but did not close when asked to"))
+    )
+    late.daemon = True
+    shown = show_window(backstage.start(), look)
+    late.cancel()
+    return say(shown and drawn())
+
+
+def main(arguments: Sequence[str] | None = None, end: Callable[[int], object] | None = None) -> int:
+    """The app. ``end`` ends the program if tidying up takes too long."""
     parser = argparse.ArgumentParser(prog="prohori-desktop", description="Prohori in a window.")
     parser.add_argument("--version", action="version", version=f"prohori {__version__}")
     parser.add_argument("--self-test", action="store_true", help="answer once and end")
+    parser.add_argument("--window-test", action="store_true", help="show the window, then end")
     given = parser.parse_args(arguments)
+    trying = given.self_test or given.window_test
     desk = make_desk()
-    backstage = Backstage(desk, 0 if given.self_test else server.DEFAULT_PORT)
+    backstage = Backstage(desk, 0 if trying else server.DEFAULT_PORT)
+    code = 1
     try:
         if given.self_test:
-            return self_test(backstage)
-        link = backstage.start()
-        desk.follow_choices()
-        threading.Thread(target=desk.updates.look, name="prohori-updates", daemon=True).start()
-        if not show_window(link):
-            # The browser every PC has; the app then ends with the terminal or the task manager.
-            server.open_browser(server.link(link.partition("open?")[0], backstage.access.key))
-            backstage.thread.join()
-        return 0
+            code = self_test(backstage)
+        elif given.window_test:
+            code = window_test(backstage)
+        else:
+            open_app(desk, backstage)
+            code = 0
     except KeyboardInterrupt:
-        return 0
+        code = 0
     finally:
+        if end is not None:
+            late = threading.Timer(TIDY_SECONDS, end, (code,))
+            late.daemon = True
+            late.start()
         if desk.copied is not None:
             desk.copied.stop()
         backstage.stop()
+    return code
+
+
+def open_app(desk: Desk, backstage: Backstage) -> None:
+    """The window until somebody closes it."""
+    link = backstage.start()
+    desk.follow_choices()
+    threading.Thread(target=desk.updates.look, name="prohori-updates", daemon=True).start()
+    if not show_window(link):
+        # The browser every PC has; the app then ends with the terminal or the task manager.
+        server.open_browser(server.link(link.partition("open?")[0], backstage.access.key))
+        backstage.thread.join()
+
+
+def run() -> None:
+    """What starts as a program. On a Mac a thread of the system's window sometimes waits for ever
+    after the window is closed, and the app would stay behind where nobody sees it. So it ends for
+    certain once it has tidied up."""
+    code = main(end=os._exit)
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:  # a program without a terminal has none
+            stream.flush()
+    os._exit(code)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run()

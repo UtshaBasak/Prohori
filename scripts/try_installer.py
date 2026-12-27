@@ -109,7 +109,11 @@ def macos(packed: Path) -> None:
     with tempfile.TemporaryDirectory() as mount:
         call("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", mount, image)
         call("cp", "-R", Path(mount) / "Prohori.app", app)
-        call("hdiutil", "detach", "-quiet", mount)
+        for _ in range(10):  # the system may still be looking at the new files
+            call("hdiutil", "detach", "-quiet", mount, codes=(0, 16))
+            if not os.path.ismount(mount):
+                break
+            time.sleep(3)
     inside = app / "Contents" / "MacOS"
     call("codesign", "--verify", "--deep", app)
     try_programs(inside / "prohori-desktop", inside / "prohori")
