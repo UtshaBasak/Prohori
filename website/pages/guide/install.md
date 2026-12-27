@@ -20,11 +20,23 @@ says it exactly.
 
 ## The app
 
-The app is the easiest way, and it has everything. **It comes with version 2.0.0, which is not out yet.** Until then,
-use the command line below, or look at the [demo](../demo/index.md).
+The app is the easiest way, and it has everything.
 
-[The page of the app](../reference/APP.md) has every click for Windows, Mac and Linux, and says why your computer warns
-you about the file.
+1. Open the [download page](https://github.com/UtshaBasak/Prohori/releases/latest) and click the file for your computer:
+
+    | Your computer | File |
+    | --- | --- |
+    | Windows 10 or 11 | `prohori-setup-windows-x64.exe` |
+    | Mac with an M chip | `prohori-macos-arm64.dmg` |
+    | Older Mac with Intel | `prohori-macos-x64.dmg` |
+    | Linux | `prohori-linux-x64.AppImage` |
+
+2. Open the file. Your computer warns you, because nobody paid for a certificate. On Windows click **More info**, then
+   **Run anyway**.
+3. Click **Turn on protection** if Prohori is to watch the PC.
+
+[The page of the app](../reference/APP.md) has every click for each system, and shows how to check that the file is the
+real one.
 
 ## The command line
 
@@ -34,8 +46,11 @@ This works today, on Windows, Mac and Linux. You need [Python](https://www.pytho
 2. Type this and press Enter:
 
     ```bash
-    pip install "prohori[endpoint]"
+    pip install "prohori[endpoint,ui]"
     ```
+
+    If it says `externally-managed-environment`, as on newer Linux and with Homebrew, use
+    [pipx](https://pipx.pypa.io/): `pipx install "prohori[endpoint,ui]"`.
 
 3. Try it. This plays three made-up attacks and changes nothing on your PC:
 
@@ -62,5 +77,4 @@ docker run --rm ghcr.io/utshabasak/prohori:latest demo
 
 ## In your browser and in VS Code
 
-[Two small extensions](../reference/EXTENSIONS.md) check an address, a link or a log where you read it. They come with
-version 2.0.0, too.
+[Two small extensions](../reference/EXTENSIONS.md) check an address, a link or a log where you read it.

@@ -6,8 +6,8 @@ Security fixes are applied to the latest release only.
 
 | Version | Supported |
 | --------- | ----------- |
-| 1.12.x | Yes |
-| < 1.12 | No |
+| 2.0.x | Yes |
+| < 2.0 | No |
 
 ## Reporting a vulnerability
 
