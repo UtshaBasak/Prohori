@@ -18,6 +18,7 @@ from prohori.endpoint.service import control as c
 from prohori.endpoint.service.layout import Layout
 from prohori.endpoint.service.protocol import ErrorCode, Response
 from prohori.schema import Alert, Severity
+from prohori.version import __version__
 
 FILE = "C:\\Users\\me\\Downloads\\tool.exe"
 
@@ -55,6 +56,18 @@ class Control(c.CommonControl):
 def control(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Control:
     monkeypatch.setattr(time, "sleep", lambda _: None)
     return Control(tmp_path)
+
+
+def test_an_updated_service_has_to_answer_with_its_version(
+    control: Control, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(c, "ANSWER_SECONDS", 0.2)
+    control.service.answers["ping"] = ["not ready", {"version": __version__}]
+    assert control.answers()
+    control.service.answers["ping"] = [{"version": "0.0.1"}]
+    assert not control.answers()
+    control.service.answers["ping"] = ["not ready"]
+    assert not control.answers()
 
 
 def act(control: Control) -> int:

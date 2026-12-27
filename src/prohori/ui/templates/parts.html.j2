@@ -91,3 +91,6 @@
 {% endmacro %}
 
 {% macro commands(text) %}{% for part in text.split("`") %}{% if loop.index is even %}<code>{{ part }}</code>{% else %}{{ part }}{% endif %}{% endfor %}{% endmacro %}
+{% macro outdated(service) %}
+<p class="note"><strong>The protection is older than this app.</strong> {% if service and service.can_update %}<a class="do" href="/act?do=update&amp;about=pc">Update protection</a>{% else %}Update it where you installed it.{% endif %}</p>
+{% endmacro %}

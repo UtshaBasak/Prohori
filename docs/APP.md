@@ -73,6 +73,10 @@ weeks; you need a GitHub account to download them.
 - **Turn on protection:** one button has Prohori watch this PC in the background, also when the window is closed. It can
   be paused and taken off again here. The installer for Windows brings that part along; on Linux and a Mac it is set up
   in a terminal.
+- **Update protection:** the part that watches is a copy of its own, so a newer app does not change it by itself. The app
+  tells you when it is older, and one button replaces it. Your settings and records stay, and if the new one does not
+  work, the one before is put back.
+- **New versions:** on its first start the app asks once whether to tell you about them. It never installs one by itself.
 - **One look says how this PC stands:** whether Prohori watches it, how many things need you, and where to go.
 - **Check a log file:** drop a file on the field, or choose one. Prohori reads it on your PC, sends nothing anywhere, and
   shows what is suspicious, beginning with what happened and what to do now. No log at hand? Try the made-up one.

@@ -14,7 +14,7 @@ import pytest
 from prohori.endpoint.audit import FileKeyStore, read_records, verify
 from prohori.endpoint.os import FakeOS
 from prohori.endpoint.sensors import SECURITY_CHANNEL, SYSMON_CHANNEL, BookmarkStore, SensorHub
-from prohori.endpoint.service import Caller, Request, ServiceCore
+from prohori.endpoint.service import Caller, Request, ServiceCore, runner
 from prohori.endpoint.service.layout import Layout
 from prohori.endpoint.service.runner import (
     PBT_APMRESUMEAUTOMATIC,
@@ -400,3 +400,15 @@ def test_without_sensors_the_status_says_none(rig: Rig) -> None:
     finally:
         rig.runner.request_stop("test over")
         rig.join()
+
+
+def test_a_service_without_its_rules_does_not_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert len(runner.builtin_rules()) > 100
+    monkeypatch.setattr(runner, "builtin_rules_dir", lambda: tmp_path)
+    with pytest.raises(RuntimeError, match="install Prohori again"):
+        runner.builtin_rules()
+    (tmp_path / "broken.yml").write_text("id: [", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="no built-in rules"):
+        runner.builtin_rules()

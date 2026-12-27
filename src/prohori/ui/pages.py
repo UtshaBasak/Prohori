@@ -306,6 +306,7 @@ class Pages:
                 problem=problem,
                 last=self.desk.checks.last,
                 newer=self.desk.updates.newer(),
+                ask_updates=not self.desk.updates.choices().asked,
                 update_page=self.desk.update_page,
                 state=self._state(),
                 service=self._service(),
@@ -439,7 +440,9 @@ class Pages:
         return shown
 
     def pc_status(self, request: Request) -> Response:
-        return self.show("pc.html.j2", request, service=self._service(), **self.pc.status())
+        status = self.pc.status()
+        old = self._outdated(status["runs_version"])
+        return self.show("pc.html.j2", request, service=self._service(), outdated=old, **status)
 
     def pc_stories(self, request: Request) -> Response:
         rows = []
@@ -587,7 +590,7 @@ class Pages:
 
     def _state(self) -> dict[str, Any]:
         """This PC in one line and a few cards, for the home page."""
-        nothing = {"watched": False, "problem": "", "things": 0, "weak": 0}
+        nothing = {"watched": False, "outdated": False, "problem": "", "things": 0, "weak": 0}
         try:
             status = self.pc.status()
         except NotRunningError:
@@ -598,10 +601,12 @@ class Pages:
             weak = len(self.pc.checkup()["flagged"])
         except (NotRunningError, NotAnsweredError):
             weak = 0  # this service makes no checkup; its page says so
+        old = self._outdated(status["runs_version"])
         return {
             "watched": True,
             "problem": "",
-            "things": len(status["waiting"]) + len(status["problems"]),
+            "things": len(status["waiting"]) + len(status["problems"]) + old,
+            "outdated": old,
             "waiting": len(status["waiting"]),
             "weak": weak,
             "mode": status["mode"],
@@ -739,6 +744,23 @@ class Pages:
         if self.desk is None or self.desk.acts is None:
             return None
         return self.desk.acts.guardian.view()
+
+    def _outdated(self, version: str) -> bool:
+        """Whether the protection is older than the app; only the app has a button for it."""
+        if self.desk is None or self.desk.acts is None:
+            return False
+        return self.desk.acts.guardian.outdated(version)
+
+    async def answer_updates(self, request: Request) -> Response:
+        """Yes or no to the one question of the first start."""
+        desk = self._desk(request)
+        form = await self._form(request)
+        try:
+            await run_in_threadpool(desk.updates.answer, form.get("updates") == "on")
+        except OSError as error:
+            raise SourceError(f"The answer cannot be saved: {error.strerror}") from None
+        await run_in_threadpool(desk.updates.look)
+        return RedirectResponse("/", status_code=303)
 
     def _level(self) -> str:
         """The level in force, for the settings; empty without a service."""
@@ -970,6 +992,7 @@ class Pages:
                 "/check": self.check_file,
                 "/check/sample": self.check_sample,
                 "/settings": self.change_settings,
+                "/updates": self.answer_updates,
                 "/act": self.do_act,
                 "/tool/{id}": self.use_tool,
                 "/settings/services": self.save_services,

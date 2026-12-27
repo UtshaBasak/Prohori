@@ -373,6 +373,7 @@ prohori service install --from FOLDER [--no-start] [--yes]     # Windows
 sudo prohori service install [--no-start] [--yes]              # Linux, from an environment of root
 prohori service start
 prohori service stop [--yes]
+prohori service update --from FOLDER [--yes]
 prohori service uninstall [--remove-data] [--yes]
 prohori service sysmon [--install] [--yes] [-f table|json]
 prohori service look-now                                        # take the regular looks at once

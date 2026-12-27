@@ -8,6 +8,9 @@
 {{ parts.pc_menu(here, own) }}
 <p class="lead">Whether Prohori watches this PC, and what needs your attention.</p>
 <p class="state"><span class="badge sev-low"><span aria-hidden="true">✓</span> On</span> Prohori has been watching this PC since {{ since }}. {{ mode }}{% if level %} The level is <strong>{{ level }}</strong>.{% endif %}</p>
+{% if outdated %}
+{{ parts.outdated(service) }}
+{% endif %}
 <h2>What needs your attention</h2>
 {% if waiting %}
 <p>Prohori asks you:</p>
