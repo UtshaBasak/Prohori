@@ -11,6 +11,7 @@ from starlette.requests import Request
 
 from prohori.desktop.acts import Acts
 from prohori.desktop.checks import MAX_LOG_BYTES, CheckError, Checks
+from prohori.desktop.copied import Watcher
 from prohori.desktop.look import Looks
 from prohori.desktop.own import FIX, RESTORE, ROLLBACK, UNFIX, Own
 from prohori.desktop.plans import ActError, Planned
@@ -34,6 +35,8 @@ class Desk:
     looks: Looks = field(default_factory=Looks)
     #: The user's own files and agents; none in tests that do not say so.
     own: Own | None = None
+    #: Watches copied addresses while the user wants it; nothing where that is not possible.
+    copied: Watcher | None = None
 
     async def take(self, request: Request) -> tuple[dict[str, str], str, Path]:
         """The file of the form, on the disk under a name of ours; the caller removes it.
@@ -70,6 +73,13 @@ class Desk:
             file = Path(folder) / SAMPLE
             file.write_text(gather(find_lab("ssh-guessing")).text, encoding="utf-8")
             self.checks.check(file, SAMPLE)
+
+    def follow_choices(self) -> None:
+        """Begin or end what the user switched on or off."""
+        if self.copied is not None:
+            self.copied.stop()
+            if self.updates.choices().watch_copied:
+                self.copied.start()
 
     def plan(self, act: str, about: str) -> Planned:
         """What is about to be done, by whoever can do it.

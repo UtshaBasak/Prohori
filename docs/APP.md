@@ -67,6 +67,7 @@ weeks; you need a GitHub account to download them.
 
 ## What it does
 
+- **One look says how this PC stands:** whether Prohori watches it, how many things need you, and where to go.
 - **Check a log file:** drop a file on the field, or choose one. Prohori reads it on your PC, sends nothing anywhere, and
   shows what is suspicious, beginning with what happened and what to do now. No log at hand? Try the made-up one.
 - **Answer Prohori and take things back,** if the [background service](ENDPOINT.md) runs: say yes or no to its questions,
@@ -79,6 +80,10 @@ weeks; you need a GitHub account to download them.
   last copied your folders.
 - **AI agents:** which there are, what is risky in their settings, with a button where Prohori can change it, and what
   they did, session by session. A whole session can be taken back.
+- **Network:** close the doors other devices of your network could use, with one button, and open them again.
+- **Copied addresses:** some malware exchanges a bank account or a crypto address after you copied it, so that your money
+  goes to a thief. If you switch it on, the app warns you when that happens (Windows only). It looks at what you copy
+  while it is open, keeps nothing of it and sends nothing. What a password manager marks as private is not read.
 - **Everything of [`prohori ui`](UI.md):** incidents, alerts, rules, what happens on this PC, the labs, and connecting a
   browser extension.
 - **Settings:** the app tells you about new versions, if you switch that on. It then asks GitHub once a day for the
@@ -104,5 +109,8 @@ Linux. If there is none, the pages open in your browser instead.
 - The window itself was tried on Windows only so far; on a Mac the workflow starts the app without it.
 - Deleting kept files for good, and letting a paused agent go on, are done in a terminal: an AI agent could press a button.
 - Files out of the service's copies need an administrator's terminal.
+- An exchange of a copied address is seen when it comes within two seconds and more than a tenth of a second after the
+  copying, from another program than the one you copied in. No real malware of that kind was tried.
+- Decisions come as windows of the service and as pages here, not as buttons in a notification of Windows.
 - A file may be up to 512 MB.
 - A syslog file has no year in its lines; the app takes the one that fits today.

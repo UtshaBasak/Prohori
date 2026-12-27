@@ -25,7 +25,9 @@ from prohori.reports import clean
 from prohori.ui.plain import Told
 
 #: The commands of the service that only answer.
-READS = frozenset({"status", "stories", "actions", "proposals", "checkup", "summary", "vault"})
+READS = frozenset(
+    {"status", "stories", "actions", "proposals", "checkup", "summary", "vault", "checkup_fixes"}
+)
 MAX_ROWS = 200
 
 MODES = {
@@ -140,6 +142,11 @@ class ThisPc:
     def week(self) -> list[str]:
         """The last seven days in a few sentences, as the service tells them once a week."""
         return [clean(line) for line in tally.lines(dict(self.ask("summary", days=7)))]
+
+    def fixes(self) -> list[dict[str, str]]:
+        """The fixes of the checkup that Prohori made and that hold."""
+        rows = dict(self.ask("checkup_fixes")).get("in_effect") or []
+        return [{"id": clean(r.get("fix"), 60), "time": _time(r.get("time"))} for r in rows]
 
     def vault(self) -> dict[str, Any]:
         """When the service last copied the user's folders, and how that went."""
