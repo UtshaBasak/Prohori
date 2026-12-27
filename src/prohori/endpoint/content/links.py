@@ -331,8 +331,12 @@ def _belongs_to(link: Link) -> Iterator[Finding]:
     twin = _twin(site)
     if twin is not None:
         yield twin
+        # Another ending is often honest, so only a whole known site in front counts there.
+        front = _in_front(host, site) if twin.level is Level.INFO else None
+        if front is not None:
+            yield front
         return
-    used = _name_inside(host, site)
+    used = _in_front(host, site) or _name_inside(host, site)
     if used is not None:
         yield used
 
@@ -387,10 +391,14 @@ def _twin(site: str) -> Finding | None:
     return Finding(Level.MEDIUM, "look-alike", reason, site)
 
 
-def _name_inside(host: str, site: str) -> Finding | None:
-    """A known site or its name used as a part of somebody else's address."""
+def _parts_before(host: str, site: str) -> list[str]:
     before = host[: -len(site)].rstrip(".")
-    parts = before.split(".") if before else []
+    return before.split(".") if before else []
+
+
+def _in_front(host: str, site: str) -> Finding | None:
+    """A known site with its ending at the front of somebody else's address."""
+    parts = _parts_before(host, site)
     shapes = [_shape(part) for part in parts]
     for start in range(len(parts)):
         for size in (2, 3):
@@ -398,7 +406,18 @@ def _name_inside(host: str, site: str) -> Finding | None:
             if known is not None:
                 reason = f"it starts like {known}, but the site is {site}"
                 return Finding(Level.HIGH, "name-inside", reason, site)
-    words = [w for part in [*parts, _name(site)] for w in _plain(part).split("-") if w]
+    return None
+
+
+def _name_inside(host: str, site: str) -> Finding | None:
+    """The name of a known site used as a word of somebody else's address."""
+    parts = [*_parts_before(host, site), _name(site)]
+    words = [w for part in parts for w in _plain(part).split("-") if w]
+    for word in words:
+        same = _shapes().get(skeleton(word)) if len(word) >= MIN_NAME else None
+        if same is not None and word != _name(same):  # nobody writes paypa1 by chance
+            reason = f"the word {word} is made to look like {same}, but the site is {site}"
+            return Finding(Level.HIGH, "name-inside", reason, site)
     cue = any(w in CUES for w in words)
     names = known_names()
     if site.partition(".")[2] in SHARED or site.rpartition(".")[2] in CHEAP_ENDINGS:

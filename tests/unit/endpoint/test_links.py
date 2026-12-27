@@ -39,6 +39,10 @@ ODD = [
     ("https://paypal.com.secure-login.example/a", "name-inside", "high"),
     ("https://login.nagad.com.bd.verify.example/", "name-inside", "high"),
     ("https://paypal-support.example", "name-inside", "medium"),
+    ("https://paypa1-login.example", "name-inside", "high"),
+    ("https://paypa1.account-check.example/verify", "name-inside", "high"),
+    ("https://my-arnazon.example", "name-inside", "high"),
+    ("https://paypal.com.target.example/x", "name-inside", "high"),
     ("https://paypallogin.example", "name-inside", "medium"),
     ("https://loginpaypal.example", "name-inside", "medium"),
     ("https://paypal.account-check.example/verify", "name-inside", "medium"),
@@ -110,6 +114,12 @@ def test_an_imitated_site_in_front_of_another(front: str, known: str) -> None:
     assert inside.reason == f"it starts like {known}, but the site is secure-login.example"
 
 
+def test_another_ending_is_not_made_worse() -> None:
+    """A brand has sites of its own that are not in the list."""
+    for address in ("https://login.apple.example/", "https://support.target.example/"):
+        assert {f.level.value for f in links.check(address).findings} <= {"info"}
+
+
 def test_no_two_known_sites_look_the_same() -> None:
     assert len(links._site_shapes()) == len(knownsites.KNOWN)
 
@@ -129,6 +139,8 @@ def test_no_two_known_sites_look_the_same() -> None:
         "https://wikimedia.org.proxy.example/",
         "https://support.example.co.uk/account",
         "https://amazon-river.example",
+        "https://room-101.example/",
+        "https://log1n.example/",
         "https://pineapple.example/support",
         "https://wikimedia.org",
         "example.com/path",
