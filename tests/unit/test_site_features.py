@@ -84,7 +84,8 @@ def test_numbers_come_from_the_program_and_the_results() -> None:
 
 def test_the_pages_have_no_mark_left() -> None:
     for path in (ROOT / "website" / "pages").rglob("*.md"):
-        left = re.findall(r"<!-- (.+?) -->", site_pages.fill(path.read_text(encoding="utf-8")))
+        text = site_pages.fill(path.read_text(encoding="utf-8"))
+        left = [part.partition("-->")[0].strip() for part in text.split("<!--")[1:]]
         others = [m for m in left if not m.startswith("markdownlint") and m != "reports"]
         assert others == [], path.name
 
