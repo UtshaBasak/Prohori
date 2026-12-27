@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.package_managers import write
-from scripts.try_installer import APP, call, check, gone
+from scripts.try_installer import APP, call, check, gone, machine_path
 
 #: What winget ends with when it has only warnings about a manifest (0x8A150028).
 VALID_WITH_WARNINGS = 0x8A150028
@@ -88,6 +88,7 @@ def with_winget(version: str, files: Path, made: Path) -> None:
         raise
     place = APP
     answers(place / "prohori.exe", version)
+    check(str(place) in machine_path().split(";"), "winget gives the command prohori")
     call("winget", "uninstall", "--manifest", folder, "--silent", agreed[1], *quiet)
     gone(place)
 

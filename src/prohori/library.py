@@ -76,6 +76,8 @@ def read_log(
             yield from parsed.events
     except typer.BadParameter as error:
         raise _said(error) from None
+    except OSError as error:
+        raise ProhoriError(f"cannot read {path}: {error.strerror or error}") from None
 
 
 def load_rules(*paths: str | Path, builtin: bool = True) -> list[CompiledRule]:
@@ -141,6 +143,8 @@ def check_log(
         )
     except typer.BadParameter as error:
         raise _said(error) from None
+    except OSError as error:
+        raise ProhoriError(f"cannot read {path}: {error.strerror or error}") from None
     order = sorted(run.incidents, key=lambda i: (-i.score, i.first_seen, i.id))
     return LogCheck(tuple(order), run.events, run.parse_errors, run.alerts)
 
@@ -187,6 +191,11 @@ def make_report(
 
 def _said(error: typer.BadParameter) -> ProhoriError:
     """The message of the command line, with ``--parser`` as the argument it is here."""
+    if "--mapping" in error.message:
+        return ProhoriError(
+            "Prohori does not know this layout. The command line reads it with a mapping of your "
+            "fields: prohori triage LOG --mapping FILE"
+        )
     return ProhoriError(re.sub(r"--([a-z]+)", r"\1=", error.message))
 
 

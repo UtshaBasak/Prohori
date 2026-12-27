@@ -85,9 +85,10 @@ CHECK = Group(
         ),
         Feature(
             "Is my password known from a leak?",
-            "Checks one password, or all your browser has saved. It is never shown, kept or sent.",
+            "Checks one password, or all your browser has saved, against a public list of leaks. "
+            "Only five signs of its fingerprint are sent, never the password.",
             ("password check",),
-            "password check",
+            "password check --online",
             "ENDPOINT.md#known-passwords",
         ),
         Feature(

@@ -43,6 +43,8 @@ ODD = [
     ("https://paypa1.account-check.example/verify", "name-inside", "high"),
     ("https://my-arnazon.example", "name-inside", "high"),
     ("https://paypal.com.target.example/x", "name-inside", "high"),
+    ("https://paypal.co.uk.evil.example/x", "name-inside", "high"),
+    ("https://www.paypa1.co.uk.evil.example/x", "name-inside", "high"),
     ("https://paypallogin.example", "name-inside", "medium"),
     ("https://loginpaypal.example", "name-inside", "medium"),
     ("https://paypal.account-check.example/verify", "name-inside", "medium"),

@@ -54,6 +54,8 @@ InstallerType: inno
 Scope: machine
 ElevationRequirement: elevatesSelf
 UpgradeBehavior: install
+InstallerSwitches:
+  Custom: /TASKS=terminal
 MinimumOSVersion: 10.0.17763.0
 ProductCode: '{PRODUCT}'
 Installers:

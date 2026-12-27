@@ -406,6 +406,12 @@ def _in_front(host: str, site: str) -> Finding | None:
             if known is not None:
                 reason = f"it starts like {known}, but the site is {site}"
                 return Finding(Level.HIGH, "name-inside", reason, site)
+        # paypal.co.uk: the name with an ending of a country that the list of sites does not have
+        named = _shapes().get(shapes[start]) if len(parts[start]) >= MIN_NAME else None
+        if named is not None and ".".join(parts[start + 1 : start + 3]) in SECOND_LEVEL:
+            shown = ".".join(parts[start : start + 3])
+            reason = f"it starts like a site of {named} ({shown}), but the site is {site}"
+            return Finding(Level.HIGH, "name-inside", reason, site)
     return None
 
 
