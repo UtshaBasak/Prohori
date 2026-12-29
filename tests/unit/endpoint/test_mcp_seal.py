@@ -3,6 +3,7 @@
 """Pins the user's programs cannot change unnoticed, texts of prompts and resources, and servers
 that end with their proxy (step 90a)."""
 
+import contextlib
 import json
 import sys
 import time
@@ -309,8 +310,9 @@ def test_a_server_ends_with_a_killed_proxy(tmp_path: Path) -> None:
         # On Windows a small launcher may stand before the Python that is the proxy.
         started = [psutil.Process(proxy.pid), *psutil.Process(proxy.pid).children(recursive=True)]
         for process in started:
-            if "prohori.endpoint.mcp.run" in process.cmdline():
-                process.kill()
+            with contextlib.suppress(psutil.NoSuchProcess):  # it ended with the one before it
+                if "prohori.endpoint.mcp.run" in process.cmdline():
+                    process.kill()
         proxy.wait(10)
         # On Linux only the server itself is reached, and so it is with a Python from the
         # Microsoft Store, whose programs Windows takes out of every job.
