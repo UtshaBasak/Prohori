@@ -2,43 +2,65 @@
     Copyright (c) 2026 Utsha Basak -#}
 {% extends "base.html.j2" %}
 {% import "parts.html.j2" as parts %}
-{% macro check_table(rows, label, advice, acts, fixes) %}
+{% macro check_table(rows, label, advice, acts, fixes, settled) %}
 <div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}">
 <table>
 <thead><tr><th scope="col">Is it on?</th><th scope="col">Protection</th><th scope="col">{{ "What to do" if advice else "Found" }}</th></tr></thead>
 <tbody>
 {% for row in rows %}
-<tr><td><span class="badge {{ row.style }}"><span aria-hidden="true">{{ row.sign }}</span> {{ row.word }}</span></td><td><strong>{{ row.title }}</strong><br><span class="muted">{{ row.state if advice else row.area }}</span></td><td>{% if advice %}{{ row.why }}<br>{{ row.advice }}{% if acts and row.id in fixes %}<br><a class="do" href="/act?do=fix&amp;about={{ row.id | urlencode }}">Let Prohori do it</a>{% endif %}{% else %}{{ row.state }}{% endif %}</td></tr>
+<tr><td><span class="badge {{ row.style }}"><span aria-hidden="true">{{ row.sign }}</span> {{ row.word }}</span></td><td><strong>{{ row.title }}</strong><br><span class="muted">{{ row.state if advice else row.area }}</span></td><td>{% if advice %}{{ row.why }}<br>{% if row.id in settled %}<strong>Prohori did this</strong> on {{ settled[row.id].time }}. {% if settled[row.id].restart %}Restart the PC to finish it.{% else %}It is looking again now.{% endif %}{% else %}{{ row.advice }}{% endif %}{% if acts and row.id in fixes and row.id not in settled %}<br><a class="do" href="/act?do=fix&amp;about={{ row.id | urlencode }}">Let Prohori do it</a>{% endif %}{% else %}{{ row.state }}{% endif %}</td></tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
 {% endmacro %}
+{% macro again(acts, looking, proof) %}
+<div role="status">
+{% if looking %}
+<p class="empty">Prohori is looking again now. This page notices by itself when it is done.</p>
+{% endif %}
+</div>
+{% if acts and not looking %}
+<form method="post" action="/pc/checkup">
+<input type="hidden" name="proof" value="{{ proof }}">
+<p><button type="submit">Look again now</button></p>
+</form>
+{% endif %}
+{% endmacro %}
 {% block title %}Checkup{% endblock %}
+{% block head %}{% if looking %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block content %}
 <h1>Checkup</h1>
 {{ parts.pc_menu(here, own) }}
 <p class="lead">Which protections of this PC are on, as the service last found them.</p>
 {% if time %}
-<p>Looked at {{ time }}{% if system %}: {{ system }}{% endif %}. To look again now, run <code>prohori checkup</code>.</p>
-<h2>What needs attention</h2>
-{% if flagged %}
-<p>The most important first.{% if not acts %} <code>prohori checkup fix --list</code> shows what Prohori can switch on for you.{% endif %}</p>
-{{ check_table(flagged, "What needs attention", true, acts, fixes) }}
-{% else %}
-<p>Nothing.</p>
+<p>Looked at {{ time }}{% if system %}: {{ system }}{% endif %}.{% if not acts %} To look again now, run <code>prohori checkup</code>.{% endif %}</p>
+{{ again(acts, looking, proof) }}
+{% if error %}
+<p class="note"><strong>The last look did not work.</strong> {{ error }}</p>
 {% endif %}
 {% if acts and made %}
 <h2>Fixed by Prohori</h2>
+{% if made | selectattr("restart") | list %}
+<p class="note"><strong>Restart your PC to finish.</strong> Choose Restart, not Shut down: after a shutdown Windows may go on with what was loaded before.</p>
+{% endif %}
 <ul>
 {% for row in made %}
-<li><code>{{ row.id }}</code>, {{ row.time }}{% if row.id in fixes %}<br><a class="do quiet" href="/act?do=unfix&amp;about={{ row.id | urlencode }}">Undo<span class="unseen">: {{ row.id }}</span></a>{% endif %}</li>
+<li>{{ row.title }}, {{ row.time }}{% if row.restart %}: waits for a restart{% endif %}{% if row.id in fixes %}<br><a class="do quiet" href="/act?do=unfix&amp;about={{ row.id | urlencode }}">Undo<span class="unseen">: {{ row.title }}</span></a>{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}
+<h2>What needs attention</h2>
+{% if flagged %}
+<p>The most important first.{% if not acts %} <code>prohori checkup fix --list</code> shows what Prohori can switch on for you.{% endif %}</p>
+{{ check_table(flagged, "What needs attention", true, acts, fixes, settled) }}
+{% elif not error %}
+<p>Nothing.</p>
+{% endif %}
 <h2>Everything else</h2>
-{{ check_table(others, "Everything else", false, acts, fixes) }}
+{{ check_table(others, "Everything else", false, acts, fixes, settled) }}
 {% else %}
 <p class="empty">The service has not looked yet. It does so a few minutes after its start, and then every day.</p>
+{{ again(acts, looking, proof) }}
 {% endif %}
 {% endblock %}

@@ -6,6 +6,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -157,6 +158,38 @@ def test_the_checkup(browser: Browser, client: Watched) -> None:
     assert Page(answer.text).problems == []
     client.instead["checkup"] = {"latest": {**latest, "results": [{"id": "x"}]}}
     assert "cannot be read" in browser.get("/pc/checkup").text
+
+
+def test_a_look_that_failed_is_not_shown_as_all_well(browser: Browser, client: Watched) -> None:
+    latest = {"time": "2026-12-26T10:00:00Z", "results": [], "error": "OSError: no"}
+    client.instead["checkup"] = {"latest": latest, "running": None}
+    text = browser.get("/pc/checkup").text
+    assert "The last look did not work." in text
+    assert "<p>Nothing.</p>" not in text
+    assert 'http-equiv="refresh"' not in text
+    client.instead["checkup"] = {"latest": latest, "running": "fix"}
+    text = browser.get("/pc/checkup").text
+    assert "looking again now" in text
+    assert 'http-equiv="refresh"' in text
+    assert "<form" not in text  # here nothing is asked for
+
+
+def test_whether_a_fix_waits_for_a_restart(client: Watched, tmp_path: Path) -> None:
+    def waits(fix: str, made: object, booted: datetime | None) -> bool:
+        client.instead["checkup_fixes"] = {"in_effect": [{"fix": fix, "time": made}]}
+        (found,) = ThisPc(lambda: client, tmp_path, lambda: booted).fixes()
+        return bool(found["restart"])
+
+    start = datetime(2026, 12, 29, 11, 0, 30, tzinfo=UTC)
+    assert waits("smb1", "2026-12-29T11:00:45.1Z", start)  # in the same minute, but after it
+    assert not waits("smb1", "2026-12-29T11:00:15.1Z", start)
+    assert not waits("smb1", "2026-12-29T11:00:45.1Z", None)
+    assert not waits("smb1", "2026-12-29T11:00:45", start)
+    assert not waits("smb1", None, start)
+    assert not waits("autorun", "2026-12-29T11:00:45.1Z", start)
+    booted = ThisPc(lambda: client, tmp_path).booted()
+    assert booted is not None
+    assert booted < datetime.now(UTC)
 
 
 def test_the_audit_log_is_checked(browser: Browser, tmp_path: Path) -> None:

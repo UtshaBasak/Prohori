@@ -24,7 +24,7 @@ from prohori.endpoint import neighbours
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.templates import WHAT, Level
 from prohori.endpoint.sensors.sysmon import Plan, plan
-from prohori.endpoint.service import admin
+from prohori.endpoint.service import ProtocolError, ServiceUnavailableError, admin
 from prohori.endpoint.service.layout import EXE_NAME
 from prohori.reports import clean
 from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc
@@ -216,6 +216,21 @@ class Acts:
         }[level]
         title = f"Use the level “{LEVEL_NAMES[level]}”?"
         return Planned(Act.LEVEL, about, title, WHAT[level], risk, "Use it", "/settings")
+
+    def look_again(self) -> None:
+        """Let the service run its checkup now. If it does so already, or did a moment ago, that
+        is as good.
+
+        Raises:
+            ActError: if there is no service to ask.
+        """
+        try:
+            client = self.pc.connect()
+            if client is None:
+                raise ActError("Prohori's service does not run, so nothing can be done here.")
+            client.send("checkup_run")
+        except (ImportError, OSError, ServiceUnavailableError, ProtocolError) as error:
+            raise ActError(f"The service does not answer: {clean(error)}") from None
 
     # ------------------------------------------------------------------ doing it
 

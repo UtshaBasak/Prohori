@@ -24,6 +24,7 @@ from starlette.routing import Route
 
 from prohori.desktop.acts import LEVEL_NAMES
 from prohori.desktop.checks import CheckError
+from prohori.desktop.coverage import pieces
 from prohori.desktop.plans import ActError
 from prohori.desktop.running import Given
 from prohori.desktop.tools import GROUPS, TOOLS, Group, Kind, Tool, of_group
@@ -120,7 +121,7 @@ ERRORS = {
 
 
 def environment() -> Environment:
-    return Environment(
+    made = Environment(
         loader=ChoiceLoader(
             [
                 PackageLoader("prohori.ui", "templates"),
@@ -132,6 +133,8 @@ def environment() -> Environment:
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    made.globals["pieces"] = lambda text: [(text, "")]  # only the app has pages for commands
+    return made
 
 
 @dataclass
@@ -262,6 +265,8 @@ class Pages:
         self.pairing = Pairing()
         self.rules = Rules()
         self.templates = environment()
+        if desk is not None and desk.runner is not None:
+            self.templates.globals["pieces"] = pieces
 
     # ------------------------------------------------------------------ making a page
 
@@ -272,6 +277,7 @@ class Pages:
             menu=APP_MENU if self.desk is not None else MENU,
             here=request.url.path if request is not None else "",
             version=__version__,
+            back=self._way_back(template, request, code),
             # whoever is not let in is not told what there would be
             #: Whether the page may offer to do something: in the app only.
             acts=self.desk is not None and self.desk.acts is not None,
@@ -283,6 +289,17 @@ class Pages:
             **view,
         )
         return Response(text, code, media_type="text/html")
+
+    def _way_back(self, template: str, request: Request | None, code: int) -> bool:
+        """Whether the page has a button that leads back; in a browser there is one already."""
+        if self.desk is None or request is None:
+            return False
+        query = f"?{request.url.query}" if request.url.query else ""
+        keep = request.method == "GET" and code == 200 and template != "act.html.j2"
+        return self.desk.trail.note(f"{request.url.path}{query}", keep=keep)
+
+    def go_back(self, request: Request) -> Response:
+        return RedirectResponse(self._desk(request).trail.back(), status_code=303)
 
     def problem(self, status: int, request: Request | None, text: str = "") -> Response:
         title, said = ERRORS.get(status, ERRORS[500])
@@ -471,9 +488,27 @@ class Pages:
         return self.show("pc_actions.html.j2", request, rows=self.pc.actions())
 
     def pc_checkup(self, request: Request) -> Response:
+        found = self.pc.checkup()
+        titles = {row["id"]: row["title"] for row in (*found["flagged"], *found["others"])}
+        made = [{**m, "title": titles.get(m["id"], m["id"])} for m in self._fixes_made()]
+        #: What Prohori did already, but the PC or the last look does not show yet.
+        settled = {m["id"]: m for m in made if m["restart"] or found["looking"]}
+        proof = self.access.form_proof() if self.desk is not None else ""
         return self.show(
-            "pc_checkup.html.j2", request, made=self._fixes_made(), **self.pc.checkup()
+            "pc_checkup.html.j2", request, made=made, settled=settled, proof=proof, **found
         )
+
+    async def look_again(self, request: Request) -> Response:
+        """Ask the service for a new checkup; that needs no administrator."""
+        acts = self._desk(request).acts
+        if acts is None:
+            raise HTTPException(404)
+        await self._form(request)
+        try:
+            await run_in_threadpool(acts.look_again)
+        except ActError as error:
+            return self.problem(409, request, clean(error))
+        return RedirectResponse("/pc/checkup", status_code=303)
 
     def pc_audit(self, request: Request) -> Response:
         return self.show("pc_audit.html.j2", request, found=self.pc.audit())
@@ -599,7 +634,8 @@ class Pages:
         except NotAnsweredError as error:
             return nothing | {"problem": clean(error)}
         try:
-            weak = len(self.pc.checkup()["flagged"])
+            found = self.pc.checkup()
+            weak, unread = len(found["flagged"]), bool(found["error"])
         except (NotRunningError, NotAnsweredError):
             weak, unread = 0, True  # not known, and that is said
         old = self._outdated(status["runs_version"])
@@ -615,7 +651,7 @@ class Pages:
             "in_effect": status["in_effect"],
         }
 
-    def _fixes_made(self) -> list[dict[str, str]]:
+    def _fixes_made(self) -> list[dict[str, Any]]:
         """For the app's buttons; without an answer there are none."""
         if self.desk is None:
             return []
@@ -946,6 +982,7 @@ class Pages:
         return {
             "/settings": self.settings,
             "/act": self.act,
+            "/back": self.go_back,
             "/files": self.files,
             "/agents": self.agents,
             "/network": self.network,
@@ -996,6 +1033,7 @@ class Pages:
                 "/settings": self.change_settings,
                 "/updates": self.answer_updates,
                 "/act": self.do_act,
+                "/pc/checkup": self.look_again,
                 "/tool/{id}": self.use_tool,
                 "/settings/services": self.save_services,
                 "/help/look": self.start_look,

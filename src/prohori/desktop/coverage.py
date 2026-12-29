@@ -6,6 +6,8 @@ The app is meant to have everything a person needs. So this table names every co
 fails for a new one that nobody thought about (``tests/unit/desktop/test_coverage.py``).
 """
 
+import re
+
 from prohori.desktop.tools import TOOLS
 
 #: The command and the page of the app that does the same.
@@ -110,3 +112,43 @@ NOT_HERE: dict[str, str] = {
     ),
     "score": "needs the learned models, which would more than double the size of the app",
 }
+
+#: What the menus call the pages. A command whose page has no name here is shown as it is.
+NAMES: dict[str, str] = {
+    "/incidents": "Incidents",
+    "/pc": "This PC",
+    "/pc/stories": "What happened",
+    "/pc/actions": "What Prohori did",
+    "/pc/checkup": "Checkup",
+    "/pc/audit": "Audit log",
+    "/files": "Files",
+    "/agents": "AI agents",
+    "/network": "Network",
+    "/help": "Help",
+    "/settings": "Settings",
+    **{f"/tool/{tool.id}": tool.title for tool in TOOLS.values()},
+}
+_COMMAND = re.compile(r"`prohori ([^`\n]{1,200})`")
+
+
+def place_of(command: str) -> tuple[str, str] | None:
+    """The name and the path of the page that does what ``command`` (without ``prohori``) does."""
+    words = command.split()
+    for length in range(len(words), 0, -1):
+        path = PLACES.get(" ".join(words[:length]), "")
+        if path in NAMES:
+            return NAMES[path], path
+    return None
+
+
+def pieces(text: str) -> list[tuple[str, str]]:
+    """The text in pieces, each with the page it leads to or nothing: whoever uses the app is sent
+    to a page of it, not to a terminal."""
+    found, begin = [], 0
+    for match in _COMMAND.finditer(text):
+        place = place_of(match[1])
+        if place is None:
+            continue
+        found += [(text[begin : match.start()], ""), place]
+        begin = match.end()
+    return [piece for piece in (*found, (text[begin:], "")) if piece[0]]

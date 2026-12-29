@@ -20,7 +20,7 @@
 <p>If a program or the network stopped working and you think Prohori is the cause. <a class="do quiet" href="/act?do=release&amp;about=all">Undo everything</a></p>
 {% endif %}
 <h2>Try it</h2>
-<p>See what Prohori notices, without any harm: <code>prohori drill pc</code>. To learn to read what it tells you, do <a href="/learn">a lab</a>.</p>
+<p>See what Prohori notices, without any harm: {% if runs %}<a href="/tool/drill">test my protection</a>{% else %}<code>prohori drill pc</code>{% endif %}. To learn to read what it tells you, do <a href="/learn">a lab</a>.</p>
 <h2>Words</h2>
 <dl>
 {% for word, meaning in glossary %}

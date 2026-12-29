@@ -407,6 +407,7 @@ class ServiceCore:
                 Journal.replay(read_records(audit.directory)),
                 self.lock,
                 machine.now,
+                after=self._look_again,
             )
         self.checkups: Checkups | None = None
         if checkup is not None:
@@ -641,8 +642,13 @@ class ServiceCore:
         if self.decoy_watch is not None and data.get("fix") == DECOY_FIX:
             self.decoy_watch.soon()
         if self.checkups is not None and isinstance(data.get("fix"), str):
-            self.checkups.note_fix(data["fix"])
+            self.checkups.note_fix(data["fix"], undone=data.get("phase") == "undo_intent")
         return self._record("hardening", data)
+
+    def _look_again(self) -> None:
+        """After a fix or its undo: what the last checkup found is no longer so."""
+        if self.checkups is not None:
+            self.checkups.again()
 
     def _record_checkup(self, data: dict[str, Any]) -> str:
         return self._record(checkup_runs.RECORD_KIND, data)

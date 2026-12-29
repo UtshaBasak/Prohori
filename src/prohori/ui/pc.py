@@ -7,12 +7,14 @@ anything: :data:`READS` is all these pages can send, whatever a page or a reques
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from prohori.endpoint import tally
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import STATUS_LABELS, Result, Status, attention_order
+from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.model import Action
 from prohori.endpoint.service import (
     Client,
@@ -78,12 +80,32 @@ def _time(value: object) -> str:
     return f"{text[:16].replace('T', ' ')} UTC" if text else "-"
 
 
+def pc_started() -> datetime | None:
+    """When this PC was last started; ``None`` if that cannot be told here."""
+    try:
+        import psutil
+
+        return datetime.fromtimestamp(psutil.boot_time(), UTC)
+    except (ImportError, OSError, RuntimeError):
+        return None
+
+
+def _later(time: object, than: datetime | None) -> bool:
+    if than is None:
+        return False
+    try:
+        return datetime.fromisoformat(str(time)) > than
+    except (TypeError, ValueError):  # not a time, or one without its zone
+        return False
+
+
 @dataclass
 class ThisPc:
     """The service of this PC and its audit log, for reading."""
 
     connect: Callable[[], Client | None]
     audit_dir: Path
+    booted: Callable[[], datetime | None] = pc_started
     _verifying: threading.Lock = field(default_factory=threading.Lock)
 
     def ask(self, command: str, **args: str | bool | int) -> Any:  # noqa: ANN401 - JSON values
@@ -144,10 +166,18 @@ class ThisPc:
         """The last seven days in a few sentences, as the service tells them once a week."""
         return [clean(line) for line in tally.lines(dict(self.ask("summary", days=7)))]
 
-    def fixes(self) -> list[dict[str, str]]:
-        """The fixes of the checkup that Prohori made and that hold."""
+    def fixes(self) -> list[dict[str, Any]]:
+        """The fixes of the checkup that Prohori made and that hold; ``restart`` for one that
+        waits for a restart of the PC."""
         rows = dict(self.ask("checkup_fixes")).get("in_effect") or []
-        return [{"id": clean(r.get("fix"), 60), "time": _time(r.get("time"))} for r in rows]
+        booted = self.booted()
+        found = []
+        for row in rows:
+            fix = FIXES.get(str(row.get("fix")))
+            waits = fix is not None and fix.restart and _later(row.get("time"), booted)
+            told = {"id": clean(row.get("fix"), 60), "time": _time(row.get("time"))}
+            found.append({**told, "restart": waits})
+        return found
 
     def vault(self) -> dict[str, Any]:
         """When the service last copied the user's folders, and how that went."""
@@ -195,9 +225,12 @@ class ThisPc:
 
     def checkup(self) -> dict[str, Any]:
         """The last run of the service's own checkup; none is started here."""
-        latest = self.ask("checkup").get("latest")
+        answer = self.ask("checkup")
+        looking = answer.get("running") is not None
+        latest = answer.get("latest")
         if not isinstance(latest, dict):
-            return {"time": "", "system": "", "flagged": [], "others": []}
+            nothing = {"time": "", "system": "", "flagged": [], "others": [], "error": ""}
+            return {**nothing, "looking": looking}
         try:
             results = [Result.from_dict(r) for r in latest.get("results") or []]
         except ValueError:
@@ -209,6 +242,8 @@ class ThisPc:
             "system": clean(latest.get("windows"), 120) if latest.get("windows") else "",
             "flagged": [_check(r) for r in flagged],
             "others": [_check(r) for r in results if r.id not in ids],
+            "looking": looking,
+            "error": clean(latest.get("error"), 200) if latest.get("error") else "",
         }
 
     def audit(self) -> dict[str, Any] | None:

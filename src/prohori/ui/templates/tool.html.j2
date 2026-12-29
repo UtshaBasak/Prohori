@@ -1,6 +1,7 @@
 {#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
     Copyright (c) 2026 Utsha Basak -#}
 {% extends "base.html.j2" %}
+{% import "parts.html.j2" as parts %}
 {% block title %}{{ tool.title }}{% endblock %}
 {% block head %}{% if job and job.running %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
 {% block content %}
@@ -23,7 +24,7 @@
 {% endif %}
 </div>
 {% if job.text %}
-<pre class="evidence" tabindex="0" role="region" aria-label="The answer">{{ job.text }}</pre>
+<pre class="evidence" tabindex="0" role="region" aria-label="The answer">{{ parts.places(job.text) }}</pre>
 {% endif %}
 {% endif %}
 {% if not (job and job.running) %}

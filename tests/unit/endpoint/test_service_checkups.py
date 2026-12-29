@@ -344,3 +344,73 @@ def test_a_run_still_reading_at_stop_records_nothing(rig: Rig) -> None:
     rig.core.checkups.start("request")  # nothing starts once stopping
     assert rig.core.checkups.running is None
     assert rig.core.checkups.due(rig.machine.now()) is None
+
+
+# ---------------------------------------------------------------------- after a fix
+
+UNDO = {"phase": "undo_intent", "action": "a1"}
+
+
+def test_a_fix_is_followed_by_a_look_of_its_own(rig: Rig) -> None:
+    runs = rig.core.checkups
+    assert runs is not None
+    rig.run()
+    assert rig.core.status()["checkup"]["running"] is None
+    rig.core._look_again()
+    assert (
+        rig.client().send("checkup").result["running"] == "fix"
+    )  # nobody takes the old one for new
+    rig.core.tick()
+    runs.wait(10)
+    assert rig.records("checkup")[-1]["data"]["trigger"] == "fix"
+    assert rig.client().send("checkup").result["running"] is None
+    assert runs.due(rig.machine.now()) is None
+
+
+def test_a_fix_while_a_look_goes_on_is_followed_by_another(rig: Rig) -> None:
+    runs = rig.core.checkups
+    assert runs is not None
+    rig.run()
+    rig.gate = threading.Event()
+    rig.reading.clear()
+    runs.start("request")
+    assert rig.reading.wait(10)
+    with rig.core.lock:  # the protection is on for this look, and off for the next one
+        rig.core._record_hardening({**UNDO, "fix": "script-block-logging"})
+    rig.core._look_again()
+    rig.gate.set()
+    runs.wait(10)
+    assert runs.due(rig.machine.now()) == "fix"
+    rig.run(SCRIPT_BLOCK_OFF)
+    assert rig.alerts() == []  # what somebody asked for is no attack
+    assert runs.due(rig.machine.now()) is None
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+def test_an_undo_that_shows_after_a_restart_of_the_pc_is_no_attack(
+    rig: Rig, restarted: bool
+) -> None:
+    rig.run()
+    with rig.core.lock:
+        rig.core._record_hardening({**UNDO, "fix": "smb1"})
+    rig.run()  # nothing to be seen yet
+    if restarted:
+        rig.start()
+    there = {"feature.SMB1Protocol": "Enabled"}
+    assert rig.run(there)["skipped"] == {"smb1": "changed by prohori checkup fix"}
+    assert rig.alerts() == []
+    if restarted:
+        rig.start()
+    rig.run()
+    rig.run(there)  # and that was all it excuses
+    assert len(rig.alerts()) == 1
+
+
+def test_a_fix_made_again_excuses_nothing_later(rig: Rig) -> None:
+    rig.run()
+    with rig.core.lock:
+        rig.core._record_hardening({**UNDO, "fix": "smb1"})
+        rig.core._record_hardening({"phase": "intent", "action": "a2", "fix": "smb1"})
+    rig.run()
+    rig.run({"feature.SMB1Protocol": "Enabled"})
+    assert len(rig.alerts()) == 1
