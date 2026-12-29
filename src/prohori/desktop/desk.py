@@ -17,6 +17,7 @@ from prohori.desktop.own import FIX, RESTORE, ROLLBACK, UNFIX, Own
 from prohori.desktop.plans import ActError, Planned
 from prohori.desktop.running import Runner
 from prohori.desktop.services import Services
+from prohori.desktop.trail import Trail
 from prohori.desktop.updates import PAGE, Updates
 from prohori.desktop.upload import UploadError, receive
 
@@ -42,6 +43,7 @@ class Desk:
     #: The other commands, and the keys of services; nothing in tests that do not say so.
     runner: Runner | None = None
     services: Services | None = None
+    trail: Trail = field(default_factory=Trail)
 
     async def take(self, request: Request) -> tuple[dict[str, str], str, Path]:
         """The file of the form, on the disk under a name of ours; the caller removes it.

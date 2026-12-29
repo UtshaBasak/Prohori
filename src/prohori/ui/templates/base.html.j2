@@ -14,6 +14,9 @@
 <a class="skip" href="#content">Skip to the content</a>
 <header class="top">
 <div class="inner">
+{% if back %}
+<a class="back" href="/back"><span aria-hidden="true">←</span> Back</a>
+{% endif %}
 <span class="brand">Prohori</span>
 {% block menu %}
 <nav aria-label="Pages">
