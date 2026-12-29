@@ -22,7 +22,8 @@ detection:
   file_managers:
     process.executable|re: '^/usr/bin/(nautilus|dolphin|nemo|caja|thunar|pcmanfm(-qt)?)$'
   tool_folders:
-    file.path|contains: ['\node_modules\', '\.venv\', '\venv\', '\site-packages\', '\.git\']
+    file.path|contains: ['\node_modules\', '\.venv\', '\venv\', '\site-packages\', '\.git\',
+                          '\AppData\Local\Temp\']
   aggregate:
     group_by: [process.pid, process.executable]
     window: 1m

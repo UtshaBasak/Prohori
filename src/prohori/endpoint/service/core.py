@@ -1024,7 +1024,9 @@ class ServiceCore:
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):
             self.recent.append(_short(response.alert, self.stories.who(response.alert)))
-            alerted = self.stories.alert(response.alert) is not None or alerted
+            alerted = (
+                self.stories.alert(response.alert, repeat=response.repeat) is not None or alerted
+            )
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
             for teller in self._tellers:  # only noted here; told on threads of their own

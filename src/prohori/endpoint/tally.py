@@ -112,7 +112,7 @@ class Tally:
 
     def _alert(self, day: Day, data: dict[str, Any]) -> None:
         severity, rule = str(data.get("severity")), str(data.get("rule"))
-        if severity not in {s.value for s in Severity}:
+        if severity not in {s.value for s in Severity} or data.get("repeat") is True:
             return
         day.alerts[severity] += 1
         if rule in day.rules or len(day.rules) < MAX_RULES:

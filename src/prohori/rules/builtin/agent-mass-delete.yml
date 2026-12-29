@@ -29,6 +29,7 @@ detection:
       - \.ruff_cache\
       - \.next\
       - \.gradle\
+      - \AppData\Local\Temp\
   aggregate:
     group_by: [extra.agent_root, extra.agent]
     window: 1m

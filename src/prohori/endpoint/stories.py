@@ -423,9 +423,9 @@ class Stories:
 
     # ------------------------------------------------------------------ alerts
 
-    def alert(self, alert: Alert) -> Story | None:
+    def alert(self, alert: Alert, *, repeat: bool = False) -> Story | None:
         """Put an alert into its story. ``None`` for one that belongs to none: it names neither a
-        process nor a file a story wrote."""
+        process nor a file a story wrote. A ``repeat`` tells the story nothing new."""
         now = alert.last_seen
         process = self._alerted(alert)
         if process is None:
@@ -434,8 +434,10 @@ class Stories:
                 return None
         else:
             story = self._for_process(process, now)
-        story.alert_count += 1
         story.last_alert = max(story.last_alert, now)
+        if repeat and any(a["rule"] == alert.detector_id for a in story.alerts):
+            return story
+        story.alert_count += 1
         if len(story.alerts) < MAX_ALERTS:
             story.alerts.append(
                 {

@@ -328,3 +328,7 @@ cases:
     events:
       - {log_source: linux-files, process.executable: /usr/bin/nautilus, file.path: /home/me/Pictures/a.jpg, repeat: 100, every: 0s}
       - {log_source: linux-files, process.executable: /opt/tool, file.path: /srv/www/a.jpg, repeat: 100, every: 0s}
+  - name: files in the temporary folder are nobody's documents
+    expect: {alerts: 0}
+    events:
+      - {process.pid: 4242, process.executable: 'C:\tools\build.exe', file.path: 'C:\Users\me\AppData\Local\Temp\out\a.txt', repeat: 200, every: 0s}

@@ -6989,3 +6989,19 @@ that machine, among it a clean-up that deleted many pictures and a tool that sho
 **Consequences.** A trojan that does nothing but wait for orders is told and asked about, and goes on until somebody answers. With a second, clearer sign it is held at once, as before. A policy file written by an earlier version of a level counts as one of the user's own; choosing the level again renews it.
 
 **How it was tested.** The case as it was, on the made-up PC, and the same with one clear sign, which is still held; then the hour of ordinary work.
+
+## ADR-0215: The same thing is told once (step 105)
+
+**Context.** On the PC where Prohori was made it raised 754 alerts in five hours, 456 of them one and the same: an AI agent deletes many files. What it deleted were the temporary files of tests. Who gets that many alerts stops reading them, and then the one that matters is missed as well.
+
+**Decision.**
+
+- **A repeat is not told again.** The same rule about the very same process, or about the same AI agent with everything it started, is a repeat for an hour. The week, the stories and the widgets count it once. The audit log keeps every one, marked `repeat`, and the policy answers each as before: a
+  program that goes on is still stopped.
+- **Another process is another matter,** and so is an alert that names no process: nobody knows then whether it is the same.
+- **A question opens one window an hour** for each kind of question about programs of one name. The next ones wait in the app.
+- **The temporary folder holds nobody's documents.** Deleting there is left out of PRH-WIN-013 and PRH-RANSOM-003. Whatever encrypts files goes for the documents too, and is seen there.
+
+**Consequences.** Of those 754 alerts 77 remain by the first rule alone. Most of the rest came from work on Prohori itself, whose tests do what malware does. An AI agent that starts PowerShell with an encoded command, as some do for every call, is still told once for each where the agent is not recognised as the one behind it.
+
+**How it was tested.** With the alerts of that day, counted again by the new rule, and with a program that deletes a hundred documents a minute for hours on the made-up PC.

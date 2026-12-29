@@ -349,6 +349,44 @@ def test_signs_that_honest_programs_give_too_are_asked_about(
     assert ("suspend_process_tree" in waiting, frozen) == (asked, not asked)
 
 
+def test_the_same_about_the_same_program_is_counted_once_an_hour(rig: Rig) -> None:
+    """Five hours of work with an AI agent gave 456 times one alert (ADR-0215)."""
+
+    def delete(number: int, by: int) -> None:
+        now = rig.machine.now()
+        path = f"C:\\Users\\me\\Documents\\{number}"
+        gone = [
+            Event.model_validate(
+                {
+                    "timestamp": now,
+                    "log_source": "sysmon",
+                    "raw": f"{path}-{one}",
+                    "event": {"action": "file.deleted", "category": "file", "outcome": "success"},
+                    "file": {"path": f"{path}-{one}.txt", "extension": "txt"},
+                    "process": {"pid": by, "name": "drop.exe", "executable": DROPPED},
+                }
+            )
+            for one in range(100)
+        ]
+        rig.core.feed(gone)
+        rig.feed(after=61)
+
+    tool = rig.run(DROPPED)
+    for number in range(4):
+        delete(number, tool)
+    records = [r["data"] for r in read_records(rig.folder / "audit") if r["kind"] == "alert"]
+    rows = [r for r in records if r["rule"] == "PRH-RANSOM-003"]
+    assert len(rows) >= 4  # every one is written down
+    assert [r.get("repeat", False) for r in rows] == [False] + [True] * (len(rows) - 1)
+    assert rig.told[0].alert_count == 1
+    assert rig.core.summary(7)["alerts"]["high"] == 1
+    delete(5, rig.run(DROPPED))  # another process is another matter
+    assert rig.core.summary(7)["alerts"]["high"] == 2
+    rig.machine.advance(3600)
+    delete(6, tool)
+    assert rig.core.summary(7)["alerts"]["high"] == 3
+
+
 def test_an_attack_without_a_known_process_is_told_too(rig: Rig) -> None:
     attack(rig)
     book = rig.core.stories
