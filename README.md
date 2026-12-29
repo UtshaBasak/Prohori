@@ -89,7 +89,11 @@ Prohori is source-available and free for personal and other non-commercial use
 Download it from the [releases page](https://github.com/UtshaBasak/Prohori/releases/latest) and open it: no terminal, no
 Python. [Every click for Windows, Mac and Linux](docs/APP.md#install-it), and why your computer warns you about the file.
 
-![The app's first page: how many things need your attention, and a field to check a log file](website/pages/assets/app/home-light.webp)
+One look says how your PC stands. Paste a link or a message before you trust it, turn on the protection with a button, choose
+whether it only tells you, asks you or acts, and take anything back. On Windows it stays beside the clock and puts small
+[widgets](docs/APP.md#what-it-does) on your desktop.
+
+![The app's first page: how many things need your attention, and buttons to check a link, a message or a file](website/pages/assets/app/home-light.webp)
 
 ## 60-second demo
 

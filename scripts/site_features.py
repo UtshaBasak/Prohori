@@ -294,7 +294,7 @@ WATCH = Group(
         ),
     ),
     "home",
-    "The app's first page: three things need your attention, and a field to check a log file",
+    "The app's first page: three things need your attention, and buttons to check a link or a file",
 )
 
 CONTROL = Group(
