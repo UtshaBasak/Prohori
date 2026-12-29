@@ -12,7 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 from urllib.parse import parse_qs, urlencode
@@ -51,6 +51,7 @@ from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
 from prohori.schema import DetectorKind, Incident, Severity
 from prohori.ui.access import API_PATH, Access, Guarded, Refusal, on_this_pc, same
 from prohori.ui.api import Api
+from prohori.ui.clock import here, shown
 from prohori.ui.data import AlertHit, Found, Source, SourceError, Wanted
 from prohori.ui.glossary import GLOSSARY
 from prohori.ui.lookup import Lookups
@@ -208,8 +209,8 @@ class Rules:
             return self._rules
 
 
-def _time(value: Any) -> str:  # noqa: ANN401 - a datetime
-    return f"{value:%Y-%m-%d %H:%M} UTC"
+def _time(value: datetime) -> str:
+    return shown(value)
 
 
 #: What the service leaves out of a story in its list.
@@ -533,7 +534,7 @@ class Pages:
                     "id": view["id"],
                     "program": view["program"],
                     "mark": _mark(view["severity"]),
-                    "last": f"{clean(story.get('last_alert'), 40)[:16].replace('T', ' ')} UTC",
+                    "last": shown(story.get("last_alert")) or "-",
                     "alerts": int(story.get("alert_count") or 0),
                 }
             )
@@ -1291,9 +1292,9 @@ def _program(story: dict[str, Any]) -> str:
 def _here(moment: object, now: datetime | None = None) -> str:
     """A time as the clock of this PC shows it, short: ``today 16:52``."""
     try:
-        at = datetime.fromisoformat(str(moment)).astimezone()
+        at = here(datetime.fromisoformat(str(moment)))
     except ValueError:
         return ""
-    days = ((now or datetime.now().astimezone()).date() - at.date()).days
+    days = (here(now or datetime.now(UTC)).date() - at.date()).days
     day = {0: "today", 1: "yesterday"}.get(days, f"{at:%d %b}")
     return f"{day} {at:%H:%M}"

@@ -150,7 +150,7 @@ def test_the_checkup(browser: Browser, client: Watched) -> None:
     latest = {"time": "2026-12-26T10:00:00Z", "windows": "Windows 11", "results": rows}
     client.instead["checkup"] = {"latest": latest}
     answer = browser.get("/pc/checkup")
-    assert "Looked at 2026-12-26 10:00 UTC: Windows 11" in answer.text
+    assert "Looked at 2026-12-26 16:00: Windows 11" in answer.text
     flagged, others = answer.text.split("Everything else", 1)
     assert "Firewall" in flagged
     assert "Do this." in flagged
@@ -291,7 +291,7 @@ def test_problems_of_the_service_are_told(browser: Browser, client: Watched) -> 
         "never acts by itself",
         "<strong>watch</strong>",
         "<code>prohori respond reset-limit</code>",
-        "from 2026-12-26 01:00 UTC to 2026-12-26 02:00 UTC",
+        "from 2026-12-26 07:00 to 2026-12-26 08:00",
         "line 3 &lt;script&gt;",
         "seq 4",
         "no longer checks out",

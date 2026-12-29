@@ -127,4 +127,4 @@ Your token and the hashes of the others are in `ui.json` in Prohori's settings f
 - One source at a time; there are no accounts and no comments.
 - While a pipeline writes to the DuckDB file, the pages may say that it is in use. Load them again a moment later.
 - Rules of your own are listed with their alerts, but have no page.
-- English only. Times are in UTC.
+- English only. Times are those of your PC; inside a full report they are in UTC, and it says so.

@@ -5,6 +5,7 @@
 import asyncio
 import json
 from collections.abc import Callable
+from datetime import timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -153,3 +154,9 @@ def let_in(access: Access, make_app: Callable[..., Any]) -> Callable[[Source], B
         return browser
 
     return make
+
+
+@pytest.fixture(autouse=True)
+def _the_clock_of_dhaka(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tests see another zone than UTC, the same on every PC."""
+    monkeypatch.setattr("prohori.ui.clock.ZONE", timezone(timedelta(hours=6)))

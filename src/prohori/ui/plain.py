@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from prohori.reports import clean
 from prohori.schema import Confidence, Incident, IndicatorType, Severity
+from prohori.ui.clock import here
 
 #: Actions shown in the box; the report below it has all.
 MAX_ACTIONS = 3
@@ -71,7 +72,7 @@ def _count(number: int, one: str, many: str) -> str:
 
 def tell(incident: Incident) -> Told:
     """The incident as somebody would tell it who has no time for the tables."""
-    first, last = incident.first_seen, incident.last_seen
+    first, last = here(incident.first_seen), here(incident.last_seen)
     when = f"on {first:%d %B %Y} at {first:%H:%M}"
     if last.date() != first.date():
         when = f"from {first:%d %B %Y, %H:%M} to {last:%d %B %Y, %H:%M}"
@@ -79,7 +80,7 @@ def tell(incident: Incident) -> Told:
         when = f"on {first:%d %B %Y} between {first:%H:%M} and {last:%H:%M}"
     signs = _count(len(incident.alerts), "suspicious sign", "suspicious signs")
     together = " that belong together" if len(incident.alerts) > 1 else ""
-    what = [f"Prohori found {signs}{together}, {when} (UTC)."]
+    what = [f"Prohori found {signs}{together}, {when}."]
     titles = Counter(clean(a.title, 160) for a in incident.alerts)
     kinds = [title if n == 1 else f"{title} ({n:,} times)" for title, n in titles.most_common(3)]
     what.append("What it saw: " + "; ".join(kinds) + ("; and more." if len(titles) > 3 else "."))

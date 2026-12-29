@@ -177,7 +177,7 @@ def test_a_fix_is_shown_as_made(
     assert "Let Prohori do it" not in text
     assert "Restart the PC to finish it." in text
     assert "Restart your PC to finish." in text
-    assert "SMBv1 file sharing, 2026-12-29 11:05 UTC: waits for a restart" in text
+    assert "SMBv1 file sharing, 2026-12-29 17:05: waits for a restart" in text
     assert "do=unfix" in text
     assert Page(text).problems == []
 

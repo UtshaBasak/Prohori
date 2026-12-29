@@ -274,7 +274,7 @@ def test_copies_of_the_folders_come_back(
     laid.parent.mkdir(parents=True)
     laid.write_text("one", encoding="utf-8")
     text = browser.get("/files").text
-    assert "As they were on 2026-12-29 16:52 UTC" in text
+    assert "As they were on 2026-12-29 22:52" in text
     assert "all are good" in text
     assert Page(text).problems == []
     answer = follow(browser, "/files", "bring-back")

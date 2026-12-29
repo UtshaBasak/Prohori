@@ -4,7 +4,7 @@
 
 import re
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -234,8 +234,8 @@ def test_the_extensions_can_be_found(browser: Browser) -> None:
     assert 'href="/extensions"' in browser.get("/").text
 
 
-def test_a_time_is_short_and_of_this_pc() -> None:
-    now = datetime(2026, 12, 29, 12, 0).astimezone()
+def test_a_time_is_short() -> None:
+    now = datetime(2026, 12, 29, 6, 0, tzinfo=UTC)
     assert _here(now.isoformat(), now) == "today 12:00"
     assert _here((now - timedelta(days=1)).isoformat(), now) == "yesterday 12:00"
     assert _here((now - timedelta(days=9)).isoformat(), now) == "20 Dec 12:00"

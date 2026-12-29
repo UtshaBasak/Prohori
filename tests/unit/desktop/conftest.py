@@ -4,6 +4,7 @@
 
 import sys
 import uuid
+from datetime import timedelta, timezone
 
 import pytest
 
@@ -21,3 +22,9 @@ def _no_real_service(monkeypatch: pytest.MonkeyPatch) -> None:
     if sys.platform == "win32":
         name = f"Local\\Prohori-{uuid.uuid4().hex}"
         monkeypatch.setattr("prohori.desktop.beside_windows.NAME", name)
+
+
+@pytest.fixture(autouse=True)
+def _the_clock_of_dhaka(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tests see another zone than UTC, the same on every PC."""
+    monkeypatch.setattr("prohori.ui.clock.ZONE", timezone(timedelta(hours=6)))

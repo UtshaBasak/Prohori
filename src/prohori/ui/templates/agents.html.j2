@@ -26,7 +26,7 @@
 <h2>Changed by Prohori</h2>
 <ul>
 {% for row in made %}
-<li><code>{{ row.target }}</code>, {{ row.time | replace("T", " ") }}<br><a class="do quiet" href="/act?do=agent-unfix&amp;about={{ row.id | urlencode }}">Undo<span class="unseen">: {{ row.target }}</span></a></li>
+<li><code>{{ row.target }}</code>, {{ row.time }}<br><a class="do quiet" href="/act?do=agent-unfix&amp;about={{ row.id | urlencode }}">Undo<span class="unseen">: {{ row.target }}</span></a></li>
 {% endfor %}
 </ul>
 {% endif %}

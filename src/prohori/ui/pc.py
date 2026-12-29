@@ -24,6 +24,7 @@ from prohori.endpoint.service import (
 )
 from prohori.endpoint.service.messages import DONE_WORDS, WANTED_WORDS
 from prohori.reports import clean
+from prohori.ui.clock import shown
 from prohori.ui.plain import Told
 
 #: The commands of the service that only answer.
@@ -86,8 +87,7 @@ def _words(table: Mapping[Action, str], action: object) -> str:
 
 
 def _time(value: object) -> str:
-    text = clean(value, 40)
-    return f"{text[:16].replace('T', ' ')} UTC" if text else "-"
+    return shown(value) or "-"
 
 
 def pc_started() -> datetime | None:
@@ -282,10 +282,10 @@ class ThisPc:
 def run_time(run_id: str) -> str:
     """When a run of the vault was made, from its name: ``20261229T165200Z-0a1b2c``."""
     try:
-        made = datetime.strptime(run_id[:16], "%Y%m%dT%H%M%SZ")  # noqa: DTZ007 - it says Z
+        made = datetime.strptime(run_id[:16], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
     except ValueError:
         return run_id
-    return f"{made:%Y-%m-%d %H:%M} UTC"
+    return shown(made)
 
 
 def _strings(values: object) -> list[str]:
@@ -355,7 +355,8 @@ def tell_story(view: dict[str, Any], story: dict[str, Any]) -> Told:
     """The box over a story. ``view`` is the cleaned one, without account names."""
     count = int(story.get("alert_count") or len(view["alerts"]))
     signs = "one suspicious sign" if count == 1 else f"{count:,} suspicious signs"
-    what = [f"It began on {view['began']} (UTC) with {view['program']}. Prohori saw {signs}."]
+    began = shown(story.get("began")) or view["began"]
+    what = [f"It began on {began} with {view['program']}. Prohori saw {signs}."]
     titles = list(dict.fromkeys(a["title"] for a in view["alerts"]))
     what.append("What it saw: " + "; ".join(titles[:3]) + ("; and more." if titles[3:] else "."))
     if touched := [f"{part['title'].lower()}: {part['count']:,}" for part in view["touched"]]:
