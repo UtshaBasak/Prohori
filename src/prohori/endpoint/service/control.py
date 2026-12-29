@@ -22,7 +22,7 @@ from prohori.version import __version__
 #: How long a security fix may take.
 FIX_TIMEOUT = 15 * 60
 #: How long an updated service may take until it answers.
-ANSWER_SECONDS = 60.0
+ANSWER_SECONDS = 90.0
 
 
 class Sender(Protocol):
