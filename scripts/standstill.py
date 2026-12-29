@@ -6,6 +6,7 @@ python -m scripts.standstill watch          # beside it: tells GitHub how the ma
 python -m scripts.standstill PART packed    # one part, on GitHub's throw-away machines only
 """
 
+import ctypes
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 from scripts.try_installer import APP, call, gone, one, try_programs
@@ -78,12 +80,66 @@ def tell(text: str) -> None:
         answer.read()
 
 
-def last_records() -> str:
-    try:
-        lines = (RECORDS / "audit" / "audit.jsonl").read_text(encoding="utf-8").splitlines()
-        return " ".join(str(json.loads(line).get("kind")) for line in lines[-4:])
-    except (OSError, ValueError):
-        return "-"
+def room() -> str:
+    """Free memory, memory that may still be promised, and free disk, in gigabytes."""
+    memory = (ctypes.c_uint64 * 8)()
+    memory[0] = ctypes.sizeof(memory)
+    if sys.platform == "win32":
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory))
+    disk = shutil.disk_usage(APP.anchor).free
+    return f"mem {memory[2] / 2**30:.1f} page {memory[4] / 2**30:.1f} C {disk / 2**30:.0f}"
+
+
+def repeated(once: Callable[[int], None], minutes: float = 8) -> None:
+    end, number = time.monotonic() + minutes * 60, 0
+    while time.monotonic() < end:
+        number += 1
+        once(number)
+    print(f"{number} rounds")
+
+
+def note(text: str) -> None:
+    NOTE.write_text(f"{time.strftime('%H:%M:%S', time.gmtime())} {text}", encoding="utf-8")
+
+
+def installer_again(packed: Path) -> None:
+    def once(number: int) -> None:
+        note(f"install {number}")
+        call(one(packed, "prohori-setup-*.exe"), *QUIET, "/TASKS=terminal")
+        note(f"remove {number}")
+        call(APP / "unins000.exe", *QUIET)
+        gone(APP)
+
+    repeated(once)
+
+
+def copy_again(_: Path) -> None:
+    """The same files at the same place with the same rights, but nothing of our installer."""
+
+    def once(number: int) -> None:
+        note(f"copy {number}")
+        shutil.copytree(Path("dist/Prohori"), APP)
+        note(f"rights {number}")
+        for what in (("/setowner", "*S-1-5-32-544"), ("/reset",)):
+            call("icacls.exe", APP, *what, "/T", "/Q")
+        note(f"delete {number}")
+        shutil.rmtree(APP)
+
+    repeated(once)
+
+
+def tray_again(_: Path) -> None:
+    def once(number: int) -> None:
+        note(f"tray {number}")
+        app = Path("dist/Prohori/prohori-desktop.exe").absolute()
+        done = subprocess.run([app, "--beside-test"], check=False, timeout=200)  # noqa: S603
+        if done.returncode:
+            print(f"round {number}: {done.returncode}", flush=True)
+            for file in Path(os.environ["RUNNER_TEMP"]).glob("stacks-*.txt"):
+                print(file.read_text(encoding="utf-8", errors="replace"), flush=True)
+            raise SystemExit(1)
+
+    repeated(once)
 
 
 def watch() -> None:
@@ -97,19 +153,15 @@ def watch() -> None:
             time.sleep(3)
 
     threading.Thread(target=starts, daemon=True).start()
-    told, when = "", 0.0
     while True:
         part = NOTE.read_text(encoding="utf-8") if NOTE.exists() else "-"
-        since = time.monotonic() - when
-        if since > 45 or (part != told and since > 9):
-            waits = time.monotonic() - began[0] if began[0] else 0.0
-            now = time.strftime("%H:%M:%S", time.gmtime())
-            try:
-                tell(f"{now} | {part} | start waits {waits:.0f}s | {last_records()}")
-            except OSError as error:
-                print(now, part, error, flush=True)
-            told, when = part, time.monotonic()
-        time.sleep(1)
+        waits = time.monotonic() - began[0] if began[0] else 0.0
+        now = time.strftime("%H:%M:%S", time.gmtime())
+        try:
+            tell(f"{now} | {part} | start waits {waits:.0f}s | {room()}")
+        except OSError as error:
+            print(now, part, error, flush=True)
+        time.sleep(50)
 
 
 def main() -> int:
@@ -130,6 +182,9 @@ def main() -> int:
         "broken1": lambda _: broken("base_library.zip"),
         "broken2": lambda _: broken("prohori/rules"),
         "remove": remove,
+        "installer-again": installer_again,
+        "copy-again": copy_again,
+        "tray-again": tray_again,
     }
     parts[what](packed)
     return 0

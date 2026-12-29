@@ -3,6 +3,7 @@
 """``prohori-desktop``: a window with Prohori's pages, and the server behind it while it is open."""
 
 import argparse
+import faulthandler
 import os
 import sys
 import tempfile
@@ -268,6 +269,9 @@ def beside_test(desk: Desk, backstage: Backstage) -> int:
     else:  # every branch written out, so mypy checks each platform
         from prohori.desktop.beside_windows import Beside, trial
 
+        stacks = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
+        where = (stacks / f"stacks-{os.getpid()}.txt").open("w", encoding="utf-8")
+        faulthandler.dump_traceback_later(100, file=where, exit=True)
         noted = Noted(backstage.app)
         backstage.server.config.app = noted
         wrong = ["the start"]
