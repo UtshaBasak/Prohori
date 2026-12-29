@@ -8,7 +8,10 @@ One app runs for each person signed in: opening it again brings the first one's 
 """
 
 import contextlib
+import faulthandler
+import os
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -24,6 +27,7 @@ import win32api
 import win32con
 import win32event
 import win32gui
+import win32process
 import winerror
 
 from prohori.desktop.guardian import swappable
@@ -456,8 +460,46 @@ def trial(beside: Beside, drawn: Callable[[str], bool]) -> str:
             lambda: not seen("check") and beside.updates.choices().widgets == ["status"],
         ),
     )
+    began = time.monotonic()
+    told: list[str] = []
+    closing = beside.closing
+
+    def noted(kind: str, form: Any, asked: Any) -> None:  # noqa: ANN401
+        why = asked.CloseReason.ToString()
+        told.append(f"{time.monotonic() - began:.2f} closing {kind} {why} there={beside.there}")
+        try:
+            closing(kind, form, asked)
+        except BaseException as error:
+            told.append(f"raised {error!r}")
+            raise
+        told.append(f"{time.monotonic() - began:.2f} cancel={asked.Cancel} visible={form.Visible}")
+
+    beside.closing = noted  # type: ignore[method-assign]
+
+    def how() -> str:
+        found: list[str] = []
+
+        def one(handle: int, _: object) -> bool:
+            if win32process.GetWindowThreadProcessId(handle)[1] == os.getpid():
+                kind, title = win32gui.GetClassName(handle), win32gui.GetWindowText(handle)
+                seen_now = win32gui.IsWindowVisible(handle)
+                on = win32gui.IsWindowEnabled(handle)
+                found.append(f"[{handle} {kind} '{title}' visible={seen_now} enabled={on}]")
+            return True
+
+        win32gui.EnumWindows(one, None)
+        front = win32gui.GetForegroundWindow()
+        return f"front={front} windows={' '.join(found)}"
+
     for name, do, good in steps:
+        told.append(f"{time.monotonic() - began:.2f} do {name}")
         do()
         if not until(good):
-            return name
+            stacks = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
+            with (stacks / f"stacks-{os.getpid()}-now.txt").open("w", encoding="utf-8") as out:
+                faulthandler.dump_traceback(file=out)
+            first = how()
+            do()
+            again = until(good)
+            return f"{name}; {told}; {first}; the second time: {again}; {how()}"
     return ""
