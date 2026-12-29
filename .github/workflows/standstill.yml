@@ -1,0 +1,90 @@
+name: Standstill
+
+# A search, not a check: which part of the installer's trial stops GitHub's Windows machine.
+
+on:
+  push:
+    branches: [try-standstill]
+
+permissions:
+  actions: read
+  contents: read
+  statuses: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parts:
+    name: Machine ${{ matrix.machine }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The installer that was built before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52563683502 --name prohori-windows-x64 --dir packed
+      - name: Watch from beside
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACHINE: machine-${{ matrix.machine }}
+        run: python -m scripts.standstill watch > "$RUNNER_TEMP/watch.txt" 2>&1 &
+      - name: Round 1, install
+        run: python -m scripts.standstill install packed
+      - name: Round 1, programs
+        run: python -m scripts.standstill programs packed
+      - name: Round 1, over
+        run: python -m scripts.standstill over packed
+      - name: Round 1, service
+        run: python -m scripts.standstill service packed
+      - name: Round 1, update
+        run: python -m scripts.standstill update packed
+      - name: Round 1, broken1
+        run: python -m scripts.standstill broken1 packed
+      - name: Round 1, broken2
+        run: python -m scripts.standstill broken2 packed
+      - name: Round 1, remove
+        run: python -m scripts.standstill remove packed
+      - name: Round 2, install
+        run: python -m scripts.standstill install packed
+      - name: Round 2, programs
+        run: python -m scripts.standstill programs packed
+      - name: Round 2, over
+        run: python -m scripts.standstill over packed
+      - name: Round 2, service
+        run: python -m scripts.standstill service packed
+      - name: Round 2, update
+        run: python -m scripts.standstill update packed
+      - name: Round 2, broken1
+        run: python -m scripts.standstill broken1 packed
+      - name: Round 2, broken2
+        run: python -m scripts.standstill broken2 packed
+      - name: Round 2, remove
+        run: python -m scripts.standstill remove packed
+      - name: Round 3, install
+        run: python -m scripts.standstill install packed
+      - name: Round 3, programs
+        run: python -m scripts.standstill programs packed
+      - name: Round 3, over
+        run: python -m scripts.standstill over packed
+      - name: Round 3, service
+        run: python -m scripts.standstill service packed
+      - name: Round 3, update
+        run: python -m scripts.standstill update packed
+      - name: Round 3, broken1
+        run: python -m scripts.standstill broken1 packed
+      - name: Round 3, broken2
+        run: python -m scripts.standstill broken2 packed
+      - name: Round 3, remove
+        run: python -m scripts.standstill remove packed
