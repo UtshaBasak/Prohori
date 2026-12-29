@@ -146,7 +146,7 @@ WIDGET_PAGES = {
     "message": "/tool/message",
 }
 #: A line of an answer that gives a reason, behind how serious it is.
-_REASON = re.compile(r"^\s+(?:critical|high|medium|low)\s+(.+)$", re.MULTILINE)
+_REASON = re.compile(r"^ {1,20}(?:critical|high|medium|low) {1,20}(\S.*)$", re.MULTILINE)
 #: The command a line of the week names at its end.
 _IN_BRACKETS = re.compile(r" \(prohori [a-z -]+\)")
 MEDIA = {
@@ -750,7 +750,9 @@ class Pages:
         desk = self.desk
         runner = desk.runner if desk is not None else None
         job = runner.jobs.get(self.widget_tool) if runner is not None else None
-        why = [clean(m[1], 160) for m in _REASON.finditer(job.text)] if job is not None else []
+        why = (
+            [clean(m.group(1), 160) for m in _REASON.finditer(job.text)] if job is not None else []
+        )
         return {"job": job, "why": why[:3], "tool": self.widget_tool}
 
     def widget(self, request: Request) -> Response:

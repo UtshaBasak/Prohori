@@ -367,6 +367,7 @@ def test_what_is_handed_out_can_be_read_by_one_user_and_changed_by_none(
     home = tmp_path / "home"
     home.mkdir()
     (home / "a.txt").write_text("one", encoding="utf-8")
+    (tmp_path / "vault").mkdir()  # the service makes it at its start
     vault = Vault(tmp_path / "vault", lambda: datetime.now(UTC))
     run = vault.back_up(Settings(folders=(str(home),)))
     sid = "S-1-5-21-1-2-3-1001"

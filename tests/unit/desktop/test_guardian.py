@@ -213,6 +213,7 @@ def test_only_a_known_older_version_counts() -> None:
     assert found == [True, False, False, False, False]
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="only there a build comes with the app")
 def test_another_build_of_the_same_version_counts(
     build: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

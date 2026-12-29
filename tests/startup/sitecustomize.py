@@ -10,10 +10,9 @@ from importlib.machinery import ModuleSpec, PathFinder
 from types import ModuleType
 from typing import Any
 
-CLIENTS = {
-    "prohori.endpoint.service.pipe": "PRODUCTION_PIPE_BLOCKED",
-    "prohori.endpoint.service.linux": "REAL_SERVICE_BLOCKED",
-}
+CLIENTS = {"prohori.endpoint.service.pipe": "PRODUCTION_PIPE_BLOCKED"}
+if sys.platform == "linux":  # on a Mac the same module refuses even to be asked
+    CLIENTS = {"prohori.endpoint.service.linux": "REAL_SERVICE_BLOCKED"}
 
 
 class Blocked(Loader):
