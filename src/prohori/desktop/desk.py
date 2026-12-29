@@ -2,14 +2,16 @@
 # Copyright (c) 2026 Utsha Basak
 """What the app has beyond the pages of ``prohori ui``: checking a file, and its settings."""
 
+import contextlib
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 
-from prohori.desktop.acts import Acts
+from prohori.desktop.acts import Act, Acts
 from prohori.desktop.checks import MAX_LOG_BYTES, CheckError, Checks
 from prohori.desktop.copied import Watcher
 from prohori.desktop.look import Looks
@@ -30,6 +32,22 @@ def _new_file() -> "tempfile._TemporaryFileWrapper[bytes]":
     return tempfile.NamedTemporaryFile(prefix="prohori-upload-", delete=False)
 
 
+class Beside(Protocol):
+    """The app beside the clock, where the system has such a place."""
+
+    @property
+    def can_start(self) -> bool:
+        """Whether the app may start with the PC from where it lies."""
+
+    def follow(self, stay: bool) -> None: ...
+
+    def show(self, page: str = "") -> None: ...
+
+    def starts(self) -> bool: ...
+
+    def start_with_pc(self, on: bool) -> None: ...
+
+
 @dataclass
 class Desk:
     checks: Checks
@@ -44,6 +62,7 @@ class Desk:
     #: The other commands, and the keys of services; nothing in tests that do not say so.
     runner: Runner | None = None
     services: Services | None = None
+    beside: Beside | None = None
     trail: Trail = field(default_factory=Trail)
     tidy: Tidy = field(init=False)
 
@@ -92,6 +111,8 @@ class Desk:
             self.copied.stop()
             if self.updates.choices().watch_copied:
                 self.copied.start()
+        if self.beside is not None:
+            self.beside.follow(self.updates.choices().stay)
 
     def plan(self, act: str, about: str) -> Planned:
         """What is about to be done, by whoever can do it.
@@ -108,6 +129,11 @@ class Desk:
         if planned.seen != seen:
             raise ActError("It has changed since you read it. Look at it again first.")
         self._doer(act).do(planned)
+        if act == Act.WATCH and self.beside is not None:
+            with contextlib.suppress(OSError):  # the protection is on all the same
+                self.updates.stay()
+                self.beside.follow(True)
+                self.beside.start_with_pc(True)
         return planned
 
     def _doer(self, act: str) -> Acts | Own | Tidy:

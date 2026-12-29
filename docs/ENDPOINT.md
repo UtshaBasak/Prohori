@@ -1159,7 +1159,7 @@ live by PRH-WIN-005 (Security event 1102 and System event 104).
 
 `prohori service status` shows when the checkup last ran and how many checks need attention.
 Over the pipe, `checkup` (any user) returns the last run in full, read as SYSTEM, and
-`checkup_run` (any user) starts one, at most once every 30 seconds. `prohori checkup` uses them:
+`checkup_run` (any user) starts one, at most once every 30 seconds. After a fix or its undo it runs by itself. `prohori checkup` uses them:
 when the service runs it shows the service's answer, read as SYSTEM, and reads from your prompt
 only when the service is not running or cannot answer, or with `--local` (step 47d). The
 service reads the per-user settings of the account that installed it, so another account on
@@ -2956,7 +2956,7 @@ vault:
   of at least 50 known files are gone or different, PRH-RANSOM-004 (high) is raised, and the run before stays for good.
 - **Tried after every run:** the service reads 20 files back from the vault and compares them with what it copied. `prohori vault test` does it with up to 200, as
   administrator, and `prohori vault status` says how it went.
-- **To get files back,** on a clean PC and in a terminal opened as administrator: `prohori vault list`, then
+- **To get files back,** on a clean PC: in the app on Windows, **This PC**, **Files**. Or in a terminal opened as administrator: `prohori vault list`, then
   `prohori vault restore RUN --to C:\Restored`. Nothing is replaced.
 - **Left out:** links, files larger than the limit, files that are open at that moment, OneDrive files that are not on this PC, and
   folders that tools rebuild (`node_modules`, `.venv`, `.git`, ...). `prohori vault status` counts the files it could not copy.

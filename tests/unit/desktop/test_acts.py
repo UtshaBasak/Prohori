@@ -377,7 +377,7 @@ def test_the_command_line_says_the_same(acts: Acts) -> None:
         f"prohori checkup fix {fix} --undo",
     ]
     assert Acts.command(acts.plan("level", "ask")) == "prohori policy init --level ask"
-    assert len(Act) == 13
+    assert len(Act) == 14
 
 
 def test_no_service_no_buttons(

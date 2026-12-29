@@ -91,6 +91,7 @@ button { padding: 9px 18px; background: #1552c9; border-color: #1552c9; color: #
 .sub a[aria-current] { background: #1552c9; border-color: #1552c9; color: #fff; font-weight: 600; }
 .evidence { max-height: 20rem; overflow: auto; padding: 12px; background: var(--panel); border: 1px solid var(--line);
   border-radius: 8px; font: .82rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.said { white-space: pre-wrap; overflow-wrap: anywhere; }
 .question { padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
 fieldset { border: 0; margin: 0; padding: 0; }
 fieldset p { margin: 4px 0; }
@@ -122,3 +123,32 @@ input.wide { width: min(36rem, 100%); }
   .tiles, .tiles.wide { grid-template-columns: 1fr; }
   .hero { padding: 18px; gap: 14px; } .hero .spot { width: 52px; height: 52px; } .hero .spot .icon { width: 30px; height: 30px; }
 }
+.alone { display: block; min-height: 0; }
+main.small { max-width: none; padding: 12px; }
+.small { font-size: 14px; line-height: 1.45; }
+.small p { margin: 8px 0; } .small .big { font-size: 1.15rem; line-height: 1.3; margin: 0; }
+.small .hero { padding: 14px; gap: 14px; margin: 0 0 10px; border-radius: 14px; }
+.small .hero .spot { width: 52px; height: 52px; } .small .hero .spot .icon { width: 30px; height: 30px; }
+.small .note, .small .empty { padding: 10px 14px; }
+.small .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.small button, .small .do { margin: 0; padding: 7px 14px; font-size: 14px; }
+.small label { font-weight: 600; } .small textarea { margin-top: 4px; resize: none; }
+.counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.counts div { display: flex; flex-direction: column-reverse; padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); text-align: center; }
+.counts dt { color: var(--muted); font-size: .85rem; } .counts dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.why { margin: 0 0 10px; padding-left: 1.2rem; }
+.events, .lines { list-style: none; margin: 10px 0 0; padding: 0; }
+.events li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.lines li { margin: 0 0 6px; }
+.small .line { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--card); color: var(--fg); font-weight: 400; text-align: left; }
+.small button.line:hover { border-color: var(--link); }
+.small .line .spot { width: 34px; height: 34px; border-radius: 10px; } .small .line .icon { width: 18px; height: 18px; }
+.pretend { padding: 8px 10px; border: 1px solid var(--muted); border-radius: 10px; background: var(--card); color: var(--muted); }
+.gallery { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; }
+.gallery .card { display: flex; flex-direction: column; margin: 0; } .gallery .preview { flex: 1; padding: 12px; border-radius: 14px;
+  background: var(--bg); border: 1px solid var(--line); }
+.card > h2 { display: flex; align-items: center; gap: 10px; }
+.gallery h2 { margin: 0 0 10px; font-size: 1.05rem; }
+@media (max-width: 900px) { .gallery { grid-template-columns: 1fr; } }

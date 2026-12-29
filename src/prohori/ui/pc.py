@@ -205,6 +205,9 @@ class ThisPc:
             "files": int(found.get("files") or 0),
             "error": clean(found.get("error"), 200) if found.get("error") else "",
             "changed": bool(found.get("mass_change")),
+            "tested": int(found.get("tested") or 0),
+            "damaged": int(found.get("damaged") or 0),
+            "runs": [{"id": r, "when": run_time(r)} for r in _strings(found.get("runs"))],
         }
 
     def stories(self) -> list[dict[str, Any]]:
@@ -274,6 +277,15 @@ class ThisPc:
             msg = f"The audit log cannot be read: {error.strerror or error}"
             raise NotAnsweredError(clean(msg)) from None
         return _audit(report)
+
+
+def run_time(run_id: str) -> str:
+    """When a run of the vault was made, from its name: ``20261229T165200Z-0a1b2c``."""
+    try:
+        made = datetime.strptime(run_id[:16], "%Y%m%dT%H%M%SZ")  # noqa: DTZ007 - it says Z
+    except ValueError:
+        return run_id
+    return f"{made:%Y-%m-%d %H:%M} UTC"
 
 
 def _strings(values: object) -> list[str]:

@@ -13,6 +13,7 @@ import pytest
 
 from prohori.endpoint.os import ProcessRef
 from prohori.endpoint.sensors.sysmon import Feature, SysmonState
+from prohori.endpoint.service import admin
 from prohori.endpoint.service.admin import (
     ACTIONS,
     AdminExit,
@@ -103,6 +104,10 @@ class FakeControl:
     def release_containment(self, *, running: bool) -> list[dict[str, Any]]:
         self._call(f"release running={running}")
         return self.release
+
+    def hand_out(self, run_id: str, user_sid: str) -> int:
+        self._call(f"hand out {run_id} {user_sid}")
+        return 3
 
     def remediation_in_effect(self) -> list[dict[str, Any]]:
         return self.remediation
@@ -376,7 +381,7 @@ def test_every_code_has_a_message() -> None:
         "policy-level",
         "startup-disable",
     }
-    assert set(ACTIONS) == changing | answers | {"contain"}
+    assert set(ACTIONS) == changing | answers | {"contain", "hand-out"}
 
 
 @pytest.mark.parametrize(
@@ -501,3 +506,16 @@ def test_checkup_fix_arguments_and_run() -> None:
     assert control.calls == ["fix firewall-logging undo=True"]
     assert "not running" in message(AdminExit.SERVICE_STOPPED)
     assert "checkup fix --list" in message(AdminExit.FIX_NOT_MADE)
+
+
+def test_copies_are_handed_to_one_user_only() -> None:
+    sid = "S-1-5-21-1-2-3-1001"
+    words = admin.admin_arguments("hand-out", action_id="20261229T165200Z-0a1b2c", user_sid=sid)
+    control = FakeControl()
+    assert admin.run(words[1:], control) == admin.AdminExit.NOT_INSTALLED
+    control.state = ServiceState(installed=True, state="running")
+    assert admin.run(words[1:], control) == admin.AdminExit.OK
+    assert control.calls == [f"hand out 20261229T165200Z-0a1b2c {sid}"]
+    for wrong in (["hand-out", "--id", "x"], ["hand-out", "--id", "x", "--user-sid", "S-1-1-0"]):
+        assert admin.run(wrong, control) == admin.AdminExit.USAGE
+    assert len(control.calls) == 1

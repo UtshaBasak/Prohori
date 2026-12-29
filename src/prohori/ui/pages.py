@@ -5,12 +5,14 @@
 Whatever comes from a log goes through :func:`prohori.reports.clean` and Jinja's escaping.
 """
 
+import contextlib
 import re
 import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 from urllib.parse import parse_qs, urlencode
@@ -29,6 +31,7 @@ from prohori.desktop.coverage import pieces
 from prohori.desktop.plans import ActError
 from prohori.desktop.running import Given
 from prohori.desktop.tools import GROUPS, TOOLS, Group, Kind, Tool, of_group
+from prohori.desktop.updates import WIDGETS
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.helpme.plans import Phase, Situation
 from prohori.endpoint.helpme.render import plan_dict
@@ -89,7 +92,8 @@ APP_MENU = (
     ("/tools/checks", "Check", "search"),
     ("/pc", "This PC", "pc"),
     ("/incidents", "Incidents", "bell"),
-    ("/tools/more", "More", "grid"),
+    ("/tools/more", "More", "list"),
+    ("/extensions", "Extensions", "grid"),
     ("/learn", "Learn", "book"),
     ("/help", "Help", "help"),
     ("/settings", "Settings", "settings"),
@@ -126,6 +130,22 @@ SIGNS = {
     "account": "person",
     "lost": "pc",
 }
+RELEASES = "https://github.com/UtshaBasak/Prohori/releases"
+#: The pages a widget may bring up.
+WIDGET_PAGES = {
+    "home": "/",
+    "pc": "/pc",
+    "checkup": "/pc/checkup",
+    "stories": "/pc/stories",
+    "help": "/help",
+    "look": "/help/look",
+    "drill": "/tool/drill",
+    "undo": "/act?do=release&about=all",
+    "link": "/tool/link",
+    "message": "/tool/message",
+}
+#: A line of an answer that gives a reason, behind how serious it is.
+_REASON = re.compile(r"^\s+(?:critical|high|medium|low)\s+(.+)$", re.MULTILINE)
 #: The command a line of the week names at its end.
 _IN_BRACKETS = re.compile(r" \(prohori [a-z -]+\)")
 MEDIA = {
@@ -298,6 +318,8 @@ class Pages:
         if desk is not None and desk.runner is not None:
             desk.runner.incident = self._incident_file
         self.pairing = Pairing()
+        #: What the widget for checks used last.
+        self.widget_tool = "link"
         self.rules = Rules()
         if desk is not None:
             desk.tidy.tokens = tokens
@@ -329,7 +351,7 @@ class Pages:
 
     def _way_back(self, template: str, request: Request | None, code: int) -> bool:
         """Whether the page has a button that leads back; in a browser there is one already."""
-        if self.desk is None or request is None:
+        if self.desk is None or request is None or template == "widget.html.j2":
             return False
         query = f"?{request.url.query}" if request.url.query else ""
         keep = request.method == "GET" and code == 200 and template != "act.html.j2"
@@ -359,6 +381,7 @@ class Pages:
                 code=400 if problem else 200,
                 problem=problem,
                 last=self.desk.checks.last,
+                can_stay=self.desk.beside is not None,
                 newer=self.desk.updates.newer(),
                 ask_updates=not self.desk.updates.choices().asked,
                 update_page=self.desk.update_page,
@@ -646,7 +669,11 @@ class Pages:
             vault = self.pc.vault()
         except (NotRunningError, NotAnsweredError):
             vault = None
-        return self.show("files.html.j2", request, rows=own.stagings(), vault=vault)
+        acts = self._desk(request).acts
+        brought = str(acts.brought) if acts is not None and acts.brought is not None else ""
+        return self.show(
+            "files.html.j2", request, rows=own.stagings(), vault=vault, brought=brought
+        )
 
     def agents(self, request: Request) -> Response:
         own = self._own(request)
@@ -691,6 +718,105 @@ class Pages:
             "mode": status["mode"],
             "in_effect": status["in_effect"],
         }
+
+    def _widget(self, kind: str) -> dict[str, Any]:
+        """What a widget shows, for its own window and for the page where it is chosen."""
+        view: dict[str, Any] = {"kind": kind, "job": None}
+        if kind == "status":
+            view["state"] = self._state()
+            view["question"] = ""
+            if view["state"].get("waiting"):
+                with contextlib.suppress(NotRunningError, NotAnsweredError):
+                    view["question"] = next((w["wants"] for w in self.pc.status()["waiting"]), "")
+        elif kind == "happened":
+            try:
+                view["rows"] = [
+                    {
+                        "program": _program(s),
+                        "mark": _mark(str(s.get("severity"))),
+                        "when": _here(s.get("last_alert")),
+                    }
+                    for s in self.pc.stories()[:4]
+                ]
+            except (NotRunningError, NotAnsweredError):
+                view["rows"] = None
+        elif kind == "check":
+            view |= self._checked()
+        return view
+
+    def _checked(self) -> dict[str, Any]:
+        """The last thing checked in the widget: the verdict, and the reasons in a line each."""
+        desk = self.desk
+        runner = desk.runner if desk is not None else None
+        job = runner.jobs.get(self.widget_tool) if runner is not None else None
+        why = [clean(m[1], 160) for m in _REASON.finditer(job.text)] if job is not None else []
+        return {"job": job, "why": why[:3], "tool": self.widget_tool}
+
+    def widget(self, request: Request) -> Response:
+        """One of the small windows of the desktop."""
+        self._desk(request)
+        kind = request.path_params["id"]
+        if kind not in WIDGETS:
+            raise HTTPException(404)
+        view = self._widget(kind)
+        return self.show("widget.html.j2", request, w=view, proof=self.access.form_proof())
+
+    def widgets(self, request: Request) -> Response:
+        """All of them as they look now, each to be put on the desktop or taken away."""
+        desk = self._desk(request)
+        if desk.beside is None:
+            raise HTTPException(404)
+        chosen = desk.updates.choices()
+        return self.show(
+            "widgets.html.j2",
+            request,
+            shown=[(self._widget(kind), WIDGETS[kind]) for kind in WIDGETS],
+            chosen=chosen.widgets,
+            on_top=chosen.on_top,
+            proof=self.access.form_proof(),
+        )
+
+    async def choose_widget(self, request: Request) -> Response:
+        desk = self._desk(request)
+        form = await self._form(request)
+        kind, do = form.get("kind", ""), form.get("do", "")
+        if desk.beside is None or (kind not in WIDGETS and do != "top"):
+            raise HTTPException(404)
+        try:
+            if do == "top":
+                await run_in_threadpool(desk.updates.keep_on_top, form.get("on") == "on")
+            elif do == "add":
+                await run_in_threadpool(desk.updates.add_widget, kind)
+            else:
+                await run_in_threadpool(desk.updates.drop_widget, kind)
+        except OSError as error:
+            raise SourceError(f"The settings cannot be saved: {error.strerror}") from None
+        await run_in_threadpool(desk.beside.follow, desk.updates.choices().stay)
+        return RedirectResponse("/widgets", status_code=303)
+
+    async def widget_check(self, request: Request) -> Response:
+        """A link or a whole message; which of them it is shows by itself."""
+        runner = self._runner(request)
+        text = (await self._form(request, MAX_TYPED)).get("text", "").strip()
+        a_link = len(text.split()) == 1
+        with contextlib.suppress(ActError):  # one is being checked: that one is shown
+            if text:
+                tool = TOOLS["link" if a_link else "message"]
+                given = Given({"link": text} if a_link else {"text": text})
+                await run_in_threadpool(runner.begin, tool, given)
+                self.widget_tool = tool.id
+        return RedirectResponse("/widget/check", status_code=303)
+
+    async def widget_open(self, request: Request) -> Response:
+        """Bring up the window of the app, at the page the widget is about."""
+        desk = self._desk(request)
+        form = await self._form(request)
+        kind, page = form.get("kind", ""), WIDGET_PAGES.get(form.get("page", ""))
+        if desk.beside is None or kind not in WIDGETS or page is None:
+            raise HTTPException(404)
+        base = f"{request.url.scheme}://{request.url.netloc}"
+        await run_in_threadpool(desk.beside.show, f"{base}{page}")
+        return RedirectResponse(f"/widget/{kind}", status_code=303)
 
     def _fixes_made(self) -> list[dict[str, Any]]:
         """For the app's buttons; without an answer there are none."""
@@ -875,6 +1001,10 @@ class Pages:
             look=desk.updates.choices().look_for_updates,
             watch=desk.updates.choices().watch_copied,
             can_watch=desk.copied is not None,
+            can_stay=desk.beside is not None,
+            stay=desk.updates.choices().stay,
+            can_start=desk.beside is not None and desk.beside.can_start,
+            starts=desk.beside is not None and desk.beside.starts(),
             folder=str(desk.checks.folder),
             **self._level(),
             levels=[(v.value, LEVEL_NAMES[v], WHAT[v]) for v in Level],
@@ -886,7 +1016,9 @@ class Pages:
         form = await self._form(request)
         try:
             chosen = (form.get("updates") == "on", form.get("copied") == "on")
-            await run_in_threadpool(desk.updates.choose, *chosen)
+            await run_in_threadpool(desk.updates.choose, *chosen, form.get("stay") == "on")
+            if desk.beside is not None:
+                await run_in_threadpool(desk.beside.start_with_pc, form.get("start") == "on")
         except OSError as error:
             raise SourceError(f"The settings cannot be saved: {error.strerror}") from None
         desk.follow_choices()
@@ -1005,6 +1137,17 @@ class Pages:
             ],
         )
 
+    def extensions(self, request: Request) -> Response:
+        """The extensions for browsers and VS Code, and how to get them."""
+        self._desk(request)
+        return self.show(
+            "extensions.html.j2",
+            request,
+            files=f"{RELEASES}/download/v{__version__}",
+            release=f"{RELEASES}/tag/v{__version__}",
+            connected=len(self.tokens.connected()),
+        )
+
     async def new_code(self, request: Request) -> Response:
         """The one form that makes something: a code, for five minutes."""
         await self._form(request)
@@ -1015,7 +1158,9 @@ class Pages:
 
     def way_in(self, request: Request) -> Response:
         if self.access.admits(request.query_params.get("key", "")):
-            return self.access.let_in()
+            wanted = request.query_params.get("to", "")
+            widget = self.desk is not None and wanted in WIDGETS
+            return self.access.let_in(f"/widget/{wanted}" if widget else "/")
         return self.problem(401, None)
 
     def style(self, _request: Request) -> Response:
@@ -1045,6 +1190,9 @@ class Pages:
             "/settings": self.settings,
             "/act": self.act,
             "/back": self.go_back,
+            "/extensions": self.extensions,
+            "/widget/{id}": self.widget,
+            "/widgets": self.widgets,
             "/files": self.files,
             "/agents": self.agents,
             "/network": self.network,
@@ -1095,6 +1243,9 @@ class Pages:
                 "/settings": self.change_settings,
                 "/updates": self.answer_updates,
                 "/act": self.do_act,
+                "/widget/check": self.widget_check,
+                "/widget/open": self.widget_open,
+                "/widgets": self.choose_widget,
                 "/pc/checkup": self.look_again,
                 "/tool/{id}": self.use_tool,
                 "/tool/{id}/clear": self.clear_tool,
@@ -1130,3 +1281,19 @@ def build_app(
     app.router.redirect_slashes = False  # the redirect would name the host of the request
     refused = {s: bytes(pages.problem(s, None).body).decode("utf-8") for s in (401, 421)}
     return Guarded(app, access, Refusal(refused))
+
+
+def _program(story: dict[str, Any]) -> str:
+    view = story_report.build_view({**_NO_DETAILS, **story}, exported=0)
+    return clean(view["program"], 60).replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _here(moment: object, now: datetime | None = None) -> str:
+    """A time as the clock of this PC shows it, short: ``today 16:52``."""
+    try:
+        at = datetime.fromisoformat(str(moment)).astimezone()
+    except ValueError:
+        return ""
+    days = ((now or datetime.now().astimezone()).date() - at.date()).days
+    day = {0: "today", 1: "yesterday"}.get(days, f"{at:%d %b}")
+    return f"{day} {at:%H:%M}"

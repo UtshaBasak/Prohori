@@ -48,6 +48,9 @@ PLACES: dict[str, str] = {
     "story list": "/pc/stories",
     "story show": "/pc/stories",
     "vault status": "/files",
+    "vault list": "/files",
+    "vault test": "/files",
+    "vault restore": "/files",
     "neighbours refuse": "/network",
     "neighbours allow": "/network",
     "neighbours status": "/network",
@@ -106,10 +109,6 @@ NOT_HERE: dict[str, str] = {
     "guard resume": "lets a paused AI agent go on: asked at a terminal, for the same reason",
     "mcp approve": "approves changed tools of a server: at a terminal, for the same reason",
     "guard rollback": "takes back one step of a session; the app takes back the whole session",
-    **dict.fromkeys(
-        ("vault list", "vault test", "vault restore"),
-        "only an administrator may read the copies; the page Files names the commands",
-    ),
     "score": "needs the learned models, which would more than double the size of the app",
 }
 

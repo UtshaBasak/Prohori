@@ -6951,3 +6951,26 @@ found nothing critical, and five faults that would have hurt people.
 **Left as limits,** said in [THREAT_MODEL.md](THREAT_MODEL.md): another account on the same PC that gets the cookie of a browser, or that takes the port of the extension while Prohori does not run.
 
 **How it was tested.** Each finding has a test with the case that was wrong. The installer's trial on GitHub removes the app without questions while the service runs, and tries another folder; the browser extension runs in a real Firefox.
+
+## ADR-0213: What the first real use of the app changed (step 105)
+
+**Context.** Every test of the app was green when a person used it for the first time, and the first hour showed what tests had not: a fix that worked looked as if it had not, a choice that decides everything was hidden, and there was no way back
+from a page. The tests had always begun with a policy in place and with a checkup made up for them.
+
+**Decision.**
+
+- **After every fix or its undo the service looks again,** also if one of its looks is going on. The app shows what was made and what waits for a restart. An undo that takes effect at a restart excuses exactly one drop of that check later, so it raises no alert, and nothing else does it hide.
+- **The three levels are always offered.** A policy somebody wrote is put aside and kept, and the page says so before.
+- **The app leads to its own pages.** Where a text names a command that has a page, the app shows the page instead (`coverage.py`).
+- **The way back is remembered by the app,** since its window has no bar and its pages run no script.
+- **Copies come back in two steps.** Behind the administrator's prompt they are laid out in a folder that only administrators can change and only this user can read; then the app copies them, as the user. So no program can lead a file elsewhere while an
+  administrator writes it. The service takes the folder away after six hours.
+- **What is deleted is what Prohori wrote,** by its name, and only what the page listed before.
+- **The icon beside the clock is written with what Windows has,** without another package. The cross puts the window away only when a person pressed it: Windows' shutdown and the installer are not stood in the way. The app starts with Windows only from a folder that other programs cannot change.
+- **Widgets are windows of our own.** Windows' own board takes only signed packages, and a certificate costs money every year.
+- **The same version may be another build.** The app compares the program of the service with the one it brought along.
+
+**Consequences.** One small change goes into the inside of the library that draws the windows: it deleted the cookies of all windows with each new one. A test notices when a new version of it looks different.
+
+**How it was tested.** `prohori-desktop --beside-test` does on a real screen what a person does: it puts the window away, brings it back from the icon, adds two widgets and takes one away. It runs in every build for Windows. The rights of the folder for the copies are read
+back from Windows on GitHub's machines. The pages were looked at in light, dark and narrow, without a serious problem for people who use a screen reader or a keyboard. Nobody has used the widgets for days yet.

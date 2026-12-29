@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
 # Copyright (c) 2026 Utsha Basak
-"""No test of the app asks the real PC about its service or Sysmon."""
+"""No test of the app asks the real PC about its service or Sysmon, or meets an app there."""
+
+import sys
+import uuid
 
 import pytest
 
@@ -14,3 +17,7 @@ def _no_real_service(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DISPLAY", ":0")  # as on a Linux with a screen; no window is opened
     monkeypatch.setattr(service_cli, "query_service", lambda: ServiceState(installed=False))
     monkeypatch.setattr(service_cli, "query_sysmon", lambda: SysmonState(Feature.UNKNOWN))
+    monkeypatch.setattr("prohori.ui.server.open_browser", lambda _link: pytest.fail("a browser"))
+    if sys.platform == "win32":
+        name = f"Local\\Prohori-{uuid.uuid4().hex}"
+        monkeypatch.setattr("prohori.desktop.beside_windows.NAME", name)

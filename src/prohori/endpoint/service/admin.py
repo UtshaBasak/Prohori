@@ -184,6 +184,9 @@ class Control(Protocol):
         """Undo temporary containment (through the service when ``running``); one result each,
         with ``ok``."""
 
+    def hand_out(self, run_id: str, user_sid: str) -> int:
+        """Lay the files of a run of the vault out for this user to read; how many."""
+
     def remediation_in_effect(self) -> list[dict[str, Any]]:
         """Quarantined files and disabled startup entries still recorded."""
 
@@ -407,6 +410,15 @@ def mcp_approve(control: Control, seal: str | None, user: str | None) -> Outcome
     return _through_service(control, lambda: control.request("mcp_seal_replace", **args))
 
 
+def hand_out(control: Control, run_id: str | None, user: str | None) -> Outcome:
+    """The copies of the user's folders, to be read by that user. No path crosses the prompt."""
+    if run_id is None or user is None or valid_user_sid(user) is None:
+        return Outcome(AdminExit.USAGE, ["no run, or no user"])
+    if not control.query().installed:
+        return Outcome(AdminExit.NOT_INSTALLED)
+    return Outcome(AdminExit.OK, [f"{control.hand_out(run_id, user)} files"])
+
+
 def policy_level(control: Control, level: str | None, *, replace: bool) -> Outcome:
     """Put one of the ready-made policies into force. Only its name crosses the prompt: the text
     comes from the installed service, never from the user's side."""
@@ -451,6 +463,7 @@ ACTIONS = (
     "policy-level",
     "startup-disable",
     "mcp-approve",
+    "hand-out",
     *SIMPLE,
 )
 
@@ -521,6 +534,8 @@ def run(argv: Sequence[str], control: Control, report: Callable[[str], None] = _
             outcome = startup_disable(control, args.id)
         elif args.action == "mcp-approve":
             outcome = mcp_approve(control, args.id, args.user_sid)
+        elif args.action == "hand-out":
+            outcome = hand_out(control, args.id, args.user_sid)
         elif args.action == "policy-level":
             outcome = policy_level(control, args.level, replace=args.replace)
         elif args.action in SIMPLE:

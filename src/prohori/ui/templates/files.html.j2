@@ -20,6 +20,9 @@
 <h2>Put aside by Prohori</h2>
 <p>Files that looked harmful are under <a href="/pc/actions">what Prohori did</a>, each with "Take it back".</p>
 <h2>Copies of your folders</h2>
+{% if brought %}
+<p role="status" class="empty"><strong>The files are back.</strong> They are in <code>{{ brought }}</code>. If some could not be read, a file there named "NOT BROUGHT BACK" lists them.</p>
+{% endif %}
 {% if vault is none %}
 <p>Prohori's service does not run, so there are no new copies.</p>
 {% elif not vault.folders %}
@@ -35,6 +38,15 @@
 {% else %}
 <p>The first copy is still to come. The service makes it some minutes after its start.</p>
 {% endif %}
-<p>Getting them back needs an administrator, since no program of yours may touch the copies: in a terminal opened as administrator, <code>prohori vault list</code>, then <code>prohori vault restore RUN --to NEW-FOLDER</code>.</p>
+{% if vault.tested %}
+<p class="muted">{{ "{:,}".format(vault.tested) }} files were read back to try them{% if vault.damaged %}, and {{ vault.damaged }} of them are damaged: look at this drive{% else %}, and all are good{% endif %}.</p>
+{% endif %}
+{% if vault.runs %}
+<ul class="plain">
+{% for run in vault.runs %}
+<li>As they were on {{ run.when }}{% if acts %}<br><a class="do quiet" href="/act?do=bring-back&amp;about={{ run.id | urlencode }}">Bring these back<span class="unseen">: {{ run.when }}</span></a>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
 {% endif %}
 {% endblock %}

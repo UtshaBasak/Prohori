@@ -106,6 +106,10 @@ class CommonControl(ABC):
                 for r in engine.release_containment()
             ] + left
 
+    def hand_out(self, run_id: str, user_sid: str) -> int:
+        msg = f"run {run_id} for {user_sid}: on this system it is done in a terminal"
+        raise NotImplementedError(msg)
+
     def remediation_in_effect(self) -> list[dict[str, Any]]:
         from prohori.endpoint.response import CONTAINMENT, load_journal
 

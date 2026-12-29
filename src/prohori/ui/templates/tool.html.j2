@@ -24,7 +24,7 @@
 {% endif %}
 </div>
 {% if job.text %}
-<pre class="evidence" tabindex="0" role="region" aria-label="The answer">{{ parts.places(job.text) }}</pre>
+<pre class="evidence said" tabindex="0" role="region" aria-label="The answer">{{ parts.places(job.text) }}</pre>
 {% endif %}
 {% if not job.running %}
 <form method="post" action="/tool/{{ tool.id }}/clear">

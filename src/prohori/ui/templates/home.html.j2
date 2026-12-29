@@ -73,6 +73,9 @@
 {{ parts.incident_table(latest) }}
 <p><a href="/incidents">See all {{ total }}, or delete them</a></p>
 {% endif %}
+{% if can_stay %}
+<p><a class="do quiet" href="/widgets">Put a widget on the desktop</a></p>
+{% endif %}
 <details class="card"{% if problem %} open{% endif %}>
 <summary>Check a log file</summary>
 <p class="muted">For whoever looks after a server or a website. Prohori reads it on this PC and sends nothing anywhere.</p>

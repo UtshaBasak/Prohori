@@ -7,7 +7,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-28
+## [2.0.0] - 2026-12-29
 
 The finished product. Prohori has a window, installers, extensions, labs and a library, all on top of what 1.x built. Nothing of 1.x was taken away: commands, options, rules and files stay as they are.
 
@@ -21,6 +21,10 @@ The finished product. Prohori has a window, installers, extensions, labs and a l
 
 ### Added
 
+- **The app beside the clock, starting with Windows, and four widgets** (ADR-0213, [docs/APP.md](docs/APP.md)): how the PC stands, a check for links and messages, what happened, and quick help. All of it is a choice in the app, Windows only.
+- **The copies of your folders come back with a button.** Until now that needed an administrator's terminal.
+- **The app deletes what you made in it:** checked logs with their reports, answers, connections of browsers, and the protection with its records.
+- **A page for the extensions** in the app, a button that leads back, and a look with pictures and less text.
 - **`prohori ui`: your incidents in the browser** (ADR-0191, [docs/UI.md](docs/UI.md)). A list you can search, every incident with what happened, how sure Prohori is and what to do now in
   everyday words before the full report, the alerts, and the built-in rules. It reads a folder of `triage` or `demo` or the DuckDB file of the pipeline, on this PC only, and can change nothing. Needs the new
   `ui` extra.
@@ -62,6 +66,9 @@ The finished product. Prohori has a window, installers, extensions, labs and a l
 
 ### Fixed
 
+- **Found while the owner tried the app before the release** (ADR-0213): after a fix the checkup went on showing what was so before, and nothing said that it needs a restart; the three levels could not be chosen after a fresh installation; the app
+  sent people to a terminal for what it has a page for; another build of the same version was not offered as an update of the protection; its list of phishing sites could not be fetched.
+- **Taking back a fix that shows after a restart is no alert any more.**
 - **Found by the review before 2.0.0** (ADR-0212), all in parts that were in no release yet: the app wrote itself into the hook of an AI agent, which then was refused every call; it judged files by a changed name, so that a script with a Bangla or a long name passed; the
   browser extension checked the text of a link and not where it leads; "Undo everything" missed old actions behind 200 newer ones; a closed app left copies of what it was checking; two updates of the service at once could delete each other's files; and a removal
   without questions left the service running.

@@ -37,7 +37,8 @@ def test_the_pages_are_there(browser: Browser) -> None:
         ("respond undo act-1", "/pc/actions"),
         ("respond waiting", "/pc"),
         ("help-me", "/help"),
-        ("vault list", None),
+        ("vault list", "/files"),
+        ("policy explain", None),
         ("no such command", None),
     ],
 )
@@ -47,11 +48,11 @@ def test_a_command_leads_to_its_page(command: str, page: str | None) -> None:
 
 
 def test_only_known_commands_become_links() -> None:
-    text = "a `b` c; `prohori help-me` leads you, `prohori vault list` does not"
+    text = "a `b` c; `prohori help-me` leads you, `prohori policy explain` does not"
     before, link, after = pieces(text)
     assert before == ("a `b` c; ", "")
     assert link == ("Help", "/help")
-    assert after == (" leads you, `prohori vault list` does not", "")
+    assert after == (" leads you, `prohori policy explain` does not", "")
     assert pieces("") == []
 
 

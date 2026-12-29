@@ -616,6 +616,20 @@ TOOLS = Group(
             since=V2,
         ),
         Feature(
+            "Beside the clock",
+            "Prohori starts with Windows and stays beside the clock, so you see that it is there. "
+            "The protection goes on even without it.",
+            more="APP.md",
+            since=V2,
+        ),
+        Feature(
+            "Widgets for your desktop",
+            "Small windows that say how your PC stands, check a link or a message, show what "
+            "happened and lead you to help. For Windows.",
+            more="APP.md",
+            since=V2,
+        ),
+        Feature(
             "In Chrome, Edge and Firefox",
             "Mark a link or an address, click it with the right button, and choose Check with "
             "Prohori.",
