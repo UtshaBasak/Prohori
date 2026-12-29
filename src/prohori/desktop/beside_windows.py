@@ -423,8 +423,8 @@ def trial(beside: Beside, drawn: Callable[[str], bool]) -> str:
             return False
         return bool(win32gui.IsWindowVisible(window.native.Handle.ToInt32()))
 
-    def until(what: Callable[[], bool]) -> bool:
-        for _ in range(150):
+    def until(what: Callable[[], bool], tries: int = 150) -> bool:
+        for _ in range(tries):
             with contextlib.suppress(Exception):
                 if what():
                     return True
@@ -432,8 +432,13 @@ def trial(beside: Beside, drawn: Callable[[str], bool]) -> str:
         return False
 
     def press_the_cross(kind: str) -> None:
+        """As a person does: once more if nothing happens. Windows loses a press now and then that
+        comes in the moment in which the page is drawn for the first time."""
         handle = beside.windows[kind].native.Handle.ToInt32()
-        win32gui.PostMessage(handle, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
+        for _ in range(3):
+            win32gui.PostMessage(handle, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
+            if until(lambda: not seen(kind), 15):
+                return
 
     def add(kind: str) -> None:
         beside.updates.add_widget(kind)

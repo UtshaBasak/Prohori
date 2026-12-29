@@ -47,7 +47,7 @@ START_SECONDS = 20.0
 #: How long the window of a build may take to close when a program asks it to.
 CLOSE_SECONDS = 15.0
 #: Longer than all steps of the trial of the icon together may take.
-TRIAL_SECONDS = 240
+TRIAL_SECONDS = 270
 #: How long the app may take to tidy up after its window is closed.
 TIDY_SECONDS = 20.0
 #: What Windows keeps for a part that was taken away; not an address.
