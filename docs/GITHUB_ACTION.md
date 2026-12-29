@@ -1,7 +1,7 @@
 # Prohori in a GitHub workflow
 
-Checks log files in your own workflow, and stops the job when something serious is in them. It comes with the version after
-1.12.0.
+Checks log files in your own workflow, and stops the job when something serious is in them. It is there since
+2.0.0.
 
 ```yaml
 - uses: UtshaBasak/Prohori@v2.0.0

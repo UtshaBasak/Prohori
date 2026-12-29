@@ -9,6 +9,7 @@ such rights. What an action is about is looked up at the service first; a name i
 refused.
 """
 
+import shutil
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -18,14 +19,16 @@ from pathlib import Path
 import typer
 
 from prohori.cli import service as service_cli
+from prohori.desktop.checks import documents
 from prohori.desktop.guardian import Guardian
 from prohori.desktop.plans import ActError, Planned
+from prohori.desktop.updates import numbers
 from prohori.endpoint import neighbours
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.templates import WHAT, Level
 from prohori.endpoint.sensors.sysmon import Plan, plan
-from prohori.endpoint.service import admin
-from prohori.endpoint.service.layout import EXE_NAME
+from prohori.endpoint.service import ProtocolError, ServiceUnavailableError, admin
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT, EXE_NAME
 from prohori.reports import clean
 from prohori.ui.pc import NotAnsweredError, NotRunningError, ThisPc
 from prohori.version import __version__
@@ -45,7 +48,11 @@ class Act(StrEnum):
     UPDATE = "update"
     PAUSE = "pause"
     LEAVE = "leave"
+    #: The same, with everything it wrote down.
+    ERASE = "erase"
     SYSMON = "sysmon"
+    #: The copies of the user's folders, into a new folder.
+    BRING = "bring-back"
 
 
 @dataclass
@@ -55,6 +62,13 @@ class Acts:
     executable: Callable[[], Path]
     run_admin: Callable[[Path, list[str]], int]
     guardian: Guardian = field(default_factory=Guardian)
+    #: Whether the app can stay beside the clock; it then does so with the protection.
+    beside: bool = False
+    #: Where the service lays the copies out, and where the user gets them.
+    handed: Path = field(default_factory=lambda: DEFAULT_LAYOUT.vault_dir / "handed")
+    place: Callable[[], Path] = documents
+    #: The folder the last copies were brought back to, for the page.
+    brought: Path | None = None
     _one: threading.Lock = field(default_factory=threading.Lock)
 
     def plan(self, act: str, about: str) -> Planned:
@@ -71,9 +85,11 @@ class Acts:
                 return self._answer(chosen, about)
             if chosen is Act.UNDO:
                 return self._undo(about)
+            if chosen is Act.BRING:
+                return self._bring(about)
             if chosen is Act.LEVEL:
                 return self._level(about)
-            if chosen in (Act.WATCH, Act.PAUSE, Act.LEAVE, Act.SYSMON):
+            if chosen in (Act.WATCH, Act.PAUSE, Act.LEAVE, Act.ERASE, Act.SYSMON):
                 return self._service(chosen)
             if chosen is Act.UPDATE:
                 return self._update()
@@ -122,6 +138,11 @@ class Acts:
                 "starts with it. It only tells you what it sees, until you choose another level in "
                 "the settings."
             )
+            if self.beside:
+                what += (
+                    " The app then stays beside the clock when you close its window, and starts "
+                    "with Windows. Both can be switched off in the settings."
+                )
             risk = (
                 "It uses a little of the PC. If anything goes wrong, you can pause it or take it "
                 "away here. If you want to be able to go back to how the PC is now, make a restore "
@@ -146,6 +167,19 @@ class Acts:
             risk = "Nothing of Prohori protects this PC then. The app itself stays."
             title = "Take the protection off this PC?"
             return Planned(act, "pc", title, what, risk, "Take it off", "/pc")
+        if act is Act.ERASE:
+            what = (
+                "Everything Prohori holds at the moment is let go, the part that watches is taken "
+                "off this PC, and all it kept is deleted: its records of what happened, the files "
+                "it put aside and its copies of your folders."
+            )
+            risk = (
+                "This cannot be undone. Files that were put aside or that are only in the copies "
+                "are gone. While a change of Prohori is still in effect, such as a fix of the "
+                "checkup, nothing is deleted: the records are needed to take it back."
+            )
+            title = "Take the protection off and delete its records?"
+            return Planned(act, "pc", title, what, risk, "Take it off and delete", "/pc")
         step = plan(self.guardian.sysmon())
         if step not in (Plan.INSTALL, Plan.ENABLE_AND_INSTALL):
             raise ActError("There is nothing to set up: Sysmon is here already, or not available.")
@@ -166,8 +200,10 @@ class Acts:
             raise ActError(
                 "The newer protection did not come with this app. Update it where you installed it."
             )
+        same = numbers(version) == numbers(__version__)
+        which = "Another build of the same version" if same else "The newer one"
         what = (
-            f"The part that watches this PC is of version {version}. The newer one that came with "
+            f"The part that watches this PC is of version {version}. {which} that came with "
             f"this app, {__version__}, takes its place. Your settings and records stay, and so "
             "does what Prohori stopped."
         )
@@ -177,6 +213,33 @@ class Acts:
         )
         risk += self.guardian.warning()
         return Planned(Act.UPDATE, "pc", "Update the protection?", what, risk, "Update it", "/pc")
+
+    def _bring(self, about: str) -> Planned:
+        run = next((r for r in self.pc.vault()["runs"] if r["id"] == about), None)
+        if run is None:
+            raise ActError("That copy is not kept any more.")
+        what = (
+            f"All files as they were on {run['when']} are put into a new folder: "
+            f"{self._new_folder(about)}. Nothing you have now is replaced."
+        )
+        risk = "It needs as much room on your drive as the files have, for a moment twice."
+        return Planned(
+            Act.BRING, about, "Bring these copies back?", what, risk, "Bring them back", "/files"
+        )
+
+    def _new_folder(self, run: str) -> Path:
+        return self.place() / f"Prohori brought back {run[:15].replace('T', ' ')}"
+
+    def _fetch(self, run: str) -> None:
+        """Copy what the service laid out, as the user and into the user's own folder."""
+        to = self._new_folder(run)
+        try:
+            shutil.copytree(self.handed / run, to, symlinks=True)
+        except FileExistsError:
+            raise ActError(f"{to} is there already. Rename or move it, and try again.") from None
+        except (OSError, shutil.Error) as error:
+            raise ActError(f"Not all files could be copied to {to}: {clean(error, 200)}") from None
+        self.brought = to
 
     def _release(self) -> Planned:
         number = sum(a["undoable"] for a in self.pc.actions())
@@ -207,15 +270,35 @@ class Acts:
     def _level(self, about: str) -> Planned:
         if about not in set(Level):
             raise ActError("There is no such level.")
-        self.pc.status()  # there is a service to tell
+        _, own = self.pc.level()
         level = Level(about)
         risk = {
             Level.WATCH: "Prohori stops nothing, whatever it sees.",
             Level.ASK: "What Prohori asks about goes on until you answer.",
             Level.PROTECT: "Now and then an honest program is stopped. You can take that back.",
         }[level]
+        if own:
+            risk += (
+                " Prohori follows a policy that you wrote yourself. It is put aside, not deleted, "
+                "and this level takes its place."
+            )
         title = f"Use the level “{LEVEL_NAMES[level]}”?"
         return Planned(Act.LEVEL, about, title, WHAT[level], risk, "Use it", "/settings")
+
+    def look_again(self) -> None:
+        """Let the service run its checkup now. If it does so already, or did a moment ago, that
+        is as good.
+
+        Raises:
+            ActError: if there is no service to ask.
+        """
+        try:
+            client = self.pc.connect()
+            if client is None:
+                raise ActError("Prohori's service does not run, so nothing can be done here.")
+            client.send("checkup_run")
+        except (ImportError, OSError, ServiceUnavailableError, ProtocolError) as error:
+            raise ActError(f"The service does not answer: {clean(error)}") from None
 
     # ------------------------------------------------------------------ doing it
 
@@ -252,11 +335,12 @@ class Acts:
             raise ActError("You said no to the system's question, so nothing was changed.")
         if planned.act == Act.LEVEL and code == admin.AdminExit.NOT_CONTAINED:
             raise ActError(
-                "The level was not changed. If Prohori follows a policy that you wrote yourself, "
-                "it is not replaced from here; `prohori policy init --replace` puts it aside."
+                "The level was not changed: the service refused it. Look at the settings again."
             )
         if code != admin.AdminExit.OK:
             raise ActError(f"It was not done: {admin.message(code)}.")
+        if planned.act == Act.BRING:
+            self._fetch(planned.about)
 
     def _program(self, planned: Planned) -> Path:
         """The installed service's own program, or, to install it, the one that came along."""
@@ -274,6 +358,9 @@ class Acts:
                 return admin.admin_arguments("start")
             user = self.guardian.user()
             return admin.admin_arguments("install", source=build.resolve(), user_sid=user)
+        if planned.act == Act.BRING:
+            user = self.guardian.user()
+            return admin.admin_arguments("hand-out", action_id=planned.about, user_sid=user)
         if planned.act == Act.UPDATE:
             build = self.guardian.build()
             if build is None:
@@ -283,13 +370,16 @@ class Acts:
             return admin.admin_arguments("stop")
         if planned.act == Act.LEAVE:
             return admin.admin_arguments("uninstall")
+        if planned.act == Act.ERASE:
+            return admin.admin_arguments("uninstall", remove_data=True)
         if planned.act == Act.SYSMON:
             return [*admin.admin_arguments("sysmon"), "--accept-eula"]
         if planned.act in (Act.FIX, Act.UNFIX):
             undo = planned.act == Act.UNFIX
             return admin.admin_arguments("checkup-fix", fix=planned.about, undo=undo)
         if planned.act == Act.LEVEL:
-            return admin.admin_arguments("policy-level", level=planned.about)
+            _, own = self.pc.level()  # the page said that it is put aside
+            return admin.admin_arguments("policy-level", level=planned.about, replace=own)
         if planned.act == Act.RELEASE:
             return admin.admin_arguments("release-all")
         return admin.admin_arguments(planned.act, action_id=planned.about)
@@ -308,6 +398,8 @@ class Acts:
             Act.UPDATE.value: "prohori service update --from FOLDER",
             Act.PAUSE.value: "prohori service stop",
             Act.LEAVE.value: "prohori service uninstall",
+            Act.ERASE.value: "prohori service uninstall --remove-data",
+            Act.BRING.value: f"prohori vault restore {about} --to NEW-FOLDER",
             Act.SYSMON.value: "prohori service sysmon --install",
             Act.RELEASE.value: "prohori respond release --all",
             Act.LEVEL.value: f"prohori policy init --level {about}",

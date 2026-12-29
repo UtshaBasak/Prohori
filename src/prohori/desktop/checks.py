@@ -43,9 +43,13 @@ class Checked:
     incidents: int
 
 
+def documents() -> Path:
+    folder = Path.home() / "Documents"
+    return folder if folder.is_dir() else Path.home()
+
+
 def reports_folder() -> Path:
-    documents = Path.home() / "Documents"
-    return (documents if documents.is_dir() else Path.home()) / FOLDER
+    return documents() / FOLDER
 
 
 def safe_name(name: str) -> str:

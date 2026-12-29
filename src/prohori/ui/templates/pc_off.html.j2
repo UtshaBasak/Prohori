@@ -1,6 +1,7 @@
 {#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
     Copyright (c) 2026 Utsha Basak -#}
 {% extends "base.html.j2" %}
+{% import "icons.html.j2" as icons %}
 {% import "parts.html.j2" as parts %}
 {% block title %}This PC{% endblock %}
 {% block content %}
@@ -10,7 +11,13 @@
 {% if text %}
 <p class="note">{{ text }}</p>
 {% else %}
-<p class="note"><strong>Prohori is not watching this PC.</strong> Its service does not run, so there is nothing to show here. Your incidents from log files are not affected.</p>
+<section class="hero off">
+<span class="spot">{{ icons.icon("shield") }}</span>
+<div>
+<p class="big">Prohori is not watching this PC.</p>
+<p class="muted">Its service does not run, so there is nothing to show here. Your incidents from log files are not affected.</p>
+</div>
+</section>
 {% if service and service.can %}
 <p>Turned on, it watches in the background for harmful programs, attacks and changes nobody asked for, and tells you.</p>
 <p><a class="do" href="/act?do=watch&amp;about=pc">Turn on protection</a></p>

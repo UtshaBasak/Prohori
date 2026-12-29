@@ -248,3 +248,37 @@ def test_the_commands(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(Vault, "runs", refused)
     assert "administrator" in runner.invoke(app, ["vault", "list", *option]).output
+
+
+def test_a_run_is_handed_out_and_taken_back(rig: Rig) -> None:
+    rig.write("a.txt", "one")
+    lost = rig.write("b.txt", "two")
+    run = rig.vault.back_up(rig.settings)
+    assert rig.vault.ids() == [run.id]
+    rig.vault._blob(run.files[str(lost)][0]).unlink()
+    secured = []
+    (rig.vault.handed).mkdir()
+    (rig.vault.handed / "of before").mkdir()
+    written = rig.vault.hand_out(run.id, lambda p: secured.append((p, list(p.iterdir()))))
+    assert written == 1
+    assert secured == [(rig.vault.handed, [])]  # its rights come before the files
+    found = restored(rig.vault.handed / run.id)
+    assert found["a.txt"] == "one"
+    assert "b.txt" in found["NOT BROUGHT BACK.txt"]
+    rig.vault.take_back(3600)  # it was handed out just now
+    assert rig.vault.handed.is_dir()
+    rig.vault.take_back()
+    assert not rig.vault.handed.exists()
+    rig.vault.take_back()
+    assert rig.vault.ids() == [run.id]
+
+
+def test_nothing_is_handed_out_without_room(rig: Rig) -> None:
+    rig.write("a.txt", "one")
+    run = rig.vault.back_up(rig.settings)
+    rig.free = KEEP_FREE
+    with pytest.raises(VaultError, match="not enough room"):
+        rig.vault.hand_out(run.id, lambda _p: None)
+    with pytest.raises(VaultError):
+        rig.vault.hand_out("../x", lambda _p: None)
+    assert not rig.vault.handed.exists()

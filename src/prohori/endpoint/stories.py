@@ -232,6 +232,12 @@ class Story:
         serious = (a["rule"] for a in self.alerts if _RANK[Severity(a["severity"])] >= _MEDIUM)
         return tuple(sorted({sign for sign in map(sign_of, serious) if sign}))
 
+    @property
+    def sign_rules(self) -> tuple[str, ...]:
+        """The rules behind :attr:`signs`."""
+        serious = (a["rule"] for a in self.alerts if _RANK[Severity(a["severity"])] >= _MEDIUM)
+        return tuple(sorted({rule for rule in serious if sign_of(rule)}))
+
     def as_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -417,9 +423,9 @@ class Stories:
 
     # ------------------------------------------------------------------ alerts
 
-    def alert(self, alert: Alert) -> Story | None:
+    def alert(self, alert: Alert, *, repeat: bool = False) -> Story | None:
         """Put an alert into its story. ``None`` for one that belongs to none: it names neither a
-        process nor a file a story wrote."""
+        process nor a file a story wrote. A ``repeat`` tells the story nothing new."""
         now = alert.last_seen
         process = self._alerted(alert)
         if process is None:
@@ -428,8 +434,10 @@ class Stories:
                 return None
         else:
             story = self._for_process(process, now)
-        story.alert_count += 1
         story.last_alert = max(story.last_alert, now)
+        if repeat and any(a["rule"] == alert.detector_id for a in story.alerts):
+            return story
+        story.alert_count += 1
         if len(story.alerts) < MAX_ALERTS:
             story.alerts.append(
                 {
@@ -585,7 +593,12 @@ def _grown_event(story: Story, now: datetime) -> Event:
             "log_source": LOG_SOURCE,
             "event": {"action": GROWN, "category": "process", "outcome": "success"},
             "raw": f"{now.isoformat()} {story.id}: {signs}",
-            "extra": {"story": story.id, "signs": signs, "program": story.program},
+            "extra": {
+                "story": story.id,
+                "signs": signs,
+                "sign_rules": ", ".join(story.sign_rules),
+                "program": story.program,
+            },
             **named,
         }
     )

@@ -62,5 +62,5 @@ def test_a_step_that_did_not_run_is_not_called_tried() -> None:
     rows = end_products.judge({("app.yml", "Build and try (linux-x64)"): job})
     linux = next(r for r in rows if (r["product"], r["system"]) == ("The app", "Linux"))
     assert linux["tried"] == ["the window opens"]
-    assert linux["missing"] == ["every command", "AppImage and archive"]
+    assert linux["missing"] == ["every command", "AppImage"]
     assert all(r["missing"] for r in rows)

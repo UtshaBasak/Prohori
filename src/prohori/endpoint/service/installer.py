@@ -60,6 +60,7 @@ from prohori.endpoint.service.layout import (
     USER_SID_VALUE,
     Layout,
     ServiceState,
+    handed_sddl,
     same_path,
     valid_user_sid,
 )
@@ -494,6 +495,19 @@ class SystemControl(CommonControl):
 
     def remove(self, *, keep_data: bool) -> None:
         uninstall(self.layout, keep_data=keep_data)
+
+    def hand_out(self, run_id: str, user_sid: str) -> int:
+        from datetime import UTC, datetime
+
+        from prohori.endpoint.vault import Vault
+
+        def secure(folder: Path) -> None:
+            acl.secure_folder(folder, handed_sddl(user_sid))
+
+        with contextlib.suppress(win32security.error):
+            acl.enable_privileges()
+        acl.own_as_administrators()
+        return Vault(self.layout.vault_dir, lambda: datetime.now(UTC)).hand_out(run_id, secure)
 
     # ------------------------------------------------------------------ Sysmon (step 46b)
 

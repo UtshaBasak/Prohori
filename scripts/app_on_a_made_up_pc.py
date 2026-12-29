@@ -49,6 +49,21 @@ class Shown:
         return cls([r.as_dict() for r in made])
 
 
+class NoClock:
+    """In the place of Windows' clock: nothing is shown on this PC, and nothing starts with it."""
+
+    can_start = True
+
+    def follow(self, stay: bool) -> None: ...
+
+    def show(self, page: str = "") -> None: ...
+
+    def starts(self) -> bool:
+        return True
+
+    def start_with_pc(self, on: bool) -> None: ...
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="prohori-pictures-") as name:
         folder = Path(name)
@@ -113,6 +128,7 @@ def serve(folder: Path) -> None:
             services=services,
         )
         desk.updates.choose(look=False)
+        desk.beside = NoClock()
         listener = server.listen("127.0.0.1", PORT)
         access = Access(PORT)
         app = build_app(

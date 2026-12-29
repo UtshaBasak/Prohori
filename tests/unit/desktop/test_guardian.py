@@ -10,12 +10,13 @@ from pathlib import Path
 import pytest
 
 from prohori.cli.service import SYSMON_TERMS
+from prohori.desktop import guardian as guardians
 from prohori.desktop.acts import Acts
 from prohori.desktop.guardian import Guardian, brought_along
 from prohori.desktop.plans import ActError
 from prohori.endpoint.sensors.sysmon import Feature, SysmonState
 from prohori.endpoint.service import admin
-from prohori.endpoint.service.layout import EXE_NAME, ServiceState
+from prohori.endpoint.service.layout import EXE_NAME, Layout, ServiceState
 from prohori.ui.pc import ThisPc
 from prohori.version import __version__
 from tests.unit.desktop.test_acts import EXE, Prompt, acts, browser, follow, make, service
@@ -109,6 +110,7 @@ def test_a_running_one_is_paused_or_taken_off(
     for do, words in (
         ("pause", ["--admin", "stop"]),
         ("leave", ["--admin", "uninstall"]),
+        ("erase", ["--admin", "uninstall", "--remove-data"]),
         ("sysmon", ["--admin", "sysmon", "--accept-eula"]),
     ):
         assert follow(browser, "/pc", do).status_code == 303
@@ -121,6 +123,7 @@ def test_a_running_one_is_paused_or_taken_off(
     [
         (NONE, "pause", "is not on this PC"),
         (NONE, "leave", "is not on this PC"),
+        (NONE, "erase", "is not on this PC"),
         (NONE, "sysmon", "is not on this PC"),
         (STOPPED, "pause", "paused already"),
         (RUNNING, "sysmon", "nothing to set up"),
@@ -170,7 +173,7 @@ def test_an_older_protection_is_told_and_updated(
     old.run_admin = started
     for page in ("/", "/pc"):
         text = browser.get(page).text
-        assert "The protection is older than this app" in text
+        assert "The protection does not belong to this version of the app" in text
         assert "Update protection" in text
         assert Page(text).problems == []
     assert "nothing needs you" not in browser.get("/").text
@@ -205,8 +208,28 @@ def test_one_of_the_same_version_is_left_alone(browser: Browser, acts: Acts) -> 
 
 
 def test_only_a_known_older_version_counts() -> None:
-    found = [Guardian.outdated(v) for v in ("0.9.9", __version__, "999.0.0", "", "odd")]
+    guardian = Guardian(lambda: NONE, lambda: None)
+    found = [guardian.outdated(v) for v in ("0.9.9", __version__, "999.0.0", "", "odd")]
     assert found == [True, False, False, False, False]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only there a build comes with the app")
+def test_another_build_of_the_same_version_counts(
+    build: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A trial and the release may have the same number, and be different all the same."""
+    layout = Layout(tmp_path / "installed", tmp_path / "data")
+    runs = layout.install_dir / "1" / EXE_NAME
+    runs.parent.mkdir(parents=True)
+    runs.write_bytes((build / EXE_NAME).read_bytes())
+    monkeypatch.setattr(guardians, "DEFAULT_LAYOUT", layout)
+    guardian = Guardian(lambda: ServiceState(True, "running", 1, f'"{runs}"'), lambda: build)
+    assert not guardian.outdated(__version__)
+    runs.write_bytes(b"of the trial")
+    assert guardian.outdated(__version__)
+    assert not guardian.outdated("999.0.0")
+    runs.unlink()
+    assert not guardian.outdated(__version__)
 
 
 def test_files_that_anybody_may_change_are_warned_about(

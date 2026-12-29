@@ -206,7 +206,9 @@ def notes_for(
     for asked in told(Status.PROPOSED, WANTED_WORDS):
         what = _named(WANTED_WORDS[asked.action], about_of(asked.action))
         text = f"Prohori asks: {what}?"
-        found.append(Note(Kind.ASKED, asked.id, text, why, now, (asked.id,)))
+        # Asked again about a program of that name, it waits in the app without another window.
+        key = f"asked {alert.detector_id} {what}"
+        found.append(Note(Kind.ASKED, key, text, why, now, (asked.id,)))
     for failed in told(Status.FAILED, WANTED_WORDS):
         what = _named(WANTED_WORDS[failed.action], about_of(failed.action))
         text = f"Prohori could not {what}"

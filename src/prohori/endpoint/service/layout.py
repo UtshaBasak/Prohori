@@ -50,6 +50,13 @@ READ_EXECUTE = "0x1200a9"
 SHARED_SDDL = f"O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;{READ_EXECUTE};;;BU)"
 #: SYSTEM and Administrators only.
 PRIVATE_SDDL = "O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+
+
+def handed_sddl(user_sid: str) -> str:
+    """For copies laid out for one user: that user may read them, and nobody else may."""
+    return f"{PRIVATE_SDDL}(A;OICI;{READ_EXECUTE};;;{user_sid})"
+
+
 #: The service object: SYSTEM and Administrators control it; signed-in users may only query it
 #: (which the client needs to check who serves the pipe), never stop or reconfigure it.
 SERVICE_SDDL = (

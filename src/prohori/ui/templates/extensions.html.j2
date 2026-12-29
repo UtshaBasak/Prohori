@@ -1,0 +1,46 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "icons.html.j2" as icons %}
+{% block title %}Extensions{% endblock %}
+{% block content %}
+<h1>Extensions</h1>
+<p class="lead">Prohori where you already are: in your browser and in VS Code. They ask this app, and nobody else.</p>
+<section class="card">
+<h2>{{ icons.icon("grid") }} Chrome and Edge</h2>
+<p>Click a link or an address with the right button and choose <strong>Check with Prohori</strong>. It says where the link really leads, and whether it is known for attacks.</p>
+<p><a class="do" href="{{ files }}/prohori-chrome.zip" target="_blank" rel="noreferrer">Download it</a> <a class="do quiet" href="/connect">Connect it</a></p>
+<details><summary>How to put it into Chrome or Edge</summary>
+<ol>
+<li>Unpack the file: click it with the right button, then <strong>Extract All</strong>. Keep the folder where it is.</li>
+<li>Type <code>chrome://extensions</code> into the address bar, in Edge <code>edge://extensions</code>.</li>
+<li>Switch on <strong>Developer mode</strong>.</li>
+<li>Click <strong>Load unpacked</strong> and choose the folder.</li>
+<li>Come back here, press <strong>Connect it</strong>, and type the code into the extension.</li>
+</ol>
+</details>
+</section>
+<section class="card">
+<h2>{{ icons.icon("grid") }} Firefox</h2>
+<p>The same for Firefox. It takes only extensions that Mozilla has signed, so look for the file <code>prohori-firefox.xpi</code> among the downloads. If it is not there yet, it is not signed yet.</p>
+<p><a class="do" href="{{ release }}" target="_blank" rel="noreferrer">Look at the downloads</a> <a class="do quiet" href="/connect">Connect it</a></p>
+</section>
+<section class="card">
+<h2>{{ icons.icon("file") }} VS Code</h2>
+<p>Open a log file and click the shield: what looks like an attack is marked and explained. Point at an address to read what is known about it.</p>
+<p><a class="do" href="{{ files }}/prohori-vscode.vsix" target="_blank" rel="noreferrer">Download it</a></p>
+<details><summary>How to put it into VS Code</summary>
+<ol>
+<li>In VS Code press <strong>Ctrl + Shift + X</strong>. On a Mac it is Cmd + Shift + X.</li>
+<li>Click the three dots at the top of that list, then <strong>Install from VSIX</strong>.</li>
+<li>Choose the file you downloaded.</li>
+</ol>
+</details>
+</section>
+<h2>What is connected</h2>
+{% if connected %}
+<p>{{ connected }} {{ "browser or program" if connected == 1 else "browsers or programs" }}. <a href="/connect">See them, or end a connection</a>.</p>
+{% else %}
+<p>Nothing yet.</p>
+{% endif %}
+{% endblock %}

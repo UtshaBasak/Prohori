@@ -1,5 +1,6 @@
 {#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
     Copyright (c) 2026 Utsha Basak -#}
+{% import "icons.html.j2" as icons %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,25 +13,26 @@
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
-<header class="top">
-<div class="inner">
-<span class="brand">Prohori</span>
+<header class="side">
+<span class="brand">{{ icons.icon("ok") }}Prohori</span>
 {% block menu %}
 <nav aria-label="Pages">
 <ul>
-{% for path, name in menu %}
-<li><a href="{{ path }}"{% if here == path or (path != "/" and here.startswith(path ~ "/")) %} aria-current="page"{% endif %}>{{ name }}</a></li>
+{% for path, name, sign in menu %}
+<li><a href="{{ path }}"{% if here == path or (path != "/" and here.startswith(path ~ "/")) %} aria-current="page"{% endif %}>{{ icons.icon(sign) }}<span>{{ name }}</span></a></li>
 {% endfor %}
 </ul>
 </nav>
 {% endblock %}
-</div>
 </header>
 <main id="content">
+{% if back %}
+<p class="way"><a class="back" href="/back">{{ icons.icon("back") }}Back</a></p>
+{% endif %}
 {% block content %}{% endblock %}
 </main>
 <footer>
-<p>{% if acts %}Nothing on this PC is changed without a question first.{% else %}These pages change nothing on this PC but your own answers in the labs.{% endif %} {% if source %}Data: {{ source }}. {% endif %}Times are in UTC. Prohori {{ version }}.</p>
+<p>{% if acts %}Nothing on this PC is changed without a question first.{% else %}These pages change nothing on this PC but your own answers in the labs.{% endif %} {% if source %}Data: {{ source }}. {% endif %}Times are those of this PC, unless they say UTC. Prohori {{ version }}.</p>
 </footer>
 </body>
 </html>

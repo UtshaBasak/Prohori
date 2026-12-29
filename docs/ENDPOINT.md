@@ -6,7 +6,7 @@ keep its **blast radius** small. This page is the design every endpoint feature 
 threats it covers, what it adds to Windows Security, the safety rules for your PC, the speed
 targets, the policy file and how to recover.
 
-> **Status: v1.12.0.** The service watches live Windows
+> **Status: v2.0.0.** The service watches live Windows
 > events and Sysmon in observe mode, keeps a tamper-evident audit log and runs a daily security
 > checkup; the response engine acts only under a policy you write. The
 > [AI-agent guard](#ai-agent-guard) checks what AI coding agents propose before it runs. Version
@@ -831,7 +831,7 @@ what Windows itself logs, which on a home PC is little ([Live Windows events](#l
    choose **Create...**, name it `before Prohori`, and wait for *created successfully*.
 2. **Get the build.** Download `prohori-service-windows-x64.zip` from the newest
    [release](https://github.com/UtshaBasak/Prohori/releases) (from v1.3.0), and install the
-   same version of the command line (`pipx install "prohori[endpoint]==1.12.0"`). Unzip it, for example to
+   same version of the command line (`pipx install "prohori[endpoint]==2.0.0"`). Unzip it, for example to
    `Downloads\prohori-service`. A build of unreleased changes is the
    **prohori-service-windows-x64** artifact of the newest successful *Endpoint live (Windows)*
    run of `main`, under the repository's **Actions** tab (kept for 90 days).
@@ -1159,7 +1159,7 @@ live by PRH-WIN-005 (Security event 1102 and System event 104).
 
 `prohori service status` shows when the checkup last ran and how many checks need attention.
 Over the pipe, `checkup` (any user) returns the last run in full, read as SYSTEM, and
-`checkup_run` (any user) starts one, at most once every 30 seconds. `prohori checkup` uses them:
+`checkup_run` (any user) starts one, at most once every 30 seconds. After a fix or its undo it runs by itself. `prohori checkup` uses them:
 when the service runs it shows the service's answer, read as SYSTEM, and reads from your prompt
 only when the service is not running or cannot answer, or with `--local` (step 47d). The
 service reads the per-user settings of the account that installed it, so another account on
@@ -2956,7 +2956,7 @@ vault:
   of at least 50 known files are gone or different, PRH-RANSOM-004 (high) is raised, and the run before stays for good.
 - **Tried after every run:** the service reads 20 files back from the vault and compares them with what it copied. `prohori vault test` does it with up to 200, as
   administrator, and `prohori vault status` says how it went.
-- **To get files back,** on a clean PC and in a terminal opened as administrator: `prohori vault list`, then
+- **To get files back,** on a clean PC: in the app on Windows, **This PC**, **Files**. Or in a terminal opened as administrator: `prohori vault list`, then
   `prohori vault restore RUN --to C:\Restored`. Nothing is replaced.
 - **Left out:** links, files larger than the limit, files that are open at that moment, OneDrive files that are not on this PC, and
   folders that tools rebuild (`node_modules`, `.venv`, `.git`, ...). `prohori vault status` counts the files it could not copy.
@@ -3013,6 +3013,7 @@ connections and lookups, four rules see that (step 67, ADR-0128):
 
 - **A rhythm** (PRH-C2-001, high): a program nobody vouches for, in a folder where any program may put files, that visits the same
   address at nearly equal distances. Nine visits are needed, so one that reports every minute is found after about eight minutes.
+  Backups, chat and monitoring do so too, and not all of them are signed. So Prohori asks about it, also at the level `protect`.
 - **A miner** (PRH-C2-002, high): started with a miner's options, or a program looks up a known pool.
 - **Made-up names** (PRH-C2-003, high): 20 different names within 5 minutes that do not exist, as malware tries them when it has
   lost its controller.

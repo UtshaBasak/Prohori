@@ -307,7 +307,7 @@ def test_a_copy_that_vanished_is_noticed_before_a_service_is_made(
         installer._copy_build(source, layout)
 
 
-def test_no_prohori_service_is_installed_where_tests_run() -> None:
+def test_no_test_meets_an_installed_service() -> None:
     assert installer.query() == ServiceState(installed=False)
 
 
@@ -346,3 +346,43 @@ def test_a_planted_hard_link_is_removed_without_touching_the_other_name(tmp_path
     acl.delete_tree(planted)
     assert not planted.exists()
     assert (other.read_text(encoding="utf-8"), rights()) == ("kept", before)
+
+
+def test_what_is_handed_out_can_be_read_by_one_user_and_changed_by_none(
+    tmp_path: Path,
+) -> None:
+    """With Windows' own rights, where the tests run as an administrator (on GitHub)."""
+    import ctypes
+
+    if not ctypes.windll.shell32.IsUserAnAdmin():
+        pytest.skip("only an administrator can hand anything out")
+    from datetime import UTC, datetime
+
+    import win32security
+
+    from prohori.endpoint.service import acl
+    from prohori.endpoint.service.layout import handed_sddl
+    from prohori.endpoint.vault import Settings, Vault
+
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "a.txt").write_text("one", encoding="utf-8")
+    (tmp_path / "vault").mkdir()  # the service makes it at its start
+    vault = Vault(tmp_path / "vault", lambda: datetime.now(UTC))
+    run = vault.back_up(Settings(folders=(str(home),)))
+    sid = "S-1-5-21-1-2-3-1001"
+    acl.enable_privileges()
+    acl.own_as_administrators()
+    vault.hand_out(run.id, lambda p: acl.secure_folder(p, handed_sddl(sid)))
+    (file,) = list(vault.handed.rglob("a.txt"))
+    rights = win32security.GetNamedSecurityInfo(
+        str(file), win32security.SE_FILE_OBJECT, win32security.DACL_SECURITY_INFORMATION
+    ).GetSecurityDescriptorDacl()
+    found = {
+        win32security.ConvertSidToStringSid(rights.GetAce(i)[2]): rights.GetAce(i)[1]
+        for i in range(rights.GetAceCount())
+    }
+    assert set(found) == {"S-1-5-18", "S-1-5-32-544", sid}
+    writes = 0x2 | 0x4 | 0x10000 | 0x40000 | 0x80000  # write, append, delete, change the rights
+    assert found[sid] & writes == 0
+    assert found[sid] & 0x1

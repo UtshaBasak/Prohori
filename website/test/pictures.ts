@@ -11,26 +11,26 @@ if (!link) throw new Error('The link of scripts/app_on_a_made_up_pc.py is missin
 const out = '../pages/assets/app';
 const browser = await chromium.launch({ channel: 'chromium' });
 for (const colorScheme of ['light', 'dark'] as const) {
-  const context = await browser.newContext({ colorScheme, viewport: { width: 760, height: 680 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ colorScheme, viewport: { width: 960, height: 680 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
   const keep = async (name: string, height: number) => {
-    await page.setViewportSize({ width: 760, height });
+    await page.setViewportSize({ width: 960, height });
     await page.screenshot({ path: `${out}/${name}-${colorScheme}.webp`, type: 'webp', quality: 88, animations: 'disabled' });
   };
   await page.goto(link);
-  await keep('home', 430);
+  await keep('home', 540);
   await page.goto(new URL('/tool/link', link).href);
   await page.locator('main input[type=text], main input:not([type])').first().fill('http://paypal.com.secure-login.example/confirm');
   await page.locator('main button[type=submit]').first().click();
   await page.waitForTimeout(6000);
   await page.goto(new URL('/tool/link', link).href);
-  await keep('link', 424);
+  await keep('link', 560);
   await page.goto(new URL('/help', link).href);
-  await keep('help', 620);
+  await keep('help', 640);
   await page.goto(new URL('/learn', link).href);
-  await keep('learn', 470);
+  await keep('learn', 540);
   await page.goto(new URL('/pc', link).href);
-  await keep('pc', 524);
+  await keep('pc', 600);
   await context.close();
 }
 await browser.close();

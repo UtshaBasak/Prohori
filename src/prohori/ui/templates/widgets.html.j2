@@ -1,0 +1,36 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% extends "base.html.j2" %}
+{% import "widget_body.html.j2" as widget %}
+{% block title %}Widgets{% endblock %}
+{% block content %}
+<h1>Widgets</h1>
+<p class="lead">Small windows for your desktop. This is how they look now; put there what you like.</p>
+<ul class="gallery">
+{% for w, size in shown %}
+{% set name = {"status": "Protection", "check": "Check", "happened": "What happened", "help": "Quick help"}[w.kind] %}
+<li class="card{{ " chosen" if w.kind in chosen }}">
+<h2>{{ name }}</h2>
+<div class="small preview">
+{{ widget.body(w, "") }}
+</div>
+<form method="post" action="/widgets">
+<input type="hidden" name="proof" value="{{ proof }}">
+<input type="hidden" name="kind" value="{{ w.kind }}">
+{% if w.kind in chosen %}
+<p><button type="submit" name="do" value="drop" class="quiet">Take it off the desktop<span class="unseen">: {{ name }}</span></button></p>
+{% else %}
+<p><button type="submit" name="do" value="add">Put it on the desktop<span class="unseen">: {{ name }}</span></button></p>
+{% endif %}
+</form>
+</li>
+{% endfor %}
+</ul>
+<form class="card" method="post" action="/widgets">
+<input type="hidden" name="proof" value="{{ proof }}">
+<input type="hidden" name="do" value="top">
+<p><input type="checkbox" id="on" name="on" value="on"{% if on_top %} checked{% endif %}> <label for="on">Keep them over other windows</label></p>
+<p><button type="submit">Save</button></p>
+</form>
+<p class="muted">Move a widget by its bar; it comes back to the same place. They are there while the app runs, so let it <a href="/settings#stay">stay beside the clock</a>.</p>
+{% endblock %}

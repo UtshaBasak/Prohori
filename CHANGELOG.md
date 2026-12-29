@@ -7,8 +7,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-29
+
+The finished product. Prohori has a window, installers, extensions, labs and a library, all on top of what 1.x built. Nothing of 1.x was taken away: commands, options, rules and files stay as they are.
+
+### Highlights
+
+- **The app:** no terminal, no Python. It says how your PC stands, checks what you are about to open, turns on the protection with one button, asks before it acts, and takes everything back.
+- **In your browser and in VS Code:** click a link with the right button and read whether it is dangerous; open a log and see what looks like an attack.
+- **Learn it:** 16 short labs on made-up data.
+- **For developers:** six Python functions and a GitHub Action.
+- **A last review** of everything new by readers who had not written it.
+
 ### Added
 
+- **The app beside the clock, starting with Windows, and four widgets** (ADR-0213, [docs/APP.md](docs/APP.md)): how the PC stands, a check for links and messages, what happened, and quick help. All of it is a choice in the app, Windows only.
+- **The copies of your folders come back with a button.** Until now that needed an administrator's terminal.
+- **The app deletes what you made in it:** checked logs with their reports, answers, connections of browsers, and the protection with its records.
+- **A page for the extensions** in the app, a button that leads back, and a look with pictures and less text.
 - **`prohori ui`: your incidents in the browser** (ADR-0191, [docs/UI.md](docs/UI.md)). A list you can search, every incident with what happened, how sure Prohori is and what to do now in
   everyday words before the full report, the alerts, and the built-in rules. It reads a folder of `triage` or `demo` or the DuckDB file of the pipeline, on this PC only, and can change nothing. Needs the new
   `ui` extra.
@@ -41,7 +57,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Your files and AI agents in the app** (ADR-0199): put back what an agent deleted, let Prohori change a risky setting, and take back a whole session, each after a list of what will happen.
 - **The app's home page says how the PC stands,** closes the doors to the network with one button, and can warn when a bank or crypto address you copied is exchanged by another program (ADR-0200, Windows, off until switched on).
 - **Programs that need no Python** (ADR-0196): the app, `prohori` and `prohori-shell` are built for Windows, Macs and Linux, and every build is tried on its own system.
-- **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it-with-v200)): one for Windows, which puts the app where only administrators can change it (ADR-0210), a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
+- **Installers** (ADR-0197, [docs/APP.md](docs/APP.md#install-it)): one for Windows, which puts the app where only administrators can change it (ADR-0210), a disk image for Macs, an AppImage for Linux, and portable archives. Each is installed, started and removed on GitHub before it is kept.
 
 ### Changed
 
@@ -50,6 +66,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Turning on the protection waits up to 90 seconds for its first answer,** not 30: at its start it asks Windows for the rules of the firewall, and a busy PC has taken longer for that.
+- **Found while the owner tried the app before the release** (ADR-0213): after a fix the checkup went on showing what was so before, and nothing said that it needs a restart; the three levels could not be chosen after a fresh installation; the app
+  sent people to a terminal for what it has a page for; another build of the same version was not offered as an update of the protection; its list of phishing sites could not be fetched.
+- **The app and the pages show the time of your PC,** not UTC.
+- **"Test the guard for AI agents" worked only once** while the service runs: it kept the record of the made-up MCP server, and took the next drill for tampering.
+- **At the level `protect` an honest program could be frozen because it reports at regular times** (ADR-0214), as backups and monitoring do. Prohori asks about that now, and about several signs together if honest programs give each of them.
+- **The same alert about the same program is counted and shown once an hour** (ADR-0215), and a question about it opens one window. Every one is still written down and answered. Files deleted in the temporary folder no longer count as documents.
+- **Taking back a fix that shows after a restart is no alert any more.**
 - **Found by the review before 2.0.0** (ADR-0212), all in parts that were in no release yet: the app wrote itself into the hook of an AI agent, which then was refused every call; it judged files by a changed name, so that a script with a Bangla or a long name passed; the
   browser extension checked the text of a link and not where it leads; "Undo everything" missed old actions behind 200 newer ones; a closed app left copies of what it was checking; two updates of the service at once could delete each other's files; and a removal
   without questions left the service running.
@@ -2040,7 +2064,8 @@ offline by default.
 - Contributor, security and code-of-conduct documents.
 - OpenSSF Scorecard workflow, README status badges and a project wiki.
 
-[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/UtshaBasak/Prohori/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/UtshaBasak/Prohori/compare/v1.12.0...v2.0.0
 [1.12.0]: https://github.com/UtshaBasak/Prohori/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/UtshaBasak/Prohori/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/UtshaBasak/Prohori/compare/v1.9.0...v1.10.0

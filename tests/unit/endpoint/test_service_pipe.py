@@ -148,8 +148,9 @@ def test_a_second_server_cannot_take_the_name(server: p.PipeServer) -> None:
 
 
 def test_a_server_that_is_not_the_installed_service_is_refused(server: p.PipeServer) -> None:
-    # no Prohori service is installed where tests run (R12), so the check names that
-    with pytest.raises(UntrustedServerError, match="no Prohori service is installed"):
+    # Mostly no Prohori service is installed where tests run; where one is, it is not this process.
+    said = "no Prohori service is installed|not by the installed service"
+    with pytest.raises(UntrustedServerError, match=said):
         p.installed_server(os.getpid())
     assert p.service_process("Prohori-test-missing") == (None, None)
     with pytest.raises(UntrustedServerError):

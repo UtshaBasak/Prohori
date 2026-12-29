@@ -4,6 +4,7 @@
 (ADR-0201). The Windows installer brings the service's build along, in a folder beside the app.
 """
 
+import filecmp
 import sys
 import tempfile
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from typing import Any
 from prohori.cli import service as service_cli
 from prohori.desktop.updates import numbers
 from prohori.endpoint.sensors.sysmon import Plan, SysmonState, plan
-from prohori.endpoint.service.layout import EXE_NAME, ServiceState
+from prohori.endpoint.service.layout import DEFAULT_LAYOUT, EXE_NAME, ServiceState
 from prohori.version import __version__
 
 FOLDER = "service"
@@ -45,6 +46,11 @@ class Guardian:
     user: Callable[[], str | None] = service_cli.current_user
     sysmon: Callable[[], SysmonState] = field(default_factory=lambda: service_cli.query_sysmon)
 
+    def installed(self) -> Path | None:
+        """The program of the service that is installed."""
+        state = self.query()
+        return DEFAULT_LAYOUT.installed(state.command_line) if state.installed else None
+
     def warning(self) -> str:
         """What to say before the build beside the app is started as administrator."""
         folder = self.build()
@@ -56,11 +62,20 @@ class Guardian:
             "Prohori's installer, which puts them where only an administrator may."
         )
 
-    @staticmethod
-    def outdated(version: str) -> bool:
-        """Whether the service that runs is older than this app; unknown counts as no."""
-        found = numbers(version)
-        return bool(found) and found < numbers(__version__)
+    def outdated(self, version: str) -> bool:
+        """Whether the service that runs is older than this app, or another build of the same
+        version than the one that came along; unknown counts as no."""
+        found, ours = numbers(version), numbers(__version__)
+        return bool(found) and (found < ours or (found == ours and self._another_build()))
+
+    def _another_build(self) -> bool:
+        build, runs = self.build(), self.installed()
+        if build is None or runs is None:
+            return False
+        try:  # the programs hold all of Prohori's code; the comparison is kept until one changes
+            return not filecmp.cmp(build / EXE_NAME, runs, shallow=False)
+        except OSError:
+            return False
 
     def view(self) -> dict[str, Any]:
         state = self.query()

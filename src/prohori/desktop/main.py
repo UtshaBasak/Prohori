@@ -3,13 +3,16 @@
 """``prohori-desktop``: a window with Prohori's pages, and the server behind it while it is open."""
 
 import argparse
+import faulthandler
 import os
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
 from collections.abc import Callable, Sequence
 from http.cookiejar import CookieJar
+from pathlib import Path
 from typing import Any
 
 import uvicorn
@@ -24,7 +27,7 @@ from prohori.desktop.running import Runner, sweep
 from prohori.desktop.services import FILE_NAME as SERVICES_FILE
 from prohori.desktop.services import Services
 from prohori.desktop.updates import FILE_NAME as APP_FILE
-from prohori.desktop.updates import Updates
+from prohori.desktop.updates import WIDGETS, Updates
 from prohori.enrich import EnrichSettings, build_enricher
 from prohori.intel.store import IntelStore
 from prohori.learn.progress import FILE_NAME as LEARN_FILE
@@ -43,6 +46,8 @@ HOST = "127.0.0.1"
 START_SECONDS = 20.0
 #: How long the window of a build may take to close when a program asks it to.
 CLOSE_SECONDS = 15.0
+#: Longer than all steps of the trial of the icon together may take.
+TRIAL_SECONDS = 270
 #: How long the app may take to tidy up after its window is closed.
 TIDY_SECONDS = 20.0
 #: What Windows keeps for a part that was taken away; not an address.
@@ -160,8 +165,27 @@ def has_web_view() -> bool:
         return True
 
 
-def show_window(link: str, then: Callable[[], None] | None = None) -> bool:
-    """The window until it is closed; false if this PC cannot show one. ``then`` runs beside it."""
+def make_window(link: str, size: tuple[int, int] = (1120, 820), *, small: bool = False) -> Any:  # noqa: ANN401
+    import webview
+
+    return webview.create_window(
+        "Prohori",
+        link,
+        width=size[0],
+        height=size[1],
+        min_size=size if small else (420, 480),
+        focus=not small,
+        hidden=small,
+    )
+
+
+def show_window(
+    link: str,
+    then: Callable[[], None] | None = None,
+    first: Callable[[], bool] | None = None,
+) -> bool:
+    """The window until it is closed; false if this PC cannot show one. ``then`` runs beside it.
+    ``first`` makes other windows in its place, or says that none is wanted any more."""
     try:
         if not has_web_view():
             print("no window: Microsoft Edge WebView2, or a screen, is missing", file=sys.stderr)  # noqa: T201
@@ -169,7 +193,10 @@ def show_window(link: str, then: Callable[[], None] | None = None) -> bool:
         import webview
 
         webview.settings["ALLOW_DOWNLOADS"] = True  # "Keep it as a file"
-        webview.create_window("Prohori", link, width=1120, height=820, min_size=(420, 480))
+        if first is None:
+            make_window(link)
+        elif not first():
+            return True
         gui: Any = {"win32": "edgechromium", "linux": "qt"}.get(sys.platform)
         # Private: the window keeps no cookies and no history on the disk.
         webview.start(then, gui=gui, private_mode=True)
@@ -235,14 +262,50 @@ def window_test(backstage: Backstage) -> int:
     return say(shown and drawn())
 
 
+def beside_test(desk: Desk, backstage: Backstage) -> int:
+    """For builds on Windows: the icon beside the clock, the window and the widgets, as a person
+    uses them. The choices go to a folder that is deleted afterwards."""
+    if sys.platform != "win32":
+        print("there is no such icon on this system")  # noqa: T201
+        return 1
+    else:  # every branch written out, so mypy checks each platform
+        from prohori.desktop.beside_windows import Beside, trial
+
+        if sys.stderr is not None:  # a trial that hangs says where, and ends
+            faulthandler.dump_traceback_later(TRIAL_SECONDS, exit=True)
+        noted = Noted(backstage.app)
+        backstage.server.config.app = noted
+        wrong = ["the start"]
+
+        def go(beside: Beside) -> None:
+            wrong[0] = trial(beside, lambda path: path in noted.given)
+            late.start()
+            beside.leave()
+
+        def say() -> int:
+            said = f"does not work: {wrong[0]}" if wrong[0] else "the icon and the widgets work"
+            print(f"prohori-desktop {__version__}: {said}", flush=True)  # noqa: T201
+            return 1 if wrong[0] else 0
+
+        late = threading.Timer(CLOSE_SECONDS, lambda: os._exit(say()))
+        late.daemon = True
+        with tempfile.TemporaryDirectory(prefix="prohori-beside-") as folder:
+            desk.updates = Updates(Path(folder) / APP_FILE)
+            open_app(desk, backstage, name="Local\\Prohori-trial", watching=go)
+        late.cancel()
+        return say()
+
+
 def main(arguments: Sequence[str] | None = None, end: Callable[[int], object] | None = None) -> int:
     """The app. ``end`` ends the program if tidying up takes too long."""
     parser = argparse.ArgumentParser(prog="prohori-desktop", description="Prohori in a window.")
     parser.add_argument("--version", action="version", version=f"prohori {__version__}")
     parser.add_argument("--self-test", action="store_true", help="answer once and end")
+    parser.add_argument("--hidden", action="store_true", help="wait beside the clock (Windows)")
     parser.add_argument("--window-test", action="store_true", help="show the window, then end")
+    parser.add_argument("--beside-test", action="store_true", help="try the icon, then end")
     given = parser.parse_args(arguments)
-    trying = given.self_test or given.window_test
+    trying = given.self_test or given.window_test or given.beside_test
     desk = make_desk()
     backstage = Backstage(desk, 0 if trying else server.DEFAULT_PORT)
     code = 1
@@ -251,8 +314,10 @@ def main(arguments: Sequence[str] | None = None, end: Callable[[int], object] | 
             code = self_test(backstage)
         elif given.window_test:
             code = window_test(backstage)
+        elif given.beside_test:
+            code = beside_test(desk, backstage)
         else:
-            open_app(desk, backstage)
+            open_app(desk, backstage, hidden=given.hidden)
             code = 0
     except KeyboardInterrupt:
         code = 0
@@ -269,13 +334,58 @@ def main(arguments: Sequence[str] | None = None, end: Callable[[int], object] | 
     return code
 
 
-def open_app(desk: Desk, backstage: Backstage) -> None:
-    """The window until somebody closes it."""
+def open_app(
+    desk: Desk,
+    backstage: Backstage,
+    *,
+    hidden: bool = False,
+    name: str = "",
+    watching: Callable[[Any], None] | None = None,
+) -> None:
+    """The window until somebody closes it, on Windows also beside the clock. A trial takes a
+    ``name`` of its own, and is told of the icon by ``watching``."""
+    if sys.platform == "win32":
+        from prohori.desktop.beside_windows import NAME, Beside, Only
+
+        only = Only(name or NAME)
+        if not only.first:  # that one shows its window; there is nothing left to do here
+            only.ask_the_first()
+            return
+
+        def make(kind: str) -> Any:  # noqa: ANN401 - of pywebview
+            # The key stays in this process: these links are on no command line.
+            link = server.link(server.address_of(backstage.listener, HOST), backstage.access.key)
+            if kind not in WIDGETS:
+                return make_window(link)
+            return make_window(f"{link}&to={kind}", WIDGETS[kind], small=True)
+
+        beside = Beside(lambda: service_cli.query_service().state, make, desk.updates)
+        desk.beside = beside
+        if desk.acts is not None:
+            desk.acts.beside = True
+        beside.start()
+        only.listen(beside.show, beside.leave)
+        if watching is not None:
+            threading.Thread(target=watching, args=(beside,), daemon=True).start()
+        try:
+            _open(desk, backstage, lambda: beside.first(hidden))
+        finally:
+            beside.stop()
+            only.close()
+    else:  # every branch written out, so mypy checks each platform
+        _open(desk, backstage)
+
+
+def _open(
+    desk: Desk,
+    backstage: Backstage,
+    first: Callable[[], bool] | None = None,
+) -> None:
     link = backstage.start()
     desk.follow_choices()
     sweep()
     threading.Thread(target=desk.updates.look, name="prohori-updates", daemon=True).start()
-    if not show_window(link):
+    if not show_window(link, first=first):
         # The browser every PC has; the app then ends with the terminal or the task manager. Others
         # on this PC may read the browser's command line, so the key in it works once.
         address = link.partition("open?")[0]

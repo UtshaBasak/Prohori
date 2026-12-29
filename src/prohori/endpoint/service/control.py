@@ -22,7 +22,7 @@ from prohori.version import __version__
 #: How long a security fix may take.
 FIX_TIMEOUT = 15 * 60
 #: How long an updated service may take until it answers.
-ANSWER_SECONDS = 60.0
+ANSWER_SECONDS = 90.0
 
 
 class Sender(Protocol):
@@ -105,6 +105,10 @@ class CommonControl(ABC):
                 {"id": r.record.id, "action": r.record.action, "ok": r.ok, "detail": r.detail}
                 for r in engine.release_containment()
             ] + left
+
+    def hand_out(self, run_id: str, user_sid: str) -> int:
+        msg = f"run {run_id} for {user_sid}: on this system it is done in a terminal"
+        raise NotImplementedError(msg)
 
     def remediation_in_effect(self) -> list[dict[str, Any]]:
         from prohori.endpoint.response import CONTAINMENT, load_journal

@@ -34,3 +34,8 @@ cases:
     events:
       - {repeat: 60, every: 0s, file.path: "C:\\Users\\me\\a\\f.txt", extra.agent: aider, extra.agent_root: "1000@2026-12-17T08:59:00+00:00"}
       - {repeat: 60, every: 0s, file.path: "C:\\Users\\me\\b\\f.txt", extra.agent: codex, extra.agent_root: "2000@2026-12-17T08:59:30+00:00"}
+
+  - name: what a build throws away in the temporary folder does not
+    expect: {alerts: 0}
+    events:
+      - {repeat: 300, every: 0s, file.path: "C:\\Users\\me\\AppData\\Local\\Temp\\pytest\\f.txt", extra.agent: codex, extra.agent_root: "1000@2026-12-17T08:59:00+00:00"}

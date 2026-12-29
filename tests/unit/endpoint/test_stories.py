@@ -13,6 +13,7 @@ import pytest
 from prohori.endpoint import stories
 from prohori.endpoint.audit import AuditLog, MemoryKeyStore, read_records
 from prohori.endpoint.os import Device, FakeOS
+from prohori.endpoint.policy.templates import Level, document
 from prohori.endpoint.scenario import builtin
 from prohori.endpoint.service import ServiceCore
 from prohori.endpoint.stories import Stories, Story, Touched, is_starter, sign_of
@@ -324,6 +325,66 @@ def test_three_kinds_of_signs_are_one_attack_and_the_policy_asks(rig: Rig) -> No
     rig.feed()
     rig.core.stories.alert(rig.alert(extra__command=DROPPED))
     assert rig.core.stories.grown(rig.machine.now()) == []  # told once, also after a restart
+
+
+@pytest.mark.parametrize(
+    ("third", "asked"),
+    [("PRH-SPY-006", True), ("PRH-SPY-001", False)],  # a tool that shows what runs; a thief
+)
+def test_signs_that_honest_programs_give_too_are_asked_about(
+    rig: Rig, third: str, asked: bool
+) -> None:
+    """An hour of ordinary work froze an agent of GitHub: it reported regularly, and among what it
+    had started were a clean-up and a tool that shows what runs (ADR-0214)."""
+    (rig.folder / "policy.yml").write_text(document(Level.PROTECT), encoding="utf-8")
+    rig.start()
+    tool = rig.run(DROPPED)
+    rig.feed()
+    for rule in ("PRH-RANSOM-003", "PRH-C2-001", third):
+        rig.core.stories.alert(rig.alert(rule, Severity.HIGH, process__pid=str(tool)))
+    rig.core.feed(rig.core.stories.grown(rig.machine.now()))
+    assert raised(rig) == 1
+    waiting = {p.action.value for p in rig.core.engine.proposals.values()}
+    frozen = any(p.suspended for p in rig.machine.processes())
+    assert ("suspend_process_tree" in waiting, frozen) == (asked, not asked)
+
+
+def test_the_same_about_the_same_program_is_counted_once_an_hour(rig: Rig) -> None:
+    """Five hours of work with an AI agent gave 456 times one alert (ADR-0215)."""
+
+    def delete(number: int, by: int) -> None:
+        now = rig.machine.now()
+        path = f"C:\\Users\\me\\Documents\\{number}"
+        gone = [
+            Event.model_validate(
+                {
+                    "timestamp": now,
+                    "log_source": "sysmon",
+                    "raw": f"{path}-{one}",
+                    "event": {"action": "file.deleted", "category": "file", "outcome": "success"},
+                    "file": {"path": f"{path}-{one}.txt", "extension": "txt"},
+                    "process": {"pid": by, "name": "drop.exe", "executable": DROPPED},
+                }
+            )
+            for one in range(100)
+        ]
+        rig.core.feed(gone)
+        rig.feed(after=61)
+
+    tool = rig.run(DROPPED)
+    for number in range(4):
+        delete(number, tool)
+    records = [r["data"] for r in read_records(rig.folder / "audit") if r["kind"] == "alert"]
+    rows = [r for r in records if r["rule"] == "PRH-RANSOM-003"]
+    assert len(rows) >= 4  # every one is written down
+    assert [r.get("repeat", False) for r in rows] == [False] + [True] * (len(rows) - 1)
+    assert rig.told[0].alert_count == 1
+    assert rig.core.summary(7)["alerts"]["high"] == 1
+    delete(5, rig.run(DROPPED))  # another process is another matter
+    assert rig.core.summary(7)["alerts"]["high"] == 2
+    rig.machine.advance(3600)
+    delete(6, tool)
+    assert rig.core.summary(7)["alerts"]["high"] == 3
 
 
 def test_an_attack_without_a_known_process_is_told_too(rig: Rig) -> None:

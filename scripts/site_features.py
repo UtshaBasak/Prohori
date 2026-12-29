@@ -294,7 +294,7 @@ WATCH = Group(
         ),
     ),
     "home",
-    "The app's first page: three things need your attention, and a field to check a log file",
+    "The app's first page: three things need your attention, and buttons to check a link or a file",
 )
 
 CONTROL = Group(
@@ -612,6 +612,20 @@ TOOLS = Group(
             "The app",
             "A window with everything on this page that a person needs. No terminal, no Python. "
             "For Windows, Mac and Linux.",
+            more="APP.md",
+            since=V2,
+        ),
+        Feature(
+            "Beside the clock",
+            "Prohori starts with Windows and stays beside the clock, so you see that it is there. "
+            "The protection goes on even without it.",
+            more="APP.md",
+            since=V2,
+        ),
+        Feature(
+            "Widgets for your desktop",
+            "Small windows that say how your PC stands, check a link or a message, show what "
+            "happened and lead you to help. For Windows.",
             more="APP.md",
             since=V2,
         ),

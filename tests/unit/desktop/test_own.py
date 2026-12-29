@@ -26,11 +26,13 @@ from prohori.ui.access import Access
 from prohori.ui.data import EmptySource
 from prohori.ui.pages import build_app
 from prohori.ui.pc import ThisPc
-from tests.unit.desktop.test_acts import acts, follow, make, service
+from prohori.ui.tokens import TokenFile
+from tests.unit.desktop.test_acts import Prompt, acts, follow, make, service
 from tests.unit.endpoint.test_agents_fixes import PYTHON, DiskOS
 from tests.unit.endpoint.test_agents_inventory import places, put
 from tests.unit.ui.conftest import Browser, access, tokens
 from tests.unit.ui.test_pages import Page
+from tests.unit.ui.test_pc import Watched
 
 __all__ = ["access", "acts", "make", "service", "tokens"]  # fixtures
 
@@ -241,3 +243,48 @@ def test_the_copies_of_the_service(
     ):
         pages.pc.ask = lambda _command, given=given, **_: given
         assert said in fine(browser, "/files")
+
+
+# ---------------------------------------------------------------------- the copies of the service
+
+RUN = "20261229T165200Z-0a1b2c"
+
+
+def test_copies_of_the_folders_come_back(
+    own: Own,
+    access: Access,
+    tokens: TokenFile,
+    acts: Acts,
+    service: tuple[Watched, Prompt],
+    tmp_path: Path,
+) -> None:
+    from prohori.learn.progress import Progress
+    from prohori.ui.lookup import Lookups
+
+    client, prompt = service
+    desk = Desk(Checks(tmp_path / "reports"), Updates(tmp_path / "app.json"), acts, own=own)
+    lookups = Lookups(lambda: pytest.fail("nothing is looked up"))
+    progress = Progress(tmp_path / "learn.json")
+    browser = Browser(build_app(EmptySource(), access, lookups, tokens, acts.pc, progress, desk))
+    browser.get(f"/open?key={access.key}")
+    client.instead["vault"] = {"folders": 1, "id": RUN, "files": 2, "tested": 2, "runs": [RUN]}
+    acts.guardian.user = lambda: "S-1-5-21-1-2-3-1001"
+    acts.handed, acts.place = tmp_path / "handed", lambda: tmp_path / "Documents"
+    laid = acts.handed / RUN / "C" / "a.txt"
+    laid.parent.mkdir(parents=True)
+    laid.write_text("one", encoding="utf-8")
+    text = browser.get("/files").text
+    assert "As they were on 2026-12-29 22:52" in text
+    assert "all are good" in text
+    assert Page(text).problems == []
+    answer = follow(browser, "/files", "bring-back")
+    assert (answer.status_code, answer.headers["location"]) == (303, "/files")
+    words = ["--admin", "hand-out", "--user-sid", "S-1-5-21-1-2-3-1001", "--id", RUN]
+    assert prompt.started == [words]
+    back = tmp_path / "Documents" / "Prohori brought back 20261229 165200"
+    assert (back / "C" / "a.txt").read_text(encoding="utf-8") == "one"
+    assert "The files are back." in browser.get("/files").text
+    with pytest.raises(ActError, match="is there already"):  # nothing is replaced
+        acts.do(acts.plan("bring-back", RUN))
+    with pytest.raises(ActError, match="not kept any more"):
+        acts.plan("bring-back", "20261229T165200Z-ffffff")

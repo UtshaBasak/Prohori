@@ -1,9 +1,8 @@
 # The desktop app
 
-Prohori in a window of its own, for people who do not want a terminal. It is in the making for v2.0.0. The installers below
-come with that release; today it starts from a clone.
+Prohori in a window of its own, for people who do not want a terminal.
 
-## Install it (with v2.0.0)
+## Install it
 
 ### Windows 10 and 11
 
@@ -73,7 +72,7 @@ uv run prohori-desktop
 
 [A workflow](../.github/workflows/app.yml) builds the app, `prohori` and `prohori-shell` as programs that carry their own
 Python, for Windows, Macs (Apple and Intel) and Linux. Each build is started on the machine that made it, and its
-commands are tried there. Until v2.0.0 they are kept with the runs of that workflow for some
+commands are tried there. Those of a release lie on the releases page; others are kept with the runs of that workflow for some
 weeks; you need a GitHub account to download them.
 
 - They hold everything but the learned models, the message queue of the Docker stack and the language model.
@@ -95,14 +94,26 @@ weeks; you need a GitHub account to download them.
 - **One look says how this PC stands:** whether Prohori watches it, how many things need you, and where to go.
 - **Check a log file:** drop a file on the field, or choose one. Prohori reads it on your PC, sends nothing anywhere, and
   shows what is suspicious, beginning with what happened and what to do now. No log at hand? Try the made-up one.
+- **Beside the clock and at the start (Windows):** with the protection on, the app stays beside the clock when you close its
+  window, and starts with Windows. The small shield opens it again; its menu closes it for good. The protection goes on
+  without it. Both can be switched off in the settings. From an unpacked archive the app does not start by itself,
+  since any program could put another in its place.
+- **Widgets (Windows):** four small windows for your desktop, chosen on the page **Widgets**, where you see each as it looks
+  now. *Protection* says how the PC stands and what Prohori asks; *Check* takes a link or a whole message and gives the
+  verdict with its reasons; *What happened* shows the latest suspicious events; *Quick help* leads to the first steps after an attack.
+  They come back where you put them and can stay over other windows. They are windows of Prohori, not entries of Windows' own
+  widgets board, which takes only signed packages.
+- **Extensions:** a page for Prohori in Chrome, Edge, Firefox and VS Code, with the download, the steps and the connection.
 - **Answer Prohori and take things back,** if the [background service](ENDPOINT.md) runs: say yes or no to its questions,
-  undo what it did, let it make a fix of the checkup, and choose how far it may go (Watch only, Ask me, Protect by
-  itself). Each button first shows what will happen and what can go wrong, and then your system asks for an
+  undo what it did, let it make a fix of the checkup, and choose in the settings how far it may go (Watch only, Ask me,
+  Protect by itself). After a fix Prohori looks again by itself, and says so if the PC has to be restarted. Each button first shows what will happen and what can go wrong, and then your system asks for an
   administrator.
 - **Has my PC been hacked?** One button looks at the last 30 days of this PC and tells you what it found. "I think I've
   been hacked" leads you through what to do, and "Undo everything" takes back whatever Prohori did.
-- **Files that can come back:** what an AI agent deleted goes back with one button. The page also says when the service
-  last copied your folders.
+- **Files that can come back:** what an AI agent deleted goes back with one button. So do the copies the service keeps of
+  your folders: each lands in a new folder in your documents, and nothing you have now is replaced (Windows).
+- **Delete what you made:** the reports of a checked log file, one or all, the answers of the checks, the connection of a browser, and
+  the protection with all its records. Files of your own beside the reports are left alone.
 - **AI agents:** which there are, what is risky in their settings, with a button where Prohori can change it, and what
   they did, session by session. A whole session can be taken back.
 - **Check something** before you open, click, type or install: links, messages, mails, files, passwords, old programs,
@@ -114,7 +125,7 @@ weeks; you need a GitHub account to download them.
 - **Network:** close the doors other devices of your network could use, with one button, and open them again.
 - **Copied addresses:** some malware exchanges a bank account or a crypto address after you copied it, so that your money
   goes to a thief. If you switch it on, the app warns you when that happens (Windows only). It looks at what you copy
-  while it is open, keeps nothing of it and sends nothing. What a password manager marks as private is not read.
+  while it is open or beside the clock, keeps nothing of it and sends nothing. What a password manager marks as private is not read.
 - **Everything of [`prohori ui`](UI.md):** incidents, alerts, rules, what happens on this PC, the labs, and connecting a
   browser extension.
 - **Settings:** the app tells you about new versions, if you switch that on. It then asks GitHub once a day for the
@@ -127,7 +138,7 @@ weeks; you need a GitHub account to download them.
 | Your reports, a folder for each check | `Documents/Prohori reports` |
 | Settings, progress in the labs, the token of the lookup API | `%LOCALAPPDATA%\prohori`, or `~/.config/prohori` |
 
-The window keeps no history and no cookies. Closing it ends everything the app does; the
+The window keeps no history and no cookies. Closing it ends everything the app does, unless it stays beside the clock; the
 [background service](ENDPOINT.md) is separate and goes on.
 
 ## What it needs
@@ -143,7 +154,8 @@ can be opened at all, the pages open in your browser.
 - **Not in the app,** each for a reason that `src/prohori/desktop/coverage.py` names: deleting kept files for good, letting
   a paused agent go on and approving changed tools of an MCP server (an AI agent could press a button), the Docker stack,
   the tools for people who write rules, and scoring with the learned models.
-- Files out of the service's copies need an administrator's terminal.
+- On Linux and a Mac, files out of the service's copies need an administrator's terminal.
+- The icon beside the clock and the widgets are there on Windows only.
 - An exchange of a copied address is seen when it comes within two seconds and more than a tenth of a second after the
   copying, from another program than the one you copied in. No real malware of that kind was tried.
 - Decisions come as windows of the service and as pages here, not as buttons in a notification of Windows.

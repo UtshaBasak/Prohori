@@ -1,9 +1,11 @@
 {#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
     Copyright (c) 2026 Utsha Basak -#}
 {% extends "base.html.j2" %}
+{% import "icons.html.j2" as icons %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
+<p class="lead">{{ about }}</p>
 <nav class="sub" aria-label="Tools">
 <ul>
 {% for value, name in groups %}
@@ -16,10 +18,19 @@
 {% endif %}
 </ul>
 </nav>
-<p class="lead">{{ about }}</p>
-<ul class="cards two">
-{% for tool in rows %}
-<li><a href="/tool/{{ tool.id }}"><span class="name">{{ tool.title }}</span><span class="muted">{{ tool.about }}</span></a></li>
+<ul class="tiles wide">
+{% for tool in often %}
+<li>{{ icons.tile("/tool/" ~ tool.id, signs.get(tool.id, "search"), tool.title, tool.about) }}</li>
 {% endfor %}
 </ul>
+{% if rarely %}
+<details class="card">
+<summary>More of these ({{ rarely | length }})</summary>
+<ul class="plain">
+{% for tool in rarely %}
+<li><a href="/tool/{{ tool.id }}">{{ tool.title }}</a><br><span class="muted">{{ tool.about }}</span></li>
+{% endfor %}
+</ul>
+</details>
+{% endif %}
 {% endblock %}

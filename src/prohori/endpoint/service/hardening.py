@@ -82,6 +82,8 @@ class Hardening:
     journal: Journal
     lock: AbstractContextManager[Any]
     clock: Callable[[], datetime]
+    #: Told after every job, however it ended, before the job counts as finished.
+    after: Callable[[], None] = lambda: None
     jobs: list[Job] = field(default_factory=list)
     _numbers: "itertools.count[int]" = field(default_factory=lambda: itertools.count(1))
     _guard: threading.Lock = field(default_factory=threading.Lock)
@@ -117,6 +119,7 @@ class Hardening:
             detail = f"{type(error).__name__}: {str(error)[:200]}"
             job.result = Result(fix.id, Outcome.FAILED, detail)
         finally:
+            self.after()
             job.finished = self.clock().isoformat()
 
     def wait(self, timeout: float | None = None) -> None:

@@ -4,7 +4,8 @@
 
 - **When.** Once a few minutes after each start (a protection switched off while Prohori was
   stopped shows then), and again whenever a day has passed since the last run the audit log
-  records; on request too (``checkup_run``), at most once every :data:`REQUEST_GAP`.
+  records; on request too (``checkup_run``), at most once every :data:`REQUEST_GAP`; and right
+  after every fix or its undo, so that nobody is shown what was so before it.
 - **On a thread of its own.** Reading the facts takes seconds (PowerShell starts once, as
   SYSTEM); the core's lock is taken only to compare, record and feed the result, so events go on
   being evaluated meanwhile.
@@ -30,6 +31,7 @@ from typing import Any
 
 from prohori.endpoint.audit.verify import Report
 from prohori.endpoint.checkup import Facts, Result, attention_order, run_checks
+from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.checkup.watch import (
     LIVE_EVENTS,
     audit_event,
@@ -41,6 +43,8 @@ from prohori.endpoint.checkup.watch import (
 from prohori.schema import Event
 
 RECORD_KIND = "checkup"
+#: Why a protection that got weaker is no alert: Prohori did it, because somebody asked.
+OURS = "changed by prohori checkup fix"
 #: How long after a start the first run waits (the sensors and the pipe come first).
 FIRST_DELAY = timedelta(minutes=2)
 #: How often it runs while the service runs.
@@ -74,11 +78,15 @@ class Checkups:
         self.last_run: datetime | None = None
         self.reported_break: str | None = None
         self.touched: set[str] = set()
+        #: Fixes taken back whose effect shows only after a restart of the PC, so perhaps many
+        #: runs from now; each excuses one drop.
+        self.expected: set[str] = set()
         self.live_seen: set[str] = set()
         self.latest: dict[str, Any] | None = None
         self.ran_since_start = False
         self.stopping = False
         self._running: str | None = None
+        self._again = False
         self._finished: datetime | None = None
         self._thread: threading.Thread | None = None
         self._guard = threading.Lock()
@@ -96,16 +104,27 @@ class Checkups:
                 if isinstance(statuses, dict):
                     self.known = carry(self.known or {}, statuses)
                     self.touched.clear()
+                skipped = data.get("skipped")
+                if isinstance(skipped, dict):
+                    self.expected -= {k for k, why in skipped.items() if why == OURS}
                 audit = data.get("audit")
                 if isinstance(audit, dict) and isinstance(audit.get("reported"), str):
                     self.reported_break = audit["reported"]
                 self.last_run = _time(record.get("time")) or self.last_run
             elif kind == "hardening" and isinstance(data.get("fix"), str):
-                self.touched.add(data["fix"])
+                self.note_fix(data["fix"], undone=data.get("phase") == "undo_intent")
 
-    def note_fix(self, fix_id: str) -> None:
+    def note_fix(self, fix_id: str, *, undone: bool = False) -> None:
         """Prohori changed this check's settings (a fix or its undo): its next change is ours."""
         self.touched.add(fix_id)
+        self.expected.discard(fix_id)
+        fix = FIXES.get(fix_id)
+        if undone and fix is not None and fix.restart:
+            self.expected.add(fix_id)
+
+    def again(self) -> None:
+        """Look again soon, also if a run is going on: it may have read what was so before."""
+        self._again = True
 
     def note_events(self, events: Iterable[Event]) -> None:
         """Live events that already alert on a check (Defender's 5001)."""
@@ -124,6 +143,8 @@ class Checkups:
     def due(self, now: datetime) -> str | None:
         if self._running is not None or self.stopping:
             return None
+        if self._again:
+            return "fix"
         if not self.ran_since_start:
             return "start" if now - self.started >= self.first_delay else None
         if self.last_run is not None and now - self.last_run >= self.every:
@@ -164,6 +185,8 @@ class Checkups:
         """Read, compare, record and alert. The reading holds no lock."""
         self._running = trigger
         self.ran_since_start = True
+        self._again = False
+        before = set(self.touched)  # what is changed from now on, this run may not have seen
         try:
             facts: Facts | None = None
             results: list[Result] = []
@@ -180,7 +203,7 @@ class Checkups:
             with self.lock:
                 if self.stopping:
                     return
-                self._finish(trigger, facts, results, error, report)
+                self._finish(trigger, facts, results, error, report, before)
         finally:
             self._running = None
             self._finished = self.clock()
@@ -200,13 +223,15 @@ class Checkups:
         results: list[Result],
         error: str | None,
         report: Report | None,
+        before: set[str],
     ) -> None:
         at = self.clock()
         found, skipped = drops(self.known, results) if facts is not None else ([], {})
         alerted = []
         for drop in found:
-            if drop.check in self.touched:
-                skipped[drop.check] = "changed by prohori checkup fix"
+            if drop.check in self.touched | self.expected:
+                skipped[drop.check] = OURS
+                self.expected.discard(drop.check)
             elif drop.check in self.live_seen:
                 skipped[drop.check] = "already alerted from Defender's own event"
             else:
@@ -233,7 +258,7 @@ class Checkups:
         time = self.record(data)
         if facts is not None:
             self.known = carry(self.known or {}, rated(results))
-            self.touched.clear()
+            self.touched -= before
             self.live_seen.clear()
             self.last_run = _time(time) or at
         self.latest = {
@@ -285,8 +310,9 @@ class Checkups:
 
     def status(self) -> dict[str, Any]:
         latest = self.latest
+        soon = "fix" if self._again and not self.stopping else None
         return {
-            "running": self._running,
+            "running": self._running or soon,
             "last_run": self.last_run.isoformat() if self.last_run else None,
             "attention": len(latest["attention"]) if latest else None,
             "audit_ok": latest["audit"].get("ok") if latest else None,

@@ -14,7 +14,7 @@
 <p>The signatures were not checked: only an administrator may read their key. For that, run <code>prohori audit verify</code> as administrator.</p>
 {% else %}
 <p><span class="badge sev-critical"><span aria-hidden="true">■</span> Broken</span> {{ found.problem }}</p>
-<p>Somebody may have changed the log{% if found.last_good is not none %} after record {{ found.last_good }}{% endif %}. Do not trust what comes after it. <code>prohori help-me</code> leads you through what to do.</p>
+<p>Somebody may have changed the log{% if found.last_good is not none %} after record {{ found.last_good }}{% endif %}. Do not trust what comes after it. <a href="/help">Help</a> leads you through what to do.</p>
 {% endif %}
 {% if found and found.warnings %}
 <ul>

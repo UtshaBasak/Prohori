@@ -1,23 +1,23 @@
 # Learn mode
 
 Short labs that teach to read security events by doing it. All data are made up on your PC, nothing is sent anywhere,
-and no lab attacks anything. It is new and comes with the next release; from a clone it works today.
+and no lab attacks anything. It is there since 2.0.0.
 
 ## Begin
 
 In the browser, on the page **Learn** of [`prohori ui`](UI.md):
 
 ```bash
-uv run prohori ui
+prohori ui
 ```
 
 Or in the terminal:
 
 ```bash
-uv run prohori learn list
-uv run prohori learn start ssh-guessing            # the story, the file and the questions
-uv run prohori learn answer ssh-guessing 1 192.0.2.1
-uv run prohori learn hint ssh-guessing 1
+prohori learn list
+prohori learn start ssh-guessing            # the story, the file and the questions
+prohori learn answer ssh-guessing 1 192.0.2.1
+prohori learn hint ssh-guessing 1
 ```
 
 Both share your progress.

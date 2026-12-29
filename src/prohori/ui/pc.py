@@ -7,12 +7,14 @@ anything: :data:`READS` is all these pages can send, whatever a page or a reques
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from prohori.endpoint import tally
 from prohori.endpoint.audit.verify import Report, verify
 from prohori.endpoint.checkup import STATUS_LABELS, Result, Status, attention_order
+from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.model import Action
 from prohori.endpoint.service import (
     Client,
@@ -22,11 +24,22 @@ from prohori.endpoint.service import (
 )
 from prohori.endpoint.service.messages import DONE_WORDS, WANTED_WORDS
 from prohori.reports import clean
+from prohori.ui.clock import shown
 from prohori.ui.plain import Told
 
 #: The commands of the service that only answer.
 READS = frozenset(
-    {"status", "stories", "actions", "proposals", "checkup", "summary", "vault", "checkup_fixes"}
+    {
+        "status",
+        "stories",
+        "actions",
+        "proposals",
+        "checkup",
+        "summary",
+        "vault",
+        "checkup_fixes",
+        "policy",
+    }
 )
 MAX_ROWS = 200
 
@@ -74,8 +87,26 @@ def _words(table: Mapping[Action, str], action: object) -> str:
 
 
 def _time(value: object) -> str:
-    text = clean(value, 40)
-    return f"{text[:16].replace('T', ' ')} UTC" if text else "-"
+    return shown(value) or "-"
+
+
+def pc_started() -> datetime | None:
+    """When this PC was last started; ``None`` if that cannot be told here."""
+    try:
+        import psutil
+
+        return datetime.fromtimestamp(psutil.boot_time(), UTC)
+    except (ImportError, OSError, RuntimeError):
+        return None
+
+
+def _later(time: object, than: datetime | None) -> bool:
+    if than is None:
+        return False
+    try:
+        return datetime.fromisoformat(str(time)) > than
+    except (TypeError, ValueError):  # not a time, or one without its zone
+        return False
 
 
 @dataclass
@@ -84,6 +115,7 @@ class ThisPc:
 
     connect: Callable[[], Client | None]
     audit_dir: Path
+    booted: Callable[[], datetime | None] = pc_started
     _verifying: threading.Lock = field(default_factory=threading.Lock)
 
     def ask(self, command: str, **args: str | bool | int) -> Any:  # noqa: ANN401 - JSON values
@@ -140,14 +172,29 @@ class ThisPc:
             "blind": _strings((status.get("sensors") or {}).get("gaps")),
         }
 
+    def level(self) -> tuple[str, bool]:
+        """How far Prohori may go: the level, empty when none was chosen, and whether it follows a
+        policy that somebody wrote instead."""
+        found = dict(self.ask("policy"))
+        level = clean(found.get("level"), 20) if found.get("level") else ""
+        return level, bool(found.get("file")) and not level
+
     def week(self) -> list[str]:
         """The last seven days in a few sentences, as the service tells them once a week."""
         return [clean(line) for line in tally.lines(dict(self.ask("summary", days=7)))]
 
-    def fixes(self) -> list[dict[str, str]]:
-        """The fixes of the checkup that Prohori made and that hold."""
+    def fixes(self) -> list[dict[str, Any]]:
+        """The fixes of the checkup that Prohori made and that hold; ``restart`` for one that
+        waits for a restart of the PC."""
         rows = dict(self.ask("checkup_fixes")).get("in_effect") or []
-        return [{"id": clean(r.get("fix"), 60), "time": _time(r.get("time"))} for r in rows]
+        booted = self.booted()
+        found = []
+        for row in rows:
+            fix = FIXES.get(str(row.get("fix")))
+            waits = fix is not None and fix.restart and _later(row.get("time"), booted)
+            told = {"id": clean(row.get("fix"), 60), "time": _time(row.get("time"))}
+            found.append({**told, "restart": waits})
+        return found
 
     def vault(self) -> dict[str, Any]:
         """When the service last copied the user's folders, and how that went."""
@@ -158,6 +205,9 @@ class ThisPc:
             "files": int(found.get("files") or 0),
             "error": clean(found.get("error"), 200) if found.get("error") else "",
             "changed": bool(found.get("mass_change")),
+            "tested": int(found.get("tested") or 0),
+            "damaged": int(found.get("damaged") or 0),
+            "runs": [{"id": r, "when": run_time(r)} for r in _strings(found.get("runs"))],
         }
 
     def stories(self) -> list[dict[str, Any]]:
@@ -195,9 +245,12 @@ class ThisPc:
 
     def checkup(self) -> dict[str, Any]:
         """The last run of the service's own checkup; none is started here."""
-        latest = self.ask("checkup").get("latest")
+        answer = self.ask("checkup")
+        looking = answer.get("running") is not None
+        latest = answer.get("latest")
         if not isinstance(latest, dict):
-            return {"time": "", "system": "", "flagged": [], "others": []}
+            nothing = {"time": "", "system": "", "flagged": [], "others": [], "error": ""}
+            return {**nothing, "looking": looking}
         try:
             results = [Result.from_dict(r) for r in latest.get("results") or []]
         except ValueError:
@@ -209,6 +262,8 @@ class ThisPc:
             "system": clean(latest.get("windows"), 120) if latest.get("windows") else "",
             "flagged": [_check(r) for r in flagged],
             "others": [_check(r) for r in results if r.id not in ids],
+            "looking": looking,
+            "error": clean(latest.get("error"), 200) if latest.get("error") else "",
         }
 
     def audit(self) -> dict[str, Any] | None:
@@ -222,6 +277,15 @@ class ThisPc:
             msg = f"The audit log cannot be read: {error.strerror or error}"
             raise NotAnsweredError(clean(msg)) from None
         return _audit(report)
+
+
+def run_time(run_id: str) -> str:
+    """When a run of the vault was made, from its name: ``20261229T165200Z-0a1b2c``."""
+    try:
+        made = datetime.strptime(run_id[:16], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return run_id
+    return shown(made)
 
 
 def _strings(values: object) -> list[str]:
@@ -291,7 +355,8 @@ def tell_story(view: dict[str, Any], story: dict[str, Any]) -> Told:
     """The box over a story. ``view`` is the cleaned one, without account names."""
     count = int(story.get("alert_count") or len(view["alerts"]))
     signs = "one suspicious sign" if count == 1 else f"{count:,} suspicious signs"
-    what = [f"It began on {view['began']} (UTC) with {view['program']}. Prohori saw {signs}."]
+    began = shown(story.get("began")) or view["began"]
+    what = [f"It began on {began} with {view['program']}. Prohori saw {signs}."]
     titles = list(dict.fromkeys(a["title"] for a in view["alerts"]))
     what.append("What it saw: " + "; ".join(titles[:3]) + ("; and more." if titles[3:] else "."))
     if touched := [f"{part['title'].lower()}: {part['count']:,}" for part in view["touched"]]:

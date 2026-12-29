@@ -6951,3 +6951,57 @@ found nothing critical, and five faults that would have hurt people.
 **Left as limits,** said in [THREAT_MODEL.md](THREAT_MODEL.md): another account on the same PC that gets the cookie of a browser, or that takes the port of the extension while Prohori does not run.
 
 **How it was tested.** Each finding has a test with the case that was wrong. The installer's trial on GitHub removes the app without questions while the service runs, and tries another folder; the browser extension runs in a real Firefox.
+
+## ADR-0213: What the first real use of the app changed (step 105)
+
+**Context.** Every test of the app was green when a person used it for the first time, and the first hour showed what tests had not: a fix that worked looked as if it had not, a choice that decides everything was hidden, and there was no way back
+from a page. The tests had always begun with a policy in place and with a checkup made up for them.
+
+**Decision.**
+
+- **After every fix or its undo the service looks again,** also if one of its looks is going on. The app shows what was made and what waits for a restart. An undo that takes effect at a restart excuses exactly one drop of that check later, so it raises no alert, and nothing else does it hide.
+- **The three levels are always offered.** A policy somebody wrote is put aside and kept, and the page says so before.
+- **The app leads to its own pages.** Where a text names a command that has a page, the app shows the page instead (`coverage.py`).
+- **The way back is remembered by the app,** since its window has no bar and its pages run no script.
+- **Copies come back in two steps.** Behind the administrator's prompt they are laid out in a folder that only administrators can change and only this user can read; then the app copies them, as the user. So no program can lead a file elsewhere while an
+  administrator writes it. The service takes the folder away after six hours.
+- **What is deleted is what Prohori wrote,** by its name, and only what the page listed before.
+- **The icon beside the clock is written with what Windows has,** without another package. The cross puts the window away only when a person pressed it: Windows' shutdown and the installer are not stood in the way. The app starts with Windows only from a folder that other programs cannot change.
+- **Widgets are windows of our own.** Windows' own board takes only signed packages, and a certificate costs money every year.
+- **The same version may be another build.** The app compares the program of the service with the one it brought along.
+
+**Consequences.** One small change goes into the inside of the library that draws the windows: it deleted the cookies of all windows with each new one. A test notices when a new version of it looks different.
+
+**How it was tested.** `prohori-desktop --beside-test` does on a real screen what a person does: it puts the window away, brings it back from the icon, adds two widgets and takes one away. It runs in every build for Windows. The rights of the folder for the copies are read
+back from Windows on GitHub's machines. The pages were looked at in light, dark and narrow, without a serious problem for people who use a screen reader or a keyboard. Nobody has used the widgets for days yet.
+
+## ADR-0214: Signs that honest programs give are no proof, however many (step 105)
+
+**Context.** The hour of ordinary work at the level `protect` froze two honest programs of GitHub's machine two days before the release; the run before had not. One of them reports to its server at regular times, without a signature. It had also started everything else on
+that machine, among it a clean-up that deleted many pictures and a tool that shows what runs. That made three kinds of signs, and three count as an attack. The test was green all the same: it wrote down what was held and did not mind.
+
+**Decision.**
+
+- **Regular reports (PRH-C2-001) are asked about,** at every level. Malware does that, and so do backups, chat and monitoring.
+- **A story needs one sign that honest programs do not give** before Prohori holds anything by itself. If the ready-made levels only ask about each of its signs, they only ask about the story.
+- **The hour of ordinary work fails when anything is held.** Everything in it is honest.
+
+**Consequences.** A trojan that does nothing but wait for orders is told and asked about, and goes on until somebody answers. With a second, clearer sign it is held at once, as before. A policy file written by an earlier version of a level counts as one of the user's own; choosing the level again renews it.
+
+**How it was tested.** The case as it was, on the made-up PC, and the same with one clear sign, which is still held; then the hour of ordinary work.
+
+## ADR-0215: The same thing is told once (step 105)
+
+**Context.** On the PC where Prohori was made it raised 754 alerts in five hours, 456 of them one and the same: an AI agent deletes many files. What it deleted were the temporary files of tests. Who gets that many alerts stops reading them, and then the one that matters is missed as well.
+
+**Decision.**
+
+- **A repeat is not told again.** The same rule about the very same process, or about the same AI agent with everything it started, is a repeat for an hour. The week, the stories and the widgets count it once. The audit log keeps every one, marked `repeat`, and the policy answers each as before: a
+  program that goes on is still stopped.
+- **Another process is another matter,** and so is an alert that names no process: nobody knows then whether it is the same.
+- **A question opens one window an hour** for each kind of question about programs of one name. The next ones wait in the app.
+- **The temporary folder holds nobody's documents.** Deleting there is left out of PRH-WIN-013 and PRH-RANSOM-003. Whatever encrypts files goes for the documents too, and is seen there.
+
+**Consequences.** Of those 754 alerts 77 remain by the first rule alone. Most of the rest came from work on Prohori itself, whose tests do what malware does. An AI agent that starts PowerShell with an encoded command, as some do for every call, is still told once for each where the agent is not recognised as the one behind it.
+
+**How it was tested.** With the alerts of that day, counted again by the new rule, and with a program that deletes a hundred documents a minute for hours on the made-up PC.

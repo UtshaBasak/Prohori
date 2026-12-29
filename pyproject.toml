@@ -233,6 +233,8 @@ select = [
 "scripts/**" = ["T201"]  # command-line scripts report on stdout/stderr
 # Windows-only module: its platform assert comes before the imports, so mypy skips it elsewhere
 "src/prohori/endpoint/service/pipe.py" = ["E402"]
+"src/prohori/desktop/beside_windows.py" = ["E402"]
+"tests/unit/desktop/test_beside.py" = ["S101", "ANN", "E402"]
 "src/prohori/endpoint/service/acl.py" = ["E402"]
 "src/prohori/endpoint/service/elevate.py" = ["E402"]
 "src/prohori/endpoint/service/installer.py" = ["E402"]
@@ -324,7 +326,7 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # pywebview (the app extra) is imported only in prohori.desktop.main.show_window.
-module = ["webview"]
+module = ["webview", "webview.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

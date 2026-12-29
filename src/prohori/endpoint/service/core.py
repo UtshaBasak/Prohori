@@ -162,7 +162,7 @@ from prohori.endpoint.service.shadowwatch import ShadowWatch
 from prohori.endpoint.service.startupwatch import StartupWatch
 from prohori.endpoint.service.trust import TrustWatch
 from prohori.endpoint.service.vaultwatch import VaultWatch
-from prohori.endpoint.vault import Settings, Vault
+from prohori.endpoint.vault import HANDED_SECONDS, Settings, Vault
 from prohori.rules import CompiledRule
 from prohori.schema import Alert, Event
 from prohori.version import __version__
@@ -407,6 +407,7 @@ class ServiceCore:
                 Journal.replay(read_records(audit.directory)),
                 self.lock,
                 machine.now,
+                after=self._look_again,
             )
         self.checkups: Checkups | None = None
         if checkup is not None:
@@ -577,6 +578,7 @@ class ServiceCore:
             self.startup_watch.judge = startup_judge
             self.startup_watch.load(read_records(audit.directory))
         #: Protected copies of the folders the policy names (step 64c); ``None`` turns it off.
+        self.vault = vault
         self.vault_watch: VaultWatch | None = None
         if vault is not None:
             self.vault_watch = VaultWatch(
@@ -641,8 +643,13 @@ class ServiceCore:
         if self.decoy_watch is not None and data.get("fix") == DECOY_FIX:
             self.decoy_watch.soon()
         if self.checkups is not None and isinstance(data.get("fix"), str):
-            self.checkups.note_fix(data["fix"])
+            self.checkups.note_fix(data["fix"], undone=data.get("phase") == "undo_intent")
         return self._record("hardening", data)
+
+    def _look_again(self) -> None:
+        """After a fix or its undo: what the last checkup found is no longer so."""
+        if self.checkups is not None:
+            self.checkups.again()
 
     def _record_checkup(self, data: dict[str, Any]) -> str:
         return self._record(checkup_runs.RECORD_KIND, data)
@@ -916,6 +923,8 @@ class ServiceCore:
         if self.vault_watch is not None:
             self.vault_watch.every = self.vault_settings().every
             self.vault_watch.tick(now)
+        if self.vault is not None:
+            self.vault.take_back(HANDED_SECONDS)
 
     def _list_processes(self, *, first: bool) -> None:
         """List the running processes on a thread of its own (it takes seconds as SYSTEM, and
@@ -1015,7 +1024,9 @@ class ServiceCore:
         first_runs: dict[str, list[Handled]] = {}
         for response in self.path.feed(events):
             self.recent.append(_short(response.alert, self.stories.who(response.alert)))
-            alerted = self.stories.alert(response.alert) is not None or alerted
+            alerted = (
+                self.stories.alert(response.alert, repeat=response.repeat) is not None or alerted
+            )
             handled = self.engine.handle(response)
             self.raised.extend(handled.raised)
             for teller in self._tellers:  # only noted here; told on threads of their own
@@ -1551,10 +1562,16 @@ def _cmd_startup(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: AN
     return {**core.startup_watch.status(), "switched_off": _switched_off(core)}
 
 
+#: So many runs of the vault are named in one answer.
+MAX_RUNS = 60
+
+
 def _cmd_vault(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401
     if core.vault_watch is None:
         raise CommandError(ErrorCode.FAILED, "this service has no vault")
-    return {**core.vault_watch.status(), "folders": len(core.vault_settings().folders)}
+    runs = core.vault.ids()[:MAX_RUNS] if core.vault is not None else []
+    folders = len(core.vault_settings().folders)
+    return {**core.vault_watch.status(), "folders": folders, "runs": runs}
 
 
 def _cmd_alerts(core: ServiceCore, _r: Request, _c: Caller) -> Any:  # noqa: ANN401

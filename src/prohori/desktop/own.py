@@ -19,6 +19,7 @@ from prohori.endpoint.guard import registry, sessions, undo
 from prohori.endpoint.guard.snapshot import SnapshotStore
 from prohori.endpoint.guard.staging import Staging, StagingError, Store
 from prohori.reports import clean
+from prohori.ui.clock import shown
 
 RESTORE, FIX, UNFIX, ROLLBACK = "restore", "agent-fix", "agent-unfix", "rollback"
 
@@ -42,7 +43,7 @@ class Own:
         return [
             {
                 "id": s.id,
-                "when": clean(s.created, 40)[:16].replace("T", " "),
+                "when": shown(s.created) or clean(s.created, 40),
                 "files": s.files,
                 "items": [clean(i.original, 200) for i in s.items if i.state == "staged"][:5],
                 "more": max(0, sum(i.state == "staged" for i in s.items) - 5),
@@ -74,7 +75,7 @@ class Own:
     def made(self) -> list[dict[str, Any]]:
         """The changes Prohori made to agents and that still hold."""
         return [
-            {"id": a.id, "target": clean(a.target, 200), "time": clean(a.time, 40)[:16]}
+            {"id": a.id, "target": clean(a.target, 200), "time": shown(a.time) or clean(a.time, 40)}
             for a in self.fixer().fixes()
             if a.in_effect
         ]

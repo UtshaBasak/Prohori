@@ -75,14 +75,25 @@ are telling them. It has two halves that share one rule engine:
 Prohori is source-available and free for personal and other non-commercial use
 ([License](#license)).
 
-> **Status: v1.12.0, stable.** The log toolkit is complete: one command from a log file to
-> incidents and reports, a labelled attack simulator that measures the rules for logs, anomaly detection,
-> a streaming pipeline with dashboards, and an opt-in LLM analyst. The Windows defender
-> ([ENDPOINT.md](docs/ENDPOINT.md)) watches live events, checks your PC's protections, and guards what
-> AI coding agents do ([how well it works](docs/AGENT_BENCHMARK.md)). New in 1.12: proof.
-> Every rule says [how it was tested](docs/RULES.md#how-each-rule-was-tested), everything was tried [as a user gets it](docs/AS_INSTALLED.md), and three rounds of a security review closed more than 100 holes and faults. Rules marked
-> experimental have not proved themselves on many PCs. See the [CHANGELOG](CHANGELOG.md), the
-> [threat model](docs/THREAT_MODEL.md) and the [roadmap](#roadmap).
+> **Status: v2.0.0, the finished product.** New: [the app](docs/APP.md), a window for people who do not want a terminal,
+> with installers for Windows, Macs and Linux; [extensions](docs/EXTENSIONS.md) for the browser and VS Code;
+> [16 short labs](docs/LEARN.md); a [Python library and a GitHub Action](docs/LIBRARY.md). They stand on what 1.x built:
+> the log toolkit, the defender of your PC ([ENDPOINT.md](docs/ENDPOINT.md)) and the guard for AI coding agents
+> ([how well it works](docs/AGENT_BENCHMARK.md)). Every rule says [how it was tested](docs/RULES.md#how-each-rule-was-tested),
+> and everything was tried [as a user gets it](docs/AS_INSTALLED.md). Rules marked experimental have not proved
+> themselves on many PCs. See the [CHANGELOG](CHANGELOG.md), the [threat model](docs/THREAT_MODEL.md) and the
+> [roadmap](#roadmap).
+
+## The app
+
+Download it from the [releases page](https://github.com/UtshaBasak/Prohori/releases/latest) and open it: no terminal, no
+Python. [Every click for Windows, Mac and Linux](docs/APP.md#install-it), and why your computer warns you about the file.
+
+One look says how your PC stands. Paste a link or a message before you trust it, turn on the protection with a button, choose
+whether it only tells you, asks you or acts, and take anything back. On Windows it stays beside the clock and puts small
+[widgets](docs/APP.md#what-it-does) on your desktop.
+
+![The app's first page: how many things need your attention, and buttons to check a link, a message or a file](website/pages/assets/app/home-light.webp)
 
 ## 60-second demo
 
@@ -105,12 +116,12 @@ See what your PC's protections look like (read-only, nothing is changed; also on
 prohori checkup
 ```
 
-Read the incidents of the demo in your browser. This is new and not in v1.12.0 yet, so it needs a
-[clone](#install) today; the next release has it as the extra `ui`:
+Read the incidents of the demo in your browser, with the extra `ui`:
 
 ```bash
-uv run prohori demo
-uv run prohori ui prohori-demo
+pipx install "prohori[endpoint,ui]"
+prohori demo
+prohori ui prohori-demo
 ```
 
 ![An incident in the browser: what happened, how sure Prohori is, and what to do now](docs/images/ui-incident.png)
@@ -165,9 +176,11 @@ as its policy file allows ([below](#endpoint-defense-for-your-windows-pc)).
 
 ## Install
 
-Prohori needs Python 3.11 or newer. CI tests it on Linux and Windows (Python 3.11 to 3.14) and
+The app brings what it needs. The command line needs Python 3.11 or newer. CI tests it on Linux and Windows (Python 3.11 to 3.14) and
 on macOS (Python 3.13), and every release is installed and its demo run on all three.
 
+- **The app, without Python:** installers for Windows, Macs and Linux, and packages for winget, Scoop and Homebrew:
+  [APP.md](docs/APP.md#install-it).
 - **From PyPI:** `pipx install "prohori[endpoint]"` puts the `prohori` command in its own environment;
   `pip install` works in any virtual environment. Plain `prohori` has the tools for logs only;
   `[endpoint]` adds what protects a PC: the checkup, the service's commands and the responses. More parts are extras:
@@ -177,7 +190,7 @@ on macOS (Python 3.13), and every release is installed and its demo run on all t
   Gemini provider of the LLM analyst (google-genai), `pip install "prohori[evtx]"` for native
   Windows `.evtx` files (evtx), `pip install "prohori[pdf]"` for PDF reports (ReportLab with
   HarfBuzz shaping), `pip install "prohori[team]"` for encrypted files of several PCs (cryptography),
-  `pip install "prohori[ui]"` for the pages in the browser (Starlette, uvicorn; in the next release), and
+  `pip install "prohori[ui]"` for the pages in the browser (Starlette, uvicorn), and
   `pip install "prohori[all]"` for all
   of them. The base install never needs them.
 - **As a Docker image:** `docker run --rm ghcr.io/utshabasak/prohori:latest demo` runs the same
@@ -263,7 +276,7 @@ flowchart LR
     E --> G
 ```
 
-| Part | Today (v1.12.0) |
+| Part | Today (v2.0.0) |
 | ---- | -------------- |
 | **Background service** | A Windows service with its own Python (`prohori-service.exe`, attached to each release with a signed provenance), installed and removed with `prohori service`, behind the administrator prompt. Programs talk to it through a named pipe that only you and administrators can open. |
 | **Live events** | Security, PowerShell, Task Scheduler, Defender, System and Sysmon events, read as Windows writes them; `prohori service sysmon` sets Sysmon up. On a GitHub Windows runner an alert follows a Security event in 0.67 s and a Sysmon event in about a second (p95), of which Prohori's own share is about 6 ms. |
@@ -377,8 +390,8 @@ What it cannot do yet, and how to take everything back without Prohori: [Linux](
 | --------- | -------------- | ------ |
 | `prohori demo` | Simulate attacks, triage them and show the results; no configuration, offline | [CLI.md](docs/CLI.md#prohori-demo) |
 | `prohori triage FILE` | Log in, incidents and a report per incident out (`--format`, `--redact`, `--online`) | [CLI.md](docs/CLI.md#prohori-triage) |
-| `prohori ui [SOURCE]` | Read incidents, alerts, rules, and what the service saw and did on this PC in your browser; on this PC only and for reading only (`ui` extra; in the next release) | [UI.md](docs/UI.md) |
-| `prohori learn` | 16 short labs on made-up data that teach to read security events, with hints and points; also in `prohori ui` (in the next release) | [LEARN.md](docs/LEARN.md) |
+| `prohori ui [SOURCE]` | Read incidents, alerts, rules, and what the service saw and did on this PC in your browser; on this PC only and for reading only (`ui` extra) | [UI.md](docs/UI.md) |
+| `prohori learn` | 16 short labs on made-up data that teach to read security events, with hints and points; also in `prohori ui` | [LEARN.md](docs/LEARN.md) |
 | `prohori parse FILE` | Parse and normalise a log; table or JSON Lines | [PARSERS.md](docs/PARSERS.md) |
 | `prohori detect FILE` | Run the 158 built-in rules (and `--rules DIR`, `--models` for the anomaly detectors, `--suppressions FILE` for reviewed exceptions); exit code 3 when alerts are found | [RULES.md](docs/RULES.md) |
 | `prohori rules list` / `validate` / `test` | Show, check and test detection rules; `validate --suppressions FILE` checks a suppressions file | [RULES.md](docs/RULES.md#suppressions-and-allow-lists) |
@@ -1095,9 +1108,9 @@ Third-party data terms (MITRE ATT&CK, GeoLite2, AbuseIPDB, VirusTotal, the Gemin
 | [Incidents](docs/INCIDENTS.md) | Grouping, the scoring table, confidence and limitations |
 | [Reports](docs/REPORTS.md) | Formats, sections, redaction and output safety |
 | [Pages in the browser](docs/UI.md) | `prohori ui`: what each page shows, who can read it, and what it never does |
-| [The desktop app](docs/APP.md) | Prohori in a window: how the PC stands, checking a log file, answering and undoing, AI agents, help after an attack (in the making for v2.0.0) |
-| [Prohori in your browser and editor](docs/EXTENSIONS.md) | Asking about an address or a link in the browser, and checking a log in VS Code (in the making for v2.0.0) |
-| [Prohori from Python](docs/LIBRARY.md) and [in a GitHub workflow](docs/GITHUB_ACTION.md) | Six functions for your own programs, and one step that checks logs in CI (both from the next release) |
+| [The desktop app](docs/APP.md) | Prohori in a window: how the PC stands, checking a log file, answering and undoing, AI agents, help after an attack |
+| [Prohori in your browser and editor](docs/EXTENSIONS.md) | Asking about an address or a link in the browser, and checking a log in VS Code |
+| [Prohori from Python](docs/LIBRARY.md) and [in a GitHub workflow](docs/GITHUB_ACTION.md) | Six functions for your own programs, and one step that checks logs in CI |
 | [Learn mode](docs/LEARN.md) | `prohori learn`: the labs, points and hints, and how the answers stay right |
 | [Notifications](docs/NOTIFY.md) | `prohori notify` and `--notify`: what is sent, signed webhook, Slack, email, once per incident, rate limits |
 | [Endpoint defense](docs/ENDPOINT.md) | The defender of your PC: installing the service on Windows and Linux, live events and Sysmon, the policy file and responses, the audit log, the security checkup, the AI-agent guard, safety rules, threats covered and recovery |
@@ -1184,7 +1197,7 @@ Prohori is honest about what it does not do:
 | v1.10.0 | Seeing more: checks of [files](docs/ENDPOINT.md#may-i-open-this-file), [mails](docs/ENDPOINT.md#is-this-mail-what-it-seems) and [programs with holes attackers use](docs/ENDPOINT.md#programs-with-holes-attackers-use); more of [Windows' own logs](docs/ENDPOINT.md#live-windows-events); who follows the keyboard; blocklists for live connections; [sticks and disk images](docs/ENDPOINT.md#programs-on-sticks-and-disk-images) | Released |
 | v1.11.0 | Agents, Linux and Macs: hidden orders recognised by what they do, sealed MCP servers, Rust and Go packages; on [Linux](docs/ENDPOINT.md#linux) what starts by itself, decoys and the ransomware shield, connections by program, one program cut off, `check-pc` and `help-me`; a small service for [Macs](docs/ENDPOINT.md#macos); [team files](docs/TEAM.md) from all three | Released |
 | v1.12.0 | Proof: [how each rule was tested](docs/RULES.md#how-each-rule-was-tested); every command, update and removal tried [as a user gets it](docs/AS_INSTALLED.md); a security review of the code since 1.5.0; a service that no longer grows in memory | Released |
-| v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a documentation website and a GitHub Action | Planned |
+| v2.0.0 | The final product: a desktop security assistant, web UI, learn mode, package-manager installs, VS Code and browser extensions, a [website](https://utshabasak.github.io/Prohori/), a Python library and a GitHub Action; a last review of all that is new | Released |
 
 ## Development
 

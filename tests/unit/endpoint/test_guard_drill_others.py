@@ -51,7 +51,8 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     script.chmod(0o755)
     # The hook starts in another folder, so a relative path to Prohori's source would not do.
     source = str(Path(prohori.__file__).resolve().parents[1])
-    monkeypatch.setenv("PYTHONPATH", source)
+    # Beside what tests/conftest.py puts there: no program of a test meets an installed service.
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join((source, os.environ["PYTHONPATH"])))
     return tmp_path
 
 

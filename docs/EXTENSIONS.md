@@ -1,14 +1,14 @@
 # Prohori in your browser and your editor
 
-Prohori can sit where you read already: in the browser, and in VS Code. Both extensions are in the making for v2.0.0 and
-come with that release; [a workflow](../.github/workflows/extensions.yml) builds them today.
+Prohori can sit where you read already: in the browser, and in VS Code. Both extensions come with
+each release since 2.0.0; [a workflow](../.github/workflows/extensions.yml) builds and tries them.
 
 ## Browsers
 
 Mark an address or a link on any page, click it with the right mouse button, choose **Check with Prohori**, and read
 whether it is dangerous and what to do.
 
-### Chrome, Edge and Brave (with v2.0.0)
+### Chrome, Edge and Brave
 
 1. On the [releases page](https://github.com/UtshaBasak/Prohori/releases) click `prohori-chrome.zip` and unpack it: in the
    Explorer, click it with the right mouse button, **Extract All**. Keep that folder; the browser reads it at every start.
@@ -22,7 +22,9 @@ its shop.
 
 ### Firefox
 
-Firefox takes only extensions that Mozilla has signed. The signed file comes with v2.0.0.
+Firefox takes only extensions that Mozilla has signed. If the [release](https://github.com/UtshaBasak/Prohori/releases) has a
+file `prohori-firefox.xpi`, it is the signed one: open it with Firefox and click **Add**. A file `prohori-firefox.zip` is not
+signed yet, and Firefox will not install it.
 
 ### Connect it
 
@@ -45,7 +47,7 @@ It does not see your pages, your history or your passwords. A link is not opened
 
 ## VS Code
 
-### Install it (with v2.0.0)
+### Install it
 
 1. On the [releases page](https://github.com/UtshaBasak/Prohori/releases) click `prohori-vscode.vsix` to download it.
 2. Open VS Code. On the left, click the four squares (**Extensions**).

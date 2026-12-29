@@ -6,6 +6,7 @@ administrator prompt: a stand-in hands the same words to the service as an admin
 import re
 import threading
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ from prohori.endpoint.checkup import Status
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.os import FakeOS
 from prohori.endpoint.scenario import builtin
-from prohori.endpoint.service import Caller, LoopbackClient, ServiceCore, admin
+from prohori.endpoint.service import Caller, LoopbackClient, Response, ServiceCore, admin
 from prohori.ui.access import Access
 from prohori.ui.data import EmptySource
 from prohori.ui.pages import build_app
@@ -60,7 +61,8 @@ class Prompt:
             done = self.client.send("release_all")
             return 0 if done.ok and all(r["ok"] for r in done.result) else 11
         if words[1] == "policy-level":
-            done = self.client.send("policy_level", level=words[words.index("--level") + 1])
+            level = words[words.index("--level") + 1]
+            done = self.client.send("policy_level", level=level, replace="--replace" in words)
             # as the administrator's step reads it: a refusal is an answer with problems
             good = done.ok and not done.result["problems"]
             return 0 if good else int(admin.AdminExit.NOT_CONTAINED)
@@ -160,11 +162,88 @@ def test_a_fix_of_the_checkup(browser: Browser, service: tuple[Watched, Prompt])
     assert prompt.started == [["--admin", "checkup-fix", "--fix", fix]]
 
 
+def test_a_fix_is_shown_as_made(
+    browser: Browser, acts: Acts, service: tuple[Watched, Prompt]
+) -> None:
+    client, _ = service
+    weak = {**_result(Status.AT_RISK, "SMBv1 file sharing"), "id": "smb1"}
+    seen = {"latest": {"time": "2026-12-29T10:55:48Z", "results": [weak]}, "running": None}
+    client.instead["checkup"] = seen
+    made = {"fix": "smb1", "time": "2026-12-29T11:05:45Z"}
+    client.instead["checkup_fixes"] = {"in_effect": [made]}
+
+    acts.pc.booted = lambda: datetime(2026, 12, 21, tzinfo=UTC)
+    text = browser.get("/pc/checkup").text
+    assert "Let Prohori do it" not in text
+    assert "Restart the PC to finish it." in text
+    assert "Restart your PC to finish." in text
+    assert "SMBv1 file sharing, 2026-12-29 17:05: waits for a restart" in text
+    assert "do=unfix" in text
+    assert Page(text).problems == []
+
+    acts.pc.booted = lambda: datetime(2026, 12, 30, tzinfo=UTC)
+    assert "Let Prohori do it" in browser.get("/pc/checkup").text  # somebody undid it since
+    client.instead["checkup"] = {**seen, "running": "fix"}
+    text = browser.get("/pc/checkup").text
+    assert "Let Prohori do it" not in text
+    assert "It is looking again now." in text
+    assert 'http-equiv="refresh"' in text
+
+
+def test_the_checkup_looks_again_without_an_administrator(
+    browser: Browser, acts: Acts, service: tuple[Watched, Prompt]
+) -> None:
+    client, prompt = service
+    client.instead["checkup"] = {"latest": None}
+    client.instead["checkup_run"] = Response("r", ok=False, message="a checkup is running")
+    text = browser.get("/pc/checkup").text
+    assert "run <code>prohori checkup</code>" not in text
+    proof = re.search(r'name="proof" value="([^"]+)"', text)
+    assert proof is not None
+    answer = browser.ask("POST", "/pc/checkup", data={"proof": proof[1]})
+    assert (answer.status_code, answer.headers["location"]) == (303, "/pc/checkup")
+    assert client.sent.count("checkup_run") == 1
+    assert prompt.started == []
+    assert browser.ask("POST", "/pc/checkup", data={"proof": "x"}).status_code == 403
+    client.instead["checkup_run"] = OSError("gone")
+    with pytest.raises(ActError, match="does not answer"):
+        acts.look_again()
+    acts.pc.connect = lambda: None
+    with pytest.raises(ActError, match="does not run"):
+        acts.look_again()
+
+
 def test_a_level_is_chosen(browser: Browser, acts: Acts) -> None:
-    assert "follows a policy of your own" in browser.get("/settings").text
+    text = browser.get("/settings").text
+    assert "follows a policy that you wrote yourself" in text
+    assert text.count("do=level") == 3
+    assert Page(text).problems == []
     planned = acts.plan("level", "protect")
     assert "Protect by itself" in planned.title
     assert "honest program" in planned.risk
+
+
+def test_a_fresh_install_can_choose_a_level(acts: Acts, browser: Browser, tmp_path: Path) -> None:
+    (tmp_path / "policy.yml").unlink()
+    acts.pc.connect().send("reload_policy")  # type: ignore[union-attr]
+    text = browser.get("/settings").text
+    assert "No level is chosen yet" in text
+    assert text.count("do=level") == 3
+    assert "wrote yourself" not in acts.plan("level", "ask").risk
+    acts.do(acts.plan("level", "ask"))
+    text = browser.get("/settings").text
+    assert text.count("do=level") == 2
+    assert "in use" in text
+    assert "#level" in browser.get("/pc").text
+
+
+def test_a_policy_of_ones_own_is_put_aside(acts: Acts, tmp_path: Path) -> None:
+    planned = acts.plan("level", "protect")
+    assert "put aside, not deleted" in planned.risk
+    acts.do(planned)
+    assert acts.pc.level() == ("protect", False)
+    (kept,) = tmp_path.glob("policy.before-*.yml")
+    assert "id: office" in kept.read_text(encoding="utf-8")
 
 
 def test_a_level_takes_the_place_of_another(acts: Acts, browser: Browser, tmp_path: Path) -> None:
@@ -176,9 +255,18 @@ def test_a_level_takes_the_place_of_another(acts: Acts, browser: Browser, tmp_pa
     assert "in use" in browser.get("/settings").text
 
 
-def test_a_policy_somebody_wrote_is_not_replaced(acts: Acts, tmp_path: Path) -> None:
+def test_the_week_names_no_command_in_the_app(browser: Browser) -> None:
+    text = browser.get("/pc").text
+    assert "question waits for you." in text
+    assert "(prohori" not in text
+
+
+def test_a_level_the_service_refuses(
+    acts: Acts, service: tuple[Watched, Prompt], tmp_path: Path
+) -> None:
     before = (tmp_path / "policy.yml").read_text(encoding="utf-8")
-    with pytest.raises(ActError, match="a policy that you wrote yourself"):
+    service[0].instead["policy"] = {"level": None, "file": False}  # it was not there when asked
+    with pytest.raises(ActError, match="the service refused it"):
         acts.do(acts.plan("level", "protect"))
     assert (tmp_path / "policy.yml").read_text(encoding="utf-8") == before
 
@@ -289,7 +377,7 @@ def test_the_command_line_says_the_same(acts: Acts) -> None:
         f"prohori checkup fix {fix} --undo",
     ]
     assert Acts.command(acts.plan("level", "ask")) == "prohori policy init --level ask"
-    assert len(Act) == 12
+    assert len(Act) == 14
 
 
 def test_no_service_no_buttons(
@@ -298,7 +386,7 @@ def test_no_service_no_buttons(
     nobody = ThisPc(lambda: None, tmp_path)
     acts = Acts(nobody, lambda: EXE, lambda *_: pytest.fail("nothing is started"))
     browser = make(acts, nobody)
-    assert "does not run on this PC" in browser.get("/settings").text
+    assert "turn on the protection of this PC" in browser.get("/settings").text
     answer = browser.get("/act", params={"do": "undo", "about": "act-1"})
     assert "service does not run" in answer.text
     assert make(None, nobody).get("/act").status_code == 409

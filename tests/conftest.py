@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """Settings every test shares."""
 
+import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,6 +15,10 @@ from prohori.endpoint.os import linux as linux_backend
 from prohori.endpoint.os import windows as windows_backend
 from prohori.endpoint.service import core as service_core
 
+# The programs that tests start do not meet an installed service either (tests/startup).
+_STARTUP = str(Path(__file__).parent / "startup")
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, (_STARTUP, os.environ.get("PYTHONPATH"))))
+
 #: Windows-only test modules, left out elsewhere (their platform asserts would fail).
 collect_ignore = (
     []
@@ -23,6 +28,7 @@ collect_ignore = (
         "unit/endpoint/test_service_windows.py",
         "unit/endpoint/test_sensors_windows.py",
         "unit/endpoint/test_checkup_windows.py",
+        "unit/desktop/test_beside.py",
     ]
 )
 
@@ -141,6 +147,11 @@ def no_real_event_logs(monkeypatch: pytest.MonkeyPatch) -> None:
     the Sysmon functions fails, so a test that forgets its fakes fails instead of reading the
     developer's Security log. The same goes for the security checkup's readings and fixes."""
     if sys.platform == "win32":
+        # Whoever develops Prohori may use it, too: no test meets the service that is installed.
+        from prohori.endpoint.service import installer
+        from prohori.endpoint.service.layout import ServiceState
+
+        monkeypatch.setattr(installer, "query", lambda: ServiceState(installed=False))
         from prohori.endpoint.sensors import winevent
 
         monkeypatch.setattr(winevent, "SUBSCRIBE_BLOCKED", True)

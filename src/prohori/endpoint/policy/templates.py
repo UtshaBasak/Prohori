@@ -15,6 +15,7 @@ a test holds it against the threat table of ``docs/ENDPOINT.md``.
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from fnmatch import fnmatchcase
 
 from prohori.endpoint.policy.model import Action, Mode, Playbook, Policy, format_duration
 from prohori.schema import Severity
@@ -106,6 +107,15 @@ BOOKS: tuple[Book, ...] = (
         "listed",
         "programs that reach an address on a list",
         ("PRH-C2-005",),
+        (_FREEZE, _OFFLINE),
+        mode=Mode.ASK,
+        ttl="1h",
+    ),
+    # Backups, chat and monitoring do that too, and not all of them are signed.
+    Book(
+        "reports-regularly",
+        "programs nobody vouches for that report at regular times",
+        ("PRH-C2-001",),
         (_FREEZE, _OFFLINE),
         mode=Mode.ASK,
         ttl="1h",
@@ -251,6 +261,13 @@ def document(level: Level) -> str:
 
 def _shape(policy: Policy) -> tuple[object, ...]:
     return tuple((b.rules, b.severity, b.actions, b.mode) for b in policy.playbooks)
+
+
+def honest_too(rule: str) -> bool:
+    """Whether the templates only ask about a serious alert of ``rule``, since honest programs raise
+    it as well. The first playbook that names the rule decides."""
+    book = next((b for b in BOOKS if any(fnmatchcase(rule, r) for r in b.rules)), None)
+    return book is None or book.mode is Mode.ASK
 
 
 def level_of(policy: Policy) -> Level | None:

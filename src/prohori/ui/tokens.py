@@ -58,6 +58,11 @@ class Connected:
     def kind(self) -> str:
         return kind_of(self.origin)
 
+    @property
+    def mark(self) -> str:
+        """Names it on a page; the token cannot be told from it."""
+        return self.sha256[:16]
+
 
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8", "replace")).hexdigest()
@@ -136,6 +141,13 @@ class TokenFile:
                 return False
             self._write(found[0], kept)
             return True
+
+    def end(self, mark: str) -> None:
+        """End the connection with this :attr:`Connected.mark`."""
+        with self._lock:
+            found = self._read()
+            if found is not None:
+                self._write(found[0], [b for b in found[1] if b.mark != mark])
 
     def forget(self) -> int:
         """Every token ends here, the user's own too; returns how many browsers there were."""

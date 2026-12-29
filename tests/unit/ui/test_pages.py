@@ -273,7 +273,7 @@ def test_a_severity_is_a_sign_and_a_word_too(browser: Browser) -> None:
 
 def test_what_is_told_of_one_weak_sign() -> None:
     told = tell(make_incident(1, confidence="low", recommended_actions=[], indicators=[]))
-    assert told.what[0].startswith("Prohori found one suspicious sign, on 24 October 2026 at 01:00")
+    assert told.what[0].startswith("Prohori found one suspicious sign, on 24 October 2026 at 07:00")
     assert told.sure.startswith("Not very sure")
     assert told.now
     assert told.more_actions == 0
@@ -291,7 +291,7 @@ def test_what_is_told_of_many_signs() -> None:
     ).model_copy(update={"alerts": tuple(alerts)})
     what = " ".join(tell(incident).what)
     assert "9 suspicious signs that belong together" in what
-    assert "from 24 October 2026, 01:00 to 25 October 2026, 03:00" in what
+    assert "from 24 October 2026, 07:00 to 25 October 2026, 09:00" in what
     assert "(2 times)" in what
     assert "and more." in what
     assert "203.0.113.2 and 2 more" in what

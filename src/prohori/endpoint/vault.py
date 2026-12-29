@@ -25,6 +25,7 @@ import re
 import secrets
 import shutil
 import stat
+import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
@@ -39,6 +40,10 @@ MASS_FILES = 50
 MAX_FILES = 200_000
 #: Free space on the vault's drive that a run never uses.
 KEEP_FREE = 5 * 1024**3
+#: Names the files of a run that could not be brought back.
+LEFT_OUT = "NOT BROUGHT BACK.txt"
+#: How long what was handed out may lie there.
+HANDED_SECONDS = 6 * 3600
 _RUN_ID = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}")
 _SHA = re.compile(r"[0-9a-f]{64}")
 #: Folders that tools rebuild; copying them would fill the vault.
@@ -113,6 +118,16 @@ class Vault:
     @property
     def _runs(self) -> Path:
         return self.root / "runs"
+
+    @property
+    def handed(self) -> Path:
+        """Where the files of a run lie for the one who asked for them, to be read and no more."""
+        return self.root / "handed"
+
+    def ids(self) -> list[str]:
+        """The names of the runs, the newest first. They tell when, and nothing of the files."""
+        names = (p.stem for p in self._runs.glob("*.json"))
+        return sorted((n for n in names if _RUN_ID.fullmatch(n)), reverse=True)
 
     def _blob(self, sha: str) -> Path:
         if not _SHA.fullmatch(sha):
@@ -300,6 +315,32 @@ class Vault:
         return digest.hexdigest() == sha and length == size
 
     # ------------------------------------------------------------------ putting back
+
+    def hand_out(self, run_id: str, secure: Callable[[Path], None]) -> int:
+        """Lay the files of a run out in :attr:`handed`, after ``secure`` gave that folder its
+        rights. Nobody but an administrator can change anything there, so nothing can lead a file
+        elsewhere while it is written. What could not be read is named in a file beside them."""
+        run = self.get(run_id)
+        self.take_back()
+        if self._free() - sum(size for _sha, size, _time in run.files.values()) < KEEP_FREE:
+            msg = "there is not enough room on this drive"
+            raise VaultError(msg)
+        self.handed.mkdir()
+        secure(self.handed)
+        written, failed = self.restore(run_id, self.handed / run_id)
+        if failed:
+            text = "\n".join(("These files could not be brought back:", *failed, ""))
+            (self.handed / run_id / LEFT_OUT).write_text(text, encoding="utf-8")
+        return written
+
+    def take_back(self, older_than: float = 0) -> None:
+        """Delete what was handed out, once it is ``older_than`` seconds."""
+        try:
+            age = time.time() - self.handed.stat().st_mtime
+        except FileNotFoundError:
+            return
+        if age >= older_than or not older_than:
+            shutil.rmtree(self.handed)
 
     def restore(self, run_id: str, to: Path, under: str = "") -> tuple[int, list[str]]:
         """Write the files of a run (or those below ``under``) into the new folder ``to``, each

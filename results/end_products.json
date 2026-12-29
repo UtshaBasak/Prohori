@@ -1,0 +1,138 @@
+{
+ "version": "2.0.0",
+ "commit": "34d6436d4291f4f3cc80a713867aa50bec0b523e",
+ "measured": "2026-12-29",
+ "rows": [
+  {
+   "product": "The app",
+   "system": "Windows",
+   "tried": [
+    "the window opens",
+    "every command",
+    "installed, protection turned on and updated, two broken updates taken back, removed",
+    "installed and removed with winget and Scoop"
+   ],
+   "missing": []
+  },
+  {
+   "product": "The app",
+   "system": "macOS (Apple)",
+   "tried": [
+    "the window opens",
+    "every command",
+    "disk image",
+    "installed and removed with Homebrew"
+   ],
+   "missing": []
+  },
+  {
+   "product": "The app",
+   "system": "macOS (Intel)",
+   "tried": [
+    "the window opens",
+    "every command",
+    "disk image",
+    "installed and removed with Homebrew"
+   ],
+   "missing": []
+  },
+  {
+   "product": "The app",
+   "system": "Linux",
+   "tried": [
+    "the window opens",
+    "every command",
+    "AppImage"
+   ],
+   "missing": []
+  },
+  {
+   "product": "Browser extension",
+   "system": "Chromium",
+   "tried": [
+    "connected with a code, addresses and links"
+   ],
+   "missing": []
+  },
+  {
+   "product": "Browser extension",
+   "system": "Firefox",
+   "tried": [
+    "connected with a code, an address, a link"
+   ],
+   "missing": []
+  },
+  {
+   "product": "VS Code extension",
+   "system": "Windows",
+   "tried": [
+    "a log checked and marked"
+   ],
+   "missing": []
+  },
+  {
+   "product": "VS Code extension",
+   "system": "Linux",
+   "tried": [
+    "a log checked and marked"
+   ],
+   "missing": []
+  },
+  {
+   "product": "GitHub Action",
+   "system": "Linux",
+   "tried": [
+    "stops at something serious, tells only when asked to"
+   ],
+   "missing": []
+  },
+  {
+   "product": "GitHub Action",
+   "system": "Windows",
+   "tried": [
+    "stops at something serious, tells only when asked to"
+   ],
+   "missing": []
+  },
+  {
+   "product": "GitHub Action",
+   "system": "macOS",
+   "tried": [
+    "stops at something serious, tells only when asked to"
+   ],
+   "missing": []
+  },
+  {
+   "product": "Website",
+   "system": "Chromium",
+   "tried": [
+    "every kind of page on a phone's width, light and dark; its links"
+   ],
+   "missing": []
+  },
+  {
+   "product": "Python library, labs, pages in the browser",
+   "system": "Windows",
+   "tried": [
+    "the guide's examples, all labs, every page"
+   ],
+   "missing": []
+  },
+  {
+   "product": "Python library, labs, pages in the browser",
+   "system": "Linux",
+   "tried": [
+    "the guide's examples, all labs, every page"
+   ],
+   "missing": []
+  },
+  {
+   "product": "Python library, labs, pages in the browser",
+   "system": "macOS",
+   "tried": [
+    "the guide's examples, all labs, every page"
+   ],
+   "missing": []
+  }
+ ]
+}

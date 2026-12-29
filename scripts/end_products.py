@@ -56,7 +56,7 @@ ROWS: tuple[tuple[str, str, str, str, dict[str, str]], ...] = (
         "Build and try (linux-x64)",
         "The app",
         "Linux",
-        APP | {INSTALL: "AppImage and archive"},
+        APP | {INSTALL: "AppImage"},
     ),
     (
         "extensions.yml",

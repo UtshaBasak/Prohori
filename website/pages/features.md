@@ -10,8 +10,8 @@ search:
 
 # Everything Prohori does
 
-Each one says what it is good for, and what to type if you use a terminal today. In [the app](reference/APP.md) the same
-things have buttons.
+Each one says what it is good for, and what to type if you use a terminal. In [the app](reference/APP.md) the same things
+have buttons.
 
 <div class="find" hidden>
 <label for="find">Find a feature</label>

@@ -167,3 +167,17 @@ def test_a_refused_fix_writes_nothing(rig: Rig) -> None:
     result = rig.fix("asr-rules")
     assert result["outcome"] == "refused"
     assert not [r for r in read_records(rig.folder / "audit") if r["kind"] == "hardening"]
+
+
+@pytest.mark.parametrize("ending", ["done", "already", "crash"])
+def test_every_fix_asks_for_a_new_look_before_it_counts_as_finished(rig: Rig, ending: str) -> None:
+    assert rig.core.hardening is not None
+    running = []
+    if ending == "already":
+        rig.fix("script-block-logging")
+    rig.core.hardening.after = lambda: running.append(rig.core.hardening.running() is not None)  # type: ignore[union-attr]
+    if ending == "crash":
+        rig.core.hardening.fixer.apply = lambda _fix: 1 / 0  # type: ignore[method-assign,assignment,return-value]
+    result = rig.fix("script-block-logging")
+    assert result["outcome"] == ("failed" if ending == "crash" else ending)
+    assert running == [True]

@@ -246,6 +246,19 @@ def test_a_check_from_the_field_to_the_answer(browser: Browser, runner: Runner, 
     assert fake.calls == [(["url", "check", "--", "http://a.example/"], "")]
 
 
+def test_an_answer_leads_to_the_app_and_not_to_a_terminal(
+    browser: Browser, runner: Runner, fake: Fake
+) -> None:
+    fake.answer = (3, f"note: `prohori intel update phishing-database` gets one {SCRIPT} `x`")
+    runner.jobs["link"] = running.Job(False, 3, fake.answer[1])
+    text = browser.get("/tool/link").text
+    title = TOOLS["lists-fetch"].title
+    assert f'<a href="/tool/lists-fetch">{title}</a> gets one' in text
+    assert "intel update" not in text
+    assert SCRIPT not in text
+    assert "`x`" in text  # what is quoted from a file stays as it is
+
+
 def test_a_file_is_handed_over_and_taken_away(browser: Browser, runner: Runner, fake: Fake) -> None:
     fake.answer = (0, "")
     fields = {"proof": _proof(browser, "/tool/file")}

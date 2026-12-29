@@ -205,10 +205,10 @@ def test_the_browser_gets_a_key_that_works_once(monkeypatch: pytest.MonkeyPatch)
 
     stage: Any = Stage()
     desk: Any = Desk()
-    monkeypatch.setattr(app, "show_window", lambda _link: False)
+    monkeypatch.setattr(app, "show_window", lambda _link, **_: False)
     monkeypatch.setattr(app, "sweep", lambda: None)
     monkeypatch.setattr(server, "open_browser", opened.append)
-    app.open_app(desk, stage)
+    app._open(desk, stage)
     key = opened[0].partition("key=")[2]
     assert key != stage.access.key
     assert stage.access.admits(key)

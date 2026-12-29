@@ -1,0 +1,23 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% import "widget_body.html.j2" as widget %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ {"status": "Protection", "check": "Check", "happened": "What happened", "help": "Quick help"}[w.kind] }} - Prohori</title>
+<link rel="stylesheet" href="/static/ui.css">
+{% if w.kind in ("status", "happened") %}
+<meta http-equiv="refresh" content="60">
+{% elif w.job and w.job.running %}
+<meta http-equiv="refresh" content="2">
+{% endif %}
+</head>
+<body class="alone">
+<main class="small">
+<h1 class="unseen">{{ {"status": "Protection", "check": "Check", "happened": "What happened", "help": "Quick help"}[w.kind] }}</h1>
+{{ widget.body(w, proof) }}
+</main>
+</body>
+</html>

@@ -18,6 +18,7 @@ from prohori.endpoint.policy.templates import (
     Level,
     describe,
     document,
+    honest_too,
     level_of,
 )
 from prohori.rules import CompiledRule, builtin_rules_dir, load_rules
@@ -121,7 +122,7 @@ CONTAINED: dict[str, tuple[str, ...] | str] = {
     "S1.3": ("PRH-RANSOM-001", "PRH-RANSOM-002", "PRH-RANSOM-005"),
     "S1.5": ("PRH-SPY-001",),
     "S1.8": ("PRH-C2-002",),
-    "S1.9": ("PRH-C2-001", "PRH-C2-003"),
+    "S1.9": ("PRH-C2-003",),
     "S1.10": ("PRH-EXEC-006", "PRH-EXEC-008", "PRH-EXEC-010", "PRH-INJ-001"),
     "S1.12": ("PRH-WIN-018", "PRH-EXEC-001"),
     "S2.1": ("PRH-STORY-001", "PRH-WIN-018"),
@@ -201,3 +202,17 @@ def test_many_deleted_documents_are_asked_about() -> None:
     book = next(b for b in BOOKS if "PRH-RANSOM-003" in b.rules)
     assert (book.do, book.mode) == ((Action.SUSPEND_PROCESS,), Mode.ASK)
     assert [b.id for b in BOOKS if "PRH-RANSOM-003" in b.rules] == ["many-deleted"]
+
+
+def test_regular_reports_are_asked_about() -> None:
+    """Backups, chat and monitoring report at regular times as well, and not all are signed."""
+    book = next(b for b in BOOKS if "PRH-C2-001" in b.rules)
+    assert book.mode is Mode.ASK
+    assert [
+        honest_too(r) for r in ("PRH-C2-001", "PRH-C2-003", "PRH-SPY-006", "PRH-RANSOM-001")
+    ] == [
+        True,
+        False,
+        True,
+        False,
+    ]

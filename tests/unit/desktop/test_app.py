@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import httpx
 import pytest
@@ -83,7 +83,7 @@ def hand_over(browser: Browser, name: str, data: bytes, **fields: str) -> httpx.
 
 
 def test_a_log_is_checked_and_its_reports_are_kept(browser: Browser, tmp_path: Path) -> None:
-    assert "Nothing yet" in browser.get("/").text
+    assert "What was found so far" not in browser.get("/").text
     answer = hand_over(browser, "auth.log", LOG)
     assert (answer.status_code, answer.headers["location"]) == (303, "/")
     text = browser.get("/").text
@@ -346,9 +346,17 @@ def test_the_window_shows_the_pages_and_ends_with_it(
     seen_link: list[str] = []
     window = types.ModuleType("webview")
     window.settings = {}  # type: ignore[attr-defined]
-    window.create_window = lambda _title, link, **_: seen_link.append(link)  # type: ignore[attr-defined]
+
+    def create(_title: str, link: str, **_: object) -> object:
+        seen_link.append(link)
+        return MagicMock(native=None)
+
+    window.create_window = create  # type: ignore[attr-defined]
     window.start = start  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "webview", window)
+    if sys.platform == "win32":  # it reaches into the real library
+        beside = "prohori.desktop.beside_windows"
+        monkeypatch.setattr(f"{beside}.keep_the_cookies", lambda: None)
     assert app.main([]) == 0
     link, status = seen[0]
     assert status == 200

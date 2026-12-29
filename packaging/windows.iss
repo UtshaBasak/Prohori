@@ -58,9 +58,40 @@ Name: "{commondesktop}\Prohori"; Filename: "{app}\prohori-desktop.exe"; Tasks: d
 [Run]
 Filename: "{app}\prohori-desktop.exe"; Description: "Open Prohori"; Flags: nowait postinstall skipifsilent
 
+[Registry]
+; Written by the app when somebody wants it to start with Windows; taken away with the app.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Prohori"; Flags: dontcreatekey uninsdeletevalue
+
 [Code]
 const
   Settings = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+function OpenEvent(Access: DWORD; Inherit: BOOL; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Event: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+{ The app may wait beside the clock, where nobody thinks of it. It is asked to end, as from its menu;
+  what does not hear that is left to Windows. }
+procedure EndTheApp();
+var
+  Asked: THandle;
+  Tries: Integer;
+begin
+  Asked := OpenEvent(2, False, 'Local\Prohori-app-quit');
+  if Asked = 0 then
+    exit;
+  SetEvent(Asked);
+  CloseHandle(Asked);
+  for Tries := 1 to 100 do
+  begin
+    if not CheckForMutexes('Local\Prohori-app') then
+      break;
+    Sleep(200);
+  end;
+end;
 
 { The PATH without our folder. }
 function Without(Path, Folder: String): String;
@@ -143,7 +174,9 @@ begin
   Result := '';
   if CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), ExpandConstant('{autopf}\Prohori App')) <> 0 then
     Result := 'Prohori can only be installed in its own folder, ' + ExpandConstant('{autopf}\Prohori App')
-      + ', which other programs cannot change. For another place, use the portable archive.';
+      + ', which other programs cannot change. For another place, use the portable archive.'
+  else
+    EndTheApp();
 end;
 
 procedure CurStepChanged(Step: TSetupStep);
@@ -193,6 +226,8 @@ end;
   person whose they are. docs/APP.md says where they lie. }
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
+  if Step = usUninstall then
+    EndTheApp();
   if Step = usPostUninstall then
     ChangePath(False);
 end;

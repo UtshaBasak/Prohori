@@ -1,0 +1,108 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{% import "icons.html.j2" as icons %}
+{% import "parts.html.j2" as parts %}
+{#- A button that brings up the app at one of its pages. In the preview nothing can be pressed. -#}
+{% macro go(kind, page, words, proof, quiet=false) %}
+{% if proof %}
+<form method="post" action="/widget/open"><input type="hidden" name="proof" value="{{ proof }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="page" value="{{ page }}"><button type="submit"{% if quiet %} class="quiet"{% endif %}>{{ words }}</button></form>
+{% else %}
+<span class="do{{ " quiet" if quiet }}">{{ words }}</span>
+{% endif %}
+{% endmacro %}
+{% macro row(page, sign, words, about, proof) %}
+<li>{% if proof %}<form method="post" action="/widget/open"><input type="hidden" name="proof" value="{{ proof }}"><input type="hidden" name="kind" value="help"><input type="hidden" name="page" value="{{ page }}"><button type="submit" class="line">{% else %}<span class="line">{% endif %}<span class="spot">{{ icons.icon(sign) }}</span><span class="words"><strong>{{ words }}</strong><span class="muted">{{ about }}</span></span>{% if proof %}</button></form>{% else %}</span>{% endif %}</li>
+{% endmacro %}
+{% macro body(w, proof) %}
+{% if w.kind == "status" %}
+{% set number = w.state.things + w.state.weak %}
+{% set calm = w.state.watched and not number and not w.state.unread %}
+<section class="hero {{ "good" if calm else ("look" if w.state.watched else "off") }}">
+<span class="spot">{{ icons.icon("ok" if calm else ("warn" if w.state.watched else "shield")) }}</span>
+<div>
+<p class="big">{% if calm %}All is well{% elif not w.state.watched %}Not protected{% elif number %}{{ number }} {{ "thing needs" if number == 1 else "things need" }} you{% else %}Checkup not read{% endif %}</p>
+<p>{{ "Prohori watches this PC." if w.state.watched else "Prohori does not watch this PC." }}</p>
+</div>
+</section>
+{% if w.state.watched %}
+{% if w.question %}
+<p class="note"><strong>May Prohori {{ w.question }}?</strong></p>
+{% else %}
+<dl class="counts">
+<div><dt>Questions</dt><dd>{{ w.state.waiting }}</dd></div>
+<div><dt>Weak spots</dt><dd>{{ "?" if w.state.unread else w.state.weak }}</dd></div>
+<div><dt>Stopped now</dt><dd>{{ w.state.in_effect }}</dd></div>
+</dl>
+{% endif %}
+{% endif %}
+<div class="row">
+{% if not w.state.watched %}
+{{ go("status", "pc", "Turn on protection", proof) }}
+{% elif w.question %}
+{{ go("status", "pc", "Answer", proof) }}
+{% elif w.state.weak %}
+{{ go("status", "checkup", "Fix the weak spots", proof) }}
+{% endif %}
+{{ go("status", "home", "Open Prohori", proof, true) }}
+</div>
+{% elif w.kind == "check" %}
+{% if w.job %}
+<div role="status">
+{% set tone = {"running": "off", "fine": "good", "found": "look", "failed": "off"}[w.job.verdict] %}
+<section class="hero {{ tone }}">
+<span class="spot">{{ icons.icon({"running": "clock", "fine": "ok", "found": "warn", "failed": "help"}[w.job.verdict]) }}</span>
+<div>
+<p class="big">{{ {"running": "Looking", "fine": "Nothing odd found", "found": "Careful with this", "failed": "It did not work"}[w.job.verdict] }}</p>
+{% if w.job.verdict == "fine" %}
+<p>That is no proof. If in doubt, ask the sender another way.</p>
+{% endif %}
+</div>
+</section>
+{% if w.why %}
+<ul class="why">
+{% for line in w.why %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+</div>
+{% endif %}
+{% if proof %}
+<form class="whole" method="post" action="/widget/check">
+<input type="hidden" name="proof" value="{{ proof }}">
+<label for="text">Paste a link or a whole message</label>
+<textarea id="text" name="text" rows="{{ 2 if w.job else 5 }}" required></textarea>
+<div class="row"><button type="submit">Check it</button></div>
+</form>
+{% else %}
+<p>Paste a link or a whole message</p>
+<p class="pretend">https://</p>
+<div class="row"><span class="do">Check it</span></div>
+{% endif %}
+{% if w.job and w.job.verdict == "found" %}
+<div class="row">{{ go("check", w.tool, "See everything", proof, true) }}</div>
+{% endif %}
+{% elif w.kind == "happened" %}
+<p class="big">What happened</p>
+{% if w.rows is none %}
+<p class="empty">Prohori does not watch this PC, so there is nothing to tell.</p>
+{% elif not w.rows %}
+<section class="hero good"><span class="spot">{{ icons.icon("ok") }}</span><div><p>Nothing suspicious so far.</p></div></section>
+{% else %}
+<ul class="events">
+{% for r in w.rows %}
+<li>{{ parts.badge(r.mark) }}<span class="words"><strong>{{ r.program }}</strong><span class="muted">{{ r.when }}</span></span></li>
+{% endfor %}
+</ul>
+{% endif %}
+<div class="row">{{ go("happened", "stories", "Read what happened", proof, true) }}</div>
+{% else %}
+<p class="big">Quick help</p>
+<ul class="lines">
+{{ row("help", "help", "I think I was hacked", "What to do now, step by step", proof) }}
+{{ row("look", "search", "Look at this PC", "Are there signs of an attack?", proof) }}
+{{ row("drill", "ok", "Test my protection", "With harmless attacks", proof) }}
+{{ row("undo", "undo", "Undo everything", "If something no longer works", proof) }}
+</ul>
+{% endif %}
+{% endmacro %}

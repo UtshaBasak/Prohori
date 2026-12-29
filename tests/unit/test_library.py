@@ -98,12 +98,10 @@ def test_what_goes_wrong_is_one_kind_of_error(tmp_path: Path) -> None:
 
 
 def test_a_log_that_cannot_be_opened(monkeypatch: pytest.MonkeyPatch) -> None:
-    from prohori import library
-
     def refuse(*_: object, **__: object) -> None:
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(library, "run_incidents", refuse)
+    monkeypatch.setattr("prohori.library.run_incidents", refuse)
     with pytest.raises(prohori.ProhoriError, match=r"cannot read .*Permission denied"):
         prohori.check_log(LOG)
 

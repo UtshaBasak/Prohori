@@ -20,7 +20,7 @@ path is deterministic. Nothing here acts on the machine:
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from prohori.endpoint.attribution import Attribution
 from prohori.endpoint.audit import AuditLog
@@ -36,6 +36,9 @@ from prohori.suppress import NO_SUPPRESSIONS, Suppressions
 #: The consumer group that reads alerts to decide on them.
 DECIDE_GROUP = "endpoint-decide"
 MAX_BATCH = 500
+#: So long the same alert about the same program is a repeat.
+REPEAT = timedelta(hours=1)
+MAX_TOLD = 2000
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,9 @@ class Response:
 
     alert: Alert
     decision: Decision
+    #: The same rule about the same program not long ago. It is written down and answered like any
+    #: other, but not counted or listed again for a person.
+    repeat: bool = False
 
 
 @dataclass
@@ -81,6 +87,7 @@ def record_response(audit: AuditLog, response: Response) -> None:
             "entities": dict(alert.entities),
             "first_seen": alert.first_seen.isoformat(),
             "last_seen": alert.last_seen.isoformat(),
+            **({"repeat": True} if response.repeat else {}),
         },
     )
     audit.append(
@@ -96,6 +103,34 @@ def record_response(audit: AuditLog, response: Response) -> None:
             "reasons": list(decision.reasons),
         },
     )
+
+
+class Repeats:
+    """Which alerts say what was said a moment ago: the same rule about the very same process, or
+    the same AI agent with all it started. What goes on for hours is told once an hour."""
+
+    def __init__(self) -> None:
+        self._told: dict[tuple[str, str], datetime] = {}
+
+    def is_one(self, alert: Alert, now: datetime) -> bool:
+        named = alert.entities
+        whom = named.get("extra.agent_root") or (
+            f"{named['process.pid']} {named.get('process.executable', '')}"
+            if named.get("process.pid")
+            else ""
+        )
+        if not whom:  # nobody knows whether it is the same program
+            return False
+        key = (alert.detector_id, whom)
+        before = self._told.get(key)
+        if before is not None and timedelta(0) <= now - before < REPEAT:
+            return True
+        self._told[key] = now
+        if len(self._told) > MAX_TOLD:
+            self._told = {k: when for k, when in self._told.items() if now - when < REPEAT}
+            while len(self._told) > MAX_TOLD:
+                del self._told[next(iter(self._told))]
+        return False
 
 
 class EndpointPath:
@@ -129,6 +164,7 @@ class EndpointPath:
         )
         self.detector.start()
         self._events = 0
+        self._repeats = Repeats()
 
     def feed(self, events: Iterable[Event]) -> list[Response]:
         """Evaluate ``events`` (oldest first) and return the new alerts with their decisions."""
@@ -151,7 +187,8 @@ class EndpointPath:
         while records := self.transport.poll(Topic.ALERTS, DECIDE_GROUP, MAX_BATCH):
             for record in records:
                 alert = Alert.model_validate(record.value)
-                response = Response(alert, decide(alert, self.policy))
+                again = self._repeats.is_one(alert, self.machine.now())
+                response = Response(alert, decide(alert, self.policy), repeat=again)
                 responses.append(response)
                 if self.audit is not None:
                     record_response(self.audit, response)
