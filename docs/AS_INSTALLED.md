@@ -20,7 +20,7 @@ mail account for the messages, several PCs of a team, a day of package updates o
 ## Results
 
 <!-- installed:start -->
-Generated from `results/as_installed.json`, written by the workflow (version 2.0.0, 2026-12-27). Do not edit by hand.
+Generated from `results/as_installed.json`, written by the workflow (version 2.0.0, 2026-12-29). Do not edit by hand.
 
 | System | Installed | Tried | As expected | Needs an extra, and says so | Failed |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -188,7 +188,7 @@ A dash means that the command was not tried there.
 What is not a command is tried in workflows of its own. Each row names what GitHub's machines did with the finished product: the installer that a user opens, a real VS Code, a real browser.
 
 <!-- products:start -->
-Generated from `results/end_products.json`, written by `scripts/end_products.py` (version 2.0.0, 2026-12-27). Do not edit by hand.
+Generated from `results/end_products.json`, written by `scripts/end_products.py` (version 2.0.0, 2026-12-29). Do not edit by hand.
 
 | What | Where | Tried, and it passed | Did not pass |
 | --- | --- | --- | --- |
@@ -216,13 +216,13 @@ Generated from `results/ordinary_work.json`: builds with Git, Node.js, Python, .
 
 | Measured | Result |
 | --- | --- |
-| Time, rounds of work | 61.8 minutes, 30 |
-| Events the rules looked at | 455,153 |
-| Alerts, all of them false | PRH-RANSOM-003 (30), PRH-PROC-003 (4), PRH-WIN-019 (3), PRH-SPY-006 (1), PRH-SELF-003 (1) |
+| Time, rounds of work | 61.1 minutes, 35 |
+| Events the rules looked at | 527,957 |
+| Alerts, all of them false | PRH-RANSOM-003 (35), PRH-WIN-019 (4), PRH-ADMIN-002 (3), PRH-SPY-006 (1) |
 | Actions, each against an honest program | none |
 | Let go again by a stand-in for the person at the PC, after 20 s | 0 |
-| Memory of the service | 68.1 MB before, 106.9 MB afterwards |
-| Processor time of the service | 236 s, 6.4 % of one processor |
+| Memory of the service | 63.2 MB before, 112.3 MB afterwards |
+| Processor time of the service | 212 s, 5.8 % of one processor |
 <!-- work:end -->
 
 What the alerts were about: PRH-RANSOM-003 is the script of this test, which deletes its own pictures after each round; under `protect` Prohori asks about that and holds nothing. PRH-ADMIN-002 is work as an administrator at night,
