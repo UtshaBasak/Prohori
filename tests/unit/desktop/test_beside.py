@@ -11,8 +11,7 @@ from typing import Any
 
 import pytest
 
-if sys.platform != "win32":
-    pytest.skip("Windows only", allow_module_level=True)
+assert sys.platform == "win32"  # collected on Windows only (tests/conftest.py)
 
 import win32event
 
@@ -154,7 +153,7 @@ def test_the_library_no_longer_deletes_the_cookies() -> None:
     """The change goes into the library's inside, so a new version of it may need another."""
     import inspect
 
-    from webview.platforms import edgechromium
+    edgechromium: Any = pytest.importorskip("webview.platforms.edgechromium")
 
     source = inspect.getsource(edgechromium.EdgeChrome)
     assert source.count("DeleteAllCookies") == 2

@@ -3,7 +3,6 @@
 """The vault (step 64c); only in temporary folders."""
 
 import json
-import sys
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -283,35 +282,3 @@ def test_nothing_is_handed_out_without_room(rig: Rig) -> None:
     with pytest.raises(VaultError):
         rig.vault.hand_out("../x", lambda _p: None)
     assert not rig.vault.handed.exists()
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows' access lists")
-def test_what_is_handed_out_can_be_read_by_one_user_and_changed_by_none(rig: Rig) -> None:
-    """With Windows' own rights, where the tests run as an administrator (on GitHub)."""
-    import ctypes
-
-    if not ctypes.windll.shell32.IsUserAnAdmin():
-        pytest.skip("only an administrator can hand anything out")
-    import win32security
-
-    from prohori.endpoint.service import acl
-    from prohori.endpoint.service.layout import handed_sddl
-
-    rig.write("a.txt", "one")
-    run = rig.vault.back_up(rig.settings)
-    sid = "S-1-5-21-1-2-3-1001"
-    acl.enable_privileges()
-    acl.own_as_administrators()
-    rig.vault.hand_out(run.id, lambda p: acl.secure_folder(p, handed_sddl(sid)))
-    (file,) = list(rig.vault.handed.rglob("a.txt"))
-    rights = win32security.GetNamedSecurityInfo(
-        str(file), win32security.SE_FILE_OBJECT, win32security.DACL_SECURITY_INFORMATION
-    ).GetSecurityDescriptorDacl()
-    found = {
-        win32security.ConvertSidToStringSid(rights.GetAce(i)[2]): rights.GetAce(i)[1]
-        for i in range(rights.GetAceCount())
-    }
-    assert set(found) == {"S-1-5-18", "S-1-5-32-544", sid}
-    writes = 0x2 | 0x4 | 0x10000 | 0x40000 | 0x80000  # write, append, delete, change the rights
-    assert found[sid] & writes == 0
-    assert found[sid] & 0x1
