@@ -29,6 +29,9 @@ def call(*words: str | Path, codes: tuple[int, ...] = (0,), seconds: float = 300
     program that it started may keep a pipe open, and then the time limit of Python never ends."""
     name = Path(str(words[0])).name
     line = f"{name} {' '.join(str(w) for w in words[1:])}"
+    note = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "part.txt"
+    short = " ".join(Path(str(w)).name for w in words[:6])
+    note.write_text(f"{time.strftime('%H:%M:%S', time.gmtime())} {short}"[:70], encoding="utf-8")
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         started = subprocess.Popen(  # noqa: S603 - the installer and the programs under test
             [str(w) for w in words], stdin=subprocess.DEVNULL, stdout=out, stderr=err

@@ -97,15 +97,19 @@ def watch() -> None:
             time.sleep(3)
 
     threading.Thread(target=starts, daemon=True).start()
+    told, when = "", 0.0
     while True:
-        waits = time.monotonic() - began[0] if began[0] else 0.0
         part = NOTE.read_text(encoding="utf-8") if NOTE.exists() else "-"
-        now = time.strftime("%H:%M:%S", time.gmtime())
-        try:
-            tell(f"{now} {part} start waits {waits:.0f}s, records: {last_records()}")
-        except OSError as error:
-            print(now, part, error, flush=True)
-        time.sleep(60)
+        since = time.monotonic() - when
+        if since > 45 or (part != told and since > 9):
+            waits = time.monotonic() - began[0] if began[0] else 0.0
+            now = time.strftime("%H:%M:%S", time.gmtime())
+            try:
+                tell(f"{now} | {part} | start waits {waits:.0f}s | {last_records()}")
+            except OSError as error:
+                print(now, part, error, flush=True)
+            told, when = part, time.monotonic()
+        time.sleep(1)
 
 
 def main() -> int:
