@@ -190,3 +190,22 @@ def test_the_module_says_how_to_start_it(capsys: pytest.CaptureFixture[str]) -> 
 def test_programs_are_found_on_the_path() -> None:
     assert run_module.program(["python", "x"])[1:] == ["x"]
     assert run_module.program(["no-such-program-here", "y"]) == ["no-such-program-here", "y"]
+
+
+def test_the_records_of_the_drill_are_not_kept_by_the_service() -> None:
+    """Every drill begins anew. Kept by the service, the second one was taken for tampering."""
+    from prohori.endpoint.guard.drill_others import SERVER_MODULE
+    from prohori.endpoint.mcp.seal import SealedPins
+
+    drill = [sys.executable, "-m", SERVER_MODULE]
+    assert type(run_module.pins_for(drill)) is not SealedPins
+    for other in (["python", *drill[1:]], [*drill, "x"], [sys.executable, "-m", "other"], ["npx"]):
+        assert type(run_module.pins_for(other)) is SealedPins
+
+
+def test_a_program_of_a_test_meets_no_installed_service() -> None:
+    code = "import prohori.endpoint.service as s; print(s.connect())"
+    done = subprocess.run(  # noqa: S603 - our own words
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False
+    )
+    assert (done.returncode, done.stdout.strip()) == (0, "None"), done.stderr

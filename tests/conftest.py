@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Utsha Basak
 """Settings every test shares."""
 
+import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -13,6 +14,10 @@ from keyring.backend import KeyringBackend
 from prohori.endpoint.os import linux as linux_backend
 from prohori.endpoint.os import windows as windows_backend
 from prohori.endpoint.service import core as service_core
+
+# The programs that tests start do not meet an installed service either (tests/startup).
+_STARTUP = str(Path(__file__).parent / "startup")
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, (_STARTUP, os.environ.get("PYTHONPATH"))))
 
 #: Windows-only test modules, left out elsewhere (their platform asserts would fail).
 collect_ignore = (

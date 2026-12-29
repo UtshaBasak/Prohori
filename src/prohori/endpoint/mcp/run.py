@@ -31,6 +31,8 @@ from prohori.endpoint.mcp.seal import SealedPins
 from prohori.endpoint.onpath import on_path
 
 ALERT_COMMAND = "mcp_alert"
+#: The made-up server of ``prohori drill agents``.
+DRILL = ("-m", "prohori.endpoint.mcp.drillserver")
 
 
 def _say(text: str) -> None:
@@ -43,6 +45,14 @@ def program(command: Sequence[str]) -> list[str]:
     """The command with its program found on ``PATH`` (``npx`` is ``npx.cmd`` on Windows)."""
     found = on_path(command[0])
     return [found or command[0], *command[1:]]
+
+
+def pins_for(command: Sequence[str]) -> PinStore:
+    """The records of what was approved. Those of the drill begin anew each time, in a folder of its
+    own: were the service to keep them, the next drill would look like a record somebody changed."""
+    if tuple(command[1:]) == DRILL and command[0] == sys.executable:
+        return PinStore()
+    return SealedPins()
 
 
 def send_alert(server: str, why: str, data: dict[str, Any]) -> None:
@@ -194,7 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args[3:],
         rules=settings.mcp_rules,
         secret_allow_paths=settings.secret_allow_paths,
-        pins=SealedPins(),
+        pins=pins_for(args[3:]),
         env=env,
     )
 
