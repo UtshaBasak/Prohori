@@ -750,10 +750,8 @@ class Pages:
         desk = self.desk
         runner = desk.runner if desk is not None else None
         job = runner.jobs.get(self.widget_tool) if runner is not None else None
-        why = (
-            [clean(m.group(1), 160) for m in _REASON.finditer(job.text)] if job is not None else []
-        )
-        return {"job": job, "why": why[:3], "tool": self.widget_tool}
+        why = _REASON.findall(job.text)[:3] if job is not None else []
+        return {"job": job, "why": [clean(w, 160) for w in why], "tool": self.widget_tool}
 
     def widget(self, request: Request) -> Response:
         """One of the small windows of the desktop."""
