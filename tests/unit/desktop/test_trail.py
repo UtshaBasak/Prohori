@@ -23,7 +23,7 @@ def test_the_way_back_through_the_pages(browser: Browser) -> None:
     assert BUTTON not in browser.get("/").text  # there is nothing before the first page
     text = browser.get("/help").text
     assert BUTTON in text
-    assert text.index(BUTTON) < text.index('class="brand"')  # at the top left
+    assert text.index(BUTTON) < text.index("<h1")  # at the top left
     assert Page(text).problems == []
     browser.get("/help/plan/account?l=bn")
     browser.get("/help/plan/account?l=bn")  # a page that renews itself counts once

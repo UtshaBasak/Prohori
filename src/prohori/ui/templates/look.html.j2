@@ -40,5 +40,11 @@
 <input type="hidden" name="proof" value="{{ proof }}">
 <p><button type="submit">{{ "Look again" if look.verdict else "Look at this PC" }}</button></p>
 </form>
+{% if look.verdict or look.problem %}
+<form method="post" action="/help/look/clear">
+<input type="hidden" name="proof" value="{{ proof }}">
+<p><button type="submit" class="quiet">Clear this answer</button></p>
+</form>
+{% endif %}
 {% endif %}
 {% endblock %}

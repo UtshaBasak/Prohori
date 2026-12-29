@@ -28,7 +28,17 @@ from prohori.ui.plain import Told
 
 #: The commands of the service that only answer.
 READS = frozenset(
-    {"status", "stories", "actions", "proposals", "checkup", "summary", "vault", "checkup_fixes"}
+    {
+        "status",
+        "stories",
+        "actions",
+        "proposals",
+        "checkup",
+        "summary",
+        "vault",
+        "checkup_fixes",
+        "policy",
+    }
 )
 MAX_ROWS = 200
 
@@ -161,6 +171,13 @@ class ThisPc:
             "week": self.week(),
             "blind": _strings((status.get("sensors") or {}).get("gaps")),
         }
+
+    def level(self) -> tuple[str, bool]:
+        """How far Prohori may go: the level, empty when none was chosen, and whether it follows a
+        policy that somebody wrote instead."""
+        found = dict(self.ask("policy"))
+        level = clean(found.get("level"), 20) if found.get("level") else ""
+        return level, bool(found.get("file")) and not level
 
     def week(self) -> list[str]:
         """The last seven days in a few sentences, as the service tells them once a week."""

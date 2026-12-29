@@ -5,6 +5,7 @@
 Whatever comes from a log goes through :func:`prohori.reports.clean` and Jinja's escaping.
 """
 
+import re
 import sys
 import threading
 import time
@@ -74,25 +75,59 @@ LATEST = 5
 #: A folder may have been written with ``--redact``; nothing in it says so.
 AS_STORED = RedactionNote(users=False, ips=False, replaced=0, unknown=True)
 MENU = (
-    ("/", "Overview"),
-    ("/incidents", "Incidents"),
-    ("/alerts", "Alerts"),
-    ("/rules", "Rules"),
-    ("/pc", "This PC"),
-    ("/learn", "Learn"),
-    ("/connect", "Connect"),
-    ("/help", "Help"),
+    ("/", "Overview", "home"),
+    ("/incidents", "Incidents", "bell"),
+    ("/alerts", "Alerts", "warn"),
+    ("/rules", "Rules", "list"),
+    ("/pc", "This PC", "pc"),
+    ("/learn", "Learn", "book"),
+    ("/connect", "Connect", "link"),
+    ("/help", "Help", "help"),
 )
 APP_MENU = (
-    ("/", "Home"),
-    ("/tools/checks", "Check"),
-    ("/pc", "This PC"),
-    ("/incidents", "Incidents"),
-    ("/tools/more", "More"),
-    ("/learn", "Learn"),
-    ("/help", "Help"),
-    ("/settings", "Settings"),
+    ("/", "Home", "home"),
+    ("/tools/checks", "Check", "search"),
+    ("/pc", "This PC", "pc"),
+    ("/incidents", "Incidents", "bell"),
+    ("/tools/more", "More", "grid"),
+    ("/learn", "Learn", "book"),
+    ("/help", "Help", "help"),
+    ("/settings", "Settings", "settings"),
 )
+#: The pictures of the tools and of what may have happened.
+SIGNS = {
+    "link": "link",
+    "message": "message",
+    "mail": "mail",
+    "file": "file",
+    "program": "box",
+    "password": "key",
+    "passwords": "key",
+    "outdated": "clock",
+    "extensions": "grid",
+    "startup": "clock",
+    "passwords-watch": "key",
+    "decoys": "file",
+    "folder-shield": "lock",
+    "connections": "network",
+    "router": "network",
+    "senses": "person",
+    "drill": "ok",
+    "agent-session": "bot",
+    "agent-files": "file",
+    "mcp-wrap": "shield",
+    "agent-drill": "ok",
+    "explain": "message",
+    "ask": "help",
+    "send": "mail",
+    "team-report": "list",
+    "scam": "message",
+    "ransomware": "lock",
+    "account": "person",
+    "lost": "pc",
+}
+#: The command a line of the week names at its end.
+_IN_BRACKETS = re.compile(r" \(prohori [a-z -]+\)")
 MEDIA = {
     ReportFormat.HTML: "text/html",
     ReportFormat.MARKDOWN: "text/markdown",
@@ -264,6 +299,8 @@ class Pages:
             desk.runner.incident = self._incident_file
         self.pairing = Pairing()
         self.rules = Rules()
+        if desk is not None:
+            desk.tidy.tokens = tokens
         self.templates = environment()
         if desk is not None and desk.runner is not None:
             self.templates.globals["pieces"] = pieces
@@ -354,6 +391,7 @@ class Pages:
             wanted=wanted,
             pager=_pager("/incidents", wanted, page, found.total),
             left_out=self.source.left_out(),
+            kept=self.desk.tidy.kept() if self.desk is not None else [],
         )
 
     def _incident(self, request: Request) -> Incident:
@@ -458,6 +496,8 @@ class Pages:
 
     def pc_status(self, request: Request) -> Response:
         status = self.pc.status()
+        if self.desk is not None:  # each has its place in the app
+            status["week"] = [_IN_BRACKETS.sub("", line) for line in status["week"]]
         old = self._outdated(status["runs_version"])
         return self.show("pc.html.j2", request, service=self._service(), outdated=old, **status)
 
@@ -521,6 +561,7 @@ class Pages:
             "help.html.j2",
             request,
             situations=[(s.value, words[s]) for s in Situation],
+            signs=SIGNS | {"program": "box"},
             glossary=GLOSSARY,
         )
 
@@ -703,7 +744,9 @@ class Pages:
             group=group.value,
             title=title,
             about=about,
-            rows=rows,
+            often=[t for t in rows if t.id in SIGNS],
+            rarely=[t for t in rows if t.id not in SIGNS],
+            signs=SIGNS,
             groups=groups,
         )
 
@@ -753,6 +796,22 @@ class Pages:
                 place.unlink(missing_ok=True)
         return RedirectResponse(f"/tool/{tool.id}", status_code=303)
 
+    async def clear_tool(self, request: Request) -> Response:
+        """Forget the answer; the app has it in its memory only."""
+        runner, tool = self._runner(request), self._tool(request)
+        await self._form(request)
+        job = runner.jobs.get(tool.id)
+        if job is not None and not job.running:
+            runner.jobs.pop(tool.id, None)
+        return RedirectResponse(f"/tool/{tool.id}", status_code=303)
+
+    async def clear_look(self, request: Request) -> Response:
+        looks = self._desk(request).looks
+        await self._form(request)
+        if not looks.running:
+            looks.found, looks.problem = None, ""
+        return RedirectResponse("/help/look", status_code=303)
+
     def _services(self, request: Request) -> "Services":
         services = self._desk(request).services
         if services is None:
@@ -800,12 +859,13 @@ class Pages:
         await run_in_threadpool(desk.updates.look)
         return RedirectResponse("/", status_code=303)
 
-    def _level(self) -> str:
-        """The level in force, for the settings; empty without a service."""
+    def _level(self) -> dict[str, Any]:
+        """The level in force, for the settings, and whether there is a service to choose for."""
         try:
-            return str(self.pc.status()["level"])
+            level, own = self.pc.level()
         except (NotRunningError, NotAnsweredError):
-            return ""
+            return {"running": False, "level": "", "own_policy": False}
+        return {"running": True, "level": level, "own_policy": own}
 
     def settings(self, request: Request) -> Response:
         desk = self._desk(request)
@@ -816,7 +876,7 @@ class Pages:
             watch=desk.updates.choices().watch_copied,
             can_watch=desk.copied is not None,
             folder=str(desk.checks.folder),
-            level=self._level(),
+            **self._level(),
             levels=[(v.value, LEVEL_NAMES[v], WHAT[v]) for v in Level],
             proof=self.access.form_proof(),
         )
@@ -938,8 +998,10 @@ class Pages:
             minutes=max(1, round(seconds / 60)),
             outcome=outcome,
             proof=self.access.form_proof(),
+            app=self.desk is not None,
             connected=[
-                {"kind": b.kind, "since": clean(b.since, 40)} for b in self.tokens.connected()
+                {"id": b.mark, "kind": b.kind, "since": clean(b.since, 40)}
+                for b in self.tokens.connected()
             ],
         )
 
@@ -1035,6 +1097,8 @@ class Pages:
                 "/act": self.do_act,
                 "/pc/checkup": self.look_again,
                 "/tool/{id}": self.use_tool,
+                "/tool/{id}/clear": self.clear_tool,
+                "/help/look/clear": self.clear_look,
                 "/settings/services": self.save_services,
                 "/help/look": self.start_look,
             }

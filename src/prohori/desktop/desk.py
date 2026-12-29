@@ -17,6 +17,7 @@ from prohori.desktop.own import FIX, RESTORE, ROLLBACK, UNFIX, Own
 from prohori.desktop.plans import ActError, Planned
 from prohori.desktop.running import Runner
 from prohori.desktop.services import Services
+from prohori.desktop.tidy import Tidy
 from prohori.desktop.trail import Trail
 from prohori.desktop.updates import PAGE, Updates
 from prohori.desktop.upload import UploadError, receive
@@ -44,6 +45,10 @@ class Desk:
     runner: Runner | None = None
     services: Services | None = None
     trail: Trail = field(default_factory=Trail)
+    tidy: Tidy = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.tidy = Tidy(self.checks)
 
     async def take(self, request: Request) -> tuple[dict[str, str], str, Path]:
         """The file of the form, on the disk under a name of ours; the caller removes it.
@@ -105,7 +110,9 @@ class Desk:
         self._doer(act).do(planned)
         return planned
 
-    def _doer(self, act: str) -> Acts | Own:
+    def _doer(self, act: str) -> Acts | Own | Tidy:
+        if act in self.tidy.acts:
+            return self.tidy
         doer = self.own if act in (RESTORE, FIX, UNFIX, ROLLBACK) else self.acts
         if doer is None:
             raise ActError("There is no such thing to do.")

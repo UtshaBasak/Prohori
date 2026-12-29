@@ -61,7 +61,8 @@ class Prompt:
             done = self.client.send("release_all")
             return 0 if done.ok and all(r["ok"] for r in done.result) else 11
         if words[1] == "policy-level":
-            done = self.client.send("policy_level", level=words[words.index("--level") + 1])
+            level = words[words.index("--level") + 1]
+            done = self.client.send("policy_level", level=level, replace="--replace" in words)
             # as the administrator's step reads it: a refusal is an answer with problems
             good = done.ok and not done.result["problems"]
             return 0 if good else int(admin.AdminExit.NOT_CONTAINED)
@@ -213,10 +214,36 @@ def test_the_checkup_looks_again_without_an_administrator(
 
 
 def test_a_level_is_chosen(browser: Browser, acts: Acts) -> None:
-    assert "follows a policy of your own" in browser.get("/settings").text
+    text = browser.get("/settings").text
+    assert "follows a policy that you wrote yourself" in text
+    assert text.count("do=level") == 3
+    assert Page(text).problems == []
     planned = acts.plan("level", "protect")
     assert "Protect by itself" in planned.title
     assert "honest program" in planned.risk
+
+
+def test_a_fresh_install_can_choose_a_level(acts: Acts, browser: Browser, tmp_path: Path) -> None:
+    (tmp_path / "policy.yml").unlink()
+    acts.pc.connect().send("reload_policy")  # type: ignore[union-attr]
+    text = browser.get("/settings").text
+    assert "No level is chosen yet" in text
+    assert text.count("do=level") == 3
+    assert "wrote yourself" not in acts.plan("level", "ask").risk
+    acts.do(acts.plan("level", "ask"))
+    text = browser.get("/settings").text
+    assert text.count("do=level") == 2
+    assert "in use" in text
+    assert "#level" in browser.get("/pc").text
+
+
+def test_a_policy_of_ones_own_is_put_aside(acts: Acts, tmp_path: Path) -> None:
+    planned = acts.plan("level", "protect")
+    assert "put aside, not deleted" in planned.risk
+    acts.do(planned)
+    assert acts.pc.level() == ("protect", False)
+    (kept,) = tmp_path.glob("policy.before-*.yml")
+    assert "id: office" in kept.read_text(encoding="utf-8")
 
 
 def test_a_level_takes_the_place_of_another(acts: Acts, browser: Browser, tmp_path: Path) -> None:
@@ -228,9 +255,18 @@ def test_a_level_takes_the_place_of_another(acts: Acts, browser: Browser, tmp_pa
     assert "in use" in browser.get("/settings").text
 
 
-def test_a_policy_somebody_wrote_is_not_replaced(acts: Acts, tmp_path: Path) -> None:
+def test_the_week_names_no_command_in_the_app(browser: Browser) -> None:
+    text = browser.get("/pc").text
+    assert "question waits for you." in text
+    assert "(prohori" not in text
+
+
+def test_a_level_the_service_refuses(
+    acts: Acts, service: tuple[Watched, Prompt], tmp_path: Path
+) -> None:
     before = (tmp_path / "policy.yml").read_text(encoding="utf-8")
-    with pytest.raises(ActError, match="a policy that you wrote yourself"):
+    service[0].instead["policy"] = {"level": None, "file": False}  # it was not there when asked
+    with pytest.raises(ActError, match="the service refused it"):
         acts.do(acts.plan("level", "protect"))
     assert (tmp_path / "policy.yml").read_text(encoding="utf-8") == before
 
@@ -341,7 +377,7 @@ def test_the_command_line_says_the_same(acts: Acts) -> None:
         f"prohori checkup fix {fix} --undo",
     ]
     assert Acts.command(acts.plan("level", "ask")) == "prohori policy init --level ask"
-    assert len(Act) == 12
+    assert len(Act) == 13
 
 
 def test_no_service_no_buttons(
@@ -350,7 +386,7 @@ def test_no_service_no_buttons(
     nobody = ThisPc(lambda: None, tmp_path)
     acts = Acts(nobody, lambda: EXE, lambda *_: pytest.fail("nothing is started"))
     browser = make(acts, nobody)
-    assert "does not run on this PC" in browser.get("/settings").text
+    assert "turn on the protection of this PC" in browser.get("/settings").text
     answer = browser.get("/act", params={"do": "undo", "about": "act-1"})
     assert "service does not run" in answer.text
     assert make(None, nobody).get("/act").status_code == 409

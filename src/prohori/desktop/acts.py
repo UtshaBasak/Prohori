@@ -20,6 +20,7 @@ import typer
 from prohori.cli import service as service_cli
 from prohori.desktop.guardian import Guardian
 from prohori.desktop.plans import ActError, Planned
+from prohori.desktop.updates import numbers
 from prohori.endpoint import neighbours
 from prohori.endpoint.checkup.fixes import FIXES
 from prohori.endpoint.policy.templates import WHAT, Level
@@ -45,6 +46,8 @@ class Act(StrEnum):
     UPDATE = "update"
     PAUSE = "pause"
     LEAVE = "leave"
+    #: The same, with everything it wrote down.
+    ERASE = "erase"
     SYSMON = "sysmon"
 
 
@@ -73,7 +76,7 @@ class Acts:
                 return self._undo(about)
             if chosen is Act.LEVEL:
                 return self._level(about)
-            if chosen in (Act.WATCH, Act.PAUSE, Act.LEAVE, Act.SYSMON):
+            if chosen in (Act.WATCH, Act.PAUSE, Act.LEAVE, Act.ERASE, Act.SYSMON):
                 return self._service(chosen)
             if chosen is Act.UPDATE:
                 return self._update()
@@ -146,6 +149,19 @@ class Acts:
             risk = "Nothing of Prohori protects this PC then. The app itself stays."
             title = "Take the protection off this PC?"
             return Planned(act, "pc", title, what, risk, "Take it off", "/pc")
+        if act is Act.ERASE:
+            what = (
+                "Everything Prohori holds at the moment is let go, the part that watches is taken "
+                "off this PC, and all it kept is deleted: its records of what happened, the files "
+                "it put aside and its copies of your folders."
+            )
+            risk = (
+                "This cannot be undone. Files that were put aside or that are only in the copies "
+                "are gone. While a change of Prohori is still in effect, such as a fix of the "
+                "checkup, nothing is deleted: the records are needed to take it back."
+            )
+            title = "Take the protection off and delete its records?"
+            return Planned(act, "pc", title, what, risk, "Take it off and delete", "/pc")
         step = plan(self.guardian.sysmon())
         if step not in (Plan.INSTALL, Plan.ENABLE_AND_INSTALL):
             raise ActError("There is nothing to set up: Sysmon is here already, or not available.")
@@ -166,8 +182,10 @@ class Acts:
             raise ActError(
                 "The newer protection did not come with this app. Update it where you installed it."
             )
+        same = numbers(version) == numbers(__version__)
+        which = "Another build of the same version" if same else "The newer one"
         what = (
-            f"The part that watches this PC is of version {version}. The newer one that came with "
+            f"The part that watches this PC is of version {version}. {which} that came with "
             f"this app, {__version__}, takes its place. Your settings and records stay, and so "
             "does what Prohori stopped."
         )
@@ -207,13 +225,18 @@ class Acts:
     def _level(self, about: str) -> Planned:
         if about not in set(Level):
             raise ActError("There is no such level.")
-        self.pc.status()  # there is a service to tell
+        _, own = self.pc.level()
         level = Level(about)
         risk = {
             Level.WATCH: "Prohori stops nothing, whatever it sees.",
             Level.ASK: "What Prohori asks about goes on until you answer.",
             Level.PROTECT: "Now and then an honest program is stopped. You can take that back.",
         }[level]
+        if own:
+            risk += (
+                " Prohori follows a policy that you wrote yourself. It is put aside, not deleted, "
+                "and this level takes its place."
+            )
         title = f"Use the level “{LEVEL_NAMES[level]}”?"
         return Planned(Act.LEVEL, about, title, WHAT[level], risk, "Use it", "/settings")
 
@@ -267,8 +290,7 @@ class Acts:
             raise ActError("You said no to the system's question, so nothing was changed.")
         if planned.act == Act.LEVEL and code == admin.AdminExit.NOT_CONTAINED:
             raise ActError(
-                "The level was not changed. If Prohori follows a policy that you wrote yourself, "
-                "it is not replaced from here; `prohori policy init --replace` puts it aside."
+                "The level was not changed: the service refused it. Look at the settings again."
             )
         if code != admin.AdminExit.OK:
             raise ActError(f"It was not done: {admin.message(code)}.")
@@ -298,13 +320,16 @@ class Acts:
             return admin.admin_arguments("stop")
         if planned.act == Act.LEAVE:
             return admin.admin_arguments("uninstall")
+        if planned.act == Act.ERASE:
+            return admin.admin_arguments("uninstall", remove_data=True)
         if planned.act == Act.SYSMON:
             return [*admin.admin_arguments("sysmon"), "--accept-eula"]
         if planned.act in (Act.FIX, Act.UNFIX):
             undo = planned.act == Act.UNFIX
             return admin.admin_arguments("checkup-fix", fix=planned.about, undo=undo)
         if planned.act == Act.LEVEL:
-            return admin.admin_arguments("policy-level", level=planned.about)
+            _, own = self.pc.level()  # the page said that it is put aside
+            return admin.admin_arguments("policy-level", level=planned.about, replace=own)
         if planned.act == Act.RELEASE:
             return admin.admin_arguments("release-all")
         return admin.admin_arguments(planned.act, action_id=planned.about)
@@ -323,6 +348,7 @@ class Acts:
             Act.UPDATE.value: "prohori service update --from FOLDER",
             Act.PAUSE.value: "prohori service stop",
             Act.LEAVE.value: "prohori service uninstall",
+            Act.ERASE.value: "prohori service uninstall --remove-data",
             Act.SYSMON.value: "prohori service sysmon --install",
             Act.RELEASE.value: "prohori respond release --all",
             Act.LEVEL.value: f"prohori policy init --level {about}",

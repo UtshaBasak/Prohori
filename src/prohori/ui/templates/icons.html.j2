@@ -1,0 +1,32 @@
+{#- SPDX-License-Identifier: LicenseRef-PolyForm-Strict-1.0.0
+    Copyright (c) 2026 Utsha Basak -#}
+{#- Drawn for Prohori: lines in a square of 24, in the colour of the text around them. -#}
+{% set SHAPES = {
+  "back": "M20 12H5m6-7-7 7 7 7",
+  "bell": "M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 22h4",
+  "book": "M12 6C9.500 4.500 6.500 4 3 4v14c3.500 0 6.500.500 9 2 2.500-1.500 5.500-2 9-2V4c-3.500 0-6.500.500-9 2zm0 0v14",
+  "bot": "M7 9h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zm5 0V4M9.500 13v1m5-1v1M10 17h4",
+  "box": "m4 8 8-4 8 4v8l-8 4-8-4zm0 0 8 4 8-4m-8 4v8",
+  "clock": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4v5l3.500 2",
+  "file": "M6 3h8l4 4v14H6zm8 0v4h4M9 13h6m-6 4h6",
+  "grid": "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
+  "help": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .900-1 1.700m0 3v.100",
+  "home": "m3 11 9-7 9 7M6 9v11h4v-6h4v6h4V9",
+  "key": "M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm3 1 8-8m-3 3 3 3",
+  "link": "M10 14a4 4 0 0 0 6 0l3-3a4.200 4.200 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4.200 4.200 0 0 0 6 6l1-1",
+  "list": "M9 6h11M9 12h11M9 18h11M4.500 6v.100M4.500 12v.100M4.500 18v.100",
+  "lock": "M6 11h12v9H6zm2 0V8a4 4 0 0 1 8 0v3m-4 4v2",
+  "mail": "M3 6h18v13H3zm0 1 9 7 9-7",
+  "message": "M4 5h16v11h-9l-5 4v-4H4z",
+  "network": "M3 10a13 13 0 0 1 18 0M6.500 14a8 8 0 0 1 11 0M10 17.500a3 3 0 0 1 4 0m-2 3v.100",
+  "ok": "M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6zm-3.500 9 2.500 2.500 4.500-5",
+  "pc": "M3 4h18v12H3zm5 17h8m-4-5v5",
+  "person": "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.500-6 8-6s8 2 8 6",
+  "search": "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zm5 11.500L21 21",
+  "settings": "M4 7h9m5 0h2M4 17h2m5 0h9M15.500 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zm-7 10a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z",
+  "shield": "M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6z",
+  "undo": "M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H9",
+  "warn": "M12 4 2.500 20h19zm0 6v4m0 3v.100",
+} %}
+{% macro icon(name) %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{{ SHAPES[name] }}"/></svg>{% endmacro %}
+{% macro tile(path, name, title, about="") %}<a href="{{ path }}"><span class="spot">{{ icon(name) }}</span><span class="words"><strong>{{ title }}</strong>{% if about %}<span class="muted">{{ about }}</span>{% endif %}</span></a>{% endmacro %}

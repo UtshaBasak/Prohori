@@ -15,4 +15,15 @@
 {% elif not source %}
 {{ parts.nothing_yet() }}
 {% endif %}
+{% if kept %}
+<h2>The files you checked</h2>
+<ul class="plain">
+{% for one in kept %}
+<li>{{ one.name }}, <span class="muted">{{ one.when }}</span><br><a class="do quiet" href="/act?do=forget-check&amp;about={{ one.id | urlencode }}">Delete<span class="unseen">: {{ one.name }}, {{ one.when }}</span></a></li>
+{% endfor %}
+</ul>
+{% if kept | length > 1 %}
+<p><a class="do quiet" href="/act?do=forget-checks&amp;about=all">Delete all</a></p>
+{% endif %}
+{% endif %}
 {% endblock %}

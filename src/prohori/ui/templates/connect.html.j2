@@ -26,10 +26,12 @@
 {% if connected %}
 <ul>
 {% for browser in connected %}
-<li>{{ browser.kind }}, since {{ browser.since }}</li>
+<li>{{ browser.kind }}, since {{ browser.since }}{% if app %}<br><a class="do quiet" href="/act?do=disconnect&amp;about={{ browser.id }}">End this connection<span class="unseen">: {{ browser.kind }}, {{ browser.since }}</span></a>{% endif %}</li>
 {% endfor %}
 </ul>
+{% if not app %}
 <p class="muted">To end all of these, run <code>prohori ui --forget-browsers</code>.</p>
+{% endif %}
 {% else %}
 <p>Nothing yet.</p>
 {% endif %}

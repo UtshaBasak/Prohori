@@ -2,17 +2,19 @@
     Copyright (c) 2026 Utsha Basak -#}
 {% extends "base.html.j2" %}
 {% import "parts.html.j2" as parts %}
-{% macro check_table(rows, label, advice, acts, fixes, settled) %}
-<div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}">
-<table>
-<thead><tr><th scope="col">Is it on?</th><th scope="col">Protection</th><th scope="col">{{ "What to do" if advice else "Found" }}</th></tr></thead>
-<tbody>
-{% for row in rows %}
-<tr><td><span class="badge {{ row.style }}"><span aria-hidden="true">{{ row.sign }}</span> {{ row.word }}</span></td><td><strong>{{ row.title }}</strong><br><span class="muted">{{ row.state if advice else row.area }}</span></td><td>{% if advice %}{{ row.why }}<br>{% if row.id in settled %}<strong>Prohori did this</strong> on {{ settled[row.id].time }}. {% if settled[row.id].restart %}Restart the PC to finish it.{% else %}It is looking again now.{% endif %}{% else %}{{ row.advice }}{% endif %}{% if acts and row.id in fixes and row.id not in settled %}<br><a class="do" href="/act?do=fix&amp;about={{ row.id | urlencode }}">Let Prohori do it</a>{% endif %}{% else %}{{ row.state }}{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-</table>
-</div>
+{% macro card(row, acts, fixes, settled) %}
+<li class="card check"><span class="badge {{ row.style }}"><span aria-hidden="true">{{ row.sign }}</span> {{ row.word }}</span>
+<h3>{{ row.title }}</h3>
+<p class="muted">{{ row.state }}</p>
+{% if row.id in settled %}
+<p><strong>Prohori did this</strong> on {{ settled[row.id].time }}. {% if settled[row.id].restart %}Restart the PC to finish it.{% else %}It is looking again now.{% endif %}</p>
+{% elif acts and row.id in fixes %}
+<p><a class="do" href="/act?do=fix&amp;about={{ row.id | urlencode }}">Let Prohori do it<span class="unseen">: {{ row.title }}</span></a></p>
+{% endif %}
+<details><summary>Why, and how to do it yourself<span class="unseen">: {{ row.title }}</span></summary>
+<p>{{ row.why }}</p>
+<p>{{ row.advice }}</p>
+</details></li>
 {% endmacro %}
 {% macro again(acts, looking, proof) %}
 <div role="status">
@@ -52,13 +54,25 @@
 {% endif %}
 <h2>What needs attention</h2>
 {% if flagged %}
-<p>The most important first.{% if not acts %} <code>prohori checkup fix --list</code> shows what Prohori can switch on for you.{% endif %}</p>
-{{ check_table(flagged, "What needs attention", true, acts, fixes, settled) }}
+{% if not acts %}
+<p><code>prohori checkup fix --list</code> shows what Prohori can switch on for you.</p>
+{% endif %}
+<ul class="checks">
+{% for row in flagged %}
+{{ card(row, acts, fixes, settled) }}
+{% endfor %}
+</ul>
 {% elif not error %}
 <p>Nothing.</p>
 {% endif %}
-<h2>Everything else</h2>
-{{ check_table(others, "Everything else", false, acts, fixes, settled) }}
+<details class="card">
+<summary>Everything else ({{ others | length }})</summary>
+<ul class="plain">
+{% for row in others %}
+<li><span class="badge {{ row.style }}"><span aria-hidden="true">{{ row.sign }}</span> {{ row.word }}</span> <strong>{{ row.title }}</strong><br><span class="muted">{{ row.state }}</span></li>
+{% endfor %}
+</ul>
+</details>
 {% else %}
 <p class="empty">The service has not looked yet. It does so a few minutes after its start, and then every day.</p>
 {{ again(acts, looking, proof) }}

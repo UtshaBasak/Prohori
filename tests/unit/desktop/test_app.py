@@ -83,7 +83,7 @@ def hand_over(browser: Browser, name: str, data: bytes, **fields: str) -> httpx.
 
 
 def test_a_log_is_checked_and_its_reports_are_kept(browser: Browser, tmp_path: Path) -> None:
-    assert "Nothing yet" in browser.get("/").text
+    assert "What was found so far" not in browser.get("/").text
     answer = hand_over(browser, "auth.log", LOG)
     assert (answer.status_code, answer.headers["location"]) == (303, "/")
     text = browser.get("/").text
