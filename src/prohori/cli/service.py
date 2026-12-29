@@ -166,7 +166,9 @@ def _confirm(question: str, yes: bool) -> None:
         raise typer.Exit(ExitCode.OK)
 
 
-def _wait_for_service(seconds: float = 30) -> Client | None:
+def _wait_for_service(seconds: float = 90) -> Client | None:
+    """At its start the service asks Windows for the rules of the firewall before it answers; on a
+    busy PC that alone has taken half a minute."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         client = connect_service()

@@ -3,6 +3,7 @@
 """``prohori-desktop``: a window with Prohori's pages, and the server behind it while it is open."""
 
 import argparse
+import faulthandler
 import os
 import sys
 import tempfile
@@ -45,6 +46,8 @@ HOST = "127.0.0.1"
 START_SECONDS = 20.0
 #: How long the window of a build may take to close when a program asks it to.
 CLOSE_SECONDS = 15.0
+#: Longer than all steps of the trial of the icon together may take.
+TRIAL_SECONDS = 240
 #: How long the app may take to tidy up after its window is closed.
 TIDY_SECONDS = 20.0
 #: What Windows keeps for a part that was taken away; not an address.
@@ -268,6 +271,8 @@ def beside_test(desk: Desk, backstage: Backstage) -> int:
     else:  # every branch written out, so mypy checks each platform
         from prohori.desktop.beside_windows import Beside, trial
 
+        if sys.stderr is not None:  # a trial that hangs says where, and ends
+            faulthandler.dump_traceback_later(TRIAL_SECONDS, exit=True)
         noted = Noted(backstage.app)
         backstage.server.config.app = noted
         wrong = ["the start"]

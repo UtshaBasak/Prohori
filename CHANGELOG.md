@@ -66,6 +66,7 @@ The finished product. Prohori has a window, installers, extensions, labs and a l
 
 ### Fixed
 
+- **Turning on the protection waits up to 90 seconds for its first answer,** not 30: at its start it asks Windows for the rules of the firewall, and a busy PC has taken longer for that.
 - **Found while the owner tried the app before the release** (ADR-0213): after a fix the checkup went on showing what was so before, and nothing said that it needs a restart; the three levels could not be chosen after a fresh installation; the app
   sent people to a terminal for what it has a page for; another build of the same version was not offered as an update of the protection; its list of phishing sites could not be fetched.
 - **The app and the pages show the time of your PC,** not UTC.

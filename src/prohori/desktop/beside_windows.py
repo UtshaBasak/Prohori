@@ -416,8 +416,12 @@ def trial(beside: Beside, drawn: Callable[[str], bool]) -> str:
     What did not work, or nothing."""
 
     def seen(kind: str) -> bool:
+        # Asking for the handle of a window that is still being made would make it here, in a thread
+        # that answers nothing, and the window's own thread would wait for that for ever.
         window = beside.windows.get(kind)
-        return bool(window and win32gui.IsWindowVisible(window.native.Handle.ToInt32()))
+        if not window or window.native is None or not window.native.IsHandleCreated:
+            return False
+        return bool(win32gui.IsWindowVisible(window.native.Handle.ToInt32()))
 
     def until(what: Callable[[], bool]) -> bool:
         for _ in range(150):
