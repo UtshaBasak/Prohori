@@ -70,6 +70,7 @@ The finished product. Prohori has a window, installers, extensions, labs and a l
   sent people to a terminal for what it has a page for; another build of the same version was not offered as an update of the protection; its list of phishing sites could not be fetched.
 - **The app and the pages show the time of your PC,** not UTC.
 - **"Test the guard for AI agents" worked only once** while the service runs: it kept the record of the made-up MCP server, and took the next drill for tampering.
+- **At the level `protect` an honest program could be frozen because it reports at regular times** (ADR-0214), as backups and monitoring do. Prohori asks about that now, and about several signs together if honest programs give each of them.
 - **Taking back a fix that shows after a restart is no alert any more.**
 - **Found by the review before 2.0.0** (ADR-0212), all in parts that were in no release yet: the app wrote itself into the hook of an AI agent, which then was refused every call; it judged files by a changed name, so that a script with a Bangla or a long name passed; the
   browser extension checked the text of a link and not where it leads; "Undo everything" missed old actions behind 200 newer ones; a closed app left copies of what it was checking; two updates of the service at once could delete each other's files; and a removal

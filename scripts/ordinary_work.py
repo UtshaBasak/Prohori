@@ -253,6 +253,9 @@ def main() -> int:
     args.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=1))
     _call(program, "service", "uninstall", "--yes", "--remove-data")
+    if result["actions"]:  # everything here is honest work, so nothing may be held
+        print(f"::error::Prohori acted against honest programs: {result['actions']}")
+        return 1
     return 0
 
 

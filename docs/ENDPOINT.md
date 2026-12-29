@@ -3013,6 +3013,7 @@ connections and lookups, four rules see that (step 67, ADR-0128):
 
 - **A rhythm** (PRH-C2-001, high): a program nobody vouches for, in a folder where any program may put files, that visits the same
   address at nearly equal distances. Nine visits are needed, so one that reports every minute is found after about eight minutes.
+  Backups, chat and monitoring do so too, and not all of them are signed. So Prohori asks about it, also at the level `protect`.
 - **A miner** (PRH-C2-002, high): started with a miner's options, or a program looks up a known pool.
 - **Made-up names** (PRH-C2-003, high): 20 different names within 5 minutes that do not exist, as malware tries them when it has
   lost its controller.

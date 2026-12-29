@@ -6974,3 +6974,18 @@ from a page. The tests had always begun with a policy in place and with a checku
 
 **How it was tested.** `prohori-desktop --beside-test` does on a real screen what a person does: it puts the window away, brings it back from the icon, adds two widgets and takes one away. It runs in every build for Windows. The rights of the folder for the copies are read
 back from Windows on GitHub's machines. The pages were looked at in light, dark and narrow, without a serious problem for people who use a screen reader or a keyboard. Nobody has used the widgets for days yet.
+
+## ADR-0214: Signs that honest programs give are no proof, however many (step 105)
+
+**Context.** The hour of ordinary work at the level `protect` froze two honest programs of GitHub's machine two days before the release; the run before had not. One of them reports to its server at regular times, without a signature. It had also started everything else on
+that machine, among it a clean-up that deleted many pictures and a tool that shows what runs. That made three kinds of signs, and three count as an attack. The test was green all the same: it wrote down what was held and did not mind.
+
+**Decision.**
+
+- **Regular reports (PRH-C2-001) are asked about,** at every level. Malware does that, and so do backups, chat and monitoring.
+- **A story needs one sign that honest programs do not give** before Prohori holds anything by itself. If the ready-made levels only ask about each of its signs, they only ask about the story.
+- **The hour of ordinary work fails when anything is held.** Everything in it is honest.
+
+**Consequences.** A trojan that does nothing but wait for orders is told and asked about, and goes on until somebody answers. With a second, clearer sign it is held at once, as before. A policy file written by an earlier version of a level counts as one of the user's own; choosing the level again renews it.
+
+**How it was tested.** The case as it was, on the made-up PC, and the same with one clear sign, which is still held; then the hour of ordinary work.

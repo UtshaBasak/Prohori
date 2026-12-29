@@ -37,7 +37,7 @@ from prohori.endpoint.pathstyle import path_key
 from prohori.endpoint.pipeline import Response
 from prohori.endpoint.policy import DEFAULT_POLICY, Action, Outcome, Policy, Target
 from prohori.endpoint.policy.never_touch import runs_what_others_wrote
-from prohori.endpoint.policy.templates import level_of
+from prohori.endpoint.policy.templates import honest_too, level_of
 from prohori.endpoint.response.actions import (
     CONTAINMENT,
     DEFAULT_QUARANTINE_DIR,
@@ -238,7 +238,7 @@ class ResponseEngine:
                 decision.outcome is Outcome.ASK
                 or self.breaker.tripped
                 or (action in FREEZES and self._program(alert) in self.waited_for)
-                or (action in HOLDS and (self._was_let_go(alert) or self._vouched_for(alert)))
+                or (action in HOLDS and (self._was_let_go(alert) or self._to_be_asked(alert)))
             ):
                 results.append(self._propose(alert, action, ttl))
                 continue
@@ -269,6 +269,17 @@ class ResponseEngine:
         return entry is not None and (
             (alert.detector_id, pid, entry.ref.started.isoformat()) in self._let_go
         )
+
+    def _to_be_asked(self, alert: Alert) -> bool:
+        return self._vouched_for(alert) or self._only_honest_signs(alert)
+
+    def _only_honest_signs(self, alert: Alert) -> bool:
+        """Under the ready-made levels: whether every sign of a story is one that honest programs
+        give as well. Three of those together are no proof; one that they do not give is needed."""
+        rules = alert.entities.get("extra.sign_rules", "")
+        if not rules or level_of(self.context.policy) is None:
+            return False
+        return all(honest_too(rule) for rule in rules.split(", "))
 
     def _vouched_for(self, alert: Alert) -> bool:
         """Whether the user is asked first, because somebody vouches for the program with a
